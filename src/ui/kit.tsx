@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import {
   Animated, Image, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View,
-  type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewStyle,
+  type PressableProps, type StyleProp, type TextInputInstance, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { usePlayer } from '../core/player';
@@ -9,10 +9,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../core/theme';
 import { runBackInterceptors, useNav } from '../core/nav';
 import type { Source } from '../core/useResource';
-import { DUR, EASE_OUT, SPRING, isReduced, rubberband, useFadeIn } from './motion';
+import { DUR, EASE_OUT, SPRING, isReduced, rubberband, useCountUp, useFadeIn, useHeroFade, usePressScale, useStagger } from './motion';
 import { BlurView } from 'expo-blur';
 import { Modal, PanResponder } from 'react-native';
-import { MODULE_ICONS } from './icons';
+import { MODULE_ICONS, HairIcon, hasHairline } from './icons';
 import { getModule } from '../core/registry';
 import { load } from '../core/storage';
 
@@ -146,6 +146,8 @@ const InCard = React.createContext(false);
 /** Ícone da app em pontos, pintado com as cores do tema. */
 export function AppMark({ id, size = 28 }: { id?: string | null; size?: number }) {
   const { theme } = useTheme();
+  // Ícone de traço fino animado quando existe; senão, o ícone antigo em pontos.
+  if (id && hasHairline(id)) return <HairIcon id={id} size={size} color={theme.ink} accent={theme.accent} />;
   const icon = id ? MODULE_ICONS[id] : undefined;
   if (!icon) return null;
   return (
@@ -244,9 +246,117 @@ export function Chips({ children }: { children: React.ReactNode }) {
   return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{children}</ScrollView>;
 }
 
-export function Field(p: React.ComponentProps<typeof TextInput>) {
+export type FieldProps = React.ComponentProps<typeof TextInput> & {
+  /** Etiqueta por cima da caixa; também é o nome lido pelos leitores de ecrã. */
+  label?: string;
+  /** Ajuda por baixo da caixa (desaparece quando há erro). */
+  helper?: string;
+  /** Erro por baixo da caixa, com a linha na cor de destaque. */
+  error?: string | null;
+  /** Botão para limpar. Por omissão aparece em caixas de uma linha com texto e onChangeText. */
+  clearable?: boolean;
+  /** Mostra o número de caracteres (e o limite, se houver maxLength). */
+  counter?: boolean;
+  /** Altura máxima de uma caixa de várias linhas que cresce com o texto. */
+  maxHeight?: number;
+  /** Estilo do bloco inteiro (etiqueta, caixa e ajuda). */
+  containerStyle?: StyleProp<ViewStyle>;
+};
+
+// Propriedades de posição que pertencem ao bloco e não ao texto, para manter os usos antigos (flex: 1, marginTop).
+const OUTER_KEYS = ['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf', 'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'marginHorizontal', 'marginVertical', 'width', 'maxWidth', 'minWidth', 'position', 'top', 'left', 'right', 'bottom', 'zIndex'] as const;
+
+/**
+ * Caixa de texto do NOTHING: etiqueta em cima, ajuda ou erro em baixo, linha fina na cor de destaque
+ * quando está activa, botão para limpar, mostrar ou ocultar a palavra-passe, várias linhas que crescem
+ * com o texto e contador de caracteres. Altura mínima de 50 e nomes para leitores de ecrã.
+ */
+export function Field({ label, helper, error, clearable, counter, maxHeight = 200, containerStyle, ...p }: FieldProps) {
   const { theme } = useTheme();
-  return <TextInput placeholderTextColor={theme.muted} {...p} style={[{ minHeight: 50, borderRadius: 16, paddingHorizontal: 16, fontSize: 16, color: theme.ink, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }, p.style]} />;
+  const [focused, setFocused] = React.useState(false);
+  const [reveal, setReveal] = React.useState(false);
+  const [contentH, setContentH] = React.useState(0);
+  const [inner, setInner] = React.useState(String(p.defaultValue ?? ''));
+  const input = useRef<TextInputInstance | null>(null);
+  const extRef = (p as { ref?: React.Ref<TextInputInstance> }).ref;
+  const setRef = React.useCallback((r: TextInputInstance | null) => {
+    input.current = r;
+    if (typeof extRef === 'function') extRef(r);
+    else if (extRef && typeof extRef === 'object') (extRef as React.MutableRefObject<TextInputInstance | null>).current = r;
+  }, [extRef]);
+  const flat = (StyleSheet.flatten(p.style) ?? {}) as TextStyle;
+  const outer: Record<string, unknown> = {};
+  const rest: Record<string, unknown> = { ...flat };
+  for (const k of OUTER_KEYS) if (k in rest) { outer[k] = rest[k]; delete rest[k]; }
+  const value = p.value ?? inner;
+  const secret = !!p.secureTextEntry;
+  const multi = !!p.multiline;
+  const editable = p.editable !== false;
+  const showClear = (clearable ?? (!multi && !secret && !!p.onChangeText)) && editable && value.length > 0;
+  const minH = typeof rest.minHeight === 'number' ? rest.minHeight : multi ? 96 : 50;
+  const height = multi && contentH ? Math.min(maxHeight, Math.max(minH, contentH + 24)) : undefined;
+  const lineColor = error ? theme.accent : focused ? theme.accent : theme.line;
+  const padRight = (showClear ? 40 : 0) + (secret ? 76 : 0);
+  const name = p.accessibilityLabel ?? label ?? p.placeholder;
+  const below = error || helper;
+  const clear = () => {
+    tap('select');
+    if (p.value === undefined) { input.current?.clear(); setInner(''); }
+    p.onChangeText?.('');
+    input.current?.focus();
+  };
+  return (
+    <View style={[outer as ViewStyle, containerStyle]}>
+      {!!label && <T size={13} weight="600" muted style={{ marginBottom: 6, marginLeft: 4 }}>{label}</T>}
+      <View style={{ justifyContent: multi ? 'flex-start' : 'center' }}>
+        <TextInput
+          placeholderTextColor={theme.muted}
+          selectionColor={theme.accent}
+          cursorColor={theme.accent}
+          {...p}
+          ref={setRef}
+          accessibilityLabel={name}
+          accessibilityHint={p.accessibilityHint ?? (error || helper || undefined)}
+          secureTextEntry={secret && !reveal}
+          onChangeText={(t) => { if (p.value === undefined) setInner(t); p.onChangeText?.(t); }}
+          onFocus={(e) => { setFocused(true); p.onFocus?.(e); }}
+          onBlur={(e) => { setFocused(false); p.onBlur?.(e); }}
+          onContentSizeChange={(e) => { if (multi) setContentH(e.nativeEvent.contentSize.height); p.onContentSizeChange?.(e); }}
+          style={[
+            { minHeight: 50, borderRadius: 16, paddingHorizontal: 16, fontSize: 16, color: theme.ink, backgroundColor: theme.card, borderWidth: focused || error ? 1 : StyleSheet.hairlineWidth, borderColor: lineColor, opacity: editable ? 1 : 0.6 },
+            multi && { paddingTop: 12, paddingBottom: 12, textAlignVertical: 'top' as const },
+            rest as TextStyle,
+            padRight > 0 && { paddingRight: Math.max(Number(rest.paddingRight ?? 16), padRight + 8) },
+            height !== undefined && { height },
+          ]}
+        />
+        {(showClear || secret) && (
+          <View style={{ position: 'absolute', right: 8, top: multi ? 8 : undefined, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            {showClear && (
+              <Pressable onPress={clear} accessibilityRole="button" accessibilityLabel={label ? `Limpar ${label.toLowerCase()}` : 'Limpar texto'} hitSlop={10}
+                style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.line }}>
+                <View style={{ width: 11, height: 1.5, backgroundColor: theme.ink, transform: [{ rotate: '45deg' }], position: 'absolute' }} />
+                <View style={{ width: 11, height: 1.5, backgroundColor: theme.ink, transform: [{ rotate: '-45deg' }], position: 'absolute' }} />
+              </Pressable>
+            )}
+            {secret && (
+              <Pressable onPress={() => { tap('select'); setReveal((v) => !v); }} accessibilityRole="button" accessibilityLabel={reveal ? 'Ocultar palavra-passe' : 'Mostrar palavra-passe'} hitSlop={8}
+                style={{ minHeight: 36, minWidth: 68, paddingHorizontal: 10, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}>
+                <T size={13} weight="600" style={{ color: theme.accent }}>{reveal ? 'Ocultar' : 'Mostrar'}</T>
+              </Pressable>
+            )}
+          </View>
+        )}
+      </View>
+      {(!!below || counter) && (
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 6, marginHorizontal: 4 }}>
+          {!!error && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent, marginTop: 6 }} />}
+          <T size={13} muted={!error} style={[{ flex: 1 }, error ? { color: theme.ink } : null]} accessibilityLiveRegion={error ? 'polite' : 'none'}>{error || helper || ''}</T>
+          {counter && <T size={12} muted style={p.maxLength && value.length >= p.maxLength ? { color: theme.accent } : undefined}>{p.maxLength ? `${value.length}/${p.maxLength}` : String(value.length)}</T>}
+        </View>
+      )}
+    </View>
+  );
 }
 
 export function Row({ title, subtitle, right, onPress, left, onLongPress }: { title: string; subtitle?: string; right?: React.ReactNode; onPress?: () => void; left?: React.ReactNode; onLongPress?: () => void }) {
@@ -310,7 +420,7 @@ export function SearchField({ value, onChangeText, onSubmit, placeholder = 'Pesq
   const { theme } = useTheme();
   return (
     <View style={{ justifyContent: 'center' }}>
-      <Field value={value} onChangeText={onChangeText} placeholder={placeholder} returnKeyType="search" onSubmitEditing={() => onSubmit(value.trim())} style={{ paddingRight: 48 }} accessibilityLabel={placeholder} />
+      <Field value={value} onChangeText={onChangeText} placeholder={placeholder} returnKeyType="search" onSubmitEditing={() => onSubmit(value.trim())} style={{ paddingRight: 48 }} accessibilityLabel={placeholder} clearable={false} />
       {!!value && (
         <Pressable onPress={() => { tap('select'); onChangeText(''); onSubmit(''); }} accessibilityRole="button" accessibilityLabel="Limpar pesquisa" hitSlop={10}
           style={{ position: 'absolute', right: 12, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.line }}>
@@ -401,6 +511,38 @@ export function DotArt({ seed, size = 56, dots = 6 }: { seed: string; size?: num
         </View>
       ))}
     </View>
+  );
+}
+
+/** Item de lista com entrada em cascata: passe a posição (0, 1, 2...). Só os primeiros esperam. */
+export function Stagger({ index, children, style }: { index: number; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  const a = useStagger(index);
+  return <Animated.View style={[a, style]}>{children}</Animated.View>;
+}
+
+/** Herói que troca com uma passagem suave quando a chave muda (capa, faixa, livro em curso). */
+export function HeroFade({ id, children, style }: { id: string | number | null | undefined; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  const a = useHeroFade(id);
+  return <Animated.View style={[a, style]}>{children}</Animated.View>;
+}
+
+/** Número que conta até ao valor novo. format recebe o valor intermédio (por omissão, inteiro com espaço nos milhares). */
+export function CountUp({ value, format, size = 16, muted, weight, dot, style }: { value: number; format?: (n: number) => string; size?: number; muted?: boolean; weight?: TextStyle['fontWeight']; dot?: boolean; style?: StyleProp<TextStyle> }) {
+  const n = useCountUp(value);
+  const text = format ? format(n) : Math.round(n).toLocaleString('pt-PT');
+  return dot ? <Dot size={size} style={style}>{text}</Dot> : <T size={size} muted={muted} weight={weight} style={style}>{text}</T>;
+}
+
+/** Pressable com escala de 0,97 e vibração curta, para cartões e linhas próprios. */
+export function PressScale({ onPress, onLongPress, children, style, accessibilityLabel, disabled }: { onPress?: () => void; onLongPress?: () => void; children: React.ReactNode; style?: StyleProp<ViewStyle>; accessibilityLabel?: string; disabled?: boolean }) {
+  const ps = usePressScale();
+  return (
+    <Animated.View style={ps.style}>
+      <Pressable onPress={withTap(onPress)} onLongPress={onLongPress ? () => { tap('warn'); onLongPress(); } : undefined} onPressIn={ps.onPressIn} onPressOut={ps.onPressOut}
+        disabled={disabled} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={style}>
+        {children}
+      </Pressable>
+    </Animated.View>
   );
 }
 

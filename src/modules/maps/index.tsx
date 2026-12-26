@@ -1,28 +1,40 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Linking, Platform, Pressable, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Animated, Keyboard, Linking, PanResponder, Platform, Pressable, ScrollView, Share, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import * as Location from 'expo-location';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { registerModule, type ScreenProps } from '../../core/registry';
 import { getJson, qs } from '../../core/http';
 import { useResource } from '../../core/useResource';
-import { useNav, useRouteState } from '../../core/nav';
+import { runBackInterceptors, useBackIntercept, useNav, useRouteState } from '../../core/nav';
 import { load, save } from '../../core/storage';
 import { useTheme } from '../../core/theme';
-import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, Loading, Row, Screen, SearchField, SectionTitle, T } from '../../ui/kit';
+import { Button, Card, Dot, EmptyState, ErrorState, Glass, IconButton, Loading, Row, SectionTitle, T, tap, usePlayerInset } from '../../ui/kit';
+import { SPRING, isReduced, rubberband } from '../../ui/motion';
 import { useExternalApp } from '../../ui/ExternalAppSheet';
 import { getPlace, LUANDA, resetPlace, type Place } from './location';
 import { describe, getWeather } from './weather';
-import { MapView } from './MapView';
+import { MapView, type LatLon, type MapHandle } from './MapView';
 
-// Nominatim (OpenStreetMap): sem chave; no servidor público, no máximo 1 pedido por segundo,
-// sem pesquisa a cada letra, identificação da app e atribuição "© colaboradores do OpenStreetMap".
+/*
+ * Nominatim (OpenStreetMap): sem chave; no servidor público, no máximo 1 pedido por segundo,
+ * sem pesquisa a cada letra, identificação da app e atribuição. Os pedidos passam por uma fila
+ * para nunca saírem dois no mesmo segundo, mesmo com a pesquisa global a correr ao mesmo tempo.
+ */
 type Hit = { place_id: number; display_name: string; lat: string; lon: string; type: string; name?: string };
+const AGENT = { 'User-Agent': 'NOTHING-launcher/1.0 (Android)' };
+let nomChain: Promise<unknown> = Promise.resolve();
 let lastCall = 0;
-async function nominatim(q: string, near?: Place, bounded = false): Promise<Hit[]> {
-  const wait = 1100 - (Date.now() - lastCall);
-  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-  lastCall = Date.now();
-  const box = near ? { viewbox: `${near.lon - 0.08},${near.lat + 0.08},${near.lon + 0.08},${near.lat - 0.08}`, bounded: bounded ? 1 : 0 } : {};
-  return getJson<Hit[]>(`https://nominatim.openstreetmap.org/search?${qs({ q, format: 'jsonv2', limit: 15, 'accept-language': 'pt', ...box })}`, { ttlMs: 60 * 60000 });
+function nominatim(q: string, near?: LatLon, bounded = false): Promise<Hit[]> {
+  const run = nomChain.then(async () => {
+    const wait = 1100 - (Date.now() - lastCall);
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    lastCall = Date.now();
+    const box = near ? { viewbox: `${near.lon - 0.08},${near.lat + 0.08},${near.lon + 0.08},${near.lat - 0.08}`, bounded: bounded ? 1 : 0 } : {};
+    return getJson<Hit[]>(`https://nominatim.openstreetmap.org/search?${qs({ q, format: 'jsonv2', limit: 15, 'accept-language': 'pt', ...box })}`,
+      { ttlMs: 60 * 60000, retries: 0, headers: { ...AGENT, 'Accept-Language': 'pt' } });
+  });
+  nomChain = run.catch(() => {});
+  return run.then((r) => (Array.isArray(r) ? r : []));
 }
 
 const NEARBY = [
@@ -32,11 +44,11 @@ const NEARBY = [
 ];
 
 /** Lugares perto, pela API Overpass (OpenStreetMap): mais fiável do que a pesquisa por texto para categorias. */
-async function overpass(tag: string, near: Place, radius = 3000): Promise<Hit[]> {
+async function overpass(tag: string, near: LatLon, radius = 3000): Promise<Hit[]> {
   const query = `[out:json][timeout:20];(node[${tag}](around:${radius},${near.lat},${near.lon});way[${tag}](around:${radius},${near.lat},${near.lon}););out center 40;`;
-  const r = await getJson<{ elements: { id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> }[] }>(
-    `https://overpass-api.de/api/interpreter?${qs({ data: query })}`, { ttlMs: 30 * 60000, timeoutMs: 25000 });
-  return r.elements
+  const r = await getJson<{ elements?: { id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> }[] }>(
+    `https://overpass-api.de/api/interpreter?${qs({ data: query })}`, { ttlMs: 30 * 60000, timeoutMs: 25000, headers: AGENT });
+  return (r.elements ?? [])
     .map((e) => {
       const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon;
       if (lat === undefined || lon === undefined) return null;
@@ -48,191 +60,450 @@ async function overpass(tag: string, near: Place, radius = 3000): Promise<Hit[]>
     .filter(Boolean) as Hit[];
 }
 
-function distanceKm(a: Place, lat: number, lon: number) {
+/** Rota de carro pelo servidor público de demonstração do OSRM. */
+async function osrm(from: LatLon, to: LatLon) {
+  const r = await getJson<{ routes?: { distance: number; duration: number; geometry: { coordinates: [number, number][] } }[] }>(
+    `https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=simplified&geometries=geojson`, { ttlMs: 10 * 60000, timeoutMs: 15000, headers: AGENT });
+  const best = r.routes?.[0];
+  return best ? { km: best.distance / 1000, min: best.duration / 60, line: best.geometry.coordinates.map(([lon, lat]) => [lat, lon] as [number, number]) } : null;
+}
+
+function distanceKm(a: LatLon, lat: number, lon: number) {
   const R = 6371, dLat = ((lat - a.lat) * Math.PI) / 180, dLon = ((lon - a.lon) * Math.PI) / 180;
   const x = Math.sin(dLat / 2) ** 2 + Math.cos((a.lat * Math.PI) / 180) * Math.cos((lat * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(x));
 }
+const km = (d: number) => (d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1).replace('.', ',')} km`);
+const nameOf = (h: Hit) => h.name || h.display_name.split(',')[0];
+const addrOf = (h: Hit) => h.display_name.split(',').slice(1, 4).join(',').trim();
+const valid = (h: Hit | undefined | null): h is Hit => !!h && Number.isFinite(+h.lat) && Number.isFinite(+h.lon);
 
-/** Mini-mapa em grelha de pontos: posição relativa dos resultados, sem mosaicos externos. */
-function DotMap({ origin, hits }: { origin: Place; hits: Hit[] }) {
-  const { theme } = useTheme();
-  const N = 15;
-  const span = Math.max(0.01, ...hits.map((h) => Math.max(Math.abs(+h.lat - origin.lat), Math.abs(+h.lon - origin.lon)))) * 1.1;
-  const cell = (lat: number, lon: number) => [Math.round(((lon - origin.lon) / span + 1) * (N - 1) / 2), Math.round(((origin.lat - lat) / span + 1) * (N - 1) / 2)];
-  const marks = new Set(hits.map((h) => cell(+h.lat, +h.lon).join(',')));
-  const me = cell(origin.lat, origin.lon).join(',');
+const RECENT_KEY = 'maps:recent';
+
+/** Ícone de lupa em traço fino. */
+function Lupa({ color }: { color: string }) {
   return (
-    <View style={{ aspectRatio: 1, backgroundColor: theme.invert, borderRadius: 24, padding: 14, flexDirection: 'row', flexWrap: 'wrap' }} accessibilityLabel={`Mapa com ${hits.length} lugares à volta de ${origin.label}`}>
-      {Array.from({ length: N * N }, (_, i) => {
-        const k = `${i % N},${Math.floor(i / N)}`;
-        const isMe = k === me, isHit = marks.has(k);
-        return (
-          <View key={i} style={{ width: `${100 / N}%`, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ width: isMe || isHit ? '62%' : '22%', aspectRatio: 1, borderRadius: 99, backgroundColor: isMe ? theme.accent : theme.onInvert, opacity: isMe || isHit ? 1 : 0.18 }} />
-          </View>
-        );
-      })}
+    <View style={{ width: 18, height: 18 }}>
+      <View style={{ position: 'absolute', left: 1, top: 1, width: 12, height: 12, borderRadius: 6, borderWidth: 1.5, borderColor: color }} />
+      <View style={{ position: 'absolute', left: 11.5, top: 13, width: 6, height: 1.5, borderRadius: 1, backgroundColor: color, transform: [{ rotate: '45deg' }] }} />
     </View>
   );
 }
 
-/** Tempo no topo do Mapas: o widget do tempo abre esta app. */
-function TempoAqui({ place }: { place: Place }) {
-  const { theme } = useTheme();
-  const w = useResource({ load: () => getWeather(place.lat, place.lon), deps: [place.lat, place.lon] });
-  if (w.status === 'error') return <ErrorState message="Não consegui ler o tempo para este local. Verifique a ligação e tente de novo." onRetry={w.reload} />;
+/** Ícone de alvo para a posição actual. */
+function Alvo({ color }: { color: string }) {
   return (
-    <Card accessibilityLabel={w.data ? `Tempo: ${Math.round(w.data.temp)} graus, ${describe(w.data.code)}` : undefined}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <T size={12} muted weight="600">{place.approximate ? `${place.label}, aproximada` : place.label}</T>
-          <T size={16} weight="600">{w.data ? describe(w.data.code) : 'A ver o tempo'}</T>
-          {w.data && (
-            <>
-              <T size={14} muted>{`Máxima ${Math.round(w.data.max)}°, mínima ${Math.round(w.data.min)}°`}</T>
-              <T size={14} muted>{`Vento ${Math.round(w.data.wind)} km/h`}</T>
-            </>
-          )}
-        </View>
-        <Dot size={48} color={w.data ? theme.ink : theme.muted}>{w.data ? `${Math.round(w.data.temp)}°` : '--'}</Dot>
-      </View>
-    </Card>
+    <View style={{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 14, height: 14, borderRadius: 7, borderWidth: 1.5, borderColor: color }} />
+      <View style={{ position: 'absolute', width: 4, height: 4, borderRadius: 2, backgroundColor: color }} />
+      <View style={{ position: 'absolute', top: 0, width: 1.5, height: 3, backgroundColor: color }} />
+      <View style={{ position: 'absolute', bottom: 0, width: 1.5, height: 3, backgroundColor: color }} />
+      <View style={{ position: 'absolute', left: 0, width: 3, height: 1.5, backgroundColor: color }} />
+      <View style={{ position: 'absolute', right: 0, width: 3, height: 1.5, backgroundColor: color }} />
+    </View>
   );
 }
 
-const RECENT_KEY = 'maps:recent';
+function Cruz({ color }: { color: string }) {
+  return (
+    <View style={{ width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ position: 'absolute', width: 14, height: 1.5, borderRadius: 1, backgroundColor: color, transform: [{ rotate: '45deg' }] }} />
+      <View style={{ position: 'absolute', width: 14, height: 1.5, borderRadius: 1, backgroundColor: color, transform: [{ rotate: '-45deg' }] }} />
+    </View>
+  );
+}
 
-function MapsHome() {
-  const { go } = useNav();
+/** Pastilha de categoria sobre o mapa: vidro, ou invertida quando activa. */
+function MapChip({ label, active, onPress }: { label: string; active?: boolean; onPress: () => void }) {
+  const { theme } = useTheme();
+  return (
+    <Pressable onPress={() => { tap('select'); onPress(); }} accessibilityRole="button" accessibilityState={{ selected: !!active }} hitSlop={4}
+      style={({ pressed }) => ({ borderRadius: 999, overflow: 'hidden', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+      {active ? (
+        <View style={{ minHeight: 36, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: theme.invert, borderRadius: 999 }}>
+          <T size={14} style={{ color: theme.onInvert }}>{label}</T>
+        </View>
+      ) : (
+        <Glass style={{ minHeight: 36, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+          <T size={14}>{label}</T>
+        </Glass>
+      )}
+    </Pressable>
+  );
+}
+
+/**
+ * Folha inferior que se arrasta sobre o mapa, com três alturas: espreitar, meio ecrã e quase inteiro.
+ * Ao largar, vai para a altura mais próxima da direcção do gesto.
+ */
+function MapSheet({ snaps, index, onIndex, header, children, floating }: {
+  snaps: number[]; index: number; onIndex: (i: number) => void; header: React.ReactNode; children: React.ReactNode; floating?: React.ReactNode;
+}) {
+  const { theme } = useTheme();
+  const max = snaps[snaps.length - 1];
+  const yFor = useCallback((i: number) => max - snaps[Math.max(0, Math.min(i, snaps.length - 1))], [max, snaps]);
+  const y = useRef(new Animated.Value(yFor(index))).current;
+  const base = useRef(yFor(index));
+  const live = useRef({ snaps, index, onIndex, yFor });
+  live.current = { snaps, index, onIndex, yFor };
+
+  useEffect(() => {
+    const to = yFor(index);
+    base.current = to;
+    const a = isReduced()
+      ? Animated.timing(y, { toValue: to, duration: 0, useNativeDriver: true })
+      : Animated.spring(y, { toValue: to, ...SPRING.sheet, useNativeDriver: true });
+    a.start();
+    return () => a.stop();
+  }, [index, yFor, y]);
+
+  const pan = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => false,
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 6 && Math.abs(g.dy) > Math.abs(g.dx),
+    onPanResponderGrant: () => { y.stopAnimation((v) => { base.current = v; }); },
+    onPanResponderMove: (_, g) => {
+      const { yFor: f, snaps: s } = live.current;
+      const top = f(s.length - 1), bottom = f(0);
+      let v = base.current + g.dy;
+      if (v < top) v = top + rubberband(v - top, 400);
+      if (v > bottom) v = bottom + rubberband(v - bottom, 400);
+      y.setValue(v);
+    },
+    onPanResponderRelease: (_, g) => {
+      const { yFor: f, snaps: s, onIndex: set, index: cur } = live.current;
+      const projected = base.current + g.dy + g.vy * 160;
+      let best = 0;
+      s.forEach((_, i) => { if (Math.abs(f(i) - projected) < Math.abs(f(best) - projected)) best = i; });
+      if (best !== cur) { tap('select'); set(best); }
+      else Animated.spring(y, { toValue: f(best), velocity: g.vy, ...SPRING.flick, useNativeDriver: true }).start();
+    },
+    onPanResponderTerminate: () => { Animated.spring(y, { toValue: live.current.yFor(live.current.index), ...SPRING.ui, useNativeDriver: true }).start(); },
+  }), [y]);
+
+  return (
+    <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: max, transform: [{ translateY: y }] }}>
+      {floating}
+      <View style={{ flex: 1, backgroundColor: theme.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, overflow: 'hidden', width: '100%', maxWidth: 680, alignSelf: 'center' }}>
+        <View {...pan.panHandlers} accessibilityRole="adjustable" accessibilityLabel="Folha de resultados. Arraste para cima ou para baixo"
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={(e) => { const i = live.current.index; if (e.nativeEvent.actionName === 'increment') onIndex(Math.min(snaps.length - 1, i + 1)); else onIndex(Math.max(0, i - 1)); }}>
+          <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 6 }}>
+            <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line }} />
+          </View>
+          {header}
+        </View>
+        {children}
+      </View>
+    </Animated.View>
+  );
+}
+
+/** Detalhe de um lugar, dentro da folha: distância e tempo de carro, abrir noutra app, partilhar. */
+function PlaceDetails({ hit, me, onRoute, onUseMine }: { hit: Hit; me: Place | null; onRoute: (line: [number, number][] | null) => void; onUseMine: () => void }) {
+  const openExternal = useExternalApp();
+  const precise = me && !me.approximate ? me : null;
+  const route = useResource({
+    load: () => osrm(precise!, { lat: +hit.lat, lon: +hit.lon }),
+    enabled: !!precise, deps: [precise?.lat, precise?.lon, hit.lat, hit.lon],
+  });
+  const routeRef = useRef(onRoute);
+  routeRef.current = onRoute;
+  useEffect(() => { routeRef.current(route.data?.line ?? null); }, [route.data]);
+  useEffect(() => () => routeRef.current(null), []);
+  const name = nameOf(hit);
+  const ll = `${hit.lat},${hit.lon}`;
+  const osm = `https://www.openstreetmap.org/?mlat=${hit.lat}&mlon=${hit.lon}#map=17/${hit.lat}/${hit.lon}`;
+  const abrirNoutra = () => {
+    const url = Platform.OS === 'ios' ? `maps://?q=${encodeURIComponent(name)}&ll=${ll}` : `geo:${ll}?q=${ll}(${encodeURIComponent(name)})`;
+    Linking.openURL(url).catch(() => openExternal({ appId: 'none', webUrl: osm }));
+  };
+  const partilhar = () => { Share.share({ message: `${name}\n${hit.display_name}\n${osm}` }).catch(() => {}); };
+  return (
+    <View style={{ gap: 14 }}>
+      <T muted size={14} selectable>{hit.display_name}</T>
+      <View style={{ gap: 4 }}>
+        {precise ? (
+          route.status === 'loading' ? <T size={15} muted>A calcular a rota de carro</T>
+            : route.data ? (
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+                <Dot size={28}>{`${Math.max(1, Math.round(route.data.min))} min`}</Dot>
+                <T muted>{`de carro, ${km(route.data.km)}`}</T>
+              </View>
+            ) : (
+              <View style={{ gap: 6 }}>
+                <T size={15}>{`${km(distanceKm(precise, +hit.lat, +hit.lon))} em linha recta`}</T>
+                <T size={13} muted>Não consegui calcular a rota de carro agora. Verifique a ligação e tente de novo.</T>
+                <View style={{ flexDirection: 'row' }}><Button kind="ghost" label="Tentar de novo" onPress={route.reload} /></View>
+              </View>
+            )
+        ) : (
+          <View style={{ gap: 8 }}>
+            <T size={14} muted>Para ver a distância e o tempo de carro, autorize a localização.</T>
+            <View style={{ flexDirection: 'row' }}><Button kind="ghost" label="Usar a minha localização" onPress={onUseMine} /></View>
+          </View>
+        )}
+      </View>
+      <Button kind="accent" label="Abrir noutra app de mapas" onPress={abrirNoutra} />
+      <Button kind="ghost" label="Partilhar o local" onPress={partilhar} />
+    </View>
+  );
+}
+
+function MapsHome({ params }: { params?: Record<string, unknown> }) {
+  const { theme } = useTheme();
+  const { depth, back } = useNav();
+  const insets = useSafeAreaInsets();
+  const { height: H } = useWindowDimensions();
+  const playerInset = usePlayerInset();
+  const map = useRef<MapHandle>(null);
+  const initialHit = valid(params?.hit as Hit | undefined) ? (params!.hit as Hit) : null;
+
   const [place, setPlace] = useState<Place | null>(null);
   const [query, setQuery] = useRouteState<{ q: string; bounded: boolean } | null>('query', null);
   const [q, setQ] = useState(query && !query.bounded ? query.q : '');
   const [recent, setRecent] = useState<string[]>([]);
-  const [tick, setTick] = useState(0);
-  useEffect(() => { getPlace().then(setPlace).catch(() => setPlace(LUANDA)); load<string[]>(RECENT_KEY, []).then(setRecent); }, []);
+  const [sel, setSel] = useState<number | null>(initialHit ? 0 : null);
+  const [line, setLine] = useState<[number, number][] | null>(null);
+  const [snap, setSnap] = useState(initialHit ? 1 : 0);
+  const center = useRef<LatLon | null>(null);
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
+
+  useEffect(() => {
+    getPlace().then((p) => { if (!alive.current) return; setPlace(p); if (!initialHit && !p.approximate) map.current?.flyTo(p, 14); }).catch(() => { if (alive.current) setPlace(LUANDA); });
+    load<string[]>(RECENT_KEY, []).then((r) => { if (alive.current) setRecent(Array.isArray(r) ? r : []); });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const r = useResource({
     load: () => {
-      const cat = query!.bounded ? NEARBY.find((n) => n.q === query!.q) : undefined;
-      return cat && place ? overpass(cat.tag, place) : nominatim(query!.q, place ?? undefined, query!.bounded);
+      const near = center.current ?? place ?? LUANDA;
+      const cat = query?.bounded ? NEARBY.find((n) => n.q === query.q) : undefined;
+      return cat ? overpass(cat.tag, near) : nominatim(query?.q ?? '', near, !!query?.bounded);
     },
-    enabled: !!query && !!place, deps: [query?.q, query?.bounded, place?.lat, place?.lon],
+    enabled: !!query && !!place, deps: [query?.q, query?.bounded, !!place],
   });
-  const hits = useMemo(() => (place && r.data ? [...r.data].sort((a, b) => distanceKm(place, +a.lat, +a.lon) - distanceKm(place, +b.lat, +b.lon)) : []), [r.data, place]);
+  const origin = place ?? LUANDA;
+  const hits = useMemo<Hit[]>(() => {
+    if (initialHit && !query) return [initialHit];
+    const list = (r.data ?? []).filter(valid);
+    return [...list].sort((a, b) => distanceKm(origin, +a.lat, +a.lon) - distanceKm(origin, +b.lat, +b.lon)).slice(0, 40);
+  }, [r.data, origin, initialHit, query]);
+  const markers = useMemo(() => hits.map((h) => ({ lat: +h.lat, lon: +h.lon, label: nameOf(h) })), [hits]);
+  const selected = sel != null && sel < hits.length ? hits[sel] : null;
+  const me = useMemo(() => (place && !place.approximate ? { lat: place.lat, lon: place.lon } : null), [place]);
+
+  // Resultados novos: enquadra no mapa. Lugar vindo da pesquisa global: voa até lá.
+  useEffect(() => {
+    if (initialHit && !query) { map.current?.flyTo({ lat: +initialHit.lat, lon: +initialHit.lon }, 16); return; }
+    if (!hits.length) return;
+    setSel(null);
+    map.current?.fit(hits.slice(0, 30).map((h) => ({ lat: +h.lat, lon: +h.lon })), 15);
+  }, [r.data, initialHit, query]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Rota desenhada: enquadra a rota toda.
+  useEffect(() => {
+    if (line && line.length > 1) map.current?.fit(line.filter((_, i) => i % 4 === 0 || i === line.length - 1).map(([lat, lon]) => ({ lat, lon })), 16);
+  }, [line]);
+
+  const pick = (i: number) => {
+    const h = hits[i];
+    if (!h) return;
+    tap('select');
+    Keyboard.dismiss();
+    setSel(i);
+    setSnap(1);
+    map.current?.flyTo({ lat: +h.lat, lon: +h.lon }, 16);
+  };
 
   const search = (v: string) => {
     const t = v.trim();
+    Keyboard.dismiss();
+    setSel(null);
     if (!t) { setQuery(null); return; }
     setQ(t);
     setQuery({ q: t, bounded: false });
+    setSnap(1);
     const next = [t, ...recent.filter((x) => x.toLowerCase() !== t.toLowerCase())].slice(0, 8);
     setRecent(next);
     save(RECENT_KEY, next);
+  };
+  const category = (cq: string) => {
+    Keyboard.dismiss();
+    setSel(null);
+    if (query?.q === cq && query.bounded) { setQuery(null); setSnap(0); return; }
+    setQuery({ q: cq, bounded: true });
+    setSnap(1);
   };
   const clearRecent = () => { setRecent([]); save(RECENT_KEY, []); };
 
   const useMine = async () => {
     resetPlace();
-    setPlace(null);
     const p = await getPlace().catch(() => LUANDA);
+    if (!alive.current) return;
     setPlace(p);
-    setTick((t) => t + 1);
-    if (p === LUANDA) {
-      const perm = await Location.getForegroundPermissionsAsync().catch(() => null);
-      if (perm && perm.status !== 'granted' && perm.canAskAgain === false) {
-        Alert.alert('Localização recusada', 'Para usar a sua posição, abra as definições da app e autorize a Localização.', [
-          { text: 'Agora não', style: 'cancel' },
-          { text: 'Abrir definições', onPress: () => { Linking.openSettings().catch(() => {}); } },
-        ]);
-      } else if (perm?.status === 'granted') {
-        Alert.alert('Sem posição', 'Não consegui ler a posição do aparelho. Confirme que a localização está ligada e tente de novo.');
-      }
+    if (!p.approximate) { center.current = null; map.current?.flyTo(p, 15); return; }
+    const perm = await Location.getForegroundPermissionsAsync().catch(() => null);
+    if (perm && perm.status !== 'granted' && perm.canAskAgain === false) {
+      Alert.alert('Localização recusada', 'Para usar a sua posição, abra as definições da app e autorize a Localização.', [
+        { text: 'Agora não', style: 'cancel' },
+        { text: 'Abrir definições', onPress: () => { Linking.openSettings().catch(() => {}); } },
+      ]);
+    } else if (perm?.status === 'granted') {
+      Alert.alert('Sem posição', 'Não consegui ler a posição do aparelho. Confirme que a localização está ligada e tente de novo.');
     }
   };
 
-  return (
-    <Screen title="Mapas" onRefresh={() => { if (query) r.reload(); setTick((t) => t + 1); }}>
-      <MapView center={place ?? LUANDA} me={place && !place.approximate ? place : null} markers={hits.slice(0, 30).map((h) => ({ lat: +h.lat, lon: +h.lon, label: h.name || h.display_name.split(',')[0] }))}
-        height={340} onSelect={(i) => hits[i] && go('maps', 'place', { hit: hits[i] })} />
-      {place ? <TempoAqui key={`${place.lat},${place.lon},${tick}`} place={place} /> : <Loading label="A obter localização" />}
-      {place?.approximate && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <T size={13} muted style={{ flex: 1 }}>{place === LUANDA ? 'Sem acesso à sua posição: os resultados são à volta de Luanda.' : 'Posição aproximada.'}</T>
-          <Button kind="ghost" label="Usar a minha localização" onPress={useMine} />
-        </View>
-      )}
-      <SearchField placeholder="Procurar lugar ou morada" value={q} onChangeText={setQ} onSubmit={search} />
-      {recent.length > 0 && (
-        <>
-          <SectionTitle action={<Pressable onPress={clearRecent} accessibilityRole="button" hitSlop={12} style={{ minHeight: 32, justifyContent: 'center' }}><T size={13} weight="600">Limpar</T></Pressable>}>Pesquisas recentes</SectionTitle>
-          <Chips>{recent.map((t) => <Chip key={t} label={t} active={query?.q === t && !query.bounded} onPress={() => search(t)} />)}</Chips>
-        </>
-      )}
-      <SectionTitle>Perto de si</SectionTitle>
-      <Chips>{NEARBY.map((n) => <Chip key={n.q} label={n.label} active={query?.q === n.q} onPress={() => setQuery({ q: n.q, bounded: true })} />)}</Chips>
-      {r.status === 'loading' && query && <Loading label="A procurar" />}
-      {r.status === 'error' && query && <ErrorState message={r.error ?? 'A pesquisa falhou. Tente de novo.'} onRetry={r.reload} />}
-      {query && r.status === 'ready' && hits.length === 0 && <EmptyState title="Sem resultados nesta zona" hint="Experimente outro nome ou uma morada mais completa." />}
-      {query && place && hits.map((h) => (
-        <Row key={h.place_id} title={h.name || h.display_name.split(',')[0]} subtitle={`${distanceKm(place, +h.lat, +h.lon).toFixed(1)} km, ${h.display_name.split(',').slice(1, 3).join(',').trim()}`}
-          onPress={() => go('maps', 'place', { hit: h })} />
-      ))}
-      <Attribution>Dados de mapa © colaboradores do OpenStreetMap (ODbL), mosaicos © CARTO, pesquisa por Nominatim e Overpass, rotas por OSRM. Tempo por Open-Meteo (CC BY 4.0).</Attribution>
-    </Screen>
-  );
-}
-
-const abrir = (url: string) => { Linking.openURL(url).catch(() => Alert.alert('Não foi possível abrir', 'Nenhuma app de mapas deste aparelho abriu o local.')); };
-
-function PlaceScreen({ params }: ScreenProps) {
-  const h = params.hit as Hit | undefined;
-  const openExternal = useExternalApp();
-  if (!h || !h.lat || !h.lon) {
-    return <Screen title="Lugar"><EmptyState title="Lugar indisponível" hint="Volte à pesquisa e escolha o lugar de novo." /></Screen>;
-  }
-  const name = h.name || h.display_name.split(',')[0];
-  const ll = `${h.lat},${h.lon}`;
-  const osm = `https://www.openstreetmap.org/?mlat=${h.lat}&mlon=${h.lon}#map=17/${h.lat}/${h.lon}`;
-  return (
-    <Screen title={name}>
-      <PlaceMap hit={h} />
-      <Card><T selectable>{h.display_name}</T></Card>
-      <Button label="Navegar com Google Maps" onPress={() => openExternal({ appId: 'googlemaps', deepLink: `comgooglemaps://?daddr=${ll}&directionsmode=driving`, androidDeepLink: `google.navigation:q=${ll}`, webUrl: `https://www.google.com/maps/dir/?api=1&destination=${ll}`, alternative: { label: 'Ver no OpenStreetMap', run: () => openExternal({ appId: 'none', webUrl: osm }) } })} />
-      <Button kind="ghost" label="Navegar com Waze" onPress={() => openExternal({ appId: 'waze', deepLink: `waze://?ll=${ll}&navigate=yes`, webUrl: `https://www.waze.com/ul?ll=${ll}&navigate=yes`, alternative: { label: 'Ver no OpenStreetMap', run: () => openExternal({ appId: 'none', webUrl: osm }) } })} />
-      {Platform.OS === 'ios' && <Button kind="ghost" label="Abrir no Mapas da Apple" onPress={() => abrir(`maps://?daddr=${ll}`)} />}
-      {Platform.OS === 'android' && <Button kind="ghost" label="Escolher app de mapas" onPress={() => abrir(`geo:${ll}?q=${ll}(${encodeURIComponent(name)})`)} />}
-      <Button kind="ghost" label="Ver no OpenStreetMap" onPress={() => openExternal({ appId: 'none', webUrl: osm })} />
-    </Screen>
-  );
-}
-
-/** Mapa do lugar com a rota de carro a partir da posição actual (OSRM, servidor público de demonstração). */
-function PlaceMap({ hit }: { hit: Hit }) {
-  const [me, setMe] = useState<Place | null>(null);
-  useEffect(() => { getPlace().then((p) => setMe(p.approximate ? null : p)).catch(() => setMe(null)); }, []);
-  const route = useResource({
-    load: async () => {
-      const r = await getJson<{ routes: { distance: number; duration: number; geometry: { coordinates: [number, number][] } }[] }>(
-        `https://router.project-osrm.org/route/v1/driving/${me!.lon},${me!.lat};${hit.lon},${hit.lat}?overview=simplified&geometries=geojson`, { ttlMs: 10 * 60000, timeoutMs: 15000 });
-      const best = r.routes?.[0];
-      return best ? { km: best.distance / 1000, min: best.duration / 60, line: best.geometry.coordinates.map(([lon, lat]) => [lat, lon] as [number, number]) } : null;
-    },
-    enabled: !!me, deps: [me?.lat, me?.lon, hit.lat, hit.lon],
+  // Voltar do Android: primeiro fecha o lugar, depois a pesquisa.
+  useBackIntercept(() => {
+    if (selected) { setSel(null); return true; }
+    if (query) { setQuery(null); setQ(''); setSnap(0); return true; }
+    return false;
   });
-  return (
-    <>
-      <MapView center={{ lat: +hit.lat, lon: +hit.lon }} me={me} markers={[{ lat: +hit.lat, lon: +hit.lon, label: hit.name || hit.display_name.split(',')[0] }]} route={route.data?.line ?? null} zoom={16} height={300} />
-      {route.data && <T size={14} muted>{`De carro: ${route.data.km.toFixed(1)} km, cerca de ${Math.max(1, Math.round(route.data.min))} min.`}</T>}
-    </>
+
+  const weather = useResource({ load: () => getWeather(origin.lat, origin.lon), enabled: !!place, deps: [origin.lat, origin.lon] });
+
+  const snaps = useMemo(() => [128 + insets.bottom + playerInset, Math.round(H * 0.46), Math.round(H * 0.86)], [H, insets.bottom, playerInset]);
+  const topSpace = insets.top + 8 + 50 + 10 + 36 + 12;
+  const padding = useMemo(() => ({ top: topSpace, bottom: Math.min(snaps[snap], snaps[1]) }), [topSpace, snaps, snap]);
+
+  const title = selected ? nameOf(selected) : query ? (query.bounded ? NEARBY.find((n) => n.q === query.q)?.label ?? 'Resultados' : query.q) : 'Perto de si';
+  const sub = selected
+    ? (me ? `${km(distanceKm(me, +selected.lat, +selected.lon))} daqui` : addrOf(selected))
+    : query
+      ? (r.status === 'loading' ? 'A procurar' : r.status === 'error' ? 'A pesquisa falhou' : `${hits.length} ${hits.length === 1 ? 'lugar' : 'lugares'}`)
+      : weather.data ? `${Math.round(weather.data.temp)}°, ${describe(weather.data.code).toLowerCase()}` : place?.approximate ? 'Posição aproximada' : 'Pesquise ou escolha uma categoria';
+
+  const header = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: 12 }}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Dot size={22} numberOfLines={1} accessibilityRole="header">{title}</Dot>
+        <T size={13} muted numberOfLines={1}>{sub}</T>
+      </View>
+      {(selected || query) && (
+        <IconButton label={selected ? 'Voltar aos resultados' : 'Fechar a pesquisa'} size={40}
+          onPress={() => { if (selected) setSel(null); else { setQuery(null); setQ(''); setSnap(0); } }}>
+          <Cruz color={theme.ink} />
+        </IconButton>
+      )}
+    </View>
   );
+
+  const floating = (
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: -60, height: 56, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingHorizontal: 16, opacity: snap === 2 ? 0 : 1 }}>
+      <View pointerEvents="none" style={{ borderRadius: 8, overflow: 'hidden', marginBottom: 2 }}>
+        <Glass style={{ paddingHorizontal: 8, paddingVertical: 2 }}>
+          <T size={10} muted>© OpenStreetMap, OpenMapTiles, OpenFreeMap</T>
+        </Glass>
+      </View>
+      <Pressable onPress={() => { tap('select'); useMine(); }} accessibilityRole="button" accessibilityLabel="Ir para a minha localização" hitSlop={6}
+        style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, overflow: 'hidden', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+        <Glass strong style={{ flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+          <Alvo color={me ? theme.accent : theme.ink} />
+        </Glass>
+      </Pressable>
+    </View>
+  );
+
+  let content: React.ReactNode;
+  if (selected) {
+    content = <PlaceDetails key={selected.place_id} hit={selected} me={place} onRoute={setLine} onUseMine={useMine} />;
+  } else if (query) {
+    if (r.status === 'loading' && !initialHit) content = <Loading label="A procurar" />;
+    else if (r.status === 'error') content = <ErrorState message={r.error ?? 'A pesquisa falhou. Verifique a ligação e tente de novo.'} onRetry={r.reload} />;
+    else if (hits.length === 0) content = <EmptyState title="Sem resultados nesta zona" hint="Mova o mapa para outra zona, experimente outro nome ou uma morada mais completa." />;
+    else content = hits.map((h, i) => (
+      <Row key={`${h.place_id}-${i}`} title={nameOf(h)} subtitle={`${km(distanceKm(origin, +h.lat, +h.lon))}${addrOf(h) ? `, ${addrOf(h)}` : ''}`} onPress={() => pick(i)} />
+    ));
+  } else {
+    content = (
+      <View style={{ gap: 14 }}>
+        {place?.approximate && (
+          <Card>
+            <T size={14} muted>{place === LUANDA ? 'Sem acesso à sua posição: o mapa e as pesquisas ficam à volta de Luanda.' : 'Posição aproximada.'}</T>
+            <View style={{ flexDirection: 'row', marginTop: 10 }}><Button kind="ghost" label="Usar a minha localização" onPress={useMine} /></View>
+          </Card>
+        )}
+        {weather.data && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 4 }}>
+            <Dot size={40}>{`${Math.round(weather.data.temp)}°`}</Dot>
+            <View style={{ flex: 1 }}>
+              <T weight="600">{describe(weather.data.code)}</T>
+              <T size={13} muted>{`Máxima ${Math.round(weather.data.max)}°, mínima ${Math.round(weather.data.min)}°, vento ${Math.round(weather.data.wind)} km/h`}</T>
+            </View>
+          </View>
+        )}
+        {recent.length > 0 ? (
+          <View>
+            <SectionTitle action={<Pressable onPress={() => { tap('select'); clearRecent(); }} accessibilityRole="button" hitSlop={12} style={{ minHeight: 44, justifyContent: 'center' }}><T size={13} weight="600">Limpar</T></Pressable>}>Pesquisas recentes</SectionTitle>
+            {recent.map((t) => <Row key={t} title={t} onPress={() => search(t)} />)}
+          </View>
+        ) : (
+          <EmptyState title="Procure um lugar ou uma morada" hint="Ou toque numa categoria no topo para ver o que há perto." />
+        )}
+        <T size={11} muted>Mapa por OpenFreeMap com dados OpenMapTiles e © colaboradores do OpenStreetMap (ODbL). Pesquisa por Nominatim e Overpass, rotas por OSRM, tempo por Open-Meteo (CC BY 4.0).</T>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <MapView ref={map} center={initialHit ? { lat: +initialHit.lat, lon: +initialHit.lon } : origin} zoom={initialHit ? 16 : 13}
+        me={me} markers={markers} selected={sel} route={selected ? line : null} padding={padding}
+        onSelect={(i) => pick(i)} onMove={(c) => { center.current = c; }} onTapMap={() => { Keyboard.dismiss(); if (snap > 0 && !selected) setSnap(0); }} />
+
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 8, gap: 10 }}>
+        <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, width: '100%', maxWidth: 680, alignSelf: 'center' }}>
+          {depth > 1 && (
+            <Pressable onPress={() => { tap('select'); if (!runBackInterceptors()) back(); }} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={6}
+              style={({ pressed }) => ({ width: 50, height: 50, borderRadius: 25, overflow: 'hidden', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+              <Glass strong style={{ flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 25, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+                <View style={{ width: 10, height: 10, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: theme.ink, transform: [{ rotate: '45deg' }], marginLeft: 4 }} />
+              </Glass>
+            </Pressable>
+          )}
+          <Glass strong style={{ flex: 1, height: 50, borderRadius: 25, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 6, gap: 10 }}>
+            <Lupa color={theme.muted} />
+            <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => search(q)} placeholder="Procurar lugar ou morada" placeholderTextColor={theme.muted}
+              returnKeyType="search" accessibilityLabel="Procurar lugar ou morada" autoCorrect={false}
+              style={{ flex: 1, fontSize: 16, color: theme.ink, paddingVertical: 0, height: 50 }} />
+            {!!q && (
+              <Pressable onPress={() => { tap('select'); setQ(''); if (query && !query.bounded) { setQuery(null); setSnap(0); } }} accessibilityRole="button" accessibilityLabel="Limpar pesquisa" hitSlop={8}
+                style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' }}>
+                <Cruz color={theme.muted} />
+              </Pressable>
+            )}
+          </Glass>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingHorizontal: 12 }} style={{ flexGrow: 0 }}>
+          {NEARBY.map((n) => <MapChip key={n.q} label={n.label} active={query?.q === n.q && query.bounded} onPress={() => category(n.q)} />)}
+        </ScrollView>
+      </View>
+
+      <MapSheet snaps={snaps} index={snap} onIndex={setSnap} header={header} floating={floating}>
+        <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: snaps[snaps.length - 1] - snaps[snap] + insets.bottom + playerInset + 24, gap: 4 }}>
+          {content}
+        </ScrollView>
+      </MapSheet>
+    </View>
+  );
+}
+
+/** Lugar aberto pela pesquisa global: abre o mapa de ecrã inteiro já nesse lugar. */
+function PlaceScreen({ params }: ScreenProps) {
+  return <MapsHome params={params} />;
 }
 
 function WeatherCard() {
   const { go } = useNav();
   const { theme } = useTheme();
   const [place, setPlace] = useState<Place | null>(null);
-  useEffect(() => { getPlace().then(setPlace).catch(() => setPlace(LUANDA)); }, []);
-  const w = useResource({ load: () => getWeather(place!.lat, place!.lon), enabled: !!place, deps: [place?.lat] });
+  useEffect(() => {
+    let on = true;
+    getPlace().then((p) => { if (on) setPlace(p); }).catch(() => { if (on) setPlace(LUANDA); });
+    return () => { on = false; };
+  }, []);
+  const w = useResource({ load: () => getWeather(place!.lat, place!.lon), enabled: !!place, deps: [place?.lat, place?.lon] });
   return (
     <Card onPress={() => go('maps')} accessibilityLabel="Abrir o Mapas com o tempo">
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -256,14 +527,14 @@ registerModule({
   HomeCard: WeatherCard,
   search: async (q) => {
     const place = await getPlace();
-    return (await nominatim(q, place)).slice(0, 4).map((h) => ({ id: `p-${h.place_id}`, moduleId: 'maps', title: h.name || h.display_name.split(',')[0], subtitle: h.display_name.split(',').slice(1, 3).join(',').trim(), screen: 'place', params: { hit: h } }));
+    return (await nominatim(q, place)).filter(valid).slice(0, 4).map((h) => ({ id: `p-${h.place_id}`, moduleId: 'maps', title: nameOf(h), subtitle: addrOf(h), screen: 'place', params: { hit: h } }));
   },
   sources: [
-    { name: 'Nominatim (OpenStreetMap)', url: 'https://nominatim.org/', licence: 'Sem chave; 1 pedido/s no servidor público; ODbL; servidor próprio em produção' },
-    { name: 'Open-Meteo', url: 'https://open-meteo.com/', licence: 'Sem chave; não comercial até 10 000/dia; CC BY 4.0' },
-    { name: 'CARTO basemaps', url: 'https://carto.com/basemaps', licence: 'Mosaicos gratuitos com atribuição, uso moderado' },
+    { name: 'OpenFreeMap', url: 'https://openfreemap.org/', licence: 'Mosaicos vectoriais sem chave nem registo; atribuição OpenMapTiles e OpenStreetMap' },
+    { name: 'MapLibre GL JS', url: 'https://maplibre.org/', licence: 'BSD-3-Clause' },
+    { name: 'Nominatim (OpenStreetMap)', url: 'https://nominatim.org/', licence: 'Sem chave; 1 pedido/s no servidor público; ODbL' },
     { name: 'Overpass API', url: 'https://overpass-api.de/', licence: 'Sem chave; uso moderado; ODbL' },
-    { name: 'OSRM', url: 'https://project-osrm.org/', licence: 'Servidor de demonstração, uso leve; BSD-2' },
-    { name: 'Leaflet', url: 'https://leafletjs.com/', licence: 'BSD-2-Clause' },
+    { name: 'OSRM', url: 'https://project-osrm.org/', licence: 'Servidor de demonstração, uso leve; BSD-2-Clause' },
+    { name: 'Open-Meteo', url: 'https://open-meteo.com/', licence: 'Sem chave; não comercial até 10 000/dia; CC BY 4.0' },
   ],
 });

@@ -65,3 +65,70 @@ export function useFadeIn(delay = 0) {
   }, [v, delay]);
   return { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] };
 }
+
+/*
+ * Ajudas partilhadas para os ecrãs. Tudo abaixo de 300 ms, com ease-out forte e sem animar a partir de escala 0.
+ * Com menos movimento pedido, os valores ficam logo no fim.
+ */
+
+/** Passo e limite da entrada em cascata: só os primeiros itens esperam, para a lista não demorar. */
+export const STAGGER = { step: 24, max: 3 } as const;
+
+/** Entrada em cascata de uma lista: cada item aparece e sobe 8 px, com um atraso pequeno conforme a posição. */
+export function useStagger(index: number) {
+  return useFadeIn(Math.min(Math.max(0, index), STAGGER.max) * STAGGER.step);
+}
+
+/** Escala ao carregar (0,97 em 160 ms), para Pressables próprios. */
+export function usePressScale(to = 0.97) {
+  const scale = useRef(new Animated.Value(1)).current;
+  const run = (v: number) => {
+    if (reduce) { scale.setValue(1); return; }
+    Animated.timing(scale, { toValue: v, duration: DUR.press, easing: EASE_OUT, useNativeDriver: true }).start();
+  };
+  return { style: { transform: [{ scale }] }, onPressIn: () => run(to), onPressOut: () => run(1) };
+}
+
+/**
+ * Troca de herói (capa, título do que está a tocar, livro em curso): quando a chave muda,
+ * o conteúdo novo aparece com opacidade e escala de 0,97 para 1, como uma passagem suave entre ecrãs.
+ */
+export function useHeroFade(key: string | number | null | undefined) {
+  const v = useRef(new Animated.Value(1)).current;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (reduce) { v.setValue(1); return; }
+    v.setValue(0);
+    Animated.timing(v, { toValue: 1, duration: DUR.enter, easing: EASE_OUT, useNativeDriver: true }).start();
+  }, [key, v]);
+  return { opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) }] };
+}
+
+/** Número que conta até ao valor novo em até 280 ms (passos, totais, saldos). */
+export function useCountUp(value: number, duration = 280) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    const start = from.current;
+    if (reduce || !Number.isFinite(value) || start === value) { from.current = value; setShown(value); return; }
+    const v = new Animated.Value(0);
+    const id = v.addListener(({ value: t }) => setShown(start + (value - start) * t));
+    Animated.timing(v, { toValue: 1, duration: Math.min(duration, 290), easing: EASE_OUT, useNativeDriver: false }).start(() => { from.current = value; setShown(value); });
+    return () => { v.removeListener(id); v.stopAnimation(); from.current = value; };
+  }, [value, duration]);
+  return shown;
+}
+
+/** Valor de 0 a 1 que corre uma vez ao montar e de novo sempre que o gatilho muda (ícones animados). */
+export function usePlay(trigger: unknown, duration = 280, auto = true) {
+  const v = useRef(new Animated.Value(auto && !reduce ? 0 : 1)).current;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; if (!auto) return; }
+    if (reduce) { v.setValue(1); return; }
+    v.setValue(0);
+    Animated.timing(v, { toValue: 1, duration: Math.min(duration, 290), easing: EASE_OUT, useNativeDriver: true }).start();
+  }, [trigger, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  return v;
+}

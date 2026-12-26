@@ -9,7 +9,8 @@
 
 export type ApiParam = 'id' | 'query' | 'value' | 'on';
 export type ApiAction = { type: string; id?: string; query?: string; value?: number; on?: boolean };
-export type ApiDef = { type: string; title: string; params: Partial<Record<ApiParam, string>>; example: string };
+/** internal: só se executa a partir do chat do FDAIE, nunca por uma ligação nothingapp://api (outra app não pode controlar o telefone). */
+export type ApiDef = { type: string; title: string; params: Partial<Record<ApiParam, string>>; example: string; internal?: boolean };
 
 export const API: ApiDef[] = [
   { type: 'open_module', title: 'Abrir uma app do NOTHING ou do telefone', params: { id: 'id ou nome da app' }, example: 'abrir rádio' },
@@ -31,6 +32,18 @@ export const API: ApiDef[] = [
   { type: 'set_theme', title: 'Aplicar um dos 10 temas prontos', params: { id: 'nome do tema' }, example: 'tema oceano' },
   { type: 'set_lock_theme', title: 'Mudar o tema do ecrã de bloqueio', params: { id: 'semana, data, grelha, anel, linha, minimo, papel, foto' }, example: 'bloqueio anel' },
   { type: 'add_task', title: 'Juntar uma tarefa à lista do FDAIE', params: { query: 'texto da tarefa' }, example: 'tarefa comprar pão' },
+  { type: 'open_panel', title: 'Abrir um painel do Android (Wi-Fi, Bluetooth, dados, etc.)', params: { id: 'wifi, internet, bluetooth, volume, nfc, location, airplane, battery, display, hotspot' }, example: 'abrir wi-fi' },
+  { type: 'media', title: 'Controlar a música que toca noutra app', params: { id: 'toggle, next, previous' }, example: 'música seguinte' },
+  { type: 'ringer', title: 'Mudar o modo do toque', params: { id: 'normal, vibrate, silent' }, example: 'modo silêncio' },
+  { type: 'sound', title: 'Abrir o centro de som ou aplicar uma predefinição', params: { id: 'nome da predefinição (opcional)' }, example: 'som graves' },
+  { type: 'phone_task', title: 'Fazer uma tarefa no telefone em vários passos, a tocar e escrever nas apps', params: { query: 'o objectivo, em poucas palavras' }, example: 'faz: no WhatsApp escreve olá ao Pedro', internal: true },
+  { type: 'system', title: 'Botões do sistema: voltar, início, recentes, notificações, definições rápidas, menu de energia, bloquear, captura de ecrã, ecrã dividido', params: { id: 'back, home, recents, notifications, quick_settings, power_dialog, lock_screen, screenshot, split_screen' }, example: 'captura de ecrã', internal: true },
+  { type: 'read_screen', title: 'Dizer o texto que está no ecrã', params: {}, example: 'o que está no ecrã', internal: true },
+  { type: 'tap', title: 'Tocar num botão ou texto do ecrã', params: { query: 'texto do botão' }, example: 'toca em Aceitar', internal: true },
+  { type: 'long_press', title: 'Tocar sem largar num texto do ecrã', params: { query: 'texto' }, example: 'toque longo em Fotos', internal: true },
+  { type: 'scroll', title: 'Deslizar o ecrã', params: { id: 'up, down, left, right' }, example: 'desliza para baixo', internal: true },
+  { type: 'type_text', title: 'Escrever no campo com o cursor', params: { query: 'texto a escrever' }, example: 'escreve bom dia', internal: true },
+  { type: 'write_pdf', title: 'Criar um PDF com um texto', params: { id: 'título', query: 'texto do documento' }, example: 'cria um pdf com a lista de compras', internal: true },
 ];
 
 export const API_TYPES = API.map((a) => a.type);
@@ -47,8 +60,11 @@ export function setApiHandler(fn: (a: ApiAction) => Promise<string | null>) {
   handler = fn;
   while (pending.length) fn(pending.shift()!).catch(() => {});
 }
+export const isInternalAction = (type: string) => !!API.find((x) => x.type === type)?.internal;
+
+/** Chamada de fora (ligação nothingapp://api): acções internas de controlo do telefone são recusadas. */
 export async function runApi(a: ApiAction): Promise<string | null> {
-  if (!API_TYPES.includes(a.type)) return null;
+  if (!API_TYPES.includes(a.type) || isInternalAction(a.type)) return null;
   if (!handler) { pending.push(a); return null; }
   return handler(a);
 }

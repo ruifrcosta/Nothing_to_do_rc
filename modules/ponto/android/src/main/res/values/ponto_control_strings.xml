@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ponto_control_label">NOTHING, controlo do telefone pelo FDAIE</string>
+    <string name="ponto_control_summary">Deixa o FDAIE abrir apps, tocar em botões, deslizar e escrever quando lho pedir.</string>
+    <string name="ponto_control_desc">Com este serviço ligado, o assistente FDAIE do NOTHING pode ler o texto visível no ecrã, tocar em botões, deslizar, escrever no campo com o cursor e usar os botões de voltar, início e recentes. Só age quando lhe pede algo no chat do FDAIE e mostra cada passo, com um botão Parar. Nunca lê campos de palavra-passe e não age em apps de bancos, carteiras ou gestores de palavras-passe, nem nas apps que juntar à lista de bloqueio. Antes de enviar mensagens, apagar, ligar ou pagar, pede a sua confirmação. Nada sai do telefone. Para desligar, volte a Definições, Acessibilidade, NOTHING, e desligue o interruptor.</string>
+</resources>

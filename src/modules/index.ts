@@ -16,3 +16,8 @@ import './ponto';
 import './browser';
 import './calendar';
 import './mail';
+import './tasks';
+import './notes';
+import './wallet';
+import './pdf';
+import './sound';

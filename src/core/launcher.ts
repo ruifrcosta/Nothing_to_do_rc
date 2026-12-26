@@ -62,6 +62,7 @@ export async function refreshApps(): Promise<InstalledApp[]> {
     try { Ponto.appsChanged(); } catch {}
     const list = await Ponto.listApps(await getMono());
     apps = list;
+    markSeen(list).catch(() => {});
     appListeners.forEach((l) => l(list));
     return list;
   } catch {
@@ -183,8 +184,20 @@ export function openInstalled(a: Pick<InstalledApp, 'package'> & { activity?: st
 
 export type HomeStyle = 'widgets' | 'grelha' | 'inteligente' | 'minimal' | 'paginas' | 'painel';
 export type IconSize = 'pequeno' | 'medio' | 'grande';
-export type LauncherPrefs = { style: HomeStyle; iconSize: IconSize; columns: 0 | 4 | 5 | 6; hidden: string[]; labels: boolean };
-const DEFAULT_PREFS: LauncherPrefs = { style: 'widgets', iconSize: 'medio', columns: 0, hidden: [], labels: true };
+/** Ordem da gaveta: alfabética, pelas mais usadas ou pelas instaladas há menos tempo. */
+export type SortMode = 'az' | 'uso' | 'recentes';
+export type LauncherPrefs = {
+  style: HomeStyle; iconSize: IconSize; columns: 0 | 4 | 5 | 6;
+  /** Apps escondidas: o nome do pacote para apps instaladas, a chave da entrada (m:, d:) para o resto. */
+  hidden: string[];
+  labels: boolean;
+  sort: SortMode;
+  /** Separadores na gaveta (Todas, Telefone, NOTHING, Pastas). */
+  drawerTabs: boolean;
+  /** Colunas da grelha de widgets do ecrã inicial; 0 escolhe conforme o ecrã. */
+  homeCols: 0 | 4 | 5;
+};
+const DEFAULT_PREFS: LauncherPrefs = { style: 'widgets', iconSize: 'medio', columns: 0, hidden: [], labels: true, sort: 'az', drawerTabs: true, homeCols: 0 };
 let prefs: LauncherPrefs | null = null;
 const prefListeners = new Set<(p: LauncherPrefs) => void>();
 
@@ -214,6 +227,131 @@ export function usePrefs() {
     };
   }, []);
   return p;
+}
+
+// ---- gaveta: pastas, duplicados e ordem
+
+/** Chaves estáveis das entradas da gaveta. */
+export const appKey = (a: { package: string; activity?: string | null }) => `a:${a.package}/${a.activity ?? ''}`;
+export const moduleKey = (id: string) => `m:${id}`;
+export const dupKey = (id: string) => `d:${id}`;
+export const folderKey = (id: string) => `f:${id}`;
+
+export type FolderColor = 'neutra' | 'escura' | 'destaque' | 'laranja' | 'verde' | 'azul' | 'violeta' | 'amarelo' | 'rosa' | 'ciano';
+export type Folder = { id: string; name: string; color: FolderColor; items: string[] };
+/** Segunda entrada da mesma app, com nome próprio. target é a chave da app (a:) ou do módulo (m:). */
+export type Duplicate = { id: string; target: string; label: string };
+export type DrawerData = { folders: Folder[]; dups: Duplicate[] };
+
+const EMPTY_DRAWER: DrawerData = { folders: [], dups: [] };
+let drawer: DrawerData | null = null;
+const drawerListeners = new Set<(d: DrawerData) => void>();
+let uid = 0;
+const newId = () => `${Date.now().toString(36)}${(uid++).toString(36)}`;
+
+export async function getDrawer(): Promise<DrawerData> {
+  if (!drawer) {
+    const saved = await load<Partial<DrawerData> | null>('launcher:drawer', null);
+    drawer = { folders: Array.isArray(saved?.folders) ? saved!.folders! : [], dups: Array.isArray(saved?.dups) ? saved!.dups! : [] };
+  }
+  return drawer;
+}
+
+async function setDrawer(next: DrawerData) {
+  // Uma pasta com menos de duas apps deixa de fazer sentido: desfaz-se e a app volta à gaveta.
+  drawer = { folders: next.folders.filter((f) => f.items.length > 1), dups: next.dups };
+  await save('launcher:drawer', drawer);
+  drawerListeners.forEach((l) => l(drawer!));
+}
+
+export function useDrawer() {
+  const [d, setD] = useState<DrawerData>(drawer ?? EMPTY_DRAWER);
+  useEffect(() => {
+    drawerListeners.add(setD);
+    getDrawer().then(setD);
+    return () => { drawerListeners.delete(setD); };
+  }, []);
+  return d;
+}
+
+/** Cria uma pasta com as entradas dadas (tiradas de outras pastas) e devolve o seu id. */
+export async function createFolder(keys: string[], name = 'Pasta'): Promise<string> {
+  const d = await getDrawer();
+  const id = newId();
+  const items = [...new Set(keys)];
+  const folders = d.folders.map((f) => ({ ...f, items: f.items.filter((k) => !items.includes(k)) }));
+  await setDrawer({ ...d, folders: [...folders, { id, name, color: 'neutra', items }] });
+  return id;
+}
+
+export async function addToFolder(folderId: string, key: string) {
+  const d = await getDrawer();
+  await setDrawer({ ...d, folders: d.folders.map((f) => (f.id === folderId ? { ...f, items: f.items.includes(key) ? f.items : [...f.items, key] } : { ...f, items: f.items.filter((k) => k !== key) })) });
+}
+
+export async function removeFromFolder(folderId: string, key: string) {
+  const d = await getDrawer();
+  await setDrawer({ ...d, folders: d.folders.map((f) => (f.id === folderId ? { ...f, items: f.items.filter((k) => k !== key) } : f)) });
+}
+
+export async function updateFolder(folderId: string, patch: Partial<Pick<Folder, 'name' | 'color'>>) {
+  const d = await getDrawer();
+  await setDrawer({ ...d, folders: d.folders.map((f) => (f.id === folderId ? { ...f, ...patch, name: (patch.name ?? f.name).trim() || 'Pasta' } : f)) });
+}
+
+/** Desfaz a pasta: as apps voltam à gaveta, nada é desinstalado. */
+export async function deleteFolder(folderId: string) {
+  const d = await getDrawer();
+  await setDrawer({ ...d, folders: d.folders.filter((f) => f.id !== folderId) });
+}
+
+export async function duplicateEntry(target: string, label: string): Promise<string> {
+  const d = await getDrawer();
+  const id = newId();
+  await setDrawer({ ...d, dups: [...d.dups, { id, target, label: label.trim() || 'Atalho' }] });
+  return id;
+}
+
+export async function renameDuplicate(id: string, label: string) {
+  const d = await getDrawer();
+  await setDrawer({ ...d, dups: d.dups.map((x) => (x.id === id ? { ...x, label: label.trim() || x.label } : x)) });
+}
+
+export async function removeDuplicate(id: string) {
+  const d = await getDrawer();
+  const key = dupKey(id);
+  await setDrawer({ folders: d.folders.map((f) => ({ ...f, items: f.items.filter((k) => k !== key) })), dups: d.dups.filter((x) => x.id !== id) });
+  const p = await getPrefs();
+  if (p.hidden.includes(key)) await setPrefs({ hidden: p.hidden.filter((x) => x !== key) });
+}
+
+/**
+ * Quando o NOTHING viu cada app pela primeira vez, para a ordem "Instaladas recentemente".
+ * O Android não dá a data de instalação a esta lista; na primeira leitura todas ficam com 0.
+ */
+let seen: Record<string, number> | null = null;
+const seenListeners = new Set<(s: Record<string, number>) => void>();
+async function markSeen(list: InstalledApp[]) {
+  if (!seen) seen = await load<Record<string, number>>('launcher:seen', {});
+  const first = Object.keys(seen).length === 0;
+  let changed = false;
+  const now = Date.now();
+  for (const a of list) if (!(a.package in seen)) { seen[a.package] = first ? 0 : now; changed = true; }
+  if (!changed) return;
+  const next = { ...seen };
+  seen = next;
+  save('launcher:seen', next);
+  seenListeners.forEach((l) => l(next));
+}
+
+export function useSeen() {
+  const [s, setS] = useState<Record<string, number>>(seen ?? {});
+  useEffect(() => {
+    seenListeners.add(setS);
+    if (!seen) load<Record<string, number>>('launcher:seen', {}).then((v) => { seen = seen ?? v; setS(seen); });
+    return () => { seenListeners.delete(setS); };
+  }, []);
+  return s;
 }
 
 export function openAppInfo(pkg: string) {

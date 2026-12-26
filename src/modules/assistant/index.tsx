@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Animated, PermissionsAndroid, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Animated, AppState, PermissionsAndroid, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { registerModule } from '../../core/registry';
-import { MODELS, cancelDownload, chat, downloadModel, removeModel, stopGenerating, structured, useLlm, warmUp, type ChatMsg, type LlmState } from '../../core/llm';
+import { MODELS, cancelDownload, chat, downloadModel, llmErrorText, removeModel, stopGenerating, structured, useLlm, warmUp, type ChatMsg, type LlmState } from '../../core/llm';
 import { load, save } from '../../core/storage';
 import { useNav } from '../../core/nav';
 import { useTheme } from '../../core/theme';
@@ -13,7 +13,11 @@ import type { InstalledApp } from '../../../modules/ponto';
 import { Ponto } from '../../../modules/ponto';
 import { searchStations, toTrack } from '../music';
 import { contextAnswer, contextFor, memoryCommand, routineCommand, splitCommands, suggestions } from './agent';
-import { API_TYPES, apiPrompt, setApiHandler } from '../../core/api';
+import { API_TYPES, setApiHandler } from '../../core/api';
+import { ACTION_PREFIX, LOOKS_LIKE_ACTION, SYSTEM, contextLine } from './prompt';
+import { CONTROL_OFF_TEXT, controlStatus, isRisky, resultText, runPhoneTask, screenSummary, toTargetApp, type Step } from './control';
+import { ControlScreen } from './ControlScreen';
+import { applySoundPreset } from '../sound';
 import { globalSearch } from '../../core/search';
 import { READY_THEMES, applyReadyTheme } from '../../core/themes';
 import { LOCK_STYLES, getLockLook, setLockLook } from '../../core/system';
@@ -21,10 +25,41 @@ import { readEvents } from '../calendar';
 import * as Calendar from 'expo-calendar/legacy';
 import { Bubble, Button, Card, Chip, Chips, Dot, Field, IconButton, Screen, T } from '../../ui/kit';
 
-type Msg = { role: 'user' | 'assistant'; content: string };
+type Msg = {
+  role: 'user' | 'assistant'; content: string;
+  /** Passos de uma tarefa no telefone (só no ecrã, não fica no histórico do modelo). */
+  steps?: Step[]; running?: boolean;
+  /** Pergunta de confirmação com botões. */
+  confirm?: { id: string; state: 'ask' | 'yes' | 'no' };
+};
 type Action = { type: string; id?: string; query?: string; on?: boolean; value?: number };
 
-type Device = { go: (id: string | null, screen?: string, params?: Record<string, unknown>) => void; play: (q: string) => Promise<boolean>; apps: InstalledApp[] };
+type Device = {
+  go: (id: string | null, screen?: string, params?: Record<string, unknown>) => void; play: (q: string) => Promise<boolean>; apps: InstalledApp[];
+  /** Confirmação no chat (só existe no ecrã do FDAIE; sem ela, acções de risco são recusadas). */
+  confirm?: (question: string) => Promise<boolean>;
+  /** Tarefa em vários passos no telefone (só no ecrã do FDAIE). */
+  task?: (goal: string) => Promise<string>;
+};
+
+const PANELS: Record<string, 'wifi' | 'internet' | 'bluetooth' | 'volume' | 'nfc' | 'location' | 'airplane' | 'battery' | 'display' | 'hotspot'> = {
+  wifi: 'wifi', 'wi-fi': 'wifi', internet: 'internet', dados: 'internet', 'dados moveis': 'internet', bluetooth: 'bluetooth', volume: 'volume', som: 'volume',
+  nfc: 'nfc', localizacao: 'location', location: 'location', gps: 'location', aviao: 'airplane', 'modo aviao': 'airplane', airplane: 'airplane',
+  bateria: 'battery', battery: 'battery', ecra: 'display', display: 'display', hotspot: 'hotspot', 'ponto de acesso': 'hotspot', 'partilha de internet': 'hotspot',
+};
+const SYSTEM_ACTIONS = ['back', 'home', 'recents', 'notifications', 'quick_settings', 'power_dialog', 'lock_screen', 'screenshot', 'split_screen'] as const;
+const SYSTEM_DONE: Record<string, string> = {
+  back: 'Voltei atrás.', home: 'Fui ao ecrã inicial.', recents: 'Abri as apps recentes.', notifications: 'Abri as notificações.', quick_settings: 'Abri as definições rápidas.',
+  power_dialog: 'Abri o menu de energia. Escolha a opção que quer.', lock_screen: 'Ecrã bloqueado.', screenshot: 'Captura de ecrã feita. Fica na galeria.', split_screen: 'Ecrã dividido.',
+};
+
+/** Acções que precisam do serviço de controlo: sem ele, o FDAIE explica como o ligar. */
+function needControl(): string | null {
+  const st = controlStatus();
+  if (st === 'unsupported') return 'O controlo do telefone só funciona na app instalada no Android.';
+  if (st === 'off') return CONTROL_OFF_TEXT;
+  return null;
+}
 
 /** Acções no telefone, pedidas por comando local ou pelo modelo no servidor. */
 async function runAction(a: Action, d: Device): Promise<string | null> {
@@ -119,6 +154,88 @@ async function runAction(a: Action, d: Device): Promise<string | null> {
     await saveTasks([...t, { id: String(Date.now()), text: a.query.slice(0, 200), done: false }]);
     return `Adicionei "${a.query}" às suas tarefas.`;
   }
+  if (a.type === 'open_panel' && a.id) {
+    if (!Ponto) return 'Os painéis do Android só abrem na app instalada.';
+    const k = PANELS[fold(a.id).replace(/^(o |a |as |os )/, '')];
+    if (!k) return `Os painéis que abro são: Wi-Fi, dados, Bluetooth, volume, NFC, localização, modo avião, bateria, ecrã e ponto de acesso.`;
+    return Ponto.openPanel(k) ? 'Abri o painel do Android. O Android só deixa ligar e desligar isto no próprio painel: toque no interruptor.' : 'Não consegui abrir esse painel.';
+  }
+  if (a.type === 'media' && Ponto) {
+    const act = a.id === 'next' || a.id === 'previous' ? a.id : 'toggle';
+    if (!Ponto.hasMediaAccess()) { Ponto.openMediaAccess(); return 'Para controlar a música de outras apps, autorize o NOTHING no acesso às notificações e peça de novo.'; }
+    Ponto.mediaAction(act);
+    return act === 'next' ? 'Seguinte.' : act === 'previous' ? 'Anterior.' : 'Feito.';
+  }
+  if (a.type === 'ringer' && Ponto && a.id) {
+    const mode = a.id === 'silent' || a.id === 'vibrate' ? a.id : 'normal';
+    if (!Ponto.setRinger(mode)) { Ponto.openDndAccess(); return 'Para mudar o modo do toque, autorize o NOTHING no acesso ao Não incomodar e peça de novo.'; }
+    return mode === 'silent' ? 'Telefone em silêncio.' : mode === 'vibrate' ? 'Telefone a vibrar.' : 'Toque normal.';
+  }
+  if (a.type === 'sound') {
+    if (a.id) {
+      const n = applySoundPreset(a.id);
+      if (n) return `Centro de som ligado com a predefinição ${n}.`;
+    }
+    d.go('sound');
+    return 'A abrir o centro de som.';
+  }
+  if (a.type === 'phone_task' && a.query) {
+    if (!d.task) return 'As tarefas no telefone só correm a partir do chat do FDAIE.';
+    return d.task(a.query);
+  }
+  if (a.type === 'system' && a.id) {
+    const id = (SYSTEM_ACTIONS as readonly string[]).includes(a.id) ? a.id : null;
+    if (!id) return null;
+    const off = needControl(); if (off) return off;
+    const r = Ponto!.globalAction(id as (typeof SYSTEM_ACTIONS)[number]);
+    return r === 'ok' ? SYSTEM_DONE[id] : resultText(r);
+  }
+  if (a.type === 'read_screen') {
+    const off = needControl() ?? (await toTargetApp()); if (off) return off;
+    try {
+      const r = await Ponto!.readScreen();
+      if (!r.ok) return resultText(r.reason ?? 'failed');
+      const { nodes } = screenSummary(r, 24);
+      const text = nodes.filter((n) => n.text).map((n) => n.text).join('. ');
+      return text ? `No ecrã: ${text.slice(0, 900)}.` : 'Não encontrei texto no ecrã.';
+    } catch { return 'Não consegui ler o ecrã.'; }
+  }
+  if ((a.type === 'tap' || a.type === 'long_press') && a.query) {
+    const off = needControl(); if (off) return off;
+    if (isRisky(a.query)) {
+      if (!d.confirm) return 'Esse toque pode enviar, apagar ou pagar algo: peça-o no chat do FDAIE para eu confirmar consigo.';
+      if (!(await d.confirm(`Posso tocar em "${a.query}"? Pode enviar, apagar, ligar, pagar ou aceitar algo.`))) return 'Não toquei.';
+    }
+    const away = await toTargetApp(); if (away) return away;
+    const r = a.type === 'tap' ? await Ponto!.tapText(a.query) : await Ponto!.longPressText(a.query);
+    const out = r === 'ok' ? `Toquei em ${a.query}.` : resultText(r);
+    try { Ponto!.toast(`FDAIE: ${out}`); } catch {}
+    return out;
+  }
+  if (a.type === 'scroll') {
+    const off = needControl() ?? (await toTargetApp()); if (off) return off;
+    const dir = a.id === 'up' || a.id === 'left' || a.id === 'right' ? a.id : 'down';
+    const r = await Ponto!.scroll(dir);
+    const out = r === 'ok' ? 'Deslizei.' : resultText(r);
+    try { Ponto!.toast(`FDAIE: ${out}`); } catch {}
+    return out;
+  }
+  if (a.type === 'type_text' && a.query) {
+    const off = needControl() ?? (await toTargetApp()); if (off) return off;
+    const r = await Ponto!.typeText(a.query);
+    const out = r === 'ok' ? 'Escrevi no campo. Não enviei nada.' : resultText(r);
+    try { Ponto!.toast(`FDAIE: ${out}`); } catch {}
+    return out;
+  }
+  if (a.type === 'write_pdf' && a.query) {
+    if (!Ponto) return 'Os PDF só se criam na app instalada no Android.';
+    try {
+      const title = (a.id || a.query.split(/[.\n]/)[0] || 'Documento').slice(0, 60);
+      const f = await Ponto.writePdf(title, a.query, title);
+      const opened = Ponto.openPdf(f.uri);
+      return `Criei o PDF ${f.name}, com ${f.pages} ${f.pages === 1 ? 'página' : 'páginas'}.${opened ? ' Abri-o para ver.' : ' Fica em Documentos do NOTHING.'}`;
+    } catch { return 'Não consegui criar o PDF. Verifique o espaço livre e tente de novo.'; }
+  }
   return null;
 }
 
@@ -140,6 +257,44 @@ export function ApiBridge() {
 async function device(input: string, d: Device): Promise<string | null> {
   const t = fold(input.trim()).replace(/[.!?]+$/, '');
   if (/^(que horas sao|horas)$/.test(t)) return `São ${new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}.`;
+  // Controlo do telefone: tarefas em vários passos e acções directas.
+  const raw = input.trim().replace(/[.!]+$/, '');
+  const task = raw.match(/^(?:faz|faça|fazer|no telefone|controla|tarefa no telefone)\s*:\s*(.+)$/i);
+  if (task) return runAction({ type: 'phone_task', query: task[1] }, d);
+  if (/^(controlo do telefone|controlar o telefone|ligar o controlo|activar o controlo|ativar o controlo)$/.test(t)) { d.go('assistant', 'control'); return 'A abrir o controlo do telefone.'; }
+  const typ = raw.match(/^(?:escreve|escrever|digita|digitar)(?:\s+aqui|\s+no campo)?\s*:\s*(.+)$/i) ?? raw.match(/^(?:escreve|escrever|digita|digitar)\s+(?:aqui|no campo)\s+(.+)$/i);
+  if (typ) return runAction({ type: 'type_text', query: typ[1] }, d);
+  const longM = t.match(/^(?:toque longo|pressiona sem largar|mantem premido) (?:no |na |em )?(.+)$/);
+  if (longM) return runAction({ type: 'long_press', query: longM[1] }, d);
+  // "toca em Aceitar" toca no ecrã; "toca rádio nacional" continua a ser música.
+  const tapM = t.match(/^(?:toca|toque|tocar|carrega|carregar|clica|clicar|prime|primir) (?:no |na |em |sobre )(?:botao )?(.+)$/);
+  if (tapM && !/^radio\b/.test(tapM[1])) return runAction({ type: 'tap', query: tapM[1] }, d);
+  const scr = t.match(/^(?:desliza|deslizar|rola|rolar|scroll)(?: o ecra)?(?: para)? (?:a |o )?(baixo|cima|esquerda|direita)$/);
+  if (scr) return runAction({ type: 'scroll', id: { baixo: 'down', cima: 'up', esquerda: 'left', direita: 'right' }[scr[1] as 'baixo'] }, d);
+  if (/^(o que esta no ecra|le o ecra|ler o ecra|le-me o ecra|o que diz o ecra)$/.test(t)) return runAction({ type: 'read_screen' }, d);
+  const sys: [RegExp, string][] = [
+    [/^(volta|voltar|volta atras|voltar atras|retroceder)$/, 'back'],
+    [/^(ecra inicial|inicio|ir para o inicio|vai para o inicio|pagina inicial)$/, 'home'],
+    [/^((abrir |abre |mostrar )?(as )?(apps )?recentes|multitarefa)$/, 'recents'],
+    [/^((abrir|abre|mostrar|mostra) (as )?notificacoes|notificacoes|puxar as notificacoes)$/, 'notifications'],
+    [/^((abrir|abre) (as )?)?definicoes rapidas$/, 'quick_settings'],
+    [/^((tira|tirar|faz|fazer) (uma )?)?(captura de ecra|print|screenshot)$/, 'screenshot'],
+    [/^(bloquear|bloqueia|tranca|trancar) (o )?(telefone|ecra|telemovel)$/, 'lock_screen'],
+    [/^(ecra dividido|dividir o ecra|dividir ecra)$/, 'split_screen'],
+    [/^(menu de energia|desligar o telefone|reiniciar o telefone|reiniciar)$/, 'power_dialog'],
+  ];
+  for (const [re, id] of sys) if (re.test(t)) return runAction({ type: 'system', id }, d);
+  const panel = t.match(/^(?:abrir|abre|abra|ligar|liga|desligar|desliga|ativar|activar|desativar|desactivar|mostrar|definicoes de|definicoes do|definicoes da) (?:o |a |os |as )?(wi-?fi|internet|dados|dados moveis|bluetooth|nfc|localizacao|gps|modo aviao|aviao|hotspot|ponto de acesso|partilha de internet)$/);
+  if (panel) return runAction({ type: 'open_panel', id: panel[1].replace('wifi', 'wi-fi') }, d);
+  const ring = t.match(/^(?:modo |por em |poe em |telefone em )?(silencio|silencioso|vibrar|vibracao|som normal|toque normal|modo normal)$/);
+  if (ring) return runAction({ type: 'ringer', id: /^silenc/.test(ring[1]) ? 'silent' : /^vibra/.test(ring[1]) ? 'vibrate' : 'normal' }, d);
+  if (/^(centro de som|equalizador|abrir o equalizador|abre o equalizador|abrir centro de som)$/.test(t)) return runAction({ type: 'sound' }, d);
+  const snd = t.match(/^(?:som|equalizador|predefinicao) (normal|graves|voz|agudos|kizomba|rock|pop|classica|noite|filmes)$/);
+  if (snd) return runAction({ type: 'sound', id: snd[1] }, d);
+  const pdf = raw.match(/^(?:cria|criar|faz|fazer|gera|gerar) (?:um )?pdf(?: com| sobre| de)?\s*:?\s+(.+)$/i) ?? raw.match(/^pdf\s*:\s*(.+)$/i);
+  if (pdf) return runAction({ type: 'write_pdf', query: pdf[1] }, d);
+  if (/^(musica |radio )?(seguinte|proxima musica)$/.test(t) && Ponto?.media().active) return runAction({ type: 'media', id: 'next' }, d);
+  if (/^(musica |radio )?(anterior|musica anterior)$/.test(t) && Ponto?.media().active) return runAction({ type: 'media', id: 'previous' }, d);
   const torch = t.match(/^(ligar|ligue|liga|acender|acende|desligar|desligue|desliga|apagar|apaga) (a )?lanterna$/);
   if (torch) return Ponto ? runAction({ type: 'torch', on: !/^(des|apag)/.test(torch[1]) }, d) : 'A lanterna só funciona na app instalada no Android.';
   const play = t.match(/^(?:tocar|toca|toque|ouvir|por|poe) (?:a )?(?:radio )?(.+)$/);
@@ -191,9 +346,8 @@ async function device(input: string, d: Device): Promise<string | null> {
   return null;
 }
 type Task = { id: string; text: string; done: boolean };
-const WELCOME: Msg = { role: 'assistant', content: 'Olá, sou o FDAIE e corro no seu telefone, sem servidor. Abro apps, toco rádio, controlo volume, brilho, lanterna e Não incomodar, leio o tempo, a agenda e a bateria, mudo o ecrã inicial e junto widgets. Guardo o que me pedir ("lembra-te que...") e corro rotinas ("bom dia", "boa noite", "modo foco"). Pode pedir várias coisas numa frase. Toque no microfone para falar.' };
+const WELCOME: Msg = { role: 'assistant', content: 'Olá, sou o FDAIE e corro no seu telefone, sem servidor. Abro apps, toco rádio, controlo volume, brilho, lanterna e Não incomodar, marco alarmes e lembretes, leio o tempo, a agenda e a bateria, crio PDF e ajusto o som. Com o controlo do telefone ligado, faço tarefas dentro das apps: diga, por exemplo, "faz: no WhatsApp escreve olá à Ana". Guardo o que me pedir ("lembra-te que...") e corro rotinas ("bom dia", "boa noite", "modo foco"). Toque no microfone para falar.' };
 
-const SYSTEM = 'És o FDAIE, o assistente do launcher NOTHING, a correr no telefone da pessoa. Responde em português de Angola, de forma breve e clara, sem travessões. Ajudas a responder a perguntas, organizar tarefas e planear o dia, e controlas o telefone através das acções do NOTHING.';
 
 async function loadTasks() { return load<Task[]>('assistant:tasks', []); }
 async function saveTasks(t: Task[]) { await save('assistant:tasks', t); }
@@ -233,25 +387,34 @@ const SCHEMA = {
   },
 };
 
-/** Frases que pedem uma acção ao telefone: só estas passam pela escolha de acção (mais lenta). */
-const LOOKS_LIKE_ACTION = /\b(abr[ea]|abrir|liga|ligar|deslig|p[oõ]e|por|mete|muda|mudar|aumenta|baixa|sobe|desce|toca|tocar|cria|criar|marca|marcar|lembra-me|acorda|alarme|temporizador|procura|pesquisa|junta|adiciona|aplica|tema|bloqueio|volume|brilho|lanterna|chama|telefona)\b/i;
-
-/** Prompt fixo (igual em todas as perguntas) para o modelo reaproveitar a leitura já feita. */
-const ACTION_SYSTEM = `${SYSTEM}\nResponde só em JSON: "reply" com a resposta curta e "action" com a acção do NOTHING (type "none" se não houver).\nAcções:\n${apiPrompt()}`;
-
-async function onDevice(history: Msg[], tasks: Task[], onText: (s: string) => void): Promise<{ reply: string; action?: Action }> {
+/**
+ * Resposta do modelo no telefone. Pedidos com cara de acção passam pela escolha estruturada
+ * (prefixo fixo com exemplos, em cache); se não houver acção, a conversa livre dá a resposta completa.
+ */
+async function onDevice(history: Msg[], tasks: Task[], nowPlaying: string | null, onText: (s: string) => void): Promise<{ reply: string; action?: Action }> {
   const c = await contextFor();
-  // O contexto que muda vai no fim, junto da pergunta, para o início do pedido ficar igual e em cache.
-  const ctxLine = `[Agora: ${new Date().toLocaleString('pt-PT', { weekday: 'long', hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'long' })}. Bateria ${c.battery ?? '?'}%. Próximo evento: ${c.nextEvent ?? 'nenhum'}. Tarefas: ${tasks.filter((t) => !t.done).map((t) => t.text).slice(0, 5).join('; ') || 'nenhuma'}. Sobre a pessoa: ${c.facts.slice(0, 8).join('; ') || 'nada'}.]`;
-  const past = history.slice(-6).map((m) => ({ role: m.role, content: m.content }) as ChatMsg);
+  const line = contextLine({ ...c, nowPlaying: nowPlaying ?? c.nowPlaying, tasks: tasks.filter((t) => !t.done).map((t) => t.text) });
+  // Conversa recente, com cada mensagem cortada, para caber no contexto do modelo.
+  const past = history.filter((m) => !m.steps && !m.confirm && m.content !== '...').slice(-6).map((m) => ({ role: m.role, content: m.content.slice(0, 700) }) as ChatMsg);
   const last = past[past.length - 1];
-  if (last) last.content = `${ctxLine}\n${last.content}`;
-  if (last && LOOKS_LIKE_ACTION.test(last.content)) {
-    const r = await structured<{ reply: string; action: Action }>([{ role: 'system', content: ACTION_SYSTEM }, ...past], SCHEMA);
-    if (r && typeof r.reply === 'string') return { reply: r.reply.trim() || 'Feito.', action: r.action?.type && r.action.type !== 'none' ? r.action : undefined };
+  if (!last) return { reply: 'Diga-me o que precisa.' };
+  const question = last.content;
+  // O contexto que muda vai no fim, junto da pergunta, para o início do pedido ficar igual e em cache.
+  last.content = `${line}\n${question}`;
+  if (LOOKS_LIKE_ACTION.test(fold(question))) {
+    // Para escolher a acção basta a pergunta e a troca anterior.
+    const r = await structured<{ reply: string; action: Action }>([...ACTION_PREFIX, ...past.slice(-3)], SCHEMA);
+    if (r && r.action?.type && r.action.type !== 'none') return { reply: (r.reply ?? '').trim(), action: r.action };
   }
   return { reply: await chat([{ role: 'system', content: SYSTEM }, ...past], onText) };
 }
+
+/**
+ * Estado da tarefa no telefone, fora do ecrã: se o NOTHING voltar ao início a meio (botão de início),
+ * a tarefa continua e o Parar do FDAIE, aberto de novo, chega-lhe.
+ */
+const taskState = { running: false, stop: false, subs: new Set<(running: boolean) => void>() };
+function setTaskRunning(v: boolean) { taskState.running = v; taskState.subs.forEach((f) => f(v)); }
 
 function AssistantHome() {
   const { theme } = useTheme();
@@ -260,8 +423,106 @@ function AssistantHome() {
   const { apps } = useInstalledApps();
   const llm = useLlm();
   const { route } = useNav();
+  const [msgs, setMsgsState] = useState<Msg[]>([WELCOME]);
+  const msgsRef = useRef<Msg[]>([WELCOME]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceOut, setVoiceOut] = useState(false);
+  const scroll = useRef<any>(null);
+  const appsRef = useRef(apps);
+  appsRef.current = apps;
+  const stopRef = useRef(false);
+  const [taskRunning, setTaskRunningState] = useState(taskState.running);
+  const [control, setControl] = useState(controlStatus());
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') setControl(controlStatus()); });
+    return () => sub.remove();
+  }, []);
+  useEffect(() => { taskState.subs.add(setTaskRunningState); return () => { taskState.subs.delete(setTaskRunningState); }; }, []);
+  const waiting = useRef(new Map<string, (yes: boolean) => void>());
+  useEffect(() => {
+    loadTasks().then((t) => { tasksRef.current = t; setTasks(t); });
+    load<Msg[]>('fdaie:history', []).then((h) => {
+      const clean = (Array.isArray(h) ? h : []).filter((m) => m && typeof m.content === 'string' && m.content !== WELCOME.content && !m.content.startsWith('Olá, sou o FDAIE') && !m.confirm);
+      if (clean.length && msgsRef.current.length <= 1) { msgsRef.current = [WELCOME, ...clean]; setMsgsState(msgsRef.current); }
+    });
+    load<boolean>('fdaie:voice', false).then(setVoiceOut);
+    // Ao sair do ecrã, confirmações por responder contam como não; a tarefa em si continua até Parar.
+    return () => { waiting.current.forEach((r) => r(false)); waiting.current.clear(); };
+  }, []);
+  useEffect(() => { if (llm.status === 'ready') warmUp(); }, [llm.status]);
+  // Histórico guardado no telefone (últimas 40 mensagens). Perguntas de confirmação não ficam guardadas.
+  const setMsgs = (m: Msg[]) => {
+    msgsRef.current = m;
+    setMsgsState(m);
+    save('fdaie:history', m.filter((x) => x.content !== WELCOME.content && x.content !== '...' && !x.confirm).map((x) => (x.running ? { ...x, running: false } : x)).slice(-40));
+  };
+  const append = (m: Msg) => { setMsgs([...msgsRef.current, m]); return msgsRef.current.length - 1; };
+  const patchAt = (idx: number, p: Partial<Msg>) => setMsgs(msgsRef.current.map((x, i) => (i === idx ? { ...x, ...p } : x)));
+  /** Texto a aparecer enquanto o modelo escreve (sem guardar a cada letra). */
+  const streamAt = (idx: number, content: string) => { msgsRef.current = msgsRef.current.map((x, i) => (i === idx ? { ...x, content } : x)); setMsgsState(msgsRef.current); };
+  const clearHistory = () => { msgsRef.current = [WELCOME]; setMsgsState([WELCOME]); save('fdaie:history', []); };
+  const say = (reply: string) => { if (voiceOut && Ponto) try { Ponto.speak(reply, 'pt-PT'); } catch {} };
+
+  /** Pergunta no chat com Confirmar e Cancelar; a tarefa espera pela resposta. */
+  const confirm = (question: string) => new Promise<boolean>((resolve) => {
+    if (stopRef.current) return resolve(false);
+    const id = `c${Date.now()}`;
+    waiting.current.set(id, resolve);
+    append({ role: 'assistant', content: question, confirm: { id, state: 'ask' } });
+    say(question);
+  });
+  const answer = (id: string, yes: boolean) => {
+    const r = waiting.current.get(id);
+    waiting.current.delete(id);
+    setMsgs(msgsRef.current.map((m) => (m.confirm?.id === id ? { ...m, confirm: { id, state: yes ? 'yes' : 'no' } } : m)));
+    r?.(yes);
+  };
+  /** Parar: tarefa em curso, confirmações à espera e o texto do modelo. */
+  const stopAll = () => {
+    stopRef.current = true;
+    taskState.stop = true;
+    waiting.current.forEach((r) => r(false));
+    waiting.current.clear();
+    setMsgs(msgsRef.current.map((m) => (m.confirm?.state === 'ask' ? { ...m, confirm: { ...m.confirm, state: 'no' } } : m)));
+    stopGenerating();
+  };
+
+  /** Tarefa em vários passos no telefone, com cada passo à vista no chat. */
+  const runTask = async (goal: string): Promise<string> => {
+    if (taskState.running) return 'Já há uma tarefa a correr no telefone. Toque em Parar antes de pedir outra.';
+    stopRef.current = false;
+    taskState.stop = false;
+    setTaskRunning(true);
+    const idx = append({ role: 'assistant', content: `Tarefa: ${goal}`, steps: [], running: true });
+    try {
+      const reply = await runPhoneTask(goal, {
+        onStep: (steps) => patchAt(idx, { steps }),
+        confirm,
+        shouldStop: () => stopRef.current || taskState.stop,
+        openApp: (name) => {
+          const f = fold(name.trim());
+          if (!f) return null;
+          const list = appsRef.current;
+          const app = list.find((x) => fold(x.label) === f) ?? list.find((x) => fold(x.label).startsWith(f)) ?? list.find((x) => fold(x.label).includes(f));
+          if (!app || !openInstalled(app)) return null;
+          return { label: app.label, package: app.package };
+        },
+      });
+      try { Ponto?.toast(`FDAIE: ${reply}`); } catch {}
+      return reply;
+    } catch (e) {
+      return llmErrorText(e);
+    } finally {
+      patchAt(idx, { running: false });
+      setTaskRunning(false);
+    }
+  };
+
   const dev: Device = {
-    go, apps,
+    go, apps, confirm, task: runTask,
     play: async (q) => {
       try {
         const list = await searchStations({ name: q }, 5);
@@ -271,23 +532,6 @@ function AssistantHome() {
       } catch { return false; }
     },
   };
-  const [msgs, setMsgsState] = useState<Msg[]>([WELCOME]);
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [listening, setListening] = useState(false);
-  const [voiceOut, setVoiceOut] = useState(false);
-  const scroll = useRef<any>(null);
-  useEffect(() => {
-    loadTasks().then((t) => { tasksRef.current = t; setTasks(t); });
-    load<Msg[]>('fdaie:history', []).then((h) => { const clean = h.filter((m) => m.content !== WELCOME.content && !m.content.startsWith('Olá, sou o FDAIE')); if (clean.length) setMsgsState([WELCOME, ...clean]); });
-    load<boolean>('fdaie:voice', false).then(setVoiceOut);
-  }, []);
-  useEffect(() => { if (llm.status === 'ready') warmUp(); }, [llm.status]);
-  // Histórico guardado no telefone (últimas 40 mensagens).
-  const setMsgs = (m: Msg[]) => { setMsgsState(m); save('fdaie:history', m.filter((x) => x.content !== WELCOME.content && x.content !== '...').slice(-40)); };
-  const clearHistory = () => { setMsgsState([WELCOME]); save('fdaie:history', []); };
-  const say = (reply: string) => { if (voiceOut && Ponto) try { Ponto.speak(reply, 'pt-PT'); } catch {} };
 
   const tasksRef = useRef<Task[]>([]);
   const updateTasks = (t: Task[]) => { tasksRef.current = t; setTasks(t); saveTasks(t); };
@@ -307,8 +551,13 @@ function AssistantHome() {
     if (ctx) return ctx;
     const n = fold(q).replace(/[.!?]+$/, '');
     if (/^(parar|pausa|pausar|continuar|retomar)( a)?( musica| radio)?$/.test(n) && player.track) { player.toggle(); return player.playing ? 'Pausa.' : 'A continuar.'; }
+    if (/^(parar|pausa|pausar|continuar|retomar)( a)?( musica)?$/.test(n) && !player.track && Ponto?.media().active) return runAction({ type: 'media', id: 'toggle' }, dev);
     if (/^(proxima|seguinte|proxima musica)$/.test(n) && player.track) { player.next(); return 'Seguinte.'; }
-    if (/^(o que esta a tocar|que musica e esta)$/.test(n)) return player.track ? `${player.track.title}, ${player.track.subtitle}.` : 'Nada a tocar no NOTHING.';
+    if (/^(o que esta a tocar|que musica e esta)$/.test(n)) {
+      if (player.track) return `${player.track.title}, ${player.track.subtitle}.`;
+      try { const m = Ponto?.media(); if (m?.active && m.title) return `${m.title}${m.artist ? `, ${m.artist}` : ''}.`; } catch {}
+      return 'Nada a tocar agora.';
+    }
     const l = await local(q, tasksRef.current);
     if (l) { updateTasks(l.tasks); return l.reply; }
     return device(q, dev);
@@ -316,9 +565,9 @@ function AssistantHome() {
 
   const listen = async () => {
     if (!Ponto || listening) return;
-    if (!Ponto.voiceAvailable()) return setMsgs([...msgs, { role: 'assistant', content: 'Este telefone não tem reconhecimento de fala. Nos Huawei sem serviços Google, instale um teclado ou serviço de voz e tente de novo.' }]);
+    if (!Ponto.voiceAvailable()) { append({ role: 'assistant', content: 'Este telefone não tem reconhecimento de fala. Nos Huawei sem serviços Google, instale um teclado ou serviço de voz e tente de novo.' }); return; }
     const perm = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
-    if (perm !== PermissionsAndroid.RESULTS.GRANTED) return setMsgs([...msgs, { role: 'assistant', content: 'Sem acesso ao microfone não consigo ouvir. Pode autorizar nas definições do Android.' }]);
+    if (perm !== PermissionsAndroid.RESULTS.GRANTED) { append({ role: 'assistant', content: 'Sem acesso ao microfone não consigo ouvir. Pode autorizar nas definições do Android.' }); return; }
     setListening(true);
     try {
       const heard = await Ponto.listen('pt-PT');
@@ -326,7 +575,7 @@ function AssistantHome() {
       send(heard);
     } catch (e: any) {
       setListening(false);
-      setMsgs([...msgs, { role: 'assistant', content: e?.code === 'empty' ? 'Não ouvi nada. Toque no microfone e fale.' : e?.code === 'network' ? 'O reconhecimento de fala precisa de internet neste telefone.' : 'Não consegui ouvir agora.' }]);
+      append({ role: 'assistant', content: e?.code === 'empty' ? 'Não ouvi nada. Toque no microfone e fale.' : e?.code === 'network' ? 'O reconhecimento de fala precisa de internet neste telefone.' : 'Não consegui ouvir agora.' });
     }
   };
 
@@ -336,48 +585,64 @@ function AssistantHome() {
     if (q && !asked.current) { asked.current = true; setTimeout(() => send(String(q)), 300); }
   }, [route.params]);
 
+  const busyRef = useRef(false);
   const send = async (input = text) => {
     const q = input.trim();
-    if (!q || busy) return;
-    setText('');
-    const history: Msg[] = [...msgs, { role: 'user', content: q }];
-    setMsgs(history);
-    // Vários pedidos numa frase: cada um é resolvido no telefone; se algum não for, vai tudo ao modelo.
-    const parts = splitCommands(q);
-    const answers: string[] = [];
-    for (const part of parts) {
-      const a = await handleLocal(part);
-      if (a === null) { answers.length = 0; break; }
-      answers.push(a);
-    }
-    if (answers.length === parts.length && answers.length) {
-      const reply = answers.join(' ');
-      setMsgs([...history, { role: 'assistant', content: reply }]);
-      return say(reply);
-    }
-    if (llm.status !== 'ready') {
-      const msg = llm.status === 'downloading'
-        ? `O modelo do FDAIE está a descarregar (${Math.round(llm.progress * 100)}%). Os comandos no telefone já funcionam.`
-        : 'Para conversar livremente, descarregue o modelo do FDAIE no cartão acima. Fica no telefone e funciona sem internet. Os comandos no telefone já funcionam.';
-      setMsgs([...history, { role: 'assistant', content: msg }]);
-      return;
-    }
+    if (!q || busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
-    setMsgs([...history, { role: 'assistant', content: '...' }]);
+    stopRef.current = false;
+    setText('');
+    append({ role: 'user', content: q });
     try {
-      const r = await onDevice(history.filter((m) => m.content !== WELCOME.content), tasksRef.current, (partial) => setMsgsState([...history, { role: 'assistant', content: partial }]));
-      let reply = r.reply;
-      if (r.action?.type === 'add_task' && r.action.query) {
-        updateTasks([...tasksRef.current, { id: String(Date.now()), text: r.action.query.slice(0, 200), done: false }]);
-      } else if (r.action) {
-        const done = await runAction(r.action, dev);
-        if (done && !reply.includes(done)) reply = `${reply} ${done}`.trim();
+      // Vários pedidos numa frase: cada um é resolvido no telefone; se algum não for, vai tudo ao modelo.
+      const parts = splitCommands(q);
+      const answers: string[] = [];
+      for (const part of parts) {
+        const a = await handleLocal(part);
+        if (a === null) { answers.length = 0; break; }
+        answers.push(a);
+        if (stopRef.current) break;
       }
-      setMsgs([...history, { role: 'assistant', content: reply }]);
-      say(reply);
-    } catch (e: any) {
-      setMsgs([...history, { role: 'assistant', content: e?.message === 'no_model' ? 'O modelo ainda não está pronto.' : 'Não consegui responder com o modelo do telefone. Feche outras apps e tente de novo.' }]);
-    } finally { setBusy(false); }
+      if (answers.length && (answers.length === parts.length || stopRef.current)) {
+        const reply = answers.join(' ');
+        append({ role: 'assistant', content: reply });
+        say(reply);
+        return;
+      }
+      if (llm.status !== 'ready') {
+        const msg = llm.status === 'downloading'
+          ? `O modelo do FDAIE está a descarregar (${Math.round(llm.progress * 100)}%). Os comandos no telefone já funcionam.`
+          : 'Para conversar e fazer tarefas nas apps, descarregue o modelo do FDAIE no cartão acima. Fica no telefone e funciona sem internet. Os comandos no telefone já funcionam.';
+        append({ role: 'assistant', content: msg });
+        return;
+      }
+      const history = msgsRef.current.filter((m) => m.content !== WELCOME.content);
+      const idx = append({ role: 'assistant', content: '...' });
+      let nowPlaying: string | null = null;
+      if (player.track) nowPlaying = `${player.track.title}${player.track.subtitle ? `, ${player.track.subtitle}` : ''} (no NOTHING)`;
+      try {
+        const r = await onDevice(history, tasksRef.current, nowPlaying, (partial) => streamAt(idx, partial));
+        let reply = r.reply;
+        if (r.action?.type === 'add_task' && r.action.query) {
+          updateTasks([...tasksRef.current, { id: String(Date.now()), text: r.action.query.slice(0, 200), done: false }]);
+          if (!reply) reply = `Adicionei "${r.action.query}" às suas tarefas.`;
+        } else if (r.action) {
+          if (r.action.type === 'phone_task') patchAt(idx, { content: reply || 'Vou fazer isso no telefone.' });
+          const done = await runAction(r.action, dev);
+          if (r.action.type === 'phone_task') { if (done) { append({ role: 'assistant', content: done }); say(done); } return; }
+          if (done && !reply.includes(done)) reply = `${reply} ${done}`.trim();
+          if (!done && !reply) reply = 'Não consegui fazer isso no telefone.';
+        }
+        patchAt(idx, { content: reply || 'Feito.' });
+        say(reply);
+      } catch (e) {
+        patchAt(idx, { content: llmErrorText(e) });
+      }
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
   };
 
   const open = tasks.filter((t) => !t.done);
@@ -395,6 +660,21 @@ function AssistantHome() {
     <Screen title="FDAIE" scroll={false} right={voiceToggle}>
       <ScrollView ref={scroll} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 16, gap: 14, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
         {llm.status !== 'ready' && <ModelCard state={llm} />}
+        {control === 'off' && (
+          <Pressable onPress={() => go('assistant', 'control')} accessibilityRole="button" accessibilityLabel="Ligar o controlo do telefone"
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: theme.muted }} />
+            <T size={14} style={{ flex: 1 }}>Controlo do telefone desligado</T>
+            <T size={13} muted>Como ligar</T>
+          </Pressable>
+        )}
+        {taskRunning && !busy && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
+            <T size={14} style={{ flex: 1 }}>Uma tarefa no telefone está a correr.</T>
+            <Button kind="ghost" label="Parar" onPress={stopAll} />
+          </View>
+        )}
         {open.length > 0 && (
           <Pressable onPress={() => setShowTasks((v) => !v)} accessibilityRole="button" accessibilityLabel={`${open.length} tarefas por fazer`}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
@@ -429,18 +709,29 @@ function AssistantHome() {
         ) : (
           msgs.slice(1).map((m, i) => m.role === 'user'
             ? <Bubble key={`${i}-u-${m.content.length}`} mine text={m.content} />
-            : (
-              <View key={`${i}-a`} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', maxWidth: '92%' }}>
-                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent, marginTop: 9 }} />
-                {m.content === '...' ? <Thinking /> : <T style={{ flex: 1, lineHeight: 24 }} selectable>{m.content}</T>}
-              </View>
-            ))
+            : m.steps
+              ? <StepsView key={`${i}-s`} title={m.content} steps={m.steps} running={!!m.running} onStop={stopAll} />
+              : (
+                <View key={`${i}-a`} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', maxWidth: '92%' }}>
+                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent, marginTop: 9 }} />
+                  <View style={{ flex: 1, gap: 10 }}>
+                    {m.content === '...' ? <Thinking /> : <T style={{ lineHeight: 24 }} selectable>{m.content}</T>}
+                    {m.confirm && (m.confirm.state === 'ask' ? (
+                      <View style={{ flexDirection: 'row', gap: 8 }}>
+                        <Button kind="accent" label="Confirmar" onPress={() => answer(m.confirm!.id, true)} />
+                        <Button kind="ghost" label="Cancelar" onPress={() => answer(m.confirm!.id, false)} />
+                      </View>
+                    ) : <T size={13} muted>{m.confirm.state === 'yes' ? 'Confirmado.' : 'Cancelado.'}</T>)}
+                  </View>
+                </View>
+              ))
         )}
       </ScrollView>
       <View style={{ paddingHorizontal: 12, paddingTop: 6, paddingBottom: 12, gap: 8 }}>
         {!empty && !text && !busy && (
           <Chips>
             {suggestions().slice(0, 4).map((sug) => <Chip key={sug} label={sug} onPress={() => send(sug)} />)}
+            <Chip label="Controlo do telefone" onPress={() => go('assistant', 'control')} />
             <Chip label="Limpar conversa" onPress={clearHistory} />
           </Chips>
         )}
@@ -454,7 +745,7 @@ function AssistantHome() {
             </IconButton>
           )}
           {(!!text.trim() || busy) && (
-            <IconButton label={busy ? 'A responder' : 'Enviar'} active onPress={() => (busy ? stopGenerating() : send())} size={44}>
+            <IconButton label={busy ? 'Parar' : 'Enviar'} active onPress={() => (busy ? stopAll() : send())} size={44}>
               {busy
                 ? <View style={{ width: 12, height: 12, borderRadius: 2, backgroundColor: '#FFFFFF' }} />
                 : <View style={{ width: 10, height: 10, borderLeftWidth: 2.5, borderTopWidth: 2.5, borderColor: '#FFFFFF', transform: [{ rotate: '45deg' }], marginTop: 4 }} />}
@@ -490,10 +781,35 @@ function Thinking() {
   );
 }
 
+/** Passos de uma tarefa no telefone, em lista, com Parar enquanto corre. */
+function StepsView({ title, steps, running, onStop }: { title: string; steps: Step[]; running: boolean; onStop: () => void }) {
+  const { theme } = useTheme();
+  const mark = (st: Step['status']) => (st === 'ok' ? theme.ink : st === 'run' || st === 'wait' ? theme.accent : st === 'fail' ? theme.accent : theme.muted);
+  const word = (st: Step['status']) => (st === 'ok' ? 'feito' : st === 'run' ? 'a fazer' : st === 'wait' ? 'à espera da sua confirmação' : st === 'fail' ? 'falhou' : 'parado');
+  return (
+    <View style={{ borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, paddingHorizontal: 16, paddingVertical: 12, gap: 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 }}>
+        <T weight="700" style={{ flex: 1 }} numberOfLines={2}>{title}</T>
+        {running && <Button kind="ghost" label="Parar" onPress={onStop} />}
+      </View>
+      {steps.length === 0 && running && <Thinking />}
+      {steps.map((st) => (
+        <View key={st.n} accessible accessibilityLabel={`Passo ${st.n}: ${st.text}, ${word(st.status)}`}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: mark(st.status), opacity: st.status === 'stop' ? 0.5 : 1 }} />
+          <T size={14} style={{ flex: 1 }}>{st.text}</T>
+          <T size={12} muted>{word(st.status)}</T>
+        </View>
+      ))}
+      {!running && steps.length > 0 && <T size={12} muted style={{ paddingTop: 4 }}>{`${steps.filter((x) => x.status === 'ok').length} de ${steps.length} passos feitos`}</T>}
+    </View>
+  );
+}
+
 function ModelCard({ state }: { state: LlmState }) {
   const { theme } = useTheme();
   if (state.status === 'ready') {
-    const m = MODELS.find((x) => x.id === state.id)!;
+    const m = MODELS.find((x) => x.id === state.id) ?? MODELS[0];
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
@@ -550,7 +866,7 @@ registerModule({
   glyph: 'F',
   tagline: 'O assistente do NOTHING: apps, música, tarefas e o seu dia',
   order: 0,
-  screens: { index: AssistantHome },
+  screens: { index: AssistantHome, control: ControlScreen },
   HomeCard: AssistantCard,
   search: async (q) => [{ id: 'ask', moduleId: 'assistant', title: `Perguntar ao FDAIE: ${q}`, subtitle: 'FDAIE', screen: 'index', params: { q } }],
   sources: [{ name: 'llama.rn (llama.cpp) com Qwen2.5 Instruct, no telefone', url: 'https://github.com/mybigday/llama.rn', licence: 'MIT (llama.rn, llama.cpp); Apache 2.0 (Qwen2.5)' }],

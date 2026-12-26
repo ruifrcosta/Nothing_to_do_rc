@@ -64,7 +64,11 @@ class PontoModule : Module() {
         }
 
         // A lista de apps só é relida quando o Android avisa que uma app foi instalada, removida ou actualizada.
-        OnCreate { Packages.register(ctx) }
+        OnCreate {
+            Packages.register(ctx)
+            Crash.install(ctx)
+            try { Sound.restore(ctx) } catch (e: Throwable) {}
+        }
         OnDestroy { Packages.unregister(ctx) }
         Function("appsChanged") { Packages.consume() }
 
@@ -360,6 +364,63 @@ class PontoModule : Module() {
                 }
             }
         }
+
+        // ---- controlo do telefone pelo FDAIE (serviço de acessibilidade, ligado pela pessoa)
+
+        Function("isControlEnabled") { PontoAccessibility.enabled(ctx) }
+        Function("isControlRunning") { PontoAccessibility.instance != null }
+        Function("openControlSettings") {
+            start(PontoAccessibility.settingsIntent(ctx)) || start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+        Function("controlForeground") { PontoAccessibility.foreground() }
+        Function("controlPreviousApp") { PontoAccessibility.previousApp(ctx) }
+        Function("globalAction") { name: String -> PontoAccessibility.global(ctx, name) }
+        AsyncFunction("readScreen") { PontoAccessibility.readScreen(ctx) }
+        AsyncFunction("tapText") { text: String -> PontoAccessibility.tapText(ctx, text, false) }
+        AsyncFunction("longPressText") { text: String -> PontoAccessibility.tapText(ctx, text, true) }
+        AsyncFunction("tapAt") { x: Double, y: Double -> PontoAccessibility.tapAt(ctx, x.toFloat(), y.toFloat(), false) }
+        AsyncFunction("scroll") { direction: String -> PontoAccessibility.scroll(ctx, direction) }
+        AsyncFunction("typeText") { text: String -> PontoAccessibility.typeText(ctx, text) }
+        Function("controlDenyList") { mapOf("builtIn" to PontoAccessibility.builtInDeny(), "user" to PontoAccessibility.userDeny(ctx)) }
+        Function("setControlDenyList") { list: List<String> -> PontoAccessibility.setUserDeny(ctx, list); true }
+        Function("isPackageBlocked") { pkg: String -> PontoAccessibility.isDenied(ctx, pkg) }
+        /** Aviso curto por cima de qualquer app, para mostrar o passo que o FDAIE está a fazer. */
+        Function("toast") { text: String ->
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                try { android.widget.Toast.makeText(ctx, text.take(160), android.widget.Toast.LENGTH_SHORT).show() } catch (e: Exception) {}
+            }
+            true
+        }
+        /** Traz o NOTHING para a frente (para pedir uma confirmação no chat durante uma tarefa). */
+        Function("bringToFront") {
+            val i = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
+            if (i == null) false else start(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        }
+
+        // ---- centro de som (android.media.audiofx)
+
+        Function("soundInfo") { Sound.info(ctx) }
+        Function("soundEnable") { on: Boolean -> Sound.setEnabled(ctx, on) }
+        Function("soundBand") { index: Int, level: Int -> Sound.setBand(ctx, index, level) }
+        Function("soundSystemPreset") { index: Int -> Sound.useSystemPreset(ctx, index) }
+        Function("soundBass") { v: Int -> Sound.setBass(ctx, v) }
+        Function("soundVirtualizer") { v: Int -> Sound.setVirtualizer(ctx, v) }
+        Function("soundLoudness") { v: Int -> Sound.setLoudness(ctx, v) }
+        Function("soundSession") { id: Int -> Sound.setSession(ctx, id) }
+        Function("soundReset") { Sound.reset(ctx) }
+
+        // ---- PDF escrito no telefone
+
+        AsyncFunction("writePdf") { title: String, text: String, fileName: String -> Pdf.write(ctx, title, text, fileName) }
+        Function("listPdfs") { Pdf.list(ctx) }
+        Function("deletePdf") { uri: String -> Pdf.delete(ctx, uri) }
+        Function("openPdf") { uri: String -> Pdf.viewIntent(ctx, uri)?.let { start(it) } ?: false }
+        Function("sharePdf") { uri: String -> Pdf.shareIntent(ctx, uri)?.let { start(it) } ?: false }
+
+        // ---- último erro nativo (fica no telefone)
+
+        Function("lastNativeCrash") { Crash.last(ctx) }
+        Function("clearNativeCrash") { Crash.clear(ctx) }
 
         Function("openDevOptions") {
             start(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) || start(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS))

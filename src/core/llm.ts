@@ -25,7 +25,8 @@ export const MODELS: { id: ModelId; label: string; detail: string; file: string;
 ];
 
 const DIR = (FS.documentDirectory ?? '') + 'models/';
-const pathOf = (id: ModelId) => DIR + MODELS.find((m) => m.id === id)!.file;
+const modelOf = (id: ModelId) => MODELS.find((m) => m.id === id) ?? MODELS[0];
+const pathOf = (id: ModelId) => DIR + modelOf(id).file;
 
 export type LlmState =
   | { status: 'none' }
@@ -45,9 +46,11 @@ let task: FS.DownloadResumable | null = null;
 export async function refreshLlm() {
   if (Platform.OS !== 'android' || state.status === 'downloading') return state;
   const chosen = await load<ModelId | null>('fdaie:model', null);
-  for (const id of [chosen, ...MODELS.map((m) => m.id)].filter(Boolean) as ModelId[]) {
-    const info = await FS.getInfoAsync(pathOf(id));
-    if (info.exists && (info as any).size >= MODELS.find((m) => m.id === id)!.bytes * 0.99) { set({ status: 'ready', id }); return state; }
+  for (const id of [chosen, ...MODELS.map((m) => m.id)].filter((x): x is ModelId => !!x && MODELS.some((m) => m.id === x))) {
+    try {
+      const info = await FS.getInfoAsync(pathOf(id));
+      if (info.exists && (info as any).size >= modelOf(id).bytes * 0.99) { set({ status: 'ready', id }); return state; }
+    } catch {}
   }
   set({ status: 'none' });
   return state;
@@ -61,7 +64,7 @@ export function useLlm() {
 
 /** Descarrega o modelo escolhido, com progresso, e confirma o tamanho antes de o dar como pronto. */
 export async function downloadModel(id: ModelId) {
-  const m = MODELS.find((x) => x.id === id)!;
+  const m = modelOf(id);
   try {
     const free = await FS.getFreeDiskStorageAsync();
     if (free < m.bytes * 1.2) return set({ status: 'error', message: `Faltam ${Math.ceil((m.bytes * 1.2 - free) / 1e6)} MB de espaço livre para o modelo ${m.label}.` });
@@ -101,19 +104,58 @@ export async function removeModel(id: ModelId) {
 }
 
 export async function releaseLlm() {
-  try { await ctx?.release(); } catch {}
-  ctx = null; ctxId = null;
+  const c = ctx;
+  ctx = null; ctxId = null; loading = null;
+  try { await c?.release(); } catch {}
 }
 
+let loading: Promise<any> | null = null;
+
+/**
+ * Carrega o modelo uma vez (dois pedidos ao mesmo tempo esperam pelo mesmo carregamento).
+ * Ficheiro em falta: volta ao estado "sem modelo" em vez de fechar a app.
+ * Falha ao carregar (pouca memória, ficheiro estragado): erro "load_failed", tratado no FDAIE.
+ */
 async function context() {
   if (state.status !== 'ready') throw new Error('no_model');
-  if (ctx && ctxId === state.id) return ctx;
-  await releaseLlm();
-  const { initLlama } = await import('llama.rn');
-  // Contexto curto e lotes grandes: menos memória e a leitura do pedido (a parte mais lenta num telefone) mais rápida.
-  ctx = await initLlama({ model: pathOf(state.id), n_ctx: 1536, n_batch: 512, n_ubatch: 512, n_threads: 4, n_gpu_layers: 0, use_mlock: false, use_mmap: true });
-  ctxId = state.id;
-  return ctx;
+  const id = state.id;
+  if (ctx && ctxId === id) return ctx;
+  if (loading) return loading;
+  loading = (async () => {
+    const old = ctx; ctx = null; ctxId = null;
+    try { await old?.release(); } catch {}
+    const info = await FS.getInfoAsync(pathOf(id)).catch(() => ({ exists: false } as const));
+    if (!info.exists) { await refreshLlm(); throw new Error('no_model'); }
+    let initLlama: any;
+    try { ({ initLlama } = await import('llama.rn')); } catch { throw new Error('no_engine'); }
+    try {
+      // Contexto de 3072: chega para as acções, os exemplos, o resumo do ecrã e a conversa recente (cerca de 90 MB no modelo Completo).
+      // Lotes grandes tornam a leitura do pedido, a parte mais lenta num telefone, mais rápida.
+      const c = await initLlama({ model: pathOf(id), n_ctx: 3072, n_batch: 512, n_ubatch: 512, n_threads: 4, n_gpu_layers: 0, use_mlock: false, use_mmap: true });
+      ctx = c; ctxId = id;
+      return c;
+    } catch {
+      throw new Error('load_failed');
+    }
+  })();
+  try { return await loading; } finally { loading = null; }
+}
+
+/** Uma geração de cada vez: o motor do modelo não aceita dois pedidos em paralelo. */
+let queue: Promise<unknown> = Promise.resolve();
+function serial<T>(fn: () => Promise<T>): Promise<T> {
+  const run = queue.then(fn, fn);
+  queue = run.catch(() => {});
+  return run;
+}
+
+/** Mensagem clara para cada falha do modelo. */
+export function llmErrorText(e: unknown): string {
+  const m = (e as any)?.message;
+  if (m === 'no_model') return 'O modelo ainda não está no telefone. Descarregue-o no cartão do FDAIE.';
+  if (m === 'no_engine') return 'Esta versão da app não traz o motor do modelo. Actualize o NOTHING e tente de novo.';
+  if (m === 'load_failed') return 'Não consegui carregar o modelo: o telefone pode ter pouca memória livre. Feche outras apps, ou use o modelo Leve, e tente de novo.';
+  return 'Não consegui responder com o modelo do telefone. Feche outras apps e tente de novo.';
 }
 
 /** Carrega o modelo em memória antes de ser preciso (ao abrir o FDAIE), para a primeira resposta não esperar. */
@@ -125,24 +167,36 @@ export type ChatMsg = { role: 'system' | 'user' | 'assistant'; content: string }
 const STOP = ['<|im_end|>', '<|endoftext|>', '</s>'];
 
 /** Conversa livre: devolve o texto e vai mostrando a resposta enquanto é gerada. */
-export async function chat(messages: ChatMsg[], onText?: (s: string) => void): Promise<string> {
-  const c = await context();
-  let acc = '';
-  const r = await c.completion(
-    { messages, n_predict: 220, temperature: 0.6, top_p: 0.9, stop: STOP },
-    (d: { token: string }) => { acc += d.token; onText?.(acc); },
-  );
-  return (r?.text ?? acc).trim();
+export async function chat(messages: ChatMsg[], onText?: (s: string) => void, opts: { maxTokens?: number; temperature?: number } = {}): Promise<string> {
+  return serial(async () => {
+    const c = await context();
+    let acc = '';
+    const r = await c.completion(
+      { messages, n_predict: opts.maxTokens ?? 260, temperature: opts.temperature ?? 0.5, top_p: 0.9, top_k: 40, penalty_repeat: 1.1, stop: STOP },
+      (d: { token: string }) => { acc += d.token; onText?.(acc); },
+    );
+    return String(r?.text ?? acc).trim();
+  });
+}
+
+/** Lê o primeiro objecto JSON do texto, mesmo com texto à volta. */
+function parseJson<T>(text: string): T | null {
+  try { return JSON.parse(text) as T; } catch {}
+  const a = text.indexOf('{'), b = text.lastIndexOf('}');
+  if (a >= 0 && b > a) { try { return JSON.parse(text.slice(a, b + 1)) as T; } catch {} }
+  return null;
 }
 
 /** Resposta com estrutura fixa (JSON), para o modelo escolher uma acção do NOTHING sem inventar formatos. */
-export async function structured<T>(messages: ChatMsg[], schema: object): Promise<T | null> {
-  const c = await context();
-  const r = await c.completion({
-    messages, n_predict: 96, temperature: 0.1, stop: STOP,
-    response_format: { type: 'json_schema', json_schema: { strict: true, schema } },
+export async function structured<T>(messages: ChatMsg[], schema: object, maxTokens = 128): Promise<T | null> {
+  return serial(async () => {
+    const c = await context();
+    const r = await c.completion({
+      messages, n_predict: maxTokens, temperature: 0.1, stop: STOP,
+      response_format: { type: 'json_schema', json_schema: { strict: true, schema } },
+    });
+    return parseJson<T>(String(r?.text ?? ''));
   });
-  try { return JSON.parse(r.text) as T; } catch { return null; }
 }
 
 export async function stopGenerating() { try { await ctx?.stopCompletion(); } catch {} }

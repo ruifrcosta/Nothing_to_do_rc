@@ -1,15 +1,17 @@
-import React, { useRef, useState } from 'react';
-import { Image, PanResponder, Pressable, View, useWindowDimensions } from 'react-native';
+import React, { memo, useRef, useState } from 'react';
+import { Image, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '../core/theme';
+import { ACCENTS, useTheme, type Theme } from '../core/theme';
 import { useNav } from '../core/nav';
 import { getModule, type ModuleDefinition } from '../core/registry';
 import {
-  openAppInfo, openInstalled, sameItem, toggleDock, toggleHidden, uninstall, useDock, useInstalledApps, usePrefs, type DockItem,
+  addToFolder, appKey, dupKey, duplicateEntry, moduleKey, openAppInfo, openInstalled, removeDuplicate, removeFromFolder,
+  renameDuplicate, sameItem, toggleDock, toggleHidden, uninstall, useDock, useDrawer, useInstalledApps, usePrefs,
+  type DockItem, type Duplicate, type FolderColor,
 } from '../core/launcher';
 import type { InstalledApp } from '../../modules/ponto';
-import { Button, Dot, Sheet, T } from './kit';
-import { MODULE_ICONS } from './icons';
+import { Button, Dot, Field, Row, Sheet, T, tap } from './kit';
+import { HairIcon, hasHairline, MODULE_ICONS } from './icons';
 
 /** Colunas da grelha de apps: 4 num telefone, até 8 num tablet. */
 export function useGridColumns() {
@@ -23,6 +25,31 @@ export function useGridColumns() {
   return { cols, cell, icon: Math.min(76, Math.round(cell * scale)), labels: prefs.labels };
 }
 
+/** Uma fonte de imagem por ícone: evita criar objectos novos e voltar a descodificar ao rolar a gaveta. */
+const srcCache = new Map<string, { uri: string }>();
+export function iconSource(uri: string) {
+  let s = srcCache.get(uri);
+  if (!s) {
+    s = { uri };
+    if (srcCache.size > 600) srcCache.clear();
+    srcCache.set(uri, s);
+  }
+  return s;
+}
+
+/** Cores das pastas: neutra, escura, a cor de destaque do tema e as cores de destaque do NOTHING. */
+export const FOLDER_COLORS: { id: FolderColor; label: string }[] = [
+  { id: 'neutra', label: 'Neutra' }, { id: 'escura', label: 'Escura' }, { id: 'destaque', label: 'Destaque' },
+  { id: 'laranja', label: 'Laranja' }, { id: 'verde', label: 'Verde' }, { id: 'azul', label: 'Azul' },
+  { id: 'violeta', label: 'Violeta' }, { id: 'amarelo', label: 'Amarelo' }, { id: 'rosa', label: 'Rosa' }, { id: 'ciano', label: 'Ciano' },
+];
+export function folderTint(c: FolderColor, theme: Theme): { bg: string; ink: string; border: boolean } {
+  if (c === 'neutra') return { bg: theme.card, ink: theme.ink, border: true };
+  if (c === 'escura') return { bg: theme.invert, ink: theme.onInvert, border: false };
+  if (c === 'destaque') return { bg: theme.accent, ink: '#FFFFFF', border: false };
+  return { bg: (ACCENTS as Record<string, string>)[c] ?? theme.accent, ink: '#FFFFFF', border: false };
+}
+
 type IconProps = {
   label: string;
   size: number;
@@ -33,103 +60,270 @@ type IconProps = {
   showLabel?: boolean;
   onPress: () => void;
   onLongPress?: () => void;
+  onPressOut?: () => void;
+  /** Alvo de largada durante o arrasto (por exemplo, para criar uma pasta). */
+  hover?: boolean;
+  /** Ícone levantado pelo dedo: fica esbatido enquanto a cópia segue o dedo. */
+  lifted?: boolean;
+  /** Seleccionado no modo de selecção da gaveta. */
+  selected?: boolean;
+  /** Marca de atalho duplicado. */
+  badge?: boolean;
+  moduleId?: string;
 };
 
-/** Ícone redondo: as apps instaladas mostram o seu ícone; os módulos do NOTHING mostram a letra em pontos. */
-export function AppIcon({ label, size, width, image, glyph, accent, showLabel = true, onPress, onLongPress, moduleId }: IconProps & { moduleId?: string }) {
+/** Desenho do ícone sem o toque: usado na grelha, nas pastas e na cópia que segue o dedo. */
+export const IconFace = memo(function IconFace({ size, image, glyph, label, accent, moduleId, badge }: { size: number; image?: string | null; glyph?: string; label: string; accent?: boolean; moduleId?: string; badge?: boolean }) {
   const { theme } = useTheme();
   const own = moduleId ? MODULE_ICONS[moduleId] : undefined;
   return (
-    <Pressable
-      onPress={onPress}
-      onLongPress={onLongPress}
-      delayLongPress={350}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint={onLongPress ? 'Toque sem largar para mais opções' : undefined}
-      style={({ pressed }) => ({ width, alignItems: 'center', paddingVertical: 8, opacity: pressed ? 0.6 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] })}
-    >
-      <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: accent ? theme.accent : theme.card, borderWidth: accent ? 0 : 1, borderColor: theme.line, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-        {own ? (
+    <View style={{ width: size, height: size }}>
+      <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: accent ? theme.accent : theme.card, borderWidth: accent ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+        {moduleId && hasHairline(moduleId) ? <HairIcon id={moduleId} size={size * 0.56} color={accent ? '#FFFFFF' : theme.ink} accent={accent ? '#111111' : theme.accent} /> : own ? (
           <View style={{ width: size * 0.5, height: size * 0.5 }}>
             <Image source={own.base} style={{ position: 'absolute', width: '100%', height: '100%', tintColor: accent ? '#FFFFFF' : theme.ink }} />
             <Image source={own.accent} style={{ position: 'absolute', width: '100%', height: '100%', tintColor: accent ? '#111111' : theme.accent }} />
           </View>
         ) : image ? (
-          <Image source={{ uri: image }} style={{ width: size * 0.74, height: size * 0.74 }} resizeMode="contain" accessibilityIgnoresInvertColors />
+          <Image source={iconSource(image)} style={{ width: size * 0.74, height: size * 0.74 }} resizeMode="contain" fadeDuration={0} accessibilityIgnoresInvertColors />
         ) : (
           <Dot size={Math.round(size * 0.44)} color={accent ? '#FFFFFF' : theme.ink}>{glyph ?? label.slice(0, 1)}</Dot>
         )}
       </View>
+      {badge && (
+        <View style={{ position: 'absolute', right: -1, bottom: -1, width: Math.max(14, size * 0.28), height: Math.max(14, size * 0.28), borderRadius: size, backgroundColor: theme.invert, borderWidth: 2, borderColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: theme.accent }} />
+        </View>
+      )}
+    </View>
+  );
+});
+
+/** Marca redonda do modo de selecção, no canto do ícone. */
+function SelectMark({ on, size }: { on: boolean; size: number }) {
+  const { theme } = useTheme();
+  const d = Math.max(18, size * 0.32);
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: 2, right: 2, width: d, height: d, borderRadius: d / 2, borderWidth: 2, borderColor: on ? theme.accent : theme.line, backgroundColor: on ? theme.accent : theme.bg, alignItems: 'center', justifyContent: 'center' }}>
+      {on && <View style={{ width: d * 0.32, height: d * 0.32, borderRadius: d, backgroundColor: '#FFFFFF' }} />}
+    </View>
+  );
+}
+
+/** Ícone redondo: as apps instaladas mostram o seu ícone; os módulos do NOTHING mostram o seu desenho em linha. */
+export const AppIcon = memo(function AppIcon({ label, size, width, image, glyph, accent, showLabel = true, onPress, onLongPress, onPressOut, moduleId, hover, lifted, selected, badge }: IconProps) {
+  const { theme } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      onLongPress={onLongPress ? () => { tap('warn'); onLongPress(); } : undefined}
+      onPressOut={onPressOut}
+      delayLongPress={350}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={selected !== undefined ? { selected } : undefined}
+      accessibilityHint={onLongPress ? 'Toque sem largar para mais opções' : undefined}
+      style={({ pressed }) => ({ width, alignItems: 'center', paddingVertical: 8, opacity: lifted ? 0.3 : pressed ? 0.7 : 1, transform: [{ scale: hover ? 1.12 : pressed ? 0.94 : 1 }] })}
+    >
+      <View style={{ borderRadius: size, padding: 3, borderWidth: 2, borderColor: hover ? theme.accent : 'transparent', margin: -5 }}>
+        <IconFace size={size} image={image} glyph={glyph} label={label} accent={accent} moduleId={moduleId} badge={badge} />
+      </View>
+      {selected !== undefined && <SelectMark on={selected} size={size} />}
       {showLabel && <T size={12} numberOfLines={1} style={{ marginTop: 6, maxWidth: width - 6, textAlign: 'center' }}>{label}</T>}
     </Pressable>
   );
-}
+});
+
+export type FolderPreviewItem = { key: string; image?: string | null; glyph?: string; label: string; moduleId?: string };
+
+/** Ícone de pasta: círculo na cor da pasta com até quatro apps em miniatura. */
+export const FolderFace = memo(function FolderFace({ size, color, items }: { size: number; color: FolderColor; items: FolderPreviewItem[] }) {
+  const { theme } = useTheme();
+  const tint = folderTint(color, theme);
+  const mini = Math.round(size * 0.3);
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: tint.bg, borderWidth: tint.border ? StyleSheet.hairlineWidth : 0, borderColor: theme.line, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: mini * 2 + 4, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+        {items.slice(0, 4).map((it) => (
+          <View key={it.key} style={{ width: mini, height: mini, borderRadius: mini / 2, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+            {it.image ? <Image source={iconSource(it.image)} style={{ width: mini * 0.8, height: mini * 0.8 }} resizeMode="contain" fadeDuration={0} />
+              : it.moduleId && MODULE_ICONS[it.moduleId] ? <Image source={MODULE_ICONS[it.moduleId].base} style={{ width: mini * 0.6, height: mini * 0.6, tintColor: theme.ink }} />
+                : <Dot size={Math.round(mini * 0.5)}>{it.glyph ?? it.label.slice(0, 1)}</Dot>}
+          </View>
+        ))}
+        {items.length < 4 && Array.from({ length: 4 - items.length }).map((_, i) => (
+          <View key={`v${i}`} style={{ width: mini, height: mini, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: tint.ink, opacity: 0.35 }} />
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+});
+
+export const FolderIcon = memo(function FolderIcon({ label, size, width, color, items, showLabel = true, onPress, onLongPress, onPressOut, hover, lifted }: {
+  label: string; size: number; width: number; color: FolderColor; items: FolderPreviewItem[]; showLabel?: boolean;
+  onPress: () => void; onLongPress?: () => void; onPressOut?: () => void; hover?: boolean; lifted?: boolean;
+}) {
+  const { theme } = useTheme();
+  return (
+    <Pressable onPress={onPress} onLongPress={onLongPress ? () => { tap('warn'); onLongPress(); } : undefined} onPressOut={onPressOut} delayLongPress={350}
+      accessibilityRole="button" accessibilityLabel={`Pasta ${label}, ${items.length} apps`}
+      style={({ pressed }) => ({ width, alignItems: 'center', paddingVertical: 8, opacity: lifted ? 0.3 : pressed ? 0.7 : 1, transform: [{ scale: hover ? 1.12 : pressed ? 0.94 : 1 }] })}>
+      <View style={{ borderRadius: size, padding: 3, borderWidth: 2, borderColor: hover ? theme.accent : 'transparent', margin: -5 }}>
+        <FolderFace size={size} color={color} items={items} />
+      </View>
+      {showLabel && <T size={12} numberOfLines={1} style={{ marginTop: 6, maxWidth: width - 6, textAlign: 'center' }}>{label}</T>}
+    </Pressable>
+  );
+});
 
 export function ModuleIcon({ m, size, width, onLongPress }: { m: ModuleDefinition; size: number; width: number; onLongPress?: () => void }) {
   const { go } = useNav();
   return <AppIcon label={m.title} glyph={m.glyph} moduleId={m.id} size={size} width={width} onPress={() => go(m.id)} onLongPress={onLongPress} />;
 }
 
-export type MenuTarget = { kind: 'app'; app: InstalledApp } | { kind: 'module'; m: ModuleDefinition };
+/**
+ * Alvo do menu de toque sem largar. Um atalho duplicado leva dup; uma entrada aberta dentro de uma pasta leva folderId.
+ */
+export type MenuTarget =
+  | { kind: 'app'; app: InstalledApp; dup?: Duplicate; folderId?: string }
+  | { kind: 'module'; m: ModuleDefinition; dup?: Duplicate; folderId?: string };
 
-/** Menu de toque sem largar: abrir, fixar na barra, informações e desinstalar. */
-export function AppMenu({ target, onClose }: { target: MenuTarget | null; onClose: () => void }) {
-  const { theme } = useTheme();
+/** Chave da entrada na gaveta (a:, m: ou d:). */
+export const targetKey = (t: MenuTarget) => (t.dup ? dupKey(t.dup.id) : t.kind === 'app' ? appKey(t.app) : moduleKey(t.m.id));
+/** Chave usada na lista de apps escondidas: o pacote nas apps instaladas, por compatibilidade. */
+export const hiddenKey = (t: MenuTarget) => (t.dup ? dupKey(t.dup.id) : t.kind === 'app' ? t.app.package : moduleKey(t.m.id));
+
+/**
+ * Menu de toque sem largar: abrir, barra inferior, pastas, duplicar, esconder, informações e desinstalar.
+ * onSelectForFolder (só na gaveta) passa ao modo de selecção para escolher as outras apps da pasta nova.
+ */
+export function AppMenu({ target, onClose, onSelectForFolder }: { target: MenuTarget | null; onClose: () => void; onSelectForFolder?: (key: string) => void }) {
+  if (!target) return null;
+  return <AppMenuInner key={targetKey(target)} target={target} onClose={onClose} onSelectForFolder={onSelectForFolder} />;
+}
+
+function AppMenuInner({ target, onClose, onSelectForFolder }: { target: MenuTarget; onClose: () => void; onSelectForFolder?: (key: string) => void }) {
   const { go } = useNav();
   const dock = useDock();
-  if (!target) return null;
+  const prefs = usePrefs();
+  const drawerData = useDrawer();
+  const [view, setView] = useState<'main' | 'pasta' | 'duplicar' | 'nome'>('main');
+  const [text, setText] = useState('');
+  const baseTitle = target.kind === 'app' ? target.app.label : target.m.title;
+  const title = target.dup?.label ?? baseTitle;
   const item: DockItem = target.kind === 'app' ? { kind: 'app', package: target.app.package, activity: target.app.activity } : { kind: 'module', id: target.m.id };
   const pinned = dock.some((d) => sameItem(d, item));
-  const title = target.kind === 'app' ? target.app.label : target.m.title;
+  const key = targetKey(target);
+  const hKey = hiddenKey(target);
+  const hidden = prefs.hidden.includes(hKey);
+  const baseKey = target.kind === 'app' ? appKey(target.app) : moduleKey(target.m.id);
+  const inFolder = target.folderId ? drawerData.folders.find((f) => f.id === target.folderId) : undefined;
   const act = (fn: () => unknown) => () => { onClose(); fn(); };
-  return (
-    <Sheet visible onClose={onClose} style={{ paddingHorizontal: 24, gap: 10 }} maxWidth={560}>
+  const open = () => (target.kind === 'app' ? openInstalled(target.app) : go(target.m.id));
+  const show = (v: typeof view, initial = '') => { setText(initial); setView(v); };
+  const others = drawerData.folders.filter((f) => f.id !== target.folderId);
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: theme.accent }} />
-          <Dot size={22} numberOfLines={1} style={{ flex: 1 }}>{title}</Dot>
+  return (
+    <Sheet visible onClose={onClose} style={{ paddingHorizontal: 24, gap: 4 }} maxWidth={560}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
+        <IconFace size={40} image={target.kind === 'app' ? target.app.icon : null} glyph={target.kind === 'module' ? target.m.glyph : undefined} moduleId={target.kind === 'module' ? target.m.id : undefined} label={title} badge={!!target.dup} />
+        <View style={{ flex: 1 }}>
+          <Dot size={22} numberOfLines={1}>{title}</Dot>
+          {(!!target.dup || !!inFolder) && <T size={13} muted numberOfLines={1}>{[target.dup ? `Atalho de ${baseTitle}` : '', inFolder ? `Na pasta ${inFolder.name}` : ''].filter(Boolean).join('. ')}</T>}
         </View>
-        <Button label="Abrir" onPress={act(() => (target.kind === 'app' ? openInstalled(target.app) : go(target.m.id)))} />
-        <Button kind="ghost" label={pinned ? 'Retirar da barra inferior' : 'Fixar na barra inferior'} onPress={act(() => toggleDock(item))} />
-        {target.kind === 'app' && <Button kind="ghost" label="Ocultar da gaveta" onPress={act(() => toggleHidden(target.app.package))} />}
-        {target.kind === 'app' && <Button kind="ghost" label="Informações da app" onPress={act(() => openAppInfo(target.app.package))} />}
-        {target.kind === 'app' && <Button kind="ghost" label="Desinstalar" onPress={act(() => uninstall(target.app.package))} />}
+      </View>
+
+      {view === 'main' && (
+        <View>
+          <Row title="Abrir" onPress={act(open)} />
+          <Row title={pinned ? 'Retirar da barra inferior' : 'Fixar na barra inferior'} onPress={act(() => toggleDock(item))} />
+          <Row title="Juntar numa pasta" subtitle={others.length ? `${others.length} pastas na gaveta, ou uma nova` : 'Escolha as apps da pasta nova'} onPress={() => show('pasta')} />
+          {inFolder && <Row title="Retirar da pasta" subtitle={`Volta para a gaveta, fora de ${inFolder.name}`} onPress={act(() => removeFromFolder(inFolder.id, key))} />}
+          <Row title="Duplicar" subtitle="Cria um segundo atalho com outro nome" onPress={() => show('duplicar', `${baseTitle} 2`)} />
+          {target.dup && <Row title="Mudar o nome" onPress={() => show('nome', title)} />}
+          <Row title={hidden ? 'Mostrar na gaveta' : 'Esconder'} subtitle={hidden ? undefined : 'Sai da gaveta e do ecrã inicial. Volta em Definições, Ecrã inicial'} onPress={act(() => toggleHidden(hKey))} />
+          {target.dup && <Row title="Apagar este atalho" subtitle="A app continua instalada" onPress={act(() => removeDuplicate(target.dup!.id))} />}
+          {target.kind === 'app' && <Row title="Informações da app" onPress={act(() => openAppInfo(target.app.package))} />}
+          {target.kind === 'app' && !target.dup && <Row title="Desinstalar" subtitle="O Android pede confirmação" onPress={act(() => uninstall(target.app.package))} />}
+        </View>
+      )}
+
+      {view === 'pasta' && (
+        <View style={{ gap: 6 }}>
+          {others.map((f) => (
+            <Row key={f.id} title={`Juntar a ${f.name}`} subtitle={`${f.items.length} apps`} onPress={act(() => addToFolder(f.id, key))} />
+          ))}
+          {onSelectForFolder
+            ? <Row title="Pasta nova" subtitle="Escolha na gaveta as outras apps da pasta" onPress={act(() => onSelectForFolder(key))} />
+            : <T size={14} muted>Para uma pasta nova, abra a gaveta e arraste esta app para cima de outra, ou use Seleccionar no menu da gaveta.</T>}
+          <View style={{ marginTop: 8 }}><Button kind="ghost" label="Voltar" onPress={() => setView('main')} /></View>
+        </View>
+      )}
+
+      {view === 'duplicar' && (
+        <View style={{ gap: 10 }}>
+          <T size={14} muted>O atalho abre a mesma app. Pode pô-lo noutra pasta ou dar-lhe outro nome.</T>
+          <Field value={text} onChangeText={setText} placeholder="Nome do atalho" accessibilityLabel="Nome do atalho" maxLength={30} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}><Button kind="ghost" label="Voltar" onPress={() => setView('main')} /></View>
+            <View style={{ flex: 1 }}><Button kind="accent" label="Criar atalho" onPress={act(() => duplicateEntry(baseKey, text || `${baseTitle} 2`))} /></View>
+          </View>
+        </View>
+      )}
+
+      {view === 'nome' && target.dup && (
+        <View style={{ gap: 10 }}>
+          <Field value={text} onChangeText={setText} placeholder="Nome do atalho" accessibilityLabel="Novo nome do atalho" maxLength={30} autoFocus />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}><Button kind="ghost" label="Voltar" onPress={() => setView('main')} /></View>
+            <View style={{ flex: 1 }}><Button kind="accent" label="Guardar" onPress={act(() => renameDuplicate(target.dup!.id, text))} /></View>
+          </View>
+        </View>
+      )}
     </Sheet>
   );
 }
 
-/** Barra inferior fixa com as apps favoritas e o acesso a todas as apps. Deslizar para cima também abre a gaveta. */
-export function Dock() {
+/** Barra inferior fixa com as apps favoritas e o acesso a todas as apps. */
+export function Dock({ onOpenDrawer }: { onOpenDrawer?: () => void }) {
   const { theme } = useTheme();
   const { go } = useNav();
   const insets = useSafeAreaInsets();
   const dock = useDock();
   const { apps } = useInstalledApps();
+  const prefs = usePrefs();
   const [menu, setMenu] = useState<MenuTarget | null>(null);
   const size = 52;
+  const openRef = useRef(onOpenDrawer);
+  openRef.current = onOpenDrawer;
+  const openDrawer = () => (openRef.current ? openRef.current() : go(null, 'apps'));
+  // Sem gaveta animada (fora do ecrã inicial), deslizar para cima abre a gaveta como ecrã.
   const pan = useRef(PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) => g.dy < -12 && Math.abs(g.dx) < Math.abs(g.dy),
+    onMoveShouldSetPanResponder: (_, g) => !openRef.current && g.dy < -12 && Math.abs(g.dx) < Math.abs(g.dy),
     onPanResponderRelease: (_, g) => { if (g.dy < -40) go(null, 'apps'); },
   })).current;
 
   const items = dock.map((d) => {
     if (d.kind === 'module') {
       const m = getModule(d.id);
-      return m ? { key: `m:${m.id}`, label: m.title, glyph: m.glyph, image: null, open: () => go(m.id), menu: { kind: 'module', m } as MenuTarget } : null;
+      return m && !prefs.hidden.includes(moduleKey(m.id)) ? { key: `m:${m.id}`, label: m.title, glyph: m.glyph, image: null, open: () => go(m.id), menu: { kind: 'module', m } as MenuTarget } : null;
     }
     const a = apps.find((x) => x.package === d.package && (!d.activity || x.activity === d.activity)) ?? apps.find((x) => x.package === d.package);
-    return a ? { key: `a:${a.package}:${a.activity}`, label: a.label, glyph: undefined, image: a.icon, open: () => openInstalled(a), menu: { kind: 'app', app: a } as MenuTarget } : null;
+    return a && !prefs.hidden.includes(a.package) ? { key: `a:${a.package}:${a.activity}`, label: a.label, glyph: undefined, image: a.icon, open: () => openInstalled(a), menu: { kind: 'app', app: a } as MenuTarget } : null;
   }).filter(Boolean) as { key: string; label: string; glyph?: string; image: string | null; open: () => void; menu: MenuTarget }[];
 
   return (
     <View {...pan.panHandlers} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: insets.bottom + 10, alignItems: 'center' }}>
-      <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line, marginBottom: 8 }} />
+      <Pressable onPress={() => { tap('light'); openDrawer(); }} accessibilityRole="button" accessibilityLabel="Abrir a gaveta de apps" hitSlop={{ top: 14, bottom: 6, left: 48, right: 48 }} style={{ paddingVertical: 4, marginBottom: 4 }}>
+        <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line }} />
+      </Pressable>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, maxWidth: 560 }}>
         {items.map((it) => (
           <AppIcon key={it.key} label={it.label} glyph={it.glyph} moduleId={it.key.startsWith('m:') ? it.key.slice(2) : undefined} image={it.image} size={size} width={size + 12} showLabel={false} onPress={it.open} onLongPress={() => setMenu(it.menu)} />
         ))}
-        <Pressable onPress={() => go(null, 'apps')} accessibilityRole="button" accessibilityLabel="Todas as apps" style={({ pressed }) => ({ width: size + 12, alignItems: 'center', paddingVertical: 8, opacity: pressed ? 0.6 : 1 })}>
+        <Pressable onPress={() => { tap('light'); openDrawer(); }} accessibilityRole="button" accessibilityLabel="Todas as apps" style={({ pressed }) => ({ width: size + 12, alignItems: 'center', paddingVertical: 8, opacity: pressed ? 0.6 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
           <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: theme.invert, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 22, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
               {Array.from({ length: 9 }).map((_, i) => <View key={i} style={{ width: 4.6, height: 4.6, borderRadius: 2.3, backgroundColor: i === 4 ? theme.accent : theme.onInvert }} />)}

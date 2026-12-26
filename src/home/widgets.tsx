@@ -1,38 +1,46 @@
-import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import React, { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, AppState, Easing, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import * as Calendar from 'expo-calendar/legacy';
-import { useTheme, type Theme } from '../core/theme';
-import { useNav } from '../core/nav';
+import { ThemeOverride, useTheme, type Theme } from '../core/theme';
+import { useBackIntercept, useNav } from '../core/nav';
 import { usePlayer } from '../core/player';
 import { load, save } from '../core/storage';
+import { usePrefs } from '../core/launcher';
 import { Ponto } from '../../modules/ponto';
-import { Dot, Sheet, T } from '../ui/kit';
-import { motionReduced } from '../ui/motion';
+import { Chip, Chips, Dot, Row, Sheet, T, tap } from '../ui/kit';
+import { SPRING, isReduced, motionReduced } from '../ui/motion';
 import { getPlace } from '../modules/maps/location';
 import { describe, getWeather, type Weather } from '../modules/maps/weather';
 import { readEvents } from '../modules/calendar';
 import { QUOTES, dayIndex } from '../data/offline';
 
-/** Motor de widgets do ecrã inicial: grelha de 4 colunas, widgets com dados reais, edição directa. */
+/**
+ * Motor de widgets do ecrã inicial, editado como no One UI: toque sem largar num widget mostra a moldura
+ * com quatro pegas para redimensionar em células e o menu flutuante; arrastar o widget muda-o de célula
+ * e os outros afastam-se. Cada widget guarda colunas e linhas (w x h) e desenha-se conforme o espaço.
+ */
 
 export type Size = 's' | 'm' | 'l';
 export type WidgetType = 'clock' | 'digital' | 'date' | 'weather' | 'battery' | 'torch' | 'music' | 'event' | 'holiday' | 'quote' | 'fdaie' | 'search';
-export type Placed = { id: string; type: WidgetType; size: Size };
+export type WidgetBg = 'cartao' | 'transparente' | 'invertido';
+export type WidgetOpts = { bg?: WidgetBg; seconds?: boolean; showDate?: boolean };
+/** size fica por compatibilidade com temas antigos; w, h, x e y mandam quando existem. */
+export type Placed = { id: string; type: WidgetType; size: Size; w?: number; h?: number; x?: number; y?: number; opts?: WidgetOpts };
 
-type Def = { label: string; sizes: Size[]; round?: boolean };
+type Def = { label: string; sizes: Size[]; min: [number, number]; max: [number, number]; round?: boolean; heavy?: boolean; bg?: WidgetBg; options?: ('seconds' | 'date')[] };
 export const WIDGETS: Record<WidgetType, Def> = {
-  clock: { label: 'Relógio analógico', sizes: ['l', 's'], round: true },
-  digital: { label: 'Relógio em pontos', sizes: ['m', 'l'] },
-  date: { label: 'Data', sizes: ['s', 'm'] },
-  weather: { label: 'Tempo', sizes: ['m', 's'] },
-  battery: { label: 'Bateria', sizes: ['s'], round: true },
-  torch: { label: 'Lanterna', sizes: ['s'], round: true },
-  music: { label: 'Música a tocar', sizes: ['m', 'l'] },
-  event: { label: 'Próximo evento', sizes: ['m', 'l'] },
-  holiday: { label: 'Próximo feriado', sizes: ['s', 'm'] },
-  quote: { label: 'Frase do dia', sizes: ['m', 'l'] },
-  fdaie: { label: 'FDAIE', sizes: ['m', 's'] },
-  search: { label: 'Pesquisa', sizes: ['m'] },
+  clock: { label: 'Relógio analógico', sizes: ['l', 's'], min: [1, 1], max: [4, 4], round: true, bg: 'transparente', options: ['seconds'] },
+  digital: { label: 'Relógio em pontos', sizes: ['m', 'l'], min: [2, 1], max: [4, 2], options: ['date'] },
+  date: { label: 'Data', sizes: ['s', 'm'], min: [1, 1], max: [4, 2] },
+  weather: { label: 'Tempo', sizes: ['m', 's'], min: [1, 1], max: [4, 2], heavy: true },
+  battery: { label: 'Bateria', sizes: ['s'], min: [1, 1], max: [2, 2], round: true },
+  torch: { label: 'Lanterna', sizes: ['s'], min: [1, 1], max: [2, 1], round: true },
+  music: { label: 'Música a tocar', sizes: ['m', 'l'], min: [2, 1], max: [4, 2], heavy: true },
+  event: { label: 'Próximo evento', sizes: ['m', 'l'], min: [2, 1], max: [4, 3], heavy: true },
+  holiday: { label: 'Próximo feriado', sizes: ['s', 'm'], min: [1, 1], max: [4, 1] },
+  quote: { label: 'Frase do dia', sizes: ['m', 'l'], min: [2, 1], max: [4, 3] },
+  fdaie: { label: 'FDAIE', sizes: ['m', 's'], min: [1, 1], max: [4, 1] },
+  search: { label: 'Pesquisa', sizes: ['m'], min: [2, 1], max: [4, 1] },
 };
 
 const DEFAULT_LAYOUT: Placed[] = [
@@ -53,7 +61,7 @@ let pagesCache: Placed[][] | null = null;
 const listeners = new Set<(l: Placed[][]) => void>();
 async function loadPages(): Promise<Placed[][]> {
   const saved = await load<Placed[][] | null>(KEY, null);
-  if (saved && saved.length) return saved;
+  if (Array.isArray(saved) && saved.length) return saved.map((p) => (Array.isArray(p) ? p.filter((x) => x && x.type in WIDGETS) : []));
   // Migração: a disposição de uma só página passa a ser a primeira página.
   const old = await load<Placed[] | null>('home:widgets', null);
   return [old ?? DEFAULT_LAYOUT];
@@ -62,7 +70,8 @@ export function usePages() {
   const [l, setL] = useState<Placed[][]>(pagesCache ?? [DEFAULT_LAYOUT]);
   useEffect(() => {
     listeners.add(setL);
-    if (!pagesCache) loadPages().then((v) => { pagesCache = v; listeners.forEach((f) => f(v)); });
+    if (!pagesCache) loadPages().then((v) => { pagesCache = pagesCache ?? v; listeners.forEach((f) => f(pagesCache!)); });
+    else setL(pagesCache);
     return () => { listeners.delete(setL); };
   }, []);
   return l;
@@ -72,215 +81,369 @@ export function setPages(p: Placed[][]) {
   listeners.forEach((f) => f(p));
   save(KEY, p);
 }
+const currentPages = () => pagesCache ?? [DEFAULT_LAYOUT];
 export const resetLayout = () => setPages([DEFAULT_LAYOUT]);
+export const addPage = () => setPages([...currentPages(), []]);
+export const removePage = (i: number) => { const p = currentPages(); if (p.length > 1) setPages(p.filter((_, k) => k !== i)); };
+function setPageLayout(page: number, l: Placed[]) {
+  setPages(currentPages().map((x, i) => (i === page ? l : x)));
+}
 
-/** Junta um widget à primeira página (usado pelo FDAIE). */
-export async function addWidget(type: WidgetType) {
+/** Junta um widget a uma página (a primeira por omissão; usado também pelo FDAIE). */
+export async function addWidget(type: WidgetType, page = 0) {
   const pages = pagesCache ?? (await loadPages());
   const size = WIDGETS[type].sizes[0];
-  setPages(pages.map((p, i) => (i === 0 ? [...p, { id: `w${Date.now()}`, type, size }] : p)));
+  setPages(pages.map((p, i) => (i === page ? [...p, { id: `w${Date.now()}`, type, size }] : p)));
 }
 
-const span = (s: Size) => (s === 's' ? [1, 1] : s === 'm' ? [2, 1] : [2, 2]);
+// ---- grelha: tamanhos e posições
 
-/** Coloca os widgets na grelha pela ordem, no primeiro espaço livre. */
-function pack(items: Placed[], cols: number) {
-  const grid: boolean[][] = [];
-  const out: { item: Placed; x: number; y: number; w: number; h: number }[] = [];
-  const free = (x: number, y: number, w: number, h: number) => {
-    if (x + w > cols) return false;
-    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (grid[j]?.[i]) return false;
+const LEGACY: Record<Size, [number, number]> = { s: [1, 1], m: [2, 1], l: [2, 2] };
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+export function spanOf(p: Placed, cols: number): [number, number] {
+  const d = WIDGETS[p.type];
+  const [lw, lh] = LEGACY[p.size] ?? [1, 1];
+  const maxW = Math.min(d.max[0], cols);
+  return [clamp(p.w ?? lw, Math.min(d.min[0], maxW), maxW), clamp(p.h ?? lh, d.min[1], d.max[1])];
+}
+const sizeOf = (w: number, h: number): Size => (w >= 2 && h >= 2 ? 'l' : w >= 2 ? 'm' : 's');
+
+type Box = { item: Placed; x: number; y: number; w: number; h: number };
+type Rect = { x: number; y: number; w: number; h: number };
+
+/**
+ * Coloca os widgets na grelha. O que está a ser mexido (fixed) fica onde o dedo o pôs;
+ * os outros mantêm a sua célula se couberem, senão passam ao primeiro espaço livre a seguir.
+ */
+function resolve(items: Placed[], cols: number, fixed?: Rect & { id: string }): Box[] {
+  const occ: boolean[][] = [];
+  const fits = (x: number, y: number, w: number, h: number) => {
+    if (x < 0 || y < 0 || x + w > cols) return false;
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (occ[j]?.[i]) return false;
     return true;
   };
-  for (const item of items) {
-    const [w, h] = span(item.size);
-    for (let y = 0; ; y++) {
-      let placed = false;
-      for (let x = 0; x < cols; x++) {
-        if (free(x, y, w, h)) {
-          for (let j = y; j < y + h; j++) { grid[j] = grid[j] ?? []; for (let i = x; i < x + w; i++) grid[j][i] = true; }
-          out.push({ item, x, y, w, h });
-          placed = true;
-          break;
-        }
+  const mark = (x: number, y: number, w: number, h: number) => { for (let j = y; j < y + h; j++) { occ[j] = occ[j] ?? []; for (let i = x; i < x + w; i++) occ[j][i] = true; } };
+  const out: Box[] = [];
+  const f = fixed ? items.find((i) => i.id === fixed.id) : undefined;
+  if (f && fixed) {
+    const w = Math.min(fixed.w, cols), x = clamp(fixed.x, 0, cols - w), y = Math.max(0, fixed.y);
+    mark(x, y, w, fixed.h);
+    out.push({ item: f, x, y, w, h: fixed.h });
+  }
+  const has = (p: Placed) => typeof p.x === 'number' && typeof p.y === 'number';
+  const rest = items.filter((i) => i !== f).map((it, idx) => ({ it, idx }));
+  rest.sort((a, b) => {
+    const ap = has(a.it), bp = has(b.it);
+    if (ap !== bp) return ap ? -1 : 1;
+    if (ap) return a.it.y! - b.it.y! || a.it.x! - b.it.x! || a.idx - b.idx;
+    return a.idx - b.idx;
+  });
+  for (const { it } of rest) {
+    const [w, h] = spanOf(it, cols);
+    if (has(it)) {
+      const x = clamp(it.x!, 0, cols - w);
+      if (fits(x, it.y!, w, h)) { mark(x, it.y!, w, h); out.push({ item: it, x, y: it.y!, w, h }); continue; }
+    }
+    let done = false;
+    for (let y = has(it) ? it.y! : 0; y < 400 && !done; y++) {
+      for (let x = 0; x <= cols - w; x++) {
+        if (fits(x, y, w, h)) { mark(x, y, w, h); out.push({ item: it, x, y, w, h }); done = true; break; }
       }
-      if (placed) break;
     }
   }
-  return { out, rows: grid.length };
+  return out;
 }
 
-function useNow(stepMs: number) {
+/** Grava as posições resolvidas: o que se vê é o que fica. */
+const normalize = (boxes: Box[]): Placed[] =>
+  [...boxes].sort((a, b) => a.y - b.y || a.x - b.x).map((b) => ({ ...b.item, x: b.x, y: b.y, w: b.w, h: b.h, size: sizeOf(b.w, b.h) }));
+
+/** Tamanhos propostos por "Redimensionar", dentro dos limites de cada widget. */
+const PRESETS: [number, number][] = [[1, 1], [2, 1], [2, 2], [3, 2], [4, 1], [4, 2], [4, 3], [4, 4], [3, 3], [1, 2], [2, 3]];
+function presetsFor(type: WidgetType, cols: number) {
+  const d = WIDGETS[type];
+  return PRESETS.filter(([w, h]) => w >= d.min[0] && h >= d.min[1] && w <= Math.min(d.max[0], cols) && h <= d.max[1]).sort((a, b) => a[0] * a[1] - b[0] * b[1] || a[0] - b[0]);
+}
+
+// ---- relógio partilhado: um só temporizador por passo, parado com a app em segundo plano
+
+const tickSubs = new Map<number, Set<(d: Date) => void>>();
+const tickTimers = new Map<number, ReturnType<typeof setTimeout>>();
+let appActive = AppState.currentState !== 'background';
+function schedule(step: number) {
+  const t = tickTimers.get(step);
+  if (t) clearTimeout(t);
+  tickTimers.delete(step);
+  const subs = tickSubs.get(step);
+  if (!appActive || !subs || !subs.size) return;
+  const delay = step - (Date.now() % step) + 15;
+  tickTimers.set(step, setTimeout(() => { const d = new Date(); tickSubs.get(step)?.forEach((f) => f(d)); schedule(step); }, delay));
+}
+
+/** Hora actual que só redesenha quem a usa, alinhada ao segundo, minuto ou hora. */
+export function useTick(step: 1000 | 60000 | 3600000) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), stepMs);
-    return () => clearInterval(t);
-  }, [stepMs]);
+    let s = tickSubs.get(step);
+    if (!s) { s = new Set(); tickSubs.set(step, s); }
+    s.add(setNow);
+    setNow(new Date());
+    if (s.size === 1) schedule(step);
+    return () => { s!.delete(setNow); if (!s!.size) schedule(step); };
+  }, [step]);
   return now;
 }
 
-type WProps = { size: Size; cell: number; theme: Theme };
+/** Leitura periódica partilhada (bateria, lanterna, música de outras apps): um intervalo para todos os widgets. */
+type Poller<T> = { subs: Set<(v: T) => void>; value: T; timer: ReturnType<typeof setInterval> | null; sync: () => void; read: () => void };
+const pollers: Poller<any>[] = [];
+function makePoller<T>(ms: number, read: () => T, initial: T): Poller<T> {
+  const p: Poller<T> = {
+    subs: new Set(), value: initial, timer: null,
+    read: () => { try { p.value = read(); p.subs.forEach((f) => f(p.value)); } catch {} },
+    sync: () => {
+      const want = appActive && p.subs.size > 0;
+      if (want && !p.timer) { p.read(); p.timer = setInterval(p.read, ms); }
+      else if (!want && p.timer) { clearInterval(p.timer); p.timer = null; }
+    },
+  };
+  pollers.push(p);
+  return p;
+}
+function usePoller<T>(p: Poller<T>, enabled = true) {
+  const [v, setV] = useState<T>(p.value);
+  useEffect(() => {
+    if (!enabled) return;
+    p.subs.add(setV);
+    p.sync();
+    setV(p.value);
+    return () => { p.subs.delete(setV); p.sync(); };
+  }, [p, enabled]);
+  return v;
+}
+type Control = ReturnType<NonNullable<typeof Ponto>['controlState']> | null;
+const controlPoll = makePoller<Control>(15000, () => (Ponto ? Ponto.controlState() : null), null);
+type Media = ReturnType<NonNullable<typeof Ponto>['media']> | null;
+const mediaPoll = makePoller<Media>(5000, () => { if (!Ponto) return null; const v = Ponto.media(); return v.title ? v : null; }, null);
 
-const AnalogClock = memo(function AnalogClock({ size, cell, theme }: WProps) {
-  const now = useNow(1000);
-  const d = size === 'l' ? cell * 2 + 12 : cell;
+AppState.addEventListener('change', (s) => {
+  const a = s === 'active';
+  if (a === appActive) return;
+  appActive = a;
+  tickSubs.forEach((subs, step) => {
+    if (a) { const d = new Date(); subs.forEach((f) => f(d)); }
+    schedule(step);
+  });
+  pollers.forEach((p) => p.sync());
+});
+
+/** Monta os widgets pesados (rede, calendário) depois de o ecrã inicial aparecer. */
+function useDeferred(enabled: boolean) {
+  const [ready, setReady] = useState(!enabled);
+  useEffect(() => {
+    if (!enabled) return;
+    // Depois do primeiro desenho, quando o fio de JavaScript fica livre.
+    const ric = (globalThis as any).requestIdleCallback as undefined | ((cb: () => void, o?: { timeout: number }) => number);
+    const cic = (globalThis as any).cancelIdleCallback as undefined | ((id: number) => void);
+    if (ric) { const id = ric(() => setReady(true), { timeout: 600 }); return () => cic?.(id); }
+    const t = setTimeout(() => setReady(true), 120);
+    return () => clearTimeout(t);
+  }, [enabled]);
+  return ready;
+}
+
+/** Toque sem largar dentro de um widget com botões próprios: entra na edição como no resto do widget. */
+const PressCtx = createContext<{ onLongPress?: () => void; onPressOut?: () => void; delayLongPress?: number }>({});
+const usePress = () => useContext(PressCtx);
+
+// ---- widgets
+
+type WProps = { size: Size; w: number; h: number; cell: number; width: number; height: number; theme: Theme; opts: WidgetOpts };
+const caps = { textTransform: 'uppercase' as const, letterSpacing: 1 };
+
+const AnalogClock = memo(function AnalogClock({ width, height, theme, opts }: WProps) {
+  const seconds = opts.seconds !== false;
+  const now = useTick(seconds ? 1000 : 60000);
+  const d = Math.min(width, height) - (opts.bg && opts.bg !== 'transparente' ? 16 : 0);
   const face = theme.mode === 'dark' ? '#F2F2EF' : '#FFFFFF';
   const hand = (deg: number, len: number, w: number, color: string) => (
     <View style={{ position: 'absolute', left: d / 2 - w / 2, top: d / 2 - len, width: w, height: len * 2, transform: [{ rotate: `${deg}deg` }] }}>
       <View style={{ width: w, height: len, borderRadius: w / 2, backgroundColor: color }} />
     </View>
   );
-  const s = now.getSeconds(), m = now.getMinutes() + s / 60, h = (now.getHours() % 12) + m / 60;
+  const s = now.getSeconds(), m = now.getMinutes() + (seconds ? s / 60 : 0), h = (now.getHours() % 12) + m / 60;
   return (
-    <View accessible accessibilityLabel={`São ${now.getHours()} e ${now.getMinutes()}`} style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: face }}>
-      {Array.from({ length: 12 }).map((_, i) => {
-        const a = (i * 30 * Math.PI) / 180, r = d / 2 - d * 0.08;
-        const big = i % 3 === 0;
-        const dd = big ? d * 0.035 : d * 0.02;
-        return <View key={i} style={{ position: 'absolute', width: dd, height: dd, borderRadius: dd / 2, backgroundColor: '#111111', left: d / 2 + r * Math.sin(a) - dd / 2, top: d / 2 - r * Math.cos(a) - dd / 2 }} />;
-      })}
-      {hand(h * 30, d * 0.24, d * 0.035, '#111111')}
-      {hand(m * 6, d * 0.36, d * 0.025, '#111111')}
-      {hand(s * 6, d * 0.4, Math.max(1.5, d * 0.008), theme.accent)}
-      <View style={{ position: 'absolute', left: d / 2 - d * 0.03, top: d / 2 - d * 0.03, width: d * 0.06, height: d * 0.06, borderRadius: d * 0.03, backgroundColor: theme.accent }} />
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <View accessible accessibilityLabel={`São ${now.getHours()} e ${now.getMinutes()}`} style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: face }}>
+        {Array.from({ length: 12 }).map((_, i) => {
+          const a = (i * 30 * Math.PI) / 180, r = d / 2 - d * 0.08;
+          const dd = i % 3 === 0 ? d * 0.035 : d * 0.02;
+          return <View key={i} style={{ position: 'absolute', width: dd, height: dd, borderRadius: dd / 2, backgroundColor: '#111111', left: d / 2 + r * Math.sin(a) - dd / 2, top: d / 2 - r * Math.cos(a) - dd / 2 }} />;
+        })}
+        {hand(h * 30, d * 0.24, d * 0.035, '#111111')}
+        {hand(m * 6, d * 0.36, d * 0.025, '#111111')}
+        {seconds && hand(s * 6, d * 0.4, Math.max(1.5, d * 0.008), theme.accent)}
+        <View style={{ position: 'absolute', left: d / 2 - d * 0.03, top: d / 2 - d * 0.03, width: d * 0.06, height: d * 0.06, borderRadius: d * 0.03, backgroundColor: theme.accent }} />
+      </View>
     </View>
   );
 });
 
-function DigitalClock({ size, cell, theme }: WProps) {
-  const now = useNow(10000);
+const DigitalClock = memo(function DigitalClock({ h, width, height, theme, opts }: WProps) {
+  const now = useTick(60000);
   const hh = String(now.getHours()).padStart(2, '0'), mm = String(now.getMinutes()).padStart(2, '0');
-  const fs = size === 'l' ? cell * 0.95 : cell * 0.62;
+  const showDate = opts.showDate ?? h >= 2;
+  const fs = Math.min(height * (showDate ? 0.5 : 0.64), width / 3.1);
   return (
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
       <Dot size={fs} accessibilityLabel={`São ${hh} e ${mm}`}>{hh}<Dot size={fs} color={theme.accent}>:</Dot>{mm}</Dot>
-      {size === 'l' && <T muted style={{ textTransform: 'capitalize' }}>{now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}</T>}
+      {showDate && <T muted size={Math.min(16, height * 0.12)} style={{ textTransform: 'capitalize' }}>{now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}</T>}
     </View>
   );
-}
+});
 
-function DateW({ size, cell }: WProps) {
-  const now = useNow(60000);
-  const wd = now.toLocaleDateString('pt-PT', { weekday: 'short' }).replace('.', '');
+const DateW = memo(function DateW({ w, h, width, height }: WProps) {
+  const now = useTick(60000);
+  const wide = w >= 2;
+  const big = Math.min(height * (h >= 2 ? 0.42 : 0.5), wide ? width / 2.6 : width * 0.55);
   return (
-    <View style={{ flex: 1, flexDirection: size === 'm' ? 'row' : 'column', alignItems: 'center', justifyContent: 'center', gap: size === 'm' ? 14 : 0 }}>
-      <Dot size={cell * 0.5}>{now.getDate()}</Dot>
-      <T size={13} muted style={{ textTransform: 'uppercase', letterSpacing: 1 }}>{size === 'm' ? now.toLocaleDateString('pt-PT', { weekday: 'long', month: 'long' }) : wd}</T>
+    <View style={{ flex: 1, flexDirection: wide && h < 2 ? 'row' : 'column', alignItems: 'center', justifyContent: 'center', gap: wide ? 12 : 0, padding: 8 }}>
+      <Dot size={big}>{now.getDate()}</Dot>
+      <T size={13} muted numberOfLines={2} style={[caps, { textAlign: 'center' }]}>
+        {wide ? now.toLocaleDateString('pt-PT', { weekday: 'long', month: 'long' }) : now.toLocaleDateString('pt-PT', { weekday: 'short' }).replace('.', '')}
+      </T>
     </View>
   );
-}
+});
 
-function WeatherW({ size, cell }: WProps) {
-  const [w, setW] = useState<(Weather & { label: string }) | null>(null);
+const WeatherW = memo(function WeatherW({ w, h, width, height }: WProps) {
+  const [wx, setW] = useState<(Weather & { label: string }) | null>(null);
   const [err, setErr] = useState(false);
+  const [n, setN] = useState(0);
+  const press = usePress();
   useEffect(() => {
     let alive = true;
-    getPlace().then(async (p) => { const r = await getWeather(p.lat, p.lon); if (alive) setW({ ...r, label: p.approximate ? p.label : 'Aqui' }); }).catch(() => alive && setErr(true));
+    setErr(false);
+    getPlace().then(async (p) => { const r = await getWeather(p.lat, p.lon); if (alive) setW({ ...r, label: p.approximate ? p.label : 'Aqui' }); }).catch(() => { if (alive) setErr(true); });
     return () => { alive = false; };
-  }, []);
-  if (!w) return <View style={{ flex: 1, justifyContent: 'center', padding: 16 }}><T muted size={13}>{err ? 'Tempo indisponível' : 'A ler o tempo'}</T></View>;
-  if (size === 's') return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Dot size={cell * 0.34}>{Math.round(w.temp)}°</Dot><T size={11} muted numberOfLines={1}>{describe(w.code)}</T></View>;
+  }, [n]);
+  if (!wx) {
+    return (
+      <Pressable onPress={() => { if (err) setN((x) => x + 1); }} {...press} accessibilityRole="button" style={{ flex: 1, justifyContent: 'center', padding: 14 }}>
+        <T muted size={13}>{err ? 'Tempo indisponível. Toque para tentar de novo.' : 'A ler o tempo'}</T>
+      </Pressable>
+    );
+  }
+  const t = Math.min(height * 0.42, width * (w >= 2 ? 0.26 : 0.36));
+  if (w < 2) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Dot size={t}>{Math.round(wx.temp)}°</Dot><T size={11} muted numberOfLines={1}>{describe(wx.code)}</T></View>;
   return (
     <View style={{ flex: 1, padding: 16, justifyContent: 'space-between' }}>
-      <T size={12} muted style={{ textTransform: 'uppercase', letterSpacing: 1 }}>{w.label}</T>
+      <T size={12} muted style={caps} numberOfLines={1}>{wx.label}</T>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-        <Dot size={cell * 0.42}>{Math.round(w.temp)}°</Dot>
-        <View style={{ alignItems: 'flex-end' }}><T size={13} numberOfLines={1}>{describe(w.code)}</T><T size={12} muted>{Math.round(w.max)}° {Math.round(w.min)}°</T></View>
+        <Dot size={t}>{Math.round(wx.temp)}°</Dot>
+        <View style={{ alignItems: 'flex-end', flexShrink: 1 }}>
+          <T size={h >= 2 ? 15 : 13} numberOfLines={1}>{describe(wx.code)}</T>
+          <T size={12} muted>Máx. {Math.round(wx.max)}°, mín. {Math.round(wx.min)}°</T>
+        </View>
       </View>
     </View>
   );
-}
+});
 
-function useControl() {
-  const [s, setS] = useState(() => { try { return Ponto?.controlState() ?? null; } catch { return null; } });
-  useEffect(() => {
-    if (!Ponto) return;
-    const t = setInterval(() => { try { setS(Ponto!.controlState()); } catch {} }, 15000);
-    return () => clearInterval(t);
-  }, []);
-  return [s, setS] as const;
-}
-
-function BatteryW({ cell, theme }: WProps) {
-  const [s] = useControl();
+const BatteryW = memo(function BatteryW({ w, width, height, theme }: WProps) {
+  const s = usePoller(controlPoll);
   const pct = s?.battery ?? null;
-  const n = 20, r = cell / 2 - cell * 0.1;
+  const d = Math.min(height, w >= 2 ? height : width);
+  const n = 20, r = d / 2 - d * 0.1;
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} accessible accessibilityLabel={pct == null ? 'Bateria' : `Bateria a ${pct} por cento`}>
-      {Array.from({ length: n }).map((_, i) => {
-        const a = (i / n) * 2 * Math.PI, on = pct != null && i / n < pct / 100, dd = cell * 0.045;
-        return <View key={i} style={{ position: 'absolute', width: dd, height: dd, borderRadius: dd / 2, left: cell / 2 + r * Math.sin(a) - dd / 2, top: cell / 2 - r * Math.cos(a) - dd / 2, backgroundColor: on ? (pct! <= 15 ? theme.accent : theme.ink) : theme.line }} />;
-      })}
-      <Dot size={cell * 0.24}>{pct == null ? '--' : pct}</Dot>
-      <T size={10} muted>{s?.charging ? 'a carregar' : '%'}</T>
+    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }} accessible accessibilityLabel={pct == null ? 'Bateria' : `Bateria a ${pct} por cento`}>
+      <View style={{ width: d, height: d, alignItems: 'center', justifyContent: 'center' }}>
+        {Array.from({ length: n }).map((_, i) => {
+          const a = (i / n) * 2 * Math.PI, on = pct != null && i / n < pct / 100, dd = d * 0.045;
+          return <View key={i} style={{ position: 'absolute', width: dd, height: dd, borderRadius: dd / 2, left: d / 2 + r * Math.sin(a) - dd / 2, top: d / 2 - r * Math.cos(a) - dd / 2, backgroundColor: on ? (pct! <= 15 ? theme.accent : theme.ink) : theme.line }} />;
+        })}
+        <Dot size={d * 0.24}>{pct == null ? '--' : pct}</Dot>
+        {w < 2 && <T size={10} muted>{s?.charging ? 'a carregar' : '%'}</T>}
+      </View>
+      {w >= 2 && <View style={{ flexShrink: 1 }}><T weight="600">Bateria</T><T size={13} muted>{pct == null ? 'Sem leitura' : s?.charging ? `${pct}%, a carregar` : `${pct}%`}</T></View>}
     </View>
   );
-}
+});
 
-function TorchW({ cell, theme }: WProps) {
-  const [s, setS] = useControl();
+const TorchW = memo(function TorchW({ w, width, height, theme }: WProps) {
+  const s = usePoller(controlPoll);
+  const press = usePress();
   const on = !!s?.torch;
+  const d = Math.min(height, w >= 2 ? height : width);
   return (
-    <Pressable onPress={() => { if (!Ponto) return; Ponto.setTorch(!on); try { setS(Ponto.controlState()); } catch {} }} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel="Lanterna"
-      style={{ flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: cell, backgroundColor: on ? theme.accent : 'transparent' }}>
-      <View style={{ width: cell * 0.3, height: cell * 0.3, borderRadius: cell * 0.15, borderWidth: cell * 0.04, borderColor: on ? '#FFFFFF' : theme.accent, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ width: cell * 0.08, height: cell * 0.08, borderRadius: cell * 0.04, backgroundColor: on ? '#FFFFFF' : theme.accent }} />
+    <Pressable onPress={() => { if (!Ponto) return; tap('light'); try { Ponto.setTorch(!on); } catch {} controlPoll.read(); }} {...press} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel="Lanterna"
+      style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, borderRadius: d, backgroundColor: on ? theme.accent : 'transparent' }}>
+      <View style={{ width: d * 0.3, height: d * 0.3, borderRadius: d * 0.15, borderWidth: d * 0.04, borderColor: on ? '#FFFFFF' : theme.accent, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: d * 0.08, height: d * 0.08, borderRadius: d * 0.04, backgroundColor: on ? '#FFFFFF' : theme.accent }} />
       </View>
+      {w >= 2 && <T weight="600" style={{ color: on ? '#FFFFFF' : theme.ink }}>{on ? 'Lanterna ligada' : 'Lanterna'}</T>}
     </Pressable>
   );
-}
+});
 
-function MusicW({ size, theme }: WProps) {
+const MusicW = memo(function MusicW({ h, theme }: WProps) {
   const p = usePlayer();
   const { go } = useNav();
-  const ext = useExternalMedia(!p.track);
+  const press = usePress();
+  const ext = usePoller(mediaPoll, !p.track);
   const title = p.track?.title ?? ext?.title ?? 'Nada a tocar';
   const sub = p.track?.subtitle ?? ext?.artist ?? 'Toque para abrir a Música';
   const playing = p.track ? p.playing : !!ext?.playing;
-  const toggle = () => (p.track ? p.toggle() : ext?.active ? Ponto?.mediaAction('toggle') : go('audio'));
+  const tall = h >= 2;
+  const ctl = !p.track && !!ext?.active;
+  const media = (a: 'previous' | 'toggle' | 'next') => { try { Ponto?.mediaAction(a); } catch {} mediaPoll.read(); };
+  const toggle = () => { tap('light'); if (p.track) p.toggle(); else if (ctl) media('toggle'); else go('audio'); };
+  const btn = (label: string, onPress: () => void, child: React.ReactNode, solid = false) => (
+    <Pressable onPress={onPress} {...press} accessibilityRole="button" accessibilityLabel={label} hitSlop={8}
+      style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: solid ? theme.invert : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{child}</Pressable>
+  );
+  const playIcon = playing
+    ? <View style={{ flexDirection: 'row', gap: 4 }}><View style={{ width: 4, height: 14, backgroundColor: theme.onInvert, borderRadius: 1 }} /><View style={{ width: 4, height: 14, backgroundColor: theme.onInvert, borderRadius: 1 }} /></View>
+    : <View style={{ marginLeft: 3, width: 0, height: 0, borderTopWidth: 8, borderBottomWidth: 8, borderLeftWidth: 13, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: theme.onInvert }} />;
+  const skip = (next: boolean) => (
+    <View style={{ flexDirection: next ? 'row' : 'row-reverse', alignItems: 'center' }}>
+      <View style={next
+        ? { width: 0, height: 0, borderTopWidth: 6, borderBottomWidth: 6, borderLeftWidth: 9, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: theme.ink }
+        : { width: 0, height: 0, borderTopWidth: 6, borderBottomWidth: 6, borderRightWidth: 9, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderRightColor: theme.ink }} />
+      <View style={{ width: 2, height: 12, backgroundColor: theme.ink }} />
+    </View>
+  );
   return (
-    <Pressable onPress={() => (p.track ? go('audio', 'player') : go('audio'))} style={{ flex: 1, padding: 14, flexDirection: size === 'l' ? 'column' : 'row', alignItems: size === 'l' ? 'flex-start' : 'center', justifyContent: 'space-between', gap: 10 }} accessibilityRole="button" accessibilityLabel={`${title}. Abrir a Música`}>
-      <View style={{ flex: size === 'l' ? 0 : 1 }}>
+    <Pressable onPress={() => (p.track ? go('audio', 'player') : go('audio'))} {...press} style={{ flex: 1, padding: 14, flexDirection: tall ? 'column' : 'row', alignItems: tall ? 'stretch' : 'center', justifyContent: 'space-between', gap: 10 }} accessibilityRole="button" accessibilityLabel={`${title}. Abrir a Música`}>
+      <View style={{ flex: tall ? 0 : 1 }}>
         <Bars playing={playing} color={theme.accent} />
-        <T size={14} weight="600" numberOfLines={1} style={{ marginTop: 6 }}>{title}</T>
+        <T size={tall ? 17 : 14} weight="600" numberOfLines={tall ? 2 : 1} style={{ marginTop: 6 }}>{title}</T>
         <T size={12} muted numberOfLines={1}>{sub}</T>
       </View>
-      <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={playing ? 'Pausa' : 'Tocar'} hitSlop={8}
-        style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: theme.invert, alignItems: 'center', justifyContent: 'center', alignSelf: size === 'l' ? 'flex-end' : 'center' }}>
-        {playing
-          ? <View style={{ flexDirection: 'row', gap: 4 }}><View style={{ width: 4, height: 14, backgroundColor: theme.onInvert, borderRadius: 1 }} /><View style={{ width: 4, height: 14, backgroundColor: theme.onInvert, borderRadius: 1 }} /></View>
-          : <View style={{ marginLeft: 3, width: 0, height: 0, borderTopWidth: 8, borderBottomWidth: 8, borderLeftWidth: 13, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: theme.onInvert }} />}
-      </Pressable>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: tall ? 'flex-end' : 'center', gap: 4 }}>
+        {tall && ctl && btn('Anterior', () => media('previous'), skip(false))}
+        {btn(playing ? 'Pausa' : 'Tocar', toggle, playIcon, true)}
+        {tall && ctl && btn('Seguinte', () => media('next'), skip(true))}
+      </View>
     </Pressable>
   );
-}
-
-function useExternalMedia(enabled: boolean) {
-  const [m, setM] = useState<ReturnType<NonNullable<typeof Ponto>['media']> | null>(null);
-  useEffect(() => {
-    if (!enabled || !Ponto) return;
-    const read = () => { try { const v = Ponto!.media(); setM(v.title ? v : null); } catch {} };
-    read();
-    const t = setInterval(read, 5000);
-    return () => clearInterval(t);
-  }, [enabled]);
-  return m;
-}
+});
 
 /** Barras animadas do leitor; param quando nada toca ou quando o movimento está reduzido. */
 function Bars({ playing, color }: { playing: boolean; color: string }) {
   const vals = useRef([0, 1, 2, 3].map(() => new Animated.Value(0.3))).current;
   useEffect(() => {
     let loop: Animated.CompositeAnimation | null = null;
+    let alive = true;
     motionReduced().then((reduce) => {
-      if (!playing || reduce) return;
+      if (!alive || !playing || reduce) return;
       loop = Animated.loop(Animated.parallel(vals.map((v, i) => Animated.sequence([
         Animated.timing(v, { toValue: 1, duration: 260 + i * 70, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
         Animated.timing(v, { toValue: 0.3, duration: 260 + i * 70, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
       ]))));
       loop.start();
     });
-    return () => { loop?.stop(); };
+    return () => { alive = false; loop?.stop(); };
   }, [playing, vals]);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 16 }}>
@@ -289,35 +452,51 @@ function Bars({ playing, color }: { playing: boolean; color: string }) {
   );
 }
 
-function EventW({ size }: WProps) {
+type Ev = { title: string; when: string };
+const EventW = memo(function EventW({ h, theme }: WProps) {
   const { go } = useNav();
-  const [st, setSt] = useState<{ kind: 'loading' | 'denied' | 'none' | 'ok'; title?: string; when?: string; more?: number }>({ kind: 'loading' });
+  const press = usePress();
+  const [st, setSt] = useState<{ kind: 'loading' | 'denied' | 'none' | 'ok'; list?: Ev[]; total?: number }>({ kind: 'loading' });
   useEffect(() => {
-    if (Platform.OS === 'web') return setSt({ kind: 'none' });
+    if (Platform.OS === 'web') { setSt({ kind: 'none' }); return; }
     let alive = true;
     Calendar.getCalendarPermissionsAsync().then(async (p) => {
-      if (p.status !== 'granted') return alive && setSt({ kind: 'denied' });
+      if (p.status !== 'granted') { if (alive) setSt({ kind: 'denied' }); return; }
       const r = await readEvents(7);
       const next = r.events.filter((e) => e.end.getTime() > Date.now());
       if (!alive) return;
-      if (!next.length) return setSt({ kind: 'none' });
-      const e = next[0];
-      const today = e.start.toDateString() === new Date().toDateString();
-      const when = e.allDay ? (today ? 'Hoje' : e.start.toLocaleDateString('pt-PT', { weekday: 'long' })) : `${today ? 'Hoje' : e.start.toLocaleDateString('pt-PT', { weekday: 'short' })}, ${e.start.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`;
-      setSt({ kind: 'ok', title: e.title, when, more: next.length - 1 });
-    }).catch(() => alive && setSt({ kind: 'none' }));
+      if (!next.length) { setSt({ kind: 'none' }); return; }
+      const today = new Date().toDateString();
+      const list = next.slice(0, 6).map((e) => {
+        const day = e.start.toDateString() === today ? 'Hoje' : e.start.toLocaleDateString('pt-PT', { weekday: 'short' }).replace('.', '');
+        return { title: e.title, when: e.allDay ? day : `${day}, ${e.start.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}` };
+      });
+      setSt({ kind: 'ok', list, total: next.length });
+    }).catch(() => { if (alive) setSt({ kind: 'none' }); });
     return () => { alive = false; };
   }, []);
+  const show = Math.max(1, h * 2 - 1);
+  const first = st.list?.[0];
+  const many = st.kind === 'ok' && h >= 2;
   return (
-    <Pressable onPress={() => go('calendar')} accessibilityRole="button" style={{ flex: 1, padding: 16, justifyContent: 'space-between' }}>
-      <T size={12} muted style={{ textTransform: 'uppercase', letterSpacing: 1 }}>{st.kind === 'ok' ? st.when : 'Agenda'}</T>
-      <T size={size === 'l' ? 20 : 15} weight="600" numberOfLines={size === 'l' ? 3 : 2}>
-        {st.kind === 'ok' ? st.title : st.kind === 'denied' ? 'Toque para ligar o calendário' : st.kind === 'loading' ? 'A ler a agenda' : 'Sem eventos nos próximos dias'}
-      </T>
-      {st.kind === 'ok' && !!st.more && size === 'l' && <T size={12} muted>Mais {st.more} esta semana</T>}
+    <Pressable onPress={() => go('calendar')} {...press} accessibilityRole="button" style={{ flex: 1, padding: 16, justifyContent: many ? 'flex-start' : 'space-between', gap: many ? 8 : 0 }}>
+      <T size={12} muted style={caps}>{st.kind === 'ok' && !many ? first!.when : 'Agenda'}</T>
+      {many ? (
+        st.list!.slice(0, show).map((e, i, arr) => (
+          <View key={i} style={{ flexDirection: 'row', gap: 10, alignItems: 'baseline', paddingBottom: 6, borderBottomWidth: i < arr.length - 1 ? StyleSheet.hairlineWidth : 0, borderColor: theme.line }}>
+            <T size={12} muted style={{ width: 86 }} numberOfLines={1}>{e.when}</T>
+            <T size={15} weight="600" numberOfLines={1} style={{ flex: 1 }}>{e.title}</T>
+          </View>
+        ))
+      ) : (
+        <T size={15} weight="600" numberOfLines={2}>
+          {st.kind === 'ok' ? first!.title : st.kind === 'denied' ? 'Toque para ligar o calendário' : st.kind === 'loading' ? 'A ler a agenda' : 'Sem eventos nos próximos dias'}
+        </T>
+      )}
+      {many && st.total! > show && <T size={12} muted>Mais {st.total! - show} esta semana</T>}
     </Pressable>
   );
-}
+});
 
 const FERIADOS_AO: [number, number, string][] = [
   [1, 1, 'Ano Novo'], [2, 4, 'Início da Luta Armada'], [3, 8, 'Dia da Mulher'], [3, 23, 'Libertação da África Austral'], [4, 4, 'Dia da Paz'],
@@ -330,197 +509,420 @@ function nextHoliday(from = new Date()) {
   return { name: nx.n, days: Math.round((nx.t - t0) / 86400000) };
 }
 
-function HolidayW({ size, cell, theme }: WProps) {
-  const h = nextHoliday(useNow(3600000));
+const HolidayW = memo(function HolidayW({ w, width, height, theme }: WProps) {
+  const hd = nextHoliday(useTick(3600000));
+  const big = Math.min(height * 0.4, width * (w >= 2 ? 0.22 : 0.4));
   return (
-    <View style={{ flex: 1, padding: 12, justifyContent: 'center', alignItems: size === 's' ? 'center' : 'flex-start' }} accessible accessibilityLabel={`${h.name} daqui a ${h.days} dias`}>
-      <Dot size={cell * 0.38}>{h.days === 0 ? 'Hoje' : h.days}<Dot size={cell * 0.18} color={theme.accent}>{h.days ? 'd' : ''}</Dot></Dot>
-      <T size={11} muted numberOfLines={2} style={{ textAlign: size === 's' ? 'center' : 'left' }}>{h.name}</T>
+    <View style={{ flex: 1, padding: 12, flexDirection: w >= 2 ? 'row' : 'column', gap: w >= 2 ? 12 : 0, justifyContent: 'center', alignItems: 'center' }} accessible accessibilityLabel={`${hd.name} daqui a ${hd.days} dias`}>
+      <Dot size={big}>{hd.days === 0 ? 'Hoje' : hd.days}<Dot size={big * 0.48} color={theme.accent}>{hd.days ? 'd' : ''}</Dot></Dot>
+      <T size={w >= 2 ? 14 : 11} muted numberOfLines={2} style={{ textAlign: w >= 2 ? 'left' : 'center', flexShrink: 1 }}>{hd.name}</T>
     </View>
   );
-}
+});
 
-function QuoteW({ size }: WProps) {
+const QuoteW = memo(function QuoteW({ w, h }: WProps) {
   const q = QUOTES[dayIndex(QUOTES.length)] as any;
   const { go } = useNav();
+  const press = usePress();
+  const big = h >= 2;
   return (
-    <Pressable onPress={() => go('motivation')} accessibilityRole="button" style={{ flex: 1, padding: 16, justifyContent: 'space-between' }}>
-      <T size={size === 'l' ? 18 : 14} numberOfLines={size === 'l' ? 6 : 3}>{q.q ?? q.text}</T>
+    <Pressable onPress={() => go('motivation')} {...press} accessibilityRole="button" style={{ flex: 1, padding: 16, justifyContent: 'space-between' }}>
+      <T size={big ? (w >= 4 ? 20 : 17) : 14} numberOfLines={big ? h * 3 : 3}>{q.q ?? q.text}</T>
       <T size={12} muted numberOfLines={1}>{q.a ?? q.author}</T>
     </Pressable>
   );
-}
+});
 
-function FdaieW({ size, theme }: WProps) {
+const FdaieW = memo(function FdaieW({ w, theme }: WProps) {
   const { go } = useNav();
+  const press = usePress();
   const pulse = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     let loop: Animated.CompositeAnimation | null = null;
+    let alive = true;
     motionReduced().then((r) => {
-      if (r) return;
+      if (r || !alive) return;
       loop = Animated.loop(Animated.sequence([
         Animated.timing(pulse, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
         Animated.timing(pulse, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
       ]));
       loop.start();
     });
-    return () => { loop?.stop(); };
+    return () => { alive = false; loop?.stop(); };
   }, [pulse]);
   return (
-    <Pressable onPress={() => go('assistant')} accessibilityRole="button" accessibilityLabel="Falar com o FDAIE" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: size === 's' ? 'center' : 'flex-start', paddingHorizontal: 16, gap: 12 }}>
+    <Pressable onPress={() => go('assistant')} {...press} accessibilityRole="button" accessibilityLabel="Falar com o FDAIE" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: w < 2 ? 'center' : 'flex-start', paddingHorizontal: 16, gap: 12 }}>
       <Animated.View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: theme.accent, transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.25] }) }] }} />
-      {size !== 's' && <View style={{ flex: 1 }}><Dot size={20}>FDAIE</Dot><T size={12} muted numberOfLines={1}>Peça uma app, música ou tarefa</T></View>}
+      {w >= 2 && <View style={{ flex: 1 }}><Dot size={20}>FDAIE</Dot><T size={12} muted numberOfLines={1}>Peça uma app, música ou tarefa</T></View>}
     </Pressable>
   );
-}
+});
 
-function SearchW({ theme }: WProps) {
+const SearchW = memo(function SearchW({ theme }: WProps) {
   const { go } = useNav();
+  const press = usePress();
   return (
-    <Pressable onPress={() => go(null, 'search')} accessibilityRole="search" accessibilityLabel="Pesquisar" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 10 }}>
+    <Pressable onPress={() => go(null, 'search')} {...press} accessibilityRole="search" accessibilityLabel="Pesquisar" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 10 }}>
       <View style={{ width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: theme.ink }} />
       <T muted>Pesquisar</T>
     </Pressable>
   );
-}
+});
 
 const RENDER: Record<WidgetType, React.ComponentType<WProps>> = {
   clock: AnalogClock, digital: DigitalClock, date: DateW, weather: WeatherW, battery: BatteryW, torch: TorchW,
   music: MusicW, event: EventW, holiday: HolidayW, quote: QuoteW, fdaie: FdaieW, search: SearchW,
 };
 
-/** Abanar suave em modo de edição, como sinal de que os widgets se podem mexer. */
-function Wiggle({ on, children, seed }: { on: boolean; children: React.ReactNode; seed: number }) {
-  const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (!on) { v.setValue(0); return; }
-    const loop = Animated.loop(Animated.sequence([
-      Animated.timing(v, { toValue: 1, duration: 140 + (seed % 3) * 20, useNativeDriver: true }),
-      Animated.timing(v, { toValue: -1, duration: 280 + (seed % 3) * 20, useNativeDriver: true }),
-      Animated.timing(v, { toValue: 0, duration: 140, useNativeDriver: true }),
-    ]));
-    loop.start();
-    return () => loop.stop();
-  }, [on, v, seed]);
-  return <Animated.View style={{ flex: 1, transform: [{ rotate: v.interpolate({ inputRange: [-1, 1], outputRange: ['-1deg', '1deg'] }) }] }}>{children}</Animated.View>;
-}
+// ---- caixa de cada widget
 
-function MiniButton({ label, onPress, theme, danger }: { label: string; onPress: () => void; theme: Theme; danger?: boolean }) {
+type BoxProps = {
+  item: Placed; left: number; top: number; w: number; h: number; wPx: number; hPx: number; cell: number; radius: number;
+  editing: boolean; selected: boolean; dragging: boolean;
+  register: (id: string, v: Animated.ValueXY | null) => void;
+  onLongPress: (id: string) => void; onPressIn: (id: string) => void; onPressOut: (id: string) => void;
+};
+
+const WidgetBox = memo(function WidgetBox(p: BoxProps) {
+  const { theme } = useTheme();
+  const def = WIDGETS[p.item.type];
+  const W = RENDER[p.item.type];
+  const opts = p.item.opts ?? {};
+  const bg = opts.bg ?? def.bg ?? 'cartao';
+  const ready = useDeferred(!!def.heavy);
+  const pos = useRef(new Animated.ValueXY({ x: p.left, y: p.top })).current;
+  const first = useRef(true);
+  useEffect(() => { p.register(p.item.id, pos); return () => p.register(p.item.id, null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (p.dragging) return;
+    if (isReduced()) pos.setValue({ x: p.left, y: p.top });
+    else Animated.spring(pos, { toValue: { x: p.left, y: p.top }, ...SPRING.ui, useNativeDriver: true }).start();
+  }, [p.left, p.top]); // eslint-disable-line react-hooks/exhaustive-deps
+  const patch = useMemo<Partial<Theme> | null>(() => (bg === 'invertido' ? { ink: theme.onInvert, muted: theme.onInvert, card: theme.invert, invert: theme.ink, onInvert: theme.bg, line: theme.muted } : null), [bg, theme]);
+  const wTheme = useMemo(() => (patch ? { ...theme, ...patch } : theme), [patch, theme]);
+  const id = p.item.id;
+  const press = useMemo(() => ({ onLongPress: () => p.onLongPress(id), onPressOut: () => p.onPressOut(id), delayLongPress: 350 }), [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const round = def.round && p.w === p.h;
+  const radius = round ? Math.min(p.wPx, p.hPx) / 2 : p.radius;
+  const content = (
+    <View style={{ flex: 1 }} pointerEvents={p.editing || p.selected ? 'none' : 'auto'}>
+      <PressCtx.Provider value={press}>
+        {ready
+          ? <W size={sizeOf(p.w, p.h)} w={p.w} h={p.h} cell={p.cell} width={p.wPx} height={p.hPx} theme={wTheme} opts={opts} />
+          : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.line }} /></View>}
+      </PressCtx.Provider>
+    </View>
+  );
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={8}
-      style={{ minWidth: 30, height: 30, borderRadius: 15, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: danger ? theme.accent : theme.invert }}>
-      <T size={12} weight="700" style={{ color: danger ? '#FFFFFF' : theme.onInvert }}>{label === 'Remover' ? '×' : label === 'Antes' ? '‹' : label === 'Depois' ? '›' : '⤢'}</T>
-    </Pressable>
+    <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: p.wPx, height: p.hPx, zIndex: p.selected || p.dragging ? 10 : 1, transform: [...pos.getTranslateTransform(), { scale: p.dragging ? 1.04 : 1 }] }}>
+      <Pressable onLongPress={press.onLongPress} onPressIn={() => p.onPressIn(id)} onPressOut={press.onPressOut} delayLongPress={350}
+        accessibilityRole="button" accessibilityLabel={def.label} accessibilityHint="Toque sem largar para mover, redimensionar ou remover"
+        style={{ flex: 1, borderRadius: radius, backgroundColor: bg === 'transparente' ? 'transparent' : bg === 'invertido' ? theme.invert : theme.card, overflow: 'hidden', opacity: p.dragging ? 0.92 : 1 }}>
+        {patch ? <ThemeOverride patch={patch}>{content}</ThemeOverride> : content}
+      </Pressable>
+    </Animated.View>
+  );
+});
+
+type Side = 'top' | 'bottom' | 'left' | 'right';
+
+/** Pega da moldura: arrastar muda o tamanho célula a célula. */
+function Handle({ side, rect, onStart, onMove, onEnd }: {
+  side: Side; rect: { left: number; top: number; width: number; height: number };
+  onStart: () => void; onMove: (side: Side, dx: number, dy: number) => void; onEnd: () => void;
+}) {
+  const { theme } = useTheme();
+  const live = useRef({ onStart, onMove, onEnd });
+  live.current = { onStart, onMove, onEnd };
+  const pan = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onPanResponderGrant: () => live.current.onStart(),
+    onPanResponderMove: (_, g) => live.current.onMove(side, g.dx, g.dy),
+    onPanResponderRelease: () => live.current.onEnd(),
+    onPanResponderTerminate: () => live.current.onEnd(),
+    onPanResponderTerminationRequest: () => false,
+  })).current;
+  const d = 18;
+  const cx = side === 'left' ? rect.left : side === 'right' ? rect.left + rect.width : rect.left + rect.width / 2;
+  const cy = side === 'top' ? rect.top : side === 'bottom' ? rect.top + rect.height : rect.top + rect.height / 2;
+  return (
+    <View {...pan.panHandlers} accessibilityLabel={side === 'top' || side === 'bottom' ? 'Pega para mudar a altura' : 'Pega para mudar a largura'} hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
+      style={{ position: 'absolute', left: cx - d / 2, top: cy - d / 2, width: d, height: d, borderRadius: d / 2, backgroundColor: theme.accent, borderWidth: 3, borderColor: '#FFFFFF', zIndex: 30 }} />
   );
 }
 
-export function WidgetGrid({ page = 0, onOpenMenu, onEditChange }: { page?: number; onOpenMenu?: () => void; onEditChange?: (on: boolean) => void }) {
+export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal = 0, onBusyChange, onAddWidget }: {
+  page?: number; editing?: boolean; scale?: number; clearSignal?: number;
+  onBusyChange?: (busy: boolean) => void; onAddWidget?: () => void;
+}) {
   const { theme } = useTheme();
   const { width } = useWindowDimensions();
-  const { go } = useNav();
+  const prefs = usePrefs();
   const pages = usePages();
-  const layout = pages[page] ?? [];
-  const setLayout = (l: Placed[]) => setPages(pages.map((p, i) => (i === page ? l : p)));
-  const [edit, setEditState] = useState(false);
-  const setEdit = (v: boolean) => { setEditState(v); onEditChange?.(v); };
-  const [picker, setPicker] = useState(false);
+  const layout = useMemo(() => pages[page] ?? [], [pages, page]);
+  const [sel, setSel] = useState<string | null>(null);
+  const [preview, setPreviewState] = useState<Box[] | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [settings, setSettings] = useState<string | null>(null);
+  const [menuW, setMenuW] = useState(280);
   const gap = 12;
   const usable = Math.min(width, 720) - 40;
-  const cols = width >= 600 ? 6 : 4;
+  const cols = prefs.homeCols || (width >= 600 ? 6 : 4);
   const cell = (usable - gap * (cols - 1)) / cols;
-  const { out, rows } = useMemo(() => pack(layout, cols), [layout, cols]);
+  const step = cell + gap;
+  const boxes = useMemo(() => resolve(layout, cols), [layout, cols]);
+  const shown = preview ?? boxes;
+  const rowsUsed = shown.reduce((m, b) => Math.max(m, b.y + b.h), 0);
+  const rows = rowsUsed + (editing || sel ? 1 : 0);
+  const posMap = useRef(new Map<string, Animated.ValueXY>()).current;
+  const previewRef = useRef<Box[] | null>(null);
+  const pending = useRef<string | null>(null);
+  const handleActive = useRef(false);
+  const mode = useRef<'idle' | 'move' | 'resize'>('idle');
+  const start = useRef<Box | null>(null);
+  const lastRect = useRef('');
+  const busyCb = useRef(onBusyChange);
+  busyCb.current = onBusyChange;
+  const setPreview = (b: Box[] | null) => { previewRef.current = b; setPreviewState(b); };
 
-  const move = (i: number, d: number) => {
-    const j = i + d;
-    if (j < 0 || j >= layout.length) return;
-    const l = [...layout];
-    [l[i], l[j]] = [l[j], l[i]];
-    setLayout(l);
-  };
-  const resize = (i: number) => {
-    const it = layout[i], sizes = WIDGETS[it.type].sizes;
-    const next = sizes[(sizes.indexOf(it.size) + 1) % sizes.length];
-    setLayout(layout.map((x, k) => (k === i ? { ...x, size: next } : x)));
+  const commit = useCallback((b: Box[]) => setPageLayout(page, normalize(b)), [page]);
+  const select = useCallback((id: string | null) => { setSel(id); busyCb.current?.(!!id); }, []);
+  useEffect(() => { if (clearSignal) select(null); }, [clearSignal, select]);
+  useEffect(() => { if (sel && !layout.some((l) => l.id === sel)) select(null); }, [layout, sel, select]);
+  useBackIntercept(() => { if (sel) { select(null); return true; } return false; });
+  // Se a grelha sair do ecrã com um widget seleccionado, o ecrã inicial volta a aceitar gestos.
+  useEffect(() => () => busyCb.current?.(false), []);
+
+  const register = useCallback((id: string, v: Animated.ValueXY | null) => { if (v) posMap.set(id, v); else posMap.delete(id); }, [posMap]);
+  const onLongPress = useCallback((id: string) => { tap('warn'); pending.current = id; select(id); }, [select]);
+  const live = useRef({ sel, boxes, layout, cols, step, scale, commit });
+  live.current = { sel, boxes, layout, cols, step, scale, commit };
+  const onPressIn = useCallback((id: string) => { if (live.current.sel === id) pending.current = id; }, []);
+  const onPressOut = useCallback((id: string) => { if (mode.current === 'idle' && pending.current === id) pending.current = null; }, []);
+
+  const rectKey = (r: Rect) => `${r.x},${r.y},${r.w},${r.h}`;
+  const tryRect = (id: string, r: Rect) => {
+    const k = rectKey(r);
+    if (k === lastRect.current) return;
+    lastRect.current = k;
+    tap('select');
+    setPreview(resolve(live.current.layout, live.current.cols, { id, ...r }));
   };
 
-  if (!layout.length && !edit) {
+  // Arrastar o widget: segue o dedo e encaixa na célula mais próxima; os outros afastam-se.
+  const pan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_, g) => {
+      if (pending.current && !handleActive.current && Math.hypot(g.dx, g.dy) > 8) { mode.current = 'move'; return true; }
+      return false;
+    },
+    onPanResponderGrant: () => {
+      const box = live.current.boxes.find((b) => b.item.id === pending.current);
+      if (!box) { mode.current = 'idle'; return; }
+      start.current = box;
+      lastRect.current = rectKey(box);
+      setDragId(box.item.id);
+    },
+    onPanResponderMove: (_, g) => {
+      const b = start.current;
+      if (mode.current !== 'move' || !b) return;
+      const { step: st, scale: sc, cols: cs } = live.current;
+      const left = b.x * st + g.dx / sc, top = b.y * st + g.dy / sc;
+      posMap.get(b.item.id)?.setValue({ x: left, y: top });
+      tryRect(b.item.id, { x: clamp(Math.round(left / st), 0, cs - b.w), y: Math.max(0, Math.round(top / st)), w: b.w, h: b.h });
+    },
+    onPanResponderRelease: () => endMove(),
+    onPanResponderTerminate: () => endMove(),
+    onPanResponderTerminationRequest: () => false,
+  })).current;
+
+  function endMove() {
+    const b = start.current;
+    if (mode.current === 'move' && b) {
+      const pv = previewRef.current;
+      const final = (pv ?? live.current.boxes).find((x) => x.item.id === b.item.id);
+      const v = posMap.get(b.item.id);
+      if (final && v) {
+        const to = { x: final.x * live.current.step, y: final.y * live.current.step };
+        if (isReduced()) v.setValue(to); else Animated.spring(v, { toValue: to, ...SPRING.flick, useNativeDriver: true }).start();
+      }
+      if (pv) live.current.commit(pv);
+      setPreview(null);
+    }
+    mode.current = 'idle';
+    pending.current = null;
+    start.current = null;
+    setDragId(null);
+  }
+
+  // Pegas da moldura: redimensionar em células, com um toque leve a cada célula.
+  const handleStart = () => {
+    handleActive.current = true;
+    mode.current = 'resize';
+    const box = live.current.boxes.find((b) => b.item.id === live.current.sel) ?? null;
+    start.current = box;
+    if (box) lastRect.current = rectKey(box);
+  };
+  const handleMove = (side: Side, dxRaw: number, dyRaw: number) => {
+    const b = start.current;
+    if (!b) return;
+    const d = WIDGETS[b.item.type], cs = live.current.cols, st = live.current.step * live.current.scale;
+    const dc = Math.round(dxRaw / st), dr = Math.round(dyRaw / st);
+    const minW = Math.min(d.min[0], cs), maxW = Math.min(d.max[0], cs);
+    let { x, y, w, h } = b;
+    if (side === 'right') w = clamp(b.w + dc, minW, Math.min(maxW, cs - b.x));
+    if (side === 'left') { x = Math.max(0, clamp(b.x + dc, b.x + b.w - maxW, b.x + b.w - minW)); w = b.x + b.w - x; }
+    if (side === 'bottom') h = clamp(b.h + dr, d.min[1], d.max[1]);
+    if (side === 'top') { y = Math.max(0, clamp(b.y + dr, b.y + b.h - d.max[1], b.y + b.h - d.min[1])); h = b.y + b.h - y; }
+    tryRect(b.item.id, { x, y, w, h });
+  };
+  const handleEnd = () => {
+    handleActive.current = false;
+    mode.current = 'idle';
+    start.current = null;
+    const pv = previewRef.current;
+    if (pv) live.current.commit(pv);
+    setPreview(null);
+  };
+
+  const remove = (id: string) => { tap('warn'); select(null); commit(boxes.filter((b) => b.item.id !== id)); };
+  const resizeTo = (id: string, w: number, h: number) => {
+    const b = boxes.find((x) => x.item.id === id);
+    if (b) commit(resolve(layout, cols, { id, x: Math.min(b.x, cols - w), y: b.y, w, h }));
+  };
+  const cycleSize = (id: string) => {
+    const b = boxes.find((x) => x.item.id === id);
+    if (!b) return;
+    const list = presetsFor(b.item.type, cols);
+    if (!list.length) return;
+    const i = list.findIndex(([w, h]) => w === b.w && h === b.h);
+    const [w, h] = list[(i + 1) % list.length];
+    tap('select');
+    resizeTo(id, w, h);
+  };
+  const setOpts = (id: string, patch: WidgetOpts) => setPageLayout(page, layout.map((l) => (l.id === id ? { ...l, opts: { ...l.opts, ...patch } } : l)));
+
+  if (!layout.length && !editing) {
     return (
-      <Pressable onPress={() => setEdit(true)} accessibilityRole="button" style={{ padding: 28, borderRadius: 28, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.line, alignItems: 'center', gap: 6 }}>
+      <Pressable onPress={onAddWidget} accessibilityRole="button" style={{ padding: 28, borderRadius: 28, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.line, alignItems: 'center', gap: 6 }}>
         <Dot size={22}>Página vazia</Dot>
         <T muted size={13}>Toque para adicionar widgets</T>
       </Pressable>
     );
   }
+
+  const radius = Math.min(cell * 0.42, 28);
+  const selBox = sel ? shown.find((b) => b.item.id === sel) : undefined;
+  const selRect = selBox ? { left: selBox.x * step - 4, top: selBox.y * step - 4, width: selBox.w * cell + (selBox.w - 1) * gap + 8, height: selBox.h * cell + (selBox.h - 1) * gap + 8 } : null;
+  const menuTop = selRect ? (selRect.top >= 56 ? selRect.top - 54 : selRect.top + selRect.height + 10) : 0;
+  const menuLeft = selRect ? clamp(selRect.left + selRect.width / 2 - menuW / 2, -12, usable - menuW + 12) : 0;
+  const settingsItem = settings ? layout.find((l) => l.id === settings) ?? null : null;
+
   return (
-    <View>
-      <View style={{ height: rows * cell + Math.max(0, rows - 1) * gap, width: usable, alignSelf: 'center' }}>
-        {out.map(({ item, x, y, w, h }, idx) => {
-          const def = WIDGETS[item.type];
-          const W = RENDER[item.type];
-          const wPx = w * cell + (w - 1) * gap, hPx = h * cell + (h - 1) * gap;
-          const round = def.round && item.size === 's';
-          const bare = item.type === 'clock';
-          const i = layout.findIndex((l) => l.id === item.id);
-          return (
-            <View key={item.id} style={{ position: 'absolute', left: x * (cell + gap), top: y * (cell + gap), width: wPx, height: hPx }}>
-              <Wiggle on={edit} seed={idx}>
-                <Pressable onLongPress={() => setEdit(true)} delayLongPress={350} disabled={edit} accessible={false}
-                  style={{ flex: 1, borderRadius: round || bare ? wPx / 2 : Math.min(cell * 0.42, 34), backgroundColor: bare ? 'transparent' : theme.card, overflow: 'hidden', alignItems: bare ? 'center' : undefined, justifyContent: bare ? 'center' : undefined }}>
-                  <W size={item.size} cell={cell} theme={theme} />
-                </Pressable>
-              </Wiggle>
-              {edit && (
-                <View style={{ position: 'absolute', top: -8, right: -6, flexDirection: 'row', gap: 4 }}>
-                  <MiniButton label="Antes" onPress={() => move(i, -1)} theme={theme} />
-                  <MiniButton label="Depois" onPress={() => move(i, 1)} theme={theme} />
-                  {def.sizes.length > 1 && <MiniButton label="Tamanho" onPress={() => resize(i)} theme={theme} />}
-                  <MiniButton label="Remover" danger onPress={() => setLayout(layout.filter((l) => l.id !== item.id))} theme={theme} />
-                </View>
-              )}
-            </View>
-          );
-        })}
-      </View>
-      {edit && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 18, justifyContent: 'center' }}>
-          <Pill label="Adicionar widget" onPress={() => setPicker(true)} theme={theme} />
-          <Pill label="Nova página" onPress={() => setPages([...pages, []])} theme={theme} />
-          {pages.length > 1 && <Pill label="Apagar esta página" onPress={() => { setPages(pages.filter((_, i) => i !== page)); setEdit(false); }} theme={theme} />}
-          <Pill label="Fundo" onPress={() => { setEdit(false); go(null, 'settings', { section: 'fundo' }); }} theme={theme} />
-          {onOpenMenu && <Pill label="Estilo do ecrã" onPress={onOpenMenu} theme={theme} />}
-          <Pill label="Concluído" accent onPress={() => setEdit(false)} theme={theme} />
+    <View {...pan.panHandlers} style={{ height: Math.max(1, rows) * cell + Math.max(0, rows - 1) * gap, width: usable, alignSelf: 'center' }}>
+      {(editing || !!sel) && (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          {Array.from({ length: rows * cols }).map((_, i) => {
+            const cx = (i % cols) * step + cell / 2, cy = Math.floor(i / cols) * step + cell / 2;
+            return <View key={i} style={{ position: 'absolute', left: cx - 2, top: cy - 2, width: 4, height: 4, borderRadius: 2, backgroundColor: theme.line }} />;
+          })}
         </View>
       )}
-      <Picker open={picker} onClose={() => setPicker(false)} layout={layout} setLayout={setLayout} />
+      {!!sel && <Pressable onPress={() => select(null)} accessibilityLabel="Terminar a edição do widget" style={StyleSheet.absoluteFill} />}
+      {shown.map((b) => (
+        <WidgetBox key={b.item.id} item={b.item} left={b.x * step} top={b.y * step} w={b.w} h={b.h}
+          wPx={b.w * cell + (b.w - 1) * gap} hPx={b.h * cell + (b.h - 1) * gap} cell={cell} radius={radius}
+          editing={editing} selected={sel === b.item.id} dragging={dragId === b.item.id}
+          register={register} onLongPress={onLongPress} onPressIn={onPressIn} onPressOut={onPressOut} />
+      ))}
+      {selRect && selBox && !dragId && (
+        <>
+          <View pointerEvents="none" style={{ position: 'absolute', left: selRect.left, top: selRect.top, width: selRect.width, height: selRect.height, borderRadius: radius + 4, borderWidth: 2, borderColor: theme.accent, zIndex: 20 }} />
+          {(['top', 'bottom', 'left', 'right'] as const).map((side) => <Handle key={side} side={side} rect={selRect} onStart={handleStart} onMove={handleMove} onEnd={handleEnd} />)}
+          <View pointerEvents="none" style={{ position: 'absolute', left: selRect.left + selRect.width - 52, top: selRect.top + selRect.height - 30, zIndex: 25, paddingHorizontal: 8, height: 20, borderRadius: 10, backgroundColor: theme.invert, justifyContent: 'center' }}>
+            <T size={11} weight="700" style={{ color: theme.onInvert }}>{`${selBox.w} x ${selBox.h}`}</T>
+          </View>
+          {!preview && (
+            <View onLayout={(e) => setMenuW(e.nativeEvent.layout.width)}
+              style={{ position: 'absolute', top: menuTop, left: menuLeft, zIndex: 40, maxWidth: usable + 24, flexDirection: 'row', alignItems: 'stretch', backgroundColor: theme.invert, borderRadius: 22, overflow: 'hidden' }}>
+              {[
+                { label: 'Remover', on: () => remove(selBox.item.id) },
+                { label: 'Definições do widget', on: () => setSettings(selBox.item.id) },
+                { label: 'Redimensionar', on: () => cycleSize(selBox.item.id) },
+              ].map((a, i) => (
+                <Pressable key={a.label} onPress={a.on} accessibilityRole="button" accessibilityLabel={a.label}
+                  style={({ pressed }) => ({ minHeight: 44, flexShrink: 1, paddingHorizontal: 12, paddingVertical: 6, justifyContent: 'center', borderLeftWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: theme.muted, opacity: pressed ? 0.6 : 1 })}>
+                  <T size={12} weight="600" numberOfLines={2} style={{ color: i === 0 ? theme.accent : theme.onInvert, textAlign: 'center', lineHeight: 15 }}>{a.label}</T>
+                </Pressable>
+              ))}
+            </View>
+          )}
+        </>
+      )}
+      <WidgetSettings item={settingsItem} cols={cols} onClose={() => setSettings(null)}
+        onSize={(w, h) => { if (settingsItem) resizeTo(settingsItem.id, w, h); }}
+        onOpts={(o) => { if (settingsItem) setOpts(settingsItem.id, o); }}
+        onRemove={() => { if (settingsItem) { setSettings(null); remove(settingsItem.id); } }} />
     </View>
   );
 }
 
-function Pill({ label, onPress, theme, accent }: { label: string; onPress: () => void; theme: Theme; accent?: boolean }) {
+/** Definições de um widget: tamanho em células, fundo e opções próprias. */
+function WidgetSettings({ item, cols, onClose, onSize, onOpts, onRemove }: {
+  item: Placed | null; cols: number; onClose: () => void; onSize: (w: number, h: number) => void; onOpts: (o: WidgetOpts) => void; onRemove: () => void;
+}) {
+  if (!item) return null;
+  const def = WIDGETS[item.type];
+  const [w, h] = spanOf(item, cols);
+  const opts = item.opts ?? {};
+  const bg = opts.bg ?? def.bg ?? 'cartao';
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => ({ paddingHorizontal: 16, height: 40, borderRadius: 20, justifyContent: 'center', backgroundColor: accent ? theme.accent : theme.card, borderWidth: accent ? 0 : 1, borderColor: theme.line, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-      <T size={13} weight="600" style={{ color: accent ? '#FFFFFF' : theme.ink }}>{label}</T>
-    </Pressable>
+    <Sheet visible onClose={onClose} style={{ paddingHorizontal: 24 }}>
+      <Dot size={22}>{def.label}</Dot>
+      <T size={14} muted>Tamanho, em colunas e linhas</T>
+      <Chips>{presetsFor(item.type, cols).map(([pw, ph]) => <Chip key={`${pw}x${ph}`} label={`${pw} x ${ph}`} active={pw === w && ph === h} onPress={() => onSize(pw, ph)} />)}</Chips>
+      <T size={14} muted>Fundo</T>
+      <Chips>
+        {([['cartao', 'Cartão'], ['transparente', 'Transparente'], ['invertido', 'Invertido']] as const).map(([id, label]) => <Chip key={id} label={label} active={bg === id} onPress={() => onOpts({ bg: id })} />)}
+      </Chips>
+      {def.options?.includes('seconds') && (
+        <>
+          <T size={14} muted>Ponteiro dos segundos</T>
+          <Chips>
+            <Chip label="Ligado" active={opts.seconds !== false} onPress={() => onOpts({ seconds: true })} />
+            <Chip label="Desligado, gasta menos bateria" active={opts.seconds === false} onPress={() => onOpts({ seconds: false })} />
+          </Chips>
+        </>
+      )}
+      {def.options?.includes('date') && (
+        <>
+          <T size={14} muted>Data por baixo da hora</T>
+          <Chips>
+            <Chip label="Automática" active={opts.showDate === undefined} onPress={() => onOpts({ showDate: undefined })} />
+            <Chip label="Mostrar" active={opts.showDate === true} onPress={() => onOpts({ showDate: true })} />
+            <Chip label="Esconder" active={opts.showDate === false} onPress={() => onOpts({ showDate: false })} />
+          </Chips>
+        </>
+      )}
+      <Row title="Remover widget" onPress={onRemove} />
+    </Sheet>
   );
 }
 
-function Picker({ open, onClose, layout, setLayout }: { open: boolean; onClose: () => void; layout: Placed[]; setLayout: (l: Placed[]) => void }) {
-  const { theme } = useTheme();
+/** Escolha de widgets para a página: lista com os tamanhos possíveis de cada um. */
+export function WidgetPicker({ open, onClose, page = 0 }: { open: boolean; onClose: () => void; page?: number }) {
   if (!open) return null;
   return (
-    <Sheet visible onClose={onClose} style={{ maxHeight: '75%', paddingHorizontal: 22 }} maxWidth={620}>
-
-        <Dot size={22}>Widgets</Dot>
-        <ScrollView contentContainerStyle={{ gap: 8, paddingVertical: 12 }}>
-          {(Object.keys(WIDGETS) as WidgetType[]).map((t) => (
-            <Pressable key={t} onPress={() => { setLayout([...layout, { id: `w${Date.now()}`, type: t, size: WIDGETS[t].sizes[0] }]); onClose(); }} accessibilityRole="button"
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14, borderRadius: 18, backgroundColor: theme.card, opacity: pressed ? 0.7 : 1 })}>
-              <T>{WIDGETS[t].label}</T>
-              <T size={12} muted>{WIDGETS[t].sizes.map((s) => (s === 's' ? '1x1' : s === 'm' ? '2x1' : '2x2')).join(', ')}</T>
-            </Pressable>
-          ))}
-          <Pressable onPress={() => { resetLayout(); onClose(); }} accessibilityRole="button" style={{ padding: 14 }}><T muted>Repor a disposição original</T></Pressable>
-        </ScrollView>
+    <Sheet visible onClose={onClose} style={{ paddingHorizontal: 24 }} maxWidth={620}>
+      <Dot size={22}>Widgets</Dot>
+      <T size={13} muted>Toque para juntar à página. Depois, toque sem largar no widget para o mover ou redimensionar.</T>
+      <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
+        {(Object.keys(WIDGETS) as WidgetType[]).map((t) => {
+          const d = WIDGETS[t];
+          return <Row key={t} title={d.label} subtitle={`De ${d.min[0]} x ${d.min[1]} a ${d.max[0]} x ${d.max[1]} células`} onPress={() => { tap('success'); addWidget(t, page); onClose(); }} />;
+        })}
+        <Row title="Repor a disposição original" subtitle="Volta aos widgets de origem, numa só página" onPress={() => { resetLayout(); onClose(); }} />
+      </ScrollView>
     </Sheet>
   );
 }

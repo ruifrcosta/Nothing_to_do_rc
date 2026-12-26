@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Centro de som: equalizador e efeitos na saída geral (permissão normal, concedida na instalação). -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Permissão normal: o Android concede-a na instalação, sem perguntar. -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
@@ -120,6 +122,28 @@
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
+        </service>
+        <!-- Controlo do telefone pelo FDAIE: só funciona depois de a pessoa o ligar em Definições, Acessibilidade. -->
+        <service
+            android:name="expo.modules.ponto.PontoAccessibility"
+            android:exported="true"
+            android:label="@string/ponto_control_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/ponto_control" />
+        </service>
+        <!-- Teclado do NOTHING: o Android só o usa depois de a pessoa o activar em Definições, Teclados. -->
+        <service
+            android:name="expo.modules.ponto.KeyboardService"
+            android:exported="true"
+            android:label="@string/ponto_kb_label"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/ponto_teclado" />
         </service>
     </application>
 </manifest>

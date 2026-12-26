@@ -5,6 +5,7 @@ import { useNav } from '../../core/nav';
 import { useTheme } from '../../core/theme';
 import { usePlayer, type Track } from '../../core/player';
 import { Attribution, Button, Dot, EmptyState, ErrorState, IconButton, Screen, SectionTitle, Sheet, T, tap } from '../../ui/kit';
+import { fullTrackQuery, SAMPLE_LABEL } from './sources';
 import { ClockGlyph, Cover, fmt, MediaRow, NowDot, openLink, PauseGlyph, PlayGlyph, QueueGlyph, SkipGlyph } from './ui';
 
 /** De onde vem a faixa, para a atribuição no fim do leitor. */
@@ -12,6 +13,8 @@ export function trackSource(t: Track): { name: string; link: string } {
   if (t.id.startsWith('au:')) return { name: 'Audius', link: 'Ver no Audius' };
   if (t.id.startsWith('ia:')) return { name: 'Internet Archive, licença Creative Commons ou domínio público', link: 'Ver no Internet Archive' };
   if (t.id.startsWith('jam-')) return { name: 'Jamendo, licença Creative Commons', link: 'Ver no Jamendo' };
+  if (t.id.startsWith('cc:')) return { name: 'ccMixter, licença Creative Commons', link: 'Ver no ccMixter' };
+  if (t.id.startsWith('dz:')) return { name: 'Deezer, amostra oficial de 30 segundos', link: 'Ouvir completa no Deezer' };
   if (t.id.startsWith('pod:')) return { name: 'feed público do podcast', link: 'Site do podcast' };
   if (t.id.startsWith('lv:')) return { name: 'LibriVox, domínio público', link: 'Ver na LibriVox' };
   return { name: 'Radio Browser. A estação transmite o seu próprio sinal', link: 'Site da estação' };
@@ -166,6 +169,16 @@ export function PlayerScreen({ params }: ScreenProps) {
       </View>
 
       {p.error && <ErrorState message={`${p.error} Tente de novo ou escolha outra faixa.`} onRetry={() => p.playQueue(p.queue, p.index)} />}
+
+      {t.id.startsWith('dz:') && (
+        <View style={{ gap: 8 }}>
+          <T size={14} muted>{`${SAMPLE_LABEL}. A faixa completa está no Deezer ou pode existir numa fonte livre.`}</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <Button kind="accent" label="Procurar a faixa completa numa fonte livre" onPress={() => go('audio', 'index', { tab: 'musica', musicaTerm: fullTrackQuery(t) })} />
+            {!!t.artistId && <Button kind="ghost" label="Mais do artista" onPress={() => go('audio', 'dzartist', { id: t.artistId })} />}
+          </View>
+        </View>
+      )}
 
       {!!t.artistId && t.id.startsWith('au:') && (
         <MediaRow title={`Mais de ${t.subtitle}`} subtitle="Faixas do artista no Audius" onPress={() => go('audio', 'artist', { id: t.artistId, name: t.subtitle })} last />

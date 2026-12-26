@@ -55,15 +55,66 @@ export const READINGS = [
   },
 ];
 
-// Canais que transmitem em directo nas suas páginas e canais oficiais.
-// Lista curada: confirmar cada endereço antes de publicar nas lojas.
-export const TV_CHANNELS = [
-  { id: 'dw', name: 'DW News', lang: 'Inglês', web: 'https://www.dw.com/en/live-tv/channel-english', youtube: '@dwnews' },
-  { id: 'france24', name: 'France 24', lang: 'Inglês', web: 'https://www.france24.com/en/live', youtube: '@FRANCE24English' },
-  { id: 'aje', name: 'Al Jazeera English', lang: 'Inglês', web: 'https://www.aljazeera.com/live/', youtube: '@aljazeeraenglish' },
-  { id: 'euronews', name: 'Euronews', lang: 'Português', web: 'https://pt.euronews.com/live', youtube: '' },
-  { id: 'nasa', name: 'NASA', lang: 'Inglês', web: 'https://plus.nasa.gov/', youtube: '@NASA' },
-  { id: 'rtp', name: 'RTP Play', lang: 'Português', web: 'https://www.rtp.pt/play/direto', youtube: '' },
+// Canais de TV em directo, só nos sites e canais oficiais de cada emissora.
+// Nada de listas que juntam sinais de terceiros. Cada endereço é o domínio da própria emissora
+// ou o canal oficial dela no YouTube; onde não se sabe a página exacta da emissão, abre a página inicial.
+export type TvGroup = 'Angola' | 'Portugal' | 'Brasil' | 'Lusofonia' | 'Notícias internacionais' | 'Desporto' | 'Música' | 'Infantil' | 'Ciência';
+export type TvChannel = { id: string; name: string; group: TvGroup; web: string; youtube?: string; note?: string };
+
+export const TV_GROUPS: TvGroup[] = ['Angola', 'Portugal', 'Brasil', 'Lusofonia', 'Notícias internacionais', 'Desporto', 'Música', 'Infantil', 'Ciência'];
+
+export const TV_CHANNELS: TvChannel[] = [
+  { id: 'tpa', name: 'TPA', group: 'Angola', web: 'https://www.tpaonline.ao', note: 'TPA 1, TPA 2 e TPA Notícias no site da emissora' },
+  { id: 'rtp-africa-ao', name: 'RTP África', group: 'Angola', web: 'https://www.rtp.pt/play/direto/rtpafrica', note: 'Emissão para os países africanos de língua portuguesa' },
+
+  { id: 'rtp1', name: 'RTP1', group: 'Portugal', web: 'https://www.rtp.pt/play/direto/rtp1' },
+  { id: 'rtp2', name: 'RTP2', group: 'Portugal', web: 'https://www.rtp.pt/play/direto/rtp2' },
+  { id: 'rtp3', name: 'RTP3', group: 'Portugal', web: 'https://www.rtp.pt/play/direto/rtp3', note: 'Informação' },
+  { id: 'rtpmemoria', name: 'RTP Memória', group: 'Portugal', web: 'https://www.rtp.pt/play/direto/rtpmemoria' },
+  { id: 'rtpi', name: 'RTP Internacional', group: 'Portugal', web: 'https://www.rtp.pt/play/direto/rtpinternacional' },
+  { id: 'sic', name: 'SIC', group: 'Portugal', web: 'https://sic.pt', note: 'Site oficial; parte da emissão exige conta' },
+  { id: 'sicn', name: 'SIC Notícias', group: 'Portugal', web: 'https://sicnoticias.pt' },
+  { id: 'tvi', name: 'TVI', group: 'Portugal', web: 'https://tvi.pt' },
+  { id: 'cnnpt', name: 'CNN Portugal', group: 'Portugal', web: 'https://cnnportugal.iol.pt' },
+  { id: 'portocanal', name: 'Porto Canal', group: 'Portugal', web: 'https://portocanal.pt' },
+  { id: 'parlamento', name: 'Canal Parlamento', group: 'Portugal', web: 'https://canal.parlamento.pt' },
+  { id: 'euronews-pt', name: 'Euronews em português', group: 'Portugal', web: 'https://pt.euronews.com/live' },
+
+  { id: 'tvbrasil', name: 'TV Brasil', group: 'Brasil', web: 'https://tvbrasil.ebc.com.br', note: 'Televisão pública' },
+  { id: 'cultura', name: 'TV Cultura', group: 'Brasil', web: 'https://cultura.uol.com.br' },
+  { id: 'globo', name: 'Globo', group: 'Brasil', web: 'https://globoplay.globo.com', note: 'Globoplay; a emissão em directo exige conta gratuita' },
+  { id: 'cnnbr', name: 'CNN Brasil', group: 'Brasil', web: 'https://www.cnnbrasil.com.br', youtube: '@CNNbrasil' },
+  { id: 'band', name: 'Band', group: 'Brasil', web: 'https://www.band.uol.com.br' },
+
+  { id: 'rtp-africa', name: 'RTP África', group: 'Lusofonia', web: 'https://www.rtp.pt/play/direto/rtpafrica' },
+  { id: 'rtc', name: 'RTC Cabo Verde', group: 'Lusofonia', web: 'https://www.rtc.cv' },
+  { id: 'rtpi-luso', name: 'RTP Internacional', group: 'Lusofonia', web: 'https://www.rtp.pt/play/direto/rtpinternacional' },
+
+  { id: 'dw', name: 'DW News', group: 'Notícias internacionais', web: 'https://www.dw.com/en/live-tv/channel-english', youtube: '@dwnews', note: 'Em inglês' },
+  { id: 'france24', name: 'France 24', group: 'Notícias internacionais', web: 'https://www.france24.com/en/live', youtube: '@FRANCE24English', note: 'Em inglês' },
+  { id: 'aje', name: 'Al Jazeera English', group: 'Notícias internacionais', web: 'https://www.aljazeera.com/live/', youtube: '@aljazeeraenglish', note: 'Em inglês' },
+  { id: 'skynews', name: 'Sky News', group: 'Notícias internacionais', web: 'https://news.sky.com', youtube: '@SkyNews', note: 'Em inglês' },
+  { id: 'africanews', name: 'Africanews', group: 'Notícias internacionais', web: 'https://www.africanews.com', youtube: '@africanews', note: 'Notícias de África, em inglês e francês' },
+  { id: 'trt', name: 'TRT World', group: 'Notícias internacionais', web: 'https://www.trtworld.com', youtube: '@trtworld', note: 'Em inglês' },
+  { id: 'nhk', name: 'NHK World', group: 'Notícias internacionais', web: 'https://www3.nhk.or.jp/nhkworld/', note: 'Em inglês' },
+  { id: 'euronews', name: 'Euronews', group: 'Notícias internacionais', web: 'https://pt.euronews.com/live', note: 'Em português' },
+
+  { id: 'canal11', name: 'Canal 11', group: 'Desporto', web: 'https://canal11.pt', note: 'Canal da Federação Portuguesa de Futebol' },
+  { id: 'fifaplus', name: 'FIFA+', group: 'Desporto', web: 'https://www.plus.fifa.com', note: 'Jogos e documentários gratuitos da FIFA' },
+  { id: 'olympics', name: 'Olympics', group: 'Desporto', web: 'https://www.olympics.com/pt/', note: 'Canal olímpico oficial' },
+  { id: 'redbull', name: 'Red Bull TV', group: 'Desporto', web: 'https://www.redbull.com', note: 'Desportos radicais e música' },
+
+  { id: 'artec', name: 'ARTE Concert', group: 'Música', web: 'https://www.arte.tv/en/arte-concert/', note: 'Concertos completos' },
+  { id: 'lofi', name: 'Lofi Girl', group: 'Música', web: 'https://www.youtube.com/@LofiGirl', youtube: '@LofiGirl', note: 'Emissão contínua no canal oficial' },
+  { id: 'boiler', name: 'Boiler Room', group: 'Música', web: 'https://boilerroom.tv', note: 'Sessões ao vivo' },
+
+  { id: 'zigzag', name: 'RTP Zig Zag', group: 'Infantil', web: 'https://www.rtp.pt/zigzag' },
+  { id: 'kuriakoskids', name: 'Kuriakos Kids', group: 'Infantil', web: 'https://kuriakoskids.com' },
+  { id: 'sesame', name: 'Rua Sésamo', group: 'Infantil', web: 'https://www.youtube.com/@SesameStreet', youtube: '@SesameStreet', note: 'Canal oficial, em inglês' },
+
+  { id: 'nasa', name: 'NASA+', group: 'Ciência', web: 'https://plus.nasa.gov/', youtube: '@NASA', note: 'Lançamentos e Estação Espacial, em inglês' },
+  { id: 'explore', name: 'Explore.org', group: 'Ciência', web: 'https://explore.org/livecams', note: 'Câmaras em directo na natureza' },
+  { id: 'esa', name: 'ESA', group: 'Ciência', web: 'https://www.esa.int', note: 'Agência Espacial Europeia' },
 ];
 
 export function dayIndex(len: number, salt = 0) {

@@ -45,6 +45,22 @@ export async function memoryCommand(input: string): Promise<string | null> {
     await setMemory([...f, { id: String(Date.now()), text: add[1].slice(0, 300), at: Date.now() }].slice(-50));
     return `Fica guardado: ${add[1]}. Pode pedir "o que sabes de mim" para ver tudo.`;
   }
+  // Factos ditos de passagem: nome, cidade, trabalho, como quer ser tratado.
+  const facts: [RegExp, (m: RegExpMatchArray) => string][] = [
+    [/^(?:chamo-me|o meu nome é|o meu nome e|meu nome é|meu nome e)\s+([^.,!?]{2,40})[.!]?$/i, (m) => `O nome da pessoa é ${m[1].trim()}`],
+    [/^(?:trata-me por)\s+([^.,!?]{2,40})[.!]?$/i, (m) => `A pessoa quer ser tratada por ${m[1].trim()}`],
+    [/^(?:vivo em|moro em)\s+([^.!?]{2,60})[.!]?$/i, (m) => `A pessoa vive em ${m[1].trim()}`],
+    [/^(?:trabalho (?:como|em|na|no))\s+([^.!?]{2,80})[.!]?$/i, (m) => `A pessoa trabalha ${t.match(/trabalho (como|em|na|no)/i)?.[1] ?? 'em'} ${m[1].trim()}`],
+  ];
+  for (const [re, make] of facts) {
+    const m = t.match(re);
+    if (m) {
+      const text = make(m);
+      const f = await memory();
+      await setMemory([...f.filter((x) => x.text !== text), { id: String(Date.now()), text, at: Date.now() }].slice(-50));
+      return `Fica guardado: ${text.replace(/^A pessoa /, '').replace(/^O nome da pessoa é /, 'chama-se ')}. Pode pedir "o que sabes de mim" para ver tudo.`;
+    }
+  }
   const n = fold(t).replace(/[?.!]+$/, '');
   if (/^(o que sabes (de|sobre) mim|memoria|a tua memoria)$/.test(n)) {
     const f = await memory();
@@ -128,10 +144,14 @@ export async function contextAnswer(input: string): Promise<string | null> {
 export async function contextFor() {
   const facts = (await memory()).map((f) => f.text);
   let battery: number | null = null;
-  try { battery = Ponto?.controlState().battery ?? null; } catch {}
+  let charging = false;
+  try { const st = Ponto?.controlState(); battery = st?.battery ?? null; charging = !!st?.charging; } catch {}
   let event: string | null = null;
-  try { const e = await nextEvent(); if (e) event = `${e.title}, ${e.start.toLocaleString('pt-PT')}`; } catch {}
-  return { facts, battery, nextEvent: event };
+  try { const e = await nextEvent(); if (e) event = `${e.title}, ${e.start.toLocaleString('pt-PT', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}`; } catch {}
+  // Música a tocar noutra app (com o acesso às notificações autorizado).
+  let nowPlaying: string | null = null;
+  try { const m = Ponto?.media(); if (m?.active && m.title) nowPlaying = `${m.title}${m.artist ? `, ${m.artist}` : ''}${m.playing ? '' : ' (em pausa)'}`; } catch {}
+  return { facts, battery, charging, nextEvent: event, nowPlaying };
 }
 
 /** Sugestões conforme a hora: o FDAIE propõe a rotina certa. */

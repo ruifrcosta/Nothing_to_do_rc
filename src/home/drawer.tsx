@@ -1,0 +1,639 @@
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, FlatList, Keyboard, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ponto, type InstalledApp } from '../../modules/ponto';
+import { useTheme } from '../core/theme';
+import { useBackIntercept, useNav } from '../core/nav';
+import { getModules, type ModuleDefinition } from '../core/registry';
+import { getUsage } from '../core/usage';
+import {
+  addToFolder, appKey, createFolder, deleteFolder, dupKey, fold, folderKey, launcherAvailable, moduleKey, openInstalled, setPrefs,
+  updateFolder, useDrawer, useInstalledApps, usePrefs, useSeen, type Duplicate, type Folder, type SortMode,
+} from '../core/launcher';
+import { Button, Chip, Chips, Dot, EmptyState, Field, IconButton, Loading, Row, SearchField, Sheet, T, tap } from '../ui/kit';
+import { AppIcon, AppMenu, FOLDER_COLORS, FolderIcon, IconFace, folderTint, useGridColumns, type FolderPreviewItem, type MenuTarget } from '../ui/launcher';
+import { SPRING, isReduced, rubberband } from '../ui/motion';
+
+/**
+ * Gaveta de apps do NOTHING: grelha virtualizada, pastas, apps escondidas, atalhos duplicados,
+ * três ordens, separadores, barra de letras e pesquisa instantânea.
+ * Ideias de organização inspiradas no Lawnchair (Apache-2.0) e no One UI; código escrito de raiz.
+ */
+
+export type Entry = {
+  key: string;
+  kind: 'app' | 'module' | 'dup' | 'folder';
+  label: string;
+  /** Nome sem acentos e em minúsculas, para ordenar e procurar depressa. */
+  sortKey: string;
+  letter: string;
+  app?: InstalledApp;
+  module?: ModuleDefinition;
+  dup?: Duplicate;
+  folder?: Folder;
+  children?: Entry[];
+};
+
+type ViewRef = React.ComponentRef<typeof View>;
+const letterOf = (k: string) => { const c = k.charAt(0).toUpperCase(); return c >= 'A' && c <= 'Z' ? c : '#'; };
+const usageOf = (e: Entry, u: Record<string, number>): number =>
+  e.kind === 'folder' ? (e.children ?? []).reduce((s, c) => s + usageOf(c, u), 0) : e.app ? u[`app:${e.app.package}`] ?? 0 : e.module ? u[e.module.id] ?? 0 : 0;
+const seenOf = (e: Entry, s: Record<string, number>): number =>
+  e.kind === 'folder' ? Math.max(0, ...(e.children ?? []).map((c) => seenOf(c, s))) : e.app ? s[e.app.package] ?? 0 : 0;
+const byName = (a: Entry, b: Entry) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0);
+
+export function previewOf(e: Entry): FolderPreviewItem {
+  return { key: e.key, image: e.app?.icon ?? null, glyph: e.module?.glyph, label: e.label, moduleId: e.module?.id };
+}
+
+export function toMenuTarget(e: Entry, folderId?: string): MenuTarget | null {
+  if (e.app) return { kind: 'app', app: e.app, dup: e.dup, folderId };
+  if (e.module) return { kind: 'module', m: e.module, dup: e.dup, folderId };
+  return null;
+}
+
+/** Todas as entradas da gaveta, já com pastas, duplicados e apps escondidas resolvidos. */
+export function useDrawerEntries() {
+  const { apps, loading } = useInstalledApps();
+  const prefs = usePrefs();
+  const data = useDrawer();
+  const base = useMemo(() => {
+    const map = new Map<string, Entry>();
+    for (const m of getModules()) {
+      const sortKey = fold(m.title);
+      map.set(moduleKey(m.id), { key: moduleKey(m.id), kind: 'module', label: m.title, sortKey, letter: letterOf(sortKey), module: m });
+    }
+    const byPkg = new Map<string, Entry>();
+    for (const a of apps) {
+      const sortKey = fold(a.label);
+      const e: Entry = { key: appKey(a), kind: 'app', label: a.label, sortKey, letter: letterOf(sortKey), app: a };
+      map.set(e.key, e);
+      if (!byPkg.has(a.package)) byPkg.set(a.package, e);
+    }
+    for (const d of data.dups) {
+      // Se a app foi actualizada e mudou de actividade, o atalho segue o pacote.
+      const t = map.get(d.target) ?? (d.target.startsWith('a:') ? byPkg.get(d.target.slice(2).split('/')[0]) : undefined);
+      if (!t || t.kind === 'dup') continue;
+      const sortKey = fold(d.label);
+      map.set(dupKey(d.id), { ...t, key: dupKey(d.id), kind: 'dup', label: d.label, sortKey, letter: letterOf(sortKey), dup: d });
+    }
+    return map;
+  }, [apps, data.dups]);
+
+  return useMemo(() => {
+    const hidden = new Set(prefs.hidden);
+    const isHidden = (e: Entry) => (e.kind === 'app' ? hidden.has(e.app!.package) : hidden.has(e.key));
+    const visible: Entry[] = [];
+    const hiddenList: Entry[] = [];
+    base.forEach((e) => (isHidden(e) ? hiddenList : visible).push(e));
+    const folders: Entry[] = data.folders.map((f) => {
+      const sortKey = fold(f.name);
+      const children = f.items.map((k) => base.get(k)).filter((e): e is Entry => !!e && !isHidden(e));
+      return { key: folderKey(f.id), kind: 'folder' as const, label: f.name, sortKey, letter: letterOf(sortKey), folder: f, children };
+    }).filter((f) => f.children!.length > 0);
+    const inFolder = new Set(folders.flatMap((f) => f.children!.map((c) => c.key)));
+    const top = [...visible.filter((e) => !inFolder.has(e.key)), ...folders];
+    return { base, visible, hiddenList, folders, top, loading };
+  }, [base, data.folders, prefs.hidden, loading]);
+}
+
+// ---- movimento da gaveta
+
+export type DrawerMotion = {
+  progress: Animated.Value;
+  isOpen: boolean;
+  mounted: boolean;
+  open: () => void;
+  close: (instant?: boolean) => void;
+  /** Gesto vertical: dyUp é a distância para cima desde o início; vyUp a velocidade para cima em px/ms. */
+  drag: { begin: () => void; move: (dyUp: number) => void; end: (dyUp: number, vyUp: number) => void };
+};
+
+/**
+ * Gaveta que segue o dedo: 0 fechada, 1 aberta. Mola do NOTHING ao largar, com a velocidade do gesto;
+ * resistência elástica para lá dos limites; sem mola quando o sistema pede menos movimento.
+ */
+export function useDrawerMotion(): DrawerMotion {
+  const { height } = useWindowDimensions();
+  const progress = useRef(new Animated.Value(0)).current;
+  const [isOpen, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const openRef = useRef(false);
+  const start = useRef(0);
+  const h = useRef(height);
+  h.current = height;
+
+  const settle = useCallback((to: 0 | 1, velocity = 0, instant = false) => {
+    openRef.current = to === 1;
+    setOpen(to === 1);
+    if (to === 1) setMounted(true);
+    else Keyboard.dismiss();
+    progress.stopAnimation();
+    if (instant || isReduced()) { progress.setValue(to); return; }
+    Animated.spring(progress, { toValue: to, velocity, ...SPRING.sheet, useNativeDriver: true }).start();
+  }, [progress]);
+
+  // Prepara a grelha pouco depois de o ecrã inicial aparecer, para a primeira abertura não engasgar.
+  useEffect(() => { const t = setTimeout(() => setMounted(true), 1500); return () => clearTimeout(t); }, []);
+
+  // O botão de início do telefone fecha a gaveta, como no One UI.
+  useEffect(() => {
+    if (!Ponto?.addListener) return;
+    try {
+      const sub = Ponto.addListener('onHome', () => settle(0, 0, true));
+      return () => sub.remove();
+    } catch { return undefined; }
+  }, [settle]);
+
+  const drag = useMemo(() => ({
+    begin: () => { setMounted(true); progress.stopAnimation(); start.current = openRef.current ? 1 : 0; },
+    move: (dyUp: number) => {
+      const H = h.current;
+      let px = start.current * H + dyUp;
+      if (px > H) px = H + rubberband(px - H, H);
+      else if (px < 0) px = rubberband(px, H);
+      progress.setValue(px / H);
+    },
+    end: (dyUp: number, vyUp: number) => {
+      const p = start.current + dyUp / h.current;
+      const to: 0 | 1 = vyUp > 0.35 ? 1 : vyUp < -0.35 ? 0 : p > 0.4 ? 1 : 0;
+      settle(to, (vyUp * 1000) / h.current);
+    },
+  }), [progress, settle]);
+
+  return useMemo(() => ({ progress, isOpen, mounted, open: () => settle(1), close: (instant?: boolean) => settle(0, 0, instant), drag }), [progress, isOpen, mounted, settle, drag]);
+}
+
+/** Camada da gaveta por cima do ecrã inicial. Monta a grelha só na primeira abertura e mantém-na pronta. */
+export const DrawerOverlay = memo(function DrawerOverlay({ motion }: { motion: DrawerMotion }) {
+  const { theme } = useTheme();
+  const { height } = useWindowDimensions();
+  useBackIntercept(() => { if (motion.isOpen) { motion.close(); return true; } return false; });
+  if (!motion.mounted) return null;
+  const translateY = motion.progress.interpolate({ inputRange: [0, 1], outputRange: [height, 0], extrapolate: 'clamp' });
+  const opacity = motion.progress.interpolate({ inputRange: [0, 0.25, 1], outputRange: [0, 0.92, 1], extrapolate: 'clamp' });
+  return (
+    <Animated.View pointerEvents={motion.isOpen ? 'auto' : 'none'} importantForAccessibility={motion.isOpen ? 'auto' : 'no-hide-descendants'}
+      style={[StyleSheet.absoluteFill, { opacity, transform: [{ translateY }] }]}>
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, opacity: 0.97 }]} />
+      <DrawerPanel active={motion.isOpen} motion={motion} onClose={motion.close} />
+    </Animated.View>
+  );
+});
+
+/** Transformação do ecrã inicial enquanto a gaveta sobe: esbate, recua e encolhe um pouco. */
+export function homeStyleFor(progress: Animated.Value) {
+  return {
+    opacity: progress.interpolate({ inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: 'clamp' }),
+    transform: [
+      { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0.94], extrapolate: 'clamp' }) },
+      { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [0, -36], extrapolate: 'clamp' }) },
+    ],
+  };
+}
+
+// ---- grelha
+
+type Handlers = { press: (e: Entry) => void; longPress: (e: Entry) => void; pressOut: (e: Entry) => void };
+
+const Cell = memo(function Cell({ entry, width, size, labels, hover, lifted, selected, h }: {
+  entry: Entry; width: number; size: number; labels: boolean; hover: boolean; lifted: boolean; selected?: boolean; h: Handlers;
+}) {
+  if (entry.kind === 'folder') {
+    return (
+      <FolderIcon label={entry.label} size={size} width={width} color={entry.folder!.color} items={entry.children!.slice(0, 4).map(previewOf)} showLabel={labels}
+        hover={hover} lifted={lifted} onPress={() => h.press(entry)} onLongPress={() => h.longPress(entry)} onPressOut={() => h.pressOut(entry)} />
+    );
+  }
+  return (
+    <AppIcon label={entry.label} image={entry.app?.icon} glyph={entry.module?.glyph} moduleId={entry.module?.id} accent={entry.module?.id === 'assistant'}
+      size={size} width={width} showLabel={labels} hover={hover} lifted={lifted} selected={selected} badge={entry.kind === 'dup'}
+      onPress={() => h.press(entry)} onLongPress={selected === undefined ? () => h.longPress(entry) : undefined} onPressOut={() => h.pressOut(entry)} />
+  );
+});
+
+type Tab = 'todas' | 'telefone' | 'nothing' | 'pastas';
+const TABS: { id: Tab; label: string }[] = [{ id: 'todas', label: 'Todas' }, { id: 'telefone', label: 'Telefone' }, { id: 'nothing', label: 'NOTHING' }, { id: 'pastas', label: 'Pastas' }];
+const SORTS: { id: SortMode; label: string; desc: string }[] = [
+  { id: 'az', label: 'A a Z', desc: 'Por ordem alfabética, com a barra de letras' },
+  { id: 'uso', label: 'Mais usadas', desc: 'As que abre mais vezes primeiro' },
+  { id: 'recentes', label: 'Instaladas recentemente', desc: 'Conta desde que o NOTHING viu a app pela primeira vez' },
+];
+
+/** Pontuação da pesquisa: começa pelo termo, depois uma palavra que começa pelo termo, depois contém. */
+function matchScore(e: Entry, f: string) {
+  if (e.sortKey.startsWith(f)) return 3;
+  if (e.sortKey.includes(` ${f}`)) return 2;
+  if (e.sortKey.includes(f)) return 1;
+  if (e.app && e.app.package.toLowerCase().includes(f)) return 0.5;
+  return 0;
+}
+
+export function DrawerPanel({ active, onClose, motion, standalone }: { active: boolean; onClose: () => void; motion?: DrawerMotion; standalone?: boolean }) {
+  const { theme } = useTheme();
+  const { go } = useNav();
+  const insets = useSafeAreaInsets();
+  const prefs = usePrefs();
+  const { cols, cell, icon, labels } = useGridColumns();
+  const { visible, folders, top, loading } = useDrawerEntries();
+  const seen = useSeen();
+  const [usage, setUsage] = useState<Record<string, number>>({});
+  const [q, setQ] = useState('');
+  const [tab, setTab] = useState<Tab>('todas');
+  const [menu, setMenu] = useState<MenuTarget | null>(null);
+  const [folderOpen, setFolderOpen] = useState<string | null>(null);
+  const [options, setOptions] = useState(false);
+  const [select, setSelect] = useState<{ keys: string[]; folderId?: string } | null>(null);
+  const [hoverKey, setHoverKey] = useState<string | null>(null);
+  const [dragEntry, setDragEntry] = useState<Entry | null>(null);
+  const [railLetter, setRailLetter] = useState<string | null>(null);
+  const listRef = useRef<FlatList<Entry[]>>(null);
+  const rootRef = useRef<ViewRef>(null);
+  const listBox = useRef<ViewRef>(null);
+  const railRef = useRef<ViewRef>(null);
+  const scrollY = useRef(0);
+  const geo = useRef({ rootX: 0, rootY: 0, listX: 0, listY: 0, listH: 0, railY: 0, railH: 1 });
+  const ghost = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  const mode = useRef<'idle' | 'pending' | 'drag' | 'close'>('idle');
+  const pendingEntry = useRef<Entry | null>(null);
+  const railActive = useRef(false);
+  const hoverRef = useRef<string | null>(null);
+  const pullTop = useRef(false);
+  const letterRef = useRef<string | null>(null);
+  const PAD = 20;
+  const rowH = icon + 16 + (labels ? 24 : 0);
+
+  useEffect(() => { if (active) getUsage().then((u) => setUsage({ ...u })).catch(() => {}); }, [active]);
+  // Ao fechar, a gaveta volta ao início, sem pesquisa nem selecção.
+  useEffect(() => {
+    if (active) return;
+    setQ(''); setSelect(null); setMenu(null); setFolderOpen(null); setOptions(false);
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [active]);
+
+  const f = fold(q.trim());
+  const showTabs = prefs.drawerTabs && launcherAvailable() && !f;
+  const effTab: Tab = showTabs ? (tab === 'pastas' && !folders.length ? 'todas' : tab) : 'todas';
+
+  const list = useMemo(() => {
+    if (f) {
+      const pool = [...visible, ...folders];
+      return pool.map((e) => [e, matchScore(e, f)] as const).filter(([, s]) => s > 0)
+        .sort((a, b) => b[1] - a[1] || byName(a[0], b[0])).map(([e]) => e);
+    }
+    let pool: Entry[];
+    if (effTab === 'telefone') pool = visible.filter((e) => !!e.app);
+    else if (effTab === 'nothing') pool = visible.filter((e) => !!e.module);
+    else if (effTab === 'pastas') pool = folders;
+    else pool = top;
+    const sorted = [...pool];
+    if (prefs.sort === 'uso') sorted.sort((a, b) => usageOf(b, usage) - usageOf(a, usage) || byName(a, b));
+    else if (prefs.sort === 'recentes') sorted.sort((a, b) => seenOf(b, seen) - seenOf(a, seen) || byName(a, b));
+    else sorted.sort(byName);
+    return sorted;
+  }, [f, visible, folders, top, effTab, prefs.sort, usage, seen]);
+
+  const rows = useMemo(() => {
+    const out: Entry[][] = [];
+    for (let i = 0; i < list.length; i += cols) out.push(list.slice(i, i + cols));
+    return out;
+  }, [list, cols]);
+
+  const showRail = !f && prefs.sort === 'az' && effTab !== 'pastas' && rows.length > 3;
+  const letters = useMemo(() => {
+    const at: Record<string, number> = {};
+    rows.forEach((r, i) => r.forEach((e) => { if (at[e.letter] === undefined) at[e.letter] = i; }));
+    return { order: Object.keys(at).sort((a, b) => (a === '#' ? 1 : b === '#' ? -1 : a < b ? -1 : 1)), at };
+  }, [rows]);
+
+  const openEntry = (e: Entry) => {
+    if (e.app) {
+      openInstalled(e.app);
+      // A app abre por cima; a gaveta fecha por baixo sem animação, como no One UI ao voltar ao início.
+      setTimeout(() => (standalone ? undefined : motion?.close(true)), 400);
+    } else if (e.module) {
+      if (standalone) onClose();
+      go(e.module.id);
+    }
+  };
+
+  const measure = () => {
+    rootRef.current?.measureInWindow((x, y) => { geo.current.rootX = x; geo.current.rootY = y; });
+    listBox.current?.measureInWindow((x, y, _w, hh) => { geo.current.listX = x; geo.current.listY = y; geo.current.listH = hh; });
+    railRef.current?.measureInWindow((_x, y, _w, hh) => { geo.current.railY = y; geo.current.railH = Math.max(1, hh); });
+  };
+
+  const entryAt = (px: number, py: number): Entry | null => {
+    const g = geo.current;
+    const x = px - g.listX - PAD, y = py - g.listY + scrollY.current - 8;
+    if (x < 0 || y < 0) return null;
+    const r = Math.floor(y / rowH), c = Math.floor(x / cell);
+    return rows[r]?.[c] ?? null;
+  };
+
+  const drop = async (src: Entry, target: Entry | null) => {
+    if (!target || target.key === src.key) return;
+    if (src.kind === 'folder' && target.kind === 'folder') {
+      for (const c of src.folder!.items) await addToFolder(target.folder!.id, c);
+      tap('success');
+      return;
+    }
+    if (target.kind === 'folder') { await addToFolder(target.folder!.id, src.key); tap('success'); return; }
+    if (src.kind === 'folder') { await addToFolder(src.folder!.id, target.key); tap('success'); return; }
+    const id = await createFolder([target.key, src.key], 'Pasta');
+    tap('success');
+    setFolderOpen(id);
+  };
+
+  // Mãos do toque: estáveis para a grelha não se redesenhar a cada gesto.
+  const hRef = useRef<Handlers>({ press: () => {}, longPress: () => {}, pressOut: () => {} });
+  hRef.current.press = (e) => {
+    if (select) {
+      if (e.kind === 'folder') return;
+      tap('select');
+      setSelect((s) => s && ({ ...s, keys: s.keys.includes(e.key) ? s.keys.filter((k) => k !== e.key) : [...s.keys, e.key] }));
+      return;
+    }
+    if (e.kind === 'folder') { setFolderOpen(e.folder!.id); return; }
+    openEntry(e);
+  };
+  hRef.current.longPress = (e) => { measure(); mode.current = 'pending'; pendingEntry.current = e; };
+  hRef.current.pressOut = (e) => {
+    if (mode.current !== 'pending' || pendingEntry.current?.key !== e.key) return;
+    mode.current = 'idle';
+    pendingEntry.current = null;
+    if (e.kind === 'folder') setFolderOpen(e.folder!.id);
+    else setMenu(toMenuTarget(e));
+  };
+  const handlers = useMemo<Handlers>(() => ({ press: (e) => hRef.current.press(e), longPress: (e) => hRef.current.longPress(e), pressOut: (e) => hRef.current.pressOut(e) }), []);
+
+  const live = useRef({ entryAt, drop, standalone, motion, select, dragEntry, rowH });
+  live.current = { entryAt, drop, standalone, motion, select, dragEntry, rowH };
+
+  const pan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_, g) => {
+      if (mode.current === 'pending' && Math.hypot(g.dx, g.dy) > 10) { mode.current = 'drag'; return true; }
+      if (mode.current === 'idle' && !railActive.current && !live.current.standalone && !live.current.select && scrollY.current <= 0
+        && g.dy > 10 && Math.abs(g.dy) > Math.abs(g.dx) * 1.4) { mode.current = 'close'; return true; }
+      return false;
+    },
+    onPanResponderGrant: (_, g) => {
+      if (mode.current === 'drag') {
+        const e = pendingEntry.current;
+        setDragEntry(e);
+        ghost.setValue({ x: g.moveX - geo.current.rootX, y: g.moveY - geo.current.rootY });
+      } else if (mode.current === 'close') {
+        Keyboard.dismiss();
+        live.current.motion?.drag.begin();
+      }
+    },
+    onPanResponderMove: (_, g) => {
+      if (mode.current === 'drag') {
+        ghost.setValue({ x: g.moveX - geo.current.rootX, y: g.moveY - geo.current.rootY });
+        const t = live.current.entryAt(g.moveX, g.moveY);
+        const k = t && t.key !== pendingEntry.current?.key ? t.key : null;
+        if (k !== hoverRef.current) { if (k) tap('select'); hoverRef.current = k; setHoverKey(k); }
+        // Perto das margens, a lista rola para dar acesso às apps fora do ecrã.
+        const gg = geo.current;
+        if (g.moveY > gg.listY + gg.listH - 60) listRef.current?.scrollToOffset({ offset: scrollY.current + 14, animated: false });
+        else if (g.moveY < gg.listY + 40 && scrollY.current > 0) listRef.current?.scrollToOffset({ offset: Math.max(0, scrollY.current - 14), animated: false });
+      } else if (mode.current === 'close') {
+        live.current.motion?.drag.move(-g.dy);
+      }
+    },
+    onPanResponderRelease: (_, g) => finish(g, false),
+    onPanResponderTerminate: (_, g) => finish(g, true),
+    onPanResponderTerminationRequest: () => false,
+  })).current;
+
+  function finish(g: { moveX: number; moveY: number; dy: number; vy: number }, cancelled: boolean) {
+    if (mode.current === 'drag') {
+      const src = pendingEntry.current;
+      const target = cancelled ? null : live.current.entryAt(g.moveX, g.moveY);
+      if (src) live.current.drop(src, target).catch(() => {});
+      setDragEntry(null);
+      hoverRef.current = null;
+      setHoverKey(null);
+    } else if (mode.current === 'close') {
+      live.current.motion?.drag.end(-g.dy, -g.vy);
+    }
+    mode.current = 'idle';
+    pendingEntry.current = null;
+  }
+
+  const rail = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => { railActive.current = true; return true; },
+    onPanResponderGrant: (e) => { measure(); pickLetter(e.nativeEvent.pageY); },
+    onPanResponderMove: (_, g) => pickLetter(g.moveY),
+    onPanResponderRelease: () => { railActive.current = false; letterRef.current = null; setRailLetter(null); },
+    onPanResponderTerminate: () => { railActive.current = false; letterRef.current = null; setRailLetter(null); },
+  })).current;
+  const railLive = useRef(letters);
+  railLive.current = letters;
+  function pickLetter(pageY: number) {
+    const L = railLive.current.order;
+    if (!L.length) return;
+    const i = Math.max(0, Math.min(L.length - 1, Math.floor(((pageY - geo.current.railY) / geo.current.railH) * L.length)));
+    const letter = L[i];
+    if (letter === letterRef.current) return;
+    letterRef.current = letter;
+    tap('select');
+    const row = railLive.current.at[letter];
+    if (row !== undefined) listRef.current?.scrollToIndex({ index: row, animated: false, viewOffset: 0 });
+    setRailLetter(letter);
+  }
+
+  const selectKeys = select?.keys;
+  const renderRow = useCallback(({ item: row }: { item: Entry[] }) => (
+    <View style={{ flexDirection: 'row', height: rowH, paddingHorizontal: PAD }}>
+      {row.map((e) => (
+        <Cell key={e.key} entry={e} width={cell} size={icon} labels={labels} h={handlers}
+          hover={hoverKey === e.key} lifted={dragEntry?.key === e.key} selected={selectKeys ? selectKeys.includes(e.key) : undefined} />
+      ))}
+    </View>
+  ), [rowH, cell, icon, labels, handlers, hoverKey, dragEntry, selectKeys]);
+
+  const getItemLayout = useCallback((_: unknown, index: number) => ({ length: rowH, offset: rowH * index + 8, index }), [rowH]);
+
+  const confirmSelect = async () => {
+    if (!select) return;
+    if (select.folderId) {
+      for (const k of select.keys) await addToFolder(select.folderId, k);
+      const id = select.folderId;
+      setSelect(null);
+      setFolderOpen(id);
+    } else if (select.keys.length >= 2) {
+      const id = await createFolder(select.keys, 'Pasta');
+      setSelect(null);
+      setFolderOpen(id);
+    }
+    tap('success');
+  };
+
+  const openFolder = folderOpen ? folders.find((x) => x.folder!.id === folderOpen) ?? null : null;
+  const canConfirm = select ? (select.folderId ? select.keys.length >= 1 : select.keys.length >= 2) : false;
+
+  return (
+    <View ref={rootRef} onLayout={measure} style={{ flex: 1, paddingTop: insets.top + (standalone ? 8 : 4) }} {...pan.panHandlers}>
+      {!standalone && (
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar a gaveta" hitSlop={10} style={{ alignItems: 'center', paddingBottom: 8 }}>
+          <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line }} />
+        </Pressable>
+      )}
+      <View style={{ paddingHorizontal: PAD, gap: 10 }}>
+        {select ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 50, gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <Dot size={22}>{select.keys.length === 1 ? '1 seleccionada' : `${select.keys.length} seleccionadas`}</Dot>
+              <T size={13} muted>{select.folderId ? 'Toque nas apps a juntar à pasta' : 'Escolha duas apps ou mais para a pasta nova'}</T>
+            </View>
+            <Button kind="ghost" label="Cancelar" onPress={() => setSelect(null)} />
+          </View>
+        ) : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <SearchField value={q} onChangeText={setQ} placeholder="Procurar apps" onSubmit={() => { if (list[0] && list[0].kind !== 'folder') openEntry(list[0]); }} />
+            </View>
+            <IconButton label="Opções da gaveta" onPress={() => setOptions(true)}>
+              <View style={{ gap: 3 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: i === 1 ? theme.accent : theme.ink }} />)}</View>
+            </IconButton>
+          </View>
+        )}
+        {showTabs && !select && (
+          <Chips>
+            {TABS.filter((t) => t.id !== 'pastas' || folders.length).map((t) => <Chip key={t.id} label={t.label} active={effTab === t.id} onPress={() => { setTab(t.id); listRef.current?.scrollToOffset({ offset: 0, animated: false }); }} />)}
+          </Chips>
+        )}
+      </View>
+
+      <View ref={listBox} onLayout={measure} style={{ flex: 1, marginTop: 6 }}>
+        {loading && !list.length ? <Loading label="A ler as apps instaladas" /> : !list.length ? (
+          <EmptyState
+            title={f ? 'Nenhuma app com esse nome' : effTab === 'pastas' ? 'Ainda não há pastas' : 'Sem apps para mostrar'}
+            hint={f ? 'Procure também em música, livros, lugares e conteúdos.' : effTab === 'pastas' ? 'Arraste uma app para cima de outra para criar uma pasta.' : undefined}
+            action={f ? { label: 'Procurar em tudo', onPress: () => { const term = q; if (standalone) onClose(); else motion?.close(true); go(null, 'search', { q: term }); } } : undefined}
+          />
+        ) : (
+          <FlatList
+            ref={listRef}
+            data={rows}
+            renderItem={renderRow}
+            keyExtractor={(_, i) => `r${i}`}
+            getItemLayout={getItemLayout}
+            extraData={renderRow}
+            initialNumToRender={7}
+            maxToRenderPerBatch={6}
+            windowSize={7}
+            removeClippedSubviews
+            scrollEnabled={!dragEntry}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            showsVerticalScrollIndicator={!showRail}
+            onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }}
+            // No Android a lista rola de forma nativa e pode ganhar o gesto ao JavaScript: puxar para baixo no topo
+            // (a lista começa e acaba o arrasto no topo, sem rolar) também fecha a gaveta.
+            onScrollBeginDrag={(e) => { pullTop.current = e.nativeEvent.contentOffset.y <= 0; }}
+            onScrollEndDrag={(e) => {
+              if (pullTop.current && e.nativeEvent.contentOffset.y <= 0 && mode.current === 'idle' && !standalone && !select && !dragEntry) motion?.close();
+              pullTop.current = false;
+            }}
+            scrollEventThrottle={32}
+            onScrollToIndexFailed={() => {}}
+            contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + (select ? 96 : 32) }}
+            ListFooterComponent={!launcherAvailable() ? <T size={14} muted style={{ paddingHorizontal: PAD, marginTop: 8 }}>As apps instaladas aparecem aqui na app Android.</T> : undefined}
+          />
+        )}
+        {showRail && (
+          <View ref={railRef} onLayout={measure} {...rail.panHandlers} accessibilityLabel="Barra de letras: deslize para saltar para uma letra"
+            style={{ position: 'absolute', right: 2, top: 8, bottom: insets.bottom + 24, width: 18, justifyContent: 'space-around', alignItems: 'center' }}>
+            {letters.order.map((l) => <T key={l} size={10} weight="700" muted={railLetter !== l} style={railLetter === l ? { color: theme.accent } : undefined}>{l}</T>)}
+          </View>
+        )}
+        {railLetter && (
+          <View pointerEvents="none" style={{ position: 'absolute', right: 40, top: '40%', width: 64, height: 64, borderRadius: 32, backgroundColor: theme.invert, alignItems: 'center', justifyContent: 'center' }}>
+            <Dot size={30} color={theme.onInvert}>{railLetter}</Dot>
+          </View>
+        )}
+      </View>
+
+      {select && (
+        <View style={{ position: 'absolute', left: PAD, right: PAD, bottom: insets.bottom + 16 }}>
+          <Button kind="accent" disabled={!canConfirm} label={select.folderId ? 'Juntar à pasta' : 'Criar pasta'} onPress={confirmSelect} />
+        </View>
+      )}
+
+      {dragEntry && (
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -icon / 2, top: -icon / 2, transform: [...ghost.getTranslateTransform(), { scale: 1.1 }] }}>
+          {dragEntry.kind === 'folder'
+            ? <View style={{ width: icon, height: icon, borderRadius: icon / 2, backgroundColor: folderTint(dragEntry.folder!.color, theme).bg }} />
+            : <IconFace size={icon} image={dragEntry.app?.icon} glyph={dragEntry.module?.glyph} moduleId={dragEntry.module?.id} label={dragEntry.label} badge={dragEntry.kind === 'dup'} />}
+        </Animated.View>
+      )}
+
+      <AppMenu target={menu} onClose={() => setMenu(null)} onSelectForFolder={(key) => { setFolderOpen(null); setQ(''); setSelect({ keys: [key] }); }} />
+      <FolderSheet entry={openFolder} onClose={() => setFolderOpen(null)} onOpen={(e) => { setFolderOpen(null); openEntry(e); }}
+        onMenu={(e) => setMenu(toMenuTarget(e, openFolder?.folder?.id))}
+        onAddApps={() => { const id = openFolder?.folder?.id; setFolderOpen(null); if (id) { setQ(''); setSelect({ keys: [], folderId: id }); } }} />
+      <OptionsSheet open={options} onClose={() => setOptions(false)}
+        onSelect={() => { setOptions(false); setQ(''); setSelect({ keys: [] }); }}
+        onHidden={() => { setOptions(false); if (!standalone) motion?.close(true); go(null, 'settings', { section: 'inicio' }); }} />
+    </View>
+  );
+}
+
+/** Folha da pasta: nome, cor, apps, juntar mais e desfazer. */
+function FolderSheet({ entry, onClose, onOpen, onMenu, onAddApps }: { entry: Entry | null; onClose: () => void; onOpen: (e: Entry) => void; onMenu: (e: Entry) => void; onAddApps: () => void }) {
+  const { theme } = useTheme();
+  const { width } = useWindowDimensions();
+  const prefs = usePrefs();
+  const folder = entry?.folder;
+  const [name, setName] = useState(folder?.name ?? '');
+  useEffect(() => { setName(folder?.name ?? ''); }, [folder?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!entry || !folder) return null;
+  const inner = Math.min(width, 560) - 48;
+  const cols = 4;
+  const cellW = inner / cols;
+  const size = Math.min(60, Math.round(cellW * 0.62));
+  const saveName = () => { if (name.trim() && name.trim() !== folder.name) updateFolder(folder.id, { name }); };
+  return (
+    <Sheet visible onClose={() => { saveName(); onClose(); }} style={{ paddingHorizontal: 24 }} maxWidth={560}>
+      <Field value={name} onChangeText={setName} onEndEditing={saveName} onSubmitEditing={saveName} placeholder="Nome da pasta" accessibilityLabel="Nome da pasta" maxLength={30} returnKeyType="done"
+        style={{ fontFamily: 'DotoRedondo', fontSize: 22 }} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingVertical: 4 }} accessibilityLabel="Cor da pasta">
+        {FOLDER_COLORS.map((c) => {
+          const t = folderTint(c.id, theme);
+          const on = folder.color === c.id;
+          return (
+            <Pressable key={c.id} onPress={() => { tap('select'); updateFolder(folder.id, { color: c.id }); }} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={`Cor ${c.label}`} hitSlop={6}
+              style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: t.bg, borderWidth: on ? 3 : t.border ? StyleSheet.hairlineWidth : 0, borderColor: on ? theme.ink : theme.line }} />
+          );
+        })}
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+        {entry.children!.map((c) => (
+          <AppIcon key={c.key} label={c.label} image={c.app?.icon} glyph={c.module?.glyph} moduleId={c.module?.id} badge={c.kind === 'dup'} size={size} width={cellW} showLabel={prefs.labels}
+            onPress={() => onOpen(c)} onLongPress={() => onMenu(c)} />
+        ))}
+      </View>
+      <Row title="Juntar apps" subtitle="Escolha na gaveta as apps a pôr nesta pasta" onPress={onAddApps} />
+      <Row title="Desfazer a pasta" subtitle="As apps voltam para a gaveta" onPress={() => { onClose(); deleteFolder(folder.id); }} />
+    </Sheet>
+  );
+}
+
+/** Opções da gaveta: ordem, separadores, selecção e apps escondidas. */
+function OptionsSheet({ open, onClose, onSelect, onHidden }: { open: boolean; onClose: () => void; onSelect: () => void; onHidden: () => void }) {
+  const { theme } = useTheme();
+  const prefs = usePrefs();
+  if (!open) return null;
+  const dot = <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: theme.accent }} />;
+  return (
+    <Sheet visible onClose={onClose} style={{ paddingHorizontal: 24, gap: 4 }}>
+      <Dot size={22}>Gaveta</Dot>
+      {SORTS.map((s) => <Row key={s.id} title={s.label} subtitle={s.desc} right={prefs.sort === s.id ? dot : <View style={{ width: 10 }} />} onPress={() => setPrefs({ sort: s.id })} />)}
+      {launcherAvailable() && <Row title={prefs.drawerTabs ? 'Esconder os separadores' : 'Mostrar os separadores'} subtitle="Todas, Telefone, NOTHING e Pastas" onPress={() => setPrefs({ drawerTabs: !prefs.drawerTabs })} />}
+      <Row title="Seleccionar" subtitle="Escolher várias apps para uma pasta nova" onPress={onSelect} />
+      <Row title="Apps escondidas" subtitle={prefs.hidden.length ? `${prefs.hidden.length} escondidas. Mostrar de novo nas definições` : 'Nenhuma app escondida'} onPress={onHidden} />
+    </Sheet>
+  );
+}

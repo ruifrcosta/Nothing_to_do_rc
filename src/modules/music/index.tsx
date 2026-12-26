@@ -27,6 +27,11 @@ const logo = (s: Station) => (s.favicon?.startsWith('https://') ? s.favicon : un
 
 const GENRES = [
   { id: 'kizomba', label: 'Kizomba' },
+  { id: 'semba', label: 'Semba' },
+  { id: 'kuduro', label: 'Kuduro' },
+  { id: 'fado', label: 'Fado' },
+  { id: 'mpb', label: 'MPB' },
+  { id: 'afrobeats', label: 'Afrobeats' },
   { id: 'gospel', label: 'Gospel' },
   { id: 'news', label: 'Informação' },
   { id: 'sports', label: 'Desporto' },
@@ -36,7 +41,7 @@ const GENRES = [
   { id: 'classical', label: 'Clássica' },
   { id: 'talk', label: 'Programas falados' },
 ];
-const PLACES = [{ id: 'BR', label: 'Brasil' }, { id: 'MZ', label: 'Moçambique' }, { id: 'CV', label: 'Cabo Verde' }];
+const PLACES = [{ id: 'BR', label: 'Brasil' }, { id: 'MZ', label: 'Moçambique' }, { id: 'CV', label: 'Cabo Verde' }, { id: 'ST', label: 'São Tomé e Príncipe' }, { id: 'GW', label: 'Guiné-Bissau' }];
 const TOP = { id: 'top', label: 'Mais ouvidas no mundo' };
 
 const stationsUrl = (q: Record<string, string>, limit = 40) =>

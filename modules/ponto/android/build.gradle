@@ -11,8 +11,39 @@ android {
   defaultConfig {
     versionCode 1
     versionName "0.1.0"
+    // Regras para o R8 da app: o JavaMail carrega os fornecedores IMAP e SMTP por reflexão.
+    consumerProguardFiles 'proguard-mail.pro'
   }
   androidResources {
     noCompress += "png"
   }
 }
+
+// Correio (MailModule.kt): JavaMail para Android, licença EPL 2.0 ou GPL 2.0 com excepção de classpath.
+// Os dois ficheiros trazem META-INF/LICENSE.md e META-INF/NOTICE.md iguais, o que faz falhar a junção
+// de recursos da app. Juntamo-los num único jar sem esses dois ficheiros, sem mexer no build da app.
+configurations {
+  correioOriginal {
+    transitive = false
+  }
+}
+
+dependencies {
+  correioOriginal 'com.sun.mail:android-mail:1.6.7'
+  correioOriginal 'com.sun.mail:android-activation:1.6.7'
+}
+
+def juntarCorreio = tasks.register('juntarCorreio', Jar) {
+  archiveFileName = 'nothing-correio-1.6.7.jar'
+  destinationDirectory = layout.buildDirectory.dir('correio')
+  duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+  from({ configurations.correioOriginal.collect { zipTree(it) } }) {
+    exclude 'META-INF/LICENSE.md', 'META-INF/NOTICE.md', 'META-INF/MANIFEST.MF', 'META-INF/maven/**'
+  }
+}
+
+dependencies {
+  implementation files(layout.buildDirectory.file('correio/nothing-correio-1.6.7.jar')).builtBy(juntarCorreio)
+}
+
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn juntarCorreio }

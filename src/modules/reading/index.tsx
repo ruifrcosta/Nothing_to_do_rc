@@ -9,6 +9,8 @@ import { useTheme } from '../../core/theme';
 import { READINGS } from '../../data/offline';
 import { Attribution, Button, Card, Chip, Chips, DotArt, Dot, EmptyState, ErrorState, Loading, Row, Screen, SearchField, SectionTitle, SourceNote, T } from '../../ui/kit';
 import { ReaderView } from '../../ui/reader';
+import { IaTextsPanel, LibrivoxPanel, loadRecentTexts, OpenLibraryPanel, StandardEbooksPanel, TextScreen, WikisourcePanel, type RecentText } from './texts';
+import { wikisourceSearch } from './sources';
 
 // Gutendex: catálogo do Project Gutenberg (livros de domínio público), sem chave.
 type Book = { id: number; title: string; authors: { name: string }[]; subjects: string[]; languages: string[]; formats: Record<string, string>; download_count: number };
@@ -29,6 +31,11 @@ const author = (b: Book) => b.authors.map((a) => a.name.split(', ').reverse().jo
 const coverOf = (b?: Book | null) => (b?.formats?.['image/jpeg'] ?? '').replace('http://', 'https://') || undefined;
 const subjectOf = (b?: Book | null) => b?.subjects?.[0]?.split(' -- ')[0];
 const LANGS = [{ id: 'pt', label: 'Português' }, { id: 'todos', label: 'Todos' }];
+const SOURCES = [
+  { id: 'gutenberg', label: 'Gutenberg' }, { id: 'wikisource', label: 'Wikisource' }, { id: 'openlibrary', label: 'Open Library' },
+  { id: 'arquivo', label: 'Internet Archive' }, { id: 'audiolivros', label: 'Audiolivros' }, { id: 'standard', label: 'Standard Ebooks' },
+] as const;
+type SourceId = (typeof SOURCES)[number]['id'];
 
 type Recent = { id: number; title: string; page: number; total?: number; author?: string; cover?: string; subject?: string };
 
@@ -61,18 +68,21 @@ function ReadingHome() {
   const lang = langRaw === 'todos' ? 'todos' : 'pt';
   const [term, setTerm] = useRouteState('term', '');
   const [more, setMore] = useRouteState('more', false);
+  const [fonte, setFonte] = useRouteState<SourceId>('fonte', 'gutenberg');
+  const [recentTexts, setRecentTexts] = useState<RecentText[]>([]);
+  useEffect(() => { loadRecentTexts().then(setRecentTexts); }, []);
   const [q, setQ] = useState(term);
   const [recent, setRecent] = useState<Recent[]>([]);
   useEffect(() => { load<Recent[]>('reading:recent', []).then(setRecent); }, []);
 
   const params: Record<string, string> = { ...(lang === 'pt' ? { languages: 'pt' } : {}), ...(term ? { search: term } : {}) };
-  const books = useResource({ load: () => searchBooks(params), cacheUrl: booksUrl(params), deps: [lang, term] });
+  const books = useResource({ load: () => searchBooks(params), cacheUrl: booksUrl(params), deps: [lang, term], enabled: fonte === 'gutenberg' || !recent.length });
   const topic = recent.find((r) => r.subject)?.subject;
   const recParams: Record<string, string> = { topic: topic ?? '', ...(lang === 'pt' ? { languages: 'pt' } : {}) };
   const recs = useResource({ load: () => searchBooks(recParams), cacheUrl: booksUrl(recParams), enabled: !!topic && !term, deps: [topic, lang, term] });
   const art = useResource({ load: randomArticle, enabled: !term, deps: [term] });
   const wiki = useResource({ load: () => wikiSearch(term), cacheUrl: wikiSearchUrl(term), enabled: !!term, deps: [term] });
-  const refresh = () => { books.reload(); if (term) wiki.reload(); else { art.reload(); if (topic) recs.reload(); } };
+  const refresh = () => { if (fonte === 'gutenberg') books.reload(); if (term) wiki.reload(); else { art.reload(); if (topic) recs.reload(); } };
 
   const open = (b: Book) => go('reading', 'book', { id: b.id, title: b.title, book: b });
   const hero = recent[0];
@@ -118,6 +128,23 @@ function ReadingHome() {
 
       <SearchField placeholder="Procurar título ou autor" value={q} onChangeText={setQ} onSubmit={(v) => { setTerm(v); setMore(false); }} />
       <Chips>{LANGS.map((l) => <Chip key={l.id} label={l.label} active={l.id === lang} onPress={() => { setLang(l.id); setMore(false); }} />)}</Chips>
+      <Chips>{SOURCES.filter((x) => x.id !== 'standard' || lang === 'todos').map((x) => <Chip key={x.id} label={x.label} active={x.id === fonte} onPress={() => setFonte(x.id)} />)}</Chips>
+
+      {!term && recentTexts.length > 0 && (
+        <>
+          <SectionTitle>Outros textos recentes</SectionTitle>
+          <List>
+            {recentTexts.slice(0, 5).map((r) => <Row key={r.key} left={<DotArt seed={r.title} size={40} dots={5} />} title={r.title}
+              subtitle={`Página ${r.page + 1} de ${r.total}`} onPress={() => go('reading', 'texto', { src: r.src, id: r.id, title: r.title })} />)}
+          </List>
+        </>
+      )}
+
+      {fonte === 'wikisource' && <WikisourcePanel term={term} />}
+      {fonte === 'openlibrary' && <OpenLibraryPanel term={term} pt={lang === 'pt'} />}
+      {fonte === 'arquivo' && <IaTextsPanel term={term} pt={lang === 'pt'} />}
+      {fonte === 'audiolivros' && <LibrivoxPanel term={term} pt={lang === 'pt'} />}
+      {fonte === 'standard' && lang === 'todos' && <StandardEbooksPanel />}
 
       {!term && recent.length > 1 && (
         <>
@@ -136,6 +163,8 @@ function ReadingHome() {
         </>
       )}
 
+      {fonte === 'gutenberg' && (
+        <>
       <SectionTitle>{term ? `Resultados para ${term}` : lang === 'pt' ? 'Livros em português' : 'Livros mais lidos'}</SectionTitle>
       <SourceNote source={books.source} error={books.error} onRetry={books.reload} />
       {books.status === 'loading' && !books.data && <Loading label="A abrir a biblioteca" />}
@@ -146,6 +175,8 @@ function ReadingHome() {
       )}
       {list.length > 0 && <List>{shown.map(bookRow)}</List>}
       {list.length > 10 && <Button kind="ghost" label={more ? 'Mostrar menos' : `Mostrar todos (${list.length})`} onPress={() => setMore(!more)} />}
+        </>
+      )}
 
       {term ? (
         <>
@@ -170,7 +201,7 @@ function ReadingHome() {
           <List>{READINGS.map((r) => <Row key={r.id} left={<DotArt seed={r.title} size={40} dots={5} />} title={r.title} subtitle={r.author} onPress={() => go('reading', 'offline', { id: r.id })} />)}</List>
         </>
       )}
-      <Attribution>Livros: Project Gutenberg via Gutendex, domínio público. Artigos: Wikipédia em português, CC BY-SA.</Attribution>
+      <Attribution>Livros: Project Gutenberg via Gutendex, Wikisource, Open Library, Internet Archive, Standard Ebooks e LibriVox, em domínio público ou com licença livre. Artigos: Wikipédia em português, CC BY-SA.</Attribution>
     </Screen>
   );
 }
@@ -384,10 +415,21 @@ registerModule({
   glyph: 'L',
   tagline: 'Livros livres, artigos e recomendações',
   order: 4,
-  screens: { index: ReadingHome, book: BookScreen, article: ArticleScreen, offline: OfflineReading },
-  search: async (q) => (await searchBooks({ search: q })).slice(0, 5).map((b) => ({ id: `book-${b.id}`, moduleId: 'reading', title: b.title, subtitle: author(b), screen: 'book', params: { id: b.id, title: b.title, book: b } })),
+  screens: { index: ReadingHome, book: BookScreen, article: ArticleScreen, offline: OfflineReading, texto: TextScreen },
+  search: async (q) => {
+    const [g, w] = await Promise.allSettled([searchBooks({ search: q }), wikisourceSearch(q)]);
+    return [
+      ...(g.status === 'fulfilled' ? g.value.slice(0, 4).map((b) => ({ id: `book-${b.id}`, moduleId: 'reading', title: b.title, subtitle: author(b), screen: 'book', params: { id: b.id, title: b.title, book: b } })) : []),
+      ...(w.status === 'fulfilled' ? w.value.slice(0, 3).map((b) => ({ id: b.key, moduleId: 'reading', title: b.title, subtitle: 'Wikisource', screen: 'texto', params: { src: 'wikisource', id: b.read?.id, title: b.title } })) : []),
+    ];
+  },
   sources: [
     { name: 'Gutendex (Project Gutenberg)', url: 'https://gutendex.com/', licence: 'Sem chave; livros de domínio público; servidor próprio recomendado em produção' },
     { name: 'Wikipédia em português', url: 'https://pt.wikipedia.org/w/api.php', licence: 'Sem chave; CC BY-SA; identificar a app' },
+    { name: 'Wikisource em português', url: 'https://pt.wikisource.org/w/api.php', licence: 'Sem chave; textos em domínio público' },
+    { name: 'Open Library', url: 'https://openlibrary.org/developers/api', licence: 'Sem chave; empréstimos abrem no site' },
+    { name: 'Internet Archive, textos', url: 'https://archive.org/developers/', licence: 'Sem chave; domínio público ou Creative Commons' },
+    { name: 'Standard Ebooks', url: 'https://standardebooks.org/feeds', licence: 'Feed público de novidades; domínio público (CC0)' },
+    { name: 'LibriVox', url: 'https://librivox.org/api/info', licence: 'Sem chave; audiolivros em domínio público' },
   ],
 });

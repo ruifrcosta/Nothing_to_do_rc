@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { BackHandler, Linking } from 'react-native';
 import { Ponto } from '../../modules/ponto';
 import { track } from './usage';
@@ -34,11 +34,11 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
   }, []);
   /** Troca o ecrã actual sem empilhar (por exemplo, capítulo seguinte). */
   const replace = useCallback((moduleId: string | null, screen = 'index', params: Record<string, unknown> = {}) => {
-    setStack((s) => [...s.slice(0, -1), { moduleId, screen, params, key: seq++ }]);
+    setStack((s) => [...s.slice(0, -1), { moduleId, screen: moduleId === null && screen === 'index' ? 'home' : screen, params, key: seq++ }]);
   }, []);
   /** Guarda estado no ecrã actual (separador, pesquisa, filtro) para não se perder ao voltar. */
   const setParams = useCallback((patch: Record<string, unknown>) => {
-    setStack((s) => { const top = s[s.length - 1]; return [...s.slice(0, -1), { ...top, params: { ...top.params, ...patch } }]; });
+    setStack((s) => { const top = s[s.length - 1]; if (!top) return s; return [...s.slice(0, -1), { ...top, params: { ...top.params, ...patch } }]; });
   }, []);
   const back = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
   const reset = useCallback(() => setStack([home]), []);
@@ -46,8 +46,9 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
   // Botão de início do telefone: volta sempre à página inicial do NOTHING.
   useEffect(() => {
     if (!Ponto?.addListener) return;
-    const sub = Ponto.addListener('onHome', () => setStack([home]));
-    return () => sub.remove();
+    let sub: { remove: () => void } | null = null;
+    try { sub = Ponto.addListener('onHome', () => setStack([home])); } catch {}
+    return () => { try { sub?.remove(); } catch {} };
   }, []);
 
   // Ligações nothingapp://m/<app>/<ecrã>, usadas pelos atalhos das Definições rápidas.
@@ -76,9 +77,9 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
     return () => sub.remove();
   }, [stack.length, back]);
 
-  return (
-    <Ctx.Provider value={{ route: stack[stack.length - 1], depth: stack.length, go, back, reset, replace, setParams }}>{children}</Ctx.Provider>
-  );
+  const top = stack[stack.length - 1] ?? home;
+  const value = useMemo(() => ({ route: top, depth: stack.length, go, back, reset, replace, setParams }), [top, stack.length, go, back, reset, replace, setParams]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
 export const useNav = () => useContext(Ctx);

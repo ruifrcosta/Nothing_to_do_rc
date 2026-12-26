@@ -12,7 +12,7 @@ export const palettes = {
 
 export type Theme = (typeof palettes)['light'] & { mode: 'light' | 'dark' };
 export type ThemePref = 'system' | 'light' | 'dark';
-export const ACCENTS = { vermelho: '#E5322D', laranja: '#EE6A1F', verde: '#1E9A5A', azul: '#2F6BEA', violeta: '#7A4FE0', amarelo: '#D9A21B', rosa: '#E0457B', ciano: '#1BA3B8', areia: '#B08D57', grafite: '#9CA3AF' } as const;
+export const ACCENTS = { vermelho: '#E5322D', laranja: '#EE6A1F', verde: '#1E9A5A', azul: '#2F6BEA', violeta: '#7A4FE0', amarelo: '#D9A21B', rosa: '#E0457B', ciano: '#1BA3B8', areia: '#B08D57', grafite: '#9CA3AF', coral: '#F2664B', turquesa: '#14A89A', terracota: '#C1623F', indigo: '#4C55C9', lima: '#8DBF2E', menta: '#3CC8A0' } as const;
 
 /** Permite aos temas prontos mudar o modo e a cor de destaque fora dos componentes. */
 export const themeControl: { setPref?: (p: ThemePref) => void; setAccent?: (a: AccentName) => void } = {};

@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { registerModule, type ScreenProps } from '../../core/registry';
 import { getJson, getText, qs } from '../../core/http';
-import { env } from '../../core/env';
 import { useResource, type ResourceState } from '../../core/useResource';
 import { useNav, useRouteState } from '../../core/nav';
 import { getListenHistory, getSavedPositions, usePlayer, type Track } from '../../core/player';
 import { Attribution, Button, Card, Chip, Chips, EmptyState, ErrorState, Loading, Screen, SearchField, SectionTitle, SourceNote, T } from '../../ui/kit';
 import { Cover, fmt, Hero, MediaRow, NowDot, PlayButton } from './ui';
 import { PlayerScreen } from './player';
+import { AudioSettingsScreen, DzAlbumScreen, DzArtistScreen, LibraryScreen, PlaylistLocalScreen, TopsScreen, TrackRows, useLibrary } from './library';
+import { ccmixter, ccmixterUrl, deezerSearch, deezerSearchArtists, getJamendoKey, jamendo, LUSO_GENRES, SAMPLE_LABEL } from './sources';
 import {
   GENRES, genreLabel, playlistTracks, playlistTracksKey, searchKey, searchTracks, trending, trendingKey, trendingPlaylists, trendingPlaylistsKey,
   userTracks, userTracksKey, type AudiusPlaylist, type AudiusTrack,
@@ -91,28 +92,9 @@ const bookTracks = (b: LvBook, kind: 'book' | 'story'): Track[] =>
 
 // ---- listas
 
-/** Lista de faixas com capa, artista e duração; a que está a tocar fica marcada. */
+/** Lista de faixas com capa, artista e duração; a que está a tocar fica marcada. Três pontos: favorita, listas. */
 function TrackList({ tracks, numbered }: { tracks: AudiusTrack[] | Track[]; numbered?: boolean }) {
-  const player = usePlayer();
-  return (
-    <View>
-      {tracks.map((t, i) => {
-        const now = player.track?.id === t.id;
-        const dur = (t as AudiusTrack).duration;
-        return (
-          <MediaRow key={t.id} title={t.title} subtitle={t.subtitle} active={now} last={i === tracks.length - 1}
-            left={(
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                {numbered && <T size={13} muted style={{ width: 20, textAlign: 'right' }}>{`${i + 1}`}</T>}
-                <Cover uri={t.artwork} seed={t.title} width={48} radius={12} />
-              </View>
-            )}
-            right={now ? <NowDot /> : dur ? <T size={13} muted>{fmt(dur)}</T> : undefined}
-            onPress={() => player.playQueue(tracks as Track[], i)} />
-        );
-      })}
-    </View>
-  );
+  return <TrackRows tracks={tracks as Track[]} numbered={numbered} />;
 }
 
 function PlaylistList({ items }: { items: AudiusPlaylist[] }) {
@@ -147,34 +129,111 @@ function useSearch(name: string) {
 
 // ---- separador Música
 
+function MusicaSearch({ term, clear }: { term: string; clear: () => void }) {
+  const { go } = useNav();
+  const found = useResource({ load: () => searchTracks(term), cacheUrl: searchKey(term), deps: [term] });
+  const cc = useResource({ load: () => ccmixter('', term), cacheUrl: ccmixterUrl('', term), deps: [term] });
+  const dz = useResource({ load: () => deezerSearch(term), deps: [term] });
+  const artists = useResource({ load: () => deezerSearchArtists(term), deps: [term] });
+  const jam = useResource({ load: () => jamendo({ search: term }), deps: [term] });
+  const nothing = found.data && !found.data.length && cc.data && !cc.data.length && !jam.data?.length;
+  return (
+    <>
+      <SectionTitle>Faixas completas no Audius</SectionTitle>
+      <Status r={found} label="A procurar no Audius" />
+      {!!found.data?.length && <TrackList tracks={found.data} />}
+      {found.data && !found.data.length && <T size={14} muted>{`O Audius não tem faixas para "${term}".`}</T>}
+      {!!jam.data?.length && (
+        <>
+          <SectionTitle>Jamendo, Creative Commons</SectionTitle>
+          <TrackList tracks={jam.data} />
+        </>
+      )}
+      {!!cc.data?.length && (
+        <>
+          <SectionTitle>ccMixter, Creative Commons</SectionTitle>
+          <TrackList tracks={cc.data.slice(0, 10)} />
+        </>
+      )}
+      {!!artists.data?.length && (
+        <>
+          <SectionTitle>Artistas no Deezer</SectionTitle>
+          {artists.data.slice(0, 5).map((a, i, arr) => (
+            <MediaRow key={a.id} title={a.title} subtitle={a.subtitle} last={i === arr.length - 1} left={<Cover uri={a.artwork} seed={a.title} width={48} radius={24} />}
+              onPress={() => go('audio', 'dzartist', { id: a.id, name: a.title })} />
+          ))}
+        </>
+      )}
+      {!!dz.data?.length && (
+        <>
+          <SectionTitle>{`Deezer, ${SAMPLE_LABEL.toLowerCase()}`}</SectionTitle>
+          <TrackList tracks={dz.data.slice(0, 10)} />
+        </>
+      )}
+      {nothing && <EmptyState title="Nenhuma faixa encontrada" hint={`As fontes livres não têm faixas para "${term}". Experimente outro nome ou artista.`} action={{ label: 'Limpar pesquisa', onPress: clear }} />}
+    </>
+  );
+}
+
+/** Género lusófono: junta o Audius, o Jamendo (com chave) e as amostras do Deezer. */
+function MusicaLuso({ id }: { id: string }) {
+  const g = LUSO_GENRES.find((x) => x.id === id) ?? LUSO_GENRES[0];
+  const au = useResource({ load: () => searchTracks(g.audius), cacheUrl: searchKey(g.audius), deps: [g.id] });
+  const jam = useResource({ load: () => jamendo({ tags: g.jamendo }), deps: [g.id] });
+  const dz = useResource({ load: () => deezerSearch(g.deezer), deps: [g.id] });
+  return (
+    <>
+      <SectionTitle>{`${g.label}, faixas completas`}</SectionTitle>
+      <Status r={au} label="A procurar no Audius" />
+      {!!au.data?.length && <TrackList tracks={au.data} />}
+      {au.data && !au.data.length && <T size={14} muted>O Audius não tem faixas deste género agora.</T>}
+      {!!jam.data?.length && (
+        <>
+          <SectionTitle>Jamendo, Creative Commons</SectionTitle>
+          <TrackList tracks={jam.data} />
+        </>
+      )}
+      {!!dz.data?.length && (
+        <>
+          <SectionTitle>{`Mais ouvidas no Deezer, ${SAMPLE_LABEL.toLowerCase()}`}</SectionTitle>
+          <TrackList tracks={dz.data.slice(0, 15)} />
+        </>
+      )}
+    </>
+  );
+}
+
 function Musica({ genre, setGenre, hot }: { genre: string; setGenre: (g: string) => void; hot: ResourceState<AudiusTrack[]> }) {
   const { go } = useNav();
   const player = usePlayer();
+  const L = useLibrary();
   const { q, setQ, term, setTerm } = useSearch('musicaTerm');
-  const found = useResource({ load: () => searchTracks(term), cacheUrl: searchKey(term), deps: [term], enabled: !!term });
-  const lists = useResource({ load: trendingPlaylists, cacheUrl: trendingPlaylistsKey, enabled: !term && !genre });
-  const free = useResource({ load: () => albums(term), cacheUrl: albumsUrl(term), deps: [term] });
-  const jam = useResource({
-    load: () => getJson<{ results?: { id: string; name: string; artist_name: string; audio: string; image: string; duration?: number; shareurl?: string }[] }>(`https://api.jamendo.com/v3.0/tracks/?${qs({ client_id: env.jamendoClientId, format: 'json', limit: 20, order: 'popularity_week', audioformat: 'mp32' })}`, { ttlMs: 30 * 60000 })
-      .then((x) => (x.results ?? []).map((t) => ({ id: `jam-${t.id}`, title: t.name, subtitle: t.artist_name, uri: t.audio, kind: 'track' as const, artwork: t.image, homepage: t.shareurl, duration: Number(t.duration) || 0, plays: 0 }))),
-    enabled: !!env.jamendoClientId && !term,
-  });
+  const [luso, setLuso] = useRouteState<string>('luso', '');
+  const [jamKey, setJamKey] = useState<string | null>(null);
+  useEffect(() => { getJamendoKey().then(setJamKey); }, []);
+  const plain = !term && !luso;
+  const lists = useResource({ load: trendingPlaylists, cacheUrl: trendingPlaylistsKey, enabled: plain && !genre });
+  const free = useResource({ load: () => albums(term), cacheUrl: albumsUrl(term), deps: [term], enabled: !luso });
+  const cc = useResource({ load: () => ccmixter(), cacheUrl: ccmixterUrl(), enabled: plain && !genre });
+  const jam = useResource({ load: () => jamendo({}), enabled: plain && !genre && !!jamKey, deps: [jamKey] });
   const clear = () => { setQ(''); setTerm(''); };
+  const pickLuso = (id: string) => { clear(); setLuso(id); setGenre(''); };
+  const pickGenre = (id: string) => { clear(); setLuso(''); setGenre(id); };
 
   return (
     <>
-      <SearchField placeholder="Procurar faixa ou artista" value={q} onChangeText={setQ} onSubmit={setTerm} />
+      <SearchField placeholder="Procurar faixa ou artista" value={q} onChangeText={setQ} onSubmit={(v) => { setLuso(''); setTerm(v); }} />
+      <Chips>
+        {LUSO_GENRES.map((g) => <Chip key={g.id} label={g.label} active={!term && luso === g.id} onPress={() => pickLuso(g.id)} />)}
+        {GENRES.map((g) => <Chip key={g.id || 'all'} label={g.label} active={!term && !luso && genre === g.id} onPress={() => pickGenre(g.id)} />)}
+      </Chips>
 
-      {term ? (
+      {term ? <MusicaSearch term={term} clear={clear} /> : luso ? <MusicaLuso id={luso} /> : (
         <>
-          <SectionTitle>Faixas</SectionTitle>
-          <Status r={found} label="A procurar no Audius" />
-          {!!found.data?.length && <TrackList tracks={found.data} />}
-          {found.data && !found.data.length && <EmptyState title="Nenhuma faixa encontrada" hint={`O Audius não tem faixas para "${term}". Experimente outro nome ou artista.`} action={{ label: 'Limpar pesquisa', onPress: clear }} />}
-        </>
-      ) : (
-        <>
-          <Chips>{GENRES.map((g) => <Chip key={g.id || 'all'} label={g.label} active={genre === g.id} onPress={() => setGenre(g.id)} />)}</Chips>
+          <View>
+            <MediaRow title="A minha música" subtitle={`${L.favs.length} favoritas, ${L.lists.length} listas, ouvidas recentemente`} left={<Cover seed="A minha música" width={48} radius={12} />} onPress={() => go('audio', 'biblioteca')} />
+            <MediaRow title="Tops do momento" subtitle={`Faixas, álbuns e artistas do Deezer, ${SAMPLE_LABEL.toLowerCase()}`} left={<Cover seed="Tops do momento" width={48} radius={12} />} onPress={() => go('audio', 'tops')} last />
+          </View>
           <SectionTitle action={hot.data?.length ? <Button kind="ghost" label="Tocar tudo" onPress={() => { player.playQueue(hot.data!, 0); go('audio', 'player'); }} /> : undefined}>
             {genre ? `Em alta, ${genreLabel(genre)}` : 'Em alta esta semana'}
           </SectionTitle>
@@ -188,27 +247,39 @@ function Musica({ genre, setGenre, hot }: { genre: string; setGenre: (g: string)
               <Status r={lists} label="A carregar as listas" />
               {!!lists.data?.length && <PlaylistList items={lists.data.slice(0, 10)} />}
               {lists.data && !lists.data.length && <T size={14} muted>Sem listas em alta de momento.</T>}
-            </>
-          )}
 
-          {!!jam.data?.length && (
-            <>
-              <SectionTitle>Jamendo, mais ouvidas</SectionTitle>
-              <TrackList tracks={jam.data} />
+              <SectionTitle>ccMixter, remisturas livres</SectionTitle>
+              <Status r={cc} label="A abrir o ccMixter" />
+              {!!cc.data?.length && <TrackList tracks={cc.data.slice(0, 10)} />}
+              {cc.data && !cc.data.length && <T size={14} muted>O ccMixter não devolveu faixas agora.</T>}
+
+              {jamKey ? (
+                <>
+                  <SectionTitle>Jamendo, mais ouvidas</SectionTitle>
+                  <Status r={jam} label="A abrir o Jamendo" />
+                  {!!jam.data?.length && <TrackList tracks={jam.data} />}
+                </>
+              ) : (
+                <MediaRow title="Jamendo, música completa com licença livre" subtitle="Opcional: escreva a sua chave gratuita nas definições" onPress={() => go('audio', 'definicoes')} last />
+              )}
             </>
           )}
         </>
       )}
 
-      <SectionTitle>Álbuns de música livre</SectionTitle>
-      <Status r={free} label="A procurar álbuns livres" />
-      {free.data?.slice(0, term ? 20 : 8).map((a, i, arr) => (
-        <MediaRow key={a.identifier} title={a.title} subtitle={firstOf(a.creator) || 'Netlabel'} last={i === arr.length - 1}
-          left={<Cover uri={albumArt(a.identifier)} seed={a.title} width={48} radius={12} />} onPress={() => go('audio', 'album', { id: a.identifier })} />
-      ))}
-      {free.data && !free.data.length && <T size={14} muted>{term ? `Sem álbuns livres para "${term}".` : 'O arquivo não devolveu álbuns. Puxe para actualizar.'}</T>}
+      {!luso && (
+        <>
+          <SectionTitle>Álbuns de música livre</SectionTitle>
+          <Status r={free} label="A procurar álbuns livres" />
+          {free.data?.slice(0, term ? 20 : 8).map((a, i, arr) => (
+            <MediaRow key={a.identifier} title={a.title} subtitle={firstOf(a.creator) || 'Netlabel'} last={i === arr.length - 1}
+              left={<Cover uri={albumArt(a.identifier)} seed={a.title} width={48} radius={12} />} onPress={() => go('audio', 'album', { id: a.identifier })} />
+          ))}
+          {free.data && !free.data.length && <T size={14} muted>{term ? `Sem álbuns livres para "${term}".` : 'O arquivo não devolveu álbuns. Puxe para actualizar.'}</T>}
+        </>
+      )}
 
-      <Attribution>{`Música: Audius, publicada pelos próprios artistas. Álbuns: netlabels no Internet Archive, com licenças Creative Commons ou de domínio público.${env.jamendoClientId ? ' Jamendo, licenças Creative Commons.' : ''}`}</Attribution>
+      <Attribution>Música completa: Audius (publicada pelos próprios artistas), ccMixter e Jamendo (Creative Commons), netlabels do Internet Archive. Amostras de 30 segundos: Deezer.</Attribution>
     </>
   );
 }
@@ -403,7 +474,8 @@ function AudioHome() {
   const featured = hot.data?.[0];
 
   return (
-    <Screen title="Música" onRefresh={hot.reload} refreshing={hot.status === 'loading' && !!hot.data}>
+    <Screen title="Música" onRefresh={hot.reload} refreshing={hot.status === 'loading' && !!hot.data}
+      right={<Button kind="ghost" label="Definições" onPress={() => go('audio', 'definicoes')} style={{ minHeight: 36, paddingHorizontal: 14 }} />}>
       {t ? (
         <Hero label="A tocar" title={t.title} subtitle={t.subtitle} art={<Cover uri={t.artwork} seed={t.title} width={112} radius={20} />}
           onPress={() => go('audio', 'player')} accessibilityLabel={`A tocar: ${t.title}. Abrir o leitor`}>
@@ -464,7 +536,10 @@ registerModule({
   glyph: 'M',
   tagline: 'Música, podcasts, audiolivros e histórias',
   order: 1,
-  screens: { index: AudioHome, player: PlayerScreen, album: Album, playlist: Playlist, artist: Artist, podcast: Podcast, livro: Livro },
+  screens: {
+    index: AudioHome, player: PlayerScreen, album: Album, playlist: Playlist, artist: Artist, podcast: Podcast, livro: Livro,
+    biblioteca: LibraryScreen, lista: PlaylistLocalScreen, tops: TopsScreen, dzartist: DzArtistScreen, dzalbum: DzAlbumScreen, definicoes: AudioSettingsScreen,
+  },
   HomeCard: AudioCard,
   search: async (q) => {
     const [t, a, p] = await Promise.allSettled([searchTracks(q), albums(q), getJson<{ results?: Pod[] }>(podsUrl(q)).then((x) => x.results ?? [])]);
@@ -479,6 +554,8 @@ registerModule({
     { name: 'Internet Archive, netlabels', url: 'https://archive.org/details/netlabels', licence: 'Creative Commons ou domínio público, por álbum' },
     { name: 'iTunes Search (podcasts)', url: 'https://performance-partners.apple.com/search-api', licence: 'Directório; áudio dos feeds públicos de cada podcast' },
     { name: 'LibriVox', url: 'https://librivox.org/api/info', licence: 'Domínio público' },
-    ...(env.jamendoClientId ? [{ name: 'Jamendo', url: 'https://developer.jamendo.com/v3.0/docs', licence: 'Creative Commons; chave configurada' }] : []),
+    { name: 'Jamendo', url: 'https://developer.jamendo.com/v3.0/docs', licence: 'Opcional; chave gratuita do utilizador; Creative Commons' },
+    { name: 'ccMixter', url: 'https://ccmixter.org/query-api', licence: 'Sem chave; Creative Commons' },
+    { name: 'Deezer', url: 'https://developers.deezer.com/api', licence: 'Sem chave; dados e amostras oficiais de 30 segundos' },
   ],
 });
