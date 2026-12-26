@@ -93,6 +93,11 @@ Escala: Bom, Aceitável, Por melhorar, Em falta.
 | 20 | Animações sem regra comum e sem material translúcido | Média | Todas | Feito: curvas ease-out fortes, molas criticamente amortecidas (resposta 0,35 s) e com ressalto só depois de um gesto, pressão a 0,97 em 160 ms, entradas em 220 ms, folhas que se arrastam para fechar com um gesto rápido, vidro com desfocagem no leitor a partir do Android 12, opção para desligar a desfocagem e a vibração |
 | 21 | Ecrã de bloqueio com um só desenho | Média | Bloqueio | Feito: 8 temas desenhados no telefone, na cor de destaque escolhida, com pré-visualização |
 | 22 | FDAIE sem alarmes, lembretes nem pesquisa | Alta | FDAIE | Feito: API do NOTHING com 19 acções (docs/API.md), ligações nothingapp://api e modelo restrito a essas acções |
+| 23 | Huawei de versão chinesa (sufixo AL00, TL00, AN00) não deixa escolher outro ecrã inicial | Alta | Início | Limite do sistema da Huawei desde o EMUI 9 na China. A app detecta o modelo, explica e oferece o ícone na barra, os widgets e os atalhos rápidos |
+| 24 | Mapa sem mapa | Alta | Mapas | Feito: Leaflet com mosaicos CARTO e OpenStreetMap, locais próximos pela Overpass, rota de carro pela OSRM |
+| 25 | FDAIE lento | Alta | FDAIE | Feito: prompt fixo reaproveitado, contexto no fim da pergunta, escolha de acção só para comandos, resposta em fluxo, pré-carga e lotes de 512 |
+| 26 | Definições em cartões | Média | Definições | Feito: linhas com separador fino em toda a app; nova secção do assistente |
+| 27 | Textos em inglês | Média | Toda a app | Feito: fontes de notícias em português, catálogo de APIs com descrição marcada como original e tradução pelo modelo do telefone |
 | 13 | Ícones próprios das apps do NOTHING | Média | Início, gaveta | Feito: matriz de pontos com destaque, gerada por scripts/icones-apps.py |
 | 9 | Pastas na gaveta | Baixa | Gaveta | Por fazer |
 | 10 | Testes automáticos de interface | Média | Qualidade | Por fazer; hoje há verificação de tipos e de fontes |
@@ -107,3 +112,6 @@ Escala: Bom, Aceitável, Por melhorar, Em falta.
 6. Juntar os atalhos FDAIE e Música às Definições rápidas e tocar em cada um.
 7. Exportar a configuração, mudar o estilo e restaurar.
 8. Com o Huawei, configurar o gestor de arranque e reiniciar o telefone: o NOTHING tem de continuar como ecrã inicial.
+9. No mapa, permitir a localização e tocar em Restaurantes: aparecem marcadores; tocar num local e confirmar a distância e o tempo de carro.
+10. No FDAIE com o modelo Leve: medir o tempo até à primeira palavra numa pergunta simples e num comando (pôr um alarme).
+11. Abrir um capítulo da Bíblia e uma notícia: mudar o tamanho, o tema Sépia e o tipo de letra; sair e voltar, as escolhas mantêm-se.
