@@ -216,8 +216,22 @@ export function uninstall(pkg: string) {
   return Ponto?.uninstallApp(pkg) ?? false;
 }
 
-export function openHomeSettings() {
-  return Ponto?.openHomeSettings() ?? false;
+/**
+ * Tornar o NOTHING o ecrã inicial. Primeiro o pedido oficial do Android (janela do sistema);
+ * se o aparelho não o mostrar, abre as apps predefinidas, onde se escolhe o ecrã inicial.
+ */
+export function openHomeSettings(): 'held' | 'requested' | 'settings' | 'none' {
+  if (!Ponto) return 'none';
+  let r: string = 'unsupported';
+  try { r = Ponto.requestHomeRole(); } catch {}
+  if (r === 'held') { checkDefault(); return 'held'; }
+  if (r === 'requested') return 'requested';
+  try { if (Ponto.openDefaultAppsSettings()) return 'settings'; } catch {}
+  return Ponto.openHomeSettings() ? 'settings' : 'none';
+}
+
+export function currentHome() {
+  try { return Ponto?.currentHomePackage() ?? null; } catch { return null; }
 }
 
 /** Remove acentos para a pesquisa encontrar "musica" e "Música". */

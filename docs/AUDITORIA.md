@@ -18,7 +18,7 @@ Data: 26/12/2026. Versão auditada: 1.0.11, depois corrigida na versão seguinte
 | Recarregamentos inesperados | A actividade era recriada quando mudava o idioma, a escala de texto, a densidade ou a navegação, o que recarrega todo o JavaScript | `configChanges` alargado, como no Launcher3; `resumeWhilePausing` activo | Corrigido, por validar no aparelho |
 | Volta ao launcher da Huawei | O gestor de arranque e a optimização de bateria do EMUI fecham apps em segundo plano | Definições, Desempenho, abre o gestor de arranque da Huawei com instruções | Mitigado; depende da configuração do aparelho |
 | Animação de abertura a cada regresso | A abertura corria sempre que o processo reiniciava | Abertura no máximo uma vez em cada 12 horas; desligada com animações reduzidas | Corrigido |
-| Escolha do ecrã inicial | Alguns EMUI não têm o ecrã `HOME_SETTINGS` | Recurso a `MANAGE_DEFAULT_APPS_SETTINGS` | Corrigido, por validar no aparelho |
+| Escolha do ecrã inicial | Alguns EMUI não têm o ecrã `HOME_SETTINGS`; não se usava o pedido oficial do Android | Pedido oficial `RoleManager.ROLE_HOME` (Android 10 ou superior), depois apps predefinidas, ecrã da Huawei e a escolha do Android; passos próprios para Huawei nas Definições | Corrigido, por validar no aparelho |
 
 Limites do sistema: o HarmonyOS NEXT (5.0 e seguintes) não instala APKs. Em alguns EMUI 9 e 10, a navegação por gestos fica limitada com launchers de terceiros; a alternativa é a navegação com três botões. O NOTHING mostra o modelo e a versão em Definições, Desempenho, Diagnóstico, para relatar o aparelho exacto.
 
@@ -84,6 +84,8 @@ Escala: Bom, Aceitável, Por melhorar, Em falta.
 | 8 | Arrastar widgets com o dedo (hoje: botões antes e depois) | Baixa | Início | Por fazer |
 | 11 | Fundo escolhido pela pessoa com widgets adaptados | Alta | Início | Feito: análise local da imagem, modo automático e manual, por validar no aparelho |
 | 12 | Vários ecrãs de widgets | Média | Início | Feito: páginas novas e apagáveis no modo de edição |
+| 14 | FDAIE sem voz, memória nem rotinas | Alta | FDAIE | Feito: voz do Android (ouvir e falar), memória controlada pela pessoa, rotinas, contexto do telefone e vários pedidos numa frase; conversa livre continua a precisar do servidor |
+| 15 | Interface das apps pouco cuidada | Alta | Todas | Feito: título grande em pontos com o ícone da app, secções com destaque, listas em cartões, carregamento em pontos |
 | 13 | Ícones próprios das apps do NOTHING | Média | Início, gaveta | Feito: matriz de pontos com destaque, gerada por scripts/icones-apps.py |
 | 9 | Pastas na gaveta | Baixa | Gaveta | Por fazer |
 | 10 | Testes automáticos de interface | Média | Qualidade | Por fazer; hoje há verificação de tipos e de fontes |

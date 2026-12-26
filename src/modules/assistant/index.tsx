@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { PermissionsAndroid, Pressable, ScrollView, View } from 'react-native';
 import { registerModule } from '../../core/registry';
 import { env } from '../../core/env';
 import { getJson } from '../../core/http';
@@ -14,6 +14,7 @@ import { WIDGETS, addWidget, type WidgetType } from '../../home/widgets';
 import type { InstalledApp } from '../../../modules/ponto';
 import { Ponto } from '../../../modules/ponto';
 import { searchStations, toTrack } from '../music';
+import { contextAnswer, contextFor, memoryCommand, routineCommand, splitCommands, suggestions } from './agent';
 import { Button, Card, Chip, Chips, Dot, Field, Screen, T } from '../../ui/kit';
 
 type Msg = { role: 'user' | 'assistant'; content: string };
@@ -132,7 +133,7 @@ async function remote(history: Msg[], tasks: Task[], onTasks: (t: Task[]) => voi
       body: {
         messages: history.slice(-12), tasks: tasks.filter((t) => !t.done).map((t) => t.text),
         provider: provider === 'auto' ? undefined : provider,
-        context: { time: new Date().toLocaleString('pt-PT'), modules: getModules().map((m) => `${m.id}: ${m.title}`) },
+        context: { time: new Date().toLocaleString('pt-PT'), modules: getModules().map((m) => `${m.id}: ${m.title}`), ...(await contextFor()) },
       },
     });
     if (r.actions?.length) onActions(r.actions);
@@ -181,14 +182,62 @@ function AssistantHome() {
       } catch { return false; }
     },
   };
-  const [msgs, setMsgs] = useState<Msg[]>([{ role: 'assistant', content: 'Olá, sou o FDAIE. Abro apps, toco rádio, mudo o volume, o brilho e o Não incomodar, digo a bateria e as horas, mudo o estilo do ecrã, junto widgets e giro as suas tarefas. Experimente "volume 40", "estilo minimal", "adicionar widget tempo" ou "mudar fundo".' }]);
+  const WELCOME: Msg = { role: 'assistant', content: 'Olá, sou o FDAIE. Abro apps, toco rádio, controlo volume, brilho, lanterna e Não incomodar, leio o tempo, a agenda e a bateria, mudo o ecrã inicial e junto widgets. Guardo o que me pedir ("lembra-te que...") e corro rotinas ("bom dia", "boa noite", "modo foco"). Pode pedir várias coisas: "volume 30 e depois tocar rádio nacional". Toque no microfone para falar.' };
+  const [msgs, setMsgsState] = useState<Msg[]>([WELCOME]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceOut, setVoiceOut] = useState(false);
   const scroll = useRef<any>(null);
-  useEffect(() => { loadTasks().then(setTasks); }, []);
+  useEffect(() => {
+    loadTasks().then(setTasks);
+    load<Msg[]>('fdaie:history', []).then((h) => { if (h.length) setMsgsState([WELCOME, ...h]); });
+    load<boolean>('fdaie:voice', false).then(setVoiceOut);
+  }, []);
+  // Histórico guardado no telefone (últimas 40 mensagens).
+  const setMsgs = (m: Msg[]) => { setMsgsState(m); save('fdaie:history', m.filter((x) => x !== WELCOME && x.content !== '...').slice(-40)); };
+  const say = (reply: string) => { if (voiceOut && Ponto) try { Ponto.speak(reply, 'pt-PT'); } catch {} };
 
   const updateTasks = (t: Task[]) => { setTasks(t); saveTasks(t); };
+
+  /** Resolve um pedido no telefone: memória, rotinas, contexto, tarefas e acções. */
+  const handleLocal = async (q: string, depth = 0): Promise<string | null> => {
+    const mem = await memoryCommand(q);
+    if (mem) return mem;
+    const rt = await routineCommand(q);
+    if (rt?.reply) return rt.reply;
+    if (rt?.run && depth < 2) {
+      const out: string[] = [];
+      for (const step of rt.run.steps) out.push((await handleLocal(step, depth + 1)) ?? `Não consegui: ${step}.`);
+      return `Rotina ${rt.run.name}. ${out.join(' ')}`;
+    }
+    const ctx = await contextAnswer(q);
+    if (ctx) return ctx;
+    const n = fold(q).replace(/[.!?]+$/, '');
+    if (/^(parar|pausa|pausar|continuar|retomar)( a)?( musica| radio)?$/.test(n) && player.track) { player.toggle(); return player.playing ? 'Pausa.' : 'A continuar.'; }
+    if (/^(proxima|seguinte|proxima musica)$/.test(n) && player.track) { player.next(); return 'Seguinte.'; }
+    if (/^(o que esta a tocar|que musica e esta)$/.test(n)) return player.track ? `${player.track.title}, ${player.track.subtitle}.` : 'Nada a tocar no NOTHING.';
+    const l = await local(q, tasks);
+    if (l) { updateTasks(l.tasks); return l.reply; }
+    return device(q, dev);
+  };
+
+  const listen = async () => {
+    if (!Ponto || listening) return;
+    if (!Ponto.voiceAvailable()) return setMsgs([...msgs, { role: 'assistant', content: 'Este telefone não tem reconhecimento de fala. Nos Huawei sem serviços Google, instale um teclado ou serviço de voz e tente de novo.' }]);
+    const perm = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
+    if (perm !== PermissionsAndroid.RESULTS.GRANTED) return setMsgs([...msgs, { role: 'assistant', content: 'Sem acesso ao microfone não consigo ouvir. Pode autorizar nas definições do Android.' }]);
+    setListening(true);
+    try {
+      const heard = await Ponto.listen('pt-PT');
+      setListening(false);
+      send(heard);
+    } catch (e: any) {
+      setListening(false);
+      setMsgs([...msgs, { role: 'assistant', content: e?.code === 'empty' ? 'Não ouvi nada. Toque no microfone e fale.' : e?.code === 'network' ? 'O reconhecimento de fala precisa de internet neste telefone.' : 'Não consegui ouvir agora.' }]);
+    }
+  };
 
   const send = async (input = text) => {
     const q = input.trim();
@@ -196,16 +245,26 @@ function AssistantHome() {
     setText('');
     const history: Msg[] = [...msgs, { role: 'user', content: q }];
     setMsgs(history);
-    const l = await local(q, tasks);
-    if (l) { updateTasks(l.tasks); return setMsgs([...history, { role: 'assistant', content: l.reply }]); }
-    const dv = await device(q, dev);
-    if (dv) return setMsgs([...history, { role: 'assistant', content: dv }]);
+    // Vários pedidos numa frase: cada um é resolvido no telefone; se algum não for, vai tudo ao modelo.
+    const parts = splitCommands(q);
+    const answers: string[] = [];
+    for (const part of parts) {
+      const a = await handleLocal(part);
+      if (a === null) { answers.length = 0; break; }
+      answers.push(a);
+    }
+    if (answers.length === parts.length && answers.length) {
+      const reply = answers.join(' ');
+      setMsgs([...history, { role: 'assistant', content: reply }]);
+      return say(reply);
+    }
     setBusy(true);
     setMsgs([...history, { role: 'assistant', content: '...' }]);
     try {
       const reply = await remote(history.filter((m, i) => i > 0), tasks, updateTasks, (partial) => setMsgs([...history, { role: 'assistant', content: partial }]), provider,
         (actions) => { actions.forEach((a) => { runAction(a, dev); }); });
       setMsgs([...history, { role: 'assistant', content: reply }]);
+      say(reply);
     } catch (e: any) {
       const msg = e?.message === 'unconfigured'
         ? 'Para conversar livremente, o FDAIE precisa de ser ligado a um modelo (Claude, ChatGPT ou Gemini) no servidor do NOTHING. Os comandos no telefone já funcionam: abrir apps, tocar rádio, lanterna, horas e tarefas.'
@@ -216,7 +275,7 @@ function AssistantHome() {
 
   const open = tasks.filter((t) => !t.done);
   return (
-    <Screen title="FDAIE" scroll={false}>
+    <Screen title="FDAIE" scroll={false} right={<Pressable onPress={() => { const v = !voiceOut; setVoiceOut(v); save('fdaie:voice', v); if (!v) try { Ponto?.silence(); } catch {} }} accessibilityRole="switch" accessibilityState={{ checked: voiceOut }} accessibilityLabel="Respostas em voz" hitSlop={8} style={{ paddingHorizontal: 12, height: 36, borderRadius: 18, justifyContent: 'center', backgroundColor: voiceOut ? theme.accent : theme.card, borderWidth: 1, borderColor: theme.line }}><T size={12} weight="700" style={{ color: voiceOut ? '#FFFFFF' : theme.ink }}>{voiceOut ? 'Voz ligada' : 'Voz'}</T></Pressable>}>
       <ScrollView ref={scroll} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} contentContainerStyle={{ padding: 20, gap: 10 }} keyboardShouldPersistTaps="handled">
         {open.length > 0 && (
           <Card>
@@ -238,10 +297,15 @@ function AssistantHome() {
       </ScrollView>
       <View style={{ paddingHorizontal: 12, paddingTop: 8, gap: 8, borderTopWidth: 1, borderColor: theme.line }}>
         <Chips>
-          {['Bateria', 'Volume 40', 'Estilo widgets', 'Adicionar widget tempo', 'Mudar fundo', 'Tocar rádio nacional', 'tarefas'].map((s) => <Chip key={s} label={s} onPress={() => send(s)} />)}
+          {suggestions().map((s) => <Chip key={s} label={s} onPress={() => send(s)} />)}
         </Chips>
         <View style={{ flexDirection: 'row', gap: 8, paddingBottom: 12 }}>
-          <Field value={text} onChangeText={setText} placeholder="Pergunte ou peça algo" onSubmitEditing={() => send()} returnKeyType="send" style={{ flex: 1 }} />
+          {!!Ponto && (
+            <Pressable onPress={listen} accessibilityRole="button" accessibilityLabel={listening ? 'A ouvir' : 'Falar com o FDAIE'} style={({ pressed }) => ({ width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: listening ? theme.accent : theme.invert, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+              <View style={{ width: 12, height: 18, borderRadius: 6, backgroundColor: listening ? '#FFFFFF' : theme.onInvert }} />
+            </Pressable>
+          )}
+          <Field value={text} onChangeText={setText} placeholder={listening ? 'A ouvir' : 'Pergunte ou peça algo'} onSubmitEditing={() => send()} returnKeyType="send" style={{ flex: 1 }} />
           <Button label={busy ? '...' : 'Enviar'} onPress={() => send()} disabled={busy || !text.trim()} />
         </View>
       </View>

@@ -68,6 +68,13 @@ class PontoModule : Module() {
         OnDestroy { Packages.unregister(ctx) }
         Function("appsChanged") { Packages.consume() }
 
+        // Voz do FDAIE.
+        Function("voiceAvailable") { Voice.available(ctx) }
+        AsyncFunction("listen") { lang: String, promise: expo.modules.kotlin.Promise -> Voice.listen(ctx, lang, promise) }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
+        Function("stopListening") { Voice.stop(); true }
+        Function("speak") { text: String, lang: String -> Voice.speak(ctx, text, lang); true }
+        Function("silence") { Voice.silence(); true }
+
         // Fundo inteligente: análise local da imagem e aplicação como fundo do Android.
         AsyncFunction("analyzeImage") { uri: String -> Wallpaper.analyze(ctx, Uri.parse(uri)) }
         AsyncFunction("applyWallpaperImage") { uri: String, target: String, dim: Double, blur: Boolean -> Wallpaper.apply(ctx, Uri.parse(uri), target, dim, blur) }
@@ -119,6 +126,38 @@ class PontoModule : Module() {
         Function("defaultHome") {
             val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
             ctx.packageManager.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+        }
+
+        /**
+         * Pedido oficial para ser o ecrã inicial (RoleManager, Android 10 ou superior): o Android mostra
+         * a sua própria janela de escolha. Devolve "held" se o NOTHING já é o ecrã inicial.
+         */
+        Function("requestHomeRole") {
+            if (Build.VERSION.SDK_INT < 29) return@Function "unsupported"
+            val rm = ctx.getSystemService(android.app.role.RoleManager::class.java) ?: return@Function "unsupported"
+            if (!rm.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME)) return@Function "unavailable"
+            if (rm.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) return@Function "held"
+            val act = appContext.currentActivity ?: return@Function "no-activity"
+            try {
+                act.startActivityForResult(rm.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME), 7301)
+                "requested"
+            } catch (e: Exception) { "failed" }
+        }
+
+        /** Sem ecrã inicial predefinido, o Android mostra a lista de ecrãs iniciais ao carregar em início. */
+        Function("showHomeChooser") {
+            start(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+
+        Function("openDefaultAppsSettings") {
+            val huawei = Intent().setClassName("com.android.settings", "com.android.settings.Settings\$PreferredSettingsActivity")
+            start(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) || start(huawei) || start(Intent(Settings.ACTION_HOME_SETTINGS)) || start(Intent(Settings.ACTION_SETTINGS))
+        }
+
+        /** Que app é hoje o ecrã inicial predefinido (pacote), para o diagnóstico. */
+        Function("currentHomePackage") {
+            val ri = ctx.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)
+            ri?.activityInfo?.packageName
         }
 
         Function("openHomeSettings") {

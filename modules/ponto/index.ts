@@ -7,6 +7,10 @@ export type PontoNative = {
   firstInstalled(pkgs: string[]): string | null;
   defaultHome(): string | null;
   openHomeSettings(): boolean;
+  requestHomeRole(): 'held' | 'requested' | 'unsupported' | 'unavailable' | 'no-activity' | 'failed';
+  showHomeChooser(): boolean;
+  openDefaultAppsSettings(): boolean;
+  currentHomePackage(): string | null;
   openApp(pkg: string): boolean;
   openStore(id: string): boolean;
   applyWallpapers(dark: boolean, style: 'grelha' | 'horizonte'): Promise<boolean>;
@@ -44,6 +48,11 @@ export type PontoNative = {
   openPanel(kind: 'wifi' | 'internet' | 'bluetooth' | 'volume' | 'nfc' | 'location' | 'airplane' | 'battery' | 'display' | 'hotspot'): boolean;
   openEmail(): boolean;
   appsChanged(): boolean;
+  voiceAvailable(): boolean;
+  listen(lang: string): Promise<string>;
+  stopListening(): boolean;
+  speak(text: string, lang: string): boolean;
+  silence(): boolean;
   analyzeImage(uri: string): Promise<Record<string, any>>;
   applyWallpaperImage(uri: string, target: 'home' | 'lock' | 'both', dim: number, blur: boolean): Promise<boolean>;
   systemWallpaperColors(): Record<string, any> | null;

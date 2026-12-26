@@ -120,7 +120,7 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: cors });
   if (!available.length) return Response.json({ reply: 'O FDAIE ainda não tem um modelo ligado no servidor.' }, { status: 503, headers: cors });
 
-  let body: { messages?: Msg[]; tasks?: string[]; provider?: string; context?: { modules?: string[]; time?: string } };
+  let body: { messages?: Msg[]; tasks?: string[]; provider?: string; context?: { modules?: string[]; time?: string; facts?: string[]; battery?: number | null; nextEvent?: string | null } };
   try { body = await req.json(); } catch { return Response.json({ reply: 'Pedido inválido.' }, { status: 400, headers: cors }); }
 
   const messages = (body.messages ?? [])
@@ -133,7 +133,9 @@ Deno.serve(async (req) => {
   const tasks = (body.tasks ?? []).slice(0, 50).map((t) => String(t).slice(0, 200));
   const modules = (body.context?.modules ?? []).slice(0, 40).map((m) => String(m).slice(0, 40));
   const system = `${SYSTEM}\nHora do telefone: ${String(body.context?.time ?? '').slice(0, 40) || 'desconhecida'}.` +
-    `\nApps do NOTHING (id: nome): ${modules.join(', ') || 'não indicadas'}.\nTarefas pendentes: ${tasks.join('; ') || 'nenhuma'}.`;
+    `\nApps do NOTHING (id: nome): ${modules.join(', ') || 'não indicadas'}.\nTarefas pendentes: ${tasks.join('; ') || 'nenhuma'}.` +
+    `\nBateria: ${typeof body.context?.battery === 'number' ? body.context.battery + '%' : 'desconhecida'}. Próximo evento: ${String(body.context?.nextEvent ?? 'nenhum').slice(0, 160)}.` +
+    `\nO que a pessoa pediu para lembrar: ${(body.context?.facts ?? []).slice(0, 30).map((f) => String(f).slice(0, 200)).join('; ') || 'nada'}.`;
 
   const wanted = (body.provider ?? Deno.env.get('ASSISTANT_PROVIDER') ?? '') as Provider;
   const order = [wanted, ...available].filter((p, i, a) => p && available.includes(p) && a.indexOf(p) === i);

@@ -17,7 +17,7 @@ import { isPreview } from './core/preview';
 import { Button, Card, Chip, Chips, Dot, Field, Loading, Row, Screen, SectionTitle, T } from './ui/kit';
 import { AppIcon, AppMenu, DOCK_SPACE, Dock, ModuleIcon, useGridColumns, type MenuTarget } from './ui/launcher';
 import {
-  device, fold, getMono, launcherAvailable, openHomeSettings, openInstalled, setMono, setPrefs, storeName, toggleHidden,
+  currentHome, device, fold, getMono, launcherAvailable, openHomeSettings, openInstalled, setMono, setPrefs, storeName, toggleHidden,
   useInstalledApps, useIsDefaultLauncher, usePrefs, type HomeStyle,
 } from './core/launcher';
 import { load, save } from './core/storage';
@@ -44,6 +44,7 @@ function Clock({ big }: { big?: boolean }) {
 
 /** Cartão que pede para escolher o NOTHING como ecrã inicial, até ser escolhido ou dispensado. */
 function LauncherPrompt() {
+  const { go } = useNav();
   const isDefault = useIsDefaultLauncher();
   const [dismissed, setDismissed] = useState(true);
   useEffect(() => { load('launcher:promptDismissed', false).then(setDismissed); }, []);
@@ -53,7 +54,7 @@ function LauncherPrompt() {
       <Dot size={20}>Ecrã inicial</Dot>
       <T size={14} muted style={{ marginTop: 6 }}>Use o NOTHING como ecrã inicial: o botão de início do telefone passa a abrir esta página, com as suas apps e as do NOTHING. O Android pede que o escolha na lista.</T>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-        <View style={{ flex: 1 }}><Button kind="accent" label="Escolher" onPress={() => openHomeSettings()} /></View>
+        <View style={{ flex: 1 }}><Button kind="accent" label="Escolher" onPress={() => { const r = openHomeSettings(); if (r === 'none') go(null, 'settings', { section: 'inicio' }); }} /></View>
         <View style={{ flex: 1 }}><Button kind="ghost" label="Agora não" onPress={() => { setDismissed(true); save('launcher:promptDismissed', true); }} /></View>
       </View>
     </Card>
@@ -491,15 +492,38 @@ function HomeSettings() {
 function LauncherSettings() {
   const isDefault = useIsDefaultLauncher();
   const [mono, setMonoState] = useState(true);
+  const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { getMono().then(setMonoState); }, []);
   if (!launcherAvailable()) return null;
   const d = device();
+  const home = currentHome();
   const choose = (v: boolean) => { setMonoState(v); setMono(v); };
+  const ask = () => {
+    const r = openHomeSettings();
+    setMsg(r === 'held' ? 'O NOTHING já é o ecrã inicial.' : r === 'requested' ? 'Escolha NOTHING na janela do Android.' : r === 'settings' ? 'Escolha NOTHING em Ecrã inicial (ou Iniciador) e volte aqui.' : 'Este aparelho não abriu nenhuma escolha. Siga os passos abaixo.');
+  };
   return (
     <>
-      <SectionTitle>Ecrã inicial</SectionTitle>
-      <Row title={isDefault ? 'O NOTHING é o ecrã inicial' : 'O NOTHING não é o ecrã inicial'} subtitle="Tocar para escolher na lista do Android" onPress={() => openHomeSettings()} />
-      <T size={14} muted>Ícones das apps</T>
+      <SectionTitle>Ecrã inicial do telefone</SectionTitle>
+      <Row title={isDefault ? 'O NOTHING é o ecrã inicial' : 'Tornar o NOTHING o ecrã inicial'} subtitle={isDefault ? 'O botão de início abre o NOTHING' : home ? `Hoje o botão de início abre ${home}` : 'Toque para escolher'} onPress={ask} />
+      {!isDefault && (
+        <>
+          <Row title="Abrir as apps predefinidas" subtitle="Escolher o ecrã inicial nas definições do Android" onPress={() => { Ponto?.openDefaultAppsSettings(); }} />
+          <Row title="Mostrar a escolha do Android" subtitle="Funciona quando nenhum ecrã inicial está fixado como predefinido" onPress={() => { Ponto?.showHomeChooser(); }} />
+          {d?.isHuawei && (
+            <Card>
+              <T weight="600">No Huawei</T>
+              <T size={14} muted style={{ marginTop: 6 }}>1. Definições, Apps, Apps predefinidas, Iniciador (ou Ecrã inicial): escolha NOTHING.</T>
+              <T size={14} muted>2. Definições, Bateria, Arranque de apps: em NOTHING, desligue Gerir automaticamente e ligue as três opções.</T>
+              <T size={14} muted>3. Se o Iniciador não mostrar o NOTHING, reinicie o telefone depois de instalar e volte a ver.</T>
+              <T size={14} muted>4. Em alguns EMUI, a navegação por gestos só funciona com o ecrã inicial da Huawei; use os três botões.</T>
+              <T size={13} muted style={{ marginTop: 6 }}>O HarmonyOS NEXT (5.0 e seguintes) não instala APKs, por isso não pode usar o NOTHING.</T>
+            </Card>
+          )}
+        </>
+      )}
+      {msg && <T size={13} muted>{msg}</T>}
+      <T size={14} muted>Ícones das apps instaladas</T>
       <Chips>
         <Chip label="Monocromáticos" active={mono} onPress={() => choose(true)} />
         <Chip label="Originais" active={!mono} onPress={() => choose(false)} />

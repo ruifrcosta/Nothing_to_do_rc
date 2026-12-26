@@ -5,7 +5,7 @@ import { useNav } from '../../core/nav';
 import { useTheme } from '../../core/theme';
 import { load, save } from '../../core/storage';
 import { Ponto } from '../../../modules/ponto';
-import { isDefaultLauncher, setMono, storeName } from '../../core/launcher';
+import { isDefaultLauncher, setMono, storeName, openHomeSettings } from '../../core/launcher';
 import { Button, Card, Chip, Chips, Dot, Row, Screen, SectionTitle, T } from '../../ui/kit';
 
 type Need = { id: string; name: string; role: string; pkgs: string[]; store: string; site: string; required: boolean };
@@ -117,7 +117,7 @@ function PontoHome() {
 
       if (!isDefaultLauncher()) {
         const v = await askUser({ title: 'Escolha o NOTHING', body: 'O Android não deixa nenhuma app mudar o ecrã inicial sozinha. Vou abrir a definição: escolha NOTHING e volte aqui. O botão de início passa a abrir o NOTHING, com as suas apps e as do NOTHING.', choices: [{ label: 'Abrir', value: 'go' }, { label: 'Saltar', value: 'skip', kind: 'ghost' }] });
-        if (v === 'go' && Ponto.openHomeSettings()) { await waitReturn(); if (isDefaultLauncher()) done.push('Ecrã inicial: NOTHING'); }
+        if (v === 'go' && openHomeSettings() !== 'none') { await waitReturn(); if (isDefaultLauncher()) done.push('Ecrã inicial: NOTHING'); }
       } else {
         done.push('Ecrã inicial: NOTHING');
       }
@@ -186,7 +186,7 @@ function PontoHome() {
 
       <SectionTitle>Um passo de cada vez</SectionTitle>
       <Row title="Aplicar fundos de ecrã" subtitle="bloqueio e início, sem confirmação" onPress={async () => setStatus((await Ponto!.applyWallpapers(dark, style)) ? 'Fundos aplicados.' : 'Não consegui aplicar os fundos.')} />
-      <Row title="Escolher o ecrã inicial" subtitle="o Android pede que escolha o NOTHING" onPress={() => Ponto!.openHomeSettings()} />
+      <Row title="Escolher o ecrã inicial" subtitle="o Android pede que escolha o NOTHING" onPress={() => openHomeSettings()} />
       <Row title="Ícones em monocromático" subtitle="aplica-se às apps do ecrã inicial NOTHING" onPress={async () => { await setMono(true); setStatus('Ícones em monocromático.'); }} />
       {WIDGETS.map((w) => <Row key={w.id} title={`Adicionar widget: ${w.name}`} subtitle="o ecrã inicial pede para confirmar" onPress={() => Ponto!.pinWidget(w.id)} />)}
       <Row title="Ligar o leitor de música" subtitle="acesso às notificações para título e capa" onPress={() => Ponto!.openMediaAccess()} />

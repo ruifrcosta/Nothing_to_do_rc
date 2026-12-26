@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import {
-  ActivityIndicator, Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +8,8 @@ import { useTheme } from '../core/theme';
 import { useNav } from '../core/nav';
 import type { Source } from '../core/useResource';
 import { useFadeIn } from './motion';
+import { MODULE_ICONS } from './icons';
+import { getModule } from '../core/registry';
 
 export function T({ style, muted, size = 16, weight, ...p }: TextProps & { muted?: boolean; size?: number; weight?: TextStyle['fontWeight'] }) {
   const { theme } = useTheme();
@@ -20,25 +22,57 @@ export function Dot({ style, size = 34, color, ...p }: TextProps & { size?: numb
   return <Text {...p} style={[{ fontFamily: theme.dot, color: color ?? theme.ink, fontSize: size, lineHeight: Math.round(size * 1.08), letterSpacing: 0.5 }, style]} />;
 }
 
-export function Screen({ title, children, right, scroll = true, padded = true }: { title?: string; children: React.ReactNode; right?: React.ReactNode; scroll?: boolean; padded?: boolean }) {
+const InCard = React.createContext(false);
+
+/** Ícone da app em pontos, pintado com as cores do tema. */
+export function AppMark({ id, size = 28 }: { id?: string | null; size?: number }) {
   const { theme } = useTheme();
-  const { depth, back } = useNav();
+  const icon = id ? MODULE_ICONS[id] : undefined;
+  if (!icon) return null;
+  return (
+    <View style={{ width: size, height: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Image source={icon.base} style={{ position: 'absolute', width: size, height: size, tintColor: theme.ink }} />
+      <Image source={icon.accent} style={{ position: 'absolute', width: size, height: size, tintColor: theme.accent }} />
+    </View>
+  );
+}
+
+/**
+ * Ecrã das apps do NOTHING: barra com voltar e acções, título grande em pontos com o ícone da app
+ * (como nas apps de sistema do Android), e conteúdo com margens e espaçamento iguais em todo o lado.
+ */
+export function Screen({ title, children, right, scroll = true, padded = true, subtitle }: { title?: string; children: React.ReactNode; right?: React.ReactNode; scroll?: boolean; padded?: boolean; subtitle?: string }) {
+  const { theme } = useTheme();
+  const { depth, back, route } = useNav();
   const insets = useSafeAreaInsets();
-  const body = <View style={{ paddingHorizontal: padded ? 20 : 0, paddingBottom: 40 + insets.bottom, gap: 14 }}>{children}</View>;
+  const fade = useFadeIn();
+  const isAppHome = route.moduleId !== null && route.screen === 'index';
+  const big = title !== undefined && scroll && isAppHome;
+  const bar = title !== undefined && (
+    <View style={s.header}>
+      {depth > 1 ? (
+        <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={12} style={({ pressed }) => [s.round, { backgroundColor: theme.card, borderColor: theme.line, transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
+          <View style={{ width: 10, height: 10, borderLeftWidth: 2.5, borderBottomWidth: 2.5, borderColor: theme.ink, transform: [{ rotate: '45deg' }], marginLeft: 4 }} />
+        </Pressable>
+      ) : <View style={{ width: 44 }} />}
+      {big ? <View style={{ flex: 1 }} /> : <Dot size={20} numberOfLines={1} style={{ flex: 1, textAlign: 'center' }}>{title}</Dot>}
+      <View style={{ minWidth: 44, alignItems: 'flex-end' }}>{right}</View>
+    </View>
+  );
+  const head = big && (
+    <Animated.View style={[fade, { paddingHorizontal: padded ? 20 : 0, paddingTop: 4, paddingBottom: 6, gap: 6 }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <AppMark id={route.moduleId} size={30} />
+        <Dot size={38} numberOfLines={1} style={{ flex: 1 }} accessibilityRole="header">{title}</Dot>
+      </View>
+      {!!(subtitle ?? getModule(route.moduleId ?? '')?.tagline) && <T muted size={14}>{subtitle ?? getModule(route.moduleId ?? '')?.tagline}</T>}
+    </Animated.View>
+  );
+  const body = <View style={{ paddingHorizontal: padded ? 20 : 0, paddingBottom: 48 + insets.bottom, gap: 14 }}>{children}</View>;
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg, paddingTop: insets.top }}>
-      {title !== undefined && (
-        <View style={s.header}>
-          {depth > 1 ? (
-            <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={12} style={[s.round, { borderColor: theme.line }]}>
-              <T size={20}>‹</T>
-            </Pressable>
-          ) : <View style={{ width: 44 }} />}
-          <Dot size={22} numberOfLines={1} style={{ flex: 1, textAlign: 'center' }}>{title}</Dot>
-          <View style={{ minWidth: 44, alignItems: 'flex-end' }}>{right}</View>
-        </View>
-      )}
-      {scroll ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 8 }}>{body}</ScrollView> : <View style={{ flex: 1 }}>{children}</View>}
+      {bar}
+      {scroll ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 4 }}>{head}{body}</ScrollView> : <View style={{ flex: 1 }}>{children}</View>}
     </View>
   );
 }
@@ -49,7 +83,7 @@ export function Card({ children, onPress, style, delay = 0, tone = 'card', acces
   const scale = useRef(new Animated.Value(1)).current;
   const bg = tone === 'invert' ? theme.invert : tone === 'accent' ? theme.accent : theme.card;
   const to = (v: number) => Animated.spring(scale, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 0 }).start();
-  const inner = <View style={[{ backgroundColor: bg, borderRadius: theme.radius, padding: 18, borderWidth: tone === 'card' ? StyleSheet.hairlineWidth : 0, borderColor: theme.line }, style]}>{children}</View>;
+  const inner = <InCard.Provider value><View style={[{ backgroundColor: bg, borderRadius: 28, padding: 20, borderWidth: tone === 'card' ? StyleSheet.hairlineWidth : 0, borderColor: theme.line }, style]}>{children}</View></InCard.Provider>;
   return (
     <Animated.View style={[fade, { transform: [...fade.transform, { scale }] }]}>
       {onPress ? (
@@ -90,32 +124,52 @@ export function Field(p: React.ComponentProps<typeof TextInput>) {
 
 export function Row({ title, subtitle, right, onPress, left }: { title: string; subtitle?: string; right?: React.ReactNode; onPress?: () => void; left?: React.ReactNode }) {
   const { theme } = useTheme();
+  const flat = React.useContext(InCard);
+  const box: ViewStyle = flat
+    ? { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }
+    : { paddingVertical: 14, paddingHorizontal: 16, marginBottom: 6, borderRadius: 20, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line };
   return (
-    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 }]}>
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, transform: [{ scale: pressed ? 0.985 : 1 }] }, box]}>
       {left}
       <View style={{ flex: 1 }}>
         <T size={16} weight="600" numberOfLines={2}>{title}</T>
         {!!subtitle && <T size={13} muted numberOfLines={2}>{subtitle}</T>}
       </View>
-      {right}
+      {right ?? (onPress ? <View style={{ width: 8, height: 8, borderRightWidth: 2, borderTopWidth: 2, borderColor: theme.muted, transform: [{ rotate: '45deg' }], marginRight: 4 }} /> : null)}
     </Pressable>
   );
 }
 
 export function SectionTitle({ children, action }: { children: string; action?: React.ReactNode }) {
+  const { theme } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
-      <T size={13} muted weight="600">{children}</T>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }} accessibilityRole="header">
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />
+        <T size={12} muted weight="700" style={{ textTransform: 'uppercase', letterSpacing: 1.4 }}>{children}</T>
+      </View>
       {action}
     </View>
   );
 }
 
+/** A carregar: três pontos que acendem em sequência, como no resto do NOTHING. */
 export function Loading({ label = 'A carregar' }: { label?: string }) {
   const { theme } = useTheme();
+  const vals = useRef([0, 1, 2].map(() => new Animated.Value(0.25))).current;
+  React.useEffect(() => {
+    const loop = Animated.loop(Animated.stagger(160, vals.map((v) => Animated.sequence([
+      Animated.timing(v, { toValue: 1, duration: 260, useNativeDriver: true }),
+      Animated.timing(v, { toValue: 0.25, duration: 260, useNativeDriver: true }),
+    ]))));
+    loop.start();
+    return () => loop.stop();
+  }, [vals]);
   return (
-    <View style={{ paddingVertical: 28, alignItems: 'center', gap: 10 }} accessibilityLiveRegion="polite">
-      <ActivityIndicator color={theme.accent} />
+    <View style={{ paddingVertical: 28, alignItems: 'center', gap: 12 }} accessibilityLiveRegion="polite" accessibilityLabel={label}>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {vals.map((v, i) => <Animated.View key={i} style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: i === 1 ? theme.accent : theme.ink, opacity: v }} />)}
+      </View>
       <T muted size={14}>{label}</T>
     </View>
   );

@@ -80,7 +80,7 @@ Para actualizar, descarregue o APK mais recente e instale por cima. Os dados gua
 
 | Módulo | O que tem | Funciona sem internet |
 |---|---|---|
-| FDAIE | Assistente do NOTHING: abre apps do NOTHING e do telefone, toca rádio, liga a lanterna, diz as horas, gere tarefas; conversa livre com Claude, ChatGPT ou Gemini através da função do servidor (secção 8) | Comandos no telefone sim; conversa livre precisa da função do servidor |
+| FDAIE | Assistente do NOTHING, com voz (ouvir e falar pelo Android). Abre apps, toca rádio, controla volume, brilho, lanterna e Não incomodar, lê o tempo, a agenda e a bateria, muda o ecrã inicial e junta widgets. Memória que a pessoa controla, rotinas (bom dia, boa noite, modo foco e criadas pela pessoa) e vários pedidos numa frase. Conversa livre com Claude, ChatGPT ou Gemini através da função do servidor (secção 8) | Comandos no telefone sim; conversa livre precisa da função do servidor |
 | Música | Leitor próprio com fila, avanço automático, recuar e avançar 15 s, temporizador para dormir e controlo no ecrã de bloqueio. Música livre (netlabels do Internet Archive, Jamendo opcional), podcasts (pesquisa e episódios por RSS), audiolivros e histórias infantis (LibriVox) | Não |
 | Rádio | Milhares de rádios por país (Angola, Portugal, Brasil) e género (kizomba, gospel, jazz, informação), pesquisa por nome, no mesmo leitor | Não |
 | Streaming | Filmes de domínio público do Internet Archive com leitor de vídeo, séries com ficha e serviço oficial (TVmaze), canais de TV que transmitem em directo nos seus canais oficiais | Não |
