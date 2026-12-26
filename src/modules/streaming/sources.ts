@@ -1,5 +1,6 @@
 import { getJson, HttpError, qs } from '../../core/http';
-import { load, save } from '../../core/storage';
+import { save } from '../../core/storage';
+import { secretLoad, secretSave } from '../../core/security';
 
 /*
  * Fontes de filmes e séries do NOTHING. Todas legais:
@@ -320,12 +321,12 @@ const TMDB_KEY = 'streaming:tmdbKey';
 let tmdbKeyCache: string | null = null;
 export async function getTmdbKey(): Promise<string> {
   if (tmdbKeyCache != null) return tmdbKeyCache;
-  tmdbKeyCache = (await load<string>(TMDB_KEY, '')).trim();
+  tmdbKeyCache = (await secretLoad(TMDB_KEY)).trim();
   return tmdbKeyCache;
 }
 export async function setTmdbKey(v: string) {
   tmdbKeyCache = v.trim();
-  await save(TMDB_KEY, tmdbKeyCache);
+  await secretSave(TMDB_KEY, tmdbKeyCache);
 }
 
 /** Aceita a chave de API (v3) ou o token de leitura (v4, começa por eyJ). */

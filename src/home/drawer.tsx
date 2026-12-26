@@ -6,6 +6,8 @@ import { useTheme } from '../core/theme';
 import { useBackIntercept, useNav } from '../core/nav';
 import { getModules, type ModuleDefinition } from '../core/registry';
 import { getUsage } from '../core/usage';
+import { noteQuery, searchBoost } from '../core/learn';
+import { NextApps } from '../core/learnUi';
 import {
   addToFolder, appKey, createFolder, deleteFolder, dupKey, fold, folderKey, launcherAvailable, moduleKey, openInstalled, setPrefs,
   updateFolder, useDrawer, useInstalledApps, usePrefs, useSeen, type Duplicate, type Folder, type SortMode,
@@ -290,13 +292,14 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
   }, [active]);
 
   const f = fold(q.trim());
+  useEffect(() => { if (f) noteQuery(f, 'gaveta'); }, [f]);
   const showTabs = prefs.drawerTabs && launcherAvailable() && !f;
   const effTab: Tab = showTabs ? (tab === 'pastas' && !folders.length ? 'todas' : tab) : 'todas';
 
   const list = useMemo(() => {
     if (f) {
       const pool = [...visible, ...folders];
-      return pool.map((e) => [e, matchScore(e, f)] as const).filter(([, s]) => s > 0)
+      return pool.map((e) => [e, matchScore(e, f) > 0 ? matchScore(e, f) + searchBoost(f, e.app ? `app:${e.app.package}` : e.module?.id ?? '') : 0] as const).filter(([, s]) => s > 0)
         .sort((a, b) => b[1] - a[1] || byName(a[0], b[0])).map(([e]) => e);
     }
     let pool: Entry[];
@@ -517,6 +520,7 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
             </IconButton>
           </View>
         )}
+        {!f && !select && <NextApps entries={visible} onOpen={(e) => openEntry(e as Entry)} refreshKey={active} />}
         {showTabs && !select && (
           <Chips>
             {TABS.filter((t) => t.id !== 'pastas' || folders.length).map((t) => <Chip key={t.id} label={t.label} active={effTab === t.id} onPress={() => { setTab(t.id); listRef.current?.scrollToOffset({ offset: 0, animated: false }); }} />)}

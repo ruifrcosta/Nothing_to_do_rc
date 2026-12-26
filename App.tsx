@@ -21,7 +21,9 @@ import { BlurTargetView } from 'expo-blur';
 import { Button, Dot, T, blurTarget } from './src/ui/kit';
 import { getModule } from './src/core/registry';
 import { ApiBridge } from './src/modules/assistant';
+import { startAutoSync } from './src/core/sync';
 import { ProfileVeil } from './src/home/profiles';
+import { LockGate, LockLayer } from './src/core/lock';
 
 /**
  * Transição entre ecrãs: ao avançar, o novo ecrã entra 24 px da direita; ao voltar, da esquerda;
@@ -115,6 +117,8 @@ function Shell() {
   useEffect(() => { prev.current = { depth, home: route.moduleId === null && route.screen === 'home' }; });
   // Telefones na vertical; tablets rodam com o aparelho.
   useEffect(() => { try { Ponto?.fitOrientation(); } catch {} }, []);
+  // Sincronização com o Neon: só corre se a pessoa a tiver ligado nas Definições.
+  useEffect(() => { try { startAutoSync(); } catch {} }, []);
   // O bloqueio segue o tema do NOTHING; a verificação de actualizações corre ao abrir e ao voltar.
   useEffect(() => { try { setLockDark(theme.mode === 'dark'); watchSystem(); } catch (e) { recordError(e, { module: 'inicio' }); } }, [theme.mode]);
   const wall = useWall();
@@ -129,7 +133,7 @@ function Shell() {
       <BlurTargetView ref={blurTarget as any} style={{ flex: 1, width: '100%', maxWidth: 1100, alignSelf: 'center' }}>
         <Transition key={key} dir={dir}>
           <Boundary moduleId={route.moduleId ?? `inicio:${route.screen}`} fallback={screenFallback(moduleTitle)}>
-            <Screen params={route.params as any} />
+            <LockGate><Screen params={route.params as any} /></LockGate>
           </Boundary>
         </Transition>
       </BlurTargetView>
@@ -138,6 +142,7 @@ function Shell() {
       <Boundary moduleId="assistant"><ApiBridge /></Boundary>
       <Boundary moduleId="intro"><Intro /></Boundary>
       <Boundary moduleId="ambientes"><ProfileVeil /></Boundary>
+      <Boundary moduleId="seguranca"><LockLayer /></Boundary>
     </View>
   );
 }

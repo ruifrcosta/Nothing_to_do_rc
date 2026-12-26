@@ -1,7 +1,10 @@
-// Dados do Treino: rotinas, plano semanal, treinos registados, peso e medidas. Tudo guardado no telefone.
+// Dados do Treino: rotinas, plano semanal, treinos registados, peso e medidas. Guardado no telefone (SQLite; cópia na nuvem opcional).
 // Funcionalidades inspiradas no openGym (AGPL), reescritas de raiz para o NOTHING: nenhum código copiado.
 import { useEffect, useState } from 'react';
 import { load, save } from '../../core/storage';
+import { loadBound, onAreaChange, persistBound, prepareArea, writesIdle, type Binding } from '../../core/db';
+import { startAutoSync } from '../../core/sync';
+import { circuitsToRows, measuresToRows, rowsToCircuits, rowsToMeasures, type MeasureRow } from '../../core/schema';
 import { isoOf, parseISO, todayISO, uid } from '../tasks/shared';
 import type { FreeEx } from './biblioteca';
 
@@ -37,14 +40,57 @@ const KEYS: Partial<Record<keyof State, string>> = {
   body: 'workout:body', measures: 'workout:measures', custom: 'workout:custom', prefs: 'workout:prefs', circuits: 'workout:history',
 };
 
-function emit(next: Partial<State>) {
+// Base local (SQLite). Peso e medidas partilham a tabela workout_measurements (kind peso ou medidas).
+// Se a base falhar, o Treino continua com o armazenamento antigo (KEYS).
+let useSql = false;
+type Persisted = Omit<State, 'ready' | 'body' | 'measures'> & { meas: MeasureRow[] };
+const BIND: Binding<Persisted> = {
+  routines: { table: 'workout_routines' }, sessions: { table: 'workout_sessions' }, custom: { table: 'workout_exercises' },
+  circuits: { table: 'workout_circuits', toRows: circuitsToRows, fromRows: rowsToCircuits },
+  meas: { table: 'workout_measurements' },
+  plan: { setting: 'workout:plan' }, prefs: { setting: 'workout:prefs' }, active: { local: 'workout:active' },
+};
+const toPersisted = (s: Partial<State>, full: State): Partial<Persisted> => {
+  const { body, measures, ready: _r, ...rest } = s;
+  const out: Partial<Persisted> = rest;
+  if (body !== undefined || measures !== undefined) out.meas = measuresToRows(full.body, full.measures);
+  return out;
+};
+
+function emit(next: Partial<State>, persist = true) {
+  const prev = state;
   state = { ...state, ...next };
   subs.forEach((f) => f(state));
-  (Object.keys(next) as (keyof State)[]).forEach((k) => { const key = KEYS[k]; if (key) save(key, state[k]); });
+  if (!persist) return;
+  if (useSql) {
+    const p = toPersisted(next, state);
+    const before = { ...toPersisted(prev, prev), meas: measuresToRows(prev.body, prev.measures) } as Persisted;
+    persistBound(BIND, before, p);
+  } else (Object.keys(next) as (keyof State)[]).forEach((k) => { const key = KEYS[k]; if (key) save(key, state[k]); });
 }
+
+async function readSql(): Promise<Omit<State, 'ready'>> {
+  const v = await loadBound(BIND);
+  const m = rowsToMeasures(v.meas ?? []);
+  return {
+    routines: v.routines ?? [], plan: { days: v.plan?.days ?? {}, overrides: v.plan?.overrides ?? {} }, sessions: v.sessions ?? [], active: v.active ?? null,
+    body: m.body as BodyEntry[], measures: m.measures as Measure[], custom: v.custom ?? [], prefs: { ...DEFAULT_PREFS, ...(v.prefs ?? {}) }, circuits: v.circuits ?? [],
+  };
+}
+
 export function ensureWorkout() {
   if (!loading) {
     loading = (async () => {
+      useSql = await prepareArea('workout');
+      if (useSql) startAutoSync();
+      if (useSql) {
+        try {
+          state = { ...(await readSql()), ready: true };
+          subs.forEach((f) => f(state));
+          onAreaChange('workout', reloadWorkout);
+          return;
+        } catch { useSql = false; }
+      }
       const [routines, plan, sessions, active, body, measures, custom, prefs, circuits] = await Promise.all([
         load<Routine[]>('workout:routines', []), load<WeekPlan>('workout:plan', { days: {}, overrides: {} }), load<WorkoutSession[]>('workout:sessions', []),
         load<WorkoutSession | null>('workout:active', null), load<BodyEntry[]>('workout:body', []), load<Measure[]>('workout:measures', []),
@@ -59,6 +105,11 @@ export function ensureWorkout() {
     })();
   }
   return loading;
+}
+async function reloadWorkout() {
+  await writesIdle();
+  // O treino em curso é só deste telefone: não muda com a sincronização.
+  try { const v = await readSql(); emit({ ...v, active: state.active }, false); } catch {}
 }
 export const getWorkout = async () => { await ensureWorkout(); return state; };
 export function useWorkout() {

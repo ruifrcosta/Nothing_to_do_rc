@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { load, save } from '../../core/storage';
+import { loadRows, getSetting, onAreaChange, persistList, prepareArea, putSetting, writesIdle } from '../../core/db';
+import { startAutoSync } from '../../core/sync';
+import { checksToRows, newId, rowsToChecks, rowsToWater, stepsToRows, waterToRows } from '../../core/schema';
 
 // ---------- datas
 
@@ -20,25 +23,92 @@ export const pad2 = (n: number) => String(n).padStart(2, '0');
 export const fmtClock = (min: number) => { const m = ((Math.round(min) % 1440) + 1440) % 1440; return `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`; };
 export const fmtDuration = (min: number) => { const h = Math.floor(min / 60); const m = Math.round(min % 60); return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`; };
 export const fmtInt = (n: number) => Math.round(n).toLocaleString('pt-PT');
-export const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+export const uid = () => newId();
 
 // ---------- estado guardado, partilhado entre ecrãs
 
 const cache = new Map<string, unknown>();
 const listeners = new Map<string, Set<(v: unknown) => void>>();
 
+// Base local (SQLite): cada chave antiga corresponde a uma tabela (ou às preferências).
+// Se a base falhar, o Bem-estar continua com o armazenamento antigo (load/save por chave).
+type Adapter = { table: string; toRows?: (v: any) => any[]; fromRows?: (rows: any[]) => unknown } | { setting: string };
+const ADAPTERS: Record<string, Adapter> = {
+  'wellbeing:habits': { table: 'wellbeing_habits' },
+  'wellbeing:checks': { table: 'wellbeing_checkins', toRows: checksToRows, fromRows: rowsToChecks },
+  'wellbeing:water': { table: 'wellbeing_water', toRows: waterToRows, fromRows: rowsToWater },
+  'wellbeing:sleep': { table: 'wellbeing_sleep' },
+  'wellbeing:breath': { table: 'wellbeing_breathing' },
+  'wellbeing:journal': { table: 'wellbeing_diary' },
+  'wellbeing:settings': { setting: 'wellbeing:settings' },
+};
+let sqlReady: Promise<boolean> | null = null;
+function useSql() {
+  if (!sqlReady) {
+    sqlReady = prepareArea('wellbeing');
+    sqlReady.then((ok) => { if (ok) { onAreaChange('wellbeing', reloadAll); startAutoSync(); } });
+  }
+  return sqlReady;
+}
+async function readSql(key: string): Promise<unknown> {
+  const a = ADAPTERS[key];
+  if ('setting' in a) return getSetting(a.setting);
+  const rows = await loadRows<any>(a.table);
+  return a.fromRows ? a.fromRows(rows) : rows;
+}
+async function reloadAll() {
+  await writesIdle();
+  for (const key of [...cache.keys()]) {
+    if (!ADAPTERS[key]) continue;
+    try {
+      const v = await readSql(key);
+      if (v === undefined) continue;
+      cache.set(key, v);
+      listeners.get(key)?.forEach((f) => f(v));
+    } catch {}
+  }
+}
+
 export async function read<T>(key: string, fallback: T): Promise<T> {
   if (cache.has(key)) return cache.get(key) as T;
-  const v = await load<T>(key, fallback);
-  const ok = v === null || v === undefined || typeof v !== typeof fallback || Array.isArray(fallback) !== Array.isArray(v) ? fallback : v;
-  cache.set(key, ok);
-  return ok;
+  let v: unknown;
+  if (ADAPTERS[key] && (await useSql())) {
+    try { v = await readSql(key); } catch { v = await load<T>(key, fallback); }
+  } else v = await load<T>(key, fallback);
+  const ok = v === null || v === undefined || typeof v !== typeof fallback || Array.isArray(fallback) !== Array.isArray(v) ? fallback : (v as T);
+  if (!cache.has(key)) cache.set(key, ok);
+  return cache.get(key) as T;
 }
 
 export function write<T>(key: string, value: T) {
+  const prev = cache.get(key);
   cache.set(key, value);
-  save(key, value);
   listeners.get(key)?.forEach((f) => f(value));
+  const a = ADAPTERS[key];
+  if (!a) { save(key, value); return; }
+  useSql().then((ok) => {
+    if (!ok) { save(key, value); return; }
+    if ('setting' in a) { putSetting(a.setting, value); return; }
+    const conv = a.toRows ?? ((x: any) => (Array.isArray(x) ? x : []));
+    persistList(a.table, conv(prev ?? (a.toRows ? {} : [])), conv(value));
+  });
+}
+
+/** Guarda o histórico de passos lido do sensor (um valor por dia), para o ter na base e na cópia. */
+let stepsSaved = { key: '', at: 0 };
+export function saveStepsHistory(hist: Record<string, number> | null | undefined) {
+  const rows = stepsToRows(hist);
+  const key = JSON.stringify(rows);
+  // O ecrã relê o sensor a cada 10 segundos: grava no máximo uma vez por minuto e só se mudou.
+  if (!rows.length || key === stepsSaved.key || Date.now() - stepsSaved.at < 60000) return;
+  stepsSaved = { key, at: Date.now() };
+  useSql().then(async (ok) => {
+    if (!ok) return;
+    try {
+      const have = await loadRows<{ id: string; steps: number }>('wellbeing_steps');
+      persistList('wellbeing_steps', have, [...have.filter((h) => !rows.some((r) => r.id === h.id)), ...rows]);
+    } catch {}
+  });
 }
 
 /** Valor guardado com load/save, igual em todos os ecrãs abertos. */

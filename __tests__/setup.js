@@ -16,3 +16,16 @@ jest.mock('../src/ui/motion', () => {
   jest.useRealTimers();
   return actual;
 });
+// SQLite (src/core/db.ts): base vazia em memória, sem módulo nativo. Escritas não falham, leituras devolvem vazio.
+// Um teste que precise de dados próprios pode substituir este mock com jest.mock('expo-sqlite', ...).
+jest.mock('expo-sqlite', () => {
+  const makeDb = () => ({
+    execAsync: jest.fn(async () => {}),
+    runAsync: jest.fn(async () => ({ lastInsertRowId: 0, changes: 0 })),
+    getAllAsync: jest.fn(async () => []),
+    getFirstAsync: jest.fn(async () => null),
+    withTransactionAsync: jest.fn(async (fn) => { await fn(); }),
+    closeAsync: jest.fn(async () => {}),
+  });
+  return { openDatabaseAsync: jest.fn(async () => makeDb()), openDatabaseSync: jest.fn(() => makeDb()) };
+});

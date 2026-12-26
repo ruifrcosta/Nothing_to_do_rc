@@ -1,4 +1,5 @@
 import { load, save } from './storage';
+import { clearLearning, logOpen, logScreen, setPausedFlag } from './learn';
 
 // Uso local por módulo e por app, para ordenar e sugerir. Fica só no aparelho e pode ser apagado.
 let counts: Record<string, number> | null = null;
@@ -10,8 +11,10 @@ export async function learningEnabled() {
   return enabled;
 }
 
+/** Um só interruptor: desliga também o registo do FDAIE (src/core/learn.ts). */
 export async function setLearning(v: boolean) {
   enabled = v;
+  setPausedFlag(!v);
   await save('usage:enabled', v);
 }
 
@@ -25,9 +28,14 @@ export async function getHours() {
   return hours;
 }
 
-/** Regista uma abertura. id é o módulo ("music") ou a app instalada ("app:com.whatsapp"). */
-export async function track(id: string) {
+/**
+ * Regista uma abertura. id é o módulo ("music") ou a app instalada ("app:com.whatsapp").
+ * screen, quando vem da navegação, distingue abrir o módulo (index) de visitar um ecrã dele.
+ */
+export async function track(id: string, screen?: string) {
   if (!(await learningEnabled())) return;
+  if (screen && screen !== 'index') { logScreen(id, screen).catch(() => {}); return; }
+  logOpen(id).catch(() => {});
   const c = await getUsage();
   c[id] = (c[id] ?? 0) + 1;
   save('usage', c);
@@ -58,6 +66,7 @@ export async function scoreNow(): Promise<Record<string, number>> {
 export async function clearUsage() {
   counts = {};
   hours = {};
+  await clearLearning(true);
   await save('usage', counts);
   await save('usage:hours', hours);
 }

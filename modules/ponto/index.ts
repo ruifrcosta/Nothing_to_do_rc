@@ -168,6 +168,22 @@ export type PontoNative = {
   deviceSecure(): boolean;
   confirmDevice(title: string, text: string): Promise<'ok' | 'cancelled' | 'unavailable'>;
 
+  // Segurança (Security.kt): biometria, PIN da app (só o hash fica no telefone), janela protegida e cofre.
+  securityInfo(): SecurityInfo;
+  /** Impressão digital ou bloqueio do telefone; nunca rejeita. */
+  authenticate(title: string, subtitle: string): Promise<AuthResult>;
+  pinCheck(pin: string): Promise<PinCheck>;
+  /** Grava um PIN de 4 a 8 algarismos; com PIN já definido pede o actual (ou um desbloqueio forte recente). */
+  pinSet(pin: string, old: string | null): Promise<PinChange>;
+  pinRemove(old: string | null): Promise<PinChange>;
+  setSecure(on: boolean): boolean;
+  /** Android 13 ou superior: cartão vazio nas apps recentes. */
+  setRecentsHidden(on: boolean): boolean;
+  vaultAvailable(): boolean;
+  vaultSet(key: string, value: string): Promise<boolean>;
+  vaultGet(key: string): Promise<string | null>;
+  vaultDelete(key: string): Promise<boolean>;
+
   // Último erro nativo que fechou a app.
   lastNativeCrash(): NativeCrash | null;
   clearNativeCrash(): boolean;
@@ -187,6 +203,11 @@ export type SoundInfo = {
 };
 export type PdfFile = { name: string; uri: string; contentUri: string; bytes: number; modified: number };
 export type NativeCrash = { at: number; text: string };
+export type BiometricState = 'available' | 'none-enrolled' | 'no-hardware' | 'unavailable' | 'unknown';
+export type SecurityInfo = { sdk: number; biometric: BiometricState; deviceSecure: boolean; pinSet: boolean; pinLength: number; pinWaitMs: number; pinFails: number; vault: boolean; recentsHide: boolean };
+export type AuthResult = { result: 'ok' | 'cancel' | 'error' | 'none'; message: string };
+export type PinCheck = { ok: boolean; set: boolean; waitMs: number; fails: number; left: number };
+export type PinChange = 'ok' | 'invalid' | 'wrong' | 'wait';
 export type StepPermission = 'granted' | 'denied' | 'not-needed';
 export type StepInfo = { counter: boolean; detector: boolean; permission: StepPermission; sdk: number };
 /** mode: counter (leitura nova), stale (valor guardado), detector, permission (falta autorização), none (sem sensor). */

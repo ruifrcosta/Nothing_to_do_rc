@@ -53,7 +53,7 @@ describe('Tarefas: repetição', () => {
   test('tarefa nova tem valores por omissão', () => {
     const t = newTask({ title: 'Pão' });
     expect(t).toMatchObject({ title: 'Pão', done: false, repeat: 'none', remind: 'none', priority: 0, subtasks: [] });
-    expect(t.id).toMatch(/^[a-z0-9]+$/);
+    expect(t.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });
 });
 

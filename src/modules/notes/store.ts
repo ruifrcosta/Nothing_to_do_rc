@@ -1,6 +1,8 @@
-// Notas guardadas só no telefone.
+// Notas guardadas no telefone (SQLite; cópia na nuvem opcional, desligada por omissão).
 import { useEffect, useState } from 'react';
 import { load, save } from '../../core/storage';
+import { loadBound, onAreaChange, persistBound, prepareArea, writesIdle, type Binding } from '../../core/db';
+import { startAutoSync } from '../../core/sync';
 import { uid } from '../tasks/shared';
 
 export type NoteColor = 'none' | 'accent' | 'ink' | 'muted';
@@ -13,19 +15,40 @@ let state: State = { notes: [], folders: [], ready: false };
 const subs = new Set<(s: State) => void>();
 let loading: Promise<void> | null = null;
 
+// Base local (SQLite). Se a base falhar, as Notas continuam com o armazenamento antigo.
+let useSql = false;
+const BIND: Binding<State> = { notes: { table: 'notes_items' }, folders: { table: 'notes_folders' } };
+
 function emit(next: Partial<State>, persist = true) {
+  const prev = state;
   state = { ...state, ...next };
   subs.forEach((f) => f(state));
-  if (persist) { save('notes:items', state.notes); save('notes:folders', state.folders); }
+  if (!persist) return;
+  if (useSql) persistBound(BIND, prev, next);
+  else { save('notes:items', state.notes); save('notes:folders', state.folders); }
 }
 export function ensureNotes() {
   if (!loading) {
     loading = (async () => {
+      useSql = await prepareArea('notes');
+      if (useSql) startAutoSync();
+      if (useSql) {
+        try {
+          const v = await loadBound(BIND);
+          emit({ notes: v.notes ?? [], folders: v.folders ?? [], ready: true }, false);
+          onAreaChange('notes', reloadNotes);
+          return;
+        } catch { useSql = false; }
+      }
       const [notes, folders] = await Promise.all([load<Note[]>('notes:items', []), load<Folder[]>('notes:folders', [])]);
       emit({ notes: Array.isArray(notes) ? notes : [], folders: Array.isArray(folders) ? folders : [], ready: true }, false);
     })();
   }
   return loading;
+}
+async function reloadNotes() {
+  await writesIdle();
+  try { const v = await loadBound(BIND); emit({ notes: v.notes ?? [], folders: v.folders ?? [] }, false); } catch {}
 }
 export const getNotes = async () => { await ensureNotes(); return state; };
 export function useNotes() {

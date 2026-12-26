@@ -1,8 +1,10 @@
-// Dados das Tarefas: guardados só no telefone. Lembretes como eventos de calendário com alarme.
+// Dados das Tarefas: guardados no telefone (SQLite; cópia na nuvem opcional, desligada por omissão). Lembretes como eventos de calendário com alarme.
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import * as Calendar from 'expo-calendar/legacy';
 import { load, save } from '../../core/storage';
+import { getLocal, loadBound, onAreaChange, persistBound, prepareArea, putLocal, writesIdle, type Binding } from '../../core/db';
+import { startAutoSync } from '../../core/sync';
 import { addDays, addMonths, parseISO, todayISO, uid } from './shared';
 
 export type Priority = 0 | 1 | 2 | 3;
@@ -26,20 +28,49 @@ let state: State = { tasks: [], lists: [], ready: false };
 const subs = new Set<(s: State) => void>();
 let loading: Promise<void> | null = null;
 
+// Base local (SQLite). Se a base falhar, as Tarefas continuam com o armazenamento antigo.
+let useSql = false;
+const BIND: Binding<State> = { tasks: { table: 'tasks_items' }, lists: { table: 'tasks_lists' } };
+const DEFAULT_LISTS: TaskList[] = [{ id: 'pessoal', name: 'Pessoal' }, { id: 'trabalho', name: 'Trabalho' }];
+
 function emit(next: Partial<State>, persist = true) {
+  const prev = state;
   state = { ...state, ...next };
   subs.forEach((f) => f(state));
-  if (persist) { save('tasks:items', state.tasks); save('tasks:lists', state.lists); }
+  if (!persist) return;
+  if (useSql) persistBound(BIND, prev, next);
+  else { save('tasks:items', state.tasks); save('tasks:lists', state.lists); }
+}
+
+async function readSql() {
+  const v = await loadBound(BIND);
+  return { tasks: v.tasks ?? [], lists: v.lists ?? [], seeded: !!(await getLocal('tasks:seeded')) };
 }
 
 export function ensureLoaded() {
   if (!loading) {
     loading = (async () => {
+      useSql = await prepareArea('tasks');
+      if (useSql) startAutoSync();
+      if (useSql) {
+        try {
+          const v = await readSql();
+          state = { tasks: v.tasks, lists: v.lists, ready: true };
+          if (!v.seeded && !v.lists.length) { putLocal('tasks:seeded', { at: Date.now() }); emit({ lists: DEFAULT_LISTS }); }
+          else subs.forEach((f) => f(state));
+          onAreaChange('tasks', reloadTasks);
+          return;
+        } catch { useSql = false; }
+      }
       const [tasks, lists] = await Promise.all([load<Task[]>('tasks:items', []), load<TaskList[] | null>('tasks:lists', null)]);
-      emit({ tasks: Array.isArray(tasks) ? tasks : [], lists: lists ?? [{ id: 'pessoal', name: 'Pessoal' }, { id: 'trabalho', name: 'Trabalho' }], ready: true }, lists == null);
+      emit({ tasks: Array.isArray(tasks) ? tasks : [], lists: lists ?? DEFAULT_LISTS, ready: true }, lists == null);
     })();
   }
   return loading;
+}
+async function reloadTasks() {
+  await writesIdle();
+  try { const v = await readSql(); emit({ tasks: v.tasks, lists: v.lists }, false); } catch {}
 }
 export const getTasks = async () => { await ensureLoaded(); return state; };
 

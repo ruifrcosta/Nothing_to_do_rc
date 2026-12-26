@@ -4,7 +4,7 @@ import { Ponto, type StepInfo, type StepRead } from '../../../modules/ponto';
 import { useTheme } from '../../core/theme';
 import { Button, Card, CountUp, Dot, Loading, Screen, SectionTitle, T } from '../../ui/kit';
 import { Bars, DotRing, Stepper } from './charts';
-import { WEEKDAY_ABBR, addDays, dayKey, fmtInt, pad2, useSettings } from './store';
+import { WEEKDAY_ABBR, addDays, dayKey, fmtInt, pad2, saveStepsHistory, useSettings } from './store';
 
 export type StepsState = { status: 'loading' | 'ok' | 'none' | 'permission' | 'unsupported' | 'error'; info: StepInfo | null; read: StepRead | null };
 
@@ -30,6 +30,7 @@ export function useSteps(live = false) {
       if (!info.counter && !info.detector) { setState({ status: 'none', info, read: null }); return; }
       if (info.permission === 'denied') { setState({ status: 'permission', info, read: null }); return; }
       const read = await Ponto.stepsToday();
+      saveStepsHistory(read.history);
       setState({ status: read.mode === 'permission' ? 'permission' : read.mode === 'none' ? 'none' : 'ok', info, read });
     } catch {
       setState((s) => ({ ...s, status: 'error' }));

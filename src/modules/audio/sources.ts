@@ -1,6 +1,6 @@
 import { getJson, HttpError, qs } from '../../core/http';
 import { env } from '../../core/env';
-import { load, save } from '../../core/storage';
+import { secretLoad, secretSave } from '../../core/security';
 import type { Track } from '../../core/player';
 
 /*
@@ -102,12 +102,12 @@ const JAM_KEY = 'audio:jamendoKey';
 let jamKey: string | null = null;
 export async function getJamendoKey(): Promise<string> {
   if (jamKey != null) return jamKey;
-  const k = (await load<string>(JAM_KEY, '')).trim() || env.jamendoClientId;
+  const k = (await secretLoad(JAM_KEY)).trim() || env.jamendoClientId;
   jamKey = k;
   return k;
 }
-export async function setJamendoKey(v: string) { jamKey = v.trim() || env.jamendoClientId; await save(JAM_KEY, v.trim()); }
-export const savedJamendoKey = () => load<string>(JAM_KEY, '');
+export async function setJamendoKey(v: string) { jamKey = v.trim() || env.jamendoClientId; await secretSave(JAM_KEY, v.trim()); }
+export const savedJamendoKey = () => secretLoad(JAM_KEY);
 
 type JamTrack = { id: string; name: string; artist_name: string; audio: string; image?: string; duration?: number | string; shareurl?: string; license_ccurl?: string };
 

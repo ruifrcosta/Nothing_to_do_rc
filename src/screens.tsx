@@ -8,10 +8,12 @@ import { useNav } from './core/nav';
 import { ACCENTS, ThemeOverride, useTheme, type AccentName, type ThemePref } from './core/theme';
 import { usePlayer } from './core/player';
 import { globalSearch, type GroupedResults } from './core/search';
+import { LearnSearchEmpty } from './core/learnUi';
 import { Ponto } from '../modules/ponto';
 import { clearErrorLog, getErrorLog, type ErrorEntry } from './core/errors';
 import { IconSettings } from './home/iconSettings';
 import { AmbientesSection, ConfigSection, ContrastSection, GridSection, MotionSection, WallImageSection } from './home/personalise';
+import { DataSyncSettings } from './core/syncSettings';
 import { WidgetGrid, WidgetPicker, addPage, removePage, useTick, usePages } from './home/widgets';
 import { DrawerOverlay, DrawerPanel, homeStyleFor, useDrawerEntries, useDrawerMotion } from './home/drawer';
 import { deleteFolder, moduleKey, removeDuplicate, useDrawer, type SortMode } from './core/launcher';
@@ -32,6 +34,7 @@ import { useFadeIn } from './ui/motion';
 import { Animated } from 'react-native';
 import { ModelManager } from './modules/assistant/ModelsScreen';
 import { useDeviceSpecs } from './core/device';
+import { SecuritySettings } from './core/lock';
 // Leitor flutuante (MiniPlayer): nomes próprios para não colidir com outras importações deste ficheiro.
 import { usePlayerProgress, usePlayerState } from './core/player';
 import { IconButton as MpIconButton } from './ui/kit';
@@ -515,6 +518,7 @@ export function SearchScreen() {
           </View>
         </View>
       )}
+      {!q.trim() && <LearnSearchEmpty />}
       {busy && <Loading label="A procurar em todos os módulos" />}
       {res?.length === 0 && !busy && <T muted>Sem resultados.</T>}
       {res?.map((g) => (
@@ -712,7 +716,7 @@ const SECTIONS: { id: string; title: string; desc: string }[] = [
   { id: 'bloqueio', title: 'Bloqueio e fundos', desc: 'Fundo dinâmico do bloqueio e fundo animado' },
   { id: 'notificacoes', title: 'Notificações e atalhos', desc: 'Central, acesso às notificações e Definições rápidas' },
   { id: 'desempenho', title: 'Desempenho', desc: 'Qualidade das animações, segundo plano, armazenamento' },
-  { id: 'privacidade', title: 'Privacidade', desc: 'Dados no aparelho, aprendizagem e permissões' },
+  { id: 'privacidade', title: 'Privacidade', desc: 'Bloqueio das apps com PIN ou impressão digital, dados e permissões' },
   { id: 'copia', title: 'Cópia de segurança', desc: 'Exportar e importar a configuração num ficheiro' },
   { id: 'assistente', title: 'Assistente FDAIE', desc: 'Modelo no telefone, voz, memória' },
   { id: 'sobre', title: 'Sobre', desc: 'Versão, actualizações e avisos legais' },
@@ -888,10 +892,11 @@ function PrivacySettings() {
   useEffect(() => { learningEnabled().then(setLearn); }, []);
   return (
     <>
+      <SecuritySettings />
       <SectionTitle>Dados</SectionTitle>
       <T size={14} muted>Tarefas, progresso, favoritos, widgets e preferências ficam só neste aparelho. A localização é usada no momento para o tempo e para lugares próximos, e não é guardada. O chat e o FDAIE, quando ligados a um servidor, enviam o que escrever para esse servidor.</T>
       <SectionTitle>Aprendizagem no aparelho</SectionTitle>
-      <T size={14} muted>O NOTHING conta as apps que abre e a que horas, para sugerir a app certa. Os dados ficam só neste aparelho.</T>
+      <T size={14} muted>O FDAIE aprende com as apps que abre, as pesquisas, os pedidos e a música, para prever a próxima app e sugerir rotinas. Pode ver, corrigir ou apagar tudo em Assistente FDAIE, O que o FDAIE aprendeu. Nada disto sai do telefone; a sincronização com a nuvem é opcional e não inclui o que o FDAIE aprende.</T>
       <Chips>
         <Chip label="Ligada" active={learn} onPress={() => { setLearn(true); setLearning(true); }} />
         <Chip label="Desligada" active={!learn} onPress={() => { setLearn(false); setLearning(false); }} />
@@ -909,7 +914,7 @@ function PrivacySettings() {
 }
 
 function BackupSettings() {
-  return <ConfigSection />;
+  return <><ConfigSection /><DataSyncSettings /></>;
 }
 
 /** Registo dos erros apanhados (JavaScript e nativos), para o utilizador poder enviar ao programador. */
@@ -969,6 +974,7 @@ function AssistantSettings() {
         <Chip label="Só texto" active={!voice} onPress={() => { setVoice(false); save('fdaie:voice', false); }} />
       </Chips>
       <SectionTitle>Memória</SectionTitle>
+      <Row title="O que o FDAIE aprendeu" subtitle="Factos, preferências, rotinas e uso: ver, corrigir, apagar, pausar, exportar" onPress={() => go('assistant', 'aprendeu')} />
       <Row title="Apagar a memória do FDAIE" subtitle="Esquece o que lhe pediu para lembrar" onPress={() => Alert.alert('Apagar a memória?', 'O FDAIE esquece tudo o que lhe pediu para lembrar.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => { save('fdaie:memory', []); } }])} />
       <Row title="Apagar a conversa" subtitle="Limpa o histórico guardado no telefone" onPress={() => { save('fdaie:history', []); }} />
     </>

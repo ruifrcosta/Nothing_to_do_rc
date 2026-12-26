@@ -7,6 +7,7 @@ import { getPlace } from '../maps/location';
 import { describe, getWeather } from '../maps/weather';
 import { readEvents } from '../calendar';
 import { QUOTES, dayIndex } from '../../data/offline';
+import { daysPhrase, factsForModel, minuteText, relevantFacts, setPatternStatus, type Pattern } from '../../core/learn';
 
 /*
  * Camada de agente do FDAIE, no próprio telefone:
@@ -19,9 +20,17 @@ import { QUOTES, dayIndex } from '../../data/offline';
 
 export type Fact = { id: string; text: string; at: number };
 export async function memory() { return load<Fact[]>('fdaie:memory', []); }
-async function setMemory(f: Fact[]) { await save('fdaie:memory', f); }
+export async function setMemory(f: Fact[]) { await save('fdaie:memory', f); }
+/** Corrige o texto de um facto (ecrã O que o FDAIE aprendeu). */
+export async function editFact(id: string, text: string) {
+  const t = text.trim().slice(0, 300);
+  if (!t) return;
+  await setMemory((await memory()).map((f) => (f.id === id ? { ...f, text: t, at: Date.now() } : f)));
+}
+export async function deleteFact(id: string) { await setMemory((await memory()).filter((f) => f.id !== id)); }
 
-export type Routine = { name: string; steps: string[]; builtIn?: boolean };
+/** when: rotina aprendida que o FDAIE faz sozinho nesses dias (0 domingo) por volta desse minuto do dia. learned: id do padrão. */
+export type Routine = { name: string; steps: string[]; builtIn?: boolean; when?: { days: number[]; minute: number }; learned?: string };
 const BUILT_IN: Routine[] = [
   { name: 'bom dia', steps: ['bateria', 'tempo', 'agenda', 'frase do dia'], builtIn: true },
   { name: 'boa noite', steps: ['ligar não incomodar', 'volume 20', 'bateria'], builtIn: true },
@@ -51,6 +60,11 @@ export async function memoryCommand(input: string): Promise<string | null> {
     [/^(?:trata-me por)\s+([^.,!?]{2,40})[.!]?$/i, (m) => `A pessoa quer ser tratada por ${m[1].trim()}`],
     [/^(?:vivo em|moro em)\s+([^.!?]{2,60})[.!]?$/i, (m) => `A pessoa vive em ${m[1].trim()}`],
     [/^(?:trabalho (?:como|em|na|no))\s+([^.!?]{2,80})[.!]?$/i, (m) => `A pessoa trabalha ${t.match(/trabalho (como|em|na|no)/i)?.[1] ?? 'em'} ${m[1].trim()}`],
+    // "o meu ginásio é o Fitness Club", "a minha cor preferida é o azul"
+    [/^(o meu|a minha|os meus|as minhas)\s+([^.,!?]{2,40}?)\s+(é|são|sao|fica em|fica no|fica na|ficam em)\s+([^!?]{2,80}?)[.!]?$/i,
+      (m) => `${({ 'o meu': 'O', 'a minha': 'A', 'os meus': 'Os', 'as minhas': 'As' } as Record<string, string>)[m[1].toLowerCase()] ?? 'O'} ${m[2].trim()} da pessoa ${m[3].toLowerCase() === 'sao' ? 'são' : m[3].toLowerCase()} ${m[4].trim()}`],
+    // "prefiro respostas curtas"
+    [/^(?:prefiro|gosto mais de|quero sempre)\s+([^!?]{3,80}?)[.!]?$/i, (m) => `A pessoa prefere ${m[1].trim()}`],
   ];
   for (const [re, make] of facts) {
     const m = t.match(re);
@@ -58,7 +72,7 @@ export async function memoryCommand(input: string): Promise<string | null> {
       const text = make(m);
       const f = await memory();
       await setMemory([...f.filter((x) => x.text !== text), { id: String(Date.now()), text, at: Date.now() }].slice(-50));
-      return `Fica guardado: ${text.replace(/^A pessoa /, '').replace(/^O nome da pessoa é /, 'chama-se ')}. Pode pedir "o que sabes de mim" para ver tudo.`;
+      return `Fica guardado: ${text.replace(/^A pessoa /, '').replace(/^O nome da pessoa é /, 'chama-se ').replace(/^(O|A|Os|As) (.+?) da pessoa /, (_x, a: string, b: string) => `${a.toLowerCase() === 'o' ? 'o seu' : a.toLowerCase() === 'a' ? 'a sua' : a.toLowerCase() === 'os' ? 'os seus' : 'as suas'} ${b} `)}. Pode pedir "o que sabes de mim" para ver tudo.`;
     }
   }
   const n = fold(t).replace(/[?.!]+$/, '');
@@ -140,9 +154,16 @@ export async function contextAnswer(input: string): Promise<string | null> {
   return null;
 }
 
-/** Contexto enviado ao modelo no servidor, para respostas certas sobre o telefone e a pessoa. */
-export async function contextFor() {
-  const facts = (await memory()).map((f) => f.text);
+/**
+ * Contexto enviado ao modelo, para respostas certas sobre o telefone e a pessoa.
+ * Os factos vão filtrados pela pergunta (palavras em comum), mais as preferências aprendidas,
+ * para o contexto ficar curto.
+ */
+export async function contextFor(question = '') {
+  let learned: string[] = [];
+  try { learned = await factsForModel(); } catch {}
+  const all = [...(await memory()).map((f) => f.text), ...learned];
+  const facts = question ? relevantFacts(all, question, 8) : all.slice(-8);
   let battery: number | null = null;
   let charging = false;
   try { const st = Ponto?.controlState(); battery = st?.battery ?? null; charging = !!st?.charging; } catch {}
@@ -159,4 +180,46 @@ export function suggestions(): string[] {
   const h = new Date().getHours();
   const base = h < 11 ? ['Bom dia', 'Tempo', 'Agenda'] : h >= 21 ? ['Boa noite', 'Bateria', 'Tarefas'] : ['Modo foco', 'Agenda', 'Tempo'];
   return [...base, 'Volume 40', 'Adicionar widget tempo', 'O que sabes de mim'];
+}
+
+// ---- rotinas aprendidas (propostas pelo FDAIE, ligadas só com o sim da pessoa)
+
+/** Nome de uma rotina aprendida, a partir do que ela faz. */
+export function learnedName(label: string, p: Pick<Pattern, 'days' | 'minute'>) {
+  return fold(`${label} ${minuteText(p.minute)}`).slice(0, 30);
+}
+
+/** Frase da proposta: "Reparei que abre Música nos dias úteis por volta das 07:30. Quer que eu faça isto sozinho?" */
+export function proposalText(p: Pick<Pattern, 'kind' | 'days' | 'minute'>, label: string) {
+  const what = p.kind === 'open' ? `abre ${label}` : `pede "${label}"`;
+  return `Reparei que ${what} ${daysPhrase(p.days)} por volta das ${minuteText(p.minute)}. Quer que eu faça isto sozinho?`;
+}
+
+/** Passo que o FDAIE corre para um padrão: abrir a app ou repetir o comando. */
+export function patternStep(p: Pick<Pattern, 'kind' | 'target'>, label: string) {
+  return p.kind === 'open' ? `abrir ${label}` : p.target;
+}
+
+/** A pessoa disse sim: guarda a rotina com horário na lista de rotinas do FDAIE. */
+export async function acceptPattern(p: Pattern, label: string) {
+  const all = await routines();
+  const name = learnedName(label, p);
+  const r: Routine = { name, steps: [patternStep(p, label)], when: { days: p.days, minute: p.minute }, learned: p.id };
+  await setUserRoutines([...all.filter((x) => !x.builtIn && x.learned !== p.id && x.name !== name), r]);
+  await setPatternStatus(p.id, 'aceite');
+  return name;
+}
+
+/** Desliga uma rotina aprendida (sai das rotinas; o padrão fica como recusado para não voltar a ser proposto). */
+export async function removeLearned(patternId: string) {
+  const all = await routines();
+  await setUserRoutines(all.filter((x) => !x.builtIn && x.learned !== patternId));
+  await setPatternStatus(patternId, 'recusado');
+}
+
+/** Rotinas aprendidas que devem correr agora: dia certo, até 15 minutos depois da hora, ainda não corridas hoje. */
+export function dueRoutines(list: Routine[], now: Date, ran: Record<string, string>): Routine[] {
+  const m = now.getHours() * 60 + now.getMinutes();
+  const today = now.toDateString();
+  return list.filter((r) => r.when && r.when.days.includes(now.getDay()) && m >= r.when.minute && m - r.when.minute <= 15 && ran[r.name] !== today);
 }

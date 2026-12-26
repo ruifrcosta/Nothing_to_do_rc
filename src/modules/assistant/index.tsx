@@ -13,7 +13,9 @@ import { WIDGETS, addWidget, type WidgetType } from '../../home/widgets';
 import type { InstalledApp } from '../../../modules/ponto';
 import { Ponto } from '../../../modules/ponto';
 import { searchStations, toTrack } from '../music';
-import { contextAnswer, contextFor, memoryCommand, routineCommand, splitCommands, suggestions } from './agent';
+import { acceptPattern, contextAnswer, contextFor, dueRoutines, memoryCommand, proposalText, routineCommand, routines, splitCommands, suggestions } from './agent';
+import { commandCategory, daysPhrase, logCommand, logFeedback, logMedia, minuteText, refreshPatterns, replyOk, setPatternStatus } from '../../core/learn';
+import { LearnedScreen, labelFor, openMapFor, useFdaieSuggestions } from '../../core/learnUi';
 import { API_TYPES, setApiHandler } from '../../core/api';
 import { ACTION_PREFIX, LOOKS_LIKE_ACTION, SYSTEM, VOICE_SYSTEM, contextLine } from './prompt';
 import { VoiceMode, WakeListener, type VoiceApi, type VoiceIO } from './VoiceMode';
@@ -35,6 +37,10 @@ type Msg = {
   steps?: Step[]; running?: boolean;
   /** Pergunta de confirmação com botões. */
   confirm?: { id: string; state: 'ask' | 'yes' | 'no' };
+  /** Proposta de rotina aprendida, com Sim e Não. */
+  proposal?: { id: string; state: 'ask' | 'yes' | 'no' };
+  /** Avaliação da resposta (útil 1, não útil -1) e a chave que ela ajusta (categoria ou sugestão). */
+  fb?: 1 | -1; key?: string;
 };
 type Action = { type: string; id?: string; query?: string; on?: boolean; value?: number };
 
@@ -259,7 +265,37 @@ export function ApiBridge() {
     // Atalho "Falar com o FDAIE" ao manter premido o ícone do NOTHING (Android 7.1 ou superior).
     if (voiceSupported()) { try { Ponto?.publishVoiceShortcut(); } catch {} }
   }, []);
+  // Música tocada no NOTHING: entra na aprendizagem (título e artista, só no telefone).
+  const trackId = player.track?.id;
+  useEffect(() => {
+    const t = player.track;
+    if (t?.title) logMedia(t.title, t.subtitle || null).catch(() => {});
+  }, [trackId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Rotinas aprendidas que a pessoa aceitou: correm sozinhas à hora, uma vez por dia, com o NOTHING no ecrã.
+  useEffect(() => {
+    let alive = true;
+    const tick = async () => {
+      if (!alive || AppState.currentState !== 'active') return;
+      const due = dueRoutines(await routines(), new Date(), await load<Record<string, string>>('learn:ran', {}));
+      for (const r of due) {
+        const ran = await load<Record<string, string>>('learn:ran', {});
+        await save('learn:ran', { ...ran, [r.name]: new Date().toDateString() });
+        for (const step of r.steps) await runLearnedStep(step, ref.current).catch(() => null);
+      }
+    };
+    const i = setInterval(() => { tick().catch(() => {}); }, 60000);
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') tick().catch(() => {}); });
+    tick().catch(() => {});
+    return () => { alive = false; clearInterval(i); sub.remove(); };
+  }, []);
   return <WakeListener />;
+}
+
+/** Um passo de rotina aprendida: abrir uma app ou módulo pelo nome, ou repetir um comando do telefone. */
+async function runLearnedStep(step: string, d: Device): Promise<string | null> {
+  const m = step.match(/^abrir (.+)$/i);
+  if (m) return runAction({ type: 'open_module', id: m[1] }, d);
+  return device(step, d);
 }
 
 /** Comandos que o FDAIE entende no próprio telefone, sem rede nem modelo. */
@@ -401,13 +437,14 @@ const SCHEMA = {
  * (prefixo fixo com exemplos, em cache); se não houver acção, a conversa livre dá a resposta completa.
  */
 async function onDevice(history: Msg[], tasks: Task[], nowPlaying: string | null, onText: (s: string) => void, voice = false): Promise<{ reply: string; action?: Action }> {
-  const c = await contextFor();
-  const line = contextLine({ ...c, nowPlaying: nowPlaying ?? c.nowPlaying, tasks: tasks.filter((t) => !t.done).map((t) => t.text) });
   // Conversa recente, com cada mensagem cortada, para caber no contexto do modelo.
-  const past = history.filter((m) => !m.steps && !m.confirm && m.content !== '...').slice(-6).map((m) => ({ role: m.role, content: m.content.slice(0, 700) }) as ChatMsg);
+  const past = history.filter((m) => !m.steps && !m.confirm && !m.proposal && m.content !== '...').slice(-6).map((m) => ({ role: m.role, content: m.content.slice(0, 700) }) as ChatMsg);
   const last = past[past.length - 1];
   if (!last) return { reply: 'Diga-me o que precisa.' };
   const question = last.content;
+  // Factos escolhidos pela pergunta e preferências aprendidas (confirmadas ou marcadas como inferidas).
+  const c = await contextFor(question);
+  const line = contextLine({ ...c, nowPlaying: nowPlaying ?? c.nowPlaying, tasks: tasks.filter((t) => !t.done).map((t) => t.text) });
   // O contexto que muda vai no fim, junto da pergunta, para o início do pedido ficar igual e em cache.
   last.content = `${line}\n${question}`;
   if (LOOKS_LIKE_ACTION.test(fold(question))) {
@@ -465,7 +502,7 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
     load<Msg[]>('fdaie:history', []).then((h) => {
       const clean = (Array.isArray(h) ? h : []).filter((m) => m && typeof m.content === 'string' && m.content !== WELCOME.content && !m.content.startsWith('Olá, sou o FDAIE') && !m.confirm);
       if (clean.length && msgsRef.current.length <= 1) { msgsRef.current = [WELCOME, ...clean]; setMsgsState(msgsRef.current); }
-    });
+    }).catch(() => {}).finally(() => { if (!startVoice) proposeLearned().catch(() => {}); });
     load<boolean>('fdaie:voice', false).then(setVoiceOut);
     // Ao sair do ecrã, confirmações por responder contam como não; a tarefa em si continua até Parar.
     return () => { waiting.current.forEach((r) => r(false)); waiting.current.clear(); };
@@ -475,9 +512,46 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
   const setMsgs = (m: Msg[]) => {
     msgsRef.current = m;
     setMsgsState(m);
-    save('fdaie:history', m.filter((x) => x.content !== WELCOME.content && x.content !== '...' && !x.confirm).map((x) => (x.running ? { ...x, running: false } : x)).slice(-40));
+    save('fdaie:history', m.filter((x) => x.content !== WELCOME.content && x.content !== '...' && !x.confirm && !x.proposal).map((x) => (x.running ? { ...x, running: false } : x)).slice(-40));
   };
-  const append = (m: Msg) => { setMsgs([...msgsRef.current, m]); return msgsRef.current.length - 1; };
+  /** Chave da resposta em curso (categoria do pedido ou sugestão tocada), para os botões útil e não útil. */
+  const keyRef = useRef('cat:conversa');
+  const append = (m: Msg) => {
+    const x = m.role === 'assistant' && !m.key && !m.steps && !m.confirm && !m.proposal ? { ...m, key: keyRef.current } : m;
+    setMsgs([...msgsRef.current, x]);
+    return msgsRef.current.length - 1;
+  };
+  /** Botões útil e não útil: ajustam as sugestões e o tom das respostas. */
+  const rate = (idx: number, v: 1 | -1) => {
+    const m = msgsRef.current[idx];
+    if (!m || m.fb) return;
+    patchAt(idx, { fb: v });
+    logFeedback(m.key ?? 'cat:conversa', m.content.length, v).catch(() => {});
+  };
+  /** Uma proposta de rotina aprendida por dia, no máximo, ao abrir o FDAIE. */
+  const proposeLearned = async () => {
+    const today = new Date().toDateString();
+    if ((await load<string>('learn:proposedOn', '')) === today) return;
+    const p = (await refreshPatterns()).find((x) => x.status === 'novo');
+    if (!p) return;
+    const label = labelFor(p, appsRef.current);
+    if (!label) return;
+    await setPatternStatus(p.id, 'proposto');
+    await save('learn:proposedOn', today);
+    append({ role: 'assistant', content: proposalText(p, label), proposal: { id: p.id, state: 'ask' } });
+  };
+  const answerProposal = async (id: string, yes: boolean) => {
+    setMsgs(msgsRef.current.map((m) => (m.proposal?.id === id ? { ...m, proposal: { id, state: yes ? 'yes' : 'no' } } : m)));
+    const p = (await refreshPatterns()).find((x) => x.id === id);
+    if (!p) return;
+    if (yes) {
+      const name = await acceptPattern(p, labelFor(p, appsRef.current) ?? p.target);
+      append({ role: 'assistant', content: `Combinado. A rotina ${name} corre sozinha ${daysPhrase(p.days)} por volta das ${minuteText(p.minute)}, quando o NOTHING estiver no ecrã. Pode desligá-la em O que o FDAIE aprendeu.` });
+    } else {
+      await setPatternStatus(id, 'recusado');
+      append({ role: 'assistant', content: 'Está bem, não volto a propor isto.' });
+    }
+  };
   const patchAt = (idx: number, p: Partial<Msg>) => setMsgs(msgsRef.current.map((x, i) => (i === idx ? { ...x, ...p } : x)));
   /** Texto a aparecer enquanto o modelo escreve (sem guardar a cada letra). */
   const streamAt = (idx: number, content: string) => { msgsRef.current = msgsRef.current.map((x, i) => (i === idx ? { ...x, content } : x)); setMsgsState(msgsRef.current); };
@@ -597,7 +671,8 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
   useEffect(() => {
     const q = (route.params as any)?.q;
     // No modo de voz, o pedido que veio com "Olá NOTHING" é tratado pelo próprio modo de voz.
-    if (q && !asked.current && !startVoice) { asked.current = true; setTimeout(() => send(String(q)), 300); }
+    const from = (route.params as any)?.from;
+    if (q && !asked.current && !startVoice) { asked.current = true; setTimeout(() => send(String(q), undefined, typeof from === 'string' ? from : undefined), 300); }
   }, [route.params]);
 
   const busyRef = useRef(false);
@@ -606,7 +681,16 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
    * Ordem: comandos no telefone primeiro, escolha de acção só para pedidos com cara de comando,
    * conversa com o modelo nos restantes, tarefa em vários passos para pedidos dentro de outras apps.
    */
-  const send = async (raw: string = text, io?: VoiceIO): Promise<string | null> => {
+  const send = async (raw: string = text, io?: VoiceIO, origin?: string): Promise<string | null> => {
+    const q = raw.trim();
+    if (!q || busyRef.current) return null;
+    keyRef.current = origin ?? `cat:${commandCategory(q)}`;
+    const reply = await sendCore(raw, io);
+    // Regista a categoria do pedido e se correu bem (o texto da conversa não fica guardado).
+    logCommand(q, replyOk(reply)).catch(() => {});
+    return reply;
+  };
+  const sendCore = async (raw: string, io?: VoiceIO): Promise<string | null> => {
     const q = raw.trim();
     if (!q || busyRef.current) return null;
     busyRef.current = true;
@@ -681,6 +765,13 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
 
   const open = tasks.filter((t) => !t.done);
   const [showTasks, setShowTasks] = useState(false);
+  // Sugestões do FDAIE pelo contexto (hora, música, carregador, próximo evento), seguidas das fixas.
+  const smart = useFdaieSuggestions(3);
+  const picks = [
+    ...smart.map((x) => ({ id: x.id, label: x.label, run: () => (x.map ? openMapFor(x.map, go) : send(x.say ?? x.label, undefined, `chip:${x.id}`)) })),
+    ...suggestions().map((x) => ({ id: fold(x), label: x, run: () => send(x, undefined, `chip:${fold(x)}`) })),
+  ].filter((x, i, all) => all.findIndex((y) => fold(y.label) === fold(x.label)) === i);
+  const lastAssistant = (() => { for (let i = msgs.length - 1; i > 0; i--) if (msgs[i].role === 'assistant' && !msgs[i].steps && !msgs[i].confirm && !msgs[i].proposal) return i; return -1; })();
   const empty = msgs.length <= 1;
   const voiceToggle = (
     <IconButton label={voiceOut ? 'Desligar respostas em voz' : 'Ligar respostas em voz'} active={voiceOut} size={40}
@@ -730,11 +821,12 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
               <Dot size={40}>{greeting()}</Dot>
               <T muted>Corro no seu telefone. Peça por escrito ou pela voz.</T>
             </View>
-            <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
-              {suggestions().slice(0, 5).map((sug) => (
-                <Pressable key={sug} onPress={() => send(sug)} accessibilityRole="button"
+            <T size={13} muted>Sugestões do FDAIE</T>
+            <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, marginTop: -10 }}>
+              {picks.slice(0, 5).map((sug) => (
+                <Pressable key={sug.id} onPress={() => { sug.run(); }} accessibilityRole="button"
                   style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
-                  <T>{sug}</T>
+                  <T>{sug.label}</T>
                   <View style={{ width: 8, height: 8, borderRightWidth: 2, borderTopWidth: 2, borderColor: theme.muted, transform: [{ rotate: '45deg' }] }} />
                 </Pressable>
               ))}
@@ -750,6 +842,24 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent, marginTop: 9 }} />
                   <View style={{ flex: 1, gap: 10 }}>
                     {m.content === '...' ? <Thinking /> : <T style={{ lineHeight: 24 }} selectable>{m.content}</T>}
+                    {m.proposal && (m.proposal.state === 'ask' ? (
+                      <View style={{ flexDirection: 'row', gap: 8 }}>
+                        <Button kind="accent" label="Sim, faça sozinho" onPress={() => { answerProposal(m.proposal!.id, true).catch(() => {}); }} />
+                        <Button kind="ghost" label="Não" onPress={() => { answerProposal(m.proposal!.id, false).catch(() => {}); }} />
+                      </View>
+                    ) : <T size={13} muted>{m.proposal.state === 'yes' ? 'Rotina ligada.' : 'Não volto a propor.'}</T>)}
+                    {!m.confirm && !m.proposal && m.content !== '...' && (m.fb
+                      ? <T size={12} muted>{m.fb > 0 ? 'Marcada como útil.' : 'Marcada como não útil. Vou ajustar.'}</T>
+                      : i + 1 === lastAssistant && !busy && (
+                        <View style={{ flexDirection: 'row', gap: 20 }}>
+                          <Pressable onPress={() => rate(i + 1, 1)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Resposta útil" style={{ minHeight: 32, justifyContent: 'center' }}>
+                            <T size={13} muted>Útil</T>
+                          </Pressable>
+                          <Pressable onPress={() => rate(i + 1, -1)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Resposta não útil" style={{ minHeight: 32, justifyContent: 'center' }}>
+                            <T size={13} muted>Não útil</T>
+                          </Pressable>
+                        </View>
+                      ))}
                     {m.confirm && (m.confirm.state === 'ask' ? (
                       <View style={{ flexDirection: 'row', gap: 8 }}>
                         <Button kind="accent" label="Confirmar" onPress={() => answer(m.confirm!.id, true)} />
@@ -764,7 +874,8 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
       <View style={{ paddingHorizontal: 12, paddingTop: 6, paddingBottom: 12, gap: 8 }}>
         {!empty && !text && !busy && (
           <Chips>
-            {suggestions().slice(0, 4).map((sug) => <Chip key={sug} label={sug} onPress={() => send(sug)} />)}
+            {picks.slice(0, 4).map((sug) => <Chip key={sug.id} label={sug.label} onPress={() => { sug.run(); }} />)}
+            <Chip label="O que aprendi" onPress={() => go('assistant', 'aprendeu')} />
             <Chip label="Controlo do telefone" onPress={() => go('assistant', 'control')} />
             <Chip label="Voz" onPress={() => go('assistant', 'voz')} />
             <Chip label="Limpar conversa" onPress={clearHistory} />
@@ -916,7 +1027,7 @@ registerModule({
   glyph: 'F',
   tagline: 'O assistente do NOTHING: apps, música, tarefas e o seu dia',
   order: 0,
-  screens: { index: AssistantHome, control: ControlScreen, voice: VoiceScreen, voz: VoiceSettings, models: ModelsScreen },
+  screens: { index: AssistantHome, control: ControlScreen, voice: VoiceScreen, voz: VoiceSettings, models: ModelsScreen, aprendeu: LearnedScreen },
   HomeCard: AssistantCard,
   search: async (q) => [{ id: 'ask', moduleId: 'assistant', title: `Perguntar ao FDAIE: ${q}`, subtitle: 'FDAIE', screen: 'index', params: { q } }],
   sources: [{ name: 'llama.rn (llama.cpp) com modelos GGUF do Hugging Face, no telefone', url: 'https://github.com/mybigday/llama.rn', licence: 'MIT (llama.rn, llama.cpp); cada modelo mostra a sua licença no ecrã Modelos' }],

@@ -29,7 +29,7 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
   const [stack, setStack] = useState<Route[]>([home]);
 
   const go = useCallback((moduleId: string | null, screen = 'index', params: Record<string, unknown> = {}) => {
-    if (moduleId) track(moduleId);
+    if (moduleId) track(moduleId, screen);
     setStack((s) => [...s, { moduleId, screen: moduleId === null && screen === 'index' ? 'home' : screen, params, key: seq++ }]);
   }, []);
   /** Troca o ecrã actual sem empilhar (por exemplo, capítulo seguinte). */

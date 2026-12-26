@@ -2,11 +2,13 @@
 import React, { useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useTheme } from '../../core/theme';
+import { newId } from '../../core/schema';
 import { DUR, EASE_OUT, isReduced } from '../../ui/motion';
 import { Button, Chip, Chips, Dot, Field, Sheet, T, tap } from '../../ui/kit';
 
 /** Identificador estável e curto, para chaves de listas e registos guardados. */
-export const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+/** Identificador novo (UUID v4 em texto). Os ids antigos continuam válidos: as tabelas guardam o id como texto. */
+export const uid = () => newId();
 
 // Datas no formato AAAA-MM-DD, sempre na hora local do telefone.
 const pad = (n: number) => String(n).padStart(2, '0');

@@ -464,7 +464,26 @@ class PontoModule : Module() {
         AsyncFunction("confirmDevice") { title: String, text: String, promise: expo.modules.kotlin.Promise ->
             DeviceCheck.confirm(ctx, appContext.currentActivity, title, text, promise)
         }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
-        OnActivityResult { _, payload -> DeviceCheck.onResult(payload.requestCode, payload.resultCode) }
+        OnActivityResult { _, payload ->
+            DeviceCheck.onResult(payload.requestCode, payload.resultCode)
+            Security.onResult(payload.requestCode, payload.resultCode)
+        }
+
+        // ---- segurança: biometria, PIN da app, janela protegida e cofre (Security.kt)
+
+        Function("securityInfo") { Security.info(ctx) }
+        AsyncFunction("authenticate") { title: String, subtitle: String, promise: expo.modules.kotlin.Promise ->
+            Security.authenticate(ctx, appContext.currentActivity, title, subtitle, promise)
+        }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
+        AsyncFunction("pinCheck") { pin: String -> Security.pinCheck(ctx, pin) }
+        AsyncFunction("pinSet") { pin: String, old: String? -> Security.pinSet(ctx, pin, old) }
+        AsyncFunction("pinRemove") { old: String? -> Security.pinRemove(ctx, old) }
+        Function("setSecure") { on: Boolean -> Security.setSecure(appContext.currentActivity, on) }
+        Function("setRecentsHidden") { on: Boolean -> Security.setRecentsHidden(appContext.currentActivity, on) }
+        Function("vaultAvailable") { Security.vaultAvailable() }
+        AsyncFunction("vaultSet") { key: String, value: String -> Security.vaultSet(ctx, key, value) }
+        AsyncFunction("vaultGet") { key: String -> Security.vaultGet(ctx, key) }
+        AsyncFunction("vaultDelete") { key: String -> Security.vaultDelete(ctx, key) }
 
         Function("openDevOptions") {
             start(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) || start(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS))

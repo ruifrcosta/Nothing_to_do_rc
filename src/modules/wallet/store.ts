@@ -1,7 +1,10 @@
-// Carteira: registo pessoal de contas e movimentos, guardado só no telefone.
+// Carteira: registo pessoal de contas e movimentos, guardado no telefone (SQLite). A cópia na nuvem é opcional e começa desligada.
 // Não liga a bancos, não faz pagamentos nem investimentos.
 import { useEffect, useState } from 'react';
 import { load, save } from '../../core/storage';
+import { getLocal, loadBound, onAreaChange, persistBound, prepareArea, putLocal, writesIdle, type Binding } from '../../core/db';
+import { startAutoSync } from '../../core/sync';
+import { budgetsToRows, rowsToBudgets } from '../../core/schema';
 import { getJson } from '../../core/http';
 import { monthKey, todayISO, uid } from '../tasks/shared';
 
@@ -49,25 +52,63 @@ let state: State = { accounts: [], txs: [], budgets: {}, bills: [], prefs: { bas
 const subs = new Set<(s: State) => void>();
 let loading: Promise<void> | null = null;
 const KEYS = { accounts: 'wallet:accounts', txs: 'wallet:txs', budgets: 'wallet:budgets', bills: 'wallet:bills', prefs: 'wallet:prefs' } as const;
+// Base local (SQLite). Se a base falhar, a Carteira continua com o armazenamento antigo (KEYS).
+let useSql = false;
+const BIND: Binding<State> = {
+  accounts: { table: 'wallet_accounts' }, txs: { table: 'wallet_transactions' },
+  budgets: { table: 'wallet_budgets', toRows: budgetsToRows, fromRows: rowsToBudgets }, bills: { table: 'wallet_bills' },
+  prefs: { setting: 'wallet:prefs' },
+};
+const DEFAULT_ACCOUNT_ID = 'conta-dinheiro';
 
-function emit(next: Partial<State>) {
+function emit(next: Partial<State>, persist = true) {
+  const prev = state;
   state = { ...state, ...next };
   subs.forEach((f) => f(state));
-  (Object.keys(next) as (keyof State)[]).forEach((k) => { if (k !== 'ready') save(KEYS[k as keyof typeof KEYS], state[k]); });
+  if (!persist) return;
+  if (useSql) persistBound(BIND, prev, next);
+  else (Object.keys(next) as (keyof State)[]).forEach((k) => { if (k !== 'ready') save(KEYS[k as keyof typeof KEYS], state[k]); });
 }
+
+async function readSql(): Promise<{ s: Omit<State, 'ready'>; fresh: boolean }> {
+  const v = await loadBound(BIND);
+  const seeded = await getLocal('wallet:seeded');
+  return {
+    s: { accounts: v.accounts ?? [], txs: v.txs ?? [], budgets: v.budgets ?? {}, bills: v.bills ?? [], prefs: { base: 'AOA', ...(v.prefs ?? {}) } },
+    fresh: !seeded && !(v.accounts ?? []).length,
+  };
+}
+
 export function ensureWallet() {
   if (!loading) {
     loading = (async () => {
+      useSql = await prepareArea('wallet');
+      if (useSql) startAutoSync();
+      if (useSql) {
+        try {
+          const { s, fresh } = await readSql();
+          state = { ...s, ready: true };
+          // Primeira utilização: uma conta de dinheiro vazia em kwanzas, para poder registar logo.
+          if (fresh) { putLocal('wallet:seeded', { at: Date.now() }); emit({ accounts: [{ id: DEFAULT_ACCOUNT_ID, name: 'Dinheiro', type: 'dinheiro', currency: 'AOA', opening: 0 }] }); }
+          else subs.forEach((f) => f(state));
+          onAreaChange('wallet', reloadWallet);
+          return;
+        } catch { useSql = false; }
+      }
       const [accounts, txs, budgets, bills, prefs] = await Promise.all([
         load<Account[] | null>(KEYS.accounts, null), load<Tx[]>(KEYS.txs, []), load<Record<string, number>>(KEYS.budgets, {}), load<Bill[]>(KEYS.bills, []), load<Prefs>(KEYS.prefs, { base: 'AOA' }),
       ]);
       state = { accounts: accounts ?? [], txs: Array.isArray(txs) ? txs : [], budgets: budgets ?? {}, bills: Array.isArray(bills) ? bills : [], prefs: prefs ?? { base: 'AOA' }, ready: true };
-      // Primeira utilização: uma conta de dinheiro vazia em kwanzas, para poder registar logo.
-      if (accounts == null) emit({ accounts: [{ id: uid(), name: 'Dinheiro', type: 'dinheiro', currency: 'AOA', opening: 0 }] });
+      if (accounts == null) emit({ accounts: [{ id: DEFAULT_ACCOUNT_ID, name: 'Dinheiro', type: 'dinheiro', currency: 'AOA', opening: 0 }] });
       else subs.forEach((f) => f(state));
     })();
   }
   return loading;
+}
+/** Volta a ler da base depois de uma sincronização ou de repor uma cópia. */
+async function reloadWallet() {
+  await writesIdle();
+  try { const { s } = await readSql(); emit({ ...s }, false); } catch {}
 }
 export const getWallet = async () => { await ensureWallet(); return state; };
 export function useWallet() {

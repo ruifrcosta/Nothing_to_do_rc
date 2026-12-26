@@ -1,4 +1,5 @@
 import { getQuoteOfDay } from '../modules/motivation/quotes';
+import { LearnWidget } from '../core/learnUi';
 import React, { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, Easing, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import * as Calendar from 'expo-calendar/legacy';
@@ -26,7 +27,7 @@ import { QUOTES, dayIndex } from '../data/offline';
  */
 
 export type Size = 's' | 'm' | 'l';
-export type WidgetType = 'clock' | 'digital' | 'date' | 'weather' | 'battery' | 'torch' | 'music' | 'event' | 'holiday' | 'quote' | 'fdaie' | 'search';
+export type WidgetType = 'clock' | 'digital' | 'date' | 'weather' | 'battery' | 'torch' | 'music' | 'event' | 'holiday' | 'quote' | 'fdaie' | 'search' | 'aprende';
 export type WidgetBg = 'cartao' | 'transparente' | 'invertido';
 /** ink e transparency sobrepõem-se às escolhas gerais (Definições, Ecrã inicial); sem eles, seguem-nas. */
 export type WidgetOpts = { bg?: WidgetBg; seconds?: boolean; showDate?: boolean; ink?: InkPref; transparency?: number | null };
@@ -46,6 +47,7 @@ export const WIDGETS: Record<WidgetType, Def> = {
   holiday: { label: 'Próximo feriado', sizes: ['s', 'm'], min: [1, 1], max: [4, 1] },
   quote: { label: 'Frase do dia', sizes: ['m', 'l'], min: [2, 1], max: [4, 3] },
   fdaie: { label: 'FDAIE', sizes: ['m', 's'], min: [1, 1], max: [4, 1] },
+  aprende: { label: 'Próximas apps', sizes: ['m', 'l'], min: [2, 1], max: [4, 2] },
   search: { label: 'Pesquisa', sizes: ['m'], min: [2, 1], max: [4, 1] },
 };
 
@@ -546,6 +548,8 @@ const QuoteW = memo(function QuoteW({ w, h }: WProps) {
   );
 });
 
+const LearnW = memo(function LearnW({ height }: WProps) { return <LearnWidget height={height} />; });
+
 const FdaieW = memo(function FdaieW({ w, theme }: WProps) {
   const { go } = useNav();
   const press = usePress();
@@ -584,7 +588,7 @@ const SearchW = memo(function SearchW({ theme }: WProps) {
 
 const RENDER: Record<WidgetType, React.ComponentType<WProps>> = {
   clock: AnalogClock, digital: DigitalClock, date: DateW, weather: WeatherW, battery: BatteryW, torch: TorchW,
-  music: MusicW, event: EventW, holiday: HolidayW, quote: QuoteW, fdaie: FdaieW, search: SearchW,
+  music: MusicW, event: EventW, holiday: HolidayW, quote: QuoteW, fdaie: FdaieW, search: SearchW, aprende: LearnW,
 };
 
 // ---- caixa de cada widget

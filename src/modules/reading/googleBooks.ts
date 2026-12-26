@@ -1,5 +1,5 @@
 import { getJson, HttpError, qs } from '../../core/http';
-import { load, save } from '../../core/storage';
+import { secretLoad, secretSave } from '../../core/security';
 import { cached, cooldown, plain, spacer } from '../anime/net';
 
 /*
@@ -14,8 +14,8 @@ const space = spacer(300);
 const pause = cooldown('Google Books');
 const H = 3600000;
 
-export const getGoogleKey = () => load<string>(KEY, '');
-export const setGoogleKey = (k: string) => save(KEY, k.trim());
+export const getGoogleKey = () => secretLoad(KEY);
+export const setGoogleKey = (k: string) => secretSave(KEY, k.trim());
 
 export type GBook = {
   id: string; title: string; subtitle?: string; authors: string[]; publisher?: string; date?: string; pages?: number; categories: string[];

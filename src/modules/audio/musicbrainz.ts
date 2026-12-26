@@ -1,5 +1,5 @@
 import { getJson, HttpError, qs } from '../../core/http';
-import { load, save } from '../../core/storage';
+import { secretLoad, secretSave } from '../../core/security';
 import { cached, cooldown, spacer } from '../anime/net';
 
 /*
@@ -158,8 +158,8 @@ export async function topRecordings(artistId: string): Promise<LbTop[]> {
 // ---- Last.fm, opcional, com a chave da pessoa
 
 const LF_KEY = 'audio:lastfmKey';
-export const getLastfmKey = () => load<string>(LF_KEY, '');
-export const setLastfmKey = (k: string) => save(LF_KEY, k.trim());
+export const getLastfmKey = () => secretLoad(LF_KEY);
+export const setLastfmKey = (k: string) => secretSave(LF_KEY, k.trim());
 
 export async function lastfmSimilar(name: string, mbid: string | undefined, key: string): Promise<{ name: string; mbid?: string }[]> {
   if (!key) return [];
