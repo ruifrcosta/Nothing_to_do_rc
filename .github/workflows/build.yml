@@ -8,6 +8,8 @@ on:
       - "docs/**"
       - ".github/readme/**"
       - "scripts/readme/**"
+      - "scripts/verificar-apis.py"
+      - ".github/workflows/apis.yml"
 permissions:
   contents: write
 jobs:

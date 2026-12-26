@@ -1,0 +1,16 @@
+name: Verificar APIs
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * *"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/verificar-apis.py"
+      - ".github/workflows/apis.yml"
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/verificar-apis.py
