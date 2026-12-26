@@ -1,0 +1,181 @@
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
+import { Ponto, type DeviceInfo, type InstalledApp, type Role } from '../../modules/ponto';
+import { load, save } from './storage';
+
+/**
+ * O NOTHING como ecrã inicial: apps instaladas, barra inferior e preferências.
+ * Só funciona na app Android; noutras plataformas as listas ficam vazias.
+ */
+
+export type DockItem = { kind: 'app'; package: string; activity?: string } | { kind: 'module'; id: string };
+
+let apps: InstalledApp[] | null = null;
+let mono: boolean | null = null;
+let dock: DockItem[] | null = null;
+let isDefault = false;
+const appListeners = new Set<(a: InstalledApp[]) => void>();
+const dockListeners = new Set<(d: DockItem[]) => void>();
+const defaultListeners = new Set<(v: boolean) => void>();
+let watching = false;
+
+export const launcherAvailable = () => !!Ponto;
+
+export function device(): DeviceInfo | null {
+  try {
+    return Ponto?.device() ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Nome da loja que o aparelho tem: Play Store ou, numa Huawei sem Google, AppGallery. */
+export function storeName(): string {
+  const d = device();
+  if (d && !d.hasPlayStore && d.hasAppGallery) return 'AppGallery';
+  return 'Play Store';
+}
+
+export async function getMono(): Promise<boolean> {
+  if (mono === null) mono = await load('launcher:mono', true);
+  return mono;
+}
+
+export async function setMono(v: boolean) {
+  mono = v;
+  await save('launcher:mono', v);
+  await refreshApps();
+}
+
+export async function refreshApps(): Promise<InstalledApp[]> {
+  if (!Ponto) return [];
+  try {
+    const list = await Ponto.listApps(await getMono());
+    apps = list;
+    appListeners.forEach((l) => l(list));
+    return list;
+  } catch {
+    return apps ?? [];
+  }
+}
+
+function checkDefault() {
+  if (!Ponto) return;
+  try {
+    isDefault = Ponto.isDefaultLauncher();
+  } catch {
+    isDefault = false;
+  }
+  defaultListeners.forEach((l) => l(isDefault));
+}
+
+function watch() {
+  if (watching || !Ponto) return;
+  watching = true;
+  checkDefault();
+  // Ao voltar ao NOTHING, a lista reflecte apps instaladas ou removidas entretanto.
+  AppState.addEventListener('change', (s) => {
+    if (s === 'active') {
+      refreshApps();
+      checkDefault();
+    }
+  });
+}
+
+export function isDefaultLauncher() {
+  watch();
+  return isDefault;
+}
+
+export function useInstalledApps() {
+  const [list, setList] = useState<InstalledApp[]>(apps ?? []);
+  const [loading, setLoading] = useState(!apps && !!Ponto);
+  useEffect(() => {
+    watch();
+    appListeners.add(setList);
+    if (!apps) refreshApps().finally(() => setLoading(false));
+    return () => {
+      appListeners.delete(setList);
+    };
+  }, []);
+  return { apps: list, loading };
+}
+
+export function useIsDefaultLauncher() {
+  const [v, setV] = useState(isDefault);
+  useEffect(() => {
+    watch();
+    defaultListeners.add(setV);
+    checkDefault();
+    return () => {
+      defaultListeners.delete(setV);
+    };
+  }, []);
+  return v;
+}
+
+async function defaultDock(): Promise<DockItem[]> {
+  if (!Ponto) return [{ kind: 'module', id: 'music' }, { kind: 'module', id: 'assistant' }];
+  let roles: Record<Role, string | null> = { phone: null, messages: null, camera: null, browser: null };
+  try {
+    roles = Ponto.defaultApps();
+  } catch {}
+  const items = (['phone', 'messages', 'camera', 'browser'] as Role[])
+    .map((r) => roles[r])
+    .filter((p): p is string => !!p)
+    .map((p) => ({ kind: 'app', package: p }) as DockItem);
+  return items.length ? items : [{ kind: 'module', id: 'music' }];
+}
+
+export async function getDock(): Promise<DockItem[]> {
+  if (!dock) {
+    const saved = await load<DockItem[] | null>('launcher:dock', null);
+    dock = saved ?? (await defaultDock());
+  }
+  return dock;
+}
+
+export async function setDock(next: DockItem[]) {
+  dock = next.slice(0, 5);
+  await save('launcher:dock', dock);
+  dockListeners.forEach((l) => l(dock!));
+}
+
+export const sameItem = (a: DockItem, b: DockItem) =>
+  a.kind === b.kind && (a.kind === 'module' ? a.id === (b as any).id : a.package === (b as any).package);
+
+export async function toggleDock(item: DockItem) {
+  const cur = await getDock();
+  await setDock(cur.some((x) => sameItem(x, item)) ? cur.filter((x) => !sameItem(x, item)) : [...cur, item]);
+}
+
+export function useDock() {
+  const [d, setD] = useState<DockItem[]>(dock ?? []);
+  useEffect(() => {
+    dockListeners.add(setD);
+    getDock().then(setD);
+    return () => {
+      dockListeners.delete(setD);
+    };
+  }, []);
+  return d;
+}
+
+export function openInstalled(a: Pick<InstalledApp, 'package'> & { activity?: string | null }) {
+  return Ponto?.launchApp(a.package, a.activity ?? null) ?? false;
+}
+
+export function openAppInfo(pkg: string) {
+  return Ponto?.openAppInfo(pkg) ?? false;
+}
+
+export function uninstall(pkg: string) {
+  return Ponto?.uninstallApp(pkg) ?? false;
+}
+
+export function openHomeSettings() {
+  return Ponto?.openHomeSettings() ?? false;
+}
+
+/** Remove acentos para a pesquisa encontrar "musica" e "Música". */
+export const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

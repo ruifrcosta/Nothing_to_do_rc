@@ -5,14 +5,15 @@ import { useNav } from '../../core/nav';
 import { useTheme } from '../../core/theme';
 import { load, save } from '../../core/storage';
 import { Ponto } from '../../../modules/ponto';
+import { isDefaultLauncher, setMono, storeName } from '../../core/launcher';
 import { Button, Card, Chip, Chips, Dot, Row, Screen, SectionTitle, T } from '../../ui/kit';
 
 type Need = { id: string; name: string; role: string; pkgs: string[]; store: string; site: string; required: boolean };
 
 // Apps de que o tema depende. Os pacotes estão declarados no manifesto do módulo nativo.
 const NEEDS: Need[] = [
-  { id: 'lawnchair', name: 'Lawnchair', role: 'ecrã inicial, ícones e fundo vivo', pkgs: ['app.lawnchair.play', 'app.lawnchair'], store: 'app.lawnchair.play', site: 'https://lawnchair.app', required: true },
-  { id: 'arcticons', name: 'Arcticons', role: 'ícones lineares para as tuas apps', pkgs: ['com.donnnno.arcticons', 'com.donnnno.arcticons.light', 'com.donnnno.arcticons.daynight'], store: 'com.donnnno.arcticons', site: 'https://f-droid.org/packages/com.donnnno.arcticons/', required: true },
+  { id: 'lawnchair', name: 'Lawnchair', role: 'ecrã inicial alternativo, se não quiser usar o NOTHING (opcional)', pkgs: ['app.lawnchair.play', 'app.lawnchair'], store: 'app.lawnchair.play', site: 'https://lawnchair.app', required: false },
+  { id: 'arcticons', name: 'Arcticons', role: 'ícones lineares no Lawnchair (opcional; o NOTHING já mostra os ícones em monocromático)', pkgs: ['com.donnnno.arcticons', 'com.donnnno.arcticons.light', 'com.donnnno.arcticons.daynight'], store: 'com.donnnno.arcticons', site: 'https://f-droid.org/packages/com.donnnno.arcticons/', required: false },
   { id: 'klwp', name: 'KLWP', role: 'fundo vivo com animações (opcional)', pkgs: ['org.kustom.wallpaper'], store: 'org.kustom.wallpaper', site: 'https://kustom.rocks', required: false },
 ];
 
@@ -89,9 +90,9 @@ function PontoHome() {
   const missingAlert = async (n: Need, canSkip: boolean) => {
     const v = await askUser({
       title: `${n.name} não está instalado`,
-      body: `O tema usa o ${n.name} para ${n.role}. Instala-o e volta aqui. O NOTHING não instala nada sozinho.`,
+      body: `O ${n.name} serve para ${n.role}. Instale-o na loja e volte aqui. O NOTHING não instala nada sozinho.`,
       choices: [
-        { label: 'Instalar na Play Store', value: 'store' },
+        { label: `Instalar na ${storeName()}`, value: 'store' },
         { label: 'Página oficial', value: 'site', kind: 'ghost' },
         ...(canSkip ? [{ label: 'Continuar sem ele', value: 'skip', kind: 'ghost' as const }] : []),
         { label: 'Cancelar', value: 'cancel', kind: 'ghost' },
@@ -114,28 +115,25 @@ function PontoHome() {
       if (await Ponto.applyWallpapers(dark, style)) done.push('Fundos de bloqueio e início');
       Ponto.setWidgetTheme(dark);
 
-      const lc = installed.lawnchair;
-      if (lc && Ponto.defaultHome() !== lc) {
-        const v = await askUser({ title: 'Escolhe o Lawnchair', body: 'O Android não deixa nenhuma app mudar o ecrã inicial por ti. Vou abrir a definição: escolhe Lawnchair e volta aqui.', choices: [{ label: 'Abrir', value: 'go' }, { label: 'Saltar', value: 'skip', kind: 'ghost' }] });
-        if (v === 'go' && Ponto.openHomeSettings()) { await waitReturn(); done.push('Ecrã inicial: Lawnchair'); }
+      if (!isDefaultLauncher()) {
+        const v = await askUser({ title: 'Escolha o NOTHING', body: 'O Android não deixa nenhuma app mudar o ecrã inicial sozinha. Vou abrir a definição: escolha NOTHING e volte aqui. O botão de início passa a abrir o NOTHING, com as suas apps e as do NOTHING.', choices: [{ label: 'Abrir', value: 'go' }, { label: 'Saltar', value: 'skip', kind: 'ghost' }] });
+        if (v === 'go' && Ponto.openHomeSettings()) { await waitReturn(); if (isDefaultLauncher()) done.push('Ecrã inicial: NOTHING'); }
+      } else {
+        done.push('Ecrã inicial: NOTHING');
       }
+      await setMono(true);
+      done.push('Ícones das apps em monocromático');
 
-      const ic = installed.arcticons;
-      if (ic) {
-        const v = await askUser({ title: 'Aplica os ícones', body: `Vou abrir o ${dark ? 'Arcticons' : 'Arcticons Black, se o tiveres'}. Toca em Aplicar e escolhe o Lawnchair. Se não vires esse botão, nas definições do Lawnchair escolhe o pacote de ícones Arcticons e desliga as etiquetas das apps.`, choices: [{ label: 'Abrir', value: 'go' }, { label: 'Saltar', value: 'skip', kind: 'ghost' }] });
-        if (v === 'go' && Ponto.openApp(ic)) { await waitReturn(); done.push('Ícones Arcticons'); }
-      }
-
-      if (Ponto.canPinWidgets()) {
-        const v = await askUser({ title: 'Adicionar 5 widgets', body: 'Relógio, leitor, semana, bateria e pesquisa. O ecrã inicial mostra uma janela para cada um: toca em Adicionar.', choices: [{ label: 'Começar', value: 'go' }, { label: 'Saltar', value: 'skip', kind: 'ghost' }] });
+      if (!isDefaultLauncher() && Ponto.canPinWidgets()) {
+        const v = await askUser({ title: 'Adicionar 5 widgets', body: 'Relógio, leitor, semana, bateria e pesquisa. O ecrã inicial mostra uma janela para cada um: toque em Adicionar.', choices: [{ label: 'Começar', value: 'go' }, { label: 'Saltar', value: 'skip', kind: 'ghost' }] });
         if (v === 'go') {
           for (const w of WIDGETS) {
             setStatus(`Widget: ${w.name}`);
             if (Ponto.pinWidget(w.id)) { await waitReturn(); done.push(`Widget ${w.name}`); }
           }
         }
-      } else {
-        done.push('Widgets: toca sem largar no ecrã inicial, Widgets, NOTHING');
+      } else if (!isDefaultLauncher()) {
+        done.push('Widgets: toque sem largar no ecrã inicial, Widgets, NOTHING');
       }
 
       if (!Ponto.hasMediaAccess()) {
@@ -155,7 +153,7 @@ function PontoHome() {
   if (!Ponto) {
     return (
       <Screen title="Tema Ponto">
-        <Card><T>O tema Ponto aplica fundos, ícones e widgets num telefone Android. Abre o NOTHING instalado no teu Samsung para o usar.</T></Card>
+        <Card><T>O tema Ponto aplica fundos, ícones e widgets num telefone ou tablet Android. Abra o NOTHING instalado no aparelho para o usar.</T></Card>
       </Screen>
     );
   }
@@ -188,16 +186,16 @@ function PontoHome() {
 
       <SectionTitle>Um passo de cada vez</SectionTitle>
       <Row title="Aplicar fundos de ecrã" subtitle="bloqueio e início, sem confirmação" onPress={async () => setStatus((await Ponto!.applyWallpapers(dark, style)) ? 'Fundos aplicados.' : 'Não consegui aplicar os fundos.')} />
-      <Row title="Escolher o ecrã inicial" subtitle="o Android pede que escolhas o Lawnchair" onPress={() => Ponto!.openHomeSettings()} />
-      <Row title="Aplicar os ícones" subtitle="abre o Arcticons" onPress={() => { const p = installed.arcticons; if (p) Ponto!.openApp(p); else missingAlert(NEEDS[1], false); }} />
+      <Row title="Escolher o ecrã inicial" subtitle="o Android pede que escolha o NOTHING" onPress={() => Ponto!.openHomeSettings()} />
+      <Row title="Ícones em monocromático" subtitle="aplica-se às apps do ecrã inicial NOTHING" onPress={async () => { await setMono(true); setStatus('Ícones em monocromático.'); }} />
       {WIDGETS.map((w) => <Row key={w.id} title={`Adicionar widget: ${w.name}`} subtitle="o ecrã inicial pede para confirmar" onPress={() => Ponto!.pinWidget(w.id)} />)}
       <Row title="Ligar o leitor de música" subtitle="acesso às notificações para título e capa" onPress={() => Ponto!.openMediaAccess()} />
       <Row title="Fundo do WhatsApp" subtitle="guarda em Imagens, Ponto" onPress={() => setStatus(Ponto!.saveWhatsappWallpaper(dark) ? 'Guardado em Imagens, Ponto. No WhatsApp: Definições, Conversas, Fundo da conversa, As minhas fotos.' : 'Não consegui guardar o fundo.')} />
       <Row title="Animações mais rápidas" subtitle="opções de programador, escalas em 0,5x" onPress={() => Ponto!.openDevOptions()} />
 
-      <SectionTitle>O que o Android pede para confirmares</SectionTitle>
+      <SectionTitle>O que o Android pede para confirmar</SectionTitle>
       <Card>
-        <T size={14} muted>{'1. Escolher o Lawnchair como ecrã inicial.\n2. Aplicar os ícones no Arcticons ou no Lawnchair.\n3. Adicionar cada widget, na janela do ecrã inicial.\n4. Dar acesso às notificações, para o leitor mostrar título e capa.\n5. Instalar apps: a Play Store abre e tocas em Instalar.\nOs fundos aplicam-se sem confirmação.'}</T>
+        <T size={14} muted>{`1. Escolher o NOTHING como ecrã inicial.\n2. Dar acesso às notificações, para o leitor mostrar título e capa.\n3. Com outro ecrã inicial: adicionar cada widget, na janela que esse ecrã mostra.\n4. Instalar apps: a ${storeName()} abre e toque em Instalar.\nOs fundos e os ícones aplicam-se sem confirmação.`}</T>
       </Card>
 
       <Modal visible={!!ask} transparent animationType="fade" onRequestClose={() => answer.current('cancel')}>
@@ -224,7 +222,7 @@ function PontoCard() {
   return (
     <Card onPress={() => go('ponto')} accessibilityLabel="Abrir o tema Ponto">
       <Dot size={22}>Tema Ponto</Dot>
-      <T size={14} muted style={{ marginTop: 6 }}>Fundos, ícones e widgets em pontos para o teu Samsung, com um toque.</T>
+      <T size={14} muted style={{ marginTop: 6 }}>Fundos, ícones e ecrã inicial em pontos, com um toque.</T>
     </Card>
   );
 }

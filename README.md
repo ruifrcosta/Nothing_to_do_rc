@@ -23,7 +23,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/numeros-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/numeros-claro.svg">
-  <img src=".github/readme/numeros-escuro.svg" alt="12 módulos, 2824 APIs públicas, 5 widgets nativos, licença MIT" width="100%">
+  <img src=".github/readme/numeros-escuro.svg" alt="12 apps do NOTHING, 2824 APIs públicas, telefones Android, Huawei e tablets, licença MIT" width="100%">
 </picture>
 
 <br>
@@ -37,7 +37,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/passos-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/passos-claro.svg">
-  <img src=".github/readme/passos-escuro.svg" alt="Instalar em quatro passos: descarregar, permitir, instalar e aplicar o tema." width="100%">
+  <img src=".github/readme/passos-escuro.svg" alt="Instalar em quatro passos: descarregar, permitir, instalar e escolher o NOTHING como ecrã inicial." width="100%">
 </picture>
 
 <details>
@@ -49,7 +49,8 @@
 3. Na primeira vez, o Android pede autorização: **Definições, Instalar apps desconhecidas**, escolha a app que abriu o ficheiro (Chrome ou Os Meus Ficheiros) e active **Permitir**. Volte e toque de novo no ficheiro.
 4. Se o Google Play Protect avisar que a app não é conhecida, toque em **Mais detalhes, Instalar mesmo assim**. O aviso aparece porque a app não vem da Play Store.
 5. Abra o NOTHING. Na primeira utilização de Mapas ou do cartão do tempo, a app pede a localização; pode recusar e a app usa Luanda como referência.
-6. Para o tema, abra **Tema Ponto** e toque em **Aplicar tudo**. O Android pede que confirme o ecrã inicial, os ícones e cada widget.
+6. Quando o NOTHING pedir, toque em **Escolher** e seleccione **NOTHING** na lista de ecrãs iniciais. O botão de início do telefone passa a abrir o NOTHING. Para voltar ao ecrã anterior: **Definições, Apps, Apps predefinidas, Ecrã inicial**.
+7. Para os fundos, abra **Tema Ponto** e toque em **Aplicar tudo**.
 
 Para actualizar, descarregue o APK mais recente e instale por cima. Os dados guardados mantêm-se.
 
@@ -66,11 +67,11 @@ Para actualizar, descarregue o APK mais recente e instale por cima. Os dados gua
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/modulos-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/modulos-claro.svg">
-  <img src=".github/readme/modulos-escuro.svg" alt="Os doze módulos do NOTHING" width="100%">
+  <img src=".github/readme/modulos-escuro.svg" alt="As doze apps do NOTHING" width="100%">
 </picture>
 
 <details>
-<summary>O que cada módulo faz</summary>
+<summary>O que cada app do NOTHING faz</summary>
 <br>
 
 **Página inicial.** Relógio em pontos, pesquisa global, atalhos para os 12 módulos e cartões inteligentes: assistente com tarefas, tempo no local, versículo do dia, frase do dia, rádio a tocar, treino da semana, notícias e catálogo de APIs. A ordem dos atalhos e dos cartões segue os módulos que mais usa.
@@ -97,6 +98,18 @@ Para actualizar, descarregue o APK mais recente e instale por cima. Os dados gua
 <br>
 
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-ecra-escuro.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-ecra-claro.svg">
+  <img src=".github/readme/titulo-ecra-escuro.svg" alt="Ecrã inicial" width="100%">
+</picture>
+
+- **As suas apps e as do NOTHING juntas.** A página inicial mostra o relógio, a pesquisa, as apps do NOTHING e os cartões do dia. Deslize para cima na barra inferior, ou toque no botão de pontos, para abrir a gaveta com todas as apps instaladas, por ordem alfabética e com pesquisa.
+- **Barra inferior.** Começa com o telefone, as mensagens, a câmara e o navegador do aparelho. Toque sem largar numa app para a fixar ou retirar da barra, ver as informações ou desinstalar (o Android confirma sempre).
+- **Ícones em monocromático**, desenhados pelo NOTHING, ou originais, em Definições.
+- **Tablets.** A grelha passa de 4 para até 8 colunas e o ecrã roda com o aparelho. Nos telefones fica na vertical.
+- **Huawei.** Em telefones e tablets Huawei sem serviços Google, os botões de instalar abrem a AppGallery e a localização usa a última posição conhecida pelo Android. Funciona com EMUI e HarmonyOS até à versão 4. O HarmonyOS NEXT (5.0 e seguintes) não instala APK Android.
+
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-tema-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-tema-claro.svg">
   <img src=".github/readme/titulo-tema-escuro.svg" alt="Tema Ponto" width="100%">
@@ -115,7 +128,7 @@ Para actualizar, descarregue o APK mais recente e instale por cima. Os dados gua
   <img src=".github/readme/widgets-escuro.svg" alt="Os cinco widgets nativos do tema Ponto: relógio, leitor de música, semana, bateria e pesquisa." width="100%">
 </picture>
 
-O ecrã Tema Ponto aplica os fundos de bloqueio e de início, adiciona os cinco widgets nativos e liga o leitor de música à app que estiver a tocar. Os ícones vêm do Arcticons, aplicados no Lawnchair. Quando uma destas apps falta, o NOTHING mostra o aviso e abre a Play Store ou a página oficial. Tudo funciona sem root.
+O ecrã Tema Ponto aplica os fundos de bloqueio e de início, põe o NOTHING como ecrã inicial com ícones em monocromático e liga o leitor de música à app que estiver a tocar. Os cinco widgets nativos ficam disponíveis para quem preferir outro ecrã inicial, como o Lawnchair. Tudo funciona sem root.
 
 <br>
 

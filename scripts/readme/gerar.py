@@ -16,15 +16,15 @@ def hero(t, k):
     b = [card(0, 0, W, h, t, 40), dotgrid(18, 18, W - 36, h - 36, 22, t['grid'])]
     b.append(f'<circle class="pulse" cx="66" cy="76" r="6" fill="{t["red"]}"/>')
     b.append(label(84, 81, 'Primeiro projecto open source de Rui Costa', t, color=t['red']))
-    b.append(label(W - 64, 81, 'Android', t, 'end', t['ink']))
+    b.append(label(W - 64, 81, 'Ecrã inicial', t, 'end', t['ink']))
     m, nw = matrix('NOTHING', 64, 150, 20, 7.4, t['ink'], cls='in')
     b.append(m)
     b.append(f'<circle class="pulse" cx="{64 + nw + 40}" cy="{150 + 6 * 20}" r="11" fill="{t["red"]}"/>')
-    for i, ln in enumerate(wrap('Música, streaming, treino, leitura, Bíblia, mapas, notícias, chat, assistente e 2824 APIs públicas, '
-                                'numa só app, com o tema Ponto para Samsung.', 25, 760)):
+    for i, ln in enumerate(wrap('Um ecrã inicial para Android, Huawei e tablets: as suas apps e as do NOTHING, com música, streaming, '
+                                'treino, leitura, Bíblia, mapas, notícias, chat, assistente e 2824 APIs públicas.', 25, 820)):
         b.append(text(66, 352 + i * 36, ln, 25, t['muted']))
-    return svg(W, h, ''.join(b), 'gm', 'NOTHING. Primeiro projecto open source de Rui Costa. Música, streaming, treino, '
-               'leitura, Bíblia, mapas, notícias, chat, assistente e 2824 APIs públicas, numa só app, com o tema Ponto para Samsung.')
+    return svg(W, h, ''.join(b), 'gm', 'NOTHING. Primeiro projecto open source de Rui Costa. Um ecrã inicial para Android, Huawei e tablets, '
+               'com as suas apps e as do NOTHING.')
 
 
 def botao(t, k):
@@ -43,7 +43,7 @@ def botao(t, k):
 
 
 def numeros(t, k):
-    items = [('12', 'módulos'), ('2824', 'APIs públicas'), ('5', 'widgets nativos'), ('MIT', 'licença')]
+    items = [('12', 'apps do NOTHING'), ('2824', 'APIs públicas'), ('3', 'tipos de aparelho'), ('MIT', 'licença')]
     gap = 20
     cw = (W - 3 * gap) / 4
     h = 170
@@ -54,13 +54,13 @@ def numeros(t, k):
         m, _ = matrix(n, x + 30, 40, 8, 3, t['red'] if i == 0 else t['ink'])
         b.append(m)
         b.append(label(x + 30, 136, lab, t))
-    return svg(W, h, ''.join(b), 'm', '12 módulos, 2824 APIs públicas, 5 widgets nativos, licença MIT')
+    return svg(W, h, ''.join(b), 'm', '12 apps do NOTHING, 2824 APIs públicas, telefones Android, Huawei e tablets, licença MIT')
 
 
 PASSOS = [('Descarregar', 'No telefone, toque em Descarregar APK.'),
           ('Permitir', 'Autorize instalar apps desconhecidas quando o Android pedir.'),
           ('Instalar', 'Se o Play Protect avisar, toque em Instalar mesmo assim.'),
-          ('Aplicar', 'Abra Tema Ponto e toque em Aplicar tudo.')]
+          ('Ecrã inicial', 'Escolha o NOTHING como ecrã inicial quando a app pedir.')]
 
 
 def passos(t, k):
@@ -212,7 +212,7 @@ def principios(t, k):
     return svg(W, h, ''.join(b), 'g', alt)
 
 
-SECCOES = [('instalar', 'INSTALAR'), ('modulos', 'MÓDULOS'), ('tema', 'TEMA PONTO'), ('principios', 'PRINCÍPIOS'),
+SECCOES = [('instalar', 'INSTALAR'), ('modulos', 'APPS DO NOTHING'), ('ecra', 'ECRÃ INICIAL'), ('tema', 'TEMA PONTO'), ('principios', 'PRINCÍPIOS'),
            ('documentacao', 'DOCUMENTAÇÃO')]
 
 

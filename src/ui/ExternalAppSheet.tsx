@@ -4,6 +4,8 @@ import * as WebBrowser from 'expo-web-browser';
 import { useTheme } from '../core/theme';
 import { EXTERNAL_APPS, checkApp, openUrl, storeUrl, type Availability, type ExternalApp } from '../core/externalApps';
 import { Button, Dot, T } from './kit';
+import { Ponto } from '../../modules/ponto';
+import { storeName } from '../core/launcher';
 
 type Request = {
   appId: keyof typeof EXTERNAL_APPS | string;
@@ -69,7 +71,7 @@ export function ExternalAppProvider({ children }: { children: React.ReactNode })
             <T size={13} muted>O NOTHING não instala apps por si. A instalação é feita na loja oficial.</T>
             <View style={{ gap: 8, marginTop: 6 }}>
               {state.availability !== 'installed' && (
-                <Button label={`Instalar ${state.app.name}`} onPress={() => run(() => openUrl(storeUrl(state.app)))} />
+                <Button label={Platform.OS === 'android' && Ponto ? `Instalar na ${storeName()}` : `Instalar ${state.app.name}`} onPress={() => run(() => (Platform.OS === 'android' && Ponto ? Ponto.openStore(state.app.androidPackage) : openUrl(storeUrl(state.app))))} />
               )}
               <Button kind="ghost" label="Abrir página oficial" onPress={() => run(() => (Platform.OS === 'web' ? openUrl(state.req.webUrl) : WebBrowser.openBrowserAsync(state.req.webUrl)))} />
               {state.req.alternative && (

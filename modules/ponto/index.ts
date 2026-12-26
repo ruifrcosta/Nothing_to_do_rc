@@ -17,6 +17,23 @@ export type PontoNative = {
   openMediaAccess(): boolean;
   saveWhatsappWallpaper(dark: boolean): boolean;
   openDevOptions(): boolean;
+  isDefaultLauncher(): boolean;
+  listApps(mono: boolean): Promise<InstalledApp[]>;
+  launchApp(pkg: string, activity?: string | null): boolean;
+  openAppInfo(pkg: string): boolean;
+  uninstallApp(pkg: string): boolean;
+  defaultApps(): Record<Role, string | null>;
+  openRole(role: Role): boolean;
+  device(): DeviceInfo;
+  lastLocation(): { lat: number; lon: number } | null;
+  fitOrientation(): boolean;
+};
+
+export type Role = 'phone' | 'messages' | 'camera' | 'browser';
+export type InstalledApp = { label: string; package: string; activity: string; icon: string | null };
+export type DeviceInfo = {
+  manufacturer: string; model: string; sdk: number; isTablet: boolean;
+  hasPlayStore: boolean; hasAppGallery: boolean; isHuawei: boolean;
 };
 
 export const Ponto: PontoNative | null = Platform.OS === 'android' ? requireOptionalNativeModule<PontoNative>('Ponto') : null;

@@ -45,11 +45,13 @@ jobs:
           make_latest: true
           files: nothing.apk
           body: |
-            APK para Android 7 ou superior.
+            APK para Android 7 ou superior: telefones, tablets e Huawei com EMUI ou HarmonyOS até à versão 4.
+            O NOTHING é também um ecrã inicial: depois de instalar, escolha-o quando a app pedir.
 
             Instalar no Samsung:
             1. No telefone, descarregue o ficheiro nothing.apk abaixo.
             2. Abra o ficheiro. Na primeira vez, o Android pede autorização para instalar apps desconhecidas: permita e volte a tocar no ficheiro.
             3. Se o Play Protect avisar, toque em Mais detalhes e Instalar mesmo assim. O aviso aparece porque a app não vem da Play Store.
+            4. Abra o NOTHING e toque em Escolher para o usar como ecrã inicial.
 
             Link directo para a versão mais recente: https://github.com/ruifrcosta/Nothing_to_do_rc/releases/latest/download/nothing.apk

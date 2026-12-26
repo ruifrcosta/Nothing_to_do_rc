@@ -1,5 +1,6 @@
 import './src/modules';
-import React from 'react';
+import React, { useEffect } from 'react';
+import { Ponto } from './modules/ponto';
 import { Platform, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
@@ -13,6 +14,8 @@ import { MiniPlayer, resolveScreen } from './src/screens';
 function Shell() {
   const { theme } = useTheme();
   const { route } = useNav();
+  // Telefones na vertical; tablets rodam com o aparelho.
+  useEffect(() => { try { Ponto?.fitOrientation(); } catch {} }, []);
   const Screen = resolveScreen(route.moduleId, route.screen);
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg, ...(Platform.OS === 'web' ? { height: '100%' as any } : {}) }}>

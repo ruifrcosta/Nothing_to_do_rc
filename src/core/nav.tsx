@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { track } from './usage';
+import { isDefaultLauncher } from './launcher';
 
 export type Route = { moduleId: string | null; screen: string; params: Record<string, unknown> };
 
@@ -31,7 +32,8 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
         back();
         return true;
       }
-      return false;
+      // Como ecrã inicial, o botão de voltar na página inicial não fecha nada.
+      return isDefaultLauncher();
     });
     return () => sub.remove();
   }, [stack.length, back]);

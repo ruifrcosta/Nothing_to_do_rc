@@ -75,8 +75,45 @@ class PontoModule : Module() {
         }
 
         Function("openStore") { id: String ->
-            start(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$id"))) ||
+            start(Launcher.storeIntent(ctx, id)) ||
                 start(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$id")))
+        }
+
+        // ---- NOTHING como ecrã inicial
+
+        Function("isDefaultLauncher") {
+            val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            ctx.packageManager.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == ctx.packageName
+        }
+
+        AsyncFunction("listApps") { mono: Boolean -> Launcher.listApps(ctx, mono) }
+
+        Function("launchApp") { pkg: String, activity: String? ->
+            val i = Launcher.launch(ctx, pkg, activity)
+            if (i == null) false else start(i)
+        }
+
+        Function("openAppInfo") { pkg: String -> start(Launcher.appInfo(pkg)) }
+
+        Function("uninstallApp") { pkg: String -> start(Launcher.uninstall(pkg)) }
+
+        Function("defaultApps") { Launcher.defaultApps(ctx) }
+
+        Function("openRole") { role: String ->
+            val i = Launcher.roleLaunch(role)
+            if (i == null) false else start(i)
+        }
+
+        Function("device") { Launcher.device(ctx) }
+
+        Function("lastLocation") { Launcher.lastLocation(ctx) }
+
+        /** Telefones ficam na vertical; tablets rodam com o aparelho. */
+        Function("fitOrientation") {
+            val act = appContext.currentActivity ?: return@Function false
+            act.requestedOrientation = if (Launcher.isTablet(ctx)) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+            else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            true
         }
 
         AsyncFunction("applyWallpapers") { dark: Boolean, style: String ->
