@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Image, Modal, Pressable, View } from 'react-native';
+import { AppState, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { LOCK_STYLES, getLockLook, lockPreview, setLockLook, type LockLook, type LockStyle } from '../../core/system';
 import { registerModule } from '../../core/registry';
 import { useNav } from '../../core/nav';
 import { ACCENTS, useTheme } from '../../core/theme';
@@ -7,7 +8,7 @@ import { READY_THEMES, applyReadyTheme, currentReadyTheme, undoReadyTheme, type 
 import { load, save } from '../../core/storage';
 import { Ponto } from '../../../modules/ponto';
 import { isDefaultLauncher, setMono, openHomeSettings } from '../../core/launcher';
-import { Button, Card, Chip, Chips, Dot, Row, Screen, SectionTitle, T } from '../../ui/kit';
+import { Button, Card, Chip, Chips, Dot, Loading, Row, Screen, SectionTitle, Sheet, T } from '../../ui/kit';
 
 const WIDGETS = [
   { id: 'clock', name: 'relógio' },
@@ -153,6 +154,8 @@ function PontoHome() {
       {!!status && <T size={14} muted>{status}</T>}
       <Row title="Desfazer o último tema" subtitle="volta às cores, ao ecrã inicial e aos widgets de antes" onPress={async () => flash((await undoReadyTheme()) ? 'Voltei ao que tinha antes.' : 'Não há tema para desfazer.')} />
 
+      {!!Ponto && <LockThemes onDone={flash} />}
+
       {!Ponto ? null : <>
       <SectionTitle>Tema Ponto clássico</SectionTitle>
       <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -186,10 +189,8 @@ function PontoHome() {
       </Card>
       </>}
 
-      <Modal visible={!!preview} transparent animationType="slide" onRequestClose={() => setPreview(null)}>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={() => setPreview(null)} accessibilityLabel="Fechar" />
-        {preview && (
-          <View accessibilityViewIsModal style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: theme.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, paddingBottom: 36, gap: 12 }}>
+      <Sheet visible={!!preview} onClose={() => setPreview(null)} style={{ paddingHorizontal: 24, gap: 12 }}>
+        {preview && (<>
             <View style={{ flexDirection: 'row', gap: 16 }}>
               <Image source={preview.wallpaper} style={{ width: 96, aspectRatio: 1080 / 2340, borderRadius: 16, borderWidth: 1, borderColor: theme.line }} />
               <View style={{ flex: 1, gap: 6 }}>
@@ -202,14 +203,11 @@ function PontoHome() {
             <Button kind="accent" label={applying ? 'A aplicar' : 'Aplicar ao início e ao bloqueio'} disabled={applying} onPress={() => applyTheme(preview, true)} />
             <Button label="Só ao ecrã inicial" disabled={applying} onPress={() => applyTheme(preview, false)} />
             <Button kind="ghost" label="Cancelar" onPress={() => setPreview(null)} />
-          </View>
-        )}
-      </Modal>
+        </>)}
+    </Sheet>
 
-      <Modal visible={!!ask} transparent animationType="fade" onRequestClose={() => answer.current('cancel')}>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={() => answer.current('cancel')} accessibilityLabel="Fechar" />
-        {ask && (
-          <View accessibilityViewIsModal style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: theme.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, paddingBottom: 36, gap: 12 }}>
+      <Sheet visible={!!ask} onClose={() => answer.current('cancel')} style={{ paddingHorizontal: 24, gap: 12 }}>
+        {ask && (<>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: theme.accent }} />
               <Dot size={22}>{ask.title}</Dot>
@@ -218,10 +216,62 @@ function PontoHome() {
             <View style={{ gap: 8, marginTop: 6 }}>
               {ask.choices.map((c) => <Button key={c.value} kind={c.kind ?? 'solid'} label={c.label} onPress={() => answer.current(c.value)} />)}
             </View>
-          </View>
-        )}
-      </Modal>
+        </>)}
+    </Sheet>
     </Screen>
+  );
+}
+
+/** Temas do ecrã de bloqueio: pré-visualizações desenhadas no telefone, aplicadas num toque. */
+function LockThemes({ onDone }: { onDone: (m: string) => void }) {
+  const { theme } = useTheme();
+  const [look, setLook] = useState<LockLook | null>(null);
+  const [previews, setPreviews] = useState<Record<string, string | null>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => { getLockLook().then(setLook); }, []);
+  const dark = look?.dark ?? true;
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      for (const st of LOCK_STYLES) {
+        const uri = await lockPreview({ style: st.id, dark, accent: theme.accent }).catch(() => null);
+        if (!alive) return;
+        setPreviews((p) => ({ ...p, [st.id]: uri }));
+      }
+    })();
+    return () => { alive = false; };
+  }, [dark, theme.accent]);
+  const apply = async (style: LockStyle) => {
+    setBusy(style);
+    const next = { style, dark, accent: theme.accent };
+    try { await setLockLook(next); setLook(next); onDone(`Bloqueio com o tema ${LOCK_STYLES.find((x) => x.id === style)?.name}.`); }
+    catch { onDone('O Android não deixou mudar o fundo do bloqueio.'); }
+    finally { setBusy(null); }
+  };
+  return (
+    <>
+      <SectionTitle>Temas do ecrã de bloqueio</SectionTitle>
+      <T size={13} muted>O NOTHING desenha o fundo do bloqueio com a sua agenda, o tempo e a frase do dia, e refaz-o quando mudam. O relógio e o desbloqueio continuam a ser os do Android.</T>
+      <Chips>
+        <Chip label="Escuro" active={dark} onPress={() => setLook((l) => ({ ...(l ?? { style: 'semana', accent: theme.accent }), dark: true }))} />
+        <Chip label="Claro" active={!dark} onPress={() => setLook((l) => ({ ...(l ?? { style: 'semana', accent: theme.accent }), dark: false }))} />
+      </Chips>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 4 }}>
+        {LOCK_STYLES.map((st) => {
+          const on = look?.style === st.id;
+          return (
+            <Pressable key={st.id} onPress={() => apply(st.id)} disabled={!!busy} accessibilityRole="button" accessibilityLabel={`Bloqueio ${st.name}${on ? ', activo' : ''}`}
+              style={({ pressed }) => ({ width: 124, transform: [{ scale: pressed ? 0.97 : 1 }], opacity: busy && busy !== st.id ? 0.5 : 1 })}>
+              <View style={{ width: 124, aspectRatio: 9 / 19.5, borderRadius: 20, overflow: 'hidden', borderWidth: on ? 2 : StyleSheet.hairlineWidth, borderColor: on ? theme.accent : theme.line, backgroundColor: theme.card }}>
+                {previews[st.id] ? <Image source={{ uri: previews[st.id]! }} style={{ width: '100%', height: '100%' }} /> : <Loading label="" />}
+              </View>
+              <T size={14} weight="700" style={{ marginTop: 6 }}>{busy === st.id ? 'A aplicar' : st.name}</T>
+              <T size={12} muted numberOfLines={2}>{st.note}</T>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </>
   );
 }
 

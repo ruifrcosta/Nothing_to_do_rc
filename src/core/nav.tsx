@@ -3,6 +3,7 @@ import { BackHandler, Linking } from 'react-native';
 import { Ponto } from '../../modules/ponto';
 import { track } from './usage';
 import { isDefaultLauncher } from './launcher';
+import { parseApiUrl, runApi } from './api';
 
 export type Route = { moduleId: string | null; screen: string; params: Record<string, unknown>; key?: number };
 let seq = 1;
@@ -52,6 +53,8 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
   // Ligações nothingapp://m/<app>/<ecrã>, usadas pelos atalhos das Definições rápidas.
   useEffect(() => {
     const open = (url?: string | null) => {
+      const api = url ? parseApiUrl(url) : null;
+      if (api) { runApi(api).catch(() => {}); return; }
       const m = url?.match(/^nothingapp:\/\/m\/([a-z]+)(?:\/([a-z]+))?/i);
       if (m) go(m[1], m[2] ?? 'index');
     };

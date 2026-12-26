@@ -227,6 +227,50 @@ class PontoModule : Module() {
             LockScreen.apply(ctx, dark, labels.zip(texts).map { LockScreen.Item(it.first, it.second) }, day)
         }
 
+        /** Alarme na app de relógio do telefone, sem abrir a interface (pede a permissão normal SET_ALARM). */
+        Function("setAlarm") { hour: Int, minute: Int, label: String ->
+            try {
+                val i = android.content.Intent(android.provider.AlarmClock.ACTION_SET_ALARM)
+                    .putExtra(android.provider.AlarmClock.EXTRA_HOUR, hour)
+                    .putExtra(android.provider.AlarmClock.EXTRA_MINUTES, minute)
+                    .putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, label)
+                    .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                ctx.startActivity(i); true
+            } catch (e: Exception) { false }
+        }
+
+        Function("setTimer") { seconds: Int, label: String ->
+            try {
+                val i = android.content.Intent(android.provider.AlarmClock.ACTION_SET_TIMER)
+                    .putExtra(android.provider.AlarmClock.EXTRA_LENGTH, seconds)
+                    .putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, label)
+                    .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                ctx.startActivity(i); true
+            } catch (e: Exception) { false }
+        }
+
+        Function("showAlarms") {
+            try { ctx.startActivity(android.content.Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (e: Exception) { false }
+        }
+
+        /** Abre o marcador com o número escrito; a chamada só começa quando a pessoa toca em ligar. */
+        Function("dial") { number: String ->
+            try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + android.net.Uri.encode(number))).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (e: Exception) { false }
+        }
+
+        /** Bloqueio com tema: estilo, modo, cor de destaque (#RRGGBB) e fotografia opcional. */
+        AsyncFunction("setLockTheme") { style: String, dark: Boolean, accent: String, photo: String?, labels: List<String>, texts: List<String>, day: Int ->
+            val look = LockScreen.Look(style, dark, android.graphics.Color.parseColor(accent), photo)
+            LockScreen.apply(ctx, look, labels.zip(texts).map { LockScreen.Item(it.first, it.second) }, day)
+        }
+
+        AsyncFunction("lockPreview") { style: String, dark: Boolean, accent: String, photo: String?, labels: List<String>, texts: List<String>, day: Int ->
+            val look = LockScreen.Look(style, dark, android.graphics.Color.parseColor(accent), photo)
+            LockScreen.preview(ctx, look, labels.zip(texts).map { LockScreen.Item(it.first, it.second) }, day)
+        }
+
         /** Abre a escolha do fundo animado do NOTHING; o Android pergunta onde o aplicar. */
         Function("openLiveWallpaper") {
             val comp = ComponentName(ctx, PontoWallpaper::class.java)

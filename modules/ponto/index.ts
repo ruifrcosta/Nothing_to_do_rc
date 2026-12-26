@@ -48,6 +48,10 @@ export type PontoNative = {
   openPanel(kind: 'wifi' | 'internet' | 'bluetooth' | 'volume' | 'nfc' | 'location' | 'airplane' | 'battery' | 'display' | 'hotspot'): boolean;
   openEmail(): boolean;
   appsChanged(): boolean;
+  setAlarm(hour: number, minute: number, label: string): boolean;
+  setTimer(seconds: number, label: string): boolean;
+  showAlarms(): boolean;
+  dial(number: string): boolean;
   voiceAvailable(): boolean;
   listen(lang: string): Promise<string>;
   stopListening(): boolean;
@@ -67,6 +71,8 @@ export type PontoNative = {
   storageInfo(): { cache: number; data: number };
   addListener(event: 'onHome', cb: (e: { at: number }) => void): { remove(): void };
   setLockScreen(dark: boolean, labels: string[], texts: string[], day: number): Promise<boolean>;
+  setLockTheme(style: string, dark: boolean, accent: string, photo: string | null, labels: string[], texts: string[], day: number): Promise<boolean>;
+  lockPreview(style: string, dark: boolean, accent: string, photo: string | null, labels: string[], texts: string[], day: number): Promise<string | null>;
   openLiveWallpaper(): boolean;
   isLiveWallpaperActive(): boolean;
   appVersion(): { name: string; code: number };

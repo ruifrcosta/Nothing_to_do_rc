@@ -13,6 +13,12 @@ import type { InstalledApp } from '../../../modules/ponto';
 import { Ponto } from '../../../modules/ponto';
 import { searchStations, toTrack } from '../music';
 import { contextAnswer, contextFor, memoryCommand, routineCommand, splitCommands, suggestions } from './agent';
+import { API_TYPES, apiPrompt, setApiHandler } from '../../core/api';
+import { globalSearch } from '../../core/search';
+import { READY_THEMES, applyReadyTheme } from '../../core/themes';
+import { LOCK_STYLES, getLockLook, setLockLook } from '../../core/system';
+import { readEvents } from '../calendar';
+import * as Calendar from 'expo-calendar/legacy';
 import { Bubble, Button, Card, Chip, Chips, Dot, Field, Screen, T } from '../../ui/kit';
 
 type Msg = { role: 'user' | 'assistant'; content: string };
@@ -61,6 +67,72 @@ async function runAction(a: Action, d: Device): Promise<string | null> {
     return `Juntei o widget ${WIDGETS[t].label} ao ecrã inicial.`;
   }
   if (a.type === 'open_settings') { d.go(null, 'settings', a.id ? { section: a.id } : undefined); return 'A abrir as Definições.'; }
+  if (a.type === 'set_alarm' && typeof a.value === 'number') {
+    if (!Ponto) return 'Os alarmes só funcionam na app instalada no Android.';
+    const h = Math.floor(a.value / 60) % 24, m = Math.round(a.value % 60);
+    const t = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    return Ponto.setAlarm(h, m, a.query || 'NOTHING') ? `Alarme marcado para as ${t}.` : 'Este telefone não tem uma app de relógio que aceite alarmes.';
+  }
+  if (a.type === 'set_timer' && typeof a.value === 'number' && a.value > 0) {
+    if (!Ponto) return 'O temporizador só funciona na app instalada no Android.';
+    const min = Math.floor(a.value / 60), sec = a.value % 60;
+    return Ponto.setTimer(Math.round(a.value), a.query || 'NOTHING') ? `Temporizador de ${min ? `${min} min` : ''}${min && sec ? ' e ' : ''}${sec ? `${sec} s` : ''} iniciado.` : 'Este telefone não tem uma app de relógio com temporizador.';
+  }
+  if (a.type === 'show_alarms') return Ponto?.showAlarms() ? 'A abrir os alarmes.' : 'Não encontrei a app de relógio.';
+  if (a.type === 'call' && a.query) {
+    const num = a.query.replace(/[^\d+]/g, '');
+    if (num.length < 6) return 'Não percebi o número.';
+    return Ponto?.dial(num) ? `Marcador aberto com ${num}. Toque em ligar para fazer a chamada.` : 'Não consegui abrir o marcador.';
+  }
+  if (a.type === 'reminder' && a.query) {
+    const mins = typeof a.value === 'number' && a.value > 0 ? a.value : 60;
+    try {
+      const st = await readEvents(1);
+      if (!st.writable) return 'Para criar lembretes, autorize o calendário e tenha um calendário com escrita no telefone.';
+      const start = new Date(Date.now() + mins * 60000);
+      await Calendar.createEventAsync(st.writable, { title: a.query, startDate: start, endDate: new Date(start.getTime() + 15 * 60000), alarms: [{ relativeOffset: 0 }], notes: 'Criado pelo FDAIE' });
+      return `Lembrete "${a.query}" para as ${start.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}${start.toDateString() !== new Date().toDateString() ? ' de amanhã' : ''}, com aviso.`;
+    } catch { return 'O calendário não aceitou o lembrete.'; }
+  }
+  if (a.type === 'search' && a.query) {
+    const g = await globalSearch(a.query).catch(() => []);
+    const hits = g.flatMap((x) => x.results.slice(0, 2).map((r) => `${r.title} (${x.title})`)).slice(0, 5);
+    d.go(null, 'search', { q: a.query });
+    return hits.length ? `Encontrei: ${hits.join('; ')}. Abri a pesquisa com tudo.` : `Não encontrei nada sobre ${a.query}.`;
+  }
+  if (a.type === 'set_theme' && a.id) {
+    const t = READY_THEMES.find((x) => fold(x.name).includes(fold(a.id!)) || x.id === a.id);
+    if (!t) return `Não conheço o tema ${a.id}. Há: ${READY_THEMES.map((x) => x.name).join(', ')}.`;
+    const r = await applyReadyTheme(t, { lock: false });
+    return r.ok ? `Tema ${t.name} aplicado.` : `Tema ${t.name} aplicado, sem o fundo do Android.`;
+  }
+  if (a.type === 'set_lock_theme' && a.id) {
+    const st = LOCK_STYLES.find((x) => x.id === fold(a.id!) || fold(x.name) === fold(a.id!));
+    if (!st) return `Os temas de bloqueio são: ${LOCK_STYLES.map((x) => x.name).join(', ')}.`;
+    if (!Ponto) return 'O bloqueio só muda na app instalada no Android.';
+    const cur = await getLockLook();
+    await setLockLook({ ...cur, style: st.id });
+    return `Ecrã de bloqueio com o tema ${st.name}.`;
+  }
+  if (a.type === 'add_task' && a.query) {
+    const t = await loadTasks();
+    await saveTasks([...t, { id: String(Date.now()), text: a.query.slice(0, 200), done: false }]);
+    return `Adicionei "${a.query}" às suas tarefas.`;
+  }
+  return null;
+}
+
+/** Liga a API do NOTHING (ligações nothingapp://api/...) às acções do FDAIE, com a app aberta em qualquer ecrã. */
+export function ApiBridge() {
+  const { go } = useNav();
+  const player = usePlayer();
+  const { apps } = useInstalledApps();
+  const ref = useRef<Device>({ go, apps, play: async () => false });
+  ref.current = {
+    go, apps,
+    play: async (q) => { try { const l = await searchStations({ name: q }, 5); if (!l.length) return false; player.play(toTrack(l[0])); return true; } catch { return false; } },
+  };
+  useEffect(() => { setApiHandler((a) => runAction(a, ref.current)); }, []);
   return null;
 }
 
@@ -83,6 +155,35 @@ async function device(input: string, d: Device): Promise<string | null> {
   if (sty) return runAction({ type: 'set_style', id: sty[1] }, d);
   const wid = t.match(/^(?:adicionar|adiciona|juntar|junta|por|poe) (?:o )?widget (?:de |do |da )?(.+)$/);
   if (wid) return runAction({ type: 'add_widget', id: wid[1] }, d);
+  const alarm = t.match(/^(?:alarme|despertador|acorda-me|acordar|desperta-me)(?: para| as| a)? (\d{1,2})(?:[:h.](\d{2}))?h?(?: da (manha|tarde|noite))?$/);
+  if (alarm) {
+    let h = Number(alarm[1]); const m = Number(alarm[2] ?? 0);
+    if ((alarm[3] === 'tarde' || alarm[3] === 'noite') && h < 12) h += 12;
+    if (h > 23 || m > 59) return 'Não percebi a hora do alarme.';
+    return runAction({ type: 'set_alarm', value: h * 60 + m }, d);
+  }
+  const timer = t.match(/^(?:temporizador|timer|cronometro|contagem)(?: de)? (\d{1,3}) ?(segundos?|s|minutos?|min|m|horas?|h)$/);
+  if (timer) {
+    const n = Number(timer[1]); const u = timer[2][0];
+    return runAction({ type: 'set_timer', value: u === 's' ? n : u === 'h' ? n * 3600 : n * 60 }, d);
+  }
+  if (/^(mostrar|ver|abrir) (?:os )?alarmes$/.test(t)) return runAction({ type: 'show_alarms' }, d);
+  const call = t.match(/^(?:liga|ligar|telefona|telefonar)(?: para| ao| a)? ([+\d][\d\s]{5,})$/);
+  if (call) return runAction({ type: 'call', query: call[1] }, d);
+  const rem = t.match(/^lembra-me (?:de |para )?(.+?) (?:daqui a|em|dentro de) (\d{1,3}) ?(minutos?|min|horas?|h)$/);
+  if (rem) return runAction({ type: 'reminder', query: rem[1], value: Number(rem[2]) * (rem[3][0] === 'h' ? 60 : 1) }, d);
+  const remAt = t.match(/^lembra-me (?:de |para )?(.+?) as (\d{1,2})(?:[:h.](\d{2}))?h?$/);
+  if (remAt) {
+    const now = new Date(); const at = new Date(now); at.setHours(Number(remAt[2]), Number(remAt[3] ?? 0), 0, 0);
+    if (at <= now) at.setDate(at.getDate() + 1);
+    return runAction({ type: 'reminder', query: remAt[1], value: Math.round((at.getTime() - now.getTime()) / 60000) }, d);
+  }
+  const find = t.match(/^(?:procura|procurar|pesquisa|pesquisar|encontra|encontrar) (?:por )?(.+)$/);
+  if (find) return runAction({ type: 'search', query: find[1] }, d);
+  const theme = t.match(/^(?:tema|aplicar o tema|aplica o tema|muda para o tema) (.+)$/);
+  if (theme) return runAction({ type: 'set_theme', id: theme[1] }, d);
+  const lock = t.match(/^(?:bloqueio|ecra de bloqueio|tema do bloqueio) (.+)$/);
+  if (lock) return runAction({ type: 'set_lock_theme', id: lock[1] }, d);
   if (/^(mudar|trocar|escolher) (?:o )?fundo$/.test(t)) { d.go(null, 'settings', { section: 'fundo' }); return 'A abrir o fundo e os widgets.'; }
   if (/^(definicoes|abrir definicoes|abre as definicoes)$/.test(t)) return runAction({ type: 'open_settings' }, d);
   const open = t.match(/^(?:abrir|abre|abra|iniciar) (?:o |a )?(.+)$/);
@@ -120,7 +221,7 @@ async function local(input: string, tasks: Task[]): Promise<{ reply: string; tas
 }
 
 /** Conversa livre e escolha de acções com o modelo no telefone. */
-const ACTION_TYPES = ['none', 'open_module', 'play', 'torch', 'battery', 'volume', 'brightness', 'dnd', 'set_style', 'add_widget', 'open_settings', 'add_task'];
+const ACTION_TYPES = ['none', ...API_TYPES];
 const SCHEMA = {
   type: 'object', additionalProperties: false, required: ['reply', 'action'],
   properties: {
@@ -139,7 +240,7 @@ async function onDevice(history: Msg[], tasks: Task[]): Promise<{ reply: string;
     `\nTarefas: ${tasks.filter((t) => !t.done).map((t) => t.text).join('; ') || 'nenhuma'}.` +
     `\nO que a pessoa pediu para lembrar: ${c.facts.join('; ') || 'nada'}.` +
     `\nResponde sempre em JSON: "reply" com a resposta curta em português e "action" com a acção a executar (type "none" se não houver). ` +
-    `open_module usa id da app; play usa query com o nome da rádio; volume e brightness usam value de 0 a 100; torch e dnd usam on; add_task usa query com o texto da tarefa.`;
+    `Acções disponíveis:\n${apiPrompt()}`;
   const msgs: ChatMsg[] = [{ role: 'system', content: sys }, ...history.slice(-8).map((m) => ({ role: m.role, content: m.content }))];
   const r = await structured<{ reply: string; action: Action }>(msgs, SCHEMA);
   if (r && typeof r.reply === 'string') return { reply: r.reply.trim() || 'Feito.', action: r.action?.type && r.action.type !== 'none' ? r.action : undefined };

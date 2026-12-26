@@ -18,6 +18,28 @@ export async function setLockEnabled(on: boolean) { await save('lock:enabled', o
 let dark = true;
 export const setLockDark = (d: boolean) => { dark = d; };
 
+/** Temas do ecrã de bloqueio, desenhados no telefone pelo NOTHING. */
+export type LockStyle = 'semana' | 'data' | 'grelha' | 'anel' | 'linha' | 'minimo' | 'papel' | 'foto';
+export const LOCK_STYLES: { id: LockStyle; name: string; note: string }[] = [
+  { id: 'semana', name: 'Semana', note: 'Os sete dias em pontos e três cartões.' },
+  { id: 'data', name: 'Data', note: 'O dia do mês em pontos grandes.' },
+  { id: 'grelha', name: 'Grelha', note: 'O mês inteiro em pontos, hoje em destaque.' },
+  { id: 'anel', name: 'Anel', note: 'Anéis finos com o ano e o mês.' },
+  { id: 'linha', name: 'Linha', note: 'Uma linha fina com as horas do dia.' },
+  { id: 'minimo', name: 'Mínimo', note: 'Um ponto e uma frase.' },
+  { id: 'papel', name: 'Papel', note: 'Claro, com linhas finas.' },
+  { id: 'foto', name: 'Fotografia', note: 'A sua imagem de fundo com cartões translúcidos.' },
+];
+export type LockLook = { style: LockStyle; dark: boolean; accent: string };
+export async function getLockLook(): Promise<LockLook> { return load<LockLook>('lock:look', { style: 'semana', dark: true, accent: '#E5322D' }); }
+export async function setLockLook(l: LockLook) { await save('lock:look', l); await setLockEnabled(true); }
+export async function lockPreview(l: LockLook): Promise<string | null> {
+  if (!Ponto?.lockPreview) return null;
+  const items = await lockItems();
+  const photo = l.style === 'foto' ? await load<string | null>('wallpaper:uri', null) : null;
+  return Ponto.lockPreview(l.style, l.dark, l.accent, photo, items.map((i) => i.label), items.map((i) => i.text), (new Date().getDay() + 6) % 7);
+}
+
 async function lockItems() {
   const items: { label: string; text: string }[] = [];
   try {
@@ -46,9 +68,14 @@ export async function refreshLockScreen(force = false) {
   if (!Ponto || !(await lockEnabled())) return false;
   const items = await lockItems();
   const day = (new Date().getDay() + 6) % 7;
-  const sig = JSON.stringify([dark, day, items]);
+  const look = await getLockLook();
+  const photo = look.style === 'foto' ? await load<string | null>('wallpaper:uri', null) : null;
+  const hour = look.style === 'linha' ? new Date().getHours() : 0;
+  const sig = JSON.stringify([look, photo, day, hour, items]);
   if (!force && sig === (await load<string>('lock:last', ''))) return true;
-  const ok = await Ponto.setLockScreen(dark, items.map((i) => i.label), items.map((i) => i.text), day);
+  const ok = Ponto.setLockTheme
+    ? await Ponto.setLockTheme(look.style, look.dark, look.accent, photo, items.map((i) => i.label), items.map((i) => i.text), day)
+    : await Ponto.setLockScreen(dark, items.map((i) => i.label), items.map((i) => i.text), day);
   if (ok) await save('lock:last', sig);
   return ok;
 }

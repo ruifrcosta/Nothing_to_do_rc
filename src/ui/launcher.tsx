@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Image, Modal, PanResponder, Pressable, View, useWindowDimensions } from 'react-native';
+import { Image, PanResponder, Pressable, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../core/theme';
 import { useNav } from '../core/nav';
@@ -8,7 +8,7 @@ import {
   openAppInfo, openInstalled, sameItem, toggleDock, toggleHidden, uninstall, useDock, useInstalledApps, usePrefs, type DockItem,
 } from '../core/launcher';
 import type { InstalledApp } from '../../modules/ponto';
-import { Button, Dot, T } from './kit';
+import { Button, Dot, Sheet, T } from './kit';
 import { MODULE_ICONS } from './icons';
 
 /** Colunas da grelha de apps: 4 num telefone, até 8 num tablet. */
@@ -84,9 +84,8 @@ export function AppMenu({ target, onClose }: { target: MenuTarget | null; onClos
   const title = target.kind === 'app' ? target.app.label : target.m.title;
   const act = (fn: () => unknown) => () => { onClose(); fn(); };
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={onClose} accessibilityLabel="Fechar" />
-      <View accessibilityViewIsModal style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: theme.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, paddingBottom: 36, gap: 10, maxWidth: 560, alignSelf: 'center', width: '100%' }}>
+    <Sheet visible onClose={onClose} style={{ paddingHorizontal: 24, gap: 10 }} maxWidth={560}>
+
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: theme.accent }} />
           <Dot size={22} numberOfLines={1} style={{ flex: 1 }}>{title}</Dot>
@@ -96,8 +95,7 @@ export function AppMenu({ target, onClose }: { target: MenuTarget | null; onClos
         {target.kind === 'app' && <Button kind="ghost" label="Ocultar da gaveta" onPress={act(() => toggleHidden(target.app.package))} />}
         {target.kind === 'app' && <Button kind="ghost" label="Informações da app" onPress={act(() => openAppInfo(target.app.package))} />}
         {target.kind === 'app' && <Button kind="ghost" label="Desinstalar" onPress={act(() => uninstall(target.app.package))} />}
-      </View>
-    </Modal>
+    </Sheet>
   );
 }
 

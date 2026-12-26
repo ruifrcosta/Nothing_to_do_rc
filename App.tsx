@@ -13,6 +13,9 @@ import { MiniPlayer, resolveScreen } from './src/screens';
 import { Intro } from './src/ui/intro';
 import { setLockDark, watchSystem } from './src/core/system';
 import { useWall } from './src/core/wallpaper';
+import { BlurTargetView } from 'expo-blur';
+import { blurTarget } from './src/ui/kit';
+import { ApiBridge } from './src/modules/assistant';
 
 function Shell() {
   const { theme } = useTheme();
@@ -28,10 +31,11 @@ function Shell() {
   return (
     <View style={{ flex: 1, backgroundColor: showWall ? 'transparent' : theme.bg, ...(Platform.OS === 'web' ? { height: '100%' as any } : {}) }}>
       <StatusBar style={showWall ? (wall.analysis && wall.analysis.luminance > 0.6 ? 'dark' : 'light') : theme.mode === 'dark' ? 'light' : 'dark'} />
-      <View style={{ flex: 1, width: '100%', maxWidth: 1100, alignSelf: 'center' }}>
+      <BlurTargetView ref={blurTarget as any} style={{ flex: 1, width: '100%', maxWidth: 1100, alignSelf: 'center' }}>
         <Screen key={`${route.moduleId}:${route.screen}:${route.key ?? 0}`} params={route.params as any} />
-      </View>
+      </BlurTargetView>
       <MiniPlayer />
+      <ApiBridge />
       <Intro />
     </View>
   );

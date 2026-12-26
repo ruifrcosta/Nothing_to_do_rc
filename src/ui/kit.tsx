@@ -9,7 +9,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../core/theme';
 import { runBackInterceptors, useNav } from '../core/nav';
 import type { Source } from '../core/useResource';
-import { useFadeIn } from './motion';
+import { DUR, EASE_OUT, SPRING, isReduced, rubberband, useFadeIn } from './motion';
+import { BlurView } from 'expo-blur';
+import { Modal, PanResponder } from 'react-native';
 import { MODULE_ICONS } from './icons';
 import { getModule } from '../core/registry';
 import { load } from '../core/storage';
@@ -28,6 +30,99 @@ export function tap(kind: 'light' | 'select' | 'success' | 'warn' = 'light') {
   } catch {}
 }
 const withTap = (f?: () => void, kind: Parameters<typeof tap>[0] = 'light') => (f ? () => { tap(kind); f(); } : undefined);
+
+/** Alvo da desfocagem no Android: o conteúdo das apps fica dentro dele (ver App.tsx). */
+export const blurTarget = React.createRef<View>();
+let blurOn = true;
+load<boolean>('blur', true).then((v) => { blurOn = v; });
+export function setBlur(v: boolean) { blurOn = v; }
+
+function alpha(hex: string, a: number) {
+  const h = hex.replace('#', '');
+  const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+
+/**
+ * Material translúcido (vidro): desfoca o que está por trás, com uma camada da cor do tema por cima
+ * e um fio claro no topo, como a luz a bater no material. Superfícies maiores ficam mais espessas.
+ * Sem desfocagem (Android antigo, menos movimento ou desligada), fica uma cor sólida quase opaca.
+ */
+export function Glass({ children, style, strong = false, invert = false }: { children?: React.ReactNode; style?: StyleProp<ViewStyle>; strong?: boolean; invert?: boolean }) {
+  const { theme } = useTheme();
+  const base = invert ? theme.invert : theme.bg;
+  const dark = invert ? theme.mode === 'light' : theme.mode === 'dark';
+  const use = blurOn && !isReduced() && Platform.OS !== 'web';
+  return (
+    <View style={[{ overflow: 'hidden' }, style]}>
+      {use && (
+        <BlurView style={StyleSheet.absoluteFill} intensity={strong ? 80 : 55} tint={dark ? 'dark' : 'light'}
+          blurMethod="dimezisBlurViewSdk31Plus" blurTarget={blurTarget as any} blurReductionFactor={4} />
+      )}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: alpha(base, use ? (strong ? 0.72 : 0.6) : 0.96) }]} />
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 16, right: 16, height: StyleSheet.hairlineWidth, backgroundColor: dark ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.9)' }} />
+      {children}
+    </View>
+  );
+}
+
+/**
+ * Folha inferior partilhada: o fundo escurece em 200 ms, a folha sobe com uma mola sem ressalto
+ * a partir de baixo (o mesmo caminho por onde sai), e pode ser arrastada para baixo para fechar.
+ * Um gesto rápido chega para fechar, sem ter de passar de um limite. Para cima, resiste.
+ */
+export function Sheet({ visible, onClose, children, style, maxWidth = 560 }: { visible: boolean; onClose: () => void; children: React.ReactNode; style?: StyleProp<ViewStyle>; maxWidth?: number }) {
+  const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const [mounted, setMounted] = React.useState(visible);
+  const last = useRef(children);
+  if (visible) last.current = children;
+  const y = useRef(new Animated.Value(600)).current;
+  const fade = useRef(new Animated.Value(0)).current;
+  const close = useRef(onClose);
+  close.current = onClose;
+  React.useEffect(() => {
+    if (visible) {
+      setMounted(true);
+      if (isReduced()) { y.setValue(0); fade.setValue(1); return; }
+      y.setValue(420);
+      Animated.parallel([
+        Animated.spring(y, { toValue: 0, ...SPRING.sheet, useNativeDriver: true }),
+        Animated.timing(fade, { toValue: 1, duration: DUR.exit, easing: EASE_OUT, useNativeDriver: true }),
+      ]).start();
+    } else if (mounted) {
+      Animated.parallel([
+        Animated.timing(y, { toValue: 520, duration: isReduced() ? 0 : DUR.exit, easing: EASE_OUT, useNativeDriver: true }),
+        Animated.timing(fade, { toValue: 0, duration: isReduced() ? 0 : DUR.exit, easing: EASE_OUT, useNativeDriver: true }),
+      ]).start(() => setMounted(false));
+    }
+  }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pan = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 6,
+    onPanResponderMove: (_, g) => y.setValue(g.dy >= 0 ? g.dy : rubberband(g.dy, 400)),
+    onPanResponderRelease: (_, g) => {
+      if (g.dy > 120 || g.vy > 0.5) { tap('select'); close.current(); }
+      else Animated.spring(y, { toValue: 0, velocity: g.vy, ...SPRING.flick, useNativeDriver: true }).start();
+    },
+  })).current;
+  if (!mounted) return null;
+  return (
+    <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)', opacity: fade }]}>
+        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Fechar" />
+      </Animated.View>
+      <Animated.View accessibilityViewIsModal style={{ position: 'absolute', left: 0, right: 0, bottom: 0, alignSelf: 'center', width: '100%', maxWidth, maxHeight: '88%', transform: [{ translateY: y }] }}>
+        <View style={[{ backgroundColor: theme.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 24, paddingBottom: 24 + insets.bottom, gap: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }, style]}>
+          <View {...pan.panHandlers} style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 8, marginHorizontal: -24 }} accessibilityLabel="Arrastar para fechar">
+            <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line }} />
+          </View>
+          {last.current}
+        </View>
+      </Animated.View>
+    </Modal>
+  );
+}
 
 /** Espaço que o leitor flutuante ocupa no fundo do ecrã, para não tapar botões nem listas. */
 export function usePlayerInset() {
@@ -114,12 +209,12 @@ export function Card({ children, onPress, style, delay = 0, tone = 'card', acces
   const fade = useFadeIn(delay);
   const scale = useRef(new Animated.Value(1)).current;
   const bg = tone === 'invert' ? theme.invert : tone === 'accent' ? theme.accent : theme.card;
-  const to = (v: number) => Animated.spring(scale, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 0 }).start();
+  const to = (v: number) => Animated.timing(scale, { toValue: v, duration: DUR.press, easing: EASE_OUT, useNativeDriver: true }).start();
   const inner = <InCard.Provider value><View style={[{ backgroundColor: bg, borderRadius: 28, padding: 20, borderWidth: tone === 'card' ? StyleSheet.hairlineWidth : 0, borderColor: theme.line }, style]}>{children}</View></InCard.Provider>;
   return (
     <Animated.View style={[fade, { transform: [...fade.transform, { scale }] }]}>
       {onPress ? (
-        <Pressable onPress={withTap(onPress)} onPressIn={() => to(0.98)} onPressOut={() => to(1)} accessibilityRole="button" accessibilityLabel={accessibilityLabel}>{inner}</Pressable>
+        <Pressable onPress={withTap(onPress)} onPressIn={() => to(0.97)} onPressOut={() => to(1)} accessibilityRole="button" accessibilityLabel={accessibilityLabel}>{inner}</Pressable>
       ) : inner}
     </Animated.View>
   );
@@ -130,7 +225,7 @@ export function Button({ label, onPress, kind = 'solid', disabled, style }: { la
   const bg = kind === 'solid' ? theme.invert : kind === 'accent' ? theme.accent : 'transparent';
   const fg = kind === 'solid' ? theme.onInvert : kind === 'accent' ? '#FFFFFF' : theme.ink;
   return (
-    <Pressable onPress={withTap(onPress)} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} style={({ pressed }) => [{ minHeight: 46, paddingHorizontal: 18, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: theme.line, opacity: disabled ? 0.4 : pressed ? 0.75 : 1 }, style]}>
+    <Pressable onPress={withTap(onPress)} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} style={({ pressed }) => [{ minHeight: 46, paddingHorizontal: 18, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: theme.line, opacity: disabled ? 0.4 : 1, transform: [{ scale: pressed && !disabled ? 0.97 : 1 }] }, style]}>
       <Text style={{ color: fg, fontSize: 15, fontWeight: '600' }}>{label}</Text>
     </Pressable>
   );

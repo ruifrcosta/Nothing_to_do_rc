@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, Linking, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Alert, AppState, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 import * as Calendar from 'expo-calendar/legacy';
 import { registerModule } from '../../core/registry';
 import { useNav } from '../../core/nav';
 import { useTheme } from '../../core/theme';
-import { Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, Field, IconButton, Loading, Row, Screen, SectionTitle, T } from '../../ui/kit';
+import { Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, Field, IconButton, Loading, Row, Screen, SectionTitle, Sheet, T } from '../../ui/kit';
 
 type Ev = {
   id: string; title: string; start: Date; end: Date; allDay: boolean; location?: string; color?: string;
@@ -241,10 +241,8 @@ function Detalhe({ ev, onClose, onDeleted }: { ev: Ev | null; onClose: () => voi
     ]);
   };
   return (
-    <Modal visible={!!ev} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={onClose} accessibilityLabel="Fechar" />
-      {ev && (
-        <View accessibilityViewIsModal style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: theme.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, paddingBottom: 36, gap: 12, maxWidth: 560, alignSelf: 'center', width: '100%', maxHeight: '85%' }}>
+    <Sheet visible={!!ev} onClose={onClose} style={{ paddingHorizontal: 24, gap: 12, maxHeight: '85%' }} maxWidth={560}>
+      {ev && (<>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: ev.color || theme.accent }} />
             <Dot size={22} style={{ flex: 1 }} numberOfLines={2}>{ev.title}</Dot>
@@ -273,9 +271,8 @@ function Detalhe({ ev, onClose, onDeleted }: { ev: Ev | null; onClose: () => voi
             {ev.editable && <Button kind="accent" label={busy ? 'A apagar' : 'Apagar evento'} onPress={apagar} disabled={busy} />}
             <Button kind="ghost" label="Fechar" onPress={onClose} />
           </View>
-        </View>
-      )}
-    </Modal>
+        </>)}
+    </Sheet>
   );
 }
 

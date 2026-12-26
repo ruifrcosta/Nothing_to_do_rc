@@ -1,12 +1,12 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import * as Calendar from 'expo-calendar/legacy';
 import { useTheme, type Theme } from '../core/theme';
 import { useNav } from '../core/nav';
 import { usePlayer } from '../core/player';
 import { load, save } from '../core/storage';
 import { Ponto } from '../../modules/ponto';
-import { Dot, T } from '../ui/kit';
+import { Dot, Sheet, T } from '../ui/kit';
 import { motionReduced } from '../ui/motion';
 import { getPlace } from '../modules/maps/location';
 import { describe, getWeather, type Weather } from '../modules/maps/weather';
@@ -508,9 +508,8 @@ function Picker({ open, onClose, layout, setLayout }: { open: boolean; onClose: 
   const { theme } = useTheme();
   if (!open) return null;
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={onClose} accessibilityLabel="Fechar" />
-      <View accessibilityViewIsModal style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '75%', backgroundColor: theme.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22, maxWidth: 620, alignSelf: 'center', width: '100%' }}>
+    <Sheet visible onClose={onClose} style={{ maxHeight: '75%', paddingHorizontal: 22 }} maxWidth={620}>
+
         <Dot size={22}>Widgets</Dot>
         <ScrollView contentContainerStyle={{ gap: 8, paddingVertical: 12 }}>
           {(Object.keys(WIDGETS) as WidgetType[]).map((t) => (
@@ -522,7 +521,6 @@ function Picker({ open, onClose, layout, setLayout }: { open: boolean; onClose: 
           ))}
           <Pressable onPress={() => { resetLayout(); onClose(); }} accessibilityRole="button" style={{ padding: 14 }}><T muted>Repor a disposição original</T></Pressable>
         </ScrollView>
-      </View>
-    </Modal>
+    </Sheet>
   );
 }

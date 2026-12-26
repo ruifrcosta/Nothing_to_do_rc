@@ -90,6 +90,9 @@ Escala: Bom, Aceitável, Por melhorar, Em falta.
 | 17 | Temas dependentes de apps de terceiros | Alta | Temas | Feito: 10 temas prontos com fundo, cores, widgets, estilo e ícones, aplicados num toque e com Desfazer; Lawnchair, Arcticons e KLWP retirados |
 | 18 | Falhas de uso nas apps | Alta | Todas | Feito: estado guardado ao voltar, botão voltar do Android tratado pelo navegador e pelo treino, puxar para actualizar, estados vazios, pesquisa com limpar, vibração ao tocar, leitor flutuante sem tapar botões, posição guardada em audiolivros, podcasts, filmes e livros, favoritos na Rádio, Navegador e Treino, calendário por meses com detalhe e apagar, chat com envio imediato |
 | 19 | APK grande depois do motor do modelo (233 MB) | Alta | Desempenho | Feito: só ARM de 32 e 64 bits e três variantes do llama.cpp (genérica, ARMv8, ARMv8.2 com dotprod); aparelhos x86 deixam de ser suportados |
+| 20 | Animações sem regra comum e sem material translúcido | Média | Todas | Feito: curvas ease-out fortes, molas criticamente amortecidas (resposta 0,35 s) e com ressalto só depois de um gesto, pressão a 0,97 em 160 ms, entradas em 220 ms, folhas que se arrastam para fechar com um gesto rápido, vidro com desfocagem no leitor a partir do Android 12, opção para desligar a desfocagem e a vibração |
+| 21 | Ecrã de bloqueio com um só desenho | Média | Bloqueio | Feito: 8 temas desenhados no telefone, na cor de destaque escolhida, com pré-visualização |
+| 22 | FDAIE sem alarmes, lembretes nem pesquisa | Alta | FDAIE | Feito: API do NOTHING com 19 acções (docs/API.md), ligações nothingapp://api e modelo restrito a essas acções |
 | 13 | Ícones próprios das apps do NOTHING | Média | Início, gaveta | Feito: matriz de pontos com destaque, gerada por scripts/icones-apps.py |
 | 9 | Pastas na gaveta | Baixa | Gaveta | Por fazer |
 | 10 | Testes automáticos de interface | Média | Qualidade | Por fazer; hoje há verificação de tipos e de fontes |

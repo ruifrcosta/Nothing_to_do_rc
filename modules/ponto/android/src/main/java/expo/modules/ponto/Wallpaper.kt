@@ -22,6 +22,9 @@ import kotlin.math.min
  */
 object Wallpaper {
 
+    /** Para o bloqueio com fotografia. */
+    fun decodeFor(ctx: Context, uri: Uri, maxSide: Int): Bitmap? = decode(ctx, uri, maxSide)
+
     private fun decode(ctx: Context, uri: Uri, maxSide: Int): Bitmap? {
         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }

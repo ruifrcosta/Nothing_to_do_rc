@@ -80,7 +80,7 @@ Para actualizar, descarregue o APK mais recente e instale por cima. Os dados gua
 
 | Módulo | O que tem | Funciona sem internet |
 |---|---|---|
-| FDAIE | Assistente do NOTHING, com voz (ouvir e falar pelo Android). Abre apps, toca rádio, controla volume, brilho, lanterna e Não incomodar, lê o tempo, a agenda e a bateria, muda o ecrã inicial e junta widgets. Memória que a pessoa controla, rotinas (bom dia, boa noite, modo foco e criadas pela pessoa) e vários pedidos numa frase. Conversa livre com um modelo de linguagem que corre no próprio telefone (Qwen2.5 via llama.cpp), descarregado uma vez a pedido; sem servidor nem conta | Sim, depois de descarregar o modelo |
+| FDAIE | Assistente do NOTHING, com voz (ouvir e falar pelo Android). Abre apps, toca rádio, controla volume, brilho, lanterna e Não incomodar, lê o tempo, a agenda e a bateria, muda o ecrã inicial e junta widgets. Memória que a pessoa controla, rotinas (bom dia, boa noite, modo foco e criadas pela pessoa) e vários pedidos numa frase. Alarmes, temporizadores, marcador, lembretes com aviso na agenda, pesquisa em todo o NOTHING, temas e temas de bloqueio por voz ou texto. Conversa livre com um modelo de linguagem que corre no próprio telefone (Qwen2.5 via llama.cpp), descarregado uma vez a pedido; sem servidor nem conta | Sim, depois de descarregar o modelo |
 | Música | Leitor próprio com fila, avanço automático, recuar e avançar 15 s, temporizador para dormir e controlo no ecrã de bloqueio. Música livre (netlabels do Internet Archive, Jamendo opcional), podcasts (pesquisa e episódios por RSS), audiolivros e histórias infantis (LibriVox) | Não |
 | Rádio | Milhares de rádios por país (Angola, Portugal, Brasil) e género (kizomba, gospel, jazz, informação), pesquisa por nome, no mesmo leitor | Não |
 | Streaming | Filmes de domínio público do Internet Archive com leitor de vídeo, séries com ficha e serviço oficial (TVmaze), canais de TV que transmitem em directo nos seus canais oficiais | Não |
@@ -92,6 +92,7 @@ Para actualizar, descarregue o APK mais recente e instale por cima. Os dados gua
 | Motivação | Frase do dia, outra frase, favoritas guardadas, desafio diário | Sim |
 | Chat | Salas públicas em tempo real com nome à escolha | Não |
 | Temas | 10 temas prontos (Ponto Noite, Ponto Papel, Horizonte, Floresta, Oceano, Ametista, Areia, Cidade, Rosa Matinal, Grafite): cada um muda num toque o fundo do início e do bloqueio, o modo claro ou escuro, a cor de destaque, o estilo do ecrã inicial, os widgets em várias páginas e o tamanho dos ícones, com Desfazer. Mais o tema Ponto clássico, cinco widgets nativos e fundo para o WhatsApp. Sem apps de temas de terceiros | Sim |
+| Bloqueio | 8 temas do ecrã de bloqueio desenhados no telefone (Semana, Data, Grelha, Anel, Linha, Mínimo, Papel, Fotografia), com a agenda, o tempo e a frase do dia, refeitos quando mudam; o relógio e o desbloqueio continuam a ser os do Android | Sim |
 | Navegador | Barra de endereço e pesquisa privada (DuckDuckGo), favoritos, visitados recentemente, voltar, avançar, recarregar e partilhar | Não |
 | Calendário | Mês em pontos com os dias ocupados, eventos do dia e próximos, criar evento no calendário do aparelho | Sim |
 | Correio | Mensagens novas do Gmail, Outlook, Samsung Email, Huawei Email e outras apps de email, com remetente e início do texto; toque para abrir na app | Sim |
@@ -290,6 +291,10 @@ O que o Android obriga a confirmar no telefone: escolher o ecrã inicial, aplica
 3. Acrescente `import './<nome>';` em `src/modules/index.ts`.
 
 O atalho, o cartão da página inicial, a pesquisa global e a lista de fontes passam a incluir o módulo sem mais alterações. Use `getJson` e `useResource` para pedidos, e `useExternalApp` para abrir outras apps.
+
+## 7.1 API do NOTHING
+
+As acções do launcher (abrir apps, volume, brilho, alarmes, temporizadores, lembretes, temas, bloqueio e outras) formam uma API própria, chamada pelo FDAIE e por ligações `nothingapp://api/<acção>`. A lista completa está em [docs/API.md](docs/API.md).
 
 ## 8. Chat com Supabase
 

@@ -14,7 +14,7 @@ import { applySystemWallpaper, pickWallpaper, placementFor, reapply, setWall, us
 import { checkUpdate, currentVersion, lockEnabled, refreshLockScreen, setLockEnabled, useInstaller, useUpdate } from './core/system';
 import { clearUsage, learningEnabled, scoreNow, setLearning } from './core/usage';
 import { isPreview } from './core/preview';
-import { Button, Card, Chip, Chips, Dot, Field, Loading, Row, Screen, SectionTitle, T, setHaptics } from './ui/kit';
+import { Button, Card, Chip, Chips, Dot, Field, Loading, Row, Screen, SectionTitle, T, Glass, Sheet, setBlur, setHaptics, tap } from './ui/kit';
 import { AppIcon, AppMenu, DOCK_SPACE, Dock, ModuleIcon, useGridColumns, type MenuTarget } from './ui/launcher';
 import {
   currentHome, device, fold, getMono, launcherAvailable, openHomeSettings, openInstalled, setMono, setPrefs, storeName, toggleHidden,
@@ -76,15 +76,12 @@ function StylePicker({ open, onClose }: { open: boolean; onClose: () => void }) 
   const prefs = usePrefs();
   if (!open) return null;
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={onClose} accessibilityLabel="Fechar" />
-      <View accessibilityViewIsModal style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: theme.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, paddingBottom: 36, gap: 10, maxWidth: 560, alignSelf: 'center', width: '100%' }}>
+    <Sheet visible onClose={onClose}>
         <Dot size={22}>Estilo do ecrã</Dot>
         {STYLES.map((st) => (
           <Row key={st.id} title={st.label} subtitle={st.desc} right={prefs.style === st.id ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: theme.accent }} /> : undefined} onPress={() => { setPrefs({ style: st.id }); onClose(); }} />
         ))}
-      </View>
-    </Modal>
+    </Sheet>
   );
 }
 
@@ -369,8 +366,8 @@ export function AppsScreen() {
 }
 
 export function SearchScreen() {
-  const { go } = useNav();
-  const [q, setQ] = useState('');
+  const { go, route } = useNav();
+  const [q, setQ] = useState(typeof route.params.q === 'string' ? (route.params.q as string) : '');
   const [res, setRes] = useState<GroupedResults | null>(null);
   const [busy, setBusy] = useState(false);
   const runId = useRef(0);
@@ -652,7 +649,7 @@ function AppearanceSettings() {
           </Pressable>
         ))}
       </View>
-      <T size={13} muted>A cor muda em todo o NOTHING. Os widgets do Android e o fundo do bloqueio mantêm o vermelho do tema Ponto.</T>
+      <T size={13} muted>A cor muda em todo o NOTHING. Os widgets do Android mantêm o vermelho do tema Ponto. O fundo do bloqueio segue esta cor ao escolher um tema de bloqueio.</T>
       <SectionTitle>Fundos, ícones e widgets do Android</SectionTitle>
       <Row title="Tema Ponto" subtitle="Fundos em pontos, ícones e widgets nativos" onPress={() => go('ponto')} />
     </>
@@ -691,7 +688,8 @@ const fmtBytes = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` 
 function PerformanceSettings() {
   const [motion, setMotion] = useState<MotionPref>(getMotionPref());
   const [haptic, setHaptic] = useState(true);
-  useEffect(() => { load<boolean>('haptics', true).then(setHaptic); }, []);
+  const [blur, setBlurS] = useState(true);
+  useEffect(() => { load<boolean>('haptics', true).then(setHaptic); load<boolean>('blur', true).then(setBlurS); }, []);
   const [info, setInfo] = useState<{ cache: number; data: number } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [bg, setBg] = useState<boolean | null>(null);
@@ -719,6 +717,12 @@ function PerformanceSettings() {
         <Chip label="Ligada" active={haptic} onPress={() => { setHaptic(true); setHaptics(true); save('haptics', true); }} />
         <Chip label="Desligada" active={!haptic} onPress={() => { setHaptic(false); setHaptics(false); save('haptics', false); }} />
       </Chips>
+      <SectionTitle>Desfocagem</SectionTitle>
+      <Chips>
+        <Chip label="Ligada" active={blur} onPress={() => { setBlurS(true); setBlur(true); save('blur', true); }} />
+        <Chip label="Desligada" active={!blur} onPress={() => { setBlurS(false); setBlur(false); save('blur', false); }} />
+      </Chips>
+      <T size={13} muted>Vidro translúcido no leitor e nos painéis, a partir do Android 12. Desligar poupa bateria em telefones mais lentos.</T>
       {!!Ponto && (
         <>
           <SectionTitle>Segundo plano</SectionTitle>
@@ -852,7 +856,8 @@ export function MiniPlayer() {
   const onHome = route.moduleId === null && route.screen === 'home';
   return (
     <View style={{ position: 'absolute', left: 12, right: 12, bottom: (onHome ? DOCK_SPACE : 16) + insets.bottom, maxWidth: 560, alignSelf: 'center' }}>
-      <Pressable onPress={() => go('audio', 'player')} accessibilityRole="button" accessibilityLabel="Abrir o leitor" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.invert, borderRadius: 999, paddingVertical: 10, paddingLeft: 18, paddingRight: 8 }}>
+      <Glass invert strong style={{ borderRadius: 999 }}>
+      <Pressable onPress={() => { tap(); go('audio', 'player'); }} accessibilityRole="button" accessibilityLabel="Abrir o leitor" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 999, paddingVertical: 10, paddingLeft: 18, paddingRight: 8, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: p.playing ? theme.accent : theme.muted }} />
         <View style={{ flex: 1 }}>
           <T size={14} weight="600" numberOfLines={1} style={{ color: theme.onInvert }}>{p.track.title}</T>
@@ -862,6 +867,7 @@ export function MiniPlayer() {
           <T size={14} weight="700" style={{ color: '#FFFFFF' }}>{p.playing ? 'Pausa' : 'Tocar'}</T>
         </Pressable>
       </Pressable>
+      </Glass>
     </View>
   );
 }
