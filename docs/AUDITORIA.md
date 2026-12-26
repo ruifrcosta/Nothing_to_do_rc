@@ -89,6 +89,7 @@ Escala: Bom, Aceitável, Por melhorar, Em falta.
 | 16 | FDAIE dependente de Claude, ChatGPT e Gemini | Alta | FDAIE | Feito: modelo Qwen2.5 (Leve 0.5B ou Completo 1.5B) a correr no telefone com llama.rn; acções do NOTHING escolhidas com saída JSON restrita; servidor removido |
 | 17 | Temas dependentes de apps de terceiros | Alta | Temas | Feito: 10 temas prontos com fundo, cores, widgets, estilo e ícones, aplicados num toque e com Desfazer; Lawnchair, Arcticons e KLWP retirados |
 | 18 | Falhas de uso nas apps | Alta | Todas | Feito: estado guardado ao voltar, botão voltar do Android tratado pelo navegador e pelo treino, puxar para actualizar, estados vazios, pesquisa com limpar, vibração ao tocar, leitor flutuante sem tapar botões, posição guardada em audiolivros, podcasts, filmes e livros, favoritos na Rádio, Navegador e Treino, calendário por meses com detalhe e apagar, chat com envio imediato |
+| 19 | APK grande depois do motor do modelo (233 MB) | Alta | Desempenho | Feito: só ARM de 32 e 64 bits e três variantes do llama.cpp (genérica, ARMv8, ARMv8.2 com dotprod); aparelhos x86 deixam de ser suportados |
 | 13 | Ícones próprios das apps do NOTHING | Média | Início, gaveta | Feito: matriz de pontos com destaque, gerada por scripts/icones-apps.py |
 | 9 | Pastas na gaveta | Baixa | Gaveta | Por fazer |
 | 10 | Testes automáticos de interface | Média | Qualidade | Por fazer; hoje há verificação de tipos e de fontes |
