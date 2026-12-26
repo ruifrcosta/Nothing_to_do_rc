@@ -1,6 +1,8 @@
 # NOTHING
 
-Aplicação Android, iOS e Web que reúne num só lugar música, streaming, treino, leitura, Bíblia, mapas, notícias, motivação, chat, assistente, o catálogo completo de APIs públicas e o tema Ponto para Samsung (fundos, ícones e widgets nativos) do repositório [public-apis/public-apis](https://github.com/public-apis/public-apis).
+O meu primeiro projecto open source, publicado com licença MIT.
+
+Aplicação Android, iOS e Web que reúne num só lugar música, streaming, treino, leitura, Bíblia, mapas, notícias, motivação, chat, assistente, o catálogo completo de APIs públicas do repositório [public-apis/public-apis](https://github.com/public-apis/public-apis), e o tema Ponto para Samsung (fundos, ícones e widgets nativos).
 
 > **Nome de trabalho.** "Nothing" é marca registada da Nothing Technology Limited. Publicar nas lojas com este nome e um estilo parecido pode dar conflito de marca. Alternativas sugeridas: PONTO, ÚNICO, ZERO.
 
@@ -218,3 +220,7 @@ O atalho, o cartão da página inicial, a pesquisa global e a lista de fontes pa
 | Mapas mostra Luanda em vez da sua posição | A permissão de localização foi recusada; active-a em Definições > Aplicações > NOTHING > Permissões |
 | Chat diz "por configurar" | Falta a configuração do Supabase (secção 10) |
 | Assistente diz que não está ligado | Falta `EXPO_PUBLIC_ASSISTANT_URL` (secção 10); os comandos de tarefas funcionam na mesma |
+
+## Licença
+
+Código publicado com a licença MIT: pode usar, alterar e distribuir, mantendo o aviso de direitos de autor. Ver [LICENSE](LICENSE). A fonte Doto segue a SIL Open Font License 1.1.

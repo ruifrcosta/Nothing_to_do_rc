@@ -50,7 +50,7 @@ async function remote(history: Msg[], tasks: Task[], onTasks: (t: Task[]) => voi
     if (r.addTasks?.length) onTasks([...tasks, ...r.addTasks.map((text, i) => ({ id: `${Date.now()}${i}`, text, done: false }))]);
     return r.reply;
   }
-  // 2. Pré-visualização na página Claude: usa a capacidade "sample".
+  // 2. Pré-visualização na página de demonstração: usa a capacidade "sample".
   if (isPreview()) {
     const sample = await getCapability('sample');
     if (sample) {
