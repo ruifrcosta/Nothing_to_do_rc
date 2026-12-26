@@ -1,45 +1,83 @@
-# NOTHING
+<div align="center">
 
-O meu primeiro projecto open source, publicado com licença MIT.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/hero-escuro.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/hero-claro.svg">
+  <img src=".github/readme/hero-escuro.svg" alt="NOTHING. Primeiro projecto open source de Rui Costa." width="100%">
+</picture>
 
-Aplicação Android, iOS e Web que reúne num só lugar música, streaming, treino, leitura, Bíblia, mapas, notícias, motivação, chat, assistente, o catálogo completo de APIs públicas do repositório [public-apis/public-apis](https://github.com/public-apis/public-apis), e o tema Ponto para Samsung (fundos, ícones e widgets nativos).
+<br>
 
-> **Nome de trabalho.** "Nothing" é marca registada da Nothing Technology Limited. Publicar nas lojas com este nome e um estilo parecido pode dar conflito de marca. Alternativas sugeridas: PONTO, ÚNICO, ZERO.
+<a href="https://github.com/ruifrcosta/Nothing_to_do_rc/releases/latest/download/nothing.apk">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/botao-escuro.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/botao-claro.svg">
+  <img src=".github/readme/botao-escuro.svg" alt="Descarregar o APK do NOTHING" width="420">
+</picture>
+</a>
 
-## Índice
-1. [Instalar no Samsung](#1-instalar-no-samsung)
-2. [O que a app faz](#2-o-que-a-app-faz)
-3. [Apps externas: detecção e instalação](#3-apps-externas-detecção-e-instalação)
-4. [Fontes de dados](#4-fontes-de-dados)
-5. [Configuração](#5-configuração)
-6. [Gerar o APK](#6-gerar-o-apk) (inclui a compilação automática no GitHub)
-7. [Desenvolvimento](#7-desenvolvimento)
-8. [Arquitectura](#8-arquitectura)
-9. [Acrescentar um módulo](#9-acrescentar-um-módulo)
-10. [Chat e assistente com Supabase](#10-chat-e-assistente-com-supabase)
-11. [Permissões e privacidade](#11-permissões-e-privacidade)
-12. [Limites conhecidos](#12-limites-conhecidos)
-13. [Resolução de problemas](#13-resolução-de-problemas)
+<p><a href="https://github.com/ruifrcosta/Nothing_to_do_rc/releases/latest/download/nothing.apk">Descarregar nothing.apk</a> &nbsp;&nbsp; <a href="https://github.com/ruifrcosta/Nothing_to_do_rc/releases">Todas as versões</a> &nbsp;&nbsp; <a href="LICENSE">Licença MIT</a></p>
 
----
+</div>
 
-## 1. Instalar no Samsung
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/numeros-escuro.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/numeros-claro.svg">
+  <img src=".github/readme/numeros-escuro.svg" alt="12 módulos, 2824 APIs públicas, 5 widgets nativos, licença MIT" width="100%">
+</picture>
 
-1. Copie o ficheiro `.apk` para o telefone (cabo USB, Google Drive ou WhatsApp para si próprio).
-2. Abra **Os Meus Ficheiros**, toque no APK.
-3. Na primeira vez, o Android pede autorização: **Definições > Instalar apps desconhecidas > Os Meus Ficheiros > Permitir**. Volte e toque de novo no APK.
-4. Se o Google Play Protect avisar que a app não é conhecida, toque em **Mais detalhes > Instalar mesmo assim**. O aviso aparece porque a app não vem da Play Store.
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-instalar-escuro.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-instalar-claro.svg">
+  <img src=".github/readme/titulo-instalar-escuro.svg" alt="Instalar" width="100%">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/passos-escuro.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/passos-claro.svg">
+  <img src=".github/readme/passos-escuro.svg" alt="Instalar em quatro passos: descarregar, permitir, instalar e aplicar o tema." width="100%">
+</picture>
+
+<details>
+<summary>Passos detalhados no Samsung</summary>
+<br>
+
+1. No telefone, abra esta página e toque em **Descarregar APK**. O ficheiro `nothing.apk` vai para a pasta Transferências.
+2. Abra o ficheiro na notificação do download ou em **Os Meus Ficheiros, Transferências**.
+3. Na primeira vez, o Android pede autorização: **Definições, Instalar apps desconhecidas**, escolha a app que abriu o ficheiro (Chrome ou Os Meus Ficheiros) e active **Permitir**. Volte e toque de novo no ficheiro.
+4. Se o Google Play Protect avisar que a app não é conhecida, toque em **Mais detalhes, Instalar mesmo assim**. O aviso aparece porque a app não vem da Play Store.
 5. Abra o NOTHING. Na primeira utilização de Mapas ou do cartão do tempo, a app pede a localização; pode recusar e a app usa Luanda como referência.
+6. Para o tema, abra **Tema Ponto** e toque em **Aplicar tudo**. O Android pede que confirme o ecrã inicial, os ícones e cada widget.
 
-Tudo o que está descrito na secção 2 fica instalado com o APK. Não há passos extra para activar os módulos.
+Para actualizar, descarregue o APK mais recente e instale por cima. Os dados guardados mantêm-se.
 
-## 2. O que a app faz
+</details>
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-modulos-escuro.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-modulos-claro.svg">
+  <img src=".github/readme/titulo-modulos-escuro.svg" alt="Módulos" width="100%">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/modulos-escuro.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/modulos-claro.svg">
+  <img src=".github/readme/modulos-escuro.svg" alt="Os doze módulos do NOTHING" width="100%">
+</picture>
+
+<details>
+<summary>O que cada módulo faz</summary>
+<br>
 
 **Página inicial.** Relógio em pontos, pesquisa global, atalhos para os 12 módulos e cartões inteligentes: assistente com tarefas, tempo no local, versículo do dia, frase do dia, rádio a tocar, treino da semana, notícias e catálogo de APIs. A ordem dos atalhos e dos cartões segue os módulos que mais usa.
 
 | Módulo | O que tem | Funciona sem internet |
 |---|---|---|
-| Assistente | Conversa com modelo de linguagem, lista de tarefas, comandos rápidos ("adicionar comprar pão", "tarefas", "concluir 1") | Comandos de tarefas sim; respostas inteligentes precisam da função do servidor (secção 10) |
+| Assistente | Conversa com modelo de linguagem, lista de tarefas, comandos rápidos ("adicionar comprar pão", "tarefas", "concluir 1") | Comandos de tarefas sim; respostas inteligentes precisam da função do servidor (secção 8) |
 | Música | Milhares de rádios por país (Angola, Portugal, Brasil) e género (kizomba, gospel, jazz, informação), pesquisa por nome, leitor que continua ao mudar de ecrã, música Creative Commons do Jamendo (opcional), atalho para o Spotify | Não |
 | Streaming | Filmes de domínio público do Internet Archive com leitor de vídeo, séries com ficha e serviço oficial (TVmaze), canais de TV que transmitem em directo nos seus canais oficiais | Não |
 | Treino | Três planos guiados com cronómetro e contagem de repetições, biblioteca de exercícios, sequência de dias, total de treinos e minutos, semana em pontos | Sim (planos e progresso) |
@@ -54,7 +92,54 @@ Tudo o que está descrito na secção 2 fica instalado com o APK. Não há passo
 
 **Comum a todos os módulos:** modo claro, escuro ou automático (Definições), estados de carregamento, mensagem clara quando uma fonte falha com botão para repetir, e recurso à última versão guardada ou a conteúdo próprio da app.
 
-## 3. Apps externas: detecção e instalação
+</details>
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-tema-escuro.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-tema-claro.svg">
+  <img src=".github/readme/titulo-tema-escuro.svg" alt="Tema Ponto" width="100%">
+</picture>
+
+<p align="center">
+<img src="assets/ponto/ponto-grelha-bloqueio-escuro.png" alt="Fundo Grelha, ecrã de bloqueio, escuro" width="24%">
+<img src="assets/ponto/ponto-grelha-inicio-escuro.png" alt="Fundo Grelha, ecrã inicial, escuro" width="24%">
+<img src="assets/ponto/ponto-grelha-bloqueio-claro.png" alt="Fundo Grelha, ecrã de bloqueio, claro" width="24%">
+<img src="assets/ponto/ponto-horizonte-escuro.png" alt="Fundo Horizonte, escuro" width="24%">
+</p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/widgets-escuro.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/widgets-claro.svg">
+  <img src=".github/readme/widgets-escuro.svg" alt="Os cinco widgets nativos do tema Ponto: relógio, leitor de música, semana, bateria e pesquisa." width="100%">
+</picture>
+
+O ecrã Tema Ponto aplica os fundos de bloqueio e de início, adiciona os cinco widgets nativos e liga o leitor de música à app que estiver a tocar. Os ícones vêm do Arcticons, aplicados no Lawnchair. Quando uma destas apps falta, o NOTHING mostra o aviso e abre a Play Store ou a página oficial. Tudo funciona sem root.
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-principios-escuro.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-principios-claro.svg">
+  <img src=".github/readme/titulo-principios-escuro.svg" alt="Princípios" width="100%">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/principios-escuro.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/principios-claro.svg">
+  <img src=".github/readme/principios-escuro.svg" alt="Princípios do NOTHING" width="100%">
+</picture>
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-documentacao-escuro.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-documentacao-claro.svg">
+  <img src=".github/readme/titulo-documentacao-escuro.svg" alt="Documentação" width="100%">
+</picture>
+
+## 1. Apps externas: detecção e instalação
 
 Algumas funções abrem outra app. O NOTHING verifica primeiro se essa app está instalada:
 
@@ -75,7 +160,7 @@ Algumas funções abrem outra app. O NOTHING verifica primeiro se essa app está
 
 A lista está em `src/core/externalApps.ts` e os pacotes em `plugins/withAndroidQueries.js` (obrigatório a partir do Android 11 para a detecção funcionar).
 
-## 4. Fontes de dados
+## 2. Fontes de dados
 
 Todas escolhidas do catálogo public-apis. Detalhe de licenças, limites e verificação em [docs/APIS.md](docs/APIS.md).
 
@@ -99,25 +184,25 @@ Todas escolhidas do catálogo public-apis. Detalhe de licenças, limites e verif
 
 Regras seguidas: só conteúdo com licença ou de domínio público, nada de listas de streams sem autorização, atribuição visível em cada módulo e em **Definições > Fontes e licenças**, respeito pelos limites de pedidos (cache, espera de 600 ms na pesquisa global, 1 pedido por segundo no Nominatim).
 
-## 5. Configuração
+## 3. Configuração
 
 A app funciona sem configuração. Para activar as partes opcionais, copie `.env.example` para `.env` antes de gerar o APK:
 
 | Variável | Para quê |
 |---|---|
 | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Chat (e autorização da função do assistente) |
-| `EXPO_PUBLIC_ASSISTANT_URL` | Endereço da função `assistant` (secção 10) |
+| `EXPO_PUBLIC_ASSISTANT_URL` | Endereço da função `assistant` (secção 8) |
 | `EXPO_PUBLIC_JAMENDO_CLIENT_ID` | Música Creative Commons |
 | `EXPO_PUBLIC_GNEWS_KEY` | Notícias de Angola |
 | `EXPO_PUBLIC_CONTACT_URL` | Identificação da app enviada ao Radio Browser, Nominatim e Wikipedia |
 
 Os valores `EXPO_PUBLIC_*` ficam dentro do APK. Nunca coloque ali chaves secretas; a chave do modelo do assistente fica só no servidor.
 
-## 6. Gerar o APK
+## 4. Gerar o APK
 
 Requisitos: Node 20 ou superior, e uma de duas opções.
 
-**Compilação automática no GitHub.** Cada envio para `main` corre o workflow `Compilar APK` (`.github/workflows/build.yml`): gera o projecto Android e compila o APK de release. O ficheiro `nothing.apk` fica nos artefactos da execução, no separador Actions do repositório. É assinado com a chave de depuração do Expo: serve para instalar no telefone, não para a Play Store.
+**Compilação automática no GitHub.** Cada envio de código para `main` corre o workflow `Compilar APK` (`.github/workflows/build.yml`): gera o projecto Android, compila o APK de release e publica-o como lançamento público, com o ficheiro `nothing.apk`. O link directo aponta sempre para a versão mais recente. É assinado com a chave de depuração do Expo: serve para instalar no telefone, não para a Play Store.
 
 **Opção A: na nuvem com EAS (sem Android Studio)**
 ```
@@ -136,7 +221,7 @@ cd android
 ```
 O APK fica em `android/app/build/outputs/apk/release/app-release.apk`. Para distribuir, configure uma chave de assinatura própria em `android/app/build.gradle`.
 
-## 7. Desenvolvimento
+## 5. Desenvolvimento
 
 ```
 npm install
@@ -147,7 +232,7 @@ npx expo export -p web    # versão Web estática em dist/
 ```
 No Expo Go a detecção de apps externas não é fiável; use uma build de desenvolvimento (`npx expo run:android`) para testar essa parte.
 
-## 8. Arquitectura
+## 6. Arquitectura
 
 ```
 App.tsx                      fornecedores e ecrã actual
@@ -172,11 +257,11 @@ Tecnologia: Expo SDK 58, React Native 0.88, TypeScript, expo-audio, expo-video, 
 
 ### Tema Ponto
 
-O ecrã **Tema Ponto** usa um módulo nativo local, `modules/ponto` (Kotlin), ligado pelo autolinking do Expo. Tem os cinco widgets (`AppWidgetProvider`), o serviço que lê a música em reprodução (`NotificationListenerService`) e as funções que o ecrã chama: aplicar fundos (`WallpaperManager`), pedir para fixar widgets (`requestPinAppWidget`), abrir a escolha do ecrã inicial e verificar pacotes instalados. No Android, a detecção de apps externas da secção 3 também passa por este módulo.
+O ecrã **Tema Ponto** usa um módulo nativo local, `modules/ponto` (Kotlin), ligado pelo autolinking do Expo. Tem os cinco widgets (`AppWidgetProvider`), o serviço que lê a música em reprodução (`NotificationListenerService`) e as funções que o ecrã chama: aplicar fundos (`WallpaperManager`), pedir para fixar widgets (`requestPinAppWidget`), abrir a escolha do ecrã inicial e verificar pacotes instalados. No Android, a detecção de apps externas da secção 1 também passa por este módulo.
 
 O que o Android obriga a confirmar no telefone: escolher o ecrã inicial, aplicar os ícones, adicionar cada widget e dar acesso às notificações para o leitor. Os fundos aplicam-se sem confirmação. Nada é instalado pela app: quando falta o Lawnchair ou o Arcticons, a app abre a Play Store ou a página oficial.
 
-## 9. Acrescentar um módulo
+## 7. Acrescentar um módulo
 
 1. Crie `src/modules/<nome>/index.tsx`.
 2. Chame `registerModule({ id, title, glyph, tagline, screens: { index: Ecra }, HomeCard?, search?, sources })`.
@@ -184,15 +269,15 @@ O que o Android obriga a confirmar no telefone: escolher o ecrã inicial, aplica
 
 O atalho, o cartão da página inicial, a pesquisa global e a lista de fontes passam a incluir o módulo sem mais alterações. Use `getJson` e `useResource` para pedidos, e `useExternalApp` para abrir outras apps.
 
-## 10. Chat e assistente com Supabase
+## 8. Chat e assistente com Supabase
 
 1. Crie um projecto Supabase (de preferência um de teste primeiro).
 2. Em **Authentication > Providers**, active **Anonymous sign-ins**.
 3. Aplique `supabase/migrations/20261226120000_chat.sql` (`supabase db push` ou SQL Editor). Cria perfis, salas Geral, Treino e Leitura, mensagens com RLS, limite de 5 mensagens por 10 segundos e Realtime.
 4. Para o assistente: `supabase secrets set ANTHROPIC_API_KEY=...` e `supabase functions deploy assistant`.
-5. Preencha as variáveis da secção 5 e gere o APK de novo.
+5. Preencha as variáveis da secção 3 e gere o APK de novo.
 
-## 11. Permissões e privacidade
+## 9. Permissões e privacidade
 
 - **Localização (só enquanto usa a app):** tempo e lugares próximos. Não é guardada.
 - **Internet:** fontes de dados.
@@ -200,7 +285,7 @@ O atalho, o cartão da página inicial, a pesquisa global e a lista de fontes pa
 - O chat envia o nome escolhido e as mensagens para o Supabase configurado.
 - O assistente envia a conversa e as tarefas pendentes para a função do servidor.
 
-## 12. Limites conhecidos
+## 10. Limites conhecidos
 
 - Open-Meteo e o servidor público do Nominatim são para uso não comercial e moderado. Para publicar nas lojas: plano pago ou servidores próprios (ver docs/APIS.md).
 - ZenQuotes só funciona na app instalada (sem CORS na Web); na Web aparecem as frases próprias da app.
@@ -209,17 +294,17 @@ O atalho, o cartão da página inicial, a pesquisa global e a lista de fontes pa
 - Algumas fontes não foram testadas em directo durante o desenvolvimento por limitação de rede; estão marcadas em docs/APIS.md.
 - O ícone da app deve ser revisto antes de publicar.
 
-## 13. Resolução de problemas
+## 11. Resolução de problemas
 
 | Problema | Solução |
 |---|---|
-| "Instalação bloqueada" ao abrir o APK | Permita "Instalar apps desconhecidas" para a app que abriu o ficheiro (secção 1) |
+| "Instalação bloqueada" ao abrir o APK | Permita "Instalar apps desconhecidas" para a app que abriu o ficheiro (ver Instalar, no topo) |
 | Uma rádio não toca | Algumas estações estão em baixo ou usam formatos não suportados; experimente outra ou abra no VLC |
 | "Fonte indisponível" | Sem internet ou a fonte está em baixo; toque em "Tentar de novo". Se houver versão guardada, a app mostra-a |
 | O alerta diz que a app não está instalada, mas está | Gere o APK com o plugin `withAndroidQueries` activo (já está em app.json) e não teste no Expo Go |
 | Mapas mostra Luanda em vez da sua posição | A permissão de localização foi recusada; active-a em Definições > Aplicações > NOTHING > Permissões |
-| Chat diz "por configurar" | Falta a configuração do Supabase (secção 10) |
-| Assistente diz que não está ligado | Falta `EXPO_PUBLIC_ASSISTANT_URL` (secção 10); os comandos de tarefas funcionam na mesma |
+| Chat diz "por configurar" | Falta a configuração do Supabase (secção 8) |
+| Assistente diz que não está ligado | Falta `EXPO_PUBLIC_ASSISTANT_URL` (secção 8); os comandos de tarefas funcionam na mesma |
 
 ## Licença
 
