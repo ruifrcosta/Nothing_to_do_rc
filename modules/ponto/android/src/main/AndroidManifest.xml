@@ -4,6 +4,8 @@
     <!-- Centro de som: equalizador e efeitos na saída geral (permissão normal, concedida na instalação). -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Permissão normal: o Android concede-a na instalação, sem perguntar. -->
+    <!-- App Bem-estar: ler o contador de passos (Android 10 ou superior pede autorização quando a pessoa abre os passos). -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- Centro de controlo: ler o estado da rede, do Wi-Fi e do Bluetooth (permissões normais). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />

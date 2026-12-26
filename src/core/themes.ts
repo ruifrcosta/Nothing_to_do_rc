@@ -4,7 +4,7 @@ import { Ponto } from '../../modules/ponto';
 import { themeControl, type AccentName } from './theme';
 import { setPrefs, type HomeStyle, type IconSize } from './launcher';
 import { setPages, type Placed } from '../home/widgets';
-import { setWall, type Analysis, type Surface } from './wallpaper';
+import { applyImage, setWall, type Analysis, type Surface } from './wallpaper';
 import { getLockLook, lockEnabled, setLockLook, type LockStyle } from './system';
 import { ACCENTS } from './theme';
 import { load, save } from './storage';
@@ -162,12 +162,17 @@ export const READY_THEMES: ReadyTheme[] = [
 
 export async function currentReadyTheme() { return load<string | null>('theme:ready', null); }
 
-/** Guarda o estado actual para poder voltar atrás depois de experimentar um tema. */
+/** Guarda o estado actual inteiro (incluindo a imagem de fundo) para poder voltar atrás depois de experimentar um tema. */
 async function snapshot() {
-  const keys = ['theme', 'accent', 'launcher:prefs', 'home:pages', 'wallpaper', 'wallpaper:uri', 'theme:ready', 'lock:look'];
-  const out: Record<string, unknown> = {};
-  for (const k of keys) out[k] = await load<unknown>(k, null);
-  await save('theme:previous', out);
+  try {
+    const { captureSetup } = require('../home/profiles') as typeof import('../home/profiles');
+    await save('theme:previous', { v: 2, setup: await captureSetup() });
+  } catch {
+    const keys = ['theme', 'accent', 'launcher:prefs', 'home:pages', 'wallpaper', 'wallpaper:uri', 'theme:ready', 'lock:look'];
+    const out: Record<string, unknown> = {};
+    for (const k of keys) out[k] = await load<unknown>(k, null);
+    await save('theme:previous', out);
+  }
 }
 
 /** Aplica um tema pronto. Devolve o que não foi possível mudar (por exemplo, o fundo fora do Android). */
@@ -179,6 +184,8 @@ export async function applyReadyTheme(t: ReadyTheme, opts: { lock: boolean }): P
   await setPrefs({ style: t.style, iconSize: t.icon, labels: t.labels });
   setPages(t.pages.map((p) => p.map((x) => ({ ...x, id: `${t.id}-${x.id}` }))));
   let analysis: Analysis | null = null;
+  // O fundo do tema entra limpo: sem escurecer nem desfocar, e o bloqueio volta a usar a mesma imagem.
+  await setWall({ dim: 0, blur: false, lockDim: 0, lockBlur: false, lockOwn: false });
   if (Platform.OS === 'android' && Ponto) {
     try {
       const a = Asset.fromModule(t.wallpaper);
@@ -186,8 +193,8 @@ export async function applyReadyTheme(t: ReadyTheme, opts: { lock: boolean }): P
       const uri = a.localUri ?? a.uri;
       const r = (await Ponto.analyzeImage(uri)) as Analysis;
       analysis = r?.ok ? r : null;
-      const ok = await Ponto.applyWallpaperImage(uri, opts.lock ? 'both' : 'home', 0, false);
-      if (ok) await save('wallpaper:uri', uri); else skipped.push('fundo');
+      const ok = await applyImage(uri, opts.lock ? 'both' : 'home');
+      if (ok) { await save('wallpaper:uri', uri); await save('wallpaper:lockUri', null); } else skipped.push('fundo');
       Ponto.setWidgetTheme(t.mode === 'dark');
     } catch { skipped.push('fundo'); }
   } else skipped.push('fundo');
@@ -198,15 +205,21 @@ export async function applyReadyTheme(t: ReadyTheme, opts: { lock: boolean }): P
       if (await lockEnabled()) await setLockLook(look); else await save('lock:look', look);
     } catch { skipped.push('bloqueio'); }
   }
-  await setWall({ enabled: !skipped.includes('fundo'), mode: 'manual', surface: t.surface, opacity: t.opacity, placement: t.placement, analysis, source: skipped.includes('fundo') ? null : 'imagem', dim: 0, blur: false });
+  await setWall({ enabled: !skipped.includes('fundo'), mode: 'manual', surface: t.surface, opacity: t.opacity, placement: t.placement, analysis, source: skipped.includes('fundo') ? null : 'imagem' });
   await save('theme:ready', t.id);
   return { ok: skipped.length === 0, skipped };
 }
 
-/** Volta ao estado anterior ao último tema aplicado (cores, ecrã inicial e widgets; o fundo fica). */
+/** Volta ao estado anterior ao último tema aplicado: cores, ecrã inicial, widgets, barra, bloqueio e imagem de fundo. */
 export async function undoReadyTheme(): Promise<boolean> {
   const prev = await load<Record<string, any> | null>('theme:previous', null);
   if (!prev) return false;
+  if (prev.v === 2 && prev.setup) {
+    const { applySetup } = require('../home/profiles') as typeof import('../home/profiles');
+    await applySetup(prev.setup);
+    await save('theme:previous', null);
+    return true;
+  }
   if (prev.theme) themeControl.setPref?.(prev.theme);
   if (prev.accent) themeControl.setAccent?.(prev.accent);
   if (prev['launcher:prefs']) await setPrefs(prev['launcher:prefs']);

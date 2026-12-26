@@ -151,6 +151,23 @@ export type PontoNative = {
   openPdf(uri: string): boolean;
   sharePdf(uri: string): boolean;
 
+  // Ficha do telefone para o gestor de modelos do FDAIE (DeviceSpecs.kt). Pode faltar em versões antigas da app.
+  deviceSpecs?(): DeviceSpecsNative;
+  /** Estado térmico do Android: 0 normal a 6 a desligar; -1 quando não se pode ler (Android 9 ou anterior). */
+  thermalStatus?(): number;
+  memoryNow?(): { availRam: number | null; lowMemory: boolean; threshold: number | null };
+
+  // Passos e confirmação do aparelho (Steps.kt), usados pela app Bem-estar.
+  stepInfo(): StepInfo;
+  /** Lê o contador de passos uma vez; espera no máximo 4 segundos por uma leitura nova. */
+  stepsToday(): Promise<StepRead>;
+  /** Liga o detector de passos (telefones sem contador); só conta enquanto estiver ligado. */
+  startStepDetector(): boolean;
+  stopStepDetector(): boolean;
+  /** true quando o telefone tem PIN, padrão, palavra-passe ou biometria configurados. */
+  deviceSecure(): boolean;
+  confirmDevice(title: string, text: string): Promise<'ok' | 'cancelled' | 'unavailable'>;
+
   // Último erro nativo que fechou a app.
   lastNativeCrash(): NativeCrash | null;
   clearNativeCrash(): boolean;
@@ -170,6 +187,19 @@ export type SoundInfo = {
 };
 export type PdfFile = { name: string; uri: string; contentUri: string; bytes: number; modified: number };
 export type NativeCrash = { at: number; text: string };
+export type StepPermission = 'granted' | 'denied' | 'not-needed';
+export type StepInfo = { counter: boolean; detector: boolean; permission: StepPermission; sdk: number };
+/** mode: counter (leitura nova), stale (valor guardado), detector, permission (falta autorização), none (sem sensor). */
+export type StepRead = { mode: 'counter' | 'stale' | 'detector' | 'permission' | 'none'; steps: number; since: number | null; permission: StepPermission; history: Record<string, number> };
+export type DeviceSpecsNative = {
+  totalRam: number | null; availRam: number | null; lowMemory: boolean; lowRamDevice: boolean; memoryClassMb?: number;
+  cores: number; maxFreqsKhz: number[]; bigCores: number; topFreqKhz: number;
+  abis: string[]; dotprod: boolean; i8mm: boolean; fp16: boolean; sve: boolean;
+  socManufacturer: string | null; socModel: string | null; hardware: string | null;
+  freeStorage: number | null; totalStorage: number | null;
+  thermalStatus: number; battery: number; charging: boolean; batteryTempC: number | null; powerSave: boolean;
+  sdk: number; model: string; manufacturer: string;
+};
 
 export type NotificationAction = { index: number; title: string; reply: boolean; placeholder: string };
 export type SysNotification = {

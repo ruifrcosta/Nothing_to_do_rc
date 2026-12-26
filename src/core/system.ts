@@ -81,13 +81,22 @@ export async function refreshLockScreen(force = false) {
 }
 
 let watching = false;
+/** Ambientes com hora marcada: carregado só quando é preciso, para não criar uma dependência circular. */
+function checkProfiles() {
+  try {
+    const m = require('../home/profiles') as typeof import('../home/profiles');
+    m.checkAutoProfile().catch(() => {});
+  } catch {}
+}
 export function watchSystem() {
   if (watching) return;
   watching = true;
   refreshLockScreen().catch(() => {});
   checkUpdate().catch(() => {});
+  setTimeout(checkProfiles, 1500);
+  try { (require('../home/config') as typeof import('../home/config')).watchIncomingConfig(); } catch {}
   AppState.addEventListener('change', (s) => {
-    if (s === 'active') { refreshLockScreen().catch(() => {}); checkUpdate().catch(() => {}); }
+    if (s === 'active') { refreshLockScreen().catch(() => {}); checkUpdate().catch(() => {}); checkProfiles(); }
   });
 }
 

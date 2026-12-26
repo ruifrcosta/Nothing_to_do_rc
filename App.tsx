@@ -1,10 +1,10 @@
 // O registo de erros carrega primeiro, para apanhar também falhas ao carregar os módulos.
 import { recordError } from './src/core/errors';
 import './src/modules';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Ponto } from './modules/ponto';
-import { Animated, Platform, ScrollView, View } from 'react-native';
-import { DUR, EASE_OUT, isReduced } from './src/ui/motion';
+import { Animated, Platform, ScrollView, View, useWindowDimensions } from 'react-native';
+import { DUR, EASE_OUT, motionQuality, takeLaunchOrigin } from './src/ui/motion';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,23 +21,40 @@ import { BlurTargetView } from 'expo-blur';
 import { Button, Dot, T, blurTarget } from './src/ui/kit';
 import { getModule } from './src/core/registry';
 import { ApiBridge } from './src/modules/assistant';
+import { ProfileVeil } from './src/home/profiles';
 
 /**
  * Transição entre ecrãs: ao avançar, o novo ecrã entra 24 px da direita; ao voltar, da esquerda;
- * ao abrir uma app a partir do início, cresce de 0,96. 220 ms com ease-out forte. Sem movimento se for pedido menos.
+ * ao abrir uma app a partir do início, cresce a partir do ícone tocado (ou de 0,96 sem ícone).
+ * Segue a qualidade das animações: Completa como descrito, Reduzida só um fade curto, Desligada sem movimento.
  */
 function Transition({ children, dir }: { children: React.ReactNode; dir: 'push' | 'back' | 'open' | 'none' }) {
-  const v = useRef(new Animated.Value(dir === 'none' || isReduced() ? 1 : 0)).current;
+  const { width, height } = useWindowDimensions();
+  const [quality] = useState(motionQuality);
+  const still = dir === 'none' || quality === 'desligada';
+  const v = useRef(new Animated.Value(still ? 1 : 0)).current;
+  // A origem do toque lê-se uma só vez, ao montar.
+  const [from] = useState(() => (dir === 'open' && quality === 'completa' ? takeLaunchOrigin() : null));
   useEffect(() => {
-    if (dir === 'none' || isReduced()) return;
-    const a = Animated.timing(v, { toValue: 1, duration: DUR.enter, easing: EASE_OUT, useNativeDriver: true });
+    if (still) return;
+    const duration = quality === 'reduzida' ? 130 : from ? 280 : DUR.enter;
+    const a = Animated.timing(v, { toValue: 1, duration, easing: EASE_OUT, useNativeDriver: true });
     a.start();
     return () => a.stop();
-  }, [v, dir]);
-  const transform = dir === 'open'
-    ? [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }]
-    : [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [dir === 'back' ? -24 : 24, 0] }) }];
-  return <Animated.View style={{ flex: 1, opacity: v, transform }}>{children}</Animated.View>;
+  }, [v, still, quality, from]);
+  if (quality === 'reduzida') return <Animated.View style={{ flex: 1, opacity: v }}>{children}</Animated.View>;
+  let transform;
+  if (dir === 'open' && from) {
+    const s0 = 0.4;
+    transform = [
+      { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [(from.x - width / 2) * (1 - s0), 0] }) },
+      { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [(from.y - height / 2) * (1 - s0), 0] }) },
+      { scale: v.interpolate({ inputRange: [0, 1], outputRange: [s0, 1] }) },
+    ];
+  } else if (dir === 'open') transform = [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }];
+  else transform = [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [dir === 'back' ? -24 : 24, 0] }) }];
+  const opacity = from ? v.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, 1, 1] }) : v;
+  return <Animated.View style={{ flex: 1, opacity, transform, overflow: from ? 'hidden' : undefined }}>{children}</Animated.View>;
 }
 
 /** Ecrã mostrado quando uma app falha: diz o que aconteceu e deixa voltar ou tentar de novo. */
@@ -120,6 +137,7 @@ function Shell() {
       <Boundary moduleId="video"><FloatingVideo /></Boundary>
       <Boundary moduleId="assistant"><ApiBridge /></Boundary>
       <Boundary moduleId="intro"><Intro /></Boundary>
+      <Boundary moduleId="ambientes"><ProfileVeil /></Boundary>
     </View>
   );
 }

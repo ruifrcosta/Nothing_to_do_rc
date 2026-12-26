@@ -1,47 +1,65 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Share, View } from 'react-native';
+import { Platform, Share, StyleSheet, View } from 'react-native';
 import { registerModule } from '../../core/registry';
 import { load, save } from '../../core/storage';
-import { useNav } from '../../core/nav';
+import { useNav, useRouteState } from '../../core/nav';
 import { useTheme } from '../../core/theme';
-import { QUOTES, dayIndex } from '../../data/offline';
-import { Attribution, Button, Card, EmptyState, Row, Screen, SectionTitle, T, tap } from '../../ui/kit';
+import { dayIndex } from '../../data/offline';
+import { Attribution, Button, Card, Chip, Chips, EmptyState, Row, Screen, SectionTitle, T, tap } from '../../ui/kit';
 import { useUndo } from '../workout/undo';
+import {
+  ALL_QUOTES, CATEGORIES, DEFAULT_PREFS, getQuoteOfDay, getQuotePrefs, onQuotePrefs, quoteText, quotesIn, setQuotePrefs,
+  type Category, type Quote, type QuoteBg, type QuoteFont, type QuotePrefs,
+} from './quotes';
 
-type Quote = { text: string; author: string };
+export { getQuoteOfDay } from './quotes';
 
-/**
- * Só frases em português: a colecção offline do NOTHING mais algumas de autores de domínio
- * público (tradução portuguesa corrente). A frase do dia vem sempre de QUOTES, como no widget.
- */
-const EXTRA: Quote[] = [
-  { text: 'Deus quer, o homem sonha, a obra nasce.', author: 'Fernando Pessoa, Mensagem' },
-  { text: 'Para ser grande, sê inteiro: nada teu exclui ou exagera. Sê todo em cada coisa. Põe quanto és no mínimo que fazes.', author: 'Ricardo Reis (Fernando Pessoa)' },
-  { text: 'Não há vento favorável para quem não sabe para onde vai.', author: 'Séneca' },
-  { text: 'Enquanto adiamos, a vida passa.', author: 'Séneca' },
-  { text: 'Não são as coisas que nos perturbam, mas as opiniões que temos sobre elas.', author: 'Epicteto' },
-  { text: 'A melhor maneira de te vingares é não seres como quem te fez mal.', author: 'Marco Aurélio' },
-  { text: 'Gota a gota, a água fura a pedra.', author: 'Ovídio' },
-  { text: 'Ninguém se banha duas vezes no mesmo rio.', author: 'Heraclito' },
-];
-const POOL: Quote[] = [...QUOTES, ...EXTRA];
-const quoteOfDay = (): Quote => QUOTES[dayIndex(QUOTES.length)];
+const FONT_LABEL: Record<QuoteFont, string> = { sans: 'Sem serifa', serif: 'Serifa', mono: 'Monoespaçada' };
+const BG_LABEL: Record<QuoteBg, string> = { cartao: 'Cartão', invertido: 'Invertido', destaque: 'Destaque', pontos: 'Pontos' };
+const fontFamily = (f: QuoteFont) => (f === 'serif' ? (Platform.OS === 'android' ? 'serif' : 'Georgia') : f === 'mono' ? (Platform.OS === 'android' ? 'monospace' : 'Courier') : undefined);
 
-/** Frase grande e respirada; a fonte de pontos fica para títulos curtos. */
-function QuoteView({ q, big }: { q: Quote; big?: boolean }) {
-  const size = big ? (q.text.length > 120 ? 26 : q.text.length > 70 ? 28 : 30) : 18;
-  return (
-    <View style={{ gap: big ? 14 : 8 }}>
-      <T size={size} weight="600" style={{ lineHeight: Math.round(size * 1.35), letterSpacing: big ? -0.3 : 0 }} selectable>{q.text}</T>
-      <T size={big ? 15 : 14} muted>{q.author}</T>
-    </View>
-  );
+function useQuotePrefs(): QuotePrefs {
+  const [p, setP] = useState<QuotePrefs>(getQuotePrefs());
+  useEffect(() => onQuotePrefs(setP), []);
+  return p;
 }
 
 const dateKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const doneKey = (d: Date) => `motivation:done:${dateKey(d)}`;
 const WEEKDAY = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const WEEKDAY_NAME = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+const fmtDay = (k: string) => { const [y, m, d] = k.split('-').map(Number); const dt = new Date(y, m - 1, d); return `${WEEKDAY_NAME[dt.getDay()]}, ${d}/${String(m).padStart(2, '0')}`; };
+
+type Seen = { text: string; author: string; day: string };
+const validQuote = (q: unknown): q is Quote => !!q && typeof (q as Quote).text === 'string' && typeof (q as Quote).author === 'string';
+
+/** Fundo do cartão da frase: só cores do tema, ou uma grelha de pontos discreta. */
+function DotsBackdrop({ color }: { color: string }) {
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { flexDirection: 'row', flexWrap: 'wrap', padding: 10, opacity: 0.16, overflow: 'hidden' }]}>
+      {Array.from({ length: 160 }, (_, i) => <View key={i} style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: color }} /></View>)}
+    </View>
+  );
+}
+
+/** Frase grande e respirada, com o tipo de letra e o fundo escolhidos. */
+function QuoteCard({ q, prefs, label, children }: { q: Quote; prefs: QuotePrefs; label: string; children?: React.ReactNode }) {
+  const { theme } = useTheme();
+  const tone = prefs.bg === 'invertido' ? 'invert' : prefs.bg === 'destaque' ? 'accent' : 'card';
+  const ink = tone === 'invert' ? theme.onInvert : tone === 'accent' ? '#FFFFFF' : theme.ink;
+  const sub = tone === 'card' ? theme.muted : ink;
+  const size = q.text.length > 120 ? 24 : q.text.length > 70 ? 27 : 30;
+  return (
+    <Card tone={tone} style={{ paddingVertical: 28, overflow: 'hidden' }}>
+      {prefs.bg === 'pontos' && <DotsBackdrop color={theme.ink} />}
+      <T size={13} weight="600" style={{ marginBottom: 16, color: tone === 'card' ? theme.accent : ink, opacity: tone === 'card' ? 1 : 0.8 }}>{label}</T>
+      <T size={size} weight={prefs.font === 'sans' ? '600' : '400'} selectable
+        style={{ color: ink, fontFamily: fontFamily(prefs.font), lineHeight: Math.round(size * 1.35), letterSpacing: prefs.font === 'sans' ? -0.3 : 0 }}>{q.text}</T>
+      <T size={15} style={{ color: sub, opacity: tone === 'card' ? 1 : 0.8, marginTop: 14 }}>{q.author}</T>
+      {children}
+    </Card>
+  );
+}
 
 type Challenge = { today: boolean; streak: number; week: { day: number; done: boolean; isToday: boolean }[] };
 
@@ -77,62 +95,87 @@ function WeekDots({ week }: { week: Challenge['week'] }) {
 }
 
 function MotivationHome() {
-  const { theme } = useTheme();
   const scrollRef = useRef<any>(null);
+  const prefs = useQuotePrefs();
   const [extra, setExtra] = useState<Quote | null>(null);
   const [favs, setFavs] = useState<Quote[]>([]);
+  const [history, setHistory] = useState<Seen[]>([]);
   const [challenge, setChallenge] = useState<Challenge | null>(null);
+  const [browse, setBrowse] = useRouteState('biblioteca', false);
+  const [showHistory, setShowHistory] = useRouteState('historico', false);
   const undo = useUndo();
-  useEffect(() => {
-    load<Quote[]>('motivation:favs', []).then((list) => setFavs(Array.isArray(list) ? list.filter((q) => q && typeof q.text === 'string') : []));
-    challengeState().then(setChallenge);
-  }, []);
+  const daily = getQuoteOfDay(prefs.category);
 
-  const shown = extra ?? quoteOfDay();
+  const remember = (q: Quote, list: Seen[]) => {
+    const day = dateKey(new Date());
+    if (list.some((s) => s.text === q.text && s.day === day)) return list;
+    const next = [{ text: q.text, author: q.author, day }, ...list].slice(0, 120);
+    save('motivation:history', next);
+    return next;
+  };
+
+  useEffect(() => {
+    load<Quote[]>('motivation:favs', []).then((list) => setFavs(Array.isArray(list) ? list.filter(validQuote) : []));
+    load<Seen[]>('motivation:history', []).then((list) => {
+      const clean = Array.isArray(list) ? list.filter((s) => validQuote(s) && typeof s.day === 'string') : [];
+      setHistory(remember(daily, clean));
+    });
+    challengeState().then(setChallenge);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const shown = extra ?? daily;
+  const isToday = shown.text === daily.text;
+  const show = (q: Quote) => { setExtra(q.text === daily.text ? null : q); setHistory((h) => remember(q, h)); scrollRef.current?.scrollTo?.({ y: 0, animated: true }); };
   const another = () => {
-    const options = POOL.filter((q) => q.text !== shown.text);
-    setExtra(options[Math.floor(Math.random() * options.length)] ?? null);
+    const options = quotesIn(prefs.category).filter((q) => q.text !== shown.text);
+    const pick = options[Math.floor(Math.random() * options.length)];
+    if (pick) show(pick);
   };
   const storeFavs = (next: Quote[]) => { setFavs(next); save('motivation:favs', next); };
   const saved = favs.some((f) => f.text === shown.text);
   const toggleFav = () => {
     if (!saved) tap('success');
-    storeFavs(saved ? favs.filter((f) => f.text !== shown.text) : [shown, ...favs]);
+    storeFavs(saved ? favs.filter((f) => f.text !== shown.text) : [{ text: shown.text, author: shown.author, category: shown.category }, ...favs]);
   };
   const removeFav = (q: Quote) => {
     const before = favs;
     storeFavs(favs.filter((f) => f.text !== q.text));
     undo.show('Frase removida das favoritas.', () => storeFavs(before));
   };
-  const showFav = (q: Quote) => {
-    setExtra(q);
-    scrollRef.current?.scrollTo?.({ y: 0, animated: true });
-  };
-  const share = async () => {
-    try { await Share.share({ message: `${shown.text}\n${shown.author}` }); } catch {}
-  };
+  const share = async () => { try { await Share.share({ message: quoteText(shown) }); } catch {} };
   const markDone = async () => {
     const next = !challenge?.today;
     await save(doneKey(new Date()), next);
     if (next) tap('success');
     setChallenge(await challengeState());
   };
-  const isToday = !extra || extra.text === quoteOfDay().text;
+  const pickCategory = (c: Category | null) => { setQuotePrefs({ category: c }); setExtra(null); };
+  const list = quotesIn(prefs.category);
 
   return (
     <Screen title="Motivação" scrollRef={scrollRef}>
-      <Card style={{ paddingVertical: 28 }}>
-        <T size={13} weight="600" style={{ marginBottom: 16, color: theme.accent }}>{isToday ? 'Frase do dia' : 'Outra frase'}</T>
-        <QuoteView q={shown} big />
+      <QuoteCard q={shown} prefs={prefs} label={isToday ? 'Frase do dia' : shown.category ?? 'Outra frase'}>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 24 }}>
-          <Button label="Partilhar" onPress={share} style={{ flex: 1 }} />
+          <Button kind={prefs.bg === 'invertido' || prefs.bg === 'destaque' ? 'ghost' : 'solid'} label="Partilhar" onPress={share} style={{ flex: 1 }} />
           <Button kind="ghost" label={saved ? 'Guardada' : 'Guardar'} onPress={toggleFav} style={{ flex: 1 }} />
         </View>
-      </Card>
+      </QuoteCard>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button kind="ghost" label="Outra frase" onPress={another} style={{ flex: 1 }} />
         {!isToday && <Button kind="ghost" label="Frase do dia" onPress={() => setExtra(null)} style={{ flex: 1 }} />}
       </View>
+
+      <SectionTitle>Categoria</SectionTitle>
+      <Chips>
+        <Chip label="Todas" active={!prefs.category} onPress={() => pickCategory(null)} />
+        {CATEGORIES.map((c) => <Chip key={c} label={c} active={prefs.category === c} onPress={() => pickCategory(c)} />)}
+      </Chips>
+      <T size={12} muted>A frase do dia, o widget do ecrã inicial e Outra frase seguem a categoria escolhida.</T>
+
+      <SectionTitle>Aspecto do cartão</SectionTitle>
+      <Chips>{(Object.keys(FONT_LABEL) as QuoteFont[]).map((f) => <Chip key={f} label={FONT_LABEL[f]} active={prefs.font === f} onPress={() => setQuotePrefs({ font: f })} />)}</Chips>
+      <Chips>{(Object.keys(BG_LABEL) as QuoteBg[]).map((b) => <Chip key={b} label={BG_LABEL[b]} active={prefs.bg === b} onPress={() => setQuotePrefs({ bg: b })} />)}</Chips>
+      {(prefs.font !== DEFAULT_PREFS.font || prefs.bg !== DEFAULT_PREFS.bg) && <Button kind="ghost" label="Repor aspecto" onPress={() => setQuotePrefs({ font: DEFAULT_PREFS.font, bg: DEFAULT_PREFS.bg })} />}
 
       <SectionTitle>Desafio de hoje</SectionTitle>
       <Card>
@@ -153,12 +196,26 @@ function MotivationHome() {
       ) : (
         <>
           <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
-            {favs.map((f) => <Row key={f.text} title={f.text} subtitle={f.author} onPress={() => showFav(f)} onLongPress={() => removeFav(f)} />)}
+            {favs.map((f) => <Row key={f.text} title={f.text} subtitle={f.author} onPress={() => show(f)} onLongPress={() => removeFav(f)} />)}
           </Card>
           <T size={12} muted>Toque para ver a frase. Mantenha premida para a remover.</T>
         </>
       )}
-      <Attribution>Frases de autores de domínio público, em português.</Attribution>
+
+      <SectionTitle action={<Chip label={showHistory ? 'Esconder' : 'Mostrar'} active={showHistory} onPress={() => setShowHistory(!showHistory)} />}>Histórico</SectionTitle>
+      {showHistory && (history.length === 0 ? <T muted size={14}>As frases que vir aparecem aqui.</T> : (
+        <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
+          {history.slice(0, 30).map((s, i) => <Row key={`${s.day}-${i}`} title={s.text} subtitle={`${s.author}. ${fmtDay(s.day)}`} onPress={() => show(ALL_QUOTES.find((q) => q.text === s.text) ?? s)} />)}
+        </Card>
+      ))}
+
+      <SectionTitle action={<Chip label={browse ? 'Esconder' : `Ver ${list.length}`} active={browse} onPress={() => setBrowse(!browse)} />}>{prefs.category ? `Biblioteca: ${prefs.category}` : 'Biblioteca'}</SectionTitle>
+      {browse && (
+        <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
+          {list.map((q) => <Row key={q.text} title={q.text} subtitle={q.author} onPress={() => show(q)} />)}
+        </Card>
+      )}
+      <Attribution>{`${ALL_QUOTES.length} frases de autores em domínio público e provérbios populares, em português, guardadas no telefone.`}</Attribution>
     </Screen>
   );
 }
@@ -173,9 +230,16 @@ const CHALLENGES = [
   'Arrume o espaço onde trabalha durante cinco minutos.',
 ];
 
-function QuoteCard() {
+function QuoteHomeCard() {
   const { go } = useNav();
-  return <Card onPress={() => go('motivation')} accessibilityLabel="Frase do dia"><QuoteView q={quoteOfDay()} /></Card>;
+  const prefs = useQuotePrefs();
+  const q = getQuoteOfDay(prefs.category);
+  return (
+    <Card onPress={() => go('motivation')} accessibilityLabel="Frase do dia">
+      <T size={18} weight="600" style={{ lineHeight: 24, fontFamily: fontFamily(prefs.font) }}>{q.text}</T>
+      <T size={14} muted style={{ marginTop: 8 }}>{q.author}</T>
+    </Card>
+  );
 }
 
 registerModule({
@@ -185,6 +249,6 @@ registerModule({
   tagline: 'Frase do dia e pequenos desafios',
   order: 8,
   screens: { index: MotivationHome },
-  HomeCard: QuoteCard,
+  HomeCard: QuoteHomeCard,
   sources: [],
 });

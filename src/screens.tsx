@@ -11,12 +11,13 @@ import { globalSearch, type GroupedResults } from './core/search';
 import { Ponto } from '../modules/ponto';
 import { clearErrorLog, getErrorLog, type ErrorEntry } from './core/errors';
 import { IconSettings } from './home/iconSettings';
+import { AmbientesSection, ConfigSection, ContrastSection, GridSection, MotionSection, WallImageSection } from './home/personalise';
 import { WidgetGrid, WidgetPicker, addPage, removePage, useTick, usePages } from './home/widgets';
 import { DrawerOverlay, DrawerPanel, homeStyleFor, useDrawerEntries, useDrawerMotion } from './home/drawer';
 import { deleteFolder, moduleKey, removeDuplicate, useDrawer, type SortMode } from './core/launcher';
 import { useBackIntercept } from './core/nav';
 import { SPRING as homeSpring, isReduced as homeReduced } from './ui/motion';
-import { applySystemWallpaper, pickWallpaper, placementFor, reapply, setWall, useWall, wallTheme } from './core/wallpaper';
+import { applySystemWallpaper, placementFor, setWall, useWall, wallTheme } from './core/wallpaper';
 import { checkUpdate, currentVersion, lockEnabled, refreshLockScreen, setLockEnabled, useInstaller, useUpdate } from './core/system';
 import { clearUsage, learningEnabled, scoreNow, setLearning } from './core/usage';
 import { isPreview } from './core/preview';
@@ -27,9 +28,10 @@ import {
   useInstalledApps, useIsDefaultLauncher, usePrefs, type HomeStyle,
 } from './core/launcher';
 import { load, save } from './core/storage';
-import { getMotionPref, setMotionPref, useFadeIn, type MotionPref } from './ui/motion';
+import { useFadeIn } from './ui/motion';
 import { Animated } from 'react-native';
-import { MODELS, cancelDownload, downloadModel, removeModel, useLlm } from './core/llm';
+import { ModelManager } from './modules/assistant/ModelsScreen';
+import { useDeviceSpecs } from './core/device';
 // Leitor flutuante (MiniPlayer): nomes próprios para não colidir com outras importações deste ficheiro.
 import { usePlayerProgress, usePlayerState } from './core/player';
 import { IconButton as MpIconButton } from './ui/kit';
@@ -594,17 +596,10 @@ function HomeSettings() {
       <SectionTitle>Ecrã inicial, estilo</SectionTitle>
       <Chips>{STYLES.map((st) => <Chip key={st.id} label={st.label} active={prefs.style === st.id} onPress={() => setPrefs({ style: st.id })} />)}</Chips>
       <T size={13} muted>{STYLES.find((x) => x.id === prefs.style)?.desc}</T>
-      <T size={14} muted>Grelha dos widgets</T>
-      <Chips>{([0, 4, 5] as const).map((v) => <Chip key={v} label={v ? `${v} colunas` : 'Automática'} active={prefs.homeCols === v} onPress={() => setPrefs({ homeCols: v })} />)}</Chips>
       <T size={13} muted>Toque sem largar num espaço vazio do ecrã inicial para editar páginas, widgets, fundo e temas. Toque sem largar num widget para o mover, redimensionar ou remover.</T>
-      <T size={14} muted>Tamanho dos ícones</T>
-      <Chips>{(['pequeno', 'medio', 'grande'] as const).map((v) => <Chip key={v} label={v === 'medio' ? 'Médio' : v[0].toUpperCase() + v.slice(1)} active={prefs.iconSize === v} onPress={() => setPrefs({ iconSize: v })} />)}</Chips>
-      <T size={14} muted>Colunas de apps</T>
+      <GridSection />
+      <T size={14} muted>Colunas de apps na gaveta e nas grelhas</T>
       <Chips>{([0, 4, 5, 6] as const).map((v) => <Chip key={v} label={v ? String(v) : 'Automático'} active={prefs.columns === v} onPress={() => setPrefs({ columns: v })} />)}</Chips>
-      <Chips>
-        <Chip label="Com nomes" active={prefs.labels} onPress={() => setPrefs({ labels: true })} />
-        <Chip label="Só ícones" active={!prefs.labels} onPress={() => setPrefs({ labels: false })} />
-      </Chips>
 
       <SectionTitle>Gaveta de apps</SectionTitle>
       <T size={14} muted>Ordem</T>
@@ -711,14 +706,14 @@ function InternalAccess() {
 }
 
 const SECTIONS: { id: string; title: string; desc: string }[] = [
-  { id: 'aparencia', title: 'Aparência', desc: 'Tema, cor de destaque, fundos e ícones' },
-  { id: 'fundo', title: 'Fundo e widgets', desc: 'Imagem de fundo e cores dos widgets, automáticas ou à sua escolha' },
-  { id: 'inicio', title: 'Ecrã inicial', desc: 'Estilo, widgets, grelha, ícones e apps ocultas' },
+  { id: 'aparencia', title: 'Aparência', desc: 'Ambientes, tema, cor de destaque e temas prontos' },
+  { id: 'fundo', title: 'Fundo e widgets', desc: 'Imagem de fundo do início e do bloqueio, cores e contraste dos widgets' },
+  { id: 'inicio', title: 'Ecrã inicial', desc: 'Estilo, grelha e espaçamento, ícones, barra inferior e apps ocultas' },
   { id: 'bloqueio', title: 'Bloqueio e fundos', desc: 'Fundo dinâmico do bloqueio e fundo animado' },
   { id: 'notificacoes', title: 'Notificações e atalhos', desc: 'Central, acesso às notificações e Definições rápidas' },
-  { id: 'desempenho', title: 'Desempenho', desc: 'Animações, funcionamento em segundo plano, armazenamento' },
+  { id: 'desempenho', title: 'Desempenho', desc: 'Qualidade das animações, segundo plano, armazenamento' },
   { id: 'privacidade', title: 'Privacidade', desc: 'Dados no aparelho, aprendizagem e permissões' },
-  { id: 'copia', title: 'Cópia de segurança', desc: 'Exportar e restaurar a configuração' },
+  { id: 'copia', title: 'Cópia de segurança', desc: 'Exportar e importar a configuração num ficheiro' },
   { id: 'assistente', title: 'Assistente FDAIE', desc: 'Modelo no telefone, voz, memória' },
   { id: 'sobre', title: 'Sobre', desc: 'Versão, actualizações e avisos legais' },
 ];
@@ -726,29 +721,13 @@ const SECTIONS: { id: string; title: string; desc: string }[] = [
 function WallpaperSettings() {
   const { theme } = useTheme();
   const wall = useWall();
-  const [both, setBoth] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const patch = wallTheme(theme, { ...wall, enabled: true });
   if (!Ponto) return <T muted>Disponível na app instalada no Android.</T>;
   const a = wall.analysis;
-  const pick = async () => {
-    setBusy(true); setMsg(null);
-    try {
-      const r = await pickWallpaper(both ? 'both' : 'home');
-      setMsg(r === 'ok' ? 'Imagem aplicada. Os widgets já seguem as cores dela.' : r === 'cancelled' ? null : 'O Android não deixou aplicar esta imagem.');
-    } catch { setMsg('Não foi possível abrir a galeria.'); }
-    setBusy(false);
-  };
   return (
     <>
-      <SectionTitle>Imagem de fundo</SectionTitle>
-      <T size={14} muted>Escolha uma fotografia. O NOTHING analisa-a no telefone (cores, luz e zonas com mais detalhe), aplica-a como fundo e adapta os widgets. A imagem não sai do aparelho.</T>
-      <Chips>
-        <Chip label="Só no início" active={!both} onPress={() => setBoth(false)} />
-        <Chip label="Início e bloqueio" active={both} onPress={() => setBoth(true)} />
-      </Chips>
-      <Button kind="accent" label={busy ? 'A aplicar' : 'Escolher da galeria'} onPress={pick} />
+      <WallImageSection />
       <Button kind="ghost" label="Usar o fundo actual do Android" onPress={async () => { const ok = await applySystemWallpaper(); setMsg(ok ? 'A usar o fundo actual, com as cores que o Android extrai dele.' : 'A usar o fundo actual. Este Android não dá as cores do fundo, por isso use o modo Manual.'); }} />
       <Chips>
         <Chip label="Fundo visível no início" active={wall.enabled} onPress={() => setWall({ enabled: true })} />
@@ -786,17 +765,7 @@ function WallpaperSettings() {
           <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: patch?.accent, marginTop: 8 }} />
         </View>
       </View>
-      {wall.source === 'imagem' && (
-        <>
-          <SectionTitle>Ajustes da imagem</SectionTitle>
-          <T size={14} muted>Escurecer</T>
-          <Chips>{[0, 0.2, 0.4].map((v) => <Chip key={v} label={v ? `${Math.round(v * 100)}%` : 'Sem'} active={Math.abs(wall.dim - v) < 0.05} onPress={async () => { setBusy(true); await reapply({ dim: v }); setBusy(false); }} />)}</Chips>
-          <Chips>
-            <Chip label="Nítida" active={!wall.blur} onPress={async () => { setBusy(true); await reapply({ blur: false }); setBusy(false); }} />
-            <Chip label="Desfocada" active={wall.blur} onPress={async () => { setBusy(true); await reapply({ blur: true }); setBusy(false); }} />
-          </Chips>
-        </>
-      )}
+      <ContrastSection />
       {msg && <T size={13} muted>{msg}</T>}
     </>
   );
@@ -808,6 +777,7 @@ function AppearanceSettings() {
   const opts: [ThemePref, string][] = [['system', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']];
   return (
     <>
+      <AmbientesSection />
       <SectionTitle>Tema</SectionTitle>
       <Chips>{opts.map(([v, l]) => <Chip key={v} label={l} active={pref === v} onPress={() => setPref(v)} />)}</Chips>
       <T size={13} muted>Automático segue o modo claro ou escuro do Android.</T>
@@ -857,7 +827,6 @@ function NotificationSettings() {
 const fmtBytes = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
 
 function PerformanceSettings() {
-  const [motion, setMotion] = useState<MotionPref>(getMotionPref());
   const [haptic, setHaptic] = useState(true);
   const [blur, setBlurS] = useState(true);
   useEffect(() => { load<boolean>('haptics', true).then(setHaptic); load<boolean>('blur', true).then(setBlurS); }, []);
@@ -878,11 +847,7 @@ function PerformanceSettings() {
   };
   return (
     <>
-      <SectionTitle>Animações</SectionTitle>
-      <Chips>
-        {([['auto', 'Automático'], ['completas', 'Completas'], ['reduzidas', 'Reduzidas']] as [MotionPref, string][]).map(([k, l]) => <Chip key={k} label={l} active={motion === k} onPress={() => { setMotion(k); setMotionPref(k); }} />)}
-      </Chips>
-      <T size={13} muted>Reduzidas desliga a abertura, o abanar dos widgets e as barras do leitor. Automático segue a opção do Android.</T>
+      <MotionSection />
       <SectionTitle>Vibração ao tocar</SectionTitle>
       <Chips>
         <Chip label="Ligada" active={haptic} onPress={() => { setHaptic(true); setHaptics(true); save('haptics', true); }} />
@@ -944,41 +909,7 @@ function PrivacySettings() {
 }
 
 function BackupSettings() {
-  const [text, setText] = useState('');
-  const [msg, setMsg] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState(false);
-  const exportAll = async () => {
-    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith('nothing:') && !k.startsWith('nothing:http:'));
-    const pairs = await AsyncStorage.multiGet(keys);
-    const data = { app: 'NOTHING', version: 1, at: new Date().toISOString(), data: Object.fromEntries(pairs) };
-    await Share.share({ message: JSON.stringify(data), title: 'Cópia do NOTHING' });
-  };
-  const restore = async () => {
-    try {
-      const j = JSON.parse(text.trim());
-      if (j?.app !== 'NOTHING' || typeof j.data !== 'object') throw new Error('formato');
-      const pairs = Object.entries(j.data).filter(([k, v]) => k.startsWith('nothing:') && !k.startsWith('nothing:http:') && typeof v === 'string') as [string, string][];
-      await AsyncStorage.multiSet(pairs);
-      setMsg(`Restaurados ${pairs.length} itens. Feche e volte a abrir o NOTHING para os ver.`);
-      setText(''); setConfirm(false);
-    } catch {
-      setMsg('O texto colado não é uma cópia do NOTHING.');
-    }
-  };
-  return (
-    <>
-      <SectionTitle>Exportar</SectionTitle>
-      <T size={14} muted>Cria uma cópia de preferências, widgets, barra inferior, tarefas e progresso. Pode guardá-la no Drive, enviá-la para si por email ou para outro telefone.</T>
-      <Button kind="accent" label="Exportar a configuração" onPress={exportAll} />
-      <SectionTitle>Restaurar</SectionTitle>
-      <T size={14} muted>Cole aqui o texto de uma cópia. Os itens com o mesmo nome são substituídos.</T>
-      <Field value={text} onChangeText={(t) => { setText(t); setConfirm(false); }} placeholder="Cole a cópia aqui" multiline style={{ minHeight: 90 }} />
-      {!confirm
-        ? <Button kind="ghost" label="Restaurar" disabled={!text.trim()} onPress={() => setConfirm(true)} />
-        : <Button kind="accent" label="Confirmar: substituir a configuração" onPress={restore} />}
-      {msg && <T size={13} muted>{msg}</T>}
-    </>
-  );
+  return <ConfigSection />;
 }
 
 /** Registo dos erros apanhados (JavaScript e nativos), para o utilizador poder enviar ao programador. */
@@ -1022,24 +953,16 @@ function AboutSettings() {
 }
 
 function AssistantSettings() {
-  const llm = useLlm();
+  const { go } = useNav();
+  const { specs, refresh } = useDeviceSpecs();
   const [voice, setVoice] = useState(false);
   useEffect(() => { load<boolean>('fdaie:voice', false).then(setVoice); }, []);
-  const cur = llm.status === 'ready' ? MODELS.find((m) => m.id === llm.id) : null;
   return (
     <>
       <SectionTitle>Modelo no telefone</SectionTitle>
-      <T size={14} muted>O FDAIE conversa com um modelo de linguagem que corre no telefone. Nada sai do aparelho.</T>
-      {MODELS.map((m) => (
-        <Row key={m.id} title={`${m.label}${cur?.id === m.id ? ', em uso' : ''}`} subtitle={m.detail}
-          right={llm.status === 'downloading' && llm.id === m.id ? <T size={13} muted>{`${Math.round(llm.progress * 100)}%`}</T> : undefined}
-          onPress={() => {
-            if (cur?.id === m.id) Alert.alert('Apagar o modelo?', `Liberta ${Math.round(m.bytes / 1e6)} MB. Pode voltar a descarregar quando quiser.`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => removeModel(m.id) }]);
-            else if (llm.status !== 'downloading') downloadModel(m.id);
-          }} />
-      ))}
-      {llm.status === 'downloading' && <Button kind="ghost" label="Cancelar a descarga" onPress={cancelDownload} />}
-      {llm.status === 'error' && <T size={13} muted>{llm.message}</T>}
+      <T size={14} muted>O FDAIE conversa com um modelo de linguagem que corre no telefone. Só pode escolher os modelos que este aparelho aguenta.</T>
+      <ModelManager specs={specs} refresh={refresh} />
+      <Row title="Abrir o ecrã Modelos" subtitle="A mesma lista, em ecrã próprio" onPress={() => go('assistant', 'models')} />
       <SectionTitle>Voz</SectionTitle>
       <Chips>
         <Chip label="Respostas em voz" active={voice} onPress={() => { setVoice(true); save('fdaie:voice', true); }} />

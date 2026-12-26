@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { Dimensions, Platform } from 'react-native';
+import { Asset } from 'expo-asset';
 import * as ImagePicker from 'expo-image-picker';
 import { Ponto } from '../../modules/ponto';
 import { load, save } from './storage';
@@ -18,13 +19,23 @@ export type WallPrefs = {
   opacity: number;               // 0.35 a 1, usado em Manual
   placement: 'auto' | 'topo' | 'baixo';
   tintAccent: boolean;           // usar a cor viva da imagem como destaque
-  dim: number;                   // escurecimento aplicado à imagem
+  dim: number;                   // escurecimento aplicado à imagem do início
   blur: boolean;
+  /** Ajustes próprios do bloqueio (escurecimento e desfocagem). */
+  lockDim: number;
+  lockBlur: boolean;
+  /** O bloqueio usa outra imagem, guardada em 'wallpaper:lockUri'. */
+  lockOwn: boolean;
+  /** Recorte: ao centro com a proporção do ecrã, ou escolhido à mão no editor do Android. */
+  crop: 'centro' | 'manual';
   analysis: Analysis | null;
   source: 'imagem' | 'sistema' | null;
 };
 
-const DEFAULT: WallPrefs = { enabled: false, mode: 'auto', surface: 'vidro-escuro', opacity: 0.72, placement: 'auto', tintAccent: false, dim: 0, blur: false, analysis: null, source: null };
+const DEFAULT: WallPrefs = {
+  enabled: false, mode: 'auto', surface: 'vidro-escuro', opacity: 0.72, placement: 'auto', tintAccent: false, dim: 0, blur: false,
+  lockDim: 0, lockBlur: false, lockOwn: false, crop: 'centro', analysis: null, source: null,
+};
 let prefs: WallPrefs | null = null;
 const listeners = new Set<(p: WallPrefs) => void>();
 
@@ -32,6 +43,8 @@ async function get() {
   if (!prefs) prefs = { ...DEFAULT, ...(await load<Partial<WallPrefs>>('wallpaper', {})) };
   return prefs;
 }
+/** Preferências actuais do fundo. */
+export async function getWall() { return get(); }
 export async function setWall(patch: Partial<WallPrefs>) {
   prefs = { ...(await get()), ...patch };
   listeners.forEach((f) => f(prefs!));
@@ -44,29 +57,85 @@ export function useWall() {
 }
 
 export type PickResult = 'ok' | 'cancelled' | 'failed' | 'unsupported';
+export type WallTarget = 'home' | 'lock' | 'both';
 
-/** Escolher da galeria, analisar e aplicar ao início (e ao bloqueio, se pedido). */
-export async function pickWallpaper(target: 'home' | 'both'): Promise<PickResult> {
-  if (Platform.OS !== 'android' || !Ponto) return 'unsupported';
-  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, allowsEditing: true });
-  if (r.canceled || !r.assets?.[0]) return 'cancelled';
-  const uri = r.assets[0].uri;
+/** Abre a galeria; com recorte manual, o editor do Android mostra a proporção do ecrã. */
+async function chooseImage(crop: WallPrefs['crop']): Promise<string | null> {
+  const { width, height } = Dimensions.get('screen');
+  const r = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'], quality: 1,
+    allowsEditing: crop === 'manual',
+    aspect: crop === 'manual' ? [Math.round(width), Math.round(height)] : undefined,
+  });
+  if (r.canceled || !r.assets?.[0]) return null;
+  return r.assets[0].uri;
+}
+
+/** Aplica uma imagem ao alvo pedido, com os ajustes do início e do bloqueio de cada um. */
+export async function applyImage(uri: string, target: WallTarget): Promise<boolean> {
+  if (!Ponto) return false;
   const p = await get();
-  const analysis = (await Ponto.analyzeImage(uri)) as Analysis;
-  const ok = await Ponto.applyWallpaperImage(uri, target, p.dim, p.blur);
+  let ok = true;
+  // Mesmos ajustes nos dois: uma só passagem.
+  if (target === 'both' && p.dim === p.lockDim && p.blur === p.lockBlur) return Ponto.applyWallpaperImage(uri, 'both', p.dim, p.blur);
+  if (target === 'home' || target === 'both') ok = (await Ponto.applyWallpaperImage(uri, 'home', p.dim, p.blur)) && ok;
+  if (target === 'lock' || target === 'both') ok = (await Ponto.applyWallpaperImage(uri, 'lock', p.lockDim, p.lockBlur)) && ok;
+  return ok;
+}
+
+/** Escolher da galeria, analisar e aplicar ao início, ao bloqueio ou aos dois. */
+export async function pickWallpaper(target: WallTarget): Promise<PickResult> {
+  if (Platform.OS !== 'android' || !Ponto) return 'unsupported';
+  const p = await get();
+  const uri = await chooseImage(p.crop);
+  if (!uri) return 'cancelled';
+  return applyPicked(uri, target);
+}
+
+/** Aplica uma imagem já escolhida (galeria ou fundo de tema) e guarda-a para os ajustes e os ambientes. */
+export async function applyPicked(uri: string, target: WallTarget): Promise<PickResult> {
+  if (!Ponto) return 'unsupported';
+  const ok = await applyImage(uri, target);
   if (!ok) return 'failed';
+  if (target === 'lock') {
+    await save('wallpaper:lockUri', uri);
+    await setWall({ lockOwn: true });
+    return 'ok';
+  }
+  let analysis: Analysis | null = null;
+  try { const a = (await Ponto.analyzeImage(uri)) as Analysis; analysis = a?.ok ? a : null; } catch {}
   await save('wallpaper:uri', uri);
-  await setWall({ enabled: true, analysis: analysis.ok ? analysis : null, source: 'imagem' });
+  if (target === 'both') { await save('wallpaper:lockUri', null); await setWall({ lockOwn: false }); }
+  await setWall({ enabled: true, analysis, source: 'imagem' });
   return 'ok';
 }
 
-/** Volta a aplicar a última imagem com outro escurecimento ou desfocagem. */
+/** Fundo de um tema pronto (imagem incluída na app). */
+export async function applyAssetImage(module: number, target: WallTarget): Promise<PickResult> {
+  if (Platform.OS !== 'android' || !Ponto) return 'unsupported';
+  try {
+    const a = Asset.fromModule(module);
+    await a.downloadAsync();
+    return applyPicked(a.localUri ?? a.uri, target);
+  } catch { return 'failed'; }
+}
+
+/** Volta a aplicar a imagem do início com outro escurecimento ou desfocagem. */
 export async function reapply(patch: { dim?: number; blur?: boolean }) {
   await setWall(patch);
   const uri = await load<string | null>('wallpaper:uri', null);
   if (!uri || !Ponto) return false;
   const p = await get();
   return Ponto.applyWallpaperImage(uri, 'home', p.dim, p.blur);
+}
+
+/** Volta a aplicar a imagem do bloqueio (a própria ou a do início) com os ajustes do bloqueio. */
+export async function reapplyLock(patch: { lockDim?: number; lockBlur?: boolean }) {
+  await setWall(patch);
+  const p = await get();
+  const uri = (p.lockOwn ? await load<string | null>('wallpaper:lockUri', null) : null) ?? (await load<string | null>('wallpaper:uri', null));
+  if (!uri || !Ponto) return false;
+  return Ponto.applyWallpaperImage(uri, 'lock', p.lockDim, p.lockBlur);
 }
 
 /** Usar o fundo que o Android já tem, com as cores que o sistema extrai dele. */
@@ -76,13 +145,109 @@ export async function applySystemWallpaper() {
   return !!c;
 }
 
-const hexToRgb = (h: string) => { const n = parseInt(h.replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-const rgba = (h: string, a: number) => { const [r, g, b] = hexToRgb(h); return `rgba(${r},${g},${b},${a})`; };
+/* ---- cores e contraste (WCAG 2.x) */
+
+/** Lê '#RGB', '#RRGGBB' ou 'rgba(r,g,b,a)'. Devolve [r, g, b, a] com r, g, b de 0 a 255. */
+export function parseColor(c: string): [number, number, number, number] {
+  const m = c.match(/rgba?\(([^)]+)\)/i);
+  if (m) {
+    const [r, g, b, al] = m[1].split(',').map((x) => parseFloat(x));
+    return [r || 0, g || 0, b || 0, Number.isFinite(al) ? al : 1];
+  }
+  let h = c.replace('#', '');
+  if (h.length === 3) h = h.split('').map((x) => x + x).join('');
+  const n = parseInt(h.slice(0, 6), 16) || 0;
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 1];
+}
+const hexToRgb = (h: string) => parseColor(h).slice(0, 3);
+export const rgba = (h: string, a: number) => { const [r, g, b] = parseColor(h); return `rgba(${r},${g},${b},${Math.max(0, Math.min(1, a))})`; };
+const toHex = (rgb: number[]) => '#' + rgb.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
 const mix = (a: string, b: string, t: number) => {
   const x = hexToRgb(a), y = hexToRgb(b);
-  return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('');
+  return toHex(x.map((v, i) => v + (y[i] - v) * t));
 };
 const lumOf = (h: string) => { const [r, g, b] = hexToRgb(h); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
+
+/** Luminância relativa WCAG de uma cor opaca. */
+export function relLum(c: string) {
+  const [r, g, b] = parseColor(c).map((v, i) => (i < 3 ? v / 255 : v));
+  const f = (v: number) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+/** Razão de contraste WCAG entre duas cores opacas (1 a 21). */
+export function contrast(a: string, b: string) {
+  const x = relLum(a), y = relLum(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+/** Cor que se vê: uma cor com transparência por cima de outra opaca. */
+export function over(top: string, under: string) {
+  const [r, g, b, a] = parseColor(top);
+  const [r2, g2, b2] = parseColor(under);
+  return toHex([r * a + r2 * (1 - a), g * a + g2 * (1 - a), b * a + b2 * (1 - a)]);
+}
+/** Contraste pedido para texto pequeno (WCAG AA). */
+export const MIN_CONTRAST = 4.5;
+export const INK_LIGHT = '#F4F4F1';
+export const INK_DARK = '#111111';
+
+/** Cor estimada da imagem na zona dos widgets: a cor dominante, com a luz medida nessa zona. */
+export function underColor(p: WallPrefs, fallback: string) {
+  const a = p.analysis;
+  if (!p.enabled || !a) return fallback;
+  const bands = a.bands;
+  const zone = bands && bands.length >= 5
+    ? (placementFor(p) === 'topo' ? (bands[0].lum + bands[1].lum + bands[2].lum) / 3 : (bands[2].lum + bands[3].lum + bands[4].lum) / 3)
+    : a.luminance;
+  const base = a.dominant || fallback;
+  const l = lumOf(base);
+  // Aproxima a luz da cor dominante à luz medida na zona.
+  return zone > l ? mix(base, '#FFFFFF', Math.min(1, (zone - l) / Math.max(0.01, 1 - l))) : mix(base, '#000000', Math.min(1, (l - zone) / Math.max(0.01, l)));
+}
+
+export type Surfacing = { card: string; ink: string; muted: string; soft: string; line: string; ratio: number; alpha: number };
+
+/**
+ * Escolhe a cor do texto e a opacidade do fundo de um widget para cumprir o contraste de 4,5:1.
+ * cardBase: cor do cartão sem transparência. alpha: opacidade pedida (1 opaco). ink: automática ou fixa.
+ * Em automático, se nem texto claro nem escuro chegam a 4,5:1, a opacidade sobe até chegar.
+ */
+export function surfaceFor(cardBase: string, alpha: number, under: string, ink: 'auto' | 'claro' | 'escuro', adjust = true): Surfacing {
+  const base = toHex(hexToRgb(cardBase));
+  let a = Math.max(0, Math.min(1, alpha));
+  const pick = (bg: string) => {
+    if (ink === 'claro') return INK_LIGHT;
+    if (ink === 'escuro') return INK_DARK;
+    return contrast(INK_LIGHT, bg) >= contrast(INK_DARK, bg) ? INK_LIGHT : INK_DARK;
+  };
+  let seen = over(rgba(base, a), under);
+  let txt = pick(seen);
+  let ratio = contrast(txt, seen);
+  if (adjust) {
+    for (let i = 0; i < 20 && ratio < MIN_CONTRAST && a < 1; i++) {
+      a = Math.min(1, a + 0.05);
+      seen = over(rgba(base, a), under);
+      txt = pick(seen);
+      ratio = contrast(txt, seen);
+    }
+    // O próprio cartão não chega (texto fixo contra cartão parecido): passa a cartão da cor oposta.
+    if (ratio < MIN_CONTRAST && ink !== 'auto') {
+      const flip = txt === INK_LIGHT ? '#141414' : '#FFFFFF';
+      seen = over(rgba(flip, a), under);
+      ratio = contrast(txt, seen);
+      return finish(flip, a, txt, ratio);
+    }
+  }
+  return finish(base, a, txt, ratio);
+}
+function finish(base: string, a: number, txt: string, ratio: number): Surfacing {
+  const light = txt === INK_DARK;
+  return {
+    card: rgba(base, a), ink: txt, ratio, alpha: a,
+    soft: light ? '#2E2E2E' : '#D8D8D4',
+    muted: light ? 'rgba(17,17,17,0.68)' : 'rgba(244,244,241,0.74)',
+    line: light ? 'rgba(17,17,17,0.16)' : 'rgba(244,244,241,0.2)',
+  };
+}
 
 /** Onde pôr os widgets: na metade com menos detalhe, para não tapar o motivo da imagem. */
 export function placementFor(p: WallPrefs): 'topo' | 'baixo' {
@@ -93,18 +258,20 @@ export function placementFor(p: WallPrefs): 'topo' | 'baixo' {
   return top > bottom + 0.25 ? 'baixo' : 'topo';
 }
 
-/** Cores dos widgets sobre a imagem. Automático lê a luminosidade da zona onde os widgets ficam. */
+/**
+ * Cores dos widgets sobre a imagem. Automático lê a luminosidade da zona onde os widgets ficam
+ * e sobe a opacidade do vidro até o texto ter contraste de 4,5:1.
+ */
 export function wallTheme(base: Theme, p: WallPrefs): Partial<Theme> | null {
   if (!p.enabled) return null;
   const a = p.analysis;
   let surface: Surface = p.surface;
   let opacity = p.opacity;
+  const under = underColor(p, a?.dominant ?? '#333333');
   if (p.mode === 'auto') {
-    const where = placementFor(p);
     const bands = a?.bands;
-    const zone = bands ? (where === 'topo' ? (bands[0].lum + bands[1].lum + bands[2].lum) / 3 : (bands[2].lum + bands[3].lum + bands[4].lum) / 3) : (a?.luminance ?? 0.3);
     const busy = bands ? Math.max(...bands.map((x) => x.busy)) : 0.5;
-    surface = zone > 0.58 ? 'vidro-claro' : 'vidro-escuro';
+    surface = relLum(under) > 0.3 ? 'vidro-claro' : 'vidro-escuro';
     // Imagens com muito detalhe pedem cartões mais opacos, para o texto continuar legível.
     opacity = Math.min(0.92, 0.58 + busy * 0.4);
   }
@@ -112,19 +279,20 @@ export function wallTheme(base: Theme, p: WallPrefs): Partial<Theme> | null {
   const tint = a?.dominant ?? (lightCard ? '#FFFFFF' : '#111111');
   const cardBase = lightCard ? mix('#FFFFFF', tint, 0.08) : mix('#141414', tint, 0.18);
   const op = surface === 'claro' || surface === 'escuro' ? 1 : opacity;
-  const ink = lightCard ? '#111111' : '#F4F4F1';
+  const sf = surfaceFor(cardBase, op, under, lightCard ? 'escuro' : 'claro', p.mode === 'auto');
+  const lightInk = sf.ink === INK_DARK;
   const vivid = a?.vivid;
   const accent = p.tintAccent && vivid && Math.abs(lumOf(vivid) - lumOf(cardBase)) > 0.25 ? vivid : base.accent;
   return {
-    card: rgba(cardBase, op),
-    ink,
-    soft: lightCard ? '#2E2E2E' : '#D8D8D4',
-    muted: lightCard ? 'rgba(17,17,17,0.62)' : 'rgba(244,244,241,0.7)',
-    line: lightCard ? 'rgba(17,17,17,0.14)' : 'rgba(244,244,241,0.18)',
-    invert: lightCard ? '#111111' : '#F4F4F1',
-    onInvert: lightCard ? '#F4F4F1' : '#111111',
+    card: sf.card,
+    ink: sf.ink,
+    soft: sf.soft,
+    muted: sf.muted,
+    line: sf.line,
+    invert: lightInk ? INK_DARK : INK_LIGHT,
+    onInvert: lightInk ? INK_LIGHT : INK_DARK,
     bg: 'transparent',
     accent,
-    mode: lightCard ? 'light' : 'dark',
+    mode: lightInk ? 'light' : 'dark',
   };
 }

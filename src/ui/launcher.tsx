@@ -7,24 +7,24 @@ import { getModule, type ModuleDefinition } from '../core/registry';
 import {
   addToFolder, appKey, dupKey, duplicateEntry, moduleKey, openAppInfo, openInstalled, removeDuplicate, removeFromFolder,
   renameDuplicate, sameItem, toggleDock, toggleHidden, uninstall, useDock, useDrawer, useInstalledApps, usePrefs,
-  type DockItem, type Duplicate, type FolderColor,
+  ICON_SCALE, LABEL_PX, prefsNow, type DockItem, type Duplicate, type FolderColor,
 } from '../core/launcher';
 import type { InstalledApp } from '../../modules/ponto';
-import { Button, Dot, Field, Row, Sheet, T, tap } from './kit';
+import { Button, Dot, Field, Glass, Row, Sheet, T, tap } from './kit';
 import { HairIcon, hasHairline, MODULE_ICONS } from './icons';
-import { DUR, EASE_OUT, isReduced } from './motion';
+import { DUR, EASE_OUT, isReduced, setLaunchOrigin } from './motion';
 import { IconPlayContext, appFromIconUri, useAppIconLook, type AppRef } from './themedIcons';
 
 /** Colunas da grelha de apps: 4 num telefone, até 8 num tablet. */
 export function useGridColumns() {
   const { width } = useWindowDimensions();
   const prefs = usePrefs();
-  const usable = Math.min(width, 1100) - 40;
+  const usable = Math.min(width, 1100) - 2 * (prefs.margin ?? 20);
   const auto = Math.max(4, Math.min(8, Math.floor(usable / (width >= 600 ? 112 : 84))));
   const cols = prefs.columns ? (width >= 600 ? prefs.columns + 2 : prefs.columns) : auto;
   const cell = usable / cols;
-  const scale = prefs.iconSize === 'pequeno' ? 0.5 : prefs.iconSize === 'grande' ? 0.74 : 0.62;
-  return { cols, cell, icon: Math.min(76, Math.round(cell * scale)), labels: prefs.labels };
+  const scale = ICON_SCALE[prefs.iconSize] ?? 0.62;
+  return { cols, cell, icon: Math.min(84, Math.round(cell * scale)), labels: prefs.labels, labelSize: LABEL_PX[prefs.labelSize] ?? 12 };
 }
 
 /** Uma fonte de imagem por ícone: evita criar objectos novos e voltar a descodificar ao rolar a gaveta. */
@@ -74,6 +74,8 @@ type IconProps = {
   moduleId?: string;
   /** App instalada: dá o ícone temático. Sem ela, a app é lida do nome do ficheiro do ícone original. */
   app?: AppRef | null;
+  /** Tamanho do nome por baixo do ícone; por omissão segue Definições, Ecrã inicial. */
+  labelSize?: number;
 };
 
 /**
@@ -151,12 +153,13 @@ export function usePressScale(to = 0.94) {
 }
 
 /** Ícone redondo: as apps instaladas mostram o seu ícone; os módulos do NOTHING mostram o seu desenho em linha. */
-export const AppIcon = memo(function AppIcon({ label, size, width, image, glyph, accent, showLabel = true, onPress, onLongPress, onPressOut, moduleId, hover, lifted, selected, badge, app }: IconProps) {
+export const AppIcon = memo(function AppIcon({ label, size, width, image, glyph, accent, showLabel = true, onPress, onLongPress, onPressOut, moduleId, hover, lifted, selected, badge, app, labelSize }: IconProps) {
   const { theme } = useTheme();
   const press = usePressScale();
+  const lp = labelSize ?? LABEL_PX[prefsNow().labelSize] ?? 12;
   return (
     <Pressable
-      onPress={onPress}
+      onPress={(e) => { setLaunchOrigin(e.nativeEvent.pageX, e.nativeEvent.pageY); onPress(); }}
       onLongPress={onLongPress ? () => { tap('warn'); onLongPress(); } : undefined}
       onPressIn={press.pressIn}
       onPressOut={() => { press.pressOut(); onPressOut?.(); }}
@@ -171,7 +174,7 @@ export const AppIcon = memo(function AppIcon({ label, size, width, image, glyph,
         <IconFace size={size} image={image} glyph={glyph} label={label} accent={accent} moduleId={moduleId} badge={badge} app={app} />
       </Animated.View>
       {selected !== undefined && <SelectMark on={selected} size={size} />}
-      {showLabel && <T size={12} numberOfLines={1} style={{ marginTop: 6, maxWidth: width - 6, textAlign: 'center' }}>{label}</T>}
+      {showLabel && <T size={lp} numberOfLines={1} style={{ marginTop: 6, maxWidth: width - 6, textAlign: 'center' }}>{label}</T>}
     </Pressable>
   );
 });
@@ -222,7 +225,7 @@ export const FolderIcon = memo(function FolderIcon({ label, size, width, color, 
       <Animated.View style={{ borderRadius: size, padding: 3, borderWidth: 2, borderColor: hover ? theme.accent : 'transparent', margin: -5, transform: [{ scale: press.scale }] }}>
         <FolderFace size={size} color={color} items={items} />
       </Animated.View>
-      {showLabel && <T size={12} numberOfLines={1} style={{ marginTop: 6, maxWidth: width - 6, textAlign: 'center' }}>{label}</T>}
+      {showLabel && <T size={LABEL_PX[prefsNow().labelSize] ?? 12} numberOfLines={1} style={{ marginTop: 6, maxWidth: width - 6, textAlign: 'center' }}>{label}</T>}
     </Pressable>
   );
 });
@@ -361,25 +364,32 @@ export function Dock({ onOpenDrawer }: { onOpenDrawer?: () => void }) {
     }
     const a = apps.find((x) => x.package === d.package && (!d.activity || x.activity === d.activity)) ?? apps.find((x) => x.package === d.package);
     return a && !prefs.hidden.includes(a.package) ? { key: `a:${a.package}:${a.activity}`, label: a.label, glyph: undefined, image: a.icon, app: a as AppRef, open: () => openInstalled(a), menu: { kind: 'app', app: a } as MenuTarget } : null;
-  }).filter(Boolean) as { key: string; label: string; glyph?: string; image: string | null; app?: AppRef; open: () => void; menu: MenuTarget }[];
+  }).filter(Boolean).slice(0, Math.max(1, prefs.dockCount ?? 5)) as { key: string; label: string; glyph?: string; image: string | null; app?: AppRef; open: () => void; menu: MenuTarget }[];
+
+  const bg = prefs.dockBg ?? 'nenhum';
+  const row = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, maxWidth: 560, paddingHorizontal: bg === 'nenhum' ? 0 : 8 }}>
+      {items.map((it) => (
+        <AppIcon key={it.key} label={it.label} glyph={it.glyph} moduleId={it.key.startsWith('m:') ? it.key.slice(2) : undefined} image={it.image} app={it.app} size={size} width={size + 12} showLabel={false} onPress={it.open} onLongPress={() => setMenu(it.menu)} />
+      ))}
+      <Pressable onPress={() => { tap('light'); openDrawer(); }} accessibilityRole="button" accessibilityLabel="Todas as apps" style={({ pressed }) => ({ width: size + 12, alignItems: 'center', paddingVertical: 8, opacity: pressed ? 0.6 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+        <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: theme.invert, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 22, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+            {Array.from({ length: 9 }).map((_, i) => <View key={i} style={{ width: 4.6, height: 4.6, borderRadius: 2.3, backgroundColor: i === 4 ? theme.accent : theme.onInvert }} />)}
+          </View>
+        </View>
+      </Pressable>
+    </View>
+  );
 
   return (
     <View {...pan.panHandlers} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: insets.bottom + 10, alignItems: 'center' }}>
       <Pressable onPress={() => { tap('light'); openDrawer(); }} accessibilityRole="button" accessibilityLabel="Abrir a gaveta de apps" hitSlop={{ top: 14, bottom: 6, left: 48, right: 48 }} style={{ paddingVertical: 4, marginBottom: 4 }}>
         <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line }} />
       </Pressable>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, maxWidth: 560 }}>
-        {items.map((it) => (
-          <AppIcon key={it.key} label={it.label} glyph={it.glyph} moduleId={it.key.startsWith('m:') ? it.key.slice(2) : undefined} image={it.image} app={it.app} size={size} width={size + 12} showLabel={false} onPress={it.open} onLongPress={() => setMenu(it.menu)} />
-        ))}
-        <Pressable onPress={() => { tap('light'); openDrawer(); }} accessibilityRole="button" accessibilityLabel="Todas as apps" style={({ pressed }) => ({ width: size + 12, alignItems: 'center', paddingVertical: 8, opacity: pressed ? 0.6 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-          <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: theme.invert, alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ width: 22, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
-              {Array.from({ length: 9 }).map((_, i) => <View key={i} style={{ width: 4.6, height: 4.6, borderRadius: 2.3, backgroundColor: i === 4 ? theme.accent : theme.onInvert }} />)}
-            </View>
-          </View>
-        </Pressable>
-      </View>
+      {bg === 'vidro' ? <Glass strong style={{ borderRadius: 40 }}>{row}</Glass>
+        : bg === 'cartao' ? <View style={{ borderRadius: 40, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>{row}</View>
+        : row}
       <AppMenu target={menu} onClose={() => setMenu(null)} />
     </View>
   );

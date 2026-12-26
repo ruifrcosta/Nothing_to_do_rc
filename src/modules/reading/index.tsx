@@ -11,6 +11,7 @@ import { Attribution, Button, Card, Chip, Chips, DotArt, Dot, EmptyState, ErrorS
 import { ReaderView } from '../../ui/reader';
 import { IaTextsPanel, LibrivoxPanel, loadRecentTexts, OpenLibraryPanel, StandardEbooksPanel, TextScreen, WikisourcePanel, type RecentText } from './texts';
 import { wikisourceSearch } from './sources';
+import { GoogleBookScreen, GoogleBooksPanel, GoogleKeyScreen } from './googleBooksUi';
 
 // Gutendex: catálogo do Project Gutenberg (livros de domínio público), sem chave.
 type Book = { id: number; title: string; authors: { name: string }[]; subjects: string[]; languages: string[]; formats: Record<string, string>; download_count: number };
@@ -34,6 +35,7 @@ const LANGS = [{ id: 'pt', label: 'Português' }, { id: 'todos', label: 'Todos' 
 const SOURCES = [
   { id: 'gutenberg', label: 'Gutenberg' }, { id: 'wikisource', label: 'Wikisource' }, { id: 'openlibrary', label: 'Open Library' },
   { id: 'arquivo', label: 'Internet Archive' }, { id: 'audiolivros', label: 'Audiolivros' }, { id: 'standard', label: 'Standard Ebooks' },
+  { id: 'google', label: 'Google Livros' },
 ] as const;
 type SourceId = (typeof SOURCES)[number]['id'];
 
@@ -145,6 +147,7 @@ function ReadingHome() {
       {fonte === 'arquivo' && <IaTextsPanel term={term} pt={lang === 'pt'} />}
       {fonte === 'audiolivros' && <LibrivoxPanel term={term} pt={lang === 'pt'} />}
       {fonte === 'standard' && lang === 'todos' && <StandardEbooksPanel />}
+      {fonte === 'google' && <GoogleBooksPanel term={term} pt={lang === 'pt'} />}
 
       {!term && recent.length > 1 && (
         <>
@@ -415,7 +418,7 @@ registerModule({
   glyph: 'L',
   tagline: 'Livros livres, artigos e recomendações',
   order: 4,
-  screens: { index: ReadingHome, book: BookScreen, article: ArticleScreen, offline: OfflineReading, texto: TextScreen },
+  screens: { index: ReadingHome, book: BookScreen, article: ArticleScreen, offline: OfflineReading, texto: TextScreen, gbook: GoogleBookScreen, googlechave: GoogleKeyScreen },
   search: async (q) => {
     const [g, w] = await Promise.allSettled([searchBooks({ search: q }), wikisourceSearch(q)]);
     return [
@@ -431,5 +434,6 @@ registerModule({
     { name: 'Internet Archive, textos', url: 'https://archive.org/developers/', licence: 'Sem chave; domínio público ou Creative Commons' },
     { name: 'Standard Ebooks', url: 'https://standardebooks.org/feeds', licence: 'Feed público de novidades; domínio público (CC0)' },
     { name: 'LibriVox', url: 'https://librivox.org/api/info', licence: 'Sem chave; audiolivros em domínio público' },
+    { name: 'Google Books', url: 'https://developers.google.com/books/docs/v1/using', licence: 'Sem chave para pouco uso; chave opcional do utilizador; só metadados e ligação para a página oficial' },
   ],
 });

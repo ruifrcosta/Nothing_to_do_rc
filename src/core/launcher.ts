@@ -150,7 +150,7 @@ export async function getDock(): Promise<DockItem[]> {
 }
 
 export async function setDock(next: DockItem[]) {
-  dock = next.slice(0, 5);
+  dock = next.slice(0, 6);
   await save('launcher:dock', dock);
   dockListeners.forEach((l) => l(dock!));
 }
@@ -183,9 +183,13 @@ export function openInstalled(a: Pick<InstalledApp, 'package'> & { activity?: st
 // ---- preferências do ecrã inicial
 
 export type HomeStyle = 'widgets' | 'grelha' | 'inteligente' | 'minimal' | 'paginas' | 'painel';
-export type IconSize = 'pequeno' | 'medio' | 'grande';
+export type IconSize = 'mini' | 'pequeno' | 'medio' | 'grande' | 'enorme';
 /** Ordem da gaveta: alfabética, pelas mais usadas ou pelas instaladas há menos tempo. */
 export type SortMode = 'az' | 'uso' | 'recentes';
+export type LabelSize = 'pequeno' | 'medio' | 'grande';
+export type DockBg = 'nenhum' | 'vidro' | 'cartao';
+/** Cor do texto dos widgets: automática (pelo contraste) ou fixa. */
+export type InkPref = 'auto' | 'claro' | 'escuro';
 export type LauncherPrefs = {
   style: HomeStyle; iconSize: IconSize; columns: 0 | 4 | 5 | 6;
   /** Apps escondidas: o nome do pacote para apps instaladas, a chave da entrada (m:, d:) para o resto. */
@@ -195,11 +199,32 @@ export type LauncherPrefs = {
   /** Separadores na gaveta (Todas, Telefone, NOTHING, Pastas). */
   drawerTabs: boolean;
   /** Colunas da grelha de widgets do ecrã inicial; 0 escolhe conforme o ecrã. */
-  homeCols: 0 | 4 | 5;
+  homeCols: 0 | 3 | 4 | 5 | 6;
+  /** Linhas que cabem no ecrã; define a altura das células dos widgets. 0 usa células quadradas. */
+  homeRows: 0 | 4 | 5 | 6 | 7 | 8;
+  labelSize: LabelSize;
+  /** Margem lateral das páginas, em pontos. */
+  margin: number;
+  /** Raio dos cantos dos widgets; 0 escolhe conforme o tamanho da célula. */
+  widgetRadius: number;
+  /** Transparência dos widgets em percentagem (0 opaco, 100 invisível); null segue o fundo. */
+  widgetTransparency: number | null;
+  widgetBlur: boolean;
+  widgetInk: InkPref;
+  /** Quantas apps mostra a barra inferior e o fundo da barra. */
+  dockCount: number;
+  dockBg: DockBg;
 };
-const DEFAULT_PREFS: LauncherPrefs = { style: 'widgets', iconSize: 'medio', columns: 0, hidden: [], labels: true, sort: 'az', drawerTabs: true, homeCols: 0 };
+export const DEFAULT_PREFS: LauncherPrefs = {
+  style: 'widgets', iconSize: 'medio', columns: 0, hidden: [], labels: true, sort: 'az', drawerTabs: true, homeCols: 0,
+  homeRows: 0, labelSize: 'medio', margin: 20, widgetRadius: 0, widgetTransparency: null, widgetBlur: false, widgetInk: 'auto', dockCount: 5, dockBg: 'nenhum',
+};
+export const LABEL_PX: Record<LabelSize, number> = { pequeno: 11, medio: 12, grande: 14 };
+export const ICON_SCALE: Record<IconSize, number> = { mini: 0.42, pequeno: 0.5, medio: 0.62, grande: 0.74, enorme: 0.86 };
 let prefs: LauncherPrefs | null = null;
 const prefListeners = new Set<(p: LauncherPrefs) => void>();
+/** Preferências já lidas (ou as de origem), para componentes que não podem esperar. */
+export const prefsNow = () => prefs ?? DEFAULT_PREFS;
 
 export async function getPrefs() {
   if (!prefs) prefs = { ...DEFAULT_PREFS, ...(await load<Partial<LauncherPrefs>>('launcher:prefs', {})) };
@@ -262,6 +287,11 @@ async function setDrawer(next: DrawerData) {
   drawer = { folders: next.folders.filter((f) => f.items.length > 1), dups: next.dups };
   await save('launcher:drawer', drawer);
   drawerListeners.forEach((l) => l(drawer!));
+}
+
+/** Substitui pastas e atalhos de uma vez (importação de configuração). */
+export async function replaceDrawer(next: Partial<DrawerData>) {
+  await setDrawer({ folders: Array.isArray(next.folders) ? next.folders : [], dups: Array.isArray(next.dups) ? next.dups : [] });
 }
 
 export function useDrawer() {

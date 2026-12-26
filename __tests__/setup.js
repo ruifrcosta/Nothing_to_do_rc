@@ -1,0 +1,18 @@
+/* Preparação comum: armazenamento em memória e módulo nativo do NOTHING ausente (como fora do Android). */
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
+jest.mock('../modules/ponto', () => ({ Ponto: null }));
+// Módulos nativos de som e vídeo: os testes não tocam média.
+jest.mock('expo-audio', () => ({
+  setAudioModeAsync: jest.fn(async () => {}),
+  useAudioPlayer: jest.fn(() => ({})),
+  useAudioPlayerStatus: jest.fn(() => ({})),
+  createAudioPlayer: jest.fn(() => ({ play: jest.fn(), pause: jest.fn(), remove: jest.fn() })),
+}));
+jest.mock('expo-video', () => ({ useVideoPlayer: jest.fn(() => ({})), VideoView: 'VideoView' }));
+// motion.ts mede os fotogramas 4 s depois de carregar; nos testes esse temporizador fica num relógio falso e nunca corre.
+jest.mock('../src/ui/motion', () => {
+  jest.useFakeTimers();
+  const actual = jest.requireActual('../src/ui/motion');
+  jest.useRealTimers();
+  return actual;
+});

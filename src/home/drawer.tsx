@@ -12,7 +12,7 @@ import {
 } from '../core/launcher';
 import { Button, Chip, Chips, Dot, EmptyState, Field, IconButton, Loading, Row, SearchField, Sheet, T, tap } from '../ui/kit';
 import { AppIcon, AppMenu, FOLDER_COLORS, FolderIcon, IconFace, folderTint, useGridColumns, type FolderPreviewItem, type MenuTarget } from '../ui/launcher';
-import { SPRING, isReduced, rubberband } from '../ui/motion';
+import { SPRING, animateValue, isReduced, rubberband } from '../ui/motion';
 import { IconPlayContext } from '../ui/themedIcons';
 
 /**
@@ -130,8 +130,9 @@ export function useDrawerMotion(): DrawerMotion {
     if (to === 1) setMounted(true);
     else Keyboard.dismiss();
     progress.stopAnimation();
-    if (instant || isReduced()) { progress.setValue(to); return; }
-    Animated.spring(progress, { toValue: to, velocity, ...SPRING.sheet, useNativeDriver: true }).start();
+    if (instant) { progress.setValue(to); return; }
+    // Completa: mola com a velocidade do gesto; Reduzida: transição curta; Desligada: salta.
+    animateValue(progress, to, { spring: SPRING.sheet, velocity });
   }, [progress]);
 
   // Prepara a grelha pouco depois de o ecrã inicial aparecer, para a primeira abertura não engasgar.
@@ -197,8 +198,8 @@ export function homeStyleFor(progress: Animated.Value) {
 
 type Handlers = { press: (e: Entry) => void; longPress: (e: Entry) => void; pressOut: (e: Entry) => void };
 
-const Cell = memo(function Cell({ entry, width, size, labels, hover, lifted, selected, h }: {
-  entry: Entry; width: number; size: number; labels: boolean; hover: boolean; lifted: boolean; selected?: boolean; h: Handlers;
+const Cell = memo(function Cell({ entry, width, size, labels, labelSize, hover, lifted, selected, h }: {
+  entry: Entry; width: number; size: number; labels: boolean; labelSize?: number; hover: boolean; lifted: boolean; selected?: boolean; h: Handlers;
 }) {
   if (entry.kind === 'folder') {
     return (
@@ -208,7 +209,7 @@ const Cell = memo(function Cell({ entry, width, size, labels, hover, lifted, sel
   }
   return (
     <AppIcon label={entry.label} image={entry.app?.icon} app={entry.app ?? null} glyph={entry.module?.glyph} moduleId={entry.module?.id} accent={entry.module?.id === 'assistant'}
-      size={size} width={width} showLabel={labels} hover={hover} lifted={lifted} selected={selected} badge={entry.kind === 'dup'}
+      size={size} width={width} showLabel={labels} labelSize={labelSize} hover={hover} lifted={lifted} selected={selected} badge={entry.kind === 'dup'}
       onPress={() => h.press(entry)} onLongPress={selected === undefined ? () => h.longPress(entry) : undefined} onPressOut={() => h.pressOut(entry)} />
   );
 });
@@ -235,7 +236,7 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
   const { go } = useNav();
   const insets = useSafeAreaInsets();
   const prefs = usePrefs();
-  const { cols, cell, icon, labels } = useGridColumns();
+  const { cols, cell, icon, labels, labelSize } = useGridColumns();
   const { visible, folders, top, loading } = useDrawerEntries();
   const seen = useSeen();
   const [usage, setUsage] = useState<Record<string, number>>({});
@@ -261,8 +262,8 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
   const hoverRef = useRef<string | null>(null);
   const pullTop = useRef(false);
   const letterRef = useRef<string | null>(null);
-  const PAD = 20;
-  const rowH = icon + 16 + (labels ? 24 : 0);
+  const PAD = prefs.margin ?? 20;
+  const rowH = icon + 16 + (labels ? labelSize + 12 : 0);
 
   useEffect(() => { if (active) getUsage().then((u) => setUsage({ ...u })).catch(() => {}); }, [active]);
   // Ícones: ao abrir a gaveta, os desenhos de traço fino visíveis repetem a animação curta, depois da mola assentar.
@@ -464,11 +465,11 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
   const renderRow = useCallback(({ item: row }: { item: Entry[] }) => (
     <View style={{ flexDirection: 'row', height: rowH, paddingHorizontal: PAD }}>
       {row.map((e) => (
-        <Cell key={e.key} entry={e} width={cell} size={icon} labels={labels} h={handlers}
+        <Cell key={e.key} entry={e} width={cell} size={icon} labels={labels} labelSize={labelSize} h={handlers}
           hover={hoverKey === e.key} lifted={dragEntry?.key === e.key} selected={selectKeys ? selectKeys.includes(e.key) : undefined} />
       ))}
     </View>
-  ), [rowH, cell, icon, labels, handlers, hoverKey, dragEntry, selectKeys]);
+  ), [rowH, cell, icon, labels, labelSize, PAD, handlers, hoverKey, dragEntry, selectKeys]);
 
   const getItemLayout = useCallback((_: unknown, index: number) => ({ length: rowH, offset: rowH * index + 8, index }), [rowH]);
 

@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Animated, AppState, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Animated, AppState, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { registerModule, type ScreenProps } from '../../core/registry';
-import { MODELS, cancelDownload, chat, downloadModel, llmErrorText, removeModel, stopGenerating, structured, useLlm, warmUp, type ChatMsg, type LlmState } from '../../core/llm';
+import { MODELS, cancelDownload, chat, llmErrorText, stopGenerating, structured, useLlm, useModelManager, warmUp, type ChatMsg, type LlmState } from '../../core/llm';
+import { ModelsScreen } from './ModelsScreen';
 import { load, save } from '../../core/storage';
 import { useNav } from '../../core/nav';
 import { useTheme } from '../../core/theme';
@@ -633,9 +634,9 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
       if (llm.status !== 'ready') {
         const msg = llm.status === 'downloading'
           ? `O modelo do FDAIE está a descarregar (${Math.round(llm.progress * 100)}%). Os comandos no telefone já funcionam.`
-          : 'Para conversar e fazer tarefas nas apps, descarregue o modelo do FDAIE no cartão acima. Fica no telefone e funciona sem internet. Os comandos no telefone já funcionam.';
+          : 'Para conversar e fazer tarefas nas apps, escolha um modelo do FDAIE no cartão acima. Fica no telefone e funciona sem internet. Os comandos no telefone já funcionam.';
         append({ role: 'assistant', content: msg });
-        return io ? (llm.status === 'downloading' ? 'O modelo ainda está a descarregar. Os comandos no telefone já funcionam.' : 'Para conversar, descarregue primeiro o modelo do FDAIE no chat. Os comandos no telefone já funcionam.') : msg;
+        return io ? (llm.status === 'downloading' ? 'O modelo ainda está a descarregar. Os comandos no telefone já funcionam.' : 'Para conversar, escolha primeiro um modelo do FDAIE no chat. Os comandos no telefone já funcionam.') : msg;
       }
       const history = msgsRef.current.filter((m) => m.content !== WELCOME.content);
       const idx = append({ role: 'assistant', content: '...' });
@@ -854,42 +855,43 @@ function StepsView({ title, steps, running, onStop }: { title: string; steps: St
   );
 }
 
+/** Cartão do modelo no chat: diz o estado e leva ao ecrã Modelos, que só oferece modelos compatíveis. Nada se descarrega daqui. */
 function ModelCard({ state }: { state: LlmState }) {
   const { theme } = useTheme();
+  const { go } = useNav();
+  const mgr = useModelManager();
   if (state.status === 'ready') {
-    const m = MODELS.find((x) => x.id === state.id) ?? MODELS[0];
+    const m = MODELS.find((x) => x.id === state.id);
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
-        <T size={12} muted style={{ flex: 1 }}>Modelo {m.label} no telefone. Nada sai do aparelho.</T>
-        <Chip label="Apagar" onPress={() => Alert.alert('Apagar o modelo?', `Liberta ${Math.round(m.bytes / 1e6)} MB. Pode voltar a descarregar quando quiser.`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => removeModel(m.id) }])} />
+        <T size={12} muted style={{ flex: 1 }}>{`Modelo ${m?.label ?? ''} no telefone. Nada sai do aparelho.`}</T>
+        <Chip label="Modelos" onPress={() => go('assistant', 'models')} />
       </View>
     );
   }
+  const dl = state.status === 'downloading' ? state : null;
+  const dlModel = dl ? MODELS.find((x) => x.id === dl.id) : null;
   return (
     <Card>
       <Dot size={20}>Modelo no telefone</Dot>
-      <T muted size={13} style={{ marginTop: 6 }}>O FDAIE conversa com um modelo de linguagem que corre no seu telefone, sem servidor nem conta. Descarrega uma vez, por Wi-Fi de preferência.</T>
-      {state.status === 'downloading' ? (
+      <T muted size={13} style={{ marginTop: 6 }}>{mgr.installed.length
+        ? 'Os modelos no telefone não cabem na memória deste aparelho, ou nenhum está escolhido. Escolha um em Modelos.'
+        : 'O FDAIE conversa com um modelo de linguagem que corre no seu telefone, sem servidor nem conta. Em Modelos vê os que este telefone aguenta e o recomendado.'}</T>
+      {dl ? (
         <View style={{ marginTop: 14, gap: 10 }}>
-          <View style={{ height: 8, borderRadius: 4, backgroundColor: theme.line, overflow: 'hidden' }}>
-            <View style={{ width: `${Math.round(state.progress * 100)}%`, height: 8, backgroundColor: theme.accent }} />
+          <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.line, overflow: 'hidden' }}>
+            <View style={{ width: `${Math.round(dl.progress * 100)}%`, height: 6, backgroundColor: theme.accent }} />
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <T size={13} style={{ flex: 1 }}>{Math.round(state.progress * 100)}% descarregado</T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <T size={13} style={{ flex: 1 }}>{`${dlModel?.label ?? 'Modelo'}: ${Math.round(dl.progress * 100)}% descarregado`}</T>
             <Chip label="Cancelar" onPress={cancelDownload} />
           </View>
         </View>
       ) : (
         <View style={{ marginTop: 12, gap: 8 }}>
           {state.status === 'error' && <T size={13} style={{ color: theme.accent }}>{state.message}</T>}
-          {MODELS.map((m) => (
-            <Pressable key={m.id} onPress={() => downloadModel(m.id)} accessibilityRole="button" accessibilityLabel={`Descarregar o modelo ${m.label}`}
-              style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: theme.line, backgroundColor: pressed ? theme.line : 'transparent' })}>
-              <T weight="700">{m.label}</T>
-              <T size={13} muted>{m.detail}</T>
-            </Pressable>
-          ))}
+          <Button kind="accent" label="Escolher um modelo" onPress={() => go('assistant', 'models')} />
         </View>
       )}
     </Card>
@@ -914,8 +916,8 @@ registerModule({
   glyph: 'F',
   tagline: 'O assistente do NOTHING: apps, música, tarefas e o seu dia',
   order: 0,
-  screens: { index: AssistantHome, control: ControlScreen, voice: VoiceScreen, voz: VoiceSettings },
+  screens: { index: AssistantHome, control: ControlScreen, voice: VoiceScreen, voz: VoiceSettings, models: ModelsScreen },
   HomeCard: AssistantCard,
   search: async (q) => [{ id: 'ask', moduleId: 'assistant', title: `Perguntar ao FDAIE: ${q}`, subtitle: 'FDAIE', screen: 'index', params: { q } }],
-  sources: [{ name: 'llama.rn (llama.cpp) com Qwen2.5 Instruct, no telefone', url: 'https://github.com/mybigday/llama.rn', licence: 'MIT (llama.rn, llama.cpp); Apache 2.0 (Qwen2.5)' }],
+  sources: [{ name: 'llama.rn (llama.cpp) com modelos GGUF do Hugging Face, no telefone', url: 'https://github.com/mybigday/llama.rn', licence: 'MIT (llama.rn, llama.cpp); cada modelo mostra a sua licença no ecrã Modelos' }],
 });

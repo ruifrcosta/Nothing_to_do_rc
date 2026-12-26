@@ -12,6 +12,7 @@ import {
   removeTx, saveAccount, saveBill, saveTx, setBase, setBudget, txInBase, useRates, useWallet,
   type Account, type AccountType, type Bill, type Rates, type Tx, type TxType,
 } from './store';
+import { CryptoScreen } from './cryptoUi';
 
 const TRACKING = 'Registo pessoal. A Carteira não liga a bancos, não faz pagamentos nem investimentos.';
 const TYPE_LABEL: Record<TxType, string> = { despesa: 'Despesa', receita: 'Receita', transferencia: 'Transferência' };
@@ -157,6 +158,7 @@ function WalletHome() {
         <Line title="Orçamentos" subtitle="Limite mensal por categoria" onPress={() => go('wallet', 'orcamentos')} />
         <Line title="Despesas fixas" subtitle="Renda, propinas, internet e outras de todos os meses" onPress={() => go('wallet', 'fixas')} />
         <Line title="Relatórios" subtitle="Gastos por categoria, mês a mês, exportar" onPress={() => go('wallet', 'relatorios')} />
+        <Line title="Cripto" subtitle="Preços em kwanzas, dólares e euros, e as suas quantidades" onPress={() => go('wallet', 'cripto')} />
         <Line last title="Câmbio e moeda principal" subtitle={r.rates ? `Taxas de ${fmtDateTime(r.rates.at)}` : 'Converter e escolher a moeda do total'} onPress={() => go('wallet', 'cambio')} />
       </Group>
       {!!r.error && <T size={12} muted>{r.error}</T>}
@@ -583,7 +585,7 @@ registerModule({
   glyph: 'C',
   tagline: 'Contas, gastos e orçamentos',
   order: 17,
-  screens: { index: WalletHome, movimento: TxScreen, movimentos: TxList, conta: AccountScreen, orcamentos: BudgetsScreen, fixas: BillsScreen, relatorios: ReportsScreen, cambio: RatesScreen },
+  screens: { index: WalletHome, movimento: TxScreen, movimentos: TxList, conta: AccountScreen, orcamentos: BudgetsScreen, fixas: BillsScreen, relatorios: ReportsScreen, cambio: RatesScreen, cripto: CryptoScreen },
   HomeCard: WalletCard,
   search: async (q) => {
     const n = q.toLowerCase();
@@ -597,5 +599,6 @@ registerModule({
   sources: [
     { name: 'ExchangeRate-API (open.er-api.com)', url: 'https://www.exchangerate-api.com/docs/free', licence: 'Gratuito sem chave, com atribuição' },
     { name: 'Frankfurter', url: 'https://www.frankfurter.app', licence: 'Gratuito, taxas de referência do BCE' },
+    { name: 'CoinGecko', url: 'https://docs.coingecko.com/', licence: 'API pública sem chave (plano Demo); só preços; cache de 5 minutos; com atribuição' },
   ],
 });

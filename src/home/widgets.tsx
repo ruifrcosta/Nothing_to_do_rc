@@ -1,3 +1,4 @@
+import { getQuoteOfDay } from '../modules/motivation/quotes';
 import React, { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, Easing, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import * as Calendar from 'expo-calendar/legacy';
@@ -5,10 +6,14 @@ import { ThemeOverride, useTheme, type Theme } from '../core/theme';
 import { useBackIntercept, useNav } from '../core/nav';
 import { usePlayer } from '../core/player';
 import { load, save } from '../core/storage';
-import { usePrefs } from '../core/launcher';
+import { usePrefs, type InkPref } from '../core/launcher';
+import { INK_DARK, INK_LIGHT, contrast, parseColor, surfaceFor, underColor, useWall } from '../core/wallpaper';
+import { BlurView } from 'expo-blur';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DOCK_SPACE } from '../ui/launcher';
 import { Ponto } from '../../modules/ponto';
-import { Chip, Chips, Dot, Row, Sheet, T, tap } from '../ui/kit';
-import { SPRING, isReduced, motionReduced } from '../ui/motion';
+import { Chip, Chips, Dot, Row, Sheet, T, blurTarget, tap } from '../ui/kit';
+import { SPRING, animateValue, isReduced, motionReduced } from '../ui/motion';
 import { getPlace } from '../modules/maps/location';
 import { describe, getWeather, type Weather } from '../modules/maps/weather';
 import { readEvents } from '../modules/calendar';
@@ -23,7 +28,8 @@ import { QUOTES, dayIndex } from '../data/offline';
 export type Size = 's' | 'm' | 'l';
 export type WidgetType = 'clock' | 'digital' | 'date' | 'weather' | 'battery' | 'torch' | 'music' | 'event' | 'holiday' | 'quote' | 'fdaie' | 'search';
 export type WidgetBg = 'cartao' | 'transparente' | 'invertido';
-export type WidgetOpts = { bg?: WidgetBg; seconds?: boolean; showDate?: boolean };
+/** ink e transparency sobrepõem-se às escolhas gerais (Definições, Ecrã inicial); sem eles, seguem-nas. */
+export type WidgetOpts = { bg?: WidgetBg; seconds?: boolean; showDate?: boolean; ink?: InkPref; transparency?: number | null };
 /** size fica por compatibilidade com temas antigos; w, h, x e y mandam quando existem. */
 export type Placed = { id: string; type: WidgetType; size: Size; w?: number; h?: number; x?: number; y?: number; opts?: WidgetOpts };
 
@@ -82,6 +88,10 @@ export function setPages(p: Placed[][]) {
   save(KEY, p);
 }
 const currentPages = () => pagesCache ?? [DEFAULT_LAYOUT];
+/** Páginas actuais (lidas do armazenamento na primeira vez). */
+export async function getPages(): Promise<Placed[][]> { if (!pagesCache) pagesCache = await loadPages(); return pagesCache; }
+/** Página válida: só widgets conhecidos, com id e tipo. */
+export const validPages = (v: unknown): v is Placed[][] => Array.isArray(v) && v.length > 0 && v.every((p) => Array.isArray(p) && p.every((x) => x && typeof x.id === 'string' && typeof x.type === 'string' && x.type in WIDGETS));
 export const resetLayout = () => setPages([DEFAULT_LAYOUT]);
 export const addPage = () => setPages([...currentPages(), []]);
 export const removePage = (i: number) => { const p = currentPages(); if (p.length > 1) setPages(p.filter((_, k) => k !== i)); };
@@ -153,6 +163,9 @@ function resolve(items: Placed[], cols: number, fixed?: Rect & { id: string }): 
   }
   return out;
 }
+
+/** Posições em células de uma página, para pré-visualizações (Definições, Ambientes). */
+export const layoutBoxes = (items: Placed[], cols: number) => resolve(items, cols).map((b) => ({ id: b.item.id, type: b.item.type, x: b.x, y: b.y, w: b.w, h: b.h, bg: b.item.opts?.bg ?? WIDGETS[b.item.type].bg ?? 'cartao' }));
 
 /** Grava as posições resolvidas: o que se vê é o que fica. */
 const normalize = (boxes: Box[]): Placed[] =>
@@ -521,7 +534,7 @@ const HolidayW = memo(function HolidayW({ w, width, height, theme }: WProps) {
 });
 
 const QuoteW = memo(function QuoteW({ w, h }: WProps) {
-  const q = QUOTES[dayIndex(QUOTES.length)] as any;
+  const q = getQuoteOfDay() as any;
   const { go } = useNav();
   const press = usePress();
   const big = h >= 2;
@@ -583,8 +596,15 @@ type BoxProps = {
   onLongPress: (id: string) => void; onPressIn: (id: string) => void; onPressOut: (id: string) => void;
 };
 
+/** Aparência comum dos widgets de uma página: cor por baixo, transparência, texto e desfocagem gerais. */
+type Look = { under: string; wall: boolean; transparency: number | null; ink: InkPref; blur: boolean };
+const LookCtx = createContext<Look>({ under: '#000000', wall: false, transparency: null, ink: 'auto', blur: false });
+
+const toHexColor = (c: string) => { const [r, g, b] = parseColor(c); return '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join(''); };
+
 const WidgetBox = memo(function WidgetBox(p: BoxProps) {
   const { theme } = useTheme();
+  const look = useContext(LookCtx);
   const def = WIDGETS[p.item.type];
   const W = RENDER[p.item.type];
   const opts = p.item.opts ?? {};
@@ -596,10 +616,29 @@ const WidgetBox = memo(function WidgetBox(p: BoxProps) {
   useEffect(() => {
     if (first.current) { first.current = false; return; }
     if (p.dragging) return;
-    if (isReduced()) pos.setValue({ x: p.left, y: p.top });
-    else Animated.spring(pos, { toValue: { x: p.left, y: p.top }, ...SPRING.ui, useNativeDriver: true }).start();
+    animateValue(pos, { x: p.left, y: p.top }, { spring: SPRING.ui });
   }, [p.left, p.top]); // eslint-disable-line react-hooks/exhaustive-deps
-  const patch = useMemo<Partial<Theme> | null>(() => (bg === 'invertido' ? { ink: theme.onInvert, muted: theme.onInvert, card: theme.invert, invert: theme.ink, onInvert: theme.bg, line: theme.muted } : null), [bg, theme]);
+  const inkPref: InkPref = opts.ink ?? look.ink;
+  const tr = opts.transparency !== undefined ? opts.transparency : look.transparency;
+  // Contraste automático: cor do texto e opacidade escolhidas para 4,5:1; as escolhas manuais mandam quando existem.
+  const surf = useMemo(() => {
+    if (bg === 'invertido') return null;
+    if (bg === 'transparente') {
+      if (inkPref === 'auto' && !look.wall) return null;
+      const ink = inkPref === 'claro' ? INK_LIGHT : inkPref === 'escuro' ? INK_DARK : contrast(INK_LIGHT, look.under) >= contrast(INK_DARK, look.under) ? INK_LIGHT : INK_DARK;
+      return surfaceFor(ink === INK_LIGHT ? '#141414' : '#FFFFFF', 0, look.under, ink === INK_LIGHT ? 'claro' : 'escuro', false);
+    }
+    if (tr === null && inkPref === 'auto') return null;
+    const alpha = tr === null ? parseColor(theme.card)[3] : 1 - Math.max(0, Math.min(100, tr)) / 100;
+    return surfaceFor(toHexColor(theme.card), alpha, look.under, inkPref, tr === null);
+  }, [bg, inkPref, tr, look.under, look.wall, theme.card]);
+  const patch = useMemo<Partial<Theme> | null>(() => {
+    if (bg === 'invertido') return { ink: theme.onInvert, muted: theme.onInvert, card: theme.invert, invert: theme.ink, onInvert: theme.bg, line: theme.muted };
+    if (!surf) return null;
+    const lightText = surf.ink === INK_LIGHT;
+    return { card: surf.card, ink: surf.ink, muted: surf.muted, soft: surf.soft, line: surf.line, invert: surf.ink, onInvert: lightText ? INK_DARK : INK_LIGHT };
+  }, [bg, theme, surf]);
+  const blur = look.blur && bg === 'cartao' && !isReduced() && Platform.OS === 'android';
   const wTheme = useMemo(() => (patch ? { ...theme, ...patch } : theme), [patch, theme]);
   const id = p.item.id;
   const press = useMemo(() => ({ onLongPress: () => p.onLongPress(id), onPressOut: () => p.onPressOut(id), delayLongPress: 350 }), [id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -618,7 +657,8 @@ const WidgetBox = memo(function WidgetBox(p: BoxProps) {
     <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: p.wPx, height: p.hPx, zIndex: p.selected || p.dragging ? 10 : 1, transform: [...pos.getTranslateTransform(), { scale: p.dragging ? 1.04 : 1 }] }}>
       <Pressable onLongPress={press.onLongPress} onPressIn={() => p.onPressIn(id)} onPressOut={press.onPressOut} delayLongPress={350}
         accessibilityRole="button" accessibilityLabel={def.label} accessibilityHint="Toque sem largar para mover, redimensionar ou remover"
-        style={{ flex: 1, borderRadius: radius, backgroundColor: bg === 'transparente' ? 'transparent' : bg === 'invertido' ? theme.invert : theme.card, overflow: 'hidden', opacity: p.dragging ? 0.92 : 1 }}>
+        style={{ flex: 1, borderRadius: radius, backgroundColor: bg === 'transparente' ? 'transparent' : bg === 'invertido' ? theme.invert : (surf?.card ?? theme.card), overflow: 'hidden', opacity: p.dragging ? 0.92 : 1 }}>
+        {blur && <BlurView style={StyleSheet.absoluteFill} intensity={45} tint={(patch?.ink ?? theme.ink) === INK_DARK ? 'light' : 'dark'} blurMethod="dimezisBlurViewSdk31Plus" blurTarget={blurTarget as any} blurReductionFactor={4} />}
         {patch ? <ThemeOverride patch={patch}>{content}</ThemeOverride> : content}
       </Pressable>
     </Animated.View>
@@ -657,8 +697,10 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
   onBusyChange?: (busy: boolean) => void; onAddWidget?: () => void;
 }) {
   const { theme } = useTheme();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const prefs = usePrefs();
+  const wall = useWall();
   const pages = usePages();
   const layout = useMemo(() => pages[page] ?? [], [pages, page]);
   const [sel, setSel] = useState<string | null>(null);
@@ -667,10 +709,21 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
   const [settings, setSettings] = useState<string | null>(null);
   const [menuW, setMenuW] = useState(280);
   const gap = 12;
-  const usable = Math.min(width, 720) - 40;
+  const usable = Math.min(width, 720) - 2 * (prefs.margin ?? 20);
   const cols = prefs.homeCols || (width >= 600 ? 6 : 4);
   const cell = (usable - gap * (cols - 1)) / cols;
-  const step = cell + gap;
+  // Com linhas escolhidas, a altura das células reparte o ecrã por essas linhas (dentro de limites legíveis).
+  const wantRows = prefs.homeRows || 0;
+  const cellH = wantRows ? clamp((height - insets.top - insets.bottom - DOCK_SPACE - 72 - gap * (wantRows - 1)) / wantRows, cell * 0.6, cell * 1.4) : cell;
+  const stepX = cell + gap;
+  const stepY = cellH + gap;
+  const look = useMemo<Look>(() => ({
+    under: wall.enabled && Platform.OS === 'android' ? underColor(wall, '#333333') : toHexColor(theme.bg === 'transparent' ? (theme.mode === 'dark' ? '#0A0A0A' : '#EEEEEB') : theme.bg),
+    wall: wall.enabled && Platform.OS === 'android',
+    transparency: prefs.widgetTransparency ?? null,
+    ink: prefs.widgetInk ?? 'auto',
+    blur: !!prefs.widgetBlur,
+  }), [wall, theme.bg, theme.mode, prefs.widgetTransparency, prefs.widgetInk, prefs.widgetBlur]);
   const boxes = useMemo(() => resolve(layout, cols), [layout, cols]);
   const shown = preview ?? boxes;
   const rowsUsed = shown.reduce((m, b) => Math.max(m, b.y + b.h), 0);
@@ -696,8 +749,8 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
 
   const register = useCallback((id: string, v: Animated.ValueXY | null) => { if (v) posMap.set(id, v); else posMap.delete(id); }, [posMap]);
   const onLongPress = useCallback((id: string) => { tap('warn'); pending.current = id; select(id); }, [select]);
-  const live = useRef({ sel, boxes, layout, cols, step, scale, commit });
-  live.current = { sel, boxes, layout, cols, step, scale, commit };
+  const live = useRef({ sel, boxes, layout, cols, stepX, stepY, scale, commit });
+  live.current = { sel, boxes, layout, cols, stepX, stepY, scale, commit };
   const onPressIn = useCallback((id: string) => { if (live.current.sel === id) pending.current = id; }, []);
   const onPressOut = useCallback((id: string) => { if (mode.current === 'idle' && pending.current === id) pending.current = null; }, []);
 
@@ -726,10 +779,10 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
     onPanResponderMove: (_, g) => {
       const b = start.current;
       if (mode.current !== 'move' || !b) return;
-      const { step: st, scale: sc, cols: cs } = live.current;
-      const left = b.x * st + g.dx / sc, top = b.y * st + g.dy / sc;
+      const { stepX: sx, stepY: sy, scale: sc, cols: cs } = live.current;
+      const left = b.x * sx + g.dx / sc, top = b.y * sy + g.dy / sc;
       posMap.get(b.item.id)?.setValue({ x: left, y: top });
-      tryRect(b.item.id, { x: clamp(Math.round(left / st), 0, cs - b.w), y: Math.max(0, Math.round(top / st)), w: b.w, h: b.h });
+      tryRect(b.item.id, { x: clamp(Math.round(left / sx), 0, cs - b.w), y: Math.max(0, Math.round(top / sy)), w: b.w, h: b.h });
     },
     onPanResponderRelease: () => endMove(),
     onPanResponderTerminate: () => endMove(),
@@ -743,8 +796,8 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
       const final = (pv ?? live.current.boxes).find((x) => x.item.id === b.item.id);
       const v = posMap.get(b.item.id);
       if (final && v) {
-        const to = { x: final.x * live.current.step, y: final.y * live.current.step };
-        if (isReduced()) v.setValue(to); else Animated.spring(v, { toValue: to, ...SPRING.flick, useNativeDriver: true }).start();
+        const to = { x: final.x * live.current.stepX, y: final.y * live.current.stepY };
+        animateValue(v, to, { spring: SPRING.flick });
       }
       if (pv) live.current.commit(pv);
       setPreview(null);
@@ -766,8 +819,8 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
   const handleMove = (side: Side, dxRaw: number, dyRaw: number) => {
     const b = start.current;
     if (!b) return;
-    const d = WIDGETS[b.item.type], cs = live.current.cols, st = live.current.step * live.current.scale;
-    const dc = Math.round(dxRaw / st), dr = Math.round(dyRaw / st);
+    const d = WIDGETS[b.item.type], cs = live.current.cols;
+    const dc = Math.round(dxRaw / (live.current.stepX * live.current.scale)), dr = Math.round(dyRaw / (live.current.stepY * live.current.scale));
     const minW = Math.min(d.min[0], cs), maxW = Math.min(d.max[0], cs);
     let { x, y, w, h } = b;
     if (side === 'right') w = clamp(b.w + dc, minW, Math.min(maxW, cs - b.x));
@@ -811,27 +864,28 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
     );
   }
 
-  const radius = Math.min(cell * 0.42, 28);
+  const radius = prefs.widgetRadius ? prefs.widgetRadius : Math.min(Math.min(cell, cellH) * 0.42, 28);
   const selBox = sel ? shown.find((b) => b.item.id === sel) : undefined;
-  const selRect = selBox ? { left: selBox.x * step - 4, top: selBox.y * step - 4, width: selBox.w * cell + (selBox.w - 1) * gap + 8, height: selBox.h * cell + (selBox.h - 1) * gap + 8 } : null;
+  const selRect = selBox ? { left: selBox.x * stepX - 4, top: selBox.y * stepY - 4, width: selBox.w * cell + (selBox.w - 1) * gap + 8, height: selBox.h * cellH + (selBox.h - 1) * gap + 8 } : null;
   const menuTop = selRect ? (selRect.top >= 56 ? selRect.top - 54 : selRect.top + selRect.height + 10) : 0;
   const menuLeft = selRect ? clamp(selRect.left + selRect.width / 2 - menuW / 2, -12, usable - menuW + 12) : 0;
   const settingsItem = settings ? layout.find((l) => l.id === settings) ?? null : null;
 
   return (
-    <View {...pan.panHandlers} style={{ height: Math.max(1, rows) * cell + Math.max(0, rows - 1) * gap, width: usable, alignSelf: 'center' }}>
+    <LookCtx.Provider value={look}>
+    <View {...pan.panHandlers} style={{ height: Math.max(1, rows) * cellH + Math.max(0, rows - 1) * gap, width: usable, alignSelf: 'center' }}>
       {(editing || !!sel) && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           {Array.from({ length: rows * cols }).map((_, i) => {
-            const cx = (i % cols) * step + cell / 2, cy = Math.floor(i / cols) * step + cell / 2;
+            const cx = (i % cols) * stepX + cell / 2, cy = Math.floor(i / cols) * stepY + cellH / 2;
             return <View key={i} style={{ position: 'absolute', left: cx - 2, top: cy - 2, width: 4, height: 4, borderRadius: 2, backgroundColor: theme.line }} />;
           })}
         </View>
       )}
       {!!sel && <Pressable onPress={() => select(null)} accessibilityLabel="Terminar a edição do widget" style={StyleSheet.absoluteFill} />}
       {shown.map((b) => (
-        <WidgetBox key={b.item.id} item={b.item} left={b.x * step} top={b.y * step} w={b.w} h={b.h}
-          wPx={b.w * cell + (b.w - 1) * gap} hPx={b.h * cell + (b.h - 1) * gap} cell={cell} radius={radius}
+        <WidgetBox key={b.item.id} item={b.item} left={b.x * stepX} top={b.y * stepY} w={b.w} h={b.h}
+          wPx={b.w * cell + (b.w - 1) * gap} hPx={b.h * cellH + (b.h - 1) * gap} cell={Math.min(cell, cellH)} radius={radius}
           editing={editing} selected={sel === b.item.id} dragging={dragId === b.item.id}
           register={register} onLongPress={onLongPress} onPressIn={onPressIn} onPressOut={onPressOut} />
       ))}
@@ -864,6 +918,7 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
         onOpts={(o) => { if (settingsItem) setOpts(settingsItem.id, o); }}
         onRemove={() => { if (settingsItem) { setSettings(null); remove(settingsItem.id); } }} />
     </View>
+    </LookCtx.Provider>
   );
 }
 
@@ -885,6 +940,25 @@ function WidgetSettings({ item, cols, onClose, onSize, onOpts, onRemove }: {
       <Chips>
         {([['cartao', 'Cartão'], ['transparente', 'Transparente'], ['invertido', 'Invertido']] as const).map(([id, label]) => <Chip key={id} label={label} active={bg === id} onPress={() => onOpts({ bg: id })} />)}
       </Chips>
+      {bg !== 'invertido' && (
+        <>
+          <T size={14} muted>Cor do texto</T>
+          <Chips>
+            {([[undefined, 'Como os outros'], ['auto', 'Automática'], ['claro', 'Clara'], ['escuro', 'Escura']] as const).map(([id, label]) => <Chip key={label} label={label} active={opts.ink === id} onPress={() => onOpts({ ink: id })} />)}
+          </Chips>
+          <T size={12} muted>Automática escolhe o texto claro ou escuro com contraste de pelo menos 4,5 para 1 sobre o fundo.</T>
+        </>
+      )}
+      {bg === 'cartao' && (
+        <>
+          <T size={14} muted>Transparência do fundo</T>
+          <Chips>
+            <Chip label="Como os outros" active={opts.transparency === undefined} onPress={() => onOpts({ transparency: undefined })} />
+            <Chip label="Automática" active={opts.transparency === null} onPress={() => onOpts({ transparency: null })} />
+            {[0, 20, 40, 60, 80, 100].map((v) => <Chip key={v} label={`${v}%`} active={opts.transparency === v} onPress={() => onOpts({ transparency: v })} />)}
+          </Chips>
+        </>
+      )}
       {def.options?.includes('seconds') && (
         <>
           <T size={14} muted>Ponteiro dos segundos</T>

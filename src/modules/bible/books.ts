@@ -23,7 +23,11 @@ export function parseRef(input: string): { book: (typeof BOOKS)[number]; chapter
   const m = norm(input).match(/^([1-3]?\s?[a-z]+)\s+(\d+)(?:[:.,](\d+))?$/);
   if (!m) return null;
   const name = m[1].replace(/^([1-3])([a-z])/, '$1 $2');
-  const book = BOOKS.find(([pt]) => norm(pt) === name) ?? BOOKS.find(([pt]) => norm(pt).startsWith(name) && name.length >= 2);
+  // Abreviaturas usuais em português que o prefixo resolveria mal (jo seria Josué).
+  const ABBR: Record<string, string> = { jo: 'JHN', jn: 'JHN', js: 'JOS', jz: 'JDG', mt: 'MAT', mc: 'MRK', lc: 'LUK', at: 'ACT', rm: 'ROM', sl: 'PSA', pv: 'PRO', ap: 'REV', gn: 'GEN', ex: 'EXO', is: 'ISA', jr: 'JER', '1 jo': '1JN', '2 jo': '2JN', '3 jo': '3JN' };
+  const book = BOOKS.find(([pt]) => norm(pt) === name)
+    ?? (ABBR[name] ? BOOKS.find(([, id]) => id === ABBR[name]) : undefined)
+    ?? BOOKS.find(([pt]) => norm(pt).startsWith(name) && name.length >= 2);
   if (!book) return null;
   const chapter = Math.min(Math.max(1, Number(m[2])), book[2]);
   return { book, chapter, verse: m[3] ? Number(m[3]) : undefined };

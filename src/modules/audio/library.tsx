@@ -8,6 +8,7 @@ import { useTheme } from '../../core/theme';
 import { getListenHistory, usePlayer, type Track } from '../../core/player';
 import { Attribution, Button, Chip, Chips, Dot, EmptyState, ErrorState, Field, IconButton, Loading, Screen, SectionTitle, Sheet, SourceNote, T } from '../../ui/kit';
 import { useExternalApp } from '../../ui/ExternalAppSheet';
+import { LastfmKeyCard } from './mbScreens';
 import { Cover, fmt, Hero, MediaRow, NowDot, PlayButton } from './ui';
 import { deezerAlbum, deezerArtist, deezerChart, deezerChartKey, fullTrackQuery, getJamendoKey, jamendo, SAMPLE_LABEL, savedJamendoKey, setJamendoKey, type DzCard } from './sources';
 
@@ -261,6 +262,7 @@ export function DzArtistScreen({ params }: ScreenProps) {
         <>
           <Hero label="Artista" title={r.data.name} subtitle={SAMPLE_LABEL} art={<Cover uri={r.data.artwork} seed={r.data.name} width={112} radius={56} />}>
             <Button kind="ghost" label="Procurar em fontes livres" onPress={() => go('audio', 'index', { tab: 'musica', musicaTerm: r.data!.name })} />
+            <Button kind="ghost" label="Discografia completa" onPress={() => go('audio', 'mbartist', { name: r.data!.name })} />
             {!!r.data.link && <Button kind="ghost" label="Abrir no Deezer" onPress={() => openExternal({ appId: 'none', webUrl: r.data!.link! })} />}
           </Hero>
           <SectionTitle>Mais ouvidas</SectionTitle>
@@ -279,6 +281,7 @@ export function DzArtistScreen({ params }: ScreenProps) {
 }
 
 export function DzAlbumScreen({ params }: ScreenProps) {
+  const { go } = useNav();
   const openExternal = useExternalApp();
   const id = String(params.id ?? '');
   const r = useResource({ load: () => deezerAlbum(id), deps: [id], enabled: !!id });
@@ -289,6 +292,7 @@ export function DzAlbumScreen({ params }: ScreenProps) {
       {r.data && (
         <>
           <Hero label={[r.data.year, SAMPLE_LABEL].filter(Boolean).join(', ')} title={r.data.title} subtitle={r.data.artist} art={<Cover uri={r.data.artwork} seed={r.data.title} width={112} radius={20} />}>
+            <Button kind="ghost" label="Ficha completa" onPress={() => go('audio', 'mbalbum', { title: r.data!.title, artist: r.data!.artist })} />
             {!!r.data.link && <Button kind="ghost" label="Abrir no Deezer" onPress={() => openExternal({ appId: 'none', webUrl: r.data!.link! })} />}
           </Hero>
           {r.data.tracks.length ? <TrackRows tracks={r.data.tracks} numbered /> : <EmptyState title="Sem amostras" hint="Este álbum não tem amostras disponíveis." />}
@@ -331,6 +335,7 @@ export function AudioSettingsScreen() {
         <Button kind="ghost" label="Pedir uma chave no Jamendo" onPress={() => openExternal({ appId: 'none', webUrl: 'https://devportal.jamendo.com/' })} />
       </View>
       {!!msg && <T size={14} muted>{msg}</T>}
+      <LastfmKeyCard />
     </Screen>
   );
 }

@@ -448,6 +448,24 @@ class PontoModule : Module() {
         Function("lastNativeCrash") { Crash.last(ctx) }
         Function("clearNativeCrash") { Crash.clear(ctx) }
 
+        // ---- ficha do telefone para o gestor de modelos do FDAIE (DeviceSpecs.kt)
+
+        Function("deviceSpecs") { DeviceSpecs.specs(ctx) }
+        Function("thermalStatus") { DeviceSpecs.thermalStatus(ctx) }
+        Function("memoryNow") { DeviceSpecs.memoryNow(ctx) }
+
+        // ---- passos e confirmação do aparelho para a app Bem-estar (Steps.kt)
+
+        Function("stepInfo") { Steps.info(ctx) }
+        AsyncFunction("stepsToday") { promise: expo.modules.kotlin.Promise -> Steps.read(ctx, promise) }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
+        Function("startStepDetector") { Steps.startDetector(ctx) }
+        Function("stopStepDetector") { Steps.stopDetector(ctx); true }
+        Function("deviceSecure") { DeviceCheck.secure(ctx) }
+        AsyncFunction("confirmDevice") { title: String, text: String, promise: expo.modules.kotlin.Promise ->
+            DeviceCheck.confirm(ctx, appContext.currentActivity, title, text, promise)
+        }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
+        OnActivityResult { _, payload -> DeviceCheck.onResult(payload.requestCode, payload.resultCode) }
+
         Function("openDevOptions") {
             start(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) || start(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS))
         }

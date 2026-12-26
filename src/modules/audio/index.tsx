@@ -8,6 +8,7 @@ import { getListenHistory, getSavedPositions, usePlayer, type Track } from '../.
 import { Attribution, Button, Card, Chip, Chips, EmptyState, ErrorState, Loading, Screen, SearchField, SectionTitle, SourceNote, T } from '../../ui/kit';
 import { Cover, fmt, Hero, MediaRow, NowDot, PlayButton } from './ui';
 import { PlayerScreen } from './player';
+import { MbAlbumScreen, MbArtistScreen } from './mbScreens';
 import { AudioSettingsScreen, DzAlbumScreen, DzArtistScreen, LibraryScreen, PlaylistLocalScreen, TopsScreen, TrackRows, useLibrary } from './library';
 import { ccmixter, ccmixterUrl, deezerSearch, deezerSearchArtists, getJamendoKey, jamendo, LUSO_GENRES, SAMPLE_LABEL } from './sources';
 import {
@@ -538,7 +539,7 @@ registerModule({
   order: 1,
   screens: {
     index: AudioHome, player: PlayerScreen, album: Album, playlist: Playlist, artist: Artist, podcast: Podcast, livro: Livro,
-    biblioteca: LibraryScreen, lista: PlaylistLocalScreen, tops: TopsScreen, dzartist: DzArtistScreen, dzalbum: DzAlbumScreen, definicoes: AudioSettingsScreen,
+    biblioteca: LibraryScreen, lista: PlaylistLocalScreen, tops: TopsScreen, dzartist: DzArtistScreen, dzalbum: DzAlbumScreen, definicoes: AudioSettingsScreen, mbartist: MbArtistScreen, mbalbum: MbAlbumScreen,
   },
   HomeCard: AudioCard,
   search: async (q) => {
@@ -557,5 +558,9 @@ registerModule({
     { name: 'Jamendo', url: 'https://developer.jamendo.com/v3.0/docs', licence: 'Opcional; chave gratuita do utilizador; Creative Commons' },
     { name: 'ccMixter', url: 'https://ccmixter.org/query-api', licence: 'Sem chave; Creative Commons' },
     { name: 'Deezer', url: 'https://developers.deezer.com/api', licence: 'Sem chave; dados e amostras oficiais de 30 segundos' },
+    { name: 'MusicBrainz', url: 'https://musicbrainz.org/doc/MusicBrainz_API', licence: 'Sem chave; dados CC0; 1 pedido por segundo; User-Agent próprio' },
+    { name: 'Cover Art Archive', url: 'https://coverartarchive.org/', licence: 'Sem chave; capas dos lançamentos' },
+    { name: 'ListenBrainz', url: 'https://listenbrainz.readthedocs.io/', licence: 'Sem chave; estatísticas públicas de audições' },
+    { name: 'Last.fm', url: 'https://www.last.fm/api', licence: 'Opcional; chave gratuita do utilizador; artistas semelhantes' },
   ],
 });

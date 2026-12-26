@@ -1,20 +1,94 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing } from 'react-native';
+import { AccessibilityInfo, Animated, AppState, Easing } from 'react-native';
 
 import { load, save } from '../core/storage';
+import { Ponto } from '../../modules/ponto';
 
-export type MotionPref = 'auto' | 'reduzidas' | 'completas';
+/*
+ * Qualidade das animações do NOTHING.
+ * Completa: todas as animações. Reduzida: sem movimento decorativo (cascatas, escalas, contagens),
+ * as passagens entre ecrãs ficam em fades curtos. Desligada: nada se anima, os valores saltam para o fim.
+ * Automática decide pela opção de menos movimento do Android, pela poupança de bateria,
+ * pela versão do Android e pela fluidez medida no próprio telefone.
+ */
+export type MotionQuality = 'auto' | 'completa' | 'reduzida' | 'desligada';
+export type MotionLevel = Exclude<MotionQuality, 'auto'>;
+/** Nomes antigos, guardados por versões anteriores. */
+export type MotionPref = MotionQuality;
+
 let system = false;
-let pref: MotionPref = 'auto';
+let powerSave = false;
+let oldAndroid = false;
+let framesSlow = false;
+let pref: MotionQuality = 'auto';
+let level: MotionLevel = 'completa';
 let reduce = false;
-const recompute = () => { reduce = pref === 'reduzidas' || (pref === 'auto' && system); };
+let autoReason = 'O telefone está fluido e sem poupança de bateria.';
+const levelListeners = new Set<(l: MotionLevel) => void>();
+
+const migrate = (v: unknown): MotionQuality =>
+  v === 'completas' ? 'completa' : v === 'reduzidas' ? 'reduzida' : v === 'completa' || v === 'reduzida' || v === 'desligada' ? v : 'auto';
+
+function recompute() {
+  let next: MotionLevel;
+  if (pref !== 'auto') next = pref;
+  else if (system) { next = 'reduzida'; autoReason = 'O Android pede menos movimento.'; }
+  else if (powerSave) { next = 'reduzida'; autoReason = 'A poupança de bateria está ligada.'; }
+  else if (oldAndroid) { next = 'reduzida'; autoReason = 'Esta versão do Android é antiga e as animações completas pesam.'; }
+  else if (framesSlow) { next = 'reduzida'; autoReason = 'Este telefone mostrou quebras de fluidez em duas medições.'; }
+  else { next = 'completa'; autoReason = 'O telefone está fluido e sem poupança de bateria.'; }
+  reduce = next !== 'completa';
+  if (next !== level) { level = next; levelListeners.forEach((f) => f(next)); }
+}
+
+function readPower() {
+  try { powerSave = !!Ponto?.controlState()?.powerSave; } catch {}
+  try { const d = Ponto?.device(); oldAndroid = !!d && !!d.sdk && d.sdk < 28; } catch {}
+}
+
+/**
+ * Mede a fluidez: média dos intervalos entre 45 imagens. Corre duas vezes, longe do arranque;
+ * só conta como telefone lento se as duas medições mostrarem quebras.
+ */
+let slowRuns = 0;
+function measureFrames(last = false) {
+  if (typeof requestAnimationFrame !== 'function' || AppState.currentState !== 'active') return;
+  let n = 0; let prev = 0; let total = 0; let long = 0;
+  const step = (t: number) => {
+    if (prev) { const d = t - prev; total += d; if (d > 34) long++; n++; }
+    prev = t;
+    if (n < 45) { requestAnimationFrame(step); return; }
+    if (total / n > 24 && long > 6) slowRuns++;
+    if (last) { framesSlow = slowRuns >= 2; recompute(); }
+  };
+  requestAnimationFrame(step);
+}
+
 AccessibilityInfo.isReduceMotionEnabled?.().then((v) => { system = v; recompute(); }).catch(() => {});
-load<MotionPref>('motion', 'auto').then((v) => { pref = v; recompute(); });
+AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => { system = v; recompute(); });
+load<unknown>('motion', 'auto').then((v) => { pref = migrate(v); readPower(); recompute(); });
+setTimeout(() => measureFrames(false), 8000);
+setTimeout(() => measureFrames(true), 40000);
+AppState.addEventListener('change', (s) => { if (s === 'active') { readPower(); recompute(); } });
 
-export const getMotionPref = () => pref;
-export function setMotionPref(v: MotionPref) { pref = v; recompute(); save('motion', v); }
+/** Preferência escolhida nas Definições (pode ser Automática). */
+export const getMotionQuality = () => pref;
+export function setMotionQuality(v: MotionQuality) { pref = v; readPower(); recompute(); save('motion', v); }
+/** Nível em vigor agora: completa, reduzida ou desligada. Todas as animações podem ler este valor. */
+export const motionQuality = (): MotionLevel => level;
+/** Porque é que a qualidade Automática escolheu o nível actual. */
+export const motionAutoReason = () => autoReason;
+export function useMotionQuality(): MotionLevel {
+  const [l, setL] = useState<MotionLevel>(level);
+  useEffect(() => { levelListeners.add(setL); setL(level); return () => { levelListeners.delete(setL); }; }, []);
+  return l;
+}
 
-/** Menos movimento: pedido pelo sistema (em Automático) ou escolhido nas Definições do NOTHING. */
+/** Compatibilidade com as Definições antigas. */
+export const getMotionPref = getMotionQuality;
+export const setMotionPref = setMotionQuality;
+
+/** Menos movimento: qualidade Reduzida ou Desligada, escolhida ou decidida em Automática. */
 export async function motionReduced() {
   try { system = (await AccessibilityInfo.isReduceMotionEnabled()) ?? system; } catch {}
   recompute();
@@ -22,13 +96,37 @@ export async function motionReduced() {
 }
 
 export function useReduceMotion() {
-  const [v, setV] = useState(reduce);
-  useEffect(() => {
-    motionReduced().then(setV).catch(() => {});
-    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', setV);
-    return () => sub?.remove?.();
-  }, []);
-  return v;
+  const l = useMotionQuality();
+  return l !== 'completa';
+}
+
+/** Duração ajustada à qualidade: inteira em Completa, 60% em Reduzida, zero em Desligada. */
+export function motionDuration(ms: number) {
+  return level === 'completa' ? ms : level === 'reduzida' ? Math.round(ms * 0.6) : 0;
+}
+
+/**
+ * Anima um valor conforme a qualidade: mola em Completa, transição curta em Reduzida, salto em Desligada.
+ * Devolve a animação iniciada (ou null quando saltou).
+ */
+export function animateValue(v: Animated.Value | Animated.ValueXY, toValue: number | { x: number; y: number },
+  opts: { spring?: { stiffness: number; damping: number; mass: number; overshootClamping: boolean }; duration?: number; velocity?: number; done?: () => void } = {}) {
+  if (level === 'desligada') { (v as any).setValue(toValue); opts.done?.(); return null; }
+  let a: Animated.CompositeAnimation;
+  if (level === 'completa' && opts.spring) a = Animated.spring(v as any, { toValue: toValue as any, velocity: opts.velocity as any, ...opts.spring, useNativeDriver: true });
+  else a = Animated.timing(v as any, { toValue: toValue as any, duration: level === 'completa' ? (opts.duration ?? DUR.enter) : 140, easing: EASE_OUT, useNativeDriver: true });
+  a.start(() => opts.done?.());
+  return a;
+}
+
+/* Origem do último toque num ícone, para a app abrir a crescer a partir dele. */
+let origin: { x: number; y: number; at: number } | null = null;
+export function setLaunchOrigin(x: number, y: number) { origin = { x, y, at: Date.now() }; }
+/** Devolve a origem se o toque foi há menos de 1,2 segundos (e esquece-a). */
+export function takeLaunchOrigin() {
+  const o = origin;
+  origin = null;
+  return o && Date.now() - o.at < 1200 ? o : null;
 }
 
 /*
