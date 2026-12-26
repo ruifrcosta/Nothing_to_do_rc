@@ -210,7 +210,7 @@ function RoomScreen({ params }: ScreenProps) {
 
 registerModule({
   id: 'chat',
-  title: 'Chat',
+  title: 'Conversas',
   glyph: 'C',
   tagline: 'Conversas em salas públicas',
   order: 9,

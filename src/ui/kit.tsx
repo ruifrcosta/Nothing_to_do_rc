@@ -252,9 +252,8 @@ export function Field(p: React.ComponentProps<typeof TextInput>) {
 export function Row({ title, subtitle, right, onPress, left, onLongPress }: { title: string; subtitle?: string; right?: React.ReactNode; onPress?: () => void; left?: React.ReactNode; onLongPress?: () => void }) {
   const { theme } = useTheme();
   const flat = React.useContext(InCard);
-  const box: ViewStyle = flat
-    ? { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }
-    : { paddingVertical: 14, paddingHorizontal: 16, marginBottom: 6, borderRadius: 20, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line };
+  // Lista, não cartões: linhas com separador fino, como nas definições do Android.
+  const box: ViewStyle = { paddingVertical: flat ? 12 : 16, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line };
   return (
     <Pressable onPress={withTap(onPress)} onLongPress={onLongPress ? () => { tap('warn'); onLongPress(); } : undefined} disabled={!onPress && !onLongPress} accessibilityRole={onPress ? 'button' : undefined} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, transform: [{ scale: pressed ? 0.985 : 1 }] }, box]}>
       {left}

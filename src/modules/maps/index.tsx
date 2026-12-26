@@ -11,6 +11,7 @@ import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, Lo
 import { useExternalApp } from '../../ui/ExternalAppSheet';
 import { getPlace, LUANDA, resetPlace, type Place } from './location';
 import { describe, getWeather } from './weather';
+import { MapView } from './MapView';
 
 // Nominatim (OpenStreetMap): sem chave; no servidor público, no máximo 1 pedido por segundo,
 // sem pesquisa a cada letra, identificação da app e atribuição "© colaboradores do OpenStreetMap".
@@ -25,9 +26,27 @@ async function nominatim(q: string, near?: Place, bounded = false): Promise<Hit[
 }
 
 const NEARBY = [
-  { label: 'Farmácias', q: 'pharmacy' }, { label: 'Hospitais', q: 'hospital' }, { label: 'Restaurantes', q: 'restaurant' },
-  { label: 'Multicaixa', q: 'atm' }, { label: 'Combustível', q: 'fuel' }, { label: 'Supermercados', q: 'supermarket' },
+  { label: 'Farmácias', q: 'pharmacy', tag: '"amenity"="pharmacy"' }, { label: 'Hospitais', q: 'hospital', tag: '"amenity"~"hospital|clinic"' },
+  { label: 'Restaurantes', q: 'restaurant', tag: '"amenity"~"restaurant|cafe|fast_food"' }, { label: 'Multicaixa', q: 'atm', tag: '"amenity"~"atm|bank"' },
+  { label: 'Combustível', q: 'fuel', tag: '"amenity"="fuel"' }, { label: 'Supermercados', q: 'supermarket', tag: '"shop"~"supermarket|convenience"' },
 ];
+
+/** Lugares perto, pela API Overpass (OpenStreetMap): mais fiável do que a pesquisa por texto para categorias. */
+async function overpass(tag: string, near: Place, radius = 3000): Promise<Hit[]> {
+  const query = `[out:json][timeout:20];(node[${tag}](around:${radius},${near.lat},${near.lon});way[${tag}](around:${radius},${near.lat},${near.lon}););out center 40;`;
+  const r = await getJson<{ elements: { id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> }[] }>(
+    `https://overpass-api.de/api/interpreter?${qs({ data: query })}`, { ttlMs: 30 * 60000, timeoutMs: 25000 });
+  return r.elements
+    .map((e) => {
+      const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon;
+      if (lat === undefined || lon === undefined) return null;
+      const t = e.tags ?? {};
+      const addr = [t['addr:street'], t['addr:housenumber'], t['addr:city'] ?? t['addr:suburb']].filter(Boolean).join(' ');
+      const name = t.name || t.brand || t.operator || 'Sem nome';
+      return { place_id: e.id, lat: String(lat), lon: String(lon), type: t.amenity || t.shop || '', name, display_name: [name, addr || 'Morada não indicada'].join(', ') } as Hit;
+    })
+    .filter(Boolean) as Hit[];
+}
 
 function distanceKm(a: Place, lat: number, lon: number) {
   const R = 6371, dLat = ((lat - a.lat) * Math.PI) / 180, dLon = ((lon - a.lon) * Math.PI) / 180;
@@ -92,7 +111,13 @@ function MapsHome() {
   const [recent, setRecent] = useState<string[]>([]);
   const [tick, setTick] = useState(0);
   useEffect(() => { getPlace().then(setPlace).catch(() => setPlace(LUANDA)); load<string[]>(RECENT_KEY, []).then(setRecent); }, []);
-  const r = useResource({ load: () => nominatim(query!.q, place ?? undefined, query!.bounded), enabled: !!query && !!place, deps: [query?.q, query?.bounded, place?.lat, place?.lon] });
+  const r = useResource({
+    load: () => {
+      const cat = query!.bounded ? NEARBY.find((n) => n.q === query!.q) : undefined;
+      return cat && place ? overpass(cat.tag, place) : nominatim(query!.q, place ?? undefined, query!.bounded);
+    },
+    enabled: !!query && !!place, deps: [query?.q, query?.bounded, place?.lat, place?.lon],
+  });
   const hits = useMemo(() => (place && r.data ? [...r.data].sort((a, b) => distanceKm(place, +a.lat, +a.lon) - distanceKm(place, +b.lat, +b.lon)) : []), [r.data, place]);
 
   const search = (v: string) => {
@@ -127,6 +152,8 @@ function MapsHome() {
 
   return (
     <Screen title="Mapas" onRefresh={() => { if (query) r.reload(); setTick((t) => t + 1); }}>
+      <MapView center={place ?? LUANDA} me={place && !place.approximate ? place : null} markers={hits.slice(0, 30).map((h) => ({ lat: +h.lat, lon: +h.lon, label: h.name || h.display_name.split(',')[0] }))}
+        height={340} onSelect={(i) => hits[i] && go('maps', 'place', { hit: hits[i] })} />
       {place ? <TempoAqui key={`${place.lat},${place.lon},${tick}`} place={place} /> : <Loading label="A obter localização" />}
       {place?.approximate && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -143,7 +170,6 @@ function MapsHome() {
       )}
       <SectionTitle>Perto de si</SectionTitle>
       <Chips>{NEARBY.map((n) => <Chip key={n.q} label={n.label} active={query?.q === n.q} onPress={() => setQuery({ q: n.q, bounded: true })} />)}</Chips>
-      {place && query && <DotMap origin={place} hits={hits} />}
       {r.status === 'loading' && query && <Loading label="A procurar" />}
       {r.status === 'error' && query && <ErrorState message={r.error ?? 'A pesquisa falhou. Tente de novo.'} onRetry={r.reload} />}
       {query && r.status === 'ready' && hits.length === 0 && <EmptyState title="Sem resultados nesta zona" hint="Experimente outro nome ou uma morada mais completa." />}
@@ -151,7 +177,7 @@ function MapsHome() {
         <Row key={h.place_id} title={h.name || h.display_name.split(',')[0]} subtitle={`${distanceKm(place, +h.lat, +h.lon).toFixed(1)} km, ${h.display_name.split(',').slice(1, 3).join(',').trim()}`}
           onPress={() => go('maps', 'place', { hit: h })} />
       ))}
-      <Attribution>Dados de mapa © colaboradores do OpenStreetMap (ODbL), pesquisa por Nominatim. Tempo por Open-Meteo (CC BY 4.0).</Attribution>
+      <Attribution>Dados de mapa © colaboradores do OpenStreetMap (ODbL), mosaicos © CARTO, pesquisa por Nominatim e Overpass, rotas por OSRM. Tempo por Open-Meteo (CC BY 4.0).</Attribution>
     </Screen>
   );
 }
@@ -169,6 +195,7 @@ function PlaceScreen({ params }: ScreenProps) {
   const osm = `https://www.openstreetmap.org/?mlat=${h.lat}&mlon=${h.lon}#map=17/${h.lat}/${h.lon}`;
   return (
     <Screen title={name}>
+      <PlaceMap hit={h} />
       <Card><T selectable>{h.display_name}</T></Card>
       <Button label="Navegar com Google Maps" onPress={() => openExternal({ appId: 'googlemaps', deepLink: `comgooglemaps://?daddr=${ll}&directionsmode=driving`, androidDeepLink: `google.navigation:q=${ll}`, webUrl: `https://www.google.com/maps/dir/?api=1&destination=${ll}`, alternative: { label: 'Ver no OpenStreetMap', run: () => openExternal({ appId: 'none', webUrl: osm }) } })} />
       <Button kind="ghost" label="Navegar com Waze" onPress={() => openExternal({ appId: 'waze', deepLink: `waze://?ll=${ll}&navigate=yes`, webUrl: `https://www.waze.com/ul?ll=${ll}&navigate=yes`, alternative: { label: 'Ver no OpenStreetMap', run: () => openExternal({ appId: 'none', webUrl: osm }) } })} />
@@ -176,6 +203,27 @@ function PlaceScreen({ params }: ScreenProps) {
       {Platform.OS === 'android' && <Button kind="ghost" label="Escolher app de mapas" onPress={() => abrir(`geo:${ll}?q=${ll}(${encodeURIComponent(name)})`)} />}
       <Button kind="ghost" label="Ver no OpenStreetMap" onPress={() => openExternal({ appId: 'none', webUrl: osm })} />
     </Screen>
+  );
+}
+
+/** Mapa do lugar com a rota de carro a partir da posição actual (OSRM, servidor público de demonstração). */
+function PlaceMap({ hit }: { hit: Hit }) {
+  const [me, setMe] = useState<Place | null>(null);
+  useEffect(() => { getPlace().then((p) => setMe(p.approximate ? null : p)).catch(() => setMe(null)); }, []);
+  const route = useResource({
+    load: async () => {
+      const r = await getJson<{ routes: { distance: number; duration: number; geometry: { coordinates: [number, number][] } }[] }>(
+        `https://router.project-osrm.org/route/v1/driving/${me!.lon},${me!.lat};${hit.lon},${hit.lat}?overview=simplified&geometries=geojson`, { ttlMs: 10 * 60000, timeoutMs: 15000 });
+      const best = r.routes?.[0];
+      return best ? { km: best.distance / 1000, min: best.duration / 60, line: best.geometry.coordinates.map(([lon, lat]) => [lat, lon] as [number, number]) } : null;
+    },
+    enabled: !!me, deps: [me?.lat, me?.lon, hit.lat, hit.lon],
+  });
+  return (
+    <>
+      <MapView center={{ lat: +hit.lat, lon: +hit.lon }} me={me} markers={[{ lat: +hit.lat, lon: +hit.lon, label: hit.name || hit.display_name.split(',')[0] }]} route={route.data?.line ?? null} zoom={16} height={300} />
+      {route.data && <T size={14} muted>{`De carro: ${route.data.km.toFixed(1)} km, cerca de ${Math.max(1, Math.round(route.data.min))} min.`}</T>}
+    </>
   );
 }
 
@@ -213,5 +261,9 @@ registerModule({
   sources: [
     { name: 'Nominatim (OpenStreetMap)', url: 'https://nominatim.org/', licence: 'Sem chave; 1 pedido/s no servidor público; ODbL; servidor próprio em produção' },
     { name: 'Open-Meteo', url: 'https://open-meteo.com/', licence: 'Sem chave; não comercial até 10 000/dia; CC BY 4.0' },
+    { name: 'CARTO basemaps', url: 'https://carto.com/basemaps', licence: 'Mosaicos gratuitos com atribuição, uso moderado' },
+    { name: 'Overpass API', url: 'https://overpass-api.de/', licence: 'Sem chave; uso moderado; ODbL' },
+    { name: 'OSRM', url: 'https://project-osrm.org/', licence: 'Servidor de demonstração, uso leve; BSD-2' },
+    { name: 'Leaflet', url: 'https://leafletjs.com/', licence: 'BSD-2-Clause' },
   ],
 });

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Linking, Modal, PanResponder, Pressable, ScrollView, Share, View, useWindowDimensions } from 'react-native';
+import { Alert, AppState, Linking, Modal, PanResponder, Pressable, ScrollView, Share, View, useWindowDimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CentralScreen } from './central';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,12 +17,13 @@ import { isPreview } from './core/preview';
 import { Button, Card, Chip, Chips, Dot, Field, Loading, Row, Screen, SectionTitle, T, Glass, Sheet, setBlur, setHaptics, tap } from './ui/kit';
 import { AppIcon, AppMenu, DOCK_SPACE, Dock, ModuleIcon, useGridColumns, type MenuTarget } from './ui/launcher';
 import {
-  currentHome, device, fold, getMono, launcherAvailable, openHomeSettings, openInstalled, setMono, setPrefs, storeName, toggleHidden,
+  currentHome, device, fold, isHuaweiChina, getMono, launcherAvailable, openHomeSettings, openInstalled, setMono, setPrefs, storeName, toggleHidden,
   useInstalledApps, useIsDefaultLauncher, usePrefs, type HomeStyle,
 } from './core/launcher';
 import { load, save } from './core/storage';
 import { getMotionPref, setMotionPref, useFadeIn, type MotionPref } from './ui/motion';
 import { Animated } from 'react-native';
+import { MODELS, cancelDownload, downloadModel, removeModel, useLlm } from './core/llm';
 
 function greeting() {
   const h = new Date().getHours();
@@ -48,7 +49,7 @@ function LauncherPrompt() {
   const isDefault = useIsDefaultLauncher();
   const [dismissed, setDismissed] = useState(true);
   useEffect(() => { load('launcher:promptDismissed', false).then(setDismissed); }, []);
-  if (!launcherAvailable() || isDefault || dismissed) return null;
+  if (!launcherAvailable() || isDefault || dismissed || isHuaweiChina()) return null;
   return (
     <Card>
       <Dot size={20}>Ecrã inicial</Dot>
@@ -507,7 +508,14 @@ function LauncherSettings() {
         <>
           <Row title="Abrir as apps predefinidas" subtitle="Escolher o ecrã inicial nas definições do Android" onPress={() => { Ponto?.openDefaultAppsSettings(); }} />
           <Row title="Mostrar a escolha do Android" subtitle="Funciona quando nenhum ecrã inicial está fixado como predefinido" onPress={() => { Ponto?.showHomeChooser(); }} />
-          {d?.isHuawei && (
+          {isHuaweiChina(d) && (
+            <Card>
+              <T weight="600">{`${d?.model ?? 'Este Huawei'}: versão chinesa`}</T>
+              <T size={14} muted style={{ marginTop: 6 }}>Nos Huawei e Honor vendidos na China, a Huawei bloqueia a escolha de outro ecrã inicial desde o EMUI 9, e o HarmonyOS 4 mantém esse bloqueio. Não é uma falha do NOTHING e não há forma oficial de o contornar sem mexer no sistema.</T>
+              <T size={14} muted style={{ marginTop: 6 }}>Neste telefone, o NOTHING funciona como app: ponha o ícone do NOTHING na barra do ecrã inicial da Huawei, junte os widgets do NOTHING (toque sem largar no ecrã da Huawei, Widgets) e use os atalhos FDAIE e Música nas Definições rápidas.</T>
+            </Card>
+          )}
+          {d?.isHuawei && !isHuaweiChina(d) && (
             <Card>
               <T weight="600">No Huawei</T>
               <T size={14} muted style={{ marginTop: 6 }}>1. Definições, Apps, Apps predefinidas, Iniciador (ou Ecrã inicial): escolha NOTHING.</T>
@@ -549,6 +557,7 @@ const SECTIONS: { id: string; title: string; desc: string }[] = [
   { id: 'desempenho', title: 'Desempenho', desc: 'Animações, funcionamento em segundo plano, armazenamento' },
   { id: 'privacidade', title: 'Privacidade', desc: 'Dados no aparelho, aprendizagem e permissões' },
   { id: 'copia', title: 'Cópia de segurança', desc: 'Exportar e restaurar a configuração' },
+  { id: 'assistente', title: 'Assistente FDAIE', desc: 'Modelo no telefone, voz, memória' },
   { id: 'sobre', title: 'Sobre', desc: 'Versão, actualizações e avisos legais' },
 ];
 
@@ -822,6 +831,37 @@ function AboutSettings() {
   );
 }
 
+function AssistantSettings() {
+  const llm = useLlm();
+  const [voice, setVoice] = useState(false);
+  useEffect(() => { load<boolean>('fdaie:voice', false).then(setVoice); }, []);
+  const cur = llm.status === 'ready' ? MODELS.find((m) => m.id === llm.id) : null;
+  return (
+    <>
+      <SectionTitle>Modelo no telefone</SectionTitle>
+      <T size={14} muted>O FDAIE conversa com um modelo de linguagem que corre no telefone. Nada sai do aparelho.</T>
+      {MODELS.map((m) => (
+        <Row key={m.id} title={`${m.label}${cur?.id === m.id ? ', em uso' : ''}`} subtitle={m.detail}
+          right={llm.status === 'downloading' && llm.id === m.id ? <T size={13} muted>{`${Math.round(llm.progress * 100)}%`}</T> : undefined}
+          onPress={() => {
+            if (cur?.id === m.id) Alert.alert('Apagar o modelo?', `Liberta ${Math.round(m.bytes / 1e6)} MB. Pode voltar a descarregar quando quiser.`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => removeModel(m.id) }]);
+            else if (llm.status !== 'downloading') downloadModel(m.id);
+          }} />
+      ))}
+      {llm.status === 'downloading' && <Button kind="ghost" label="Cancelar a descarga" onPress={cancelDownload} />}
+      {llm.status === 'error' && <T size={13} muted>{llm.message}</T>}
+      <SectionTitle>Voz</SectionTitle>
+      <Chips>
+        <Chip label="Respostas em voz" active={voice} onPress={() => { setVoice(true); save('fdaie:voice', true); }} />
+        <Chip label="Só texto" active={!voice} onPress={() => { setVoice(false); save('fdaie:voice', false); }} />
+      </Chips>
+      <SectionTitle>Memória</SectionTitle>
+      <Row title="Apagar a memória do FDAIE" subtitle="Esquece o que lhe pediu para lembrar" onPress={() => Alert.alert('Apagar a memória?', 'O FDAIE esquece tudo o que lhe pediu para lembrar.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => { save('fdaie:memory', []); } }])} />
+      <Row title="Apagar a conversa" subtitle="Limpa o histórico guardado no telefone" onPress={() => { save('fdaie:history', []); }} />
+    </>
+  );
+}
+
 export function SettingsScreen({ params }: { params?: { section?: string } }) {
   const { go } = useNav();
   const section = SECTIONS.find((x) => x.id === params?.section);
@@ -842,6 +882,7 @@ export function SettingsScreen({ params }: { params?: { section?: string } }) {
       {section.id === 'desempenho' && <PerformanceSettings />}
       {section.id === 'privacidade' && <PrivacySettings />}
       {section.id === 'copia' && <BackupSettings />}
+      {section.id === 'assistente' && <AssistantSettings />}
       {section.id === 'sobre' && <AboutSettings />}
     </Screen>
   );

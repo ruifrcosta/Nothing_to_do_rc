@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, PermissionsAndroid, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Animated, PermissionsAndroid, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { registerModule } from '../../core/registry';
-import { MODELS, cancelDownload, chat, downloadModel, removeModel, structured, useLlm, type ChatMsg, type LlmState } from '../../core/llm';
+import { MODELS, cancelDownload, chat, downloadModel, removeModel, stopGenerating, structured, useLlm, warmUp, type ChatMsg, type LlmState } from '../../core/llm';
 import { load, save } from '../../core/storage';
 import { useNav } from '../../core/nav';
 import { useTheme } from '../../core/theme';
@@ -19,7 +19,7 @@ import { READY_THEMES, applyReadyTheme } from '../../core/themes';
 import { LOCK_STYLES, getLockLook, setLockLook } from '../../core/system';
 import { readEvents } from '../calendar';
 import * as Calendar from 'expo-calendar/legacy';
-import { Bubble, Button, Card, Chip, Chips, Dot, Field, Screen, T } from '../../ui/kit';
+import { Bubble, Button, Card, Chip, Chips, Dot, Field, IconButton, Screen, T } from '../../ui/kit';
 
 type Msg = { role: 'user' | 'assistant'; content: string };
 type Action = { type: string; id?: string; query?: string; on?: boolean; value?: number };
@@ -233,18 +233,24 @@ const SCHEMA = {
   },
 };
 
-async function onDevice(history: Msg[], tasks: Task[]): Promise<{ reply: string; action?: Action }> {
+/** Frases que pedem uma acção ao telefone: só estas passam pela escolha de acção (mais lenta). */
+const LOOKS_LIKE_ACTION = /\b(abr[ea]|abrir|liga|ligar|deslig|p[oõ]e|por|mete|muda|mudar|aumenta|baixa|sobe|desce|toca|tocar|cria|criar|marca|marcar|lembra-me|acorda|alarme|temporizador|procura|pesquisa|junta|adiciona|aplica|tema|bloqueio|volume|brilho|lanterna|chama|telefona)\b/i;
+
+/** Prompt fixo (igual em todas as perguntas) para o modelo reaproveitar a leitura já feita. */
+const ACTION_SYSTEM = `${SYSTEM}\nResponde só em JSON: "reply" com a resposta curta e "action" com a acção do NOTHING (type "none" se não houver).\nAcções:\n${apiPrompt()}`;
+
+async function onDevice(history: Msg[], tasks: Task[], onText: (s: string) => void): Promise<{ reply: string; action?: Action }> {
   const c = await contextFor();
-  const sys = `${SYSTEM}\nHoje: ${new Date().toLocaleString('pt-PT')}. Bateria: ${c.battery ?? '?'}%. Próximo evento: ${c.nextEvent ?? 'nenhum'}.` +
-    `\nApps do NOTHING: ${getModules().map((m) => `${m.id} (${m.title})`).join(', ')}.` +
-    `\nTarefas: ${tasks.filter((t) => !t.done).map((t) => t.text).join('; ') || 'nenhuma'}.` +
-    `\nO que a pessoa pediu para lembrar: ${c.facts.join('; ') || 'nada'}.` +
-    `\nResponde sempre em JSON: "reply" com a resposta curta em português e "action" com a acção a executar (type "none" se não houver). ` +
-    `Acções disponíveis:\n${apiPrompt()}`;
-  const msgs: ChatMsg[] = [{ role: 'system', content: sys }, ...history.slice(-8).map((m) => ({ role: m.role, content: m.content }))];
-  const r = await structured<{ reply: string; action: Action }>(msgs, SCHEMA);
-  if (r && typeof r.reply === 'string') return { reply: r.reply.trim() || 'Feito.', action: r.action?.type && r.action.type !== 'none' ? r.action : undefined };
-  return { reply: await chat(msgs.slice(0, 1).map((m) => ({ ...m, content: SYSTEM })).concat(msgs.slice(1))) };
+  // O contexto que muda vai no fim, junto da pergunta, para o início do pedido ficar igual e em cache.
+  const ctxLine = `[Agora: ${new Date().toLocaleString('pt-PT', { weekday: 'long', hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'long' })}. Bateria ${c.battery ?? '?'}%. Próximo evento: ${c.nextEvent ?? 'nenhum'}. Tarefas: ${tasks.filter((t) => !t.done).map((t) => t.text).slice(0, 5).join('; ') || 'nenhuma'}. Sobre a pessoa: ${c.facts.slice(0, 8).join('; ') || 'nada'}.]`;
+  const past = history.slice(-6).map((m) => ({ role: m.role, content: m.content }) as ChatMsg);
+  const last = past[past.length - 1];
+  if (last) last.content = `${ctxLine}\n${last.content}`;
+  if (last && LOOKS_LIKE_ACTION.test(last.content)) {
+    const r = await structured<{ reply: string; action: Action }>([{ role: 'system', content: ACTION_SYSTEM }, ...past], SCHEMA);
+    if (r && typeof r.reply === 'string') return { reply: r.reply.trim() || 'Feito.', action: r.action?.type && r.action.type !== 'none' ? r.action : undefined };
+  }
+  return { reply: await chat([{ role: 'system', content: SYSTEM }, ...past], onText) };
 }
 
 function AssistantHome() {
@@ -277,6 +283,7 @@ function AssistantHome() {
     load<Msg[]>('fdaie:history', []).then((h) => { const clean = h.filter((m) => m.content !== WELCOME.content && !m.content.startsWith('Olá, sou o FDAIE')); if (clean.length) setMsgsState([WELCOME, ...clean]); });
     load<boolean>('fdaie:voice', false).then(setVoiceOut);
   }, []);
+  useEffect(() => { if (llm.status === 'ready') warmUp(); }, [llm.status]);
   // Histórico guardado no telefone (últimas 40 mensagens).
   const setMsgs = (m: Msg[]) => { setMsgsState(m); save('fdaie:history', m.filter((x) => x.content !== WELCOME.content && x.content !== '...').slice(-40)); };
   const clearHistory = () => { setMsgsState([WELCOME]); save('fdaie:history', []); };
@@ -358,7 +365,7 @@ function AssistantHome() {
     setBusy(true);
     setMsgs([...history, { role: 'assistant', content: '...' }]);
     try {
-      const r = await onDevice(history.filter((m) => m.content !== WELCOME.content), tasksRef.current);
+      const r = await onDevice(history.filter((m) => m.content !== WELCOME.content), tasksRef.current, (partial) => setMsgsState([...history, { role: 'assistant', content: partial }]));
       let reply = r.reply;
       if (r.action?.type === 'add_task' && r.action.query) {
         updateTasks([...tasksRef.current, { id: String(Date.now()), text: r.action.query.slice(0, 200), done: false }]);
@@ -374,39 +381,112 @@ function AssistantHome() {
   };
 
   const open = tasks.filter((t) => !t.done);
+  const [showTasks, setShowTasks] = useState(false);
+  const empty = msgs.length <= 1;
+  const voiceToggle = (
+    <IconButton label={voiceOut ? 'Desligar respostas em voz' : 'Ligar respostas em voz'} active={voiceOut} size={40}
+      onPress={() => { const v = !voiceOut; setVoiceOut(v); save('fdaie:voice', v); if (!v) try { Ponto?.silence(); } catch {} }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+        {[8, 14, 10].map((h, i) => <View key={i} style={{ width: 3, height: h, borderRadius: 2, backgroundColor: voiceOut ? '#FFFFFF' : theme.ink }} />)}
+      </View>
+    </IconButton>
+  );
   return (
-    <Screen title="FDAIE" scroll={false} right={<Pressable onPress={() => { const v = !voiceOut; setVoiceOut(v); save('fdaie:voice', v); if (!v) try { Ponto?.silence(); } catch {} }} accessibilityRole="switch" accessibilityState={{ checked: voiceOut }} accessibilityLabel="Respostas em voz" hitSlop={8} style={{ paddingHorizontal: 12, height: 36, borderRadius: 18, justifyContent: 'center', backgroundColor: voiceOut ? theme.accent : theme.card, borderWidth: 1, borderColor: theme.line }}><T size={12} weight="700" style={{ color: voiceOut ? '#FFFFFF' : theme.ink }}>{voiceOut ? 'Voz ligada' : 'Voz'}</T></Pressable>}>
-      <ScrollView ref={scroll} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} contentContainerStyle={{ padding: 20, gap: 10 }} keyboardShouldPersistTaps="handled">
+    <Screen title="FDAIE" scroll={false} right={voiceToggle}>
+      <ScrollView ref={scroll} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 16, gap: 14, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+        {llm.status !== 'ready' && <ModelCard state={llm} />}
         {open.length > 0 && (
-          <Card>
-            <T size={12} muted weight="600">Tarefas</T>
-            {open.map((t, i) => (
-              <View key={t.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}>
-                <Chip label="Feita" onPress={() => updateTasks(tasks.map((x) => (x.id === t.id ? { ...x, done: true } : x)))} />
-                <T style={{ flex: 1 }}>{i + 1}. {t.text}</T>
-              </View>
-            ))}
-          </Card>
+          <Pressable onPress={() => setShowTasks((v) => !v)} accessibilityRole="button" accessibilityLabel={`${open.length} tarefas por fazer`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
+            <T size={14} weight="600" style={{ flex: 1 }}>{`${open.length} ${open.length === 1 ? 'tarefa' : 'tarefas'} por fazer`}</T>
+            <T size={13} muted>{showTasks ? 'Esconder' : 'Ver'}</T>
+          </Pressable>
         )}
-        <ModelCard state={llm} />
-        {msgs.map((m, i) => <Bubble key={`${i}-${m.role}-${m.content.length}`} mine={m.role === 'user'} text={m.content === '...' ? 'A pensar...' : m.content} />)}
+        {showTasks && open.map((t) => (
+          <Pressable key={t.id} onPress={() => updateTasks(tasks.map((x) => (x.id === t.id ? { ...x, done: true } : x)))} accessibilityRole="checkbox" accessibilityState={{ checked: false }} accessibilityLabel={`Marcar como feita: ${t.text}`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 }}>
+            <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: theme.muted }} />
+            <T style={{ flex: 1 }}>{t.text}</T>
+          </Pressable>
+        ))}
+        {empty ? (
+          <View style={{ flex: 1, justifyContent: 'center', gap: 18, paddingVertical: 24 }}>
+            <View style={{ gap: 6 }}>
+              <Dot size={40}>{greeting()}</Dot>
+              <T muted>Corro no seu telefone. Peça por escrito ou pela voz.</T>
+            </View>
+            <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+              {suggestions().slice(0, 5).map((sug) => (
+                <Pressable key={sug} onPress={() => send(sug)} accessibilityRole="button"
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
+                  <T>{sug}</T>
+                  <View style={{ width: 8, height: 8, borderRightWidth: 2, borderTopWidth: 2, borderColor: theme.muted, transform: [{ rotate: '45deg' }] }} />
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ) : (
+          msgs.slice(1).map((m, i) => m.role === 'user'
+            ? <Bubble key={`${i}-u-${m.content.length}`} mine text={m.content} />
+            : (
+              <View key={`${i}-a`} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', maxWidth: '92%' }}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent, marginTop: 9 }} />
+                {m.content === '...' ? <Thinking /> : <T style={{ flex: 1, lineHeight: 24 }} selectable>{m.content}</T>}
+              </View>
+            ))
+        )}
       </ScrollView>
-      <View style={{ paddingHorizontal: 12, paddingTop: 8, gap: 8, borderTopWidth: 1, borderColor: theme.line }}>
-        <Chips>
-          {suggestions().map((s) => <Chip key={s} label={s} onPress={() => send(s)} />)}
-          {msgs.length > 1 && <Chip label="Limpar conversa" onPress={clearHistory} />}
-        </Chips>
-        <View style={{ flexDirection: 'row', gap: 8, paddingBottom: 12 }}>
-          {!!Ponto && (
-            <Pressable onPress={listen} accessibilityRole="button" accessibilityLabel={listening ? 'A ouvir' : 'Falar com o FDAIE'} style={({ pressed }) => ({ width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: listening ? theme.accent : theme.invert, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-              <View style={{ width: 12, height: 18, borderRadius: 6, backgroundColor: listening ? '#FFFFFF' : theme.onInvert }} />
-            </Pressable>
+      <View style={{ paddingHorizontal: 12, paddingTop: 6, paddingBottom: 12, gap: 8 }}>
+        {!empty && !text && !busy && (
+          <Chips>
+            {suggestions().slice(0, 4).map((sug) => <Chip key={sug} label={sug} onPress={() => send(sug)} />)}
+            <Chip label="Limpar conversa" onPress={clearHistory} />
+          </Chips>
+        )}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, padding: 6, borderRadius: 28, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+          <TextInput value={text} onChangeText={setText} placeholder={listening ? 'A ouvir' : 'Pergunte ou peça algo'} placeholderTextColor={theme.muted}
+            onSubmitEditing={() => send()} returnKeyType="send" multiline blurOnSubmit
+            style={{ flex: 1, minHeight: 44, maxHeight: 120, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16, color: theme.ink }} accessibilityLabel="Mensagem para o FDAIE" />
+          {!!Ponto && !text.trim() && (
+            <IconButton label={listening ? 'A ouvir' : 'Falar com o FDAIE'} active={listening} onPress={listen} size={44}>
+              <View style={{ width: 10, height: 16, borderRadius: 5, backgroundColor: listening ? '#FFFFFF' : theme.ink }} />
+            </IconButton>
           )}
-          <Field value={text} onChangeText={setText} placeholder={listening ? 'A ouvir' : 'Pergunte ou peça algo'} onSubmitEditing={() => send()} returnKeyType="send" style={{ flex: 1 }} />
-          <Button label={busy ? '...' : 'Enviar'} onPress={() => send()} disabled={busy || !text.trim()} />
+          {(!!text.trim() || busy) && (
+            <IconButton label={busy ? 'A responder' : 'Enviar'} active onPress={() => (busy ? stopGenerating() : send())} size={44}>
+              {busy
+                ? <View style={{ width: 12, height: 12, borderRadius: 2, backgroundColor: '#FFFFFF' }} />
+                : <View style={{ width: 10, height: 10, borderLeftWidth: 2.5, borderTopWidth: 2.5, borderColor: '#FFFFFF', transform: [{ rotate: '45deg' }], marginTop: 4 }} />}
+            </IconButton>
+          )}
         </View>
       </View>
     </Screen>
+  );
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Bom dia' : h < 19 ? 'Boa tarde' : 'Boa noite';
+}
+
+/** Três pontos que acendem em sequência enquanto o modelo pensa. */
+function Thinking() {
+  const { theme } = useTheme();
+  const vals = useRef([0, 1, 2].map(() => new Animated.Value(0.25))).current;
+  useEffect(() => {
+    const loop = Animated.loop(Animated.stagger(140, vals.map((v) => Animated.sequence([
+      Animated.timing(v, { toValue: 1, duration: 220, useNativeDriver: true }),
+      Animated.timing(v, { toValue: 0.25, duration: 220, useNativeDriver: true }),
+    ]))));
+    loop.start();
+    return () => loop.stop();
+  }, [vals]);
+  return (
+    <View style={{ flexDirection: 'row', gap: 6, paddingVertical: 8 }} accessibilityLabel="A pensar">
+      {vals.map((v, i) => <Animated.View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.ink, opacity: v }} />)}
+    </View>
   );
 }
 

@@ -1,100 +1,180 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { registerModule, type ScreenProps } from '../../core/registry';
 import { getJson, getText, qs } from '../../core/http';
 import { load, save } from '../../core/storage';
 import { useResource } from '../../core/useResource';
 import { useNav, useRouteState } from '../../core/nav';
+import { useTheme } from '../../core/theme';
 import { READINGS } from '../../data/offline';
 import { Attribution, Button, Card, Chip, Chips, DotArt, Dot, EmptyState, ErrorState, Loading, Row, Screen, SearchField, SectionTitle, SourceNote, T } from '../../ui/kit';
-import { useExternalApp } from '../../ui/ExternalAppSheet';
+import { ReaderView } from '../../ui/reader';
 
 // Gutendex: catálogo do Project Gutenberg (livros de domínio público), sem chave.
 type Book = { id: number; title: string; authors: { name: string }[]; subjects: string[]; languages: string[]; formats: Record<string, string>; download_count: number };
 const booksUrl = (p: Record<string, string>) => `https://gutendex.com/books/?${qs(p)}`;
-const searchBooks = async (p: Record<string, string>) => (await getJson<{ results: Book[] }>(booksUrl(p), { ttlMs: 6 * 3600000 })).results;
+const searchBooks = async (p: Record<string, string>) => (await getJson<{ results: Book[] }>(booksUrl(p), { ttlMs: 6 * 3600000 })).results ?? [];
 
-// Wikipedia em português (CC BY-SA).
-type Summary = { title: string; extract: string; content_urls?: { mobile?: { page: string } } };
-// A Wikipedia em português não tem o feed de destaques do dia; usamos um artigo ao acaso.
-const articleOfDay = () => getJson<Summary>('https://pt.wikipedia.org/api/rest_v1/page/random/summary', { ttlMs: 0 });
+// Wikipédia em português (CC BY-SA).
+const WIKI = 'https://pt.wikipedia.org';
+type Summary = { title: string; extract: string };
+const randomArticle = () => getJson<Summary>(`${WIKI}/api/rest_v1/page/random/summary`, { ttlMs: 0 });
+type WikiHit = { title: string; snippet: string };
+const wikiSearchUrl = (term: string) => `${WIKI}/w/api.php?${qs({ action: 'query', list: 'search', srsearch: term, srlimit: 5, format: 'json', origin: '*' })}`;
+const wikiSearch = async (term: string) => (await getJson<{ query?: { search?: WikiHit[] } }>(wikiSearchUrl(term), { ttlMs: 3600000 })).query?.search ?? [];
+const wikiTextUrl = (title: string) => `${WIKI}/w/api.php?${qs({ action: 'query', prop: 'extracts', explaintext: 1, exsectionformat: 'wiki', redirects: 1, format: 'json', origin: '*', titles: title })}`;
+const stripHtml = (h: string) => h.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#0?39;/g, "'").replace(/\s+/g, ' ').trim();
 
 const author = (b: Book) => b.authors.map((a) => a.name.split(', ').reverse().join(' ')).join(', ') || 'Autor desconhecido';
-const LANGS = [{ id: 'pt', label: 'Português' }, { id: 'en', label: 'Inglês' }, { id: 'es', label: 'Espanhol' }, { id: 'fr', label: 'Francês' }];
+const coverOf = (b?: Book | null) => (b?.formats?.['image/jpeg'] ?? '').replace('http://', 'https://') || undefined;
+const subjectOf = (b?: Book | null) => b?.subjects?.[0]?.split(' -- ')[0];
+const LANGS = [{ id: 'pt', label: 'Português' }, { id: 'todos', label: 'Todos' }];
 
-type Recent = { id: number; title: string; page: number; subject?: string };
+type Recent = { id: number; title: string; page: number; total?: number; author?: string; cover?: string; subject?: string };
+
+/** Capa do livro: imagem da Gutendex quando existe, senão arte em pontos. */
+function Cover({ uri, seed, width }: { uri?: string; seed: string; width: number }) {
+  const { theme } = useTheme();
+  const [failed, setFailed] = useState(false);
+  if (!uri || failed) return <DotArt seed={seed} size={width} dots={width > 60 ? 7 : 5} />;
+  return <Image source={{ uri }} onError={() => setFailed(true)} accessibilityIgnoresInvertColors
+    style={{ width, height: Math.round(width * 1.45), borderRadius: width > 60 ? 16 : 10, backgroundColor: theme.line }} />;
+}
+
+/** Grupo de linhas dentro de um cartão, com separadores finos. */
+function List({ children }: { children: React.ReactNode }) {
+  return <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>{children}</Card>;
+}
+
+function ProgressLine({ value }: { value: number }) {
+  const { theme } = useTheme();
+  return (
+    <View style={{ height: 4, borderRadius: 2, backgroundColor: theme.line, overflow: 'hidden' }}>
+      <View style={{ height: 4, width: `${Math.round(Math.min(1, Math.max(0, value)) * 100)}%`, backgroundColor: theme.accent }} />
+    </View>
+  );
+}
 
 function ReadingHome() {
   const { go } = useNav();
-  const openExternal = useExternalApp();
-  const [lang, setLang] = useRouteState('lang', 'pt');
+  const [langRaw, setLang] = useRouteState('lang', 'pt');
+  const lang = langRaw === 'todos' ? 'todos' : 'pt';
   const [term, setTerm] = useRouteState('term', '');
+  const [more, setMore] = useRouteState('more', false);
   const [q, setQ] = useState(term);
   const [recent, setRecent] = useState<Recent[]>([]);
   useEffect(() => { load<Recent[]>('reading:recent', []).then(setRecent); }, []);
-  const params: Record<string, string> = { languages: lang, ...(term ? { search: term } : {}) };
+
+  const params: Record<string, string> = { ...(lang === 'pt' ? { languages: 'pt' } : {}), ...(term ? { search: term } : {}) };
   const books = useResource({ load: () => searchBooks(params), cacheUrl: booksUrl(params), deps: [lang, term] });
   const topic = recent.find((r) => r.subject)?.subject;
-  const recs = useResource({ load: () => searchBooks({ topic: topic ?? '', languages: lang }), enabled: !!topic, deps: [topic, lang] });
-  const art = useResource({ load: articleOfDay });
-  const refresh = () => { books.reload(); art.reload(); if (topic) recs.reload(); };
-  const openArticle = (url?: string) => {
-    if (!url) return;
-    try { openExternal({ appId: 'none', webUrl: url }); } catch {}
-  };
+  const recParams: Record<string, string> = { topic: topic ?? '', ...(lang === 'pt' ? { languages: 'pt' } : {}) };
+  const recs = useResource({ load: () => searchBooks(recParams), cacheUrl: booksUrl(recParams), enabled: !!topic && !term, deps: [topic, lang, term] });
+  const art = useResource({ load: randomArticle, enabled: !term, deps: [term] });
+  const wiki = useResource({ load: () => wikiSearch(term), cacheUrl: wikiSearchUrl(term), enabled: !!term, deps: [term] });
+  const refresh = () => { books.reload(); if (term) wiki.reload(); else { art.reload(); if (topic) recs.reload(); } };
+
+  const open = (b: Book) => go('reading', 'book', { id: b.id, title: b.title, book: b });
+  const hero = recent[0];
+  const starter = !hero ? books.data?.[0] : undefined;
+  const recentIds = new Set(recent.map((r) => r.id));
+  const recList = (recs.data ?? []).filter((b) => !recentIds.has(b.id)).slice(0, 5);
+  const list = books.data ?? [];
+  const shown = more ? list : list.slice(0, 10);
+  const bookRow = (b: Book) => <Row key={b.id} left={<Cover uri={coverOf(b)} seed={b.title} width={40} />} title={b.title} subtitle={author(b)} onPress={() => open(b)} />;
 
   return (
     <Screen title="Leitura" onRefresh={refresh} refreshing={books.status === 'loading' && !!books.data}>
-      <SearchField placeholder="Procurar título ou autor" value={q} onChangeText={setQ} onSubmit={setTerm} />
-      <Chips>{LANGS.map((l) => <Chip key={l.id} label={l.label} active={l.id === lang} onPress={() => setLang(l.id)} />)}</Chips>
+      {!term && hero && (
+        <Card onPress={() => go('reading', 'book', { id: hero.id, title: hero.title })} accessibilityLabel={`Continuar a ler ${hero.title}`}>
+          <View style={{ flexDirection: 'row', gap: 16 }}>
+            <Cover uri={hero.cover} seed={hero.title} width={92} />
+            <View style={{ flex: 1, gap: 6, justifyContent: 'center' }}>
+              <T size={13} muted>Continuar a ler</T>
+              <Dot size={24} numberOfLines={3} style={{ letterSpacing: 0 }}>{hero.title}</Dot>
+              {!!hero.author && <T size={14} muted numberOfLines={1}>{hero.author}</T>}
+              {!!hero.total && (
+                <View style={{ marginTop: 6, gap: 6 }}>
+                  <ProgressLine value={(hero.page + 1) / hero.total} />
+                  <T size={13} muted>{`Página ${hero.page + 1} de ${hero.total}`}</T>
+                </View>
+              )}
+            </View>
+          </View>
+        </Card>
+      )}
+      {!term && starter && (
+        <Card onPress={() => open(starter)} accessibilityLabel={`Começar a ler ${starter.title}`}>
+          <View style={{ flexDirection: 'row', gap: 16 }}>
+            <Cover uri={coverOf(starter)} seed={starter.title} width={92} />
+            <View style={{ flex: 1, gap: 6, justifyContent: 'center' }}>
+              <T size={13} muted>Para começar</T>
+              <Dot size={24} numberOfLines={3} style={{ letterSpacing: 0 }}>{starter.title}</Dot>
+              <T size={14} muted numberOfLines={1}>{author(starter)}</T>
+            </View>
+          </View>
+        </Card>
+      )}
 
-      {recent.length > 0 && !term && (
+      <SearchField placeholder="Procurar título ou autor" value={q} onChangeText={setQ} onSubmit={(v) => { setTerm(v); setMore(false); }} />
+      <Chips>{LANGS.map((l) => <Chip key={l.id} label={l.label} active={l.id === lang} onPress={() => { setLang(l.id); setMore(false); }} />)}</Chips>
+
+      {!term && recent.length > 1 && (
         <>
-          <SectionTitle>Continuar a ler</SectionTitle>
-          {recent.slice(0, 3).map((r) => <Row key={r.id} title={r.title} subtitle={`Página ${r.page + 1}`} onPress={() => go('reading', 'book', { id: r.id, title: r.title })} />)}
+          <SectionTitle>Recentes</SectionTitle>
+          <List>
+            {recent.slice(1, 6).map((r) => <Row key={r.id} left={<Cover uri={r.cover} seed={r.title} width={40} />} title={r.title}
+              subtitle={r.total ? `Página ${r.page + 1} de ${r.total}` : `Página ${r.page + 1}`} onPress={() => go('reading', 'book', { id: r.id, title: r.title })} />)}
+          </List>
+        </>
+      )}
+
+      {!term && recList.length > 0 && (
+        <>
+          <SectionTitle>Recomendados</SectionTitle>
+          <List>{recList.map(bookRow)}</List>
+        </>
+      )}
+
+      <SectionTitle>{term ? `Resultados para ${term}` : lang === 'pt' ? 'Livros em português' : 'Livros mais lidos'}</SectionTitle>
+      <SourceNote source={books.source} error={books.error} onRetry={books.reload} />
+      {books.status === 'loading' && !books.data && <Loading label="A abrir a biblioteca" />}
+      {books.status === 'error' && <ErrorState message={`${books.error ?? 'A biblioteca não respondeu.'} Verifique a ligação e tente de novo.`} onRetry={books.reload} />}
+      {books.status === 'ready' && list.length === 0 && (
+        <EmptyState title="Nenhum livro encontrado" hint={term ? (lang === 'pt' ? 'Experimente outro título ou escolha Todos para ver livros noutras línguas.' : 'Experimente outro título ou outro autor.') : 'A biblioteca não devolveu livros. Puxe para actualizar.'}
+          action={term ? { label: 'Limpar pesquisa', onPress: () => { setQ(''); setTerm(''); } } : undefined} />
+      )}
+      {list.length > 0 && <List>{shown.map(bookRow)}</List>}
+      {list.length > 10 && <Button kind="ghost" label={more ? 'Mostrar menos' : `Mostrar todos (${list.length})`} onPress={() => setMore(!more)} />}
+
+      {term ? (
+        <>
+          <SectionTitle>Na Wikipédia</SectionTitle>
+          {wiki.status === 'loading' && !wiki.data && <Loading label="A procurar artigos" />}
+          {wiki.status === 'error' && <ErrorState message={`${wiki.error ?? 'A Wikipédia não respondeu.'} Tente de novo.`} onRetry={wiki.reload} />}
+          {wiki.data && wiki.data.length === 0 && <EmptyState title="Sem artigos com esse nome" hint="Experimente outra palavra." />}
+          {!!wiki.data?.length && <List>{wiki.data.map((h) => <Row key={h.title} title={h.title} subtitle={stripHtml(h.snippet)} onPress={() => go('reading', 'article', { title: h.title })} />)}</List>}
+        </>
+      ) : (
+        <>
+          <SectionTitle action={<Button kind="ghost" label="Outro artigo" onPress={art.reload} style={{ minHeight: 36, paddingHorizontal: 14 }} />}>Wikipédia</SectionTitle>
+          {art.status === 'loading' && !art.data && <Loading label="A escolher um artigo" />}
+          {art.status === 'error' && <ErrorState message={`${art.error ?? 'O artigo não carregou.'} Verifique a ligação e tente de novo.`} onRetry={art.reload} />}
+          {art.data && <List><Row title={art.data.title} subtitle={art.data.extract} onPress={() => art.data && go('reading', 'article', { title: art.data.title })} /></List>}
         </>
       )}
 
       {!term && (
         <>
-          <SectionTitle>Descobrir na Wikipedia</SectionTitle>
-          {art.status === 'loading' && <Loading />}
-          {art.data && (
-            <Card onPress={() => openArticle(art.data?.content_urls?.mobile?.page)}>
-              <Dot size={22}>{art.data.title}</Dot>
-              <T muted style={{ marginTop: 6 }} numberOfLines={6}>{art.data.extract}</T>
-              <T size={12} muted style={{ marginTop: 8 }}>Wikipedia, CC BY-SA</T>
-            </Card>
-          )}
-          {art.status === 'error' && <ErrorState message={`${art.error ?? 'O artigo não carregou.'} Verifique a ligação e tente de novo.`} onRetry={art.reload} />}
+          <SectionTitle>Sempre disponível</SectionTitle>
+          <List>{READINGS.map((r) => <Row key={r.id} left={<DotArt seed={r.title} size={40} dots={5} />} title={r.title} subtitle={r.author} onPress={() => go('reading', 'offline', { id: r.id })} />)}</List>
         </>
       )}
-
-      {!term && recs.data && recs.data.length > 0 && (
-        <>
-          <SectionTitle>Recomendados para si</SectionTitle>
-          {recs.data.slice(0, 4).map((b) => <Row key={b.id} left={<DotArt seed={b.title} size={44} dots={5} />} title={b.title} subtitle={author(b)} onPress={() => go('reading', 'book', { id: b.id, title: b.title, book: b })} />)}
-        </>
-      )}
-
-      <SectionTitle>{term ? `Resultados para ${term}` : 'Livros livres'}</SectionTitle>
-      <SourceNote source={books.source} error={books.error} onRetry={books.reload} />
-      {books.status === 'loading' && !books.data && <Loading label="A abrir a biblioteca" />}
-      {books.status === 'error' && <ErrorState message={`${books.error ?? 'A biblioteca não respondeu.'} Verifique a ligação e tente de novo.`} onRetry={books.reload} />}
-      {books.status === 'ready' && books.data?.length === 0 && (
-        <EmptyState title="Nenhum livro encontrado" hint={term ? 'Experimente outro título, outro autor ou outra língua.' : 'Não há livros nesta língua de momento. Escolha outra língua.'}
-          action={term ? { label: 'Limpar pesquisa', onPress: () => { setQ(''); setTerm(''); } } : undefined} />
-      )}
-      {books.data?.map((b) => <Row key={b.id} left={<DotArt seed={b.title} size={44} dots={5} />} title={b.title} subtitle={author(b)} onPress={() => go('reading', 'book', { id: b.id, title: b.title, book: b })} />)}
-
-      <SectionTitle>Sempre disponível</SectionTitle>
-      {READINGS.map((r) => <Row key={r.id} title={r.title} subtitle={r.author} onPress={() => go('reading', 'offline', { id: r.id })} />)}
-      <Attribution>Livros: Project Gutenberg via Gutendex, domínio público. Artigos: Wikipedia, CC BY-SA.</Attribution>
+      <Attribution>Livros: Project Gutenberg via Gutendex, domínio público. Artigos: Wikipédia em português, CC BY-SA.</Attribution>
     </Screen>
   );
 }
 
-const PAGE = 2600;
 function cleanGutenberg(text: string) {
   const start = text.search(/\*\*\* ?START OF (THE|THIS) PROJECT GUTENBERG[^\n]*\n/i);
   const end = text.search(/\*\*\* ?END OF (THE|THIS) PROJECT GUTENBERG/i);
@@ -102,26 +182,31 @@ function cleanGutenberg(text: string) {
   return body.replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-/** Tamanho da letra nos ecrãs de leitura, guardado no telefone. */
-const SIZES = [14, 16, 18, 20, 22, 24, 26];
-function useFontSize() {
-  const [size, setSize] = useState(18);
-  useEffect(() => { load<number>('reading:size', 18).then((v) => setSize(SIZES.includes(v) ? v : 18)); }, []);
-  const change = (d: number) => {
-    const next = SIZES[Math.min(SIZES.length - 1, Math.max(0, SIZES.indexOf(size) + d))];
-    setSize(next);
-    save('reading:size', next);
-  };
-  return { size, change };
+/**
+ * Parágrafos a partir do texto do Gutenberg: junta as linhas partidas a 70 caracteres,
+ * mas mantém as quebras em poesia (linhas curtas).
+ */
+function toParagraphs(text: string) {
+  return text.split(/\n\s*\n/).map((block) => {
+    const lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
+    if (!lines.length) return '';
+    const avg = lines.reduce((n, l) => n + l.length, 0) / lines.length;
+    return avg < 45 && lines.length > 1 ? lines.join('\n') : lines.join(' ');
+  }).filter(Boolean);
 }
 
-function SizeChips({ size, change }: ReturnType<typeof useFontSize>) {
-  return (
-    <Chips>
-      <Chip label="A-" active={false} onPress={size > SIZES[0] ? () => change(-1) : undefined} />
-      <Chip label="A+" active={false} onPress={size < SIZES[SIZES.length - 1] ? () => change(1) : undefined} />
-    </Chips>
-  );
+/** Páginas de cerca de 3000 caracteres, sem cortar parágrafos. */
+function toPages(paragraphs: string[]) {
+  const pages: string[][] = [];
+  let cur: string[] = [];
+  let size = 0;
+  for (const p of paragraphs) {
+    if (size > 0 && size + p.length > 3000) { pages.push(cur); cur = []; size = 0; }
+    cur.push(p);
+    size += p.length;
+  }
+  if (cur.length) pages.push(cur);
+  return pages;
 }
 
 // Texto limpo guardado no telefone: abre sem descarregar de novo e funciona sem internet.
@@ -136,38 +221,38 @@ async function cacheBook(id: number, entry: CachedBook) {
   await save('reading:cached', next.slice(0, MAX_CACHED));
 }
 
-const toPages = (text: string) => Array.from({ length: Math.ceil(text.length / PAGE) }, (_, i) => text.slice(i * PAGE, (i + 1) * PAGE));
-
-async function rememberPage(id: number, title: string, page: number, subject?: string) {
+async function rememberPage(entry: Recent) {
   const pos = await load<Record<string, number>>('reading:pos', {});
-  save('reading:pos', { ...pos, [id]: page });
+  save('reading:pos', { ...pos, [entry.id]: entry.page });
   const list = await load<Recent[]>('reading:recent', []);
-  const prev = list.find((x) => x.id === id);
-  save('reading:recent', [{ id, title, page, subject: subject ?? prev?.subject }, ...list.filter((x) => x.id !== id)].slice(0, 10));
+  const prev = list.find((x) => x.id === entry.id);
+  save('reading:recent', [{ ...prev, ...entry, subject: entry.subject ?? prev?.subject }, ...list.filter((x) => x.id !== entry.id)].slice(0, 10));
 }
 
 function BookScreen({ params }: ScreenProps) {
-  const openExternal = useExternalApp();
-  const scrollRef = useRef<any>(null);
-  const font = useFontSize();
+  const { go } = useNav();
   const [page, setPage] = useState(0);
   const [posReady, setPosReady] = useState(false);
   const id = Number(params.id);
   const r = useResource({
     load: async () => {
       const cached = await load<CachedBook | null>(`reading:text:${id}`, null);
-      if (cached?.text) return { book: cached.book, pages: toPages(cached.text) };
+      if (cached?.text) return cached;
       const b: Book | undefined = params.book ?? (await searchBooks({ ids: String(id) }))[0];
       if (!b) throw new Error('Este livro já não está no catálogo.');
       const url = Object.entries(b.formats).find(([k]) => k.startsWith('text/plain'))?.[1];
       if (!url) throw new Error('Este livro não tem versão em texto simples.');
-      const text = cleanGutenberg(await getText(url.replace('http://', 'https://')));
+      const text = cleanGutenberg(await getText(url.replace('http://', 'https://'), 30000));
       cacheBook(id, { book: b, text });
-      return { book: b, pages: toPages(text) };
+      return { book: b, text };
     },
     deps: [id],
   });
-  const title: string = params.title ?? r.data?.book.title ?? 'Livro';
+  const pages = useMemo(() => (r.data ? toPages(toParagraphs(r.data.text)) : []), [r.data]);
+  const title: string = r.data?.book.title ?? params.title ?? 'Livro';
+  const total = pages.length;
+  const current = Math.min(page, Math.max(0, total - 1));
+  const entry = (p: number): Recent => ({ id, title, page: p, total, author: r.data ? author(r.data.book) : undefined, cover: coverOf(r.data?.book), subject: subjectOf(r.data?.book) });
 
   useEffect(() => {
     load<Record<string, number>>('reading:pos', {}).then(async (pos) => {
@@ -179,47 +264,109 @@ function BookScreen({ params }: ScreenProps) {
 
   // Entra em "Continuar a ler" logo ao abrir, não só depois de virar a página.
   useEffect(() => {
-    if (r.data && posReady && r.data.pages.length) rememberPage(id, title, Math.min(page, r.data.pages.length - 1), r.data.book.subjects?.[0]?.split(' -- ')[0]);
+    if (r.data && posReady && total) rememberPage(entry(current));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [r.data, posReady]);
+  }, [r.data, posReady, total]);
 
-  const turnTo = (p: number) => {
-    setPage(p);
-    scrollRef.current?.scrollTo?.({ y: 0, animated: false });
-    rememberPage(id, title, p, r.data?.book.subjects?.[0]?.split(' -- ')[0]);
-  };
+  const turnTo = (p: number) => { setPage(p); rememberPage(entry(p)); };
+  const site = () => go('browser', 'index', { url: `https://www.gutenberg.org/ebooks/${id}` });
 
-  const total = r.data?.pages.length ?? 0;
-  const current = Math.min(page, Math.max(0, total - 1));
-  return (
-    <Screen title={title} scrollRef={scrollRef}>
-      {r.status === 'loading' && <Loading label="A abrir o livro" />}
-      {r.status === 'error' && (
+  if (r.status === 'loading' && !r.data) return <Screen title={title}><Loading label="A abrir o livro" /></Screen>;
+  if (!r.data) {
+    return (
+      <Screen title={title}>
         <ErrorState message={`${r.error ?? 'O livro não abriu.'} Tente de novo ou leia no site do Project Gutenberg.`} onRetry={r.reload}>
-          <Button kind="ghost" label="Ler no Project Gutenberg" onPress={() => { try { openExternal({ appId: 'none', webUrl: `https://www.gutenberg.org/ebooks/${id}` }); } catch {} }} />
+          <Button kind="ghost" label="Abrir no navegador" onPress={site} />
         </ErrorState>
+      </Screen>
+    );
+  }
+  if (!total) return <Screen title={title}><EmptyState title="Livro sem texto" hint="A versão em texto deste livro está vazia. Experimente outro livro." action={{ label: 'Abrir no navegador', onPress: site }} /></Screen>;
+
+  return (
+    <ReaderView
+      title={title}
+      subtitle={current === 0 ? author(r.data.book) : `${author(r.data.book)}, página ${current + 1}`}
+      paragraphs={pages[current]}
+      progress={(current + 1) / total}
+      position={`Página ${current + 1} de ${total}`}
+      onPrev={current > 0 ? () => turnTo(current - 1) : undefined}
+      onNext={current + 1 < total ? () => turnTo(current + 1) : undefined}
+      prevLabel="Página anterior"
+      nextLabel="Página seguinte"
+      footer={<Attribution>Project Gutenberg, domínio público.</Attribution>}
+    />
+  );
+}
+
+const STOP_SECTIONS = ['referencias', 'ligacoes externas', 'bibliografia', 'ver tambem', 'notas', 'notas e referencias', 'leitura adicional', 'fontes'];
+const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+/** Texto limpo do artigo: secções como linhas próprias, sem referências nem ligações externas. */
+function wikiParagraphs(extract: string) {
+  const out: { text: string; heading: boolean }[] = [];
+  for (const raw of extract.split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    const h = line.match(/^(=+)\s*(.*?)\s*\1$/);
+    if (h) {
+      if (STOP_SECTIONS.includes(norm(h[2]))) break;
+      if (h[2]) out.push({ text: h[2], heading: true });
+      continue;
+    }
+    out.push({ text: line, heading: false });
+  }
+  // Retira títulos de secção sem texto a seguir.
+  return out.filter((p, i) => !p.heading || (out[i + 1] && !out[i + 1].heading));
+}
+
+function ArticleScreen({ params }: ScreenProps) {
+  const { go } = useNav();
+  const { theme } = useTheme();
+  const title = String(params.title ?? '');
+  const r = useResource({
+    load: async () => {
+      const res = await getJson<{ query?: { pages?: Record<string, { title?: string; extract?: string; missing?: string }> } }>(wikiTextUrl(title), { ttlMs: 24 * 3600000 });
+      const page = Object.values(res.query?.pages ?? {})[0];
+      if (!page || page.missing !== undefined || !page.extract) throw new Error('Artigo não encontrado na Wikipédia em português.');
+      return { title: page.title ?? title, paras: wikiParagraphs(page.extract) };
+    },
+    deps: [title],
+  });
+  const url = `${WIKI}/wiki/${encodeURIComponent((r.data?.title ?? title).replace(/ /g, '_'))}`;
+  const openSite = () => go('browser', 'index', { url });
+
+  if (r.status === 'loading' && !r.data) return <Screen title={title}><Loading label="A abrir o artigo" /></Screen>;
+  if (!r.data || !r.data.paras.length) {
+    return (
+      <Screen title={title}>
+        <ErrorState message={`${r.error ?? 'O artigo não tem texto.'} Tente de novo ou abra no navegador.`} onRetry={r.reload}>
+          <Button kind="ghost" label="Abrir no navegador" onPress={openSite} />
+        </ErrorState>
+      </Screen>
+    );
+  }
+  const paras = r.data.paras;
+  return (
+    <ReaderView
+      title={r.data.title}
+      subtitle="Wikipédia em português"
+      paragraphs={paras.map((p) => p.text)}
+      renderParagraph={(text, i, style) => paras[i]?.heading
+        ? <Text style={[style, { fontWeight: '700', fontSize: (style.fontSize ?? 18) + 2, marginTop: 8 }]} accessibilityRole="header">{text}</Text>
+        : <Text style={style} selectable>{text}</Text>}
+      footer={(
+        <View style={{ gap: 12, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+          <Attribution>Texto da Wikipédia, CC BY-SA. Tabelas e imagens só aparecem no original.</Attribution>
+          <Button kind="ghost" label="Abrir no navegador" onPress={openSite} />
+        </View>
       )}
-      {r.data && total === 0 && <EmptyState title="Livro sem texto" hint="A versão em texto deste livro está vazia. Experimente outro livro." />}
-      {r.data && total > 0 && (
-        <>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <T size={13} muted style={{ flex: 1 }}>{author(r.data.book)}, página {current + 1} de {total}</T>
-            <SizeChips {...font} />
-          </View>
-          <T size={font.size} style={{ lineHeight: Math.round(font.size * 1.65) }}>{r.data.pages[current]}</T>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button kind="ghost" label="Anterior" disabled={current === 0} onPress={() => turnTo(current - 1)} style={{ flex: 1 }} />
-            <Button label="Seguinte" disabled={current + 1 >= total} onPress={() => turnTo(current + 1)} style={{ flex: 1 }} />
-          </View>
-        </>
-      )}
-    </Screen>
+    />
   );
 }
 
 function OfflineReading({ params }: ScreenProps) {
   const { back } = useNav();
-  const font = useFontSize();
   const r = READINGS.find((x) => x.id === params.id);
   if (!r) {
     return (
@@ -228,16 +375,7 @@ function OfflineReading({ params }: ScreenProps) {
       </Screen>
     );
   }
-  return (
-    <Screen title={r.title}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <T muted style={{ flex: 1 }}>{r.author}</T>
-        <SizeChips {...font} />
-      </View>
-      <T size={font.size} style={{ lineHeight: Math.round(font.size * 1.65) }}>{r.text}</T>
-      <Attribution>Texto de domínio público.</Attribution>
-    </Screen>
-  );
+  return <ReaderView title={r.title} subtitle={r.author} paragraphs={r.text.split(/\n\s*\n/)} footer={<Attribution>Texto de domínio público.</Attribution>} />;
 }
 
 registerModule({
@@ -246,10 +384,10 @@ registerModule({
   glyph: 'L',
   tagline: 'Livros livres, artigos e recomendações',
   order: 4,
-  screens: { index: ReadingHome, book: BookScreen, offline: OfflineReading },
+  screens: { index: ReadingHome, book: BookScreen, article: ArticleScreen, offline: OfflineReading },
   search: async (q) => (await searchBooks({ search: q })).slice(0, 5).map((b) => ({ id: `book-${b.id}`, moduleId: 'reading', title: b.title, subtitle: author(b), screen: 'book', params: { id: b.id, title: b.title, book: b } })),
   sources: [
     { name: 'Gutendex (Project Gutenberg)', url: 'https://gutendex.com/', licence: 'Sem chave; livros de domínio público; servidor próprio recomendado em produção' },
-    { name: 'Wikipedia REST', url: 'https://pt.wikipedia.org/api/rest_v1/', licence: 'Sem chave; CC BY-SA; identificar a app' },
+    { name: 'Wikipédia em português', url: 'https://pt.wikipedia.org/w/api.php', licence: 'Sem chave; CC BY-SA; identificar a app' },
   ],
 });

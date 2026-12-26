@@ -1,7 +1,8 @@
 import './src/modules';
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Ponto } from './modules/ponto';
-import { Platform, View } from 'react-native';
+import { Animated, Platform, View } from 'react-native';
+import { DUR, EASE_OUT, isReduced } from './src/ui/motion';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -17,9 +18,29 @@ import { BlurTargetView } from 'expo-blur';
 import { blurTarget } from './src/ui/kit';
 import { ApiBridge } from './src/modules/assistant';
 
+/**
+ * Transição entre ecrãs: ao avançar, o novo ecrã entra 24 px da direita; ao voltar, da esquerda;
+ * ao abrir uma app a partir do início, cresce de 0,96. 220 ms com ease-out forte. Sem movimento se for pedido menos.
+ */
+function Transition({ children, dir }: { children: React.ReactNode; dir: 'push' | 'back' | 'open' | 'none' }) {
+  const v = useRef(new Animated.Value(dir === 'none' || isReduced() ? 1 : 0)).current;
+  useEffect(() => {
+    if (dir === 'none' || isReduced()) return;
+    Animated.timing(v, { toValue: 1, duration: DUR.enter, easing: EASE_OUT, useNativeDriver: true }).start();
+  }, [v, dir]);
+  const transform = dir === 'open'
+    ? [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }]
+    : [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [dir === 'back' ? -24 : 24, 0] }) }];
+  return <Animated.View style={{ flex: 1, opacity: v, transform }}>{children}</Animated.View>;
+}
+
 function Shell() {
   const { theme } = useTheme();
-  const { route } = useNav();
+  const { route, depth } = useNav();
+  const prev = useRef({ depth, home: route.moduleId === null && route.screen === 'home' });
+  const wasHome = prev.current.home;
+  const dir: 'push' | 'back' | 'open' | 'none' = depth > prev.current.depth ? (wasHome ? 'open' : 'push') : depth < prev.current.depth ? 'back' : 'none';
+  useEffect(() => { prev.current = { depth, home: route.moduleId === null && route.screen === 'home' }; });
   // Telefones na vertical; tablets rodam com o aparelho.
   useEffect(() => { try { Ponto?.fitOrientation(); } catch {} }, []);
   // O bloqueio segue o tema do NOTHING; a verificação de actualizações corre ao abrir e ao voltar.
@@ -32,7 +53,9 @@ function Shell() {
     <View style={{ flex: 1, backgroundColor: showWall ? 'transparent' : theme.bg, ...(Platform.OS === 'web' ? { height: '100%' as any } : {}) }}>
       <StatusBar style={showWall ? (wall.analysis && wall.analysis.luminance > 0.6 ? 'dark' : 'light') : theme.mode === 'dark' ? 'light' : 'dark'} />
       <BlurTargetView ref={blurTarget as any} style={{ flex: 1, width: '100%', maxWidth: 1100, alignSelf: 'center' }}>
-        <Screen key={`${route.moduleId}:${route.screen}:${route.key ?? 0}`} params={route.params as any} />
+        <Transition key={`${route.moduleId}:${route.screen}:${route.key ?? 0}`} dir={dir}>
+          <Screen params={route.params as any} />
+        </Transition>
       </BlurTargetView>
       <MiniPlayer />
       <ApiBridge />

@@ -1,7 +1,8 @@
 import { getJson } from '../../core/http';
 
 // bible-api.com: sem chave, 15 pedidos por 30 s por IP, CORS activo.
-// Tradução arc1911: Almeida Revista e Corrigida, edição de Lisboa, 1911.
+// Tradução arc1911: Almeida Revista e Corrigida, edição de Lisboa, 1911, domínio público.
+// A antiga tradução 'almeida' foi retirada da bible-api.com em Novembro de 2026; não a usar.
 export const TRANSLATION = 'arc1911';
 const BASE = 'https://bible-api.com/data';
 

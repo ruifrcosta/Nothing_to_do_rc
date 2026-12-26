@@ -1,4 +1,5 @@
-import React, { useMemo } from 'react';
+import { chat, useLlm } from '../../core/llm';
+import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { registerModule, type ScreenProps } from '../../core/registry';
 import { getText } from '../../core/http';
@@ -145,8 +146,8 @@ function ApiRow({ a }: { a: Api }) {
   const { go } = useNav();
   const { theme } = useTheme();
   return (
-    <Row title={a.name} subtitle={a.desc} onPress={() => go('catalog', 'api', { api: a })}
-      right={USED[a.name] ? <T size={12} weight="700" style={{ color: theme.accent }}>No NOTHING</T> : !a.auth ? <T size={12} muted>Sem chave</T> : undefined} />
+    <Row title={a.name} subtitle={`${ptName(a.cat)}${a.auth ? `, pede ${a.auth === 'apiKey' ? 'chave' : a.auth}` : ', sem chave'}`} onPress={() => go('catalog', 'api', { api: a })}
+      right={USED[a.name] ? <T size={12} weight="700" style={{ color: theme.accent }}>No NOTHING</T> : undefined} />
   );
 }
 
@@ -165,11 +166,31 @@ function CategoryScreen({ params }: ScreenProps) {
         <>
           {all.length > 8 && <SearchField placeholder="Filtrar nesta categoria" value={q} onChangeText={setQ} onSubmit={setQ} />}
           {list.length === 0
-            ? <EmptyState title={n ? 'Nenhuma API encontrada' : 'Categoria vazia'} hint={n ? 'Experimente outra palavra, em inglês.' : 'Com os filtros escolhidos não há APIs nesta categoria.'} />
+            ? <EmptyState title={n ? 'Nenhuma API encontrada' : 'Categoria vazia'} hint={n ? 'Experimente outra palavra. Os nomes das APIs estão na língua original.' : 'Com os filtros escolhidos não há APIs nesta categoria.'} />
             : list.map((a) => <ApiRow key={a.name + a.url} a={a} />)}
         </>
       )}
     </Screen>
+  );
+}
+
+/** A descrição vem do catálogo em inglês: mostra-se traduzida pelo modelo do telefone quando existe, ou marcada como original. */
+function ApiDescription({ text }: { text: string }) {
+  const llm = useLlm();
+  const [pt, setPt] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (pt) return <T size={17}>{pt}</T>;
+  return (
+    <View style={{ gap: 8 }}>
+      <T size={12} muted>Descrição original, em inglês</T>
+      <T size={16} muted>{text}</T>
+      {llm.status === 'ready' && (
+        <Button kind="ghost" label={busy ? 'A traduzir' : 'Traduzir para português'} disabled={busy} onPress={async () => {
+          setBusy(true);
+          try { setPt((await chat([{ role: 'system', content: 'Traduz para português de Portugal. Responde só com a tradução.' }, { role: 'user', content: text }])).trim()); } catch {} finally { setBusy(false); }
+        }} />
+      )}
+    </View>
   );
 }
 
@@ -180,15 +201,15 @@ function ApiScreen({ params }: ScreenProps) {
   if (!a || !a.name) return <Screen title="API"><EmptyState title="API indisponível" hint="Volte ao catálogo e escolha a API de novo." /></Screen>;
   const facts: [string, string][] = [
     ['Categoria', ptName(a.cat)],
-    ['Autenticação', a.auth ? a.auth : 'Não precisa'],
+    ['Autenticação', a.auth ? (a.auth === 'apiKey' ? 'Chave de acesso' : a.auth) : 'Não precisa'],
     ['HTTPS', a.https ? 'Sim' : 'Não'],
     ['No navegador (CORS)', a.cors === 'yes' ? 'Sim' : a.cors === 'no' ? 'Não' : 'Desconhecido'],
   ];
   return (
     <Screen title={a.name}>
+      <ApiDescription text={a.desc} />
       <Card>
-        <T size={17}>{a.desc}</T>
-        <View style={{ marginTop: 14, gap: 6 }}>
+        <View style={{ gap: 6 }}>
           {facts.map(([k, v]) => (
             <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
               <T size={14} muted>{k}</T><T size={14} weight="600">{v}</T>

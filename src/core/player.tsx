@@ -3,7 +3,7 @@ import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-au
 import { load, save } from './storage';
 
 export type TrackKind = 'radio' | 'track' | 'podcast' | 'book' | 'story';
-export type Track = { id: string; title: string; subtitle: string; uri: string; kind: TrackKind; homepage?: string; artwork?: string };
+export type Track = { id: string; title: string; subtitle: string; uri: string; kind: TrackKind; homepage?: string; artwork?: string; artistId?: string };
 
 type Ctx = {
   track: Track | null;

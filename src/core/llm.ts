@@ -110,9 +110,15 @@ async function context() {
   if (ctx && ctxId === state.id) return ctx;
   await releaseLlm();
   const { initLlama } = await import('llama.rn');
-  ctx = await initLlama({ model: pathOf(state.id), n_ctx: 2048, n_batch: 256, n_threads: 4, n_gpu_layers: 0, use_mlock: false, use_mmap: true });
+  // Contexto curto e lotes grandes: menos memória e a leitura do pedido (a parte mais lenta num telefone) mais rápida.
+  ctx = await initLlama({ model: pathOf(state.id), n_ctx: 1536, n_batch: 512, n_ubatch: 512, n_threads: 4, n_gpu_layers: 0, use_mlock: false, use_mmap: true });
   ctxId = state.id;
   return ctx;
+}
+
+/** Carrega o modelo em memória antes de ser preciso (ao abrir o FDAIE), para a primeira resposta não esperar. */
+export async function warmUp() {
+  try { if (state.status === 'ready') await context(); } catch {}
 }
 
 export type ChatMsg = { role: 'system' | 'user' | 'assistant'; content: string };
@@ -123,7 +129,7 @@ export async function chat(messages: ChatMsg[], onText?: (s: string) => void): P
   const c = await context();
   let acc = '';
   const r = await c.completion(
-    { messages, n_predict: 320, temperature: 0.6, top_p: 0.9, stop: STOP },
+    { messages, n_predict: 220, temperature: 0.6, top_p: 0.9, stop: STOP },
     (d: { token: string }) => { acc += d.token; onText?.(acc); },
   );
   return (r?.text ?? acc).trim();
@@ -133,7 +139,7 @@ export async function chat(messages: ChatMsg[], onText?: (s: string) => void): P
 export async function structured<T>(messages: ChatMsg[], schema: object): Promise<T | null> {
   const c = await context();
   const r = await c.completion({
-    messages, n_predict: 200, temperature: 0.2, stop: STOP,
+    messages, n_predict: 96, temperature: 0.1, stop: STOP,
     response_format: { type: 'json_schema', json_schema: { strict: true, schema } },
   });
   try { return JSON.parse(r.text) as T; } catch { return null; }

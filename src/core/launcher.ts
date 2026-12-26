@@ -22,6 +22,14 @@ let watching = false;
 
 export const launcherAvailable = () => !!Ponto;
 
+/**
+ * Huawei e Honor da versão chinesa (modelos terminados em AL00, TL00, AN00, CL00, DL00, BD00, por exemplo o Mate 60 ALN-AL00).
+ * Desde o EMUI 9, a Huawei bloqueia na China a escolha de outro ecrã inicial; o HarmonyOS 4 chinês mantém o bloqueio.
+ */
+export function isHuaweiChina(d = device()) {
+  return !!d?.isHuawei && /-(A|T|C|D|B)[A-Z]\d{2}$/i.test(d.model ?? '');
+}
+
 export function device(): DeviceInfo | null {
   try {
     return Ponto?.device() ?? null;
