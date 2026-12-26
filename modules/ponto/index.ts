@@ -27,6 +27,28 @@ export type PontoNative = {
   device(): DeviceInfo;
   lastLocation(): { lat: number; lon: number } | null;
   fitOrientation(): boolean;
+  notifications(): SysNotification[] | null;
+  openNotification(key: string): boolean;
+  dismissNotification(key: string): boolean;
+  dismissAllNotifications(): boolean;
+  media(): { title: string; artist: string; playing: boolean; package: string; active: boolean };
+  mediaAction(action: 'previous' | 'toggle' | 'next'): boolean;
+  controlState(): ControlState;
+  setTorch(on: boolean): boolean;
+  setVolume(v: number): boolean;
+  setBrightness(v: number): boolean;
+  openWriteSettings(): boolean;
+  setDnd(on: boolean): boolean;
+  openDndAccess(): boolean;
+  setRinger(mode: 'normal' | 'vibrate' | 'silent'): boolean;
+  openPanel(kind: 'wifi' | 'internet' | 'bluetooth' | 'volume' | 'nfc' | 'location' | 'airplane' | 'battery' | 'display' | 'hotspot'): boolean;
+  openEmail(): boolean;
+};
+
+export type SysNotification = { key: string; package: string; app: string; title: string; text: string; time: number; clearable: boolean; category: string };
+export type ControlState = {
+  volume: number; volumeMax: number; ringer: 'normal' | 'vibrate' | 'silent'; brightness: number; autoBrightness: boolean;
+  canWriteSettings: boolean; dnd: boolean; dndAccess: boolean; torch: boolean; battery: number; charging: boolean; notificationAccess: boolean;
 };
 
 export type Role = 'phone' | 'messages' | 'camera' | 'browser';

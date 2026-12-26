@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, View, useWindowDimensions } from 'react-native';
+import { PanResponder, Pressable, View, useWindowDimensions } from 'react-native';
+import { CentralScreen } from './central';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getModule, getModules } from './core/registry';
 import { useNav } from './core/nav';
@@ -65,16 +66,26 @@ export function HomeScreen() {
   const cardCols = width > 720 ? 2 : 1;
   const date = new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' });
   const fade = useFadeIn();
+  // Puxar para baixo no topo: lado esquerdo abre as notificações, lado direito o controlo.
+  const pull = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => g.dy > 14 && Math.abs(g.dy) > Math.abs(g.dx),
+    onPanResponderRelease: (e, g) => { if (g.dy > 50) go(null, 'central', { tab: g.x0 > width / 2 ? 'controlo' : 'notificacoes' }); },
+  })).current;
 
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Animated.View style={[fade, { paddingTop: 12 }]}>
+        <Animated.View {...pull.panHandlers} style={[fade, { paddingTop: 12 }]}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Dot size={20} style={{ letterSpacing: 4 }}>NOTHING</Dot>
+            <View style={{ flexDirection: 'row' }}>
+            <Pressable onPress={() => go(null, 'central')} accessibilityRole="button" accessibilityLabel="Central de notificações e controlo" hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 18, gap: 4 }}>{[0, 1].map((i) => <View key={i} style={{ height: 3, borderRadius: 1.5, width: i ? 12 : 18, backgroundColor: theme.ink }} />)}</View>
+            </Pressable>
             <Pressable onPress={() => go(null, 'settings')} accessibilityRole="button" accessibilityLabel="Definições" hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
               <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === 2 ? theme.accent : theme.ink }} />)}</View>
             </Pressable>
+            </View>
           </View>
           <Clock />
           <T muted style={{ textTransform: 'capitalize' }}>{greeting()}, {date}</T>
@@ -270,6 +281,6 @@ export function NotFound() {
 }
 
 export function resolveScreen(moduleId: string | null, screen: string) {
-  if (moduleId === null) return screen === 'search' ? SearchScreen : screen === 'settings' ? SettingsScreen : screen === 'apps' ? AppsScreen : HomeScreen;
+  if (moduleId === null) return screen === 'search' ? SearchScreen : screen === 'settings' ? SettingsScreen : screen === 'apps' ? AppsScreen : screen === 'central' ? CentralScreen : HomeScreen;
   return getModule(moduleId)?.screens[screen] ?? NotFound;
 }

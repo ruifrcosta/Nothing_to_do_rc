@@ -108,6 +108,25 @@ class PontoModule : Module() {
 
         Function("lastLocation") { Launcher.lastLocation(ctx) }
 
+        // ---- central de notificações e central de controlo
+
+        Function("notifications") { Central.notifications(ctx) }
+        Function("openNotification") { key: String -> Central.open(ctx, key) }
+        Function("dismissNotification") { key: String -> Central.dismiss(key) }
+        Function("dismissAllNotifications") { Central.dismissAll() }
+        Function("media") { Central.media() }
+        Function("mediaAction") { action: String -> Central.mediaAction(ctx, action); true }
+        Function("controlState") { Central.state(ctx) }
+        Function("setTorch") { on: Boolean -> Central.torch(ctx, on) }
+        Function("setVolume") { v: Int -> Central.setVolume(ctx, v); true }
+        Function("setBrightness") { v: Int -> Central.setBrightness(ctx, v) }
+        Function("openWriteSettings") { start(Central.writeSettingsIntent(ctx)) }
+        Function("setDnd") { on: Boolean -> Central.setDnd(ctx, on) }
+        Function("openDndAccess") { start(Central.dndAccessIntent()) }
+        Function("setRinger") { mode: String -> Central.setRinger(ctx, mode) }
+        Function("openPanel") { kind: String -> start(Central.panel(kind)) || start(Intent(Settings.ACTION_SETTINGS)) }
+        Function("openEmail") { start(Central.emailIntent()) }
+
         /** Telefones ficam na vertical; tablets rodam com o aparelho. */
         Function("fitOrientation") {
             val act = appContext.currentActivity ?: return@Function false

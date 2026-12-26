@@ -30,7 +30,7 @@ function withAgent(headers: Record<string, string> = {}) {
 
 async function once(url: string, o: Options): Promise<Response> {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), o.timeoutMs ?? 10000);
+  const timer = setTimeout(() => ctrl.abort(), o.timeoutMs ?? 20000);
   try {
     return await fetch(url, {
       method: o.method ?? 'GET',

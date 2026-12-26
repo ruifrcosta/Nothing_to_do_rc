@@ -89,8 +89,13 @@ object MediaState {
     }
 }
 
-/** Serviço que o Android liga quando dás acesso nas definições. Lê só a sessão de música activa. */
+/** Serviço que o Android liga quando o utilizador dá acesso nas definições. Lê a sessão de música activa e, para a central do NOTHING, as notificações. */
 class MediaListener : NotificationListenerService() {
+
+    companion object {
+        /** Instância ligada, usada pela central de notificações do NOTHING. */
+        @Volatile var instance: MediaListener? = null
+    }
 
     private var msm: MediaSessionManager? = null
 
@@ -114,6 +119,7 @@ class MediaListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        instance = this
         msm = getSystemService(MediaSessionManager::class.java)
         try {
             msm?.addOnActiveSessionsChangedListener(sessions, comp())
@@ -125,6 +131,7 @@ class MediaListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        instance = null
         try {
             msm?.removeOnActiveSessionsChangedListener(sessions)
         } catch (e: Exception) {

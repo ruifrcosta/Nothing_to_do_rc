@@ -23,7 +23,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/numeros-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/numeros-claro.svg">
-  <img src=".github/readme/numeros-escuro.svg" alt="12 apps do NOTHING, 2824 APIs públicas, telefones Android, Huawei e tablets, licença MIT" width="100%">
+  <img src=".github/readme/numeros-escuro.svg" alt="16 apps do NOTHING, 2824 APIs públicas, telefones Android, Huawei e tablets, licença MIT" width="100%">
 </picture>
 
 <br>
@@ -67,14 +67,14 @@ Para actualizar, descarregue o APK mais recente e instale por cima. Os dados gua
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/modulos-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/modulos-claro.svg">
-  <img src=".github/readme/modulos-escuro.svg" alt="As doze apps do NOTHING" width="100%">
+  <img src=".github/readme/modulos-escuro.svg" alt="As dezasseis apps do NOTHING" width="100%">
 </picture>
 
 <details>
 <summary>O que cada app do NOTHING faz</summary>
 <br>
 
-**Página inicial.** Relógio em pontos, pesquisa global, atalhos para os 12 módulos e cartões inteligentes: assistente com tarefas, tempo no local, versículo do dia, frase do dia, rádio a tocar, treino da semana, notícias e catálogo de APIs. A ordem dos atalhos e dos cartões segue os módulos que mais usa.
+**Página inicial.** Relógio em pontos, pesquisa global, atalhos para as apps do NOTHING e cartões inteligentes: assistente com tarefas, tempo no local, versículo do dia, frase do dia, rádio a tocar, treino da semana, notícias e catálogo de APIs. A ordem dos atalhos e dos cartões segue os módulos que mais usa.
 
 | Módulo | O que tem | Funciona sem internet |
 |---|---|---|
@@ -90,6 +90,10 @@ Para actualizar, descarregue o APK mais recente e instale por cima. Os dados gua
 | Chat | Salas públicas em tempo real com nome à escolha | Não |
 | APIs | As 2824 APIs do repositório public-apis em 51 categorias, pesquisa, filtros (sem chave, HTTPS, funciona no navegador), ficha de cada API, ligação à documentação, indicação das que o NOTHING já usa | Sim (instantâneo incluído, actualizado do GitHub uma vez por dia) |
 | Tema Ponto | Fundos de bloqueio e início em matriz de pontos (escuro e claro), cinco widgets nativos (relógio, leitor de música, semana, bateria, pesquisa), botão Aplicar tudo que aplica os fundos e guia os passos que o Android obriga a confirmar, alerta quando falta o Lawnchair ou o Arcticons, fundo para o WhatsApp | Sim |
+| Navegador | Barra de endereço e pesquisa privada (DuckDuckGo), favoritos, visitados recentemente, voltar, avançar, recarregar e partilhar | Não |
+| Calendário | Mês em pontos com os dias ocupados, eventos do dia e próximos, criar evento no calendário do aparelho | Sim |
+| Correio | Mensagens novas do Gmail, Outlook, Samsung Email, Huawei Email e outras apps de email, com remetente e início do texto; toque para abrir na app | Sim |
+| Central | Puxar para baixo no topo do ecrã inicial: notificações de todas as apps (abrir e limpar) e controlo (lanterna, volume, brilho, não incomodar, som, música a tocar, Wi-Fi, dados, Bluetooth) | Sim |
 
 **Comum a todos os módulos:** modo claro, escuro ou automático (Definições), estados de carregamento, mensagem clara quando uma fonte falha com botão para repetir, e recurso à última versão guardada ou a conteúdo próprio da app.
 
@@ -106,6 +110,7 @@ Para actualizar, descarregue o APK mais recente e instale por cima. Os dados gua
 - **As suas apps e as do NOTHING juntas.** A página inicial mostra o relógio, a pesquisa, as apps do NOTHING e os cartões do dia. Deslize para cima na barra inferior, ou toque no botão de pontos, para abrir a gaveta com todas as apps instaladas, por ordem alfabética e com pesquisa.
 - **Barra inferior.** Começa com o telefone, as mensagens, a câmara e o navegador do aparelho. Toque sem largar numa app para a fixar ou retirar da barra, ver as informações ou desinstalar (o Android confirma sempre).
 - **Ícones em monocromático**, desenhados pelo NOTHING, ou originais, em Definições.
+- **Central.** Puxe para baixo no topo do ecrã inicial: do lado esquerdo abre as notificações, do lado direito o controlo. Wi-Fi, dados e Bluetooth abrem o painel do próprio Android, porque o sistema não deixa outras apps ligá-los. O brilho pede a autorização Modificar definições do sistema; as notificações e o correio pedem Acesso às notificações.
 - **Tablets.** A grelha passa de 4 para até 8 colunas e o ecrã roda com o aparelho. Nos telefones fica na vertical.
 - **Huawei.** Em telefones e tablets Huawei sem serviços Google, os botões de instalar abrem a AppGallery e a localização usa a última posição conhecida pelo Android. Funciona com EMUI e HarmonyOS até à versão 4. O HarmonyOS NEXT (5.0 e seguintes) não instala APK Android.
 

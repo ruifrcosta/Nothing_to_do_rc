@@ -12,3 +12,6 @@ import './motivation';
 import './chat';
 import './catalog';
 import './ponto';
+import './browser';
+import './calendar';
+import './mail';

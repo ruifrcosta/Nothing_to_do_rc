@@ -48,6 +48,12 @@
       "expo-video",
       "expo-web-browser",
       [
+        "expo-calendar",
+        {
+          "calendarPermission": "O NOTHING lê e cria eventos no calendário do aparelho. Os eventos não saem do telefone."
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Usamos a sua localização para o tempo e para pesquisar lugares perto de si."

@@ -43,7 +43,7 @@ def botao(t, k):
 
 
 def numeros(t, k):
-    items = [('12', 'apps do NOTHING'), ('2824', 'APIs públicas'), ('3', 'tipos de aparelho'), ('MIT', 'licença')]
+    items = [('16', 'apps do NOTHING'), ('2824', 'APIs públicas'), ('3', 'tipos de aparelho'), ('MIT', 'licença')]
     gap = 20
     cw = (W - 3 * gap) / 4
     h = 170
@@ -54,7 +54,7 @@ def numeros(t, k):
         m, _ = matrix(n, x + 30, 40, 8, 3, t['red'] if i == 0 else t['ink'])
         b.append(m)
         b.append(label(x + 30, 136, lab, t))
-    return svg(W, h, ''.join(b), 'm', '12 apps do NOTHING, 2824 APIs públicas, telefones Android, Huawei e tablets, licença MIT')
+    return svg(W, h, ''.join(b), 'm', '16 apps do NOTHING, 2824 APIs públicas, telefones Android, Huawei e tablets, licença MIT')
 
 
 PASSOS = [('Descarregar', 'No telefone, toque em Descarregar APK.'),
@@ -94,7 +94,11 @@ MODULOS = [('Assistente', 'Conversa, tarefas e comandos rápidos', False),
            ('Motivação', 'Frase e desafio do dia', True),
            ('Chat', 'Salas públicas em tempo real', False),
            ('APIs', '2824 APIs em 51 categorias', True),
-           ('Tema Ponto', 'Fundos, ícones e widgets', True)]
+           ('Tema Ponto', 'Fundos, ícones e widgets', True),
+           ('Navegador', 'Web com pesquisa privada', False),
+           ('Calendário', 'Eventos do aparelho num mês em pontos', True),
+           ('Correio', 'Mensagens novas das apps de email', True),
+           ('Central', 'Notificações e controlo do telefone', True)]
 
 
 def modulos(t, k):
