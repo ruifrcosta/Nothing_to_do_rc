@@ -48,24 +48,38 @@ const DEFAULT_LAYOUT: Placed[] = [
   { id: 'w10', type: 'quote', size: 'm' },
 ];
 
-const KEY = 'home:widgets';
-let layoutCache: Placed[] | null = null;
-const listeners = new Set<(l: Placed[]) => void>();
-export function useLayout() {
-  const [l, setL] = useState<Placed[]>(layoutCache ?? DEFAULT_LAYOUT);
+const KEY = 'home:pages';
+let pagesCache: Placed[][] | null = null;
+const listeners = new Set<(l: Placed[][]) => void>();
+async function loadPages(): Promise<Placed[][]> {
+  const saved = await load<Placed[][] | null>(KEY, null);
+  if (saved && saved.length) return saved;
+  // Migração: a disposição de uma só página passa a ser a primeira página.
+  const old = await load<Placed[] | null>('home:widgets', null);
+  return [old ?? DEFAULT_LAYOUT];
+}
+export function usePages() {
+  const [l, setL] = useState<Placed[][]>(pagesCache ?? [DEFAULT_LAYOUT]);
   useEffect(() => {
     listeners.add(setL);
-    if (!layoutCache) load<Placed[]>(KEY, DEFAULT_LAYOUT).then((v) => { layoutCache = v; listeners.forEach((f) => f(v)); });
+    if (!pagesCache) loadPages().then((v) => { pagesCache = v; listeners.forEach((f) => f(v)); });
     return () => { listeners.delete(setL); };
   }, []);
   return l;
 }
-export function setLayout(l: Placed[]) {
-  layoutCache = l;
-  listeners.forEach((f) => f(l));
-  save(KEY, l);
+export function setPages(p: Placed[][]) {
+  pagesCache = p;
+  listeners.forEach((f) => f(p));
+  save(KEY, p);
 }
-export const resetLayout = () => setLayout(DEFAULT_LAYOUT);
+export const resetLayout = () => setPages([DEFAULT_LAYOUT]);
+
+/** Junta um widget à primeira página (usado pelo FDAIE). */
+export async function addWidget(type: WidgetType) {
+  const pages = pagesCache ?? (await loadPages());
+  const size = WIDGETS[type].sizes[0];
+  setPages(pages.map((p, i) => (i === 0 ? [...p, { id: `w${Date.now()}`, type, size }] : p)));
+}
 
 const span = (s: Size) => (s === 's' ? [1, 1] : s === 'm' ? [2, 1] : [2, 2]);
 
@@ -400,11 +414,15 @@ function MiniButton({ label, onPress, theme, danger }: { label: string; onPress:
   );
 }
 
-export function WidgetGrid({ onOpenMenu }: { onOpenMenu?: () => void }) {
+export function WidgetGrid({ page = 0, onOpenMenu, onEditChange }: { page?: number; onOpenMenu?: () => void; onEditChange?: (on: boolean) => void }) {
   const { theme } = useTheme();
   const { width } = useWindowDimensions();
-  const layout = useLayout();
-  const [edit, setEdit] = useState(false);
+  const { go } = useNav();
+  const pages = usePages();
+  const layout = pages[page] ?? [];
+  const setLayout = (l: Placed[]) => setPages(pages.map((p, i) => (i === page ? l : p)));
+  const [edit, setEditState] = useState(false);
+  const setEdit = (v: boolean) => { setEditState(v); onEditChange?.(v); };
   const [picker, setPicker] = useState(false);
   const gap = 12;
   const usable = Math.min(width, 720) - 40;
@@ -425,6 +443,14 @@ export function WidgetGrid({ onOpenMenu }: { onOpenMenu?: () => void }) {
     setLayout(layout.map((x, k) => (k === i ? { ...x, size: next } : x)));
   };
 
+  if (!layout.length && !edit) {
+    return (
+      <Pressable onPress={() => setEdit(true)} accessibilityRole="button" style={{ padding: 28, borderRadius: 28, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.line, alignItems: 'center', gap: 6 }}>
+        <Dot size={22}>Página vazia</Dot>
+        <T muted size={13}>Toque para adicionar widgets</T>
+      </Pressable>
+    );
+  }
   return (
     <View>
       <View style={{ height: rows * cell + Math.max(0, rows - 1) * gap, width: usable, alignSelf: 'center' }}>
@@ -456,13 +482,16 @@ export function WidgetGrid({ onOpenMenu }: { onOpenMenu?: () => void }) {
         })}
       </View>
       {edit && (
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 18, justifyContent: 'center' }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 18, justifyContent: 'center' }}>
           <Pill label="Adicionar widget" onPress={() => setPicker(true)} theme={theme} />
+          <Pill label="Nova página" onPress={() => setPages([...pages, []])} theme={theme} />
+          {pages.length > 1 && <Pill label="Apagar esta página" onPress={() => { setPages(pages.filter((_, i) => i !== page)); setEdit(false); }} theme={theme} />}
+          <Pill label="Fundo" onPress={() => { setEdit(false); go(null, 'settings', { section: 'fundo' }); }} theme={theme} />
           {onOpenMenu && <Pill label="Estilo do ecrã" onPress={onOpenMenu} theme={theme} />}
           <Pill label="Concluído" accent onPress={() => setEdit(false)} theme={theme} />
         </View>
       )}
-      <Picker open={picker} onClose={() => setPicker(false)} />
+      <Picker open={picker} onClose={() => setPicker(false)} layout={layout} setLayout={setLayout} />
     </View>
   );
 }
@@ -475,9 +504,8 @@ function Pill({ label, onPress, theme, accent }: { label: string; onPress: () =>
   );
 }
 
-function Picker({ open, onClose }: { open: boolean; onClose: () => void }) {
+function Picker({ open, onClose, layout, setLayout }: { open: boolean; onClose: () => void; layout: Placed[]; setLayout: (l: Placed[]) => void }) {
   const { theme } = useTheme();
-  const layout = useLayout();
   if (!open) return null;
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>

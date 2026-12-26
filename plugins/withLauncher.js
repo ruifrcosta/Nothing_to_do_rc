@@ -1,8 +1,24 @@
 // Torna o NOTHING um ecrã inicial: o Android passa a mostrá-lo na escolha do
 // ecrã inicial (Definições, Apps, Apps predefinidas, Ecrã inicial).
-const { withAndroidManifest, AndroidConfig } = require('expo/config-plugins');
+const { withAndroidManifest, withAndroidStyles, AndroidConfig } = require('expo/config-plugins');
+
+// Como os launchers do Android: a janela mostra o fundo do sistema por trás da interface,
+// para o ecrã inicial poder usar a imagem de fundo escolhida pela pessoa.
+function withWallpaperWindow(config) {
+  return withAndroidStyles(config, (cfg) => {
+    const styles = cfg.modResults.resources.style ?? [];
+    const app = styles.find((st) => st.$.name === 'AppTheme');
+    if (app) {
+      app.item = (app.item ?? []).filter((i) => !['android:windowShowWallpaper', 'android:windowBackground'].includes(i.$.name));
+      app.item.push({ $: { name: 'android:windowShowWallpaper' }, _: 'true' });
+      app.item.push({ $: { name: 'android:windowBackground' }, _: '@android:color/transparent' });
+    }
+    return cfg;
+  });
+}
 
 module.exports = function withLauncher(config) {
+  config = withWallpaperWindow(config);
   return withAndroidManifest(config, (cfg) => {
     const activity = AndroidConfig.Manifest.getMainActivityOrThrow(cfg.modResults);
     const filters = activity['intent-filter'] ?? [];

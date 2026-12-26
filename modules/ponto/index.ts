@@ -44,6 +44,9 @@ export type PontoNative = {
   openPanel(kind: 'wifi' | 'internet' | 'bluetooth' | 'volume' | 'nfc' | 'location' | 'airplane' | 'battery' | 'display' | 'hotspot'): boolean;
   openEmail(): boolean;
   appsChanged(): boolean;
+  analyzeImage(uri: string): Promise<Record<string, any>>;
+  applyWallpaperImage(uri: string, target: 'home' | 'lock' | 'both', dim: number, blur: boolean): Promise<boolean>;
+  systemWallpaperColors(): Record<string, any> | null;
   openBackgroundSettings(): boolean;
   ignoresBatteryOptimizations(): boolean;
   openNotificationAccess(): boolean;

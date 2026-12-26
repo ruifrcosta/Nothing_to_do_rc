@@ -10,8 +10,11 @@
 const SYSTEM =
   'És o FDAIE, o assistente do launcher NOTHING. Respondes em português de Angola, de forma breve e clara, ' +
   'sem travessões e sem floreados. Ajudas com perguntas, tarefas e o dia. Podes agir no telefone com a ferramenta ' +
-  'device_action: abrir uma app do NOTHING (open_module com id), tocar uma rádio ou música (play com query), ' +
-  'ligar ou desligar a lanterna (torch com on). Para guardar uma tarefa usa add_task. Nunca inventes que fizeste algo.';
+  'device_action: abrir uma app do NOTHING ou do telefone (open_module com id), tocar uma rádio (play com query), ' +
+  'lanterna (torch com on), bateria (battery), volume e brilho em percentagem (volume ou brightness com value), ' +
+  'Não incomodar (dnd com on), estilo do ecrã inicial (set_style com id: widgets, grelha, inteligente, minimal, paginas, painel), ' +
+  'juntar um widget (add_widget com id) e abrir as definições (open_settings com id opcional). Para guardar uma tarefa usa add_task. ' +
+  'Nunca digas que fizeste algo antes de a ferramenta o fazer.';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -20,7 +23,8 @@ const cors = {
 };
 
 type Msg = { role: 'user' | 'assistant'; content: string };
-type Action = { type: string; id?: string; query?: string; on?: boolean };
+type Action = { type: string; id?: string; query?: string; on?: boolean; value?: number };
+const ACTIONS = ['open_module', 'play', 'torch', 'battery', 'volume', 'brightness', 'dnd', 'set_style', 'add_widget', 'open_settings'];
 type Out = { reply: string; addTasks: string[]; actions: Action[] };
 
 const TOOLS = [
@@ -31,12 +35,12 @@ const TOOLS = [
   },
   {
     name: 'device_action',
-    description: 'Acção no telefone: open_module (id da app do NOTHING), play (query), torch (on).',
+    description: 'Acção no telefone ou no launcher. Ver a lista de tipos nas instruções.',
     schema: {
       type: 'object',
       properties: {
-        type: { type: 'string', enum: ['open_module', 'play', 'torch'] },
-        id: { type: 'string' }, query: { type: 'string' }, on: { type: 'boolean' },
+        type: { type: 'string', enum: ACTIONS },
+        id: { type: 'string' }, query: { type: 'string' }, on: { type: 'boolean' }, value: { type: 'number' },
       },
       required: ['type'],
     },
@@ -48,7 +52,8 @@ function collect(calls: { name: string; input: any }[], text: string): Out {
   const actions = calls.filter((c) => c.name === 'device_action').map((c) => ({
     type: String(c.input?.type ?? ''), id: c.input?.id ? String(c.input.id).slice(0, 40) : undefined,
     query: c.input?.query ? String(c.input.query).slice(0, 120) : undefined, on: typeof c.input?.on === 'boolean' ? c.input.on : undefined,
-  })).filter((a) => ['open_module', 'play', 'torch'].includes(a.type));
+    value: typeof c.input?.value === 'number' ? Math.max(0, Math.min(100, c.input.value)) : undefined,
+  })).filter((a) => ACTIONS.includes(a.type));
   return { reply: text.trim(), addTasks, actions };
 }
 

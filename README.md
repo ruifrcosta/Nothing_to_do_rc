@@ -96,6 +96,7 @@ Para actualizar, descarregue o APK mais recente e instale por cima. Os dados gua
 | Calendário | Mês em pontos com os dias ocupados, eventos do dia e próximos, criar evento no calendário do aparelho | Sim |
 | Correio | Mensagens novas do Gmail, Outlook, Samsung Email, Huawei Email e outras apps de email, com remetente e início do texto; toque para abrir na app | Sim |
 | Central | Puxar para baixo no topo do ecrã inicial: notificações de todas as apps (abrir e limpar) e controlo (lanterna, volume, brilho, não incomodar, som, música a tocar, Wi-Fi, dados, Bluetooth) | Sim |
+| Fundo e widgets | Escolha uma fotografia da galeria ou use o fundo actual do Android. O NOTHING analisa a imagem no telefone (cores, luz e zonas com mais detalhe), põe os widgets na zona mais livre e adapta as cores; em modo Manual escolhe superfície, opacidade e posição. Vários ecrãs de widgets | Sim |
 | Ecrã de bloqueio | Fundo do bloqueio refeito pelo NOTHING com a semana, a agenda, o tempo e a frase do dia, sempre que a informação muda; fundo animado com relógio em pontos, semana e bateria. O relógio, o PIN e a biometria continuam a ser os do Android | Sim |
 | Actualizações | A app verifica as versões novas ao abrir; aparece um aviso no ecrã inicial e o Android pede para confirmar a instalação, sem passar pelo navegador | Não |
 

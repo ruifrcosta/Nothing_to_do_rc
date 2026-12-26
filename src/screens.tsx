@@ -5,11 +5,12 @@ import { CentralScreen } from './central';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getModule, getModules } from './core/registry';
 import { useNav } from './core/nav';
-import { ACCENTS, useTheme, type AccentName, type ThemePref } from './core/theme';
+import { ACCENTS, ThemeOverride, useTheme, type AccentName, type ThemePref } from './core/theme';
 import { usePlayer } from './core/player';
 import { globalSearch, type GroupedResults } from './core/search';
 import { Ponto } from '../modules/ponto';
-import { WidgetGrid } from './home/widgets';
+import { WidgetGrid, usePages } from './home/widgets';
+import { applySystemWallpaper, pickWallpaper, placementFor, reapply, setWall, useWall, wallTheme } from './core/wallpaper';
 import { checkUpdate, currentVersion, lockEnabled, refreshLockScreen, setLockEnabled, useInstaller, useUpdate } from './core/system';
 import { clearUsage, learningEnabled, scoreNow, setLearning } from './core/usage';
 import { isPreview } from './core/preview';
@@ -106,7 +107,7 @@ function IconGrid({ items, onMenu }: { items: Item[]; onMenu: (m: MenuTarget) =>
   const { cell, icon, labels } = useGridColumns();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -2 }}>
-      {items.map((it) => <AppIcon key={it.key} label={it.label} glyph={it.glyph} image={it.image} accent={it.accent} size={icon} width={cell} showLabel={labels} onPress={it.open} onLongPress={() => onMenu(it.menu)} />)}
+      {items.map((it) => <AppIcon key={it.key} label={it.label} glyph={it.glyph} moduleId={it.key.startsWith('m:') ? it.key.slice(2) : undefined} image={it.image} accent={it.accent} size={icon} width={cell} showLabel={labels} onPress={it.open} onLongPress={() => onMenu(it.menu)} />)}
     </View>
   );
 }
@@ -125,7 +126,15 @@ function Cards() {
   );
 }
 
+/** O ecrã inicial com a imagem de fundo: as cores dos widgets seguem a imagem ou as escolhas manuais. */
 export function HomeScreen() {
+  const { theme } = useTheme();
+  const wall = useWall();
+  const patch = useMemo(() => wallTheme(theme, wall), [theme, wall]);
+  return <ThemeOverride patch={patch}><HomeInner /></ThemeOverride>;
+}
+
+function HomeInner() {
   const { go } = useNav();
   const { theme } = useTheme();
   const { width, height } = useWindowDimensions();
@@ -136,6 +145,9 @@ export function HomeScreen() {
   const [menu, setMenu] = useState<MenuTarget | null>(null);
   const [picker, setPicker] = useState(false);
   const [page, setPage] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const pages = usePages();
+  const wall = useWall();
   const date = new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' });
   const fade = useFadeIn();
   const style = prefs.style;
@@ -183,27 +195,42 @@ export function HomeScreen() {
   );
 
   if (style === 'widgets') {
+    const pw = Math.min(width, 1100);
+    const where = placementFor(wall);
+    const head = (
+      <Animated.View {...pull.panHandlers} style={[fade, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', maxWidth: 720, width: '100%', alignSelf: 'center' }]}>
+        <T muted size={13} style={{ textTransform: 'capitalize' }}>{date}</T>
+        <View style={{ flexDirection: 'row' }}>
+          <Pressable onPress={() => go(null, 'search')} accessibilityRole="search" accessibilityLabel="Pesquisar" hitSlop={10} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 15, height: 15, borderRadius: 8, borderWidth: 2, borderColor: theme.ink }} />
+          </Pressable>
+          <Pressable onPress={() => go(null, 'central')} accessibilityRole="button" accessibilityLabel="Central de notificações e controlo" hitSlop={10} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 18, gap: 4 }}>{[0, 1].map((i) => <View key={i} style={{ height: 3, borderRadius: 1.5, width: i ? 12 : 18, backgroundColor: theme.ink }} />)}</View>
+          </Pressable>
+          <Pressable onPress={() => go(null, 'settings')} accessibilityRole="button" accessibilityLabel="Definições" hitSlop={10} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === 2 ? theme.accent : theme.ink }} />)}</View>
+          </Pressable>
+        </View>
+      </Animated.View>
+    );
     return (
       <View style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: DOCK_SPACE + insets.bottom + 20, gap: 16 }} showsVerticalScrollIndicator={false}>
-          <Animated.View {...pull.panHandlers} style={[fade, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', maxWidth: 720, width: '100%', alignSelf: 'center' }]}>
-            <T muted size={13} style={{ textTransform: 'capitalize' }}>{date}</T>
-            <View style={{ flexDirection: 'row' }}>
-              <Pressable onPress={() => go(null, 'search')} accessibilityRole="search" accessibilityLabel="Pesquisar" hitSlop={10} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
-                <View style={{ width: 15, height: 15, borderRadius: 8, borderWidth: 2, borderColor: theme.ink }} />
-              </Pressable>
-              <Pressable onPress={() => go(null, 'central')} accessibilityRole="button" accessibilityLabel="Central de notificações e controlo" hitSlop={10} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
-                <View style={{ width: 18, gap: 4 }}>{[0, 1].map((i) => <View key={i} style={{ height: 3, borderRadius: 1.5, width: i ? 12 : 18, backgroundColor: theme.ink }} />)}</View>
-              </Pressable>
-              <Pressable onPress={() => go(null, 'settings')} accessibilityRole="button" accessibilityLabel="Definições" hitSlop={10} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
-                <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === 2 ? theme.accent : theme.ink }} />)}</View>
-              </Pressable>
-            </View>
-          </Animated.View>
-          <LauncherPrompt />
-          <UpdateBanner />
-          <WidgetGrid onOpenMenu={() => setPicker(true)} />
+        <ScrollView horizontal pagingEnabled scrollEnabled={!editing && pages.length > 1} showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / pw))}>
+          {pages.map((_, i) => (
+            <ScrollView key={i} style={{ width: pw }} contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: DOCK_SPACE + insets.bottom + 24, gap: 16, justifyContent: where === 'baixo' ? 'flex-end' : 'flex-start' }} showsVerticalScrollIndicator={false}>
+              {i === 0 && where !== 'baixo' && head}
+              {i === 0 && <LauncherPrompt />}
+              {i === 0 && <UpdateBanner />}
+              <WidgetGrid page={i} onOpenMenu={() => setPicker(true)} onEditChange={setEditing} />
+              {i === 0 && where === 'baixo' && head}
+            </ScrollView>
+          ))}
         </ScrollView>
+        {pages.length > 1 && (
+          <View pointerEvents="none" style={{ position: 'absolute', bottom: DOCK_SPACE + insets.bottom - 4, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 8 }} accessibilityLabel={`Página ${page + 1} de ${pages.length}`}>
+            {pages.map((_, i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === page ? theme.accent : theme.line }} />)}
+          </View>
+        )}
         {overlays}
       </View>
     );
@@ -494,6 +521,7 @@ function InternalAccess() {
 
 const SECTIONS: { id: string; title: string; desc: string }[] = [
   { id: 'aparencia', title: 'Aparência', desc: 'Tema, cor de destaque, fundos e ícones' },
+  { id: 'fundo', title: 'Fundo e widgets', desc: 'Imagem de fundo e cores dos widgets, automáticas ou à sua escolha' },
   { id: 'inicio', title: 'Ecrã inicial', desc: 'Estilo, widgets, grelha, ícones e apps ocultas' },
   { id: 'bloqueio', title: 'Bloqueio e fundos', desc: 'Fundo dinâmico do bloqueio e fundo animado' },
   { id: 'notificacoes', title: 'Notificações e atalhos', desc: 'Central, acesso às notificações e Definições rápidas' },
@@ -502,6 +530,85 @@ const SECTIONS: { id: string; title: string; desc: string }[] = [
   { id: 'copia', title: 'Cópia de segurança', desc: 'Exportar e restaurar a configuração' },
   { id: 'sobre', title: 'Sobre', desc: 'Versão, actualizações e avisos legais' },
 ];
+
+function WallpaperSettings() {
+  const { theme } = useTheme();
+  const wall = useWall();
+  const [both, setBoth] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const patch = wallTheme(theme, { ...wall, enabled: true });
+  if (!Ponto) return <T muted>Disponível na app instalada no Android.</T>;
+  const a = wall.analysis;
+  const pick = async () => {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await pickWallpaper(both ? 'both' : 'home');
+      setMsg(r === 'ok' ? 'Imagem aplicada. Os widgets já seguem as cores dela.' : r === 'cancelled' ? null : 'O Android não deixou aplicar esta imagem.');
+    } catch { setMsg('Não foi possível abrir a galeria.'); }
+    setBusy(false);
+  };
+  return (
+    <>
+      <SectionTitle>Imagem de fundo</SectionTitle>
+      <T size={14} muted>Escolha uma fotografia. O NOTHING analisa-a no telefone (cores, luz e zonas com mais detalhe), aplica-a como fundo e adapta os widgets. A imagem não sai do aparelho.</T>
+      <Chips>
+        <Chip label="Só no início" active={!both} onPress={() => setBoth(false)} />
+        <Chip label="Início e bloqueio" active={both} onPress={() => setBoth(true)} />
+      </Chips>
+      <Button kind="accent" label={busy ? 'A aplicar' : 'Escolher da galeria'} onPress={pick} />
+      <Button kind="ghost" label="Usar o fundo actual do Android" onPress={async () => { const ok = await applySystemWallpaper(); setMsg(ok ? 'A usar o fundo actual, com as cores que o Android extrai dele.' : 'A usar o fundo actual. Este Android não dá as cores do fundo, por isso use o modo Manual.'); }} />
+      <Chips>
+        <Chip label="Fundo visível no início" active={wall.enabled} onPress={() => setWall({ enabled: true })} />
+        <Chip label="Fundo do tema" active={!wall.enabled} onPress={() => setWall({ enabled: false })} />
+      </Chips>
+      {a && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          {[a.dominant, a.secondary, a.vivid].map((c, i) => <View key={i} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: c, borderWidth: 1, borderColor: theme.line }} />)}
+          <T size={13} muted style={{ flex: 1 }}>{`Luz ${Math.round(a.luminance * 100)}%. Widgets ${placementFor(wall) === 'baixo' ? 'em baixo, para não tapar o motivo da imagem' : 'em cima'}.`}</T>
+        </View>
+      )}
+      <SectionTitle>Cores dos widgets</SectionTitle>
+      <Chips>
+        <Chip label="Automático" active={wall.mode === 'auto'} onPress={() => setWall({ mode: 'auto' })} />
+        <Chip label="Manual" active={wall.mode === 'manual'} onPress={() => setWall({ mode: 'manual' })} />
+      </Chips>
+      {wall.mode === 'manual' && (
+        <>
+          <T size={14} muted>Superfície</T>
+          <Chips>{([['claro', 'Claro'], ['escuro', 'Escuro'], ['vidro-claro', 'Vidro claro'], ['vidro-escuro', 'Vidro escuro']] as const).map(([k, l]) => <Chip key={k} label={l} active={wall.surface === k} onPress={() => setWall({ surface: k })} />)}</Chips>
+          <T size={14} muted>Opacidade do vidro</T>
+          <Chips>{[0.4, 0.6, 0.8, 0.95].map((v) => <Chip key={v} label={`${Math.round(v * 100)}%`} active={Math.abs(wall.opacity - v) < 0.05} onPress={() => setWall({ opacity: v })} />)}</Chips>
+          <T size={14} muted>Posição dos widgets</T>
+          <Chips>{([['auto', 'Automática'], ['topo', 'Em cima'], ['baixo', 'Em baixo']] as const).map(([k, l]) => <Chip key={k} label={l} active={wall.placement === k} onPress={() => setWall({ placement: k })} />)}</Chips>
+        </>
+      )}
+      <Chips>
+        <Chip label="Destaque do tema" active={!wall.tintAccent} onPress={() => setWall({ tintAccent: false })} />
+        <Chip label="Destaque da imagem" active={wall.tintAccent} onPress={() => setWall({ tintAccent: true })} />
+      </Chips>
+      <View style={{ padding: 16, borderRadius: 24, backgroundColor: a?.dominant ?? theme.line }}>
+        <View style={{ padding: 16, borderRadius: 20, backgroundColor: patch?.card }}>
+          <T weight="600" style={{ color: patch?.ink }}>Pré-visualização</T>
+          <T size={13} style={{ color: patch?.muted }}>Assim ficam os widgets sobre esta imagem.</T>
+          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: patch?.accent, marginTop: 8 }} />
+        </View>
+      </View>
+      {wall.source === 'imagem' && (
+        <>
+          <SectionTitle>Ajustes da imagem</SectionTitle>
+          <T size={14} muted>Escurecer</T>
+          <Chips>{[0, 0.2, 0.4].map((v) => <Chip key={v} label={v ? `${Math.round(v * 100)}%` : 'Sem'} active={Math.abs(wall.dim - v) < 0.05} onPress={async () => { setBusy(true); await reapply({ dim: v }); setBusy(false); }} />)}</Chips>
+          <Chips>
+            <Chip label="Nítida" active={!wall.blur} onPress={async () => { setBusy(true); await reapply({ blur: false }); setBusy(false); }} />
+            <Chip label="Desfocada" active={wall.blur} onPress={async () => { setBusy(true); await reapply({ blur: true }); setBusy(false); }} />
+          </Chips>
+        </>
+      )}
+      {msg && <T size={13} muted>{msg}</T>}
+    </>
+  );
+}
 
 function AppearanceSettings() {
   const { theme, pref, setPref, accent, setAccent } = useTheme();
@@ -693,6 +800,7 @@ export function SettingsScreen({ params }: { params?: { section?: string } }) {
   return (
     <Screen title={section.title}>
       {section.id === 'aparencia' && <AppearanceSettings />}
+      {section.id === 'fundo' && <WallpaperSettings />}
       {section.id === 'inicio' && <><LauncherSettings /><HomeSettings /></>}
       {section.id === 'bloqueio' && <LockSettings />}
       {section.id === 'notificacoes' && <NotificationSettings />}

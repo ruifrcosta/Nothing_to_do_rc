@@ -48,6 +48,14 @@
       "expo-video",
       "expo-web-browser",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "O NOTHING usa a fotografia que escolher como fundo do ecrã inicial. A imagem não sai do telefone.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-calendar",
         {
           "calendarPermission": "O NOTHING lê e cria eventos no calendário do aparelho. Os eventos não saem do telefone."

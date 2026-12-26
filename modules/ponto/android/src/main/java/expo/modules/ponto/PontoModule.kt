@@ -68,6 +68,11 @@ class PontoModule : Module() {
         OnDestroy { Packages.unregister(ctx) }
         Function("appsChanged") { Packages.consume() }
 
+        // Fundo inteligente: análise local da imagem e aplicação como fundo do Android.
+        AsyncFunction("analyzeImage") { uri: String -> Wallpaper.analyze(ctx, Uri.parse(uri)) }
+        AsyncFunction("applyWallpaperImage") { uri: String, target: String, dim: Double, blur: Boolean -> Wallpaper.apply(ctx, Uri.parse(uri), target, dim, blur) }
+        Function("systemWallpaperColors") { Wallpaper.systemColors(ctx) }
+
         Function("openBackgroundSettings") {
             val huawei = Intent().setClassName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity")
             start(huawei) || start(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) ||

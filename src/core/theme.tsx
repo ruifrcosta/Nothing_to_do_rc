@@ -50,3 +50,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 }
 
 export const useTheme = () => useContext(Ctx);
+
+/** Substitui as cores do tema numa parte da interface, por exemplo os widgets sobre a imagem de fundo. */
+export function ThemeOverride({ patch, children }: { patch: Partial<Theme> | null; children: React.ReactNode }) {
+  const parent = useContext(Ctx);
+  const value = useMemo(() => (patch ? { ...parent, theme: { ...parent.theme, ...patch } } : parent), [parent, patch]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}

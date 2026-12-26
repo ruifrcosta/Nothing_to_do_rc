@@ -82,6 +82,9 @@ Escala: Bom, Aceitável, Por melhorar, Em falta.
 | 6 | Navegador sem separadores | Média | Navegador | Por fazer |
 | 7 | Mapas sem mapa interactivo | Média | Mapas | Por fazer |
 | 8 | Arrastar widgets com o dedo (hoje: botões antes e depois) | Baixa | Início | Por fazer |
+| 11 | Fundo escolhido pela pessoa com widgets adaptados | Alta | Início | Feito: análise local da imagem, modo automático e manual, por validar no aparelho |
+| 12 | Vários ecrãs de widgets | Média | Início | Feito: páginas novas e apagáveis no modo de edição |
+| 13 | Ícones próprios das apps do NOTHING | Média | Início, gaveta | Feito: matriz de pontos com destaque, gerada por scripts/icones-apps.py |
 | 9 | Pastas na gaveta | Baixa | Gaveta | Por fazer |
 | 10 | Testes automáticos de interface | Média | Qualidade | Por fazer; hoje há verificação de tipos e de fontes |
 

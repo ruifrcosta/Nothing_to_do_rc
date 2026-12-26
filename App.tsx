@@ -12,6 +12,7 @@ import { ExternalAppProvider } from './src/ui/ExternalAppSheet';
 import { MiniPlayer, resolveScreen } from './src/screens';
 import { Intro } from './src/ui/intro';
 import { setLockDark, watchSystem } from './src/core/system';
+import { useWall } from './src/core/wallpaper';
 
 function Shell() {
   const { theme } = useTheme();
@@ -20,10 +21,13 @@ function Shell() {
   useEffect(() => { try { Ponto?.fitOrientation(); } catch {} }, []);
   // O bloqueio segue o tema do NOTHING; a verificação de actualizações corre ao abrir e ao voltar.
   useEffect(() => { setLockDark(theme.mode === 'dark'); watchSystem(); }, [theme.mode]);
+  const wall = useWall();
   const Screen = resolveScreen(route.moduleId, route.screen);
+  // No ecrã inicial com imagem de fundo, a janela fica transparente e vê-se o fundo do Android.
+  const showWall = wall.enabled && Platform.OS === 'android' && route.moduleId === null && route.screen === 'home';
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg, ...(Platform.OS === 'web' ? { height: '100%' as any } : {}) }}>
-      <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
+    <View style={{ flex: 1, backgroundColor: showWall ? 'transparent' : theme.bg, ...(Platform.OS === 'web' ? { height: '100%' as any } : {}) }}>
+      <StatusBar style={showWall ? (wall.analysis && wall.analysis.luminance > 0.6 ? 'dark' : 'light') : theme.mode === 'dark' ? 'light' : 'dark'} />
       <View style={{ flex: 1, width: '100%', maxWidth: 1100, alignSelf: 'center' }}>
         <Screen key={`${route.moduleId}:${route.screen}:${JSON.stringify(route.params).length}`} params={route.params as any} />
       </View>

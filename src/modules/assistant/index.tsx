@@ -9,20 +9,21 @@ import { useNav } from '../../core/nav';
 import { useTheme } from '../../core/theme';
 import { getModules } from '../../core/registry';
 import { usePlayer } from '../../core/player';
-import { fold, openInstalled, useInstalledApps } from '../../core/launcher';
+import { fold, openInstalled, setPrefs, useInstalledApps, type HomeStyle } from '../../core/launcher';
+import { WIDGETS, addWidget, type WidgetType } from '../../home/widgets';
 import type { InstalledApp } from '../../../modules/ponto';
 import { Ponto } from '../../../modules/ponto';
 import { searchStations, toTrack } from '../music';
 import { Button, Card, Chip, Chips, Dot, Field, Screen, T } from '../../ui/kit';
 
 type Msg = { role: 'user' | 'assistant'; content: string };
-type Action = { type: string; id?: string; query?: string; on?: boolean };
+type Action = { type: string; id?: string; query?: string; on?: boolean; value?: number };
 type Provider = 'auto' | 'claude' | 'chatgpt' | 'gemini';
 const PROVIDERS: { id: Provider; label: string }[] = [
   { id: 'auto', label: 'Automático' }, { id: 'claude', label: 'Claude' }, { id: 'chatgpt', label: 'ChatGPT' }, { id: 'gemini', label: 'Gemini' },
 ];
 
-type Device = { go: (id: string | null, screen?: string) => void; play: (q: string) => Promise<boolean>; apps: InstalledApp[] };
+type Device = { go: (id: string | null, screen?: string, params?: Record<string, unknown>) => void; play: (q: string) => Promise<boolean>; apps: InstalledApp[] };
 
 /** Acções no telefone, pedidas por comando local ou pelo modelo no servidor. */
 async function runAction(a: Action, d: Device): Promise<string | null> {
@@ -35,6 +36,36 @@ async function runAction(a: Action, d: Device): Promise<string | null> {
     return null;
   }
   if (a.type === 'play' && a.query) return (await d.play(a.query)) ? `A tocar ${a.query}.` : `Não encontrei ${a.query}.`;
+  if (a.type === 'battery' && Ponto) { const st = Ponto.controlState(); return `Bateria a ${st.battery}%${st.charging ? ', a carregar' : ''}.`; }
+  if (a.type === 'volume' && Ponto && typeof a.value === 'number') {
+    const st = Ponto.controlState();
+    Ponto.setVolume(Math.round((Math.max(0, Math.min(100, a.value)) / 100) * st.volumeMax));
+    return `Volume a ${Math.round(a.value)}%.`;
+  }
+  if (a.type === 'brightness' && Ponto && typeof a.value === 'number') {
+    const ok = Ponto.setBrightness(Math.round((Math.max(1, Math.min(100, a.value)) / 100) * 255));
+    if (!ok) { Ponto.openWriteSettings(); return 'Para mudar o brilho, autorize o NOTHING em Modificar definições do sistema e peça de novo.'; }
+    return `Brilho a ${Math.round(a.value)}%.`;
+  }
+  if (a.type === 'dnd' && Ponto) {
+    const ok = Ponto.setDnd(a.on !== false);
+    if (!ok) { Ponto.openDndAccess(); return 'Para ligar o Não incomodar, autorize o NOTHING e peça de novo.'; }
+    return a.on === false ? 'Não incomodar desligado.' : 'Não incomodar ligado.';
+  }
+  if (a.type === 'set_style' && a.id) {
+    const map: Record<string, HomeStyle> = { widgets: 'widgets', grelha: 'grelha', inteligente: 'inteligente', minimal: 'minimal', paginas: 'paginas', painel: 'painel' };
+    const st = map[fold(a.id)];
+    if (!st) return null;
+    setPrefs({ style: st });
+    return `Ecrã inicial no estilo ${a.id}.`;
+  }
+  if (a.type === 'add_widget' && a.id) {
+    const t = (Object.keys(WIDGETS) as WidgetType[]).find((k) => k === a.id || fold(WIDGETS[k].label).includes(fold(a.id!)));
+    if (!t) return `Não conheço o widget ${a.id}.`;
+    addWidget(t);
+    return `Juntei o widget ${WIDGETS[t].label} ao ecrã inicial.`;
+  }
+  if (a.type === 'open_settings') { d.go(null, 'settings', a.id ? { section: a.id } : undefined); return 'A abrir as Definições.'; }
   return null;
 }
 
@@ -46,6 +77,19 @@ async function device(input: string, d: Device): Promise<string | null> {
   if (torch) return Ponto ? runAction({ type: 'torch', on: !/^(des|apag)/.test(torch[1]) }, d) : 'A lanterna só funciona na app instalada no Android.';
   const play = t.match(/^(?:tocar|toca|toque|ouvir|por|poe) (?:a )?(?:radio )?(.+)$/);
   if (play) return runAction({ type: 'play', query: play[1] }, d);
+  if (/^(bateria|quanta bateria tenho|nivel da bateria)$/.test(t)) return runAction({ type: 'battery' }, d);
+  const vol = t.match(/^(?:volume|por o volume|poe o volume)(?: a| em| no)? (\d{1,3})\s*%?$/);
+  if (vol) return runAction({ type: 'volume', value: Number(vol[1]) }, d);
+  const bri = t.match(/^(?:brilho|por o brilho|poe o brilho)(?: a| em| no)? (\d{1,3})\s*%?$/);
+  if (bri) return runAction({ type: 'brightness', value: Number(bri[1]) }, d);
+  const dnd = t.match(/^(ligar|ligue|liga|ativar|activar|desligar|desligue|desliga|desativar|desactivar) (?:o )?nao incomodar$/);
+  if (dnd) return runAction({ type: 'dnd', on: !/^des/.test(dnd[1]) }, d);
+  const sty = t.match(/^(?:estilo|ecra inicial|ecra) (widgets|grelha|inteligente|minimal|paginas|painel)$/);
+  if (sty) return runAction({ type: 'set_style', id: sty[1] }, d);
+  const wid = t.match(/^(?:adicionar|adiciona|juntar|junta|por|poe) (?:o )?widget (?:de |do |da )?(.+)$/);
+  if (wid) return runAction({ type: 'add_widget', id: wid[1] }, d);
+  if (/^(mudar|trocar|escolher) (?:o )?fundo$/.test(t)) { d.go(null, 'settings', { section: 'fundo' }); return 'A abrir o fundo e os widgets.'; }
+  if (/^(definicoes|abrir definicoes|abre as definicoes)$/.test(t)) return runAction({ type: 'open_settings' }, d);
   const open = t.match(/^(?:abrir|abre|abra|iniciar) (?:o |a )?(.+)$/);
   if (open) return (await runAction({ type: 'open_module', id: open[1] }, d)) ?? `Não encontrei ${open[1]} no telefone.`;
   return null;
@@ -137,7 +181,7 @@ function AssistantHome() {
       } catch { return false; }
     },
   };
-  const [msgs, setMsgs] = useState<Msg[]>([{ role: 'assistant', content: 'Olá, sou o FDAIE. Posso abrir apps, tocar rádio, ligar a lanterna, dizer as horas e gerir as suas tarefas. Experimente "abrir calendário", "tocar rádio nacional" ou "adicionar comprar pão".' }]);
+  const [msgs, setMsgs] = useState<Msg[]>([{ role: 'assistant', content: 'Olá, sou o FDAIE. Abro apps, toco rádio, mudo o volume, o brilho e o Não incomodar, digo a bateria e as horas, mudo o estilo do ecrã, junto widgets e giro as suas tarefas. Experimente "volume 40", "estilo minimal", "adicionar widget tempo" ou "mudar fundo".' }]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -194,7 +238,7 @@ function AssistantHome() {
       </ScrollView>
       <View style={{ paddingHorizontal: 12, paddingTop: 8, gap: 8, borderTopWidth: 1, borderColor: theme.line }}>
         <Chips>
-          {['Abrir calendário', 'Tocar rádio nacional', 'Ligar a lanterna', 'tarefas', 'Planear o meu dia'].map((s) => <Chip key={s} label={s} onPress={() => send(s)} />)}
+          {['Bateria', 'Volume 40', 'Estilo widgets', 'Adicionar widget tempo', 'Mudar fundo', 'Tocar rádio nacional', 'tarefas'].map((s) => <Chip key={s} label={s} onPress={() => send(s)} />)}
         </Chips>
         <View style={{ flexDirection: 'row', gap: 8, paddingBottom: 12 }}>
           <Field value={text} onChangeText={setText} placeholder="Pergunte ou peça algo" onSubmitEditing={() => send()} returnKeyType="send" style={{ flex: 1 }} />

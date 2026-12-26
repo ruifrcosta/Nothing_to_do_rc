@@ -9,6 +9,7 @@ import {
 } from '../core/launcher';
 import type { InstalledApp } from '../../modules/ponto';
 import { Button, Dot, T } from './kit';
+import { MODULE_ICONS } from './icons';
 
 /** Colunas da grelha de apps: 4 num telefone, até 8 num tablet. */
 export function useGridColumns() {
@@ -35,8 +36,9 @@ type IconProps = {
 };
 
 /** Ícone redondo: as apps instaladas mostram o seu ícone; os módulos do NOTHING mostram a letra em pontos. */
-export function AppIcon({ label, size, width, image, glyph, accent, showLabel = true, onPress, onLongPress }: IconProps) {
+export function AppIcon({ label, size, width, image, glyph, accent, showLabel = true, onPress, onLongPress, moduleId }: IconProps & { moduleId?: string }) {
   const { theme } = useTheme();
+  const own = moduleId ? MODULE_ICONS[moduleId] : undefined;
   return (
     <Pressable
       onPress={onPress}
@@ -48,7 +50,12 @@ export function AppIcon({ label, size, width, image, glyph, accent, showLabel = 
       style={({ pressed }) => ({ width, alignItems: 'center', paddingVertical: 8, opacity: pressed ? 0.6 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] })}
     >
       <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: accent ? theme.accent : theme.card, borderWidth: accent ? 0 : 1, borderColor: theme.line, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-        {image ? (
+        {own ? (
+          <View style={{ width: size * 0.5, height: size * 0.5 }}>
+            <Image source={own.base} style={{ position: 'absolute', width: '100%', height: '100%', tintColor: accent ? '#FFFFFF' : theme.ink }} />
+            <Image source={own.accent} style={{ position: 'absolute', width: '100%', height: '100%', tintColor: accent ? '#111111' : theme.accent }} />
+          </View>
+        ) : image ? (
           <Image source={{ uri: image }} style={{ width: size * 0.74, height: size * 0.74 }} resizeMode="contain" accessibilityIgnoresInvertColors />
         ) : (
           <Dot size={Math.round(size * 0.44)} color={accent ? '#FFFFFF' : theme.ink}>{glyph ?? label.slice(0, 1)}</Dot>
@@ -59,10 +66,9 @@ export function AppIcon({ label, size, width, image, glyph, accent, showLabel = 
   );
 }
 
-/** Ícone de um módulo do NOTHING, que abre como uma app. */
 export function ModuleIcon({ m, size, width, onLongPress }: { m: ModuleDefinition; size: number; width: number; onLongPress?: () => void }) {
   const { go } = useNav();
-  return <AppIcon label={m.title} glyph={m.glyph} size={size} width={width} accent={m.id === 'ponto'} onPress={() => go(m.id)} onLongPress={onLongPress} />;
+  return <AppIcon label={m.title} glyph={m.glyph} moduleId={m.id} size={size} width={width} onPress={() => go(m.id)} onLongPress={onLongPress} />;
 }
 
 export type MenuTarget = { kind: 'app'; app: InstalledApp } | { kind: 'module'; m: ModuleDefinition };
@@ -123,7 +129,7 @@ export function Dock() {
       <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line, marginBottom: 8 }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, maxWidth: 560 }}>
         {items.map((it) => (
-          <AppIcon key={it.key} label={it.label} glyph={it.glyph} image={it.image} size={size} width={size + 12} showLabel={false} onPress={it.open} onLongPress={() => setMenu(it.menu)} />
+          <AppIcon key={it.key} label={it.label} glyph={it.glyph} moduleId={it.key.startsWith('m:') ? it.key.slice(2) : undefined} image={it.image} size={size} width={size + 12} showLabel={false} onPress={it.open} onLongPress={() => setMenu(it.menu)} />
         ))}
         <Pressable onPress={() => go(null, 'apps')} accessibilityRole="button" accessibilityLabel="Todas as apps" style={({ pressed }) => ({ width: size + 12, alignItems: 'center', paddingVertical: 8, opacity: pressed ? 0.6 : 1 })}>
           <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: theme.invert, alignItems: 'center', justifyContent: 'center' }}>
