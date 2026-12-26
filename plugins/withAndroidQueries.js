@@ -24,7 +24,10 @@ module.exports = function withAndroidQueries(config) {
     ];
     queries.intent = [
       ...(queries.intent ?? []),
-      { action: [{ $: { 'android:name': 'android.intent.action.VIEW' } }], data: [{ $: { 'android:scheme': 'geo' } }] },
+      ...['geo', 'google.navigation', 'vnd.youtube', 'waze', 'spotify', 'vlc', 'youversion', 'whatsapp'].map((scheme) => ({
+        action: [{ $: { 'android:name': 'android.intent.action.VIEW' } }],
+        data: [{ $: { 'android:scheme': scheme } }],
+      })),
     ];
     manifest.queries = [queries];
     return cfg;

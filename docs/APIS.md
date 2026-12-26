@@ -20,6 +20,7 @@ Escolhidas a partir do catálogo public-apis/public-apis e confirmadas na págin
 | Notícias | Spaceflight News v4 | Não | Termos não indicados na página inicial | Confirmar termos |
 | Notícias | GNews (opcional) | Sim, gratuita | Plano de programador com limite diário; a chave EXPO_PUBLIC fica visível na app, passar por função no servidor antes de publicar | Confirmar termos |
 | Motivação | ZenQuotes | Não | 5 pedidos por 30 s; atribuição obrigatória; sem CORS no plano gratuito (por isso só no nativo) | Confirmado na página |
+| APIs | public-apis/public-apis (README no GitHub) | Não | Licença MIT; instantâneo de 2824 APIs na app, actualizado uma vez por dia | Instantâneo gerado a 26/12/2026 |
 | Chat | Supabase (projecto próprio) | Chave pública anon | Auth anónima, RLS e Realtime | Migração pronta, não aplicada |
 | Assistente | Modelo de linguagem via Edge Function | Segredo no servidor | Custo por utilização do fornecedor do modelo | Função pronta, não publicada |
 

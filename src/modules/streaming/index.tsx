@@ -92,7 +92,7 @@ function StreamingHome() {
             <Row key={c.id} left={<DotArt seed={c.name} size={44} dots={5} />} title={c.name} subtitle={`Directo, ${c.lang}`}
               right={<T size={13} weight="600">Ver</T>}
               onPress={() => c.youtube
-                ? openExternal({ appId: 'youtube', deepLink: `youtube://www.youtube.com/${c.youtube}/live`, webUrl: c.web, alternative: { label: 'Abrir no YouTube pelo navegador', run: () => openExternal({ appId: 'none', webUrl: `https://www.youtube.com/${c.youtube}/live` }) } })
+                ? openExternal({ appId: 'youtube', deepLink: `youtube://www.youtube.com/${c.youtube}/live`, androidDeepLink: `https://www.youtube.com/${c.youtube}/live`, webUrl: c.web, alternative: { label: 'Abrir no YouTube pelo navegador', run: () => openExternal({ appId: 'none', webUrl: `https://www.youtube.com/${c.youtube}/live` }) } })
                 : openExternal({ appId: 'none', webUrl: c.web })} />
           ))}
         </>

@@ -9,6 +9,8 @@ type Request = {
   appId: keyof typeof EXTERNAL_APPS | string;
   /** Endereço que abre o conteúdo na app (esquema próprio ou ligação universal). */
   deepLink?: string;
+  /** Endereço próprio para Android, quando o esquema do iOS não existe lá. */
+  androidDeepLink?: string;
   /** Página oficial do conteúdo, para abrir no navegador. */
   webUrl: string;
   /** Alternativa dentro do NOTHING, quando existe. */
@@ -33,8 +35,9 @@ export function ExternalAppProvider({ children }: { children: React.ReactNode })
       return;
     }
     const availability = await checkApp(app);
-    if (availability === 'installed' && req.deepLink) {
-      if (await openUrl(req.deepLink)) return;
+    const link = Platform.OS === 'android' ? req.androidDeepLink ?? req.deepLink : req.deepLink;
+    if (availability === 'installed' && link) {
+      if (await openUrl(link)) return;
     }
     setState({ req, app, availability });
   }, []);

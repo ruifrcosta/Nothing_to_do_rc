@@ -11,7 +11,15 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.osam.nothingapp",
       "infoPlist": {
-        "LSApplicationQueriesSchemes": ["youtube", "comgooglemaps", "waze", "spotify", "vlc", "youversion", "whatsapp"],
+        "LSApplicationQueriesSchemes": [
+          "youtube",
+          "comgooglemaps",
+          "waze",
+          "spotify",
+          "vlc",
+          "youversion",
+          "whatsapp"
+        ],
         "NSLocationWhenInUseUsageDescription": "Usamos a sua localização para o tempo e para pesquisar lugares perto de si."
       }
     },
@@ -23,7 +31,10 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"],
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -38,9 +49,19 @@
       "expo-web-browser",
       [
         "expo-location",
-        { "locationWhenInUsePermission": "Usamos a sua localização para o tempo e para pesquisar lugares perto de si." }
+        {
+          "locationWhenInUsePermission": "Usamos a sua localização para o tempo e para pesquisar lugares perto de si."
+        }
       ],
-      "./plugins/withAndroidQueries"
+      "./plugins/withAndroidQueries",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
     ]
   }
 }

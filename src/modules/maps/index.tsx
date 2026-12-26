@@ -91,7 +91,7 @@ function PlaceScreen({ params }: ScreenProps) {
   return (
     <Screen title={name}>
       <Card><T>{h.display_name}</T></Card>
-      <Button label="Navegar com Google Maps" onPress={() => openExternal({ appId: 'googlemaps', deepLink: `comgooglemaps://?daddr=${ll}&directionsmode=driving`, webUrl: `https://www.google.com/maps/dir/?api=1&destination=${ll}`, alternative: { label: 'Ver no OpenStreetMap', run: () => openExternal({ appId: 'none', webUrl: osm }) } })} />
+      <Button label="Navegar com Google Maps" onPress={() => openExternal({ appId: 'googlemaps', deepLink: `comgooglemaps://?daddr=${ll}&directionsmode=driving`, androidDeepLink: `google.navigation:q=${ll}`, webUrl: `https://www.google.com/maps/dir/?api=1&destination=${ll}`, alternative: { label: 'Ver no OpenStreetMap', run: () => openExternal({ appId: 'none', webUrl: osm }) } })} />
       <Button kind="ghost" label="Navegar com Waze" onPress={() => openExternal({ appId: 'waze', deepLink: `waze://?ll=${ll}&navigate=yes`, webUrl: `https://www.waze.com/ul?ll=${ll}&navigate=yes`, alternative: { label: 'Ver no OpenStreetMap', run: () => openExternal({ appId: 'none', webUrl: osm }) } })} />
       {Platform.OS === 'ios' && <Button kind="ghost" label="Abrir no Mapas da Apple" onPress={() => Linking.openURL(`maps://?daddr=${ll}`)} />}
       {Platform.OS === 'android' && <Button kind="ghost" label="Escolher app de mapas" onPress={() => Linking.openURL(`geo:${ll}?q=${ll}(${encodeURIComponent(name)})`)} />}

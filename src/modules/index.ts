@@ -10,4 +10,5 @@ import './maps';
 import './news';
 import './motivation';
 import './chat';
+import './catalog';
 import './ponto';
