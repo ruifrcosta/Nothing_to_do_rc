@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { Ponto, type DeviceInfo, type InstalledApp, type Role } from '../../modules/ponto';
 import { load, save } from './storage';
+import { track } from './usage';
 
 /**
  * O NOTHING como ecrã inicial: apps instaladas, barra inferior e preferências.
@@ -162,7 +163,45 @@ export function useDock() {
 }
 
 export function openInstalled(a: Pick<InstalledApp, 'package'> & { activity?: string | null }) {
+  track(`app:${a.package}`);
   return Ponto?.launchApp(a.package, a.activity ?? null) ?? false;
+}
+
+// ---- preferências do ecrã inicial
+
+export type HomeStyle = 'grelha' | 'inteligente' | 'minimal' | 'paginas' | 'painel';
+export type IconSize = 'pequeno' | 'medio' | 'grande';
+export type LauncherPrefs = { style: HomeStyle; iconSize: IconSize; columns: 0 | 4 | 5 | 6; hidden: string[]; labels: boolean };
+const DEFAULT_PREFS: LauncherPrefs = { style: 'inteligente', iconSize: 'medio', columns: 0, hidden: [], labels: true };
+let prefs: LauncherPrefs | null = null;
+const prefListeners = new Set<(p: LauncherPrefs) => void>();
+
+export async function getPrefs() {
+  if (!prefs) prefs = { ...DEFAULT_PREFS, ...(await load<Partial<LauncherPrefs>>('launcher:prefs', {})) };
+  return prefs;
+}
+
+export async function setPrefs(patch: Partial<LauncherPrefs>) {
+  prefs = { ...(await getPrefs()), ...patch };
+  await save('launcher:prefs', prefs);
+  prefListeners.forEach((l) => l(prefs!));
+}
+
+export async function toggleHidden(pkg: string) {
+  const p = await getPrefs();
+  await setPrefs({ hidden: p.hidden.includes(pkg) ? p.hidden.filter((x) => x !== pkg) : [...p.hidden, pkg] });
+}
+
+export function usePrefs() {
+  const [p, setP] = useState<LauncherPrefs>(prefs ?? DEFAULT_PREFS);
+  useEffect(() => {
+    prefListeners.add(setP);
+    getPrefs().then(setP);
+    return () => {
+      prefListeners.delete(setP);
+    };
+  }, []);
+  return p;
 }
 
 export function openAppInfo(pkg: string) {

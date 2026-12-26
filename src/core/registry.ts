@@ -27,6 +27,8 @@ export type ModuleDefinition = {
   /** Fontes de dados, mostradas na página "Fontes e licenças". */
   sources: { name: string; url: string; licence: string }[];
   order?: number;
+  /** Módulo interno: fora do ecrã inicial, da gaveta e da pesquisa (por exemplo, o registo de APIs). */
+  hidden?: boolean;
 };
 
 const modules = new Map<string, ModuleDefinition>();
@@ -40,5 +42,9 @@ export function registerModule(def: ModuleDefinition) {
   modules.set(def.id, def);
 }
 
-export const getModules = () => [...modules.values()].sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+const byOrder = (a: ModuleDefinition, b: ModuleDefinition) => (a.order ?? 99) - (b.order ?? 99);
+/** Apps visíveis para o utilizador. */
+export const getModules = () => [...modules.values()].filter((m) => !m.hidden).sort(byOrder);
+/** Todos os módulos, incluindo os internos. */
+export const getAllModules = () => [...modules.values()].sort(byOrder);
 export const getModule = (id: string) => modules.get(id);

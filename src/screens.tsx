@@ -262,7 +262,7 @@ export function MiniPlayer() {
   const onHome = route.moduleId === null && route.screen === 'home';
   return (
     <View style={{ position: 'absolute', left: 12, right: 12, bottom: (onHome ? DOCK_SPACE : 16) + insets.bottom, maxWidth: 560, alignSelf: 'center' }}>
-      <Pressable onPress={() => go('music')} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.invert, borderRadius: 999, paddingVertical: 10, paddingLeft: 18, paddingRight: 8 }}>
+      <Pressable onPress={() => go('audio', 'player')} accessibilityRole="button" accessibilityLabel="Abrir o leitor" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.invert, borderRadius: 999, paddingVertical: 10, paddingLeft: 18, paddingRight: 8 }}>
         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: p.playing ? theme.accent : theme.muted }} />
         <View style={{ flex: 1 }}>
           <T size={14} weight="600" numberOfLines={1} style={{ color: theme.onInvert }}>{p.track.title}</T>

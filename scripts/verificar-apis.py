@@ -30,6 +30,11 @@ CASOS = [
     ('Notícias: Hacker News', 'https://hacker-news.firebaseio.com/v0/topstories.json', lambda d: len(d)),
     ('Notícias: Spaceflight News', 'https://api.spaceflightnewsapi.net/v4/articles/?limit=20', lambda d: len(d['results'])),
     ('Motivação: ZenQuotes', 'https://zenquotes.io/api/today', lambda d: len(d)),
+    ('Música: Internet Archive netlabels', 'https://archive.org/advancedsearch.php?' + q({'q': 'mediatype:(audio) AND collection:(netlabels) AND (licenseurl:*creativecommons* OR licenseurl:*publicdomain*)', 'rows': 30, 'output': 'json', 'sort[]': 'downloads desc'}) + '&fl[]=identifier&fl[]=title', lambda d: len(d['response']['docs'])),
+    ('Podcasts: iTunes Search', f'https://itunes.apple.com/search?{q({"media": "podcast", "limit": 30, "term": "Angola", "country": "PT"})}', lambda d: len([x for x in d['results'] if x.get('feedUrl')])),
+    ('Audiolivros: LibriVox', f'https://librivox.org/api/feed/audiobooks/?{q({"format": "json", "limit": 10, "extended": 1})}', lambda d: len(d.get('books', []))),
+    ('Histórias: LibriVox infantil', f'https://librivox.org/api/feed/audiobooks/?{q({"format": "json", "limit": 10, "extended": 1, "genre": "Children\'s Fiction"})}', lambda d: len(d.get('books', []))),
+    ('Treino: free-exercise-db', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json', lambda d: len(d)),
     ('APIs: catálogo public-apis', 'https://raw.githubusercontent.com/public-apis/public-apis/master/README.md', None),
 ]
 

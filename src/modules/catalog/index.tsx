@@ -194,6 +194,7 @@ function CatalogCard() {
 
 registerModule({
   id: 'catalog',
+  hidden: true,
   title: 'APIs',
   glyph: 'X',
   tagline: 'Todo o catálogo public-apis',

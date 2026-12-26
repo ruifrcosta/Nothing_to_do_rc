@@ -7,7 +7,8 @@ import { useResource } from '../../core/useResource';
 import { useNav } from '../../core/nav';
 import { useTheme } from '../../core/theme';
 import { EXERCISES, PLANS, type Exercise } from '../../data/offline';
-import { Attribution, Button, Card, Dot, Loading, Row, Screen, SectionTitle, SourceNote, T } from '../../ui/kit';
+import { Attribution, Button, Card, Chip, Chips, Dot, Loading, Row, Screen, SectionTitle, SourceNote, T } from '../../ui/kit';
+import { Biblioteca, ExercicioLivre, MUSCULOS } from './biblioteca';
 
 type Session = { at: string; planId: string; minutes: number };
 
@@ -86,10 +87,16 @@ function WorkoutHome() {
           <T size={14} muted>{p.minutes} min, {p.level}, {p.rounds} voltas de {p.items.length} exercícios</T>
         </Card>
       ))}
-      <SectionTitle>Exercícios</SectionTitle>
+      <SectionTitle>Biblioteca de exercícios</SectionTitle>
+      <Card onPress={() => go('workout', 'biblioteca')} accessibilityLabel="Abrir a biblioteca de exercícios">
+        <Dot size={22}>Mais de 800 exercícios</Dot>
+        <T size={14} muted>Por músculo, em casa ou no ginásio, com demonstração animada e registo de séries e cargas.</T>
+      </Card>
+      <Chips>{Object.entries(MUSCULOS).slice(0, 10).map(([k, v]) => <Chip key={k} label={v} onPress={() => go('workout', 'biblioteca', { muscle: k })} />)}</Chips>
+      <SectionTitle>Exercícios dos planos</SectionTitle>
       <SourceNote source={lib.source} error={lib.error} onRetry={lib.reload} />
       {lib.status === 'loading' && <Loading />}
-      {lib.data?.slice(0, 25).map((e) => <Row key={e.id} title={e.name} subtitle={e.muscles || e.steps.slice(0, 80)} onPress={() => go('workout', 'exercise', { exercise: e })} />)}
+      {lib.data?.slice(0, 10).map((e) => <Row key={e.id} title={e.name} subtitle={e.muscles || e.steps.slice(0, 80)} onPress={() => go('workout', 'exercise', { exercise: e })} />)}
       <Attribution>Planos e instruções: NOTHING. Biblioteca alargada: wger, textos CC BY-SA. Consulte um profissional de saúde antes de começar um plano novo.</Attribution>
     </Screen>
   );
@@ -189,7 +196,7 @@ registerModule({
   glyph: 'T',
   tagline: 'Planos, cronómetro e progresso',
   order: 3,
-  screens: { index: WorkoutHome, session: SessionScreen, exercise: ExerciseScreen },
+  screens: { index: WorkoutHome, session: SessionScreen, exercise: ExerciseScreen, biblioteca: Biblioteca, livre: ExercicioLivre },
   HomeCard: WorkoutCard,
   search: async (q) => {
     const n = q.toLowerCase();
@@ -198,5 +205,8 @@ registerModule({
       ...EXERCISES.filter((e) => e.name.toLowerCase().includes(n) || e.muscles.toLowerCase().includes(n)).map((e) => ({ id: e.id, moduleId: 'workout', title: e.name, subtitle: e.muscles, screen: 'exercise', params: { exercise: e } })),
     ];
   },
-  sources: [{ name: 'wger', url: 'https://wger.de/en/software/api', licence: 'Leitura pública; textos CC BY-SA (confirmar limites antes de publicar)' }],
+  sources: [
+    { name: 'free-exercise-db', url: 'https://github.com/yuhonas/free-exercise-db', licence: 'Domínio público (The Unlicense)' },
+    { name: 'wger', url: 'https://wger.de/en/software/api', licence: 'Leitura pública; textos CC BY-SA' },
+  ],
 });
