@@ -1,13 +1,17 @@
-// Edge Function "assistant": recebe a conversa da app e responde com um modelo de linguagem.
-// A chave fica no servidor:  supabase secrets set ANTHROPIC_API_KEY=...
-// Opcional:                   supabase secrets set ASSISTANT_MODEL=...
-// Publicar:                   supabase functions deploy assistant
-// Responde { reply, addTasks } para a app actualizar a lista de tarefas.
+// Edge Function "assistant": o FDAIE, assistente do NOTHING.
+// As chaves ficam só no servidor, como segredos do Supabase. Defina uma ou mais:
+//   supabase secrets set ANTHROPIC_API_KEY=...   (Claude)
+//   supabase secrets set OPENAI_API_KEY=...      (ChatGPT)
+//   supabase secrets set GEMINI_API_KEY=...      (Gemini)
+// Opcional: ASSISTANT_PROVIDER (claude, chatgpt ou gemini) e ASSISTANT_MODEL.
+// Publicar: supabase functions deploy assistant
+// Recebe { messages, tasks, provider?, context? } e responde { reply, addTasks, actions, provider }.
 
 const SYSTEM =
-  'És o assistente da app NOTHING. Responde em português de Angola, de forma breve e clara, sem travessões. ' +
-  'Ajudas a responder a perguntas, organizar tarefas e planear o dia. Quando o utilizador pedir para guardar ' +
-  'uma tarefa, usa a ferramenta add_task.';
+  'És o FDAIE, o assistente do launcher NOTHING. Respondes em português de Angola, de forma breve e clara, ' +
+  'sem travessões e sem floreados. Ajudas com perguntas, tarefas e o dia. Podes agir no telefone com a ferramenta ' +
+  'device_action: abrir uma app do NOTHING (open_module com id), tocar uma rádio ou música (play com query), ' +
+  'ligar ou desligar a lanterna (torch com on). Para guardar uma tarefa usa add_task. Nunca inventes que fizeste algo.';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -16,50 +20,124 @@ const cors = {
 };
 
 type Msg = { role: 'user' | 'assistant'; content: string };
+type Action = { type: string; id?: string; query?: string; on?: boolean };
+type Out = { reply: string; addTasks: string[]; actions: Action[] };
+
+const TOOLS = [
+  {
+    name: 'add_task',
+    description: 'Adiciona uma tarefa à lista do utilizador.',
+    schema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
+  },
+  {
+    name: 'device_action',
+    description: 'Acção no telefone: open_module (id da app do NOTHING), play (query), torch (on).',
+    schema: {
+      type: 'object',
+      properties: {
+        type: { type: 'string', enum: ['open_module', 'play', 'torch'] },
+        id: { type: 'string' }, query: { type: 'string' }, on: { type: 'boolean' },
+      },
+      required: ['type'],
+    },
+  },
+];
+
+function collect(calls: { name: string; input: any }[], text: string): Out {
+  const addTasks = calls.filter((c) => c.name === 'add_task').map((c) => String(c.input?.text ?? '').slice(0, 200)).filter(Boolean);
+  const actions = calls.filter((c) => c.name === 'device_action').map((c) => ({
+    type: String(c.input?.type ?? ''), id: c.input?.id ? String(c.input.id).slice(0, 40) : undefined,
+    query: c.input?.query ? String(c.input.query).slice(0, 120) : undefined, on: typeof c.input?.on === 'boolean' ? c.input.on : undefined,
+  })).filter((a) => ['open_module', 'play', 'torch'].includes(a.type));
+  return { reply: text.trim(), addTasks, actions };
+}
+
+async function claude(key: string, system: string, messages: Msg[]): Promise<Out> {
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({
+      model: Deno.env.get('ASSISTANT_MODEL') ?? 'claude-sonnet-5-6', max_tokens: 800, system, messages,
+      tools: TOOLS.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema })),
+    }),
+  });
+  if (!r.ok) throw new Error(`claude ${r.status}`);
+  const d = await r.json();
+  const blocks: any[] = d.content ?? [];
+  return collect(blocks.filter((b) => b.type === 'tool_use'), blocks.filter((b) => b.type === 'text').map((b) => b.text).join('\n'));
+}
+
+async function chatgpt(key: string, system: string, messages: Msg[]): Promise<Out> {
+  const r = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      model: Deno.env.get('ASSISTANT_MODEL') ?? 'gpt-4o-mini',
+      messages: [{ role: 'system', content: system }, ...messages],
+      tools: TOOLS.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.schema } })),
+    }),
+  });
+  if (!r.ok) throw new Error(`chatgpt ${r.status}`);
+  const d = await r.json();
+  const m = d.choices?.[0]?.message ?? {};
+  const calls = (m.tool_calls ?? []).map((c: any) => { try { return { name: c.function.name, input: JSON.parse(c.function.arguments || '{}') }; } catch { return { name: '', input: {} }; } });
+  return collect(calls, m.content ?? '');
+}
+
+async function gemini(key: string, system: string, messages: Msg[]): Promise<Out> {
+  const model = Deno.env.get('ASSISTANT_MODEL') ?? 'gemini-2.5-flash';
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: 'POST',
+    headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+      tools: [{ functionDeclarations: TOOLS.map((t) => ({ name: t.name, description: t.description, parameters: t.schema })) }],
+    }),
+  });
+  if (!r.ok) throw new Error(`gemini ${r.status}`);
+  const d = await r.json();
+  const parts: any[] = d.candidates?.[0]?.content?.parts ?? [];
+  return collect(parts.filter((p) => p.functionCall).map((p) => ({ name: p.functionCall.name, input: p.functionCall.args })), parts.filter((p) => p.text).map((p) => p.text).join('\n'));
+}
+
+const PROVIDERS = {
+  claude: { env: 'ANTHROPIC_API_KEY', run: claude },
+  chatgpt: { env: 'OPENAI_API_KEY', run: chatgpt },
+  gemini: { env: 'GEMINI_API_KEY', run: gemini },
+} as const;
+type Provider = keyof typeof PROVIDERS;
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  const available = (Object.keys(PROVIDERS) as Provider[]).filter((p) => Deno.env.get(PROVIDERS[p].env));
+  if (req.method === 'GET') return Response.json({ providers: available }, { headers: cors });
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: cors });
+  if (!available.length) return Response.json({ reply: 'O FDAIE ainda não tem um modelo ligado no servidor.' }, { status: 503, headers: cors });
 
-  const key = Deno.env.get('ANTHROPIC_API_KEY');
-  if (!key) return Response.json({ reply: 'O assistente não está configurado no servidor.' }, { status: 500, headers: cors });
-
-  let body: { messages?: Msg[]; tasks?: string[] };
-  try {
-    body = await req.json();
-  } catch {
-    return Response.json({ reply: 'Pedido inválido.' }, { status: 400, headers: cors });
-  }
+  let body: { messages?: Msg[]; tasks?: string[]; provider?: string; context?: { modules?: string[]; time?: string } };
+  try { body = await req.json(); } catch { return Response.json({ reply: 'Pedido inválido.' }, { status: 400, headers: cors }); }
 
   const messages = (body.messages ?? [])
     .filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
     .slice(-12)
     .map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }));
   while (messages.length && messages[0].role !== 'user') messages.shift();
-  if (!messages.length) return Response.json({ reply: 'Diga-me em que posso ajudar.' }, { headers: cors });
+  if (!messages.length) return Response.json({ reply: 'Diga-me em que posso ajudar.', addTasks: [], actions: [] }, { headers: cors });
 
   const tasks = (body.tasks ?? []).slice(0, 50).map((t) => String(t).slice(0, 200));
+  const modules = (body.context?.modules ?? []).slice(0, 40).map((m) => String(m).slice(0, 40));
+  const system = `${SYSTEM}\nHora do telefone: ${String(body.context?.time ?? '').slice(0, 40) || 'desconhecida'}.` +
+    `\nApps do NOTHING (id: nome): ${modules.join(', ') || 'não indicadas'}.\nTarefas pendentes: ${tasks.join('; ') || 'nenhuma'}.`;
 
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({
-      model: Deno.env.get('ASSISTANT_MODEL') ?? 'claude-sonnet-5-6',
-      max_tokens: 800,
-      system: `${SYSTEM}\nTarefas pendentes: ${tasks.join('; ') || 'nenhuma'}.`,
-      tools: [{
-        name: 'add_task',
-        description: 'Adiciona uma tarefa à lista do utilizador.',
-        input_schema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
-      }],
-      messages,
-    }),
-  });
-
-  if (!res.ok) return Response.json({ reply: 'Não consegui responder agora. Tente de novo.' }, { status: 502, headers: cors });
-  const data = await res.json();
-  const blocks: any[] = data.content ?? [];
-  const reply = blocks.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
-  const addTasks = blocks.filter((b) => b.type === 'tool_use' && b.name === 'add_task').map((b) => String(b.input?.text ?? '').slice(0, 200)).filter(Boolean);
-  return Response.json({ reply: reply || (addTasks.length ? `Adicionei: ${addTasks.join(', ')}.` : 'Sem resposta.'), addTasks }, { headers: cors });
+  const wanted = (body.provider ?? Deno.env.get('ASSISTANT_PROVIDER') ?? '') as Provider;
+  const order = [wanted, ...available].filter((p, i, a) => p && available.includes(p) && a.indexOf(p) === i);
+  for (const p of order) {
+    try {
+      const out = await PROVIDERS[p].run(Deno.env.get(PROVIDERS[p].env)!, system, messages);
+      const reply = out.reply || (out.addTasks.length ? `Adicionei: ${out.addTasks.join(', ')}.` : out.actions.length ? 'Feito.' : 'Sem resposta.');
+      return Response.json({ ...out, reply, provider: p }, { headers: cors });
+    } catch { /* tenta o próximo modelo configurado */ }
+  }
+  return Response.json({ reply: 'Não consegui responder agora. Tente de novo.' }, { status: 502, headers: cors });
 });

@@ -10,6 +10,7 @@ import { NavProvider, useNav } from './src/core/nav';
 import { PlayerProvider } from './src/core/player';
 import { ExternalAppProvider } from './src/ui/ExternalAppSheet';
 import { MiniPlayer, resolveScreen } from './src/screens';
+import { Intro } from './src/ui/intro';
 
 function Shell() {
   const { theme } = useTheme();
@@ -24,6 +25,7 @@ function Shell() {
         <Screen key={`${route.moduleId}:${route.screen}:${JSON.stringify(route.params).length}`} params={route.params as any} />
       </View>
       <MiniPlayer />
+      <Intro />
     </View>
   );
 }

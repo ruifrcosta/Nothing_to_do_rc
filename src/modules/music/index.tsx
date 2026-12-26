@@ -32,7 +32,7 @@ export async function searchStations(q: Record<string, string>, limit?: number):
   return list.filter((s) => s.url_resolved?.startsWith('https://') || s.url_resolved?.startsWith('http://'));
 }
 
-const toTrack = (s: Station): Track => ({ id: s.stationuuid, title: s.name.trim(), subtitle: [s.country, ...(s.tags?.split(',').slice(0, 2) ?? [])].filter(Boolean).join(', '), uri: s.url_resolved, kind: 'radio', homepage: s.homepage });
+export const toTrack = (s: Station): Track => ({ id: s.stationuuid, title: s.name.trim(), subtitle: [s.country, ...(s.tags?.split(',').slice(0, 2) ?? [])].filter(Boolean).join(', '), uri: s.url_resolved, kind: 'radio', homepage: s.homepage });
 
 // Conta a audição, como o Radio Browser pede às apps clientes.
 const countClick = (id: string) => getJson(`${RB}/url/${id}`, { ttlMs: 0, retries: 0 }).catch(() => {});

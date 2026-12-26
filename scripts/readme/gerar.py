@@ -21,7 +21,7 @@ def hero(t, k):
     b.append(m)
     b.append(f'<circle class="pulse" cx="{64 + nw + 40}" cy="{150 + 6 * 20}" r="11" fill="{t["red"]}"/>')
     for i, ln in enumerate(wrap('Um ecrã inicial para Android, Huawei e tablets: as suas apps e as do NOTHING, com música, streaming, '
-                                'treino, leitura, Bíblia, mapas, notícias, chat, assistente e 2824 APIs públicas.', 25, 820)):
+                                'podcasts, rádio, treino, leitura, Bíblia, mapas, notícias e o assistente FDAIE.', 25, 820)):
         b.append(text(66, 352 + i * 36, ln, 25, t['muted']))
     return svg(W, h, ''.join(b), 'gm', 'NOTHING. Primeiro projecto open source de Rui Costa. Um ecrã inicial para Android, Huawei e tablets, '
                'com as suas apps e as do NOTHING.')
@@ -43,7 +43,7 @@ def botao(t, k):
 
 
 def numeros(t, k):
-    items = [('16', 'apps do NOTHING'), ('2824', 'APIs públicas'), ('3', 'tipos de aparelho'), ('MIT', 'licença')]
+    items = [('16', 'apps do NOTHING'), ('5', 'estilos de ecrã'), ('3', 'tipos de aparelho'), ('MIT', 'licença')]
     gap = 20
     cw = (W - 3 * gap) / 4
     h = 170
@@ -54,7 +54,7 @@ def numeros(t, k):
         m, _ = matrix(n, x + 30, 40, 8, 3, t['red'] if i == 0 else t['ink'])
         b.append(m)
         b.append(label(x + 30, 136, lab, t))
-    return svg(W, h, ''.join(b), 'm', '16 apps do NOTHING, 2824 APIs públicas, telefones Android, Huawei e tablets, licença MIT')
+    return svg(W, h, ''.join(b), 'm', '16 apps do NOTHING, 5 estilos de ecrã inicial, telefones Android, Huawei e tablets, licença MIT')
 
 
 PASSOS = [('Descarregar', 'No telefone, toque em Descarregar APK.'),
@@ -83,17 +83,17 @@ def passos(t, k):
     return svg(W, h, ''.join(b), 'gm', alt)
 
 
-MODULOS = [('Assistente', 'Conversa, tarefas e comandos rápidos', False),
-           ('Música', 'Rádios de Angola, Portugal e Brasil', False),
+MODULOS = [('FDAIE', 'Assistente com Claude, ChatGPT ou Gemini', False),
+           ('Música', 'Música, podcasts, audiolivros e histórias', False),
+           ('Rádio', 'Rádios de Angola, Portugal e Brasil', False),
            ('Streaming', 'Filmes de domínio público, séries e TV', False),
-           ('Treino', 'Planos guiados com cronómetro', True),
+           ('Treino', '800 exercícios com demonstração', True),
            ('Leitura', 'Livros de domínio público com marcador', True),
            ('Bíblia', 'Almeida 1911 e planos de leitura', False),
            ('Mapas', 'Tempo e lugares perto de si', False),
            ('Notícias', 'Angola, mundo, tecnologia e espaço', False),
            ('Motivação', 'Frase e desafio do dia', True),
            ('Chat', 'Salas públicas em tempo real', False),
-           ('APIs', '2824 APIs em 51 categorias', True),
            ('Tema Ponto', 'Fundos, ícones e widgets', True),
            ('Navegador', 'Web com pesquisa privada', False),
            ('Calendário', 'Eventos do aparelho num mês em pontos', True),

@@ -23,7 +23,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/numeros-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/numeros-claro.svg">
-  <img src=".github/readme/numeros-escuro.svg" alt="16 apps do NOTHING, 2824 APIs públicas, telefones Android, Huawei e tablets, licença MIT" width="100%">
+  <img src=".github/readme/numeros-escuro.svg" alt="16 apps do NOTHING, 5 estilos de ecrã inicial, telefones Android, Huawei e tablets, licença MIT" width="100%">
 </picture>
 
 <br>
@@ -74,21 +74,21 @@ Para actualizar, descarregue o APK mais recente e instale por cima. Os dados gua
 <summary>O que cada app do NOTHING faz</summary>
 <br>
 
-**Página inicial.** Relógio em pontos, pesquisa global, atalhos para as apps do NOTHING e cartões inteligentes: assistente com tarefas, tempo no local, versículo do dia, frase do dia, rádio a tocar, treino da semana, notícias e catálogo de APIs. A ordem dos atalhos e dos cartões segue os módulos que mais usa.
+**Página inicial.** Relógio em pontos e cinco estilos à escolha (toque sem largar no relógio): Inteligente, que sugere apps conforme a hora e o uso; Grelha; Minimal, só com nomes; Páginas, na horizontal; e Painel, só com cartões. Tamanho dos ícones, número de colunas e apps ocultas mudam-se em Definições. A aprendizagem fica no aparelho e pode ser desligada ou apagada.
 
 | Módulo | O que tem | Funciona sem internet |
 |---|---|---|
-| Assistente | Conversa com modelo de linguagem, lista de tarefas, comandos rápidos ("adicionar comprar pão", "tarefas", "concluir 1") | Comandos de tarefas sim; respostas inteligentes precisam da função do servidor (secção 8) |
-| Música | Milhares de rádios por país (Angola, Portugal, Brasil) e género (kizomba, gospel, jazz, informação), pesquisa por nome, leitor que continua ao mudar de ecrã, música Creative Commons do Jamendo (opcional), atalho para o Spotify | Não |
+| FDAIE | Assistente do NOTHING: abre apps do NOTHING e do telefone, toca rádio, liga a lanterna, diz as horas, gere tarefas; conversa livre com Claude, ChatGPT ou Gemini através da função do servidor (secção 8) | Comandos no telefone sim; conversa livre precisa da função do servidor |
+| Música | Leitor próprio com fila, avanço automático, recuar e avançar 15 s, temporizador para dormir e controlo no ecrã de bloqueio. Música livre (netlabels do Internet Archive, Jamendo opcional), podcasts (pesquisa e episódios por RSS), audiolivros e histórias infantis (LibriVox) | Não |
+| Rádio | Milhares de rádios por país (Angola, Portugal, Brasil) e género (kizomba, gospel, jazz, informação), pesquisa por nome, no mesmo leitor | Não |
 | Streaming | Filmes de domínio público do Internet Archive com leitor de vídeo, séries com ficha e serviço oficial (TVmaze), canais de TV que transmitem em directo nos seus canais oficiais | Não |
-| Treino | Três planos guiados com cronómetro e contagem de repetições, biblioteca de exercícios, sequência de dias, total de treinos e minutos, semana em pontos | Sim (planos e progresso) |
+| Treino | Três planos guiados com cronómetro, biblioteca aberta de mais de 800 exercícios (free-exercise-db) com demonstração animada, filtros por músculo e casa ou ginásio, registo de séries e carga, sequência de dias, semana em pontos | Sim (planos e progresso) |
 | Leitura | Livros de domínio público do Project Gutenberg com leitor paginado e marcador, recomendações pelo que leu, artigo da Wikipedia, textos clássicos offline (Camões, Pessoa) | Textos offline sim |
 | Bíblia | Almeida Revista e Corrigida (1911), 66 livros, ir para referência ("João 3:16"), versículo do dia, três planos de leitura com progresso | Versículo do dia sim; capítulos já abertos ficam guardados |
 | Mapas | Tempo actual, farmácias, hospitais, restaurantes, Multicaixa, combustível e supermercados perto de si, pesquisa de moradas, mini-mapa em pontos, navegação com Google Maps, Waze ou a app de mapas do telefone | Não |
 | Notícias | Angola (com chave GNews), mundo, tecnologia e espaço; cada notícia abre no site de origem | Última versão guardada |
 | Motivação | Frase do dia, outra frase, favoritas guardadas, desafio diário | Sim |
 | Chat | Salas públicas em tempo real com nome à escolha | Não |
-| APIs | As 2824 APIs do repositório public-apis em 51 categorias, pesquisa, filtros (sem chave, HTTPS, funciona no navegador), ficha de cada API, ligação à documentação, indicação das que o NOTHING já usa | Sim (instantâneo incluído, actualizado do GitHub uma vez por dia) |
 | Tema Ponto | Fundos de bloqueio e início em matriz de pontos (escuro e claro), cinco widgets nativos (relógio, leitor de música, semana, bateria, pesquisa), botão Aplicar tudo que aplica os fundos e guia os passos que o Android obriga a confirmar, alerta quando falta o Lawnchair ou o Arcticons, fundo para o WhatsApp | Sim |
 | Navegador | Barra de endereço e pesquisa privada (DuckDuckGo), favoritos, visitados recentemente, voltar, avançar, recarregar e partilhar | Não |
 | Calendário | Mês em pontos com os dias ocupados, eventos do dia e próximos, criar evento no calendário do aparelho | Sim |
@@ -287,12 +287,12 @@ O que o Android obriga a confirmar no telefone: escolher o ecrã inicial, aplica
 
 O atalho, o cartão da página inicial, a pesquisa global e a lista de fontes passam a incluir o módulo sem mais alterações. Use `getJson` e `useResource` para pedidos, e `useExternalApp` para abrir outras apps.
 
-## 8. Chat e assistente com Supabase
+## 8. Chat e FDAIE com Supabase
 
 1. Crie um projecto Supabase (de preferência um de teste primeiro).
 2. Em **Authentication > Providers**, active **Anonymous sign-ins**.
 3. Aplique `supabase/migrations/20261226120000_chat.sql` (`supabase db push` ou SQL Editor). Cria perfis, salas Geral, Treino e Leitura, mensagens com RLS, limite de 5 mensagens por 10 segundos e Realtime.
-4. Para o assistente: `supabase secrets set ANTHROPIC_API_KEY=...` e `supabase functions deploy assistant`.
+4. Para o FDAIE, guarde pelo menos uma chave como segredo do servidor: `ANTHROPIC_API_KEY` (Claude), `OPENAI_API_KEY` (ChatGPT) ou `GEMINI_API_KEY` (Gemini), com `supabase secrets set NOME=valor`. Depois `supabase functions deploy assistant`. Opcional: `ASSISTANT_PROVIDER` e `ASSISTANT_MODEL`. Na app, o utilizador escolhe Automático, Claude, ChatGPT ou Gemini; se o escolhido falhar, a função tenta o seguinte que estiver configurado. As chaves nunca entram no APK.
 5. Preencha as variáveis da secção 3 e gere o APK de novo.
 
 ## 9. Permissões e privacidade
@@ -301,7 +301,8 @@ O atalho, o cartão da página inicial, a pesquisa global e a lista de fontes pa
 - **Internet:** fontes de dados.
 - Tarefas, progresso de treino e leitura, favoritos e preferências ficam só no telefone.
 - O chat envia o nome escolhido e as mensagens para o Supabase configurado.
-- O assistente envia a conversa e as tarefas pendentes para a função do servidor.
+- O FDAIE envia a conversa, as tarefas pendentes, a hora e os nomes das apps do NOTHING para a função do servidor. Os comandos no telefone (abrir apps, rádio, lanterna, horas, tarefas) não saem do aparelho.
+- A aprendizagem do ecrã inicial (que apps abre e a que horas) fica só no telefone; desliga-se ou apaga-se em Definições.
 
 ## 10. Limites conhecidos
 
@@ -311,6 +312,9 @@ O atalho, o cartão da página inicial, a pesquisa global e a lista de fontes pa
 - A lista de canais de TV é curada à mão; confirme os endereços antes de publicar.
 - Algumas fontes não foram testadas em directo durante o desenvolvimento por limitação de rede; estão marcadas em docs/APIS.md.
 - O ícone da app deve ser revisto antes de publicar.
+- O Android não deixa um launcher substituir a barra de estado, a cortina de notificações do sistema nem o ecrã de bloqueio seguro; a Central do NOTHING é uma alternativa dentro do launcher. Wi-Fi, dados e Bluetooth abrem o painel do sistema, não se ligam directamente.
+- O NOTHING não limpa memória RAM nem acelera o aparelho; o Android gere isso.
+- HarmonyOS NEXT (5.0 e seguintes) não instala APKs.
 
 ## 11. Resolução de problemas
 
@@ -322,7 +326,7 @@ O atalho, o cartão da página inicial, a pesquisa global e a lista de fontes pa
 | O alerta diz que a app não está instalada, mas está | Gere o APK com o plugin `withAndroidQueries` activo (já está em app.json) e não teste no Expo Go |
 | Mapas mostra Luanda em vez da sua posição | A permissão de localização foi recusada; active-a em Definições > Aplicações > NOTHING > Permissões |
 | Chat diz "por configurar" | Falta a configuração do Supabase (secção 8) |
-| Assistente diz que não está ligado | Falta `EXPO_PUBLIC_ASSISTANT_URL` (secção 8); os comandos de tarefas funcionam na mesma |
+| O FDAIE diz que precisa de ser ligado a um modelo | Falta `EXPO_PUBLIC_ASSISTANT_URL` ou uma chave no servidor (secção 8); os comandos no telefone funcionam na mesma |
 
 ## Licença
 

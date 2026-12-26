@@ -5,7 +5,7 @@ import { useTheme } from '../core/theme';
 import { useNav } from '../core/nav';
 import { getModule, type ModuleDefinition } from '../core/registry';
 import {
-  openAppInfo, openInstalled, sameItem, toggleDock, uninstall, useDock, useInstalledApps, type DockItem,
+  openAppInfo, openInstalled, sameItem, toggleDock, toggleHidden, uninstall, useDock, useInstalledApps, usePrefs, type DockItem,
 } from '../core/launcher';
 import type { InstalledApp } from '../../modules/ponto';
 import { Button, Dot, T } from './kit';
@@ -13,10 +13,13 @@ import { Button, Dot, T } from './kit';
 /** Colunas da grelha de apps: 4 num telefone, até 8 num tablet. */
 export function useGridColumns() {
   const { width } = useWindowDimensions();
+  const prefs = usePrefs();
   const usable = Math.min(width, 1100) - 40;
-  const cols = Math.max(4, Math.min(8, Math.floor(usable / (width >= 600 ? 112 : 84))));
+  const auto = Math.max(4, Math.min(8, Math.floor(usable / (width >= 600 ? 112 : 84))));
+  const cols = prefs.columns ? (width >= 600 ? prefs.columns + 2 : prefs.columns) : auto;
   const cell = usable / cols;
-  return { cols, cell, icon: Math.min(64, Math.round(cell * 0.62)) };
+  const scale = prefs.iconSize === 'pequeno' ? 0.5 : prefs.iconSize === 'grande' ? 0.74 : 0.62;
+  return { cols, cell, icon: Math.min(76, Math.round(cell * scale)), labels: prefs.labels };
 }
 
 type IconProps = {
@@ -84,6 +87,7 @@ export function AppMenu({ target, onClose }: { target: MenuTarget | null; onClos
         </View>
         <Button label="Abrir" onPress={act(() => (target.kind === 'app' ? openInstalled(target.app) : go(target.m.id)))} />
         <Button kind="ghost" label={pinned ? 'Retirar da barra inferior' : 'Fixar na barra inferior'} onPress={act(() => toggleDock(item))} />
+        {target.kind === 'app' && <Button kind="ghost" label="Ocultar da gaveta" onPress={act(() => toggleHidden(target.app.package))} />}
         {target.kind === 'app' && <Button kind="ghost" label="Informações da app" onPress={act(() => openAppInfo(target.app.package))} />}
         {target.kind === 'app' && <Button kind="ghost" label="Desinstalar" onPress={act(() => uninstall(target.app.package))} />}
       </View>

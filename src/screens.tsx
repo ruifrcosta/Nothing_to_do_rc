@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable, View, useWindowDimensions } from 'react-native';
+import { Modal, PanResponder, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { CentralScreen } from './central';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getModule, getModules } from './core/registry';
@@ -7,12 +7,13 @@ import { useNav } from './core/nav';
 import { useTheme, type ThemePref } from './core/theme';
 import { usePlayer } from './core/player';
 import { globalSearch, type GroupedResults } from './core/search';
-import { getUsage } from './core/usage';
+import { clearUsage, learningEnabled, scoreNow, setLearning } from './core/usage';
 import { isPreview } from './core/preview';
 import { Button, Card, Chip, Chips, Dot, Field, Loading, Row, Screen, SectionTitle, T } from './ui/kit';
 import { AppIcon, AppMenu, DOCK_SPACE, Dock, ModuleIcon, useGridColumns, type MenuTarget } from './ui/launcher';
 import {
-  device, fold, getMono, launcherAvailable, openHomeSettings, openInstalled, setMono, storeName, useInstalledApps, useIsDefaultLauncher,
+  device, fold, getMono, launcherAvailable, openHomeSettings, openInstalled, setMono, setPrefs, storeName, toggleHidden,
+  useInstalledApps, useIsDefaultLauncher, usePrefs, type HomeStyle,
 } from './core/launcher';
 import { load, save } from './core/storage';
 import { useFadeIn } from './ui/motion';
@@ -23,14 +24,15 @@ function greeting() {
   return h < 12 ? 'Bom dia' : h < 19 ? 'Boa tarde' : 'Boa noite';
 }
 
-function Clock() {
+function Clock({ big }: { big?: boolean }) {
   const { theme } = useTheme();
+  const size = big ? 112 : 76;
   const [now, setNow] = useState(new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(t); }, []);
   const hh = String(now.getHours()).padStart(2, '0'), mm = String(now.getMinutes()).padStart(2, '0');
   return (
-    <Dot size={76} accessibilityLabel={`São ${hh} e ${mm}`}>
-      {hh}<Dot size={76} color={theme.accent}>:</Dot>{mm}
+    <Dot size={size} accessibilityLabel={`São ${hh} e ${mm}`}>
+      {hh}<Dot size={size} color={theme.accent}>:</Dot>{mm}
     </Dot>
   );
 }
@@ -53,80 +55,214 @@ function LauncherPrompt() {
   );
 }
 
+const STYLES: { id: HomeStyle; label: string; desc: string }[] = [
+  { id: 'inteligente', label: 'Inteligente', desc: 'Sugere apps conforme a hora e o uso.' },
+  { id: 'grelha', label: 'Grelha', desc: 'Todas as apps do NOTHING numa grelha.' },
+  { id: 'minimal', label: 'Minimal', desc: 'Relógio grande e nomes das apps, sem ícones.' },
+  { id: 'paginas', label: 'Páginas', desc: 'Ecrãs na horizontal, sem deslizar para baixo.' },
+  { id: 'painel', label: 'Painel', desc: 'Só os cartões com a informação do dia.' },
+];
+
+/** Escolha do estilo do ecrã inicial, ao tocar sem largar no relógio. */
+function StylePicker({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { theme } = useTheme();
+  const prefs = usePrefs();
+  if (!open) return null;
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={onClose} accessibilityLabel="Fechar" />
+      <View accessibilityViewIsModal style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: theme.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, paddingBottom: 36, gap: 10, maxWidth: 560, alignSelf: 'center', width: '100%' }}>
+        <Dot size={22}>Estilo do ecrã</Dot>
+        {STYLES.map((st) => (
+          <Row key={st.id} title={st.label} subtitle={st.desc} right={prefs.style === st.id ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: theme.accent }} /> : undefined} onPress={() => { setPrefs({ style: st.id }); onClose(); }} />
+        ))}
+      </View>
+    </Modal>
+  );
+}
+
+type Item = { key: string; label: string; glyph?: string; image?: string | null; accent?: boolean; open: () => void; menu: MenuTarget };
+
+function useHomeItems() {
+  const { go } = useNav();
+  const { apps } = useInstalledApps();
+  const prefs = usePrefs();
+  const [score, setScore] = useState<Record<string, number>>({});
+  useEffect(() => { scoreNow().then(setScore); }, []);
+  const modItems: Item[] = getModules().map((m) => ({ key: `m:${m.id}`, label: m.title, glyph: m.glyph, accent: m.id === 'assistant', open: () => go(m.id), menu: { kind: 'module', m } }));
+  const appItems: Item[] = apps.filter((a) => !prefs.hidden.includes(a.package)).map((a) => ({ key: `a:${a.package}:${a.activity}`, label: a.label, image: a.icon, open: () => openInstalled(a), menu: { kind: 'app', app: a } }));
+  const scoreOf = (it: Item) => score[it.key.startsWith('m:') ? it.key.slice(2) : `app:${it.key.split(':')[1]}`] ?? 0;
+  const byScore = (list: Item[]) => [...list].sort((a, b) => scoreOf(b) - scoreOf(a));
+  const suggested = byScore([...modItems, ...appItems]).filter((it) => scoreOf(it) > 0);
+  return { modItems, appItems, suggested, byScore };
+}
+
+function IconGrid({ items, onMenu }: { items: Item[]; onMenu: (m: MenuTarget) => void }) {
+  const { cell, icon, labels } = useGridColumns();
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -2 }}>
+      {items.map((it) => <AppIcon key={it.key} label={it.label} glyph={it.glyph} image={it.image} accent={it.accent} size={icon} width={cell} showLabel={labels} onPress={it.open} onLongPress={() => onMenu(it.menu)} />)}
+    </View>
+  );
+}
+
+function Cards() {
+  const { width } = useWindowDimensions();
+  const cardCols = width > 720 ? 2 : 1;
+  const cards = getModules().filter((m) => m.HomeCard);
+  return (
+    <View style={{ flexDirection: cardCols === 2 ? 'row' : 'column', flexWrap: 'wrap', gap: 14 }}>
+      {cards.map((m) => {
+        const C = m.HomeCard!;
+        return <View key={m.id} style={{ width: cardCols === 2 ? '48.5%' : '100%' }}><C /></View>;
+      })}
+    </View>
+  );
+}
+
 export function HomeScreen() {
   const { go } = useNav();
   const { theme } = useTheme();
-  const { width } = useWindowDimensions();
-  const { cols, cell, icon } = useGridColumns();
-  const [usage, setUsage] = useState<Record<string, number>>({});
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const prefs = usePrefs();
+  const { cols } = useGridColumns();
+  const { modItems, appItems, suggested, byScore } = useHomeItems();
   const [menu, setMenu] = useState<MenuTarget | null>(null);
-  useEffect(() => { getUsage().then((u) => setUsage({ ...u })); }, []);
-  const mods = [...getModules()].sort((a, b) => (usage[b.id] ?? 0) - (usage[a.id] ?? 0) || (a.order ?? 99) - (b.order ?? 99));
-  const cards = mods.filter((m) => m.HomeCard);
-  const cardCols = width > 720 ? 2 : 1;
+  const [picker, setPicker] = useState(false);
+  const [page, setPage] = useState(0);
   const date = new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' });
   const fade = useFadeIn();
+  const style = prefs.style;
   // Puxar para baixo no topo: lado esquerdo abre as notificações, lado direito o controlo.
   const pull = useRef(PanResponder.create({
     onMoveShouldSetPanResponder: (_, g) => g.dy > 14 && Math.abs(g.dy) > Math.abs(g.dx),
     onPanResponderRelease: (e, g) => { if (g.dy > 50) go(null, 'central', { tab: g.x0 > width / 2 ? 'controlo' : 'notificacoes' }); },
   })).current;
 
+  const header = (
+    <Animated.View {...pull.panHandlers} style={[fade, { paddingTop: 12 }]}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Pressable onPress={() => go('assistant')} accessibilityRole="button" accessibilityLabel="Falar com o FDAIE" hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
+          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: theme.accent }} />
+          <Dot size={20} style={{ letterSpacing: 4 }}>NOTHING</Dot>
+        </Pressable>
+        <View style={{ flexDirection: 'row' }}>
+          <Pressable onPress={() => go(null, 'central')} accessibilityRole="button" accessibilityLabel="Central de notificações e controlo" hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 18, gap: 4 }}>{[0, 1].map((i) => <View key={i} style={{ height: 3, borderRadius: 1.5, width: i ? 12 : 18, backgroundColor: theme.ink }} />)}</View>
+          </Pressable>
+          <Pressable onPress={() => go(null, 'settings')} accessibilityRole="button" accessibilityLabel="Definições" hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === 2 ? theme.accent : theme.ink }} />)}</View>
+          </Pressable>
+        </View>
+      </View>
+      <Pressable onLongPress={() => setPicker(true)} delayLongPress={400} accessibilityRole="button" accessibilityLabel="Relógio. Toque sem largar para mudar o estilo do ecrã inicial">
+        {style === 'minimal' ? <View style={{ paddingVertical: 24 }}><Clock big /></View> : <Clock />}
+      </Pressable>
+      <T muted style={{ textTransform: 'capitalize' }}>{greeting()}, {date}</T>
+    </Animated.View>
+  );
+
+  const search = (
+    <Pressable onPress={() => go(null, 'search')} accessibilityRole="search" accessibilityLabel="Pesquisar em tudo">
+      <View pointerEvents="none"><Field placeholder={launcherAvailable() ? 'Pesquisar apps, música, livros, lugares' : 'Pesquisar música, séries, livros, lugares'} editable={false} /></View>
+    </Pressable>
+  );
+
+  const overlays = (
+    <>
+      <Dock />
+      <AppMenu target={menu} onClose={() => setMenu(null)} />
+      <StylePicker open={picker} onClose={() => setPicker(false)} />
+    </>
+  );
+
+  if (style === 'paginas') {
+    const perPage = cols * Math.max(3, Math.floor((height - insets.top - DOCK_SPACE - 140) / 104));
+    const all = [...modItems, ...appItems];
+    const pages = Array.from({ length: Math.max(1, Math.ceil(all.length / perPage)) }, (_, i) => all.slice(i * perPage, (i + 1) * perPage));
+    const pw = Math.min(width, 1100);
+    return (
+      <View style={{ flex: 1, paddingTop: insets.top }}>
+        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / pw))}>
+          <View style={{ width: pw, paddingHorizontal: 20, gap: 14 }}>
+            {header}
+            {search}
+            <LauncherPrompt />
+            <ScrollView contentContainerStyle={{ gap: 14, paddingBottom: DOCK_SPACE }} showsVerticalScrollIndicator={false}><Cards /></ScrollView>
+          </View>
+          {pages.map((items, i) => (
+            <View key={i} style={{ width: pw, paddingHorizontal: 20, paddingTop: 20 }}>
+              <IconGrid items={items} onMenu={setMenu} />
+            </View>
+          ))}
+        </ScrollView>
+        <View style={{ position: 'absolute', bottom: DOCK_SPACE + insets.bottom - 6, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 8 }} accessibilityLabel={`Página ${page + 1} de ${pages.length + 1}`}>
+          {Array.from({ length: pages.length + 1 }).map((_, i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === page ? theme.accent : theme.line }} />)}
+        </View>
+        {overlays}
+      </View>
+    );
+  }
+
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Animated.View {...pull.panHandlers} style={[fade, { paddingTop: 12 }]}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Dot size={20} style={{ letterSpacing: 4 }}>NOTHING</Dot>
-            <View style={{ flexDirection: 'row' }}>
-            <Pressable onPress={() => go(null, 'central')} accessibilityRole="button" accessibilityLabel="Central de notificações e controlo" hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{ width: 18, gap: 4 }}>{[0, 1].map((i) => <View key={i} style={{ height: 3, borderRadius: 1.5, width: i ? 12 : 18, backgroundColor: theme.ink }} />)}</View>
-            </Pressable>
-            <Pressable onPress={() => go(null, 'settings')} accessibilityRole="button" accessibilityLabel="Definições" hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === 2 ? theme.accent : theme.ink }} />)}</View>
-            </Pressable>
-            </View>
-          </View>
-          <Clock />
-          <T muted style={{ textTransform: 'capitalize' }}>{greeting()}, {date}</T>
-        </Animated.View>
-
+        {header}
         {isPreview() && (
           <Card>
-            <T size={13}>Pré-visualização web. Esta página bloqueia ligações a outros servidores, por isso as fontes em directo aparecem como conteúdo offline. Na app instalada ligam-se normalmente. O assistente e o chat funcionam aqui.</T>
+            <T size={13}>Pré-visualização web. Esta página bloqueia ligações a outros servidores, por isso as fontes em directo aparecem como conteúdo offline.</T>
           </Card>
         )}
-
-        <Pressable onPress={() => go(null, 'search')} accessibilityRole="search" accessibilityLabel="Pesquisar em tudo">
-          <View pointerEvents="none"><Field placeholder={launcherAvailable() ? 'Pesquisar apps, rádios, livros, lugares' : 'Pesquisar rádios, séries, livros, versículos, lugares'} editable={false} /></View>
-        </Pressable>
-
+        {style !== 'minimal' && search}
         <LauncherPrompt />
 
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -2 }}>
-          {mods.slice(0, cols * 3).map((m) => (
-            <ModuleIcon key={m.id} m={m} size={icon} width={cell} onLongPress={() => setMenu({ kind: 'module', m })} />
-          ))}
-        </View>
-
-        <SectionTitle>Para si</SectionTitle>
-        <View style={{ flexDirection: cardCols === 2 ? 'row' : 'column', flexWrap: 'wrap', gap: 14 }}>
-          {cards.map((m) => {
-            const C = m.HomeCard!;
-            return <View key={m.id} style={{ width: cardCols === 2 ? '48.5%' : '100%' }}><C /></View>;
-          })}
-        </View>
+        {style === 'inteligente' && (
+          <>
+            <SectionTitle>{suggested.length ? 'Para agora' : 'Apps do NOTHING'}</SectionTitle>
+            <IconGrid items={(suggested.length ? suggested : modItems).slice(0, cols * 2)} onMenu={setMenu} />
+            <SectionTitle>Apps do NOTHING</SectionTitle>
+            <IconGrid items={byScore(modItems)} onMenu={setMenu} />
+            <SectionTitle>Para si</SectionTitle>
+            <Cards />
+          </>
+        )}
+        {style === 'grelha' && (
+          <>
+            <IconGrid items={modItems} onMenu={setMenu} />
+            <SectionTitle>Para si</SectionTitle>
+            <Cards />
+          </>
+        )}
+        {style === 'painel' && (
+          <>
+            <IconGrid items={(suggested.length ? suggested : modItems).slice(0, cols)} onMenu={setMenu} />
+            <Cards />
+          </>
+        )}
+        {style === 'minimal' && (
+          <View style={{ gap: 4 }}>
+            {[...(suggested.length ? suggested : modItems)].slice(0, 9).map((it) => (
+              <Pressable key={it.key} onPress={it.open} onLongPress={() => setMenu(it.menu)} accessibilityRole="button" accessibilityLabel={it.label} style={({ pressed }) => ({ paddingVertical: 8, opacity: pressed ? 0.5 : 1 })}>
+                <Dot size={30} numberOfLines={1}>{it.label}</Dot>
+              </Pressable>
+            ))}
+            <Pressable onPress={() => go(null, 'apps')} accessibilityRole="button" style={{ paddingVertical: 8 }}><T muted>Todas as apps</T></Pressable>
+          </View>
+        )}
         <View style={{ height: DOCK_SPACE }} />
       </Screen>
-      <Dock />
-      <AppMenu target={menu} onClose={() => setMenu(null)} />
+      {overlays}
     </View>
   );
 }
 
 /** Gaveta: as apps do NOTHING e todas as apps instaladas, com pesquisa. */
 export function AppsScreen() {
-  const { apps, loading } = useInstalledApps();
+  const { apps: allApps, loading } = useInstalledApps();
+  const prefs = usePrefs();
+  const [showHidden, setShowHidden] = useState(false);
+  const apps = useMemo(() => allApps.filter((a) => showHidden === prefs.hidden.includes(a.package)), [allApps, prefs.hidden, showHidden]);
   const { cell, icon } = useGridColumns();
   const [q, setQ] = useState('');
   const [menu, setMenu] = useState<MenuTarget | null>(null);
@@ -159,6 +295,8 @@ export function AppsScreen() {
             ))}
           </View>
           {one && <T size={13} muted>Toque em Ir no teclado para abrir.</T>}
+          {(prefs.hidden.length > 0 || showHidden) && <Button kind="ghost" label={showHidden ? 'Voltar às apps visíveis' : `Ver apps ocultas, ${prefs.hidden.length}`} onPress={() => setShowHidden((v) => !v)} />}
+          {showHidden && <T size={13} muted>Toque sem largar numa app oculta para a voltar a mostrar.</T>}
         </>
       ) : (
         <T size={14} muted>As apps instaladas aparecem aqui na app Android.</T>
@@ -215,6 +353,34 @@ export function SearchScreen() {
   );
 }
 
+function HomeSettings() {
+  const prefs = usePrefs();
+  const [learn, setLearn] = useState(true);
+  useEffect(() => { learningEnabled().then(setLearn); }, []);
+  return (
+    <>
+      <SectionTitle>Ecrã inicial, estilo</SectionTitle>
+      <Chips>{STYLES.map((st) => <Chip key={st.id} label={st.label} active={prefs.style === st.id} onPress={() => setPrefs({ style: st.id })} />)}</Chips>
+      <T size={13} muted>{STYLES.find((x) => x.id === prefs.style)?.desc}</T>
+      <T size={14} muted>Tamanho dos ícones</T>
+      <Chips>{(['pequeno', 'medio', 'grande'] as const).map((v) => <Chip key={v} label={v === 'medio' ? 'Médio' : v[0].toUpperCase() + v.slice(1)} active={prefs.iconSize === v} onPress={() => setPrefs({ iconSize: v })} />)}</Chips>
+      <T size={14} muted>Colunas</T>
+      <Chips>{([0, 4, 5, 6] as const).map((v) => <Chip key={v} label={v ? String(v) : 'Automático'} active={prefs.columns === v} onPress={() => setPrefs({ columns: v })} />)}</Chips>
+      <Chips>
+        <Chip label="Com nomes" active={prefs.labels} onPress={() => setPrefs({ labels: true })} />
+        <Chip label="Só ícones" active={!prefs.labels} onPress={() => setPrefs({ labels: false })} />
+      </Chips>
+      <SectionTitle>Aprendizagem no aparelho</SectionTitle>
+      <T size={14} muted>O NOTHING conta as apps que abre e a que horas, para sugerir a app certa no estilo Inteligente. Os dados ficam só neste aparelho.</T>
+      <Chips>
+        <Chip label="Ligada" active={learn} onPress={() => { setLearn(true); setLearning(true); }} />
+        <Chip label="Desligada" active={!learn} onPress={() => { setLearn(false); setLearning(false); }} />
+      </Chips>
+      <Button kind="ghost" label="Apagar o que foi aprendido" onPress={() => clearUsage()} />
+    </>
+  );
+}
+
 function LauncherSettings() {
   const isDefault = useIsDefaultLauncher();
   const [mono, setMonoState] = useState(true);
@@ -236,12 +402,23 @@ function LauncherSettings() {
   );
 }
 
+/** Área interna: o registo de APIs abre ao tocar sem largar durante dois segundos. */
+function InternalAccess() {
+  const { go } = useNav();
+  return (
+    <Pressable onLongPress={() => go('catalog')} delayLongPress={2000} accessible={false}>
+      <T size={12} muted>NOTHING, edição Ponto</T>
+    </Pressable>
+  );
+}
+
 export function SettingsScreen() {
   const { pref, setPref } = useTheme();
   const opts: [ThemePref, string][] = [['system', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']];
   return (
     <Screen title="Definições">
       <LauncherSettings />
+      <HomeSettings />
       <SectionTitle>Aparência</SectionTitle>
       <Chips>{opts.map(([v, l]) => <Chip key={v} label={l} active={pref === v} onPress={() => setPref(v)} />)}</Chips>
       <SectionTitle>Fontes e licenças</SectionTitle>
@@ -249,6 +426,7 @@ export function SettingsScreen() {
       <SectionTitle>Privacidade</SectionTitle>
       <T size={14} muted>Progresso, tarefas, favoritos e preferências ficam guardados só neste aparelho. A localização é usada no momento para o tempo e para lugares próximos, e não é guardada. O chat envia o nome escolhido e as mensagens para o servidor configurado.</T>
       <T size={12} muted>Fonte de pontos: DotoRedondo, licença SIL Open Font License.</T>
+      <InternalAccess />
     </Screen>
   );
 }
