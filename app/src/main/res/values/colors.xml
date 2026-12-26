@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="preto">#FF000000</color>
-    <color name="gelo">#FFEEEEEB</color>
-    <color name="branco">#FFFFFFFF</color>
-    <color name="cinza">#FF2E2E2E</color>
-    <color name="medio">#FF8A8A8A</color>
-    <color name="vermelho">#FFE5322D</color>
-</resources>

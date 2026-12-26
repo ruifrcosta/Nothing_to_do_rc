@@ -1,0 +1,44 @@
+import './src/modules';
+import React from 'react';
+import { Platform, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ThemeProvider, useTheme } from './src/core/theme';
+import { NavProvider, useNav } from './src/core/nav';
+import { PlayerProvider } from './src/core/player';
+import { ExternalAppProvider } from './src/ui/ExternalAppSheet';
+import { MiniPlayer, resolveScreen } from './src/screens';
+
+function Shell() {
+  const { theme } = useTheme();
+  const { route } = useNav();
+  const Screen = resolveScreen(route.moduleId, route.screen);
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bg, ...(Platform.OS === 'web' ? { height: '100%' as any } : {}) }}>
+      <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
+      <View style={{ flex: 1, width: '100%', maxWidth: 1100, alignSelf: 'center' }}>
+        <Screen key={`${route.moduleId}:${route.screen}:${JSON.stringify(route.params).length}`} params={route.params as any} />
+      </View>
+      <MiniPlayer />
+    </View>
+  );
+}
+
+export default function App() {
+  const [fontsLoaded] = useFonts({ DotoRedondo: require('./assets/fonts/DotoRedondo-Bold.ttf') });
+  if (!fontsLoaded) return <View style={{ flex: 1, backgroundColor: '#0A0A0A' }} />;
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <PlayerProvider>
+          <NavProvider>
+            <ExternalAppProvider>
+              <Shell />
+            </ExternalAppProvider>
+          </NavProvider>
+        </PlayerProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}

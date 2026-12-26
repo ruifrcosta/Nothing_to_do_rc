@@ -1,0 +1,13 @@
+// Cada import regista um módulo. Para acrescentar um módulo novo, crie a pasta
+// src/modules/<nome>/index.tsx com registerModule({...}) e acrescente uma linha aqui.
+import './assistant';
+import './music';
+import './streaming';
+import './workout';
+import './reading';
+import './bible';
+import './maps';
+import './news';
+import './motivation';
+import './chat';
+import './ponto';

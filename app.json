@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "NOTHING",
+    "slug": "nothing-app",
+    "scheme": "nothingapp",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.osam.nothingapp",
+      "infoPlist": {
+        "LSApplicationQueriesSchemes": ["youtube", "comgooglemaps", "waze", "spotify", "vlc", "youversion", "whatsapp"],
+        "NSLocationWhenInUseUsageDescription": "Usamos a sua localização para o tempo e para pesquisar lugares perto de si."
+      }
+    },
+    "android": {
+      "package": "com.osam.nothingapp",
+      "adaptiveIcon": {
+        "backgroundColor": "#111111",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-font",
+      "expo-audio",
+      "expo-video",
+      "expo-web-browser",
+      [
+        "expo-location",
+        { "locationWhenInUsePermission": "Usamos a sua localização para o tempo e para pesquisar lugares perto de si." }
+      ],
+      "./plugins/withAndroidQueries"
+    ]
+  }
+}

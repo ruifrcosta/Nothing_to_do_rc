@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ponto_w_clock">Ponto: Relógio</string>
+    <string name="ponto_w_week">Ponto: Semana</string>
+    <string name="ponto_w_battery">Ponto: Bateria</string>
+    <string name="ponto_w_player">Ponto: Leitor</string>
+    <string name="ponto_w_search">Ponto: Pesquisa</string>
+    <string name="ponto_media_label">NOTHING, leitor de música</string>
+</resources>

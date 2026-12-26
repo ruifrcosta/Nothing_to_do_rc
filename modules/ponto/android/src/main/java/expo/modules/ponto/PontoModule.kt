@@ -1,0 +1,149 @@
+package expo.modules.ponto
+
+import android.app.WallpaperManager
+import android.appwidget.AppWidgetManager
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.provider.Settings
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+
+/**
+ * Ponte entre o ecrã Tema Ponto (JavaScript) e o Android: verifica apps, aplica fundos,
+ * abre os ecrãs onde o Android exige confirmação e adiciona os widgets próprios.
+ * Nunca instala nada: para isso abre a Play Store ou a página oficial.
+ */
+class PontoModule : Module() {
+
+    private val ctx: Context
+        get() = appContext.reactContext ?: throw IllegalStateException("Sem contexto Android")
+
+    private val widgets: Map<String, Class<out PontoWidget>> = mapOf(
+        "clock" to ClockWidget::class.java,
+        "player" to PlayerWidget::class.java,
+        "week" to WeekWidget::class.java,
+        "battery" to BatteryWidget::class.java,
+        "search" to SearchWidget::class.java
+    )
+
+    private fun start(i: Intent): Boolean {
+        val act = appContext.currentActivity
+        return try {
+            if (act != null) act.startActivity(i) else ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
+        } catch (e: SecurityException) {
+            false
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun has(pkg: String): Boolean = try {
+        ctx.packageManager.getPackageInfo(pkg, 0); true
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
+    }
+
+    override fun definition() = ModuleDefinition {
+        Name("Ponto")
+
+        Function("isInstalled") { pkg: String -> has(pkg) }
+
+        Function("firstInstalled") { pkgs: List<String> -> pkgs.firstOrNull { has(it) } }
+
+        Function("defaultHome") {
+            val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            ctx.packageManager.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+        }
+
+        Function("openHomeSettings") {
+            start(Intent(Settings.ACTION_HOME_SETTINGS)) || start(Intent(Settings.ACTION_SETTINGS))
+        }
+
+        Function("openApp") { pkg: String ->
+            val i = ctx.packageManager.getLaunchIntentForPackage(pkg)
+            if (i == null) false else start(i)
+        }
+
+        Function("openStore") { id: String ->
+            start(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$id"))) ||
+                start(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$id")))
+        }
+
+        AsyncFunction("applyWallpapers") { dark: Boolean, style: String ->
+            val t = if (dark) "escuro" else "claro"
+            val home = if (style == "horizonte") "ponto-horizonte-$t.png" else "ponto-grelha-inicio-$t.png"
+            val lock = if (style == "horizonte") "ponto-horizonte-$t.png" else "ponto-grelha-bloqueio-$t.png"
+            try {
+                val wm = WallpaperManager.getInstance(ctx)
+                ctx.assets.open("fundos/$home").use { wm.setStream(it, null, true, WallpaperManager.FLAG_SYSTEM) }
+                ctx.assets.open("fundos/$lock").use { wm.setStream(it, null, true, WallpaperManager.FLAG_LOCK) }
+                true
+            } catch (e: Exception) {
+                false
+            }
+        }
+
+        Function("setWidgetTheme") { dark: Boolean ->
+            Ponto.setDark(ctx, dark)
+            Ponto.refreshAll(ctx)
+            true
+        }
+
+        Function("canPinWidgets") {
+            Build.VERSION.SDK_INT >= 26 && (ctx.getSystemService(AppWidgetManager::class.java)?.isRequestPinAppWidgetSupported ?: false)
+        }
+
+        Function("pinWidget") { name: String ->
+            val cls = widgets[name]
+            if (cls == null || Build.VERSION.SDK_INT < 26) {
+                false
+            } else {
+                val m = ctx.getSystemService(AppWidgetManager::class.java)
+                if (m == null || !m.isRequestPinAppWidgetSupported) false
+                else m.requestPinAppWidget(ComponentName(ctx, cls), null, null)
+            }
+        }
+
+        Function("hasMediaAccess") { MediaState.hasAccess(ctx) }
+
+        Function("openMediaAccess") {
+            start(MediaState.accessIntent(ctx)) || start(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+
+        Function("saveWhatsappWallpaper") { dark: Boolean ->
+            if (Build.VERSION.SDK_INT < 29) {
+                false
+            } else {
+                val name = "ponto-conversa-${if (dark) "escuro" else "claro"}.png"
+                try {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                        put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Ponto")
+                    }
+                    val uri = ctx.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                    if (uri == null) false else {
+                        ctx.contentResolver.openOutputStream(uri)?.use { out -> ctx.assets.open("fundos/$name").use { it.copyTo(out) } }
+                        true
+                    }
+                } catch (e: Exception) {
+                    false
+                }
+            }
+        }
+
+        Function("openDevOptions") {
+            start(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) || start(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS))
+        }
+    }
+}
