@@ -1,0 +1,45 @@
+name: Verificar contribuição
+# Corre em cada pedido de alteração (pull request), também de forks, só com permissão de leitura,
+# sem segredos e sem publicar nada. A integração em main continua a precisar de revisão.
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Instalar dependências sem correr scripts de terceiros
+        run: npm ci --ignore-scripts
+      - name: Verificar tipos
+        run: npx tsc --noEmit
+      - name: Validar XML do Android
+        run: |
+          python3 - <<'PY'
+          import glob, xml.dom.minidom as m
+          for f in glob.glob('modules/ponto/android/src/main/**/*.xml', recursive=True):
+              m.parse(f)
+          print('XML válido')
+          PY
+      - name: Procurar segredos no código
+        run: |
+          if grep -RInE "(sk-ant-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}|-----BEGIN (RSA |EC )?PRIVATE KEY-----|ghp_[A-Za-z0-9]{36})" --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=readme -I . ; then
+            echo "::error::Possível chave ou segredo no código. Retire-o antes de pedir revisão."
+            exit 1
+          fi
+      - name: Alterações sensíveis
+        run: |
+          git fetch --no-tags --depth=1 origin ${{ github.base_ref }}
+          CHANGED=$(git diff --name-only FETCH_HEAD...HEAD 2>/dev/null || git diff --name-only FETCH_HEAD HEAD)
+          if echo "$CHANGED" | grep -E '^(\.github/|plugins/|modules/ponto/android/|app\.json|package(-lock)?\.json|supabase/)'; then
+            echo "::warning::Esta contribuição mexe em compilação, permissões, dependências ou código nativo. Revisão linha a linha obrigatória."
+          fi

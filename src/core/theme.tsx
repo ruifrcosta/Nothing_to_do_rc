@@ -12,20 +12,32 @@ export const palettes = {
 
 export type Theme = (typeof palettes)['light'] & { mode: 'light' | 'dark' };
 export type ThemePref = 'system' | 'light' | 'dark';
+export const ACCENTS = { vermelho: '#E5322D', laranja: '#EE6A1F', verde: '#1E9A5A', azul: '#2F6BEA', violeta: '#7A4FE0' } as const;
+export type AccentName = keyof typeof ACCENTS;
 
-const Ctx = createContext<{ theme: Theme; pref: ThemePref; setPref: (p: ThemePref) => void }>({
+const Ctx = createContext<{ theme: Theme; pref: ThemePref; setPref: (p: ThemePref) => void; accent: AccentName; setAccent: (a: AccentName) => void }>({
   theme: { ...palettes.light, mode: 'light' },
   pref: 'system',
   setPref: () => {},
+  accent: 'vermelho',
+  setAccent: () => {},
 });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const system = useColorScheme();
   const [pref, setPrefState] = useState<ThemePref>('system');
 
+  const [accent, setAccentState] = useState<AccentName>('vermelho');
+
   useEffect(() => {
     load<ThemePref>('theme', 'system').then(setPrefState);
+    load<AccentName>('accent', 'vermelho').then((a) => setAccentState(a in ACCENTS ? a : 'vermelho'));
   }, []);
+
+  const setAccent = (a: AccentName) => {
+    setAccentState(a);
+    save('accent', a);
+  };
 
   const setPref = (p: ThemePref) => {
     setPrefState(p);
@@ -33,7 +45,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   };
 
   const mode = pref === 'system' ? (system === 'dark' ? 'dark' : 'light') : pref;
-  const value = useMemo(() => ({ theme: { ...palettes[mode], mode }, pref, setPref }), [mode, pref]);
+  const value = useMemo(() => ({ theme: { ...palettes[mode], accent: ACCENTS[accent], mode }, pref, setPref, accent, setAccent }), [mode, pref, accent]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

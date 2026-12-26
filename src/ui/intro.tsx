@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { useTheme } from '../core/theme';
 import { Dot } from './kit';
+import { load, save } from '../core/storage';
+import { motionReduced } from './motion';
 
 /** Abertura do NOTHING: as letras acendem-se uma a uma, o ponto vermelho pulsa e o ecrã abre. */
 export function Intro() {
@@ -14,9 +16,11 @@ export function Intro() {
 
   useEffect(() => {
     let alive = true;
-    AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
+    // A abertura aparece no máximo uma vez em cada 12 horas: um ecrã inicial não deve fazer esperar.
+    Promise.all([motionReduced(), load<number>('intro:last', 0)]).then(([reduce, last]) => {
       if (!alive) return;
-      if (reduce) { setDone(true); return; }
+      if (reduce || Date.now() - last < 12 * 3600000) { setDone(true); return; }
+      save('intro:last', Date.now());
       Animated.sequence([
         Animated.stagger(70, vals.map((v) => Animated.timing(v, { toValue: 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }))),
         Animated.timing(dot, { toValue: 1, duration: 260, easing: Easing.out(Easing.back(2)), useNativeDriver: true }),

@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { BackHandler } from 'react-native';
+import { BackHandler, Linking } from 'react-native';
+import { Ponto } from '../../modules/ponto';
 import { track } from './usage';
 import { isDefaultLauncher } from './launcher';
 
@@ -25,6 +26,24 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const back = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
   const reset = useCallback(() => setStack([home]), []);
+
+  // Botão de início do telefone: volta sempre à página inicial do NOTHING.
+  useEffect(() => {
+    if (!Ponto?.addListener) return;
+    const sub = Ponto.addListener('onHome', () => setStack([home]));
+    return () => sub.remove();
+  }, []);
+
+  // Ligações nothingapp://m/<app>/<ecrã>, usadas pelos atalhos das Definições rápidas.
+  useEffect(() => {
+    const open = (url?: string | null) => {
+      const m = url?.match(/^nothingapp:\/\/m\/([a-z]+)(?:\/([a-z]+))?/i);
+      if (m) go(m[1], m[2] ?? 'index');
+    };
+    Linking.getInitialURL().then(open).catch(() => {});
+    const sub = Linking.addEventListener('url', (e) => open(e.url));
+    return () => sub.remove();
+  }, [go]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {

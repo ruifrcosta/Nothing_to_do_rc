@@ -10,11 +10,25 @@ on:
       - "scripts/readme/**"
       - "scripts/verificar-apis.py"
       - ".github/workflows/apis.yml"
+      - "SECURITY.md"
+      - "CONTRIBUTING.md"
+      - ".github/CODEOWNERS"
+      - ".github/dependabot.yml"
+      - ".github/pull_request_template.md"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/workflows/verificar.yml"
+      - ".github/workflows/codeql.yml"
+# Por omissão, só leitura. Só este trabalho, que corre apenas em main, pode publicar a versão.
 permissions:
-  contents: write
+  contents: read
+concurrency:
+  group: compilar-apk
+  cancel-in-progress: false
 jobs:
   android:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

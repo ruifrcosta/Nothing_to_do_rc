@@ -56,6 +56,57 @@ class PontoModule : Module() {
     override fun definition() = ModuleDefinition {
         Name("Ponto")
 
+        Events("onHome")
+
+        // Botão de início com o NOTHING aberto: volta à página inicial, como um ecrã inicial deve fazer.
+        OnNewIntent { intent ->
+            if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) sendEvent("onHome", mapOf("at" to System.currentTimeMillis().toDouble()))
+        }
+
+        // A lista de apps só é relida quando o Android avisa que uma app foi instalada, removida ou actualizada.
+        OnCreate { Packages.register(ctx) }
+        OnDestroy { Packages.unregister(ctx) }
+        Function("appsChanged") { Packages.consume() }
+
+        Function("openBackgroundSettings") {
+            val huawei = Intent().setClassName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity")
+            start(huawei) || start(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) ||
+                start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")))
+        }
+
+        Function("ignoresBatteryOptimizations") {
+            val pmgr = ctx.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+            pmgr?.isIgnoringBatteryOptimizations(ctx.packageName) ?: false
+        }
+
+        Function("openNotificationAccess") {
+            start(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+        }
+
+        Function("openAppNotifications") {
+            if (Build.VERSION.SDK_INT >= 26) start(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+            else start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")))
+        }
+
+        Function("openOwnAppInfo") {
+            start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")))
+        }
+
+        /** Pede ao Android para juntar um atalho do NOTHING às Definições rápidas (Android 13 ou superior). */
+        Function("requestTile") { kind: String -> Tiles.request(ctx, kind) }
+        Function("canRequestTile") { Build.VERSION.SDK_INT >= 33 }
+
+        Function("clearIconCache") {
+            java.io.File(ctx.cacheDir, "icones").deleteRecursively()
+            Packages.markDirty()
+            true
+        }
+
+        Function("storageInfo") {
+            fun size(f: java.io.File): Long = if (f.isDirectory) (f.listFiles()?.sumOf { size(it) } ?: 0L) else f.length()
+            mapOf("cache" to size(ctx.cacheDir).toDouble(), "data" to size(ctx.filesDir).toDouble())
+        }
+
         Function("isInstalled") { pkg: String -> has(pkg) }
 
         Function("firstInstalled") { pkgs: List<String> -> pkgs.firstOrNull { has(it) } }
@@ -66,7 +117,7 @@ class PontoModule : Module() {
         }
 
         Function("openHomeSettings") {
-            start(Intent(Settings.ACTION_HOME_SETTINGS)) || start(Intent(Settings.ACTION_SETTINGS))
+            start(Intent(Settings.ACTION_HOME_SETTINGS)) || start(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) || start(Intent(Settings.ACTION_SETTINGS))
         }
 
         Function("openApp") { pkg: String ->

@@ -51,6 +51,7 @@ export async function setMono(v: boolean) {
 export async function refreshApps(): Promise<InstalledApp[]> {
   if (!Ponto) return [];
   try {
+    try { Ponto.appsChanged(); } catch {}
     const list = await Ponto.listApps(await getMono());
     apps = list;
     appListeners.forEach((l) => l(list));
@@ -77,7 +78,10 @@ function watch() {
   // Ao voltar ao NOTHING, a lista reflecte apps instaladas ou removidas entretanto.
   AppState.addEventListener('change', (s) => {
     if (s === 'active') {
-      refreshApps();
+      // Só relê a lista quando o Android avisou de uma app instalada, removida ou actualizada.
+      let changed = true;
+      try { changed = Ponto!.appsChanged(); } catch {}
+      if (changed) refreshApps();
       checkDefault();
     }
   });

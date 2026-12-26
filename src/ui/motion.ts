@@ -1,13 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing } from 'react-native';
 
+import { load, save } from '../core/storage';
+
+export type MotionPref = 'auto' | 'reduzidas' | 'completas';
+let system = false;
+let pref: MotionPref = 'auto';
 let reduce = false;
-AccessibilityInfo.isReduceMotionEnabled?.().then((v) => (reduce = v)).catch(() => {});
+const recompute = () => { reduce = pref === 'reduzidas' || (pref === 'auto' && system); };
+AccessibilityInfo.isReduceMotionEnabled?.().then((v) => { system = v; recompute(); }).catch(() => {});
+load<MotionPref>('motion', 'auto').then((v) => { pref = v; recompute(); });
+
+export const getMotionPref = () => pref;
+export function setMotionPref(v: MotionPref) { pref = v; recompute(); save('motion', v); }
+
+/** Menos movimento: pedido pelo sistema (em Automático) ou escolhido nas Definições do NOTHING. */
+export async function motionReduced() {
+  try { system = (await AccessibilityInfo.isReduceMotionEnabled()) ?? system; } catch {}
+  recompute();
+  return reduce;
+}
 
 export function useReduceMotion() {
   const [v, setV] = useState(reduce);
   useEffect(() => {
-    AccessibilityInfo.isReduceMotionEnabled?.().then(setV).catch(() => {});
+    motionReduced().then(setV).catch(() => {});
     const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', setV);
     return () => sub?.remove?.();
   }, []);

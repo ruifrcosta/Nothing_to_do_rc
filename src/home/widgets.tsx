@@ -1,5 +1,5 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import * as Calendar from 'expo-calendar/legacy';
 import { useTheme, type Theme } from '../core/theme';
 import { useNav } from '../core/nav';
@@ -7,6 +7,7 @@ import { usePlayer } from '../core/player';
 import { load, save } from '../core/storage';
 import { Ponto } from '../../modules/ponto';
 import { Dot, T } from '../ui/kit';
+import { motionReduced } from '../ui/motion';
 import { getPlace } from '../modules/maps/location';
 import { describe, getWeather, type Weather } from '../modules/maps/weather';
 import { readEvents } from '../modules/calendar';
@@ -257,7 +258,7 @@ function Bars({ playing, color }: { playing: boolean; color: string }) {
   const vals = useRef([0, 1, 2, 3].map(() => new Animated.Value(0.3))).current;
   useEffect(() => {
     let loop: Animated.CompositeAnimation | null = null;
-    AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
+    motionReduced().then((reduce) => {
       if (!playing || reduce) return;
       loop = Animated.loop(Animated.parallel(vals.map((v, i) => Animated.sequence([
         Animated.timing(v, { toValue: 1, duration: 260 + i * 70, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
@@ -341,7 +342,7 @@ function FdaieW({ size, theme }: WProps) {
   const pulse = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     let loop: Animated.CompositeAnimation | null = null;
-    AccessibilityInfo.isReduceMotionEnabled().then((r) => {
+    motionReduced().then((r) => {
       if (r) return;
       loop = Animated.loop(Animated.sequence([
         Animated.timing(pulse, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
@@ -392,7 +393,7 @@ function Wiggle({ on, children, seed }: { on: boolean; children: React.ReactNode
 
 function MiniButton({ label, onPress, theme, danger }: { label: string; onPress: () => void; theme: Theme; danger?: boolean }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={8}
       style={{ minWidth: 30, height: 30, borderRadius: 15, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: danger ? theme.accent : theme.invert }}>
       <T size={12} weight="700" style={{ color: danger ? '#FFFFFF' : theme.onInvert }}>{label === 'Remover' ? '×' : label === 'Antes' ? '‹' : label === 'Depois' ? '›' : '⤢'}</T>
     </Pressable>

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Falha de segurança
+    url: https://github.com/ruifrcosta/Nothing_to_do_rc/security/advisories/new
+    about: Não abra um aviso público. Relate em privado através do separador Security.

@@ -43,6 +43,17 @@ export type PontoNative = {
   setRinger(mode: 'normal' | 'vibrate' | 'silent'): boolean;
   openPanel(kind: 'wifi' | 'internet' | 'bluetooth' | 'volume' | 'nfc' | 'location' | 'airplane' | 'battery' | 'display' | 'hotspot'): boolean;
   openEmail(): boolean;
+  appsChanged(): boolean;
+  openBackgroundSettings(): boolean;
+  ignoresBatteryOptimizations(): boolean;
+  openNotificationAccess(): boolean;
+  openAppNotifications(): boolean;
+  openOwnAppInfo(): boolean;
+  requestTile(kind: 'fdaie' | 'music'): boolean;
+  canRequestTile(): boolean;
+  clearIconCache(): boolean;
+  storageInfo(): { cache: number; data: number };
+  addListener(event: 'onHome', cb: (e: { at: number }) => void): { remove(): void };
   setLockScreen(dark: boolean, labels: string[], texts: string[], day: number): Promise<boolean>;
   openLiveWallpaper(): boolean;
   isLiveWallpaperActive(): boolean;

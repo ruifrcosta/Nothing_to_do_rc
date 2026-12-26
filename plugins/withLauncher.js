@@ -21,6 +21,14 @@ module.exports = function withLauncher(config) {
     activity.$['android:launchMode'] = 'singleTask';
     activity.$['android:stateNotNeeded'] = 'true';
     activity.$['android:resizeableActivity'] = 'true';
+    // Como o Launcher3: o ecrã inicial aparece enquanto a app anterior ainda fecha, sem esperar.
+    activity.$['android:resumeWhilePausing'] = 'true';
+    // Evita que a actividade seja recriada (e o JavaScript recarregado) quando muda o idioma, a escala
+    // de texto, a densidade ou a navegação, o que no Huawei tornava o regresso ao início muito lento.
+    const extra = ['keyboard', 'keyboardHidden', 'orientation', 'screenSize', 'screenLayout', 'smallestScreenSize', 'uiMode',
+      'navigation', 'density', 'fontScale', 'locale', 'layoutDirection', 'mcc', 'mnc'];
+    const cur = (activity.$['android:configChanges'] ?? '').split('|').filter(Boolean);
+    activity.$['android:configChanges'] = Array.from(new Set([...cur, ...extra])).join('|');
     return cfg;
   });
 };

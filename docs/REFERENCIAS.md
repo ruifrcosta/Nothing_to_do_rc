@@ -109,3 +109,17 @@ Recomendação: combinar expo-updates com servidor próprio (ou EAS Update numa 
 - Comportamento de live wallpapers de terceiros no ecrã de bloqueio em One UI.
 - Alojamento de widgets de terceiros no Neo Launcher (inferido da base Launcher3).
 - Compatibilidade sem serviços Google para NewPipe, Aegis, VLC, Bitwarden, F-Droid client e launchers, excepto Kvaesitso (build F-Droid sem APIs não livres).
+
+## 6. Segunda leva de referências (26/12/2026)
+
+| Projecto | Repositório | Licença | Stack | Veredicto |
+|---|---|---|---|---|
+| Seal | https://github.com/JunkFood02/Seal | GPL-3.0 (página do repositório) | Kotlin, Compose, yt-dlp | Incorporar só se o NOTHING passar a GPL-3.0; usar como app companheira |
+| Proton VPN | https://github.com/ProtonVPN/android-app | GPL-3.0 (página do repositório) | Java a migrar para Kotlin | App companheira. O NOTHING não fornece VPN nem simula a infra-estrutura da Proton |
+| PDF Tools (sammyZi) | https://github.com/sammyZi/pdf-tools | MIT (página do repositório) | Kotlin, Compose, Material 3 | Incorporar código é possível em termos de licença; exige reescrever os ecrãs em React Native ou expor o motor por módulo nativo |
+| openGym | https://github.com/alexpcosta/opengym | AGPL-3.0 (página do repositório) | React, Node | Só como referência de funcionalidades. Código AGPL não entra num projecto MIT |
+| Taskee | https://github.com/junaidjamel/Taskee | MIT (página do repositório) | Flutter, Hive | Referência de funcionalidades; a stack Flutter não se integra directamente |
+| Readset | https://readset.app/ | Sem código público encontrado | App para iPhone | Só como referência de produto (leitura com vocabulário e cartões) |
+| Wavelet | https://github.com/Pittvandewitt/Wavelet | Não verificado: o repositório público tem a documentação, não o código da app | Android | App companheira |
+
+Regra seguida: enquanto o NOTHING for MIT, entra código MIT, Apache-2.0 ou BSD com os créditos; código GPL ou AGPL fica como app companheira ou como referência de funcionalidades reescritas de raiz.

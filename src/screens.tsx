@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, PanResponder, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { AppState, Linking, Modal, PanResponder, Pressable, ScrollView, Share, View, useWindowDimensions } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CentralScreen } from './central';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getModule, getModules } from './core/registry';
 import { useNav } from './core/nav';
-import { useTheme, type ThemePref } from './core/theme';
+import { ACCENTS, useTheme, type AccentName, type ThemePref } from './core/theme';
 import { usePlayer } from './core/player';
 import { globalSearch, type GroupedResults } from './core/search';
 import { Ponto } from '../modules/ponto';
@@ -19,7 +20,7 @@ import {
   useInstalledApps, useIsDefaultLauncher, usePrefs, type HomeStyle,
 } from './core/launcher';
 import { load, save } from './core/storage';
-import { useFadeIn } from './ui/motion';
+import { getMotionPref, setMotionPref, useFadeIn, type MotionPref } from './ui/motion';
 import { Animated } from 'react-native';
 
 function greeting() {
@@ -404,36 +405,45 @@ function UpdateBanner() {
   );
 }
 
-function SystemSettings() {
+function LockSettings() {
   const [lock, setLock] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const v = currentVersion();
   useEffect(() => { lockEnabled().then(setLock); }, []);
-  if (!Ponto) return null;
+  if (!Ponto) return <T muted>Disponível na app instalada no Android.</T>;
   return (
     <>
-      <SectionTitle>Ecrã de bloqueio</SectionTitle>
+      <SectionTitle>Fundo do bloqueio</SectionTitle>
       <T size={14} muted>O NOTHING desenha o fundo do bloqueio com a semana, a agenda, o tempo e a frase do dia, e refaz-o quando a informação muda. O relógio, o PIN e a impressão digital continuam a ser os do Android.</T>
       <Chips>
-        <Chip label="Dinâmico" active={lock} onPress={async () => { setLock(true); setBusy(true); await setLockEnabled(true); setBusy(false); setMsg('Fundo do bloqueio aplicado.'); }} />
+        <Chip label="Dinâmico" active={lock} onPress={async () => { setLock(true); setBusy(true); const ok = await setLockEnabled(true).then(() => true).catch(() => false); setBusy(false); setMsg(ok ? 'Fundo do bloqueio aplicado.' : 'O Android não deixou mudar o fundo do bloqueio.'); }} />
         <Chip label="Desligado" active={!lock} onPress={() => { setLock(false); setLockEnabled(false); setMsg('O fundo actual fica até escolher outro.'); }} />
       </Chips>
       {lock && <Button kind="ghost" label={busy ? 'A aplicar' : 'Actualizar agora'} onPress={async () => { setBusy(true); const ok = await refreshLockScreen(true); setBusy(false); setMsg(ok ? 'Fundo do bloqueio actualizado.' : 'O Android não deixou mudar o fundo do bloqueio.'); }} />}
-      <T size={14} muted>Fundo animado: relógio em pontos, semana e bateria, redesenhado a cada minuto. Nos aparelhos que o permitem, o Android deixa aplicá-lo também ao bloqueio.</T>
+      <SectionTitle>Fundo animado</SectionTitle>
+      <T size={14} muted>Relógio em pontos, semana e bateria, redesenhado a cada minuto e parado com o ecrã desligado. Nos aparelhos que o permitem, o Android deixa aplicá-lo também ao bloqueio.</T>
       <Button kind="ghost" label="Escolher o fundo animado" onPress={() => Ponto?.openLiveWallpaper()} />
       {msg && <T size={13} muted>{msg}</T>}
-      <SectionTitle>Actualizações</SectionTitle>
-      <T size={14} muted>{v ? `Versão instalada: ${v.name} (${v.code}).` : ''} O NOTHING verifica as versões novas ao abrir e mostra um aviso no ecrã inicial.</T>
-      <Button kind="ghost" label="Procurar actualização" onPress={async () => { try { const u = await checkUpdate(true); setMsg(u ? `Versão ${u.version} disponível no ecrã inicial.` : 'Já tem a versão mais recente.'); } catch { setMsg('Sem ligação ao servidor de versões.'); } }} />
+    </>
+  );
+}
+
+function UpdateSettings() {
+  const [msg, setMsg] = useState<string | null>(null);
+  const v = currentVersion();
+  return (
+    <>
+      <SectionTitle>Versão e actualizações</SectionTitle>
+      <T size={14} muted>{v ? `Versão instalada: ${v.name} (compilação ${v.code}). ` : ''}O NOTHING procura versões novas ao abrir e mostra um aviso no ecrã inicial. A instalação pede sempre a sua confirmação.</T>
+      {!!Ponto && <Button kind="ghost" label="Procurar actualização" onPress={async () => { try { const u = await checkUpdate(true); setMsg(u ? `Versão ${u.version} disponível no ecrã inicial.` : 'Já tem a versão mais recente.'); } catch { setMsg('Sem ligação ao servidor de versões.'); } }} />}
+      <UpdateBanner />
+      {msg && <T size={13} muted>{msg}</T>}
     </>
   );
 }
 
 function HomeSettings() {
   const prefs = usePrefs();
-  const [learn, setLearn] = useState(true);
-  useEffect(() => { learningEnabled().then(setLearn); }, []);
   return (
     <>
       <SectionTitle>Ecrã inicial, estilo</SectionTitle>
@@ -447,13 +457,6 @@ function HomeSettings() {
         <Chip label="Com nomes" active={prefs.labels} onPress={() => setPrefs({ labels: true })} />
         <Chip label="Só ícones" active={!prefs.labels} onPress={() => setPrefs({ labels: false })} />
       </Chips>
-      <SectionTitle>Aprendizagem no aparelho</SectionTitle>
-      <T size={14} muted>O NOTHING conta as apps que abre e a que horas, para sugerir a app certa no estilo Inteligente. Os dados ficam só neste aparelho.</T>
-      <Chips>
-        <Chip label="Ligada" active={learn} onPress={() => { setLearn(true); setLearning(true); }} />
-        <Chip label="Desligada" active={!learn} onPress={() => { setLearn(false); setLearning(false); }} />
-      </Chips>
-      <Button kind="ghost" label="Apagar o que foi aprendido" onPress={() => clearUsage()} />
     </>
   );
 }
@@ -489,22 +492,214 @@ function InternalAccess() {
   );
 }
 
-export function SettingsScreen() {
-  const { pref, setPref } = useTheme();
+const SECTIONS: { id: string; title: string; desc: string }[] = [
+  { id: 'aparencia', title: 'Aparência', desc: 'Tema, cor de destaque, fundos e ícones' },
+  { id: 'inicio', title: 'Ecrã inicial', desc: 'Estilo, widgets, grelha, ícones e apps ocultas' },
+  { id: 'bloqueio', title: 'Bloqueio e fundos', desc: 'Fundo dinâmico do bloqueio e fundo animado' },
+  { id: 'notificacoes', title: 'Notificações e atalhos', desc: 'Central, acesso às notificações e Definições rápidas' },
+  { id: 'desempenho', title: 'Desempenho', desc: 'Animações, funcionamento em segundo plano, armazenamento' },
+  { id: 'privacidade', title: 'Privacidade', desc: 'Dados no aparelho, aprendizagem e permissões' },
+  { id: 'copia', title: 'Cópia de segurança', desc: 'Exportar e restaurar a configuração' },
+  { id: 'sobre', title: 'Sobre', desc: 'Versão, actualizações e avisos legais' },
+];
+
+function AppearanceSettings() {
+  const { theme, pref, setPref, accent, setAccent } = useTheme();
+  const { go } = useNav();
   const opts: [ThemePref, string][] = [['system', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']];
   return (
-    <Screen title="Definições">
-      <LauncherSettings />
-      <HomeSettings />
-      <SystemSettings />
-      <SectionTitle>Aparência</SectionTitle>
+    <>
+      <SectionTitle>Tema</SectionTitle>
       <Chips>{opts.map(([v, l]) => <Chip key={v} label={l} active={pref === v} onPress={() => setPref(v)} />)}</Chips>
-      <SectionTitle>Fontes e licenças</SectionTitle>
-      {getModules().flatMap((m) => m.sources.map((s) => <Row key={m.id + s.name} title={`${m.title}: ${s.name}`} subtitle={s.licence} />))}
-      <SectionTitle>Privacidade</SectionTitle>
-      <T size={14} muted>Progresso, tarefas, favoritos e preferências ficam guardados só neste aparelho. A localização é usada no momento para o tempo e para lugares próximos, e não é guardada. O chat envia o nome escolhido e as mensagens para o servidor configurado.</T>
-      <T size={12} muted>Fonte de pontos: DotoRedondo, licença SIL Open Font License.</T>
+      <T size={13} muted>Automático segue o modo claro ou escuro do Android.</T>
+      <SectionTitle>Cor de destaque</SectionTitle>
+      <View style={{ flexDirection: 'row', gap: 14, flexWrap: 'wrap' }}>
+        {(Object.keys(ACCENTS) as AccentName[]).map((a) => (
+          <Pressable key={a} onPress={() => setAccent(a)} accessibilityRole="radio" accessibilityState={{ selected: accent === a }} accessibilityLabel={a}
+            style={{ width: 48, height: 48, borderRadius: 24, borderWidth: accent === a ? 3 : 0, borderColor: theme.ink, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: ACCENTS[a] }} />
+          </Pressable>
+        ))}
+      </View>
+      <T size={13} muted>A cor muda em todo o NOTHING. Os widgets do Android e o fundo do bloqueio mantêm o vermelho do tema Ponto.</T>
+      <SectionTitle>Fundos, ícones e widgets do Android</SectionTitle>
+      <Row title="Tema Ponto" subtitle="Fundos em pontos, ícones e widgets nativos" onPress={() => go('ponto')} />
+    </>
+  );
+}
+
+function NotificationSettings() {
+  const [st, setSt] = useState(() => { try { return Ponto?.controlState() ?? null; } catch { return null; } });
+  const [msg, setMsg] = useState<string | null>(null);
+  const { go } = useNav();
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (a) => { if (a === 'active') try { setSt(Ponto?.controlState() ?? null); } catch {} });
+    return () => sub.remove();
+  }, []);
+  if (!Ponto) return <T muted>Disponível na app instalada no Android.</T>;
+  const tile = (k: 'fdaie' | 'music') => { const ok = Ponto!.requestTile(k); setMsg(ok ? 'O Android vai perguntar se quer juntar o atalho.' : 'Junte o atalho ao editar as Definições rápidas, no lápis do painel do Android.'); };
+  return (
+    <>
+      <SectionTitle>Central do NOTHING</SectionTitle>
+      <T size={14} muted>Puxe para baixo no topo do ecrã inicial: à esquerda abre as notificações, à direita o controlo. O Android não deixa substituir a cortina de notificações do sistema.</T>
+      <Row title="Abrir a Central" onPress={() => go(null, 'central')} />
+      <Row title={st?.notificationAccess ? 'Acesso às notificações: ligado' : 'Acesso às notificações: desligado'} subtitle="Necessário para ver e limpar notificações e controlar a música de outras apps" onPress={() => Ponto?.openNotificationAccess()} />
+      <Row title={st?.dndAccess ? 'Não incomodar: autorizado' : 'Não incomodar: por autorizar'} subtitle="Permite ligar o Não incomodar a partir da Central" onPress={() => Ponto?.openDndAccess()} />
+      <Row title="Notificações do NOTHING" subtitle="Leitor de música e avisos da app, nas definições do Android" onPress={() => Ponto?.openAppNotifications()} />
+      <SectionTitle>Definições rápidas do Android</SectionTitle>
+      <T size={14} muted>Dois atalhos para o painel do Android: FDAIE e Música. Abrem o NOTHING no ecrã certo.</T>
+      <Row title="Juntar o atalho FDAIE" onPress={() => tile('fdaie')} />
+      <Row title="Juntar o atalho Música" onPress={() => tile('music')} />
+      {msg && <T size={13} muted>{msg}</T>}
+    </>
+  );
+}
+
+const fmtBytes = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
+
+function PerformanceSettings() {
+  const [motion, setMotion] = useState<MotionPref>(getMotionPref());
+  const [info, setInfo] = useState<{ cache: number; data: number } | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [bg, setBg] = useState<boolean | null>(null);
+  const isDefault = useIsDefaultLauncher();
+  const d = device();
+  const v = currentVersion();
+  const read = () => { try { setInfo(Ponto?.storageInfo() ?? null); setBg(Ponto?.ignoresBatteryOptimizations() ?? null); } catch {} };
+  useEffect(() => { read(); const sub = AppState.addEventListener('change', (a) => a === 'active' && read()); return () => sub.remove(); }, []);
+  const clear = async () => {
+    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith('nothing:http:'));
+    await AsyncStorage.multiRemove(keys);
+    try { Ponto?.clearIconCache(); } catch {}
+    read();
+    setMsg(`Cache limpa: ${keys.length} respostas guardadas e os ícones das apps. Os ícones voltam a ser criados ao abrir a gaveta.`);
+  };
+  return (
+    <>
+      <SectionTitle>Animações</SectionTitle>
+      <Chips>
+        {([['auto', 'Automático'], ['completas', 'Completas'], ['reduzidas', 'Reduzidas']] as [MotionPref, string][]).map(([k, l]) => <Chip key={k} label={l} active={motion === k} onPress={() => { setMotion(k); setMotionPref(k); }} />)}
+      </Chips>
+      <T size={13} muted>Reduzidas desliga a abertura, o abanar dos widgets e as barras do leitor. Automático segue a opção do Android.</T>
+      {!!Ponto && (
+        <>
+          <SectionTitle>Segundo plano</SectionTitle>
+          <T size={14} muted>{d?.isHuawei ? 'No Huawei, o gestor de arranque pode fechar o NOTHING e voltar ao ecrã inicial da Huawei. Em Arranque de apps, desligue Gerir automaticamente e ligue as três opções para o NOTHING.' : 'Se o Android fechar o NOTHING em segundo plano, o ecrã inicial demora a voltar. Retire o NOTHING da optimização de bateria.'}</T>
+          <Row title={bg ? 'Optimização de bateria: o NOTHING está isento' : 'Optimização de bateria: o NOTHING pode ser fechado'} subtitle={d?.isHuawei ? 'Abrir o gestor de arranque' : 'Abrir as definições de bateria'} onPress={() => Ponto?.openBackgroundSettings()} />
+          <SectionTitle>Armazenamento</SectionTitle>
+          {info && <T size={14} muted>{`Cache: ${fmtBytes(info.cache)}. Dados da app: ${fmtBytes(info.data)}.`}</T>}
+          <Button kind="ghost" label="Limpar a cache" onPress={clear} />
+          {msg && <T size={13} muted>{msg}</T>}
+          <SectionTitle>Diagnóstico</SectionTitle>
+          <T size={13} muted selectable>{[
+            d ? `${d.manufacturer} ${d.model}, Android API ${d.sdk}, ${d.isTablet ? 'tablet' : 'telefone'}` : '',
+            d ? `Serviços: ${d.hasPlayStore ? 'Google Play' : 'sem Google Play'}${d.hasAppGallery ? ', AppGallery' : ''}` : '',
+            `Ecrã inicial: ${isDefault ? 'NOTHING' : 'outro launcher'}`,
+            v ? `Versão ${v.name} (${v.code})` : '',
+          ].filter(Boolean).join('\n')}</T>
+          <T size={12} muted>Pode copiar este texto e enviá-lo quando relatar um problema.</T>
+        </>
+      )}
+    </>
+  );
+}
+
+function PrivacySettings() {
+  const [learn, setLearn] = useState(true);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => { learningEnabled().then(setLearn); }, []);
+  return (
+    <>
+      <SectionTitle>Dados</SectionTitle>
+      <T size={14} muted>Tarefas, progresso, favoritos, widgets e preferências ficam só neste aparelho. A localização é usada no momento para o tempo e para lugares próximos, e não é guardada. O chat e o FDAIE, quando ligados a um servidor, enviam o que escrever para esse servidor.</T>
+      <SectionTitle>Aprendizagem no aparelho</SectionTitle>
+      <T size={14} muted>O NOTHING conta as apps que abre e a que horas, para sugerir a app certa. Os dados ficam só neste aparelho.</T>
+      <Chips>
+        <Chip label="Ligada" active={learn} onPress={() => { setLearn(true); setLearning(true); }} />
+        <Chip label="Desligada" active={!learn} onPress={() => { setLearn(false); setLearning(false); }} />
+      </Chips>
+      <Button kind="ghost" label="Apagar o que foi aprendido" onPress={async () => { await clearUsage(); setMsg('Aprendizagem apagada.'); }} />
+      {!!Ponto && (
+        <>
+          <SectionTitle>Permissões</SectionTitle>
+          <Row title="Permissões do NOTHING" subtitle="Localização, calendário, notificações e outras, nas definições do Android" onPress={() => Ponto?.openOwnAppInfo()} />
+        </>
+      )}
+      {msg && <T size={13} muted>{msg}</T>}
+    </>
+  );
+}
+
+function BackupSettings() {
+  const [text, setText] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const exportAll = async () => {
+    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith('nothing:') && !k.startsWith('nothing:http:'));
+    const pairs = await AsyncStorage.multiGet(keys);
+    const data = { app: 'NOTHING', version: 1, at: new Date().toISOString(), data: Object.fromEntries(pairs) };
+    await Share.share({ message: JSON.stringify(data), title: 'Cópia do NOTHING' });
+  };
+  const restore = async () => {
+    try {
+      const j = JSON.parse(text.trim());
+      if (j?.app !== 'NOTHING' || typeof j.data !== 'object') throw new Error('formato');
+      const pairs = Object.entries(j.data).filter(([k, v]) => k.startsWith('nothing:') && !k.startsWith('nothing:http:') && typeof v === 'string') as [string, string][];
+      await AsyncStorage.multiSet(pairs);
+      setMsg(`Restaurados ${pairs.length} itens. Feche e volte a abrir o NOTHING para os ver.`);
+      setText(''); setConfirm(false);
+    } catch {
+      setMsg('O texto colado não é uma cópia do NOTHING.');
+    }
+  };
+  return (
+    <>
+      <SectionTitle>Exportar</SectionTitle>
+      <T size={14} muted>Cria uma cópia de preferências, widgets, barra inferior, tarefas e progresso. Pode guardá-la no Drive, enviá-la para si por email ou para outro telefone.</T>
+      <Button kind="accent" label="Exportar a configuração" onPress={exportAll} />
+      <SectionTitle>Restaurar</SectionTitle>
+      <T size={14} muted>Cole aqui o texto de uma cópia. Os itens com o mesmo nome são substituídos.</T>
+      <Field value={text} onChangeText={(t) => { setText(t); setConfirm(false); }} placeholder="Cole a cópia aqui" multiline style={{ minHeight: 90 }} />
+      {!confirm
+        ? <Button kind="ghost" label="Restaurar" disabled={!text.trim()} onPress={() => setConfirm(true)} />
+        : <Button kind="accent" label="Confirmar: substituir a configuração" onPress={restore} />}
+      {msg && <T size={13} muted>{msg}</T>}
+    </>
+  );
+}
+
+function AboutSettings() {
+  return (
+    <>
+      <UpdateSettings />
+      <SectionTitle>Avisos legais</SectionTitle>
+      <T size={13} muted>NOTHING, código aberto com licença MIT. A fonte Doto segue a SIL Open Font License 1.1. As fontes de dados e as suas licenças estão listadas no repositório.</T>
+      <Row title="Licença e fontes de dados" subtitle="github.com/ruifrcosta/Nothing_to_do_rc" onPress={() => Linking.openURL('https://github.com/ruifrcosta/Nothing_to_do_rc#2-fontes-de-dados')} />
       <InternalAccess />
+    </>
+  );
+}
+
+export function SettingsScreen({ params }: { params?: { section?: string } }) {
+  const { go } = useNav();
+  const section = SECTIONS.find((x) => x.id === params?.section);
+  if (!section) {
+    return (
+      <Screen title="Definições">
+        {SECTIONS.map((x) => <Row key={x.id} title={x.title} subtitle={x.desc} onPress={() => go(null, 'settings', { section: x.id })} />)}
+      </Screen>
+    );
+  }
+  return (
+    <Screen title={section.title}>
+      {section.id === 'aparencia' && <AppearanceSettings />}
+      {section.id === 'inicio' && <><LauncherSettings /><HomeSettings /></>}
+      {section.id === 'bloqueio' && <LockSettings />}
+      {section.id === 'notificacoes' && <NotificationSettings />}
+      {section.id === 'desempenho' && <PerformanceSettings />}
+      {section.id === 'privacidade' && <PrivacySettings />}
+      {section.id === 'copia' && <BackupSettings />}
+      {section.id === 'sobre' && <AboutSettings />}
     </Screen>
   );
 }
