@@ -7,6 +7,9 @@ import { useNav } from './core/nav';
 import { useTheme, type ThemePref } from './core/theme';
 import { usePlayer } from './core/player';
 import { globalSearch, type GroupedResults } from './core/search';
+import { Ponto } from '../modules/ponto';
+import { WidgetGrid } from './home/widgets';
+import { checkUpdate, currentVersion, lockEnabled, refreshLockScreen, setLockEnabled, useInstaller, useUpdate } from './core/system';
 import { clearUsage, learningEnabled, scoreNow, setLearning } from './core/usage';
 import { isPreview } from './core/preview';
 import { Button, Card, Chip, Chips, Dot, Field, Loading, Row, Screen, SectionTitle, T } from './ui/kit';
@@ -56,6 +59,7 @@ function LauncherPrompt() {
 }
 
 const STYLES: { id: HomeStyle; label: string; desc: string }[] = [
+  { id: 'widgets', label: 'Widgets', desc: 'Widgets com dados reais. Toque sem largar num widget para editar.' },
   { id: 'inteligente', label: 'Inteligente', desc: 'Sugere apps conforme a hora e o uso.' },
   { id: 'grelha', label: 'Grelha', desc: 'Todas as apps do NOTHING numa grelha.' },
   { id: 'minimal', label: 'Minimal', desc: 'Relógio grande e nomes das apps, sem ícones.' },
@@ -177,6 +181,33 @@ export function HomeScreen() {
     </>
   );
 
+  if (style === 'widgets') {
+    return (
+      <View style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: DOCK_SPACE + insets.bottom + 20, gap: 16 }} showsVerticalScrollIndicator={false}>
+          <Animated.View {...pull.panHandlers} style={[fade, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', maxWidth: 720, width: '100%', alignSelf: 'center' }]}>
+            <T muted size={13} style={{ textTransform: 'capitalize' }}>{date}</T>
+            <View style={{ flexDirection: 'row' }}>
+              <Pressable onPress={() => go(null, 'search')} accessibilityRole="search" accessibilityLabel="Pesquisar" hitSlop={10} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 15, height: 15, borderRadius: 8, borderWidth: 2, borderColor: theme.ink }} />
+              </Pressable>
+              <Pressable onPress={() => go(null, 'central')} accessibilityRole="button" accessibilityLabel="Central de notificações e controlo" hitSlop={10} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 18, gap: 4 }}>{[0, 1].map((i) => <View key={i} style={{ height: 3, borderRadius: 1.5, width: i ? 12 : 18, backgroundColor: theme.ink }} />)}</View>
+              </Pressable>
+              <Pressable onPress={() => go(null, 'settings')} accessibilityRole="button" accessibilityLabel="Definições" hitSlop={10} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === 2 ? theme.accent : theme.ink }} />)}</View>
+              </Pressable>
+            </View>
+          </Animated.View>
+          <LauncherPrompt />
+          <UpdateBanner />
+          <WidgetGrid onOpenMenu={() => setPicker(true)} />
+        </ScrollView>
+        {overlays}
+      </View>
+    );
+  }
+
   if (style === 'paginas') {
     const perPage = cols * Math.max(3, Math.floor((height - insets.top - DOCK_SPACE - 140) / 104));
     const all = [...modItems, ...appItems];
@@ -189,6 +220,7 @@ export function HomeScreen() {
             {header}
             {search}
             <LauncherPrompt />
+          <UpdateBanner />
             <ScrollView contentContainerStyle={{ gap: 14, paddingBottom: DOCK_SPACE }} showsVerticalScrollIndicator={false}><Cards /></ScrollView>
           </View>
           {pages.map((items, i) => (
@@ -216,6 +248,7 @@ export function HomeScreen() {
         )}
         {style !== 'minimal' && search}
         <LauncherPrompt />
+          <UpdateBanner />
 
         {style === 'inteligente' && (
           <>
@@ -353,6 +386,50 @@ export function SearchScreen() {
   );
 }
 
+/** Aviso de versão nova no ecrã inicial, com instalação num toque. */
+function UpdateBanner() {
+  const u = useUpdate();
+  const { progress, install } = useInstaller();
+  const [note, setNote] = useState<string | null>(null);
+  if (!u) return null;
+  const busy = progress.state === 'downloading' || progress.state === 'installing' || progress.state === 'confirm';
+  return (
+    <Card>
+      <Dot size={20}>Versão {u.version}</Dot>
+      <T size={14} muted style={{ marginTop: 6 }}>{busy ? (progress.state === 'downloading' ? `A descarregar, ${Math.max(0, progress.progress)}%` : 'Confirme a instalação no ecrã do Android.') : 'Há uma versão nova do NOTHING. Descarrega aqui e o Android pede para confirmar a instalação.'}</T>
+      {progress.state === 'error' && <T size={13} style={{ marginTop: 6, color: '#E5322D' }}>A actualização falhou. Tente de novo.</T>}
+      {note && <T size={13} muted style={{ marginTop: 6 }}>{note}</T>}
+      {!busy && <View style={{ marginTop: 12 }}><Button kind="accent" label="Actualizar" onPress={() => { const r = install(u); if (r === 'permission') setNote('Autorize o NOTHING a instalar actualizações e toque de novo em Actualizar.'); }} /></View>}
+    </Card>
+  );
+}
+
+function SystemSettings() {
+  const [lock, setLock] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const v = currentVersion();
+  useEffect(() => { lockEnabled().then(setLock); }, []);
+  if (!Ponto) return null;
+  return (
+    <>
+      <SectionTitle>Ecrã de bloqueio</SectionTitle>
+      <T size={14} muted>O NOTHING desenha o fundo do bloqueio com a semana, a agenda, o tempo e a frase do dia, e refaz-o quando a informação muda. O relógio, o PIN e a impressão digital continuam a ser os do Android.</T>
+      <Chips>
+        <Chip label="Dinâmico" active={lock} onPress={async () => { setLock(true); setBusy(true); await setLockEnabled(true); setBusy(false); setMsg('Fundo do bloqueio aplicado.'); }} />
+        <Chip label="Desligado" active={!lock} onPress={() => { setLock(false); setLockEnabled(false); setMsg('O fundo actual fica até escolher outro.'); }} />
+      </Chips>
+      {lock && <Button kind="ghost" label={busy ? 'A aplicar' : 'Actualizar agora'} onPress={async () => { setBusy(true); const ok = await refreshLockScreen(true); setBusy(false); setMsg(ok ? 'Fundo do bloqueio actualizado.' : 'O Android não deixou mudar o fundo do bloqueio.'); }} />}
+      <T size={14} muted>Fundo animado: relógio em pontos, semana e bateria, redesenhado a cada minuto. Nos aparelhos que o permitem, o Android deixa aplicá-lo também ao bloqueio.</T>
+      <Button kind="ghost" label="Escolher o fundo animado" onPress={() => Ponto?.openLiveWallpaper()} />
+      {msg && <T size={13} muted>{msg}</T>}
+      <SectionTitle>Actualizações</SectionTitle>
+      <T size={14} muted>{v ? `Versão instalada: ${v.name} (${v.code}).` : ''} O NOTHING verifica as versões novas ao abrir e mostra um aviso no ecrã inicial.</T>
+      <Button kind="ghost" label="Procurar actualização" onPress={async () => { try { const u = await checkUpdate(true); setMsg(u ? `Versão ${u.version} disponível no ecrã inicial.` : 'Já tem a versão mais recente.'); } catch { setMsg('Sem ligação ao servidor de versões.'); } }} />
+    </>
+  );
+}
+
 function HomeSettings() {
   const prefs = usePrefs();
   const [learn, setLearn] = useState(true);
@@ -419,6 +496,7 @@ export function SettingsScreen() {
     <Screen title="Definições">
       <LauncherSettings />
       <HomeSettings />
+      <SystemSettings />
       <SectionTitle>Aparência</SectionTitle>
       <Chips>{opts.map(([v, l]) => <Chip key={v} label={l} active={pref === v} onPress={() => setPref(v)} />)}</Chips>
       <SectionTitle>Fontes e licenças</SectionTitle>

@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src=".github/readme/logo.png" alt="Logotipo do NOTHING: a letra N em pontos com um ponto vermelho" width="96">
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/hero-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/hero-claro.svg">
@@ -74,7 +76,7 @@ Para actualizar, descarregue o APK mais recente e instale por cima. Os dados gua
 <summary>O que cada app do NOTHING faz</summary>
 <br>
 
-**Página inicial.** Relógio em pontos e cinco estilos à escolha (toque sem largar no relógio): Inteligente, que sugere apps conforme a hora e o uso; Grelha; Minimal, só com nomes; Páginas, na horizontal; e Painel, só com cartões. Tamanho dos ícones, número de colunas e apps ocultas mudam-se em Definições. A aprendizagem fica no aparelho e pode ser desligada ou apagada.
+**Página inicial.** Por omissão, o ecrã de Widgets: relógio analógico, tempo, data, lanterna, música a tocar, bateria, próximo feriado, agenda, FDAIE e frase do dia, todos com dados reais. Toque sem largar num widget para mover, mudar o tamanho, remover ou adicionar. Há mais cinco estilos (toque sem largar no relógio): Inteligente, que sugere apps conforme a hora e o uso; Grelha; Minimal, só com nomes; Páginas, na horizontal; e Painel, só com cartões. Tamanho dos ícones, número de colunas e apps ocultas mudam-se em Definições. A aprendizagem fica no aparelho e pode ser desligada ou apagada.
 
 | Módulo | O que tem | Funciona sem internet |
 |---|---|---|
@@ -94,6 +96,8 @@ Para actualizar, descarregue o APK mais recente e instale por cima. Os dados gua
 | Calendário | Mês em pontos com os dias ocupados, eventos do dia e próximos, criar evento no calendário do aparelho | Sim |
 | Correio | Mensagens novas do Gmail, Outlook, Samsung Email, Huawei Email e outras apps de email, com remetente e início do texto; toque para abrir na app | Sim |
 | Central | Puxar para baixo no topo do ecrã inicial: notificações de todas as apps (abrir e limpar) e controlo (lanterna, volume, brilho, não incomodar, som, música a tocar, Wi-Fi, dados, Bluetooth) | Sim |
+| Ecrã de bloqueio | Fundo do bloqueio refeito pelo NOTHING com a semana, a agenda, o tempo e a frase do dia, sempre que a informação muda; fundo animado com relógio em pontos, semana e bateria. O relógio, o PIN e a biometria continuam a ser os do Android | Sim |
+| Actualizações | A app verifica as versões novas ao abrir; aparece um aviso no ecrã inicial e o Android pede para confirmar a instalação, sem passar pelo navegador | Não |
 
 **Comum a todos os módulos:** modo claro, escuro ou automático (Definições), estados de carregamento, mensagem clara quando uma fonte falha com botão para repetir, e recurso à última versão guardada ou a conteúdo próprio da app.
 

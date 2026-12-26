@@ -43,6 +43,14 @@ export type PontoNative = {
   setRinger(mode: 'normal' | 'vibrate' | 'silent'): boolean;
   openPanel(kind: 'wifi' | 'internet' | 'bluetooth' | 'volume' | 'nfc' | 'location' | 'airplane' | 'battery' | 'display' | 'hotspot'): boolean;
   openEmail(): boolean;
+  setLockScreen(dark: boolean, labels: string[], texts: string[], day: number): Promise<boolean>;
+  openLiveWallpaper(): boolean;
+  isLiveWallpaperActive(): boolean;
+  appVersion(): { name: string; code: number };
+  canInstallUpdates(): boolean;
+  openInstallPermission(): boolean;
+  startUpdate(url: string): boolean;
+  updateState(): { state: 'idle' | 'downloading' | 'confirm' | 'installing' | 'done' | 'error'; progress: number; error: string | null };
 };
 
 export type SysNotification = { key: string; package: string; app: string; title: string; text: string; time: number; clearable: boolean; category: string };

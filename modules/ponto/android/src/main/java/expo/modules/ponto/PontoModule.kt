@@ -127,6 +127,30 @@ class PontoModule : Module() {
         Function("openPanel") { kind: String -> start(Central.panel(kind)) || start(Intent(Settings.ACTION_SETTINGS)) }
         Function("openEmail") { start(Central.emailIntent()) }
 
+        /** Ecrã de bloqueio dinâmico: imagem com a informação do dia, só no bloqueio (FLAG_LOCK). */
+        AsyncFunction("setLockScreen") { dark: Boolean, labels: List<String>, texts: List<String>, day: Int ->
+            LockScreen.apply(ctx, dark, labels.zip(texts).map { LockScreen.Item(it.first, it.second) }, day)
+        }
+
+        /** Abre a escolha do fundo animado do NOTHING; o Android pergunta onde o aplicar. */
+        Function("openLiveWallpaper") {
+            val comp = ComponentName(ctx, PontoWallpaper::class.java)
+            start(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, comp)) ||
+                start(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
+        }
+
+        Function("isLiveWallpaperActive") {
+            WallpaperManager.getInstance(ctx).wallpaperInfo?.serviceName == PontoWallpaper::class.java.name
+        }
+
+        Function("appVersion") { mapOf("name" to Updater.versionName(ctx), "code" to Updater.versionCode(ctx).toDouble()) }
+        Function("canInstallUpdates") { Updater.canInstall(ctx) }
+        Function("openInstallPermission") {
+            if (Build.VERSION.SDK_INT >= 26) start(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))) else false
+        }
+        Function("startUpdate") { url: String -> Updater.start(ctx, url); true }
+        Function("updateState") { mapOf("state" to Updater.state, "progress" to Updater.progress, "error" to Updater.error) }
+
         /** Telefones ficam na vertical; tablets rodam com o aparelho. */
         Function("fitOrientation") {
             val act = appContext.currentActivity ?: return@Function false

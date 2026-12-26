@@ -121,7 +121,7 @@ export function Dock() {
   return (
     <View {...pan.panHandlers} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: insets.bottom + 10, alignItems: 'center' }}>
       <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line, marginBottom: 8 }} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.line, borderRadius: 40, paddingHorizontal: 10, paddingVertical: 2, maxWidth: 560 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, maxWidth: 560 }}>
         {items.map((it) => (
           <AppIcon key={it.key} label={it.label} glyph={it.glyph} image={it.image} size={size} width={size + 12} showLabel={false} onPress={it.open} onLongPress={() => setMenu(it.menu)} />
         ))}

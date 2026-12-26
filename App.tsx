@@ -11,12 +11,15 @@ import { PlayerProvider } from './src/core/player';
 import { ExternalAppProvider } from './src/ui/ExternalAppSheet';
 import { MiniPlayer, resolveScreen } from './src/screens';
 import { Intro } from './src/ui/intro';
+import { setLockDark, watchSystem } from './src/core/system';
 
 function Shell() {
   const { theme } = useTheme();
   const { route } = useNav();
   // Telefones na vertical; tablets rodam com o aparelho.
   useEffect(() => { try { Ponto?.fitOrientation(); } catch {} }, []);
+  // O bloqueio segue o tema do NOTHING; a verificação de actualizações corre ao abrir e ao voltar.
+  useEffect(() => { setLockDark(theme.mode === 'dark'); watchSystem(); }, [theme.mode]);
   const Screen = resolveScreen(route.moduleId, route.screen);
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg, ...(Platform.OS === 'web' ? { height: '100%' as any } : {}) }}>

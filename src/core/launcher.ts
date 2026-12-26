@@ -169,10 +169,10 @@ export function openInstalled(a: Pick<InstalledApp, 'package'> & { activity?: st
 
 // ---- preferências do ecrã inicial
 
-export type HomeStyle = 'grelha' | 'inteligente' | 'minimal' | 'paginas' | 'painel';
+export type HomeStyle = 'widgets' | 'grelha' | 'inteligente' | 'minimal' | 'paginas' | 'painel';
 export type IconSize = 'pequeno' | 'medio' | 'grande';
 export type LauncherPrefs = { style: HomeStyle; iconSize: IconSize; columns: 0 | 4 | 5 | 6; hidden: string[]; labels: boolean };
-const DEFAULT_PREFS: LauncherPrefs = { style: 'inteligente', iconSize: 'medio', columns: 0, hidden: [], labels: true };
+const DEFAULT_PREFS: LauncherPrefs = { style: 'widgets', iconSize: 'medio', columns: 0, hidden: [], labels: true };
 let prefs: LauncherPrefs | null = null;
 const prefListeners = new Set<(p: LauncherPrefs) => void>();
 

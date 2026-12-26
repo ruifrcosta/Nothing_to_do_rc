@@ -13,7 +13,7 @@ const DIAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 const hhmm = (d: Date) => d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
 
-async function readEvents(days = 45): Promise<State> {
+export async function readEvents(days = 45): Promise<State> {
   if (Platform.OS === 'web') return { status: 'unsupported', events: [], writable: null };
   const perm = await Calendar.requestCalendarPermissionsAsync();
   if (perm.status !== 'granted') return { status: 'denied', events: [], writable: null };

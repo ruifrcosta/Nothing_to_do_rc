@@ -28,6 +28,10 @@ jobs:
           cache: gradle
       - name: Instalar dependências
         run: npm ci
+      - name: Numerar a versão
+        # O número de compilação passa a versionCode, para a app saber que há versão nova e o Android aceitar a actualização.
+        run: |
+          node -e "const f='app.json';const j=require('./'+f);j.expo.version='1.0.${{ github.run_number }}';j.expo.android.versionCode=${{ github.run_number }};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
       - name: Gerar o projecto Android
         run: npx expo prebuild --platform android --no-install
       - name: Compilar
@@ -55,5 +59,7 @@ jobs:
             2. Abra o ficheiro. Na primeira vez, o Android pede autorização para instalar apps desconhecidas: permita e volte a tocar no ficheiro.
             3. Se o Play Protect avisar, toque em Mais detalhes e Instalar mesmo assim. O aviso aparece porque a app não vem da Play Store.
             4. Abra o NOTHING e toque em Escolher para o usar como ecrã inicial.
+
+            Depois desta versão, as seguintes chegam dentro da app: aparece um aviso no ecrã inicial e basta tocar em Actualizar.
 
             Link directo para a versão mais recente: https://github.com/ruifrcosta/Nothing_to_do_rc/releases/latest/download/nothing.apk
