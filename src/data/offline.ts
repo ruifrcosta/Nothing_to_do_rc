@@ -61,7 +61,7 @@ export const TV_CHANNELS = [
   { id: 'dw', name: 'DW News', lang: 'Inglês', web: 'https://www.dw.com/en/live-tv/channel-english', youtube: '@dwnews' },
   { id: 'france24', name: 'France 24', lang: 'Inglês', web: 'https://www.france24.com/en/live', youtube: '@FRANCE24English' },
   { id: 'aje', name: 'Al Jazeera English', lang: 'Inglês', web: 'https://www.aljazeera.com/live/', youtube: '@aljazeeraenglish' },
-  { id: 'euronews', name: 'Euronews', lang: 'Várias', web: 'https://www.euronews.com/live', youtube: '@euronews' },
+  { id: 'euronews', name: 'Euronews', lang: 'Português', web: 'https://pt.euronews.com/live', youtube: '' },
   { id: 'nasa', name: 'NASA', lang: 'Inglês', web: 'https://plus.nasa.gov/', youtube: '@NASA' },
   { id: 'rtp', name: 'RTP Play', lang: 'Português', web: 'https://www.rtp.pt/play/direto', youtube: '' },
 ];

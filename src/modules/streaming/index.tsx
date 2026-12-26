@@ -12,11 +12,10 @@ import { TV_CHANNELS } from '../../data/offline';
 import { Attribution, Button, Chip, Chips, Dot, EmptyState, ErrorState, Loading, Screen, SearchField, SectionTitle, SourceNote, T } from '../../ui/kit';
 import { useExternalApp } from '../../ui/ExternalAppSheet';
 import { Cover, fmt, fmtLong, Hero, MediaRow } from '../audio/ui';
-import { channels, COUNTRIES, listUrl, type Channel } from './iptv';
 
 /*
  * Filmes e séries: filmes de domínio público do Internet Archive, informação de séries do TVmaze
- * e canais de TV em directo das listas públicas do iptv-org. Tudo legal e sem chave.
+ * e canais de TV em directo apenas nos sites e canais oficiais de cada emissora. Tudo legal e sem chave.
  */
 
 // ---- Filmes: Internet Archive, só itens marcados como domínio público ou Creative Commons
@@ -256,62 +255,25 @@ function Series() {
   );
 }
 
-function ChannelList({ list }: { list: Channel[] }) {
-  const { go } = useNav();
-  return (
-    <View>
-      {list.map((c, i) => (
-        <MediaRow key={c.id} title={c.name} subtitle={[c.categories.slice(0, 2).join(', '), c.quality, ...c.notes].filter(Boolean).join(', ') || 'Em directo'} last={i === list.length - 1}
-          left={<Cover uri={c.logo} seed={c.name} width={48} radius={12} />} onPress={() => go('streaming', 'channel', { channel: c })} />
-      ))}
-    </View>
-  );
-}
-
-function CountryChannels({ code, label, filter, limit }: { code: string; label: string; filter: string; limit?: number }) {
-  const r = useResource({ load: () => channels(code), cacheUrl: listUrl(code), deps: [code] });
-  const f = filter.toLowerCase();
-  const list = (r.data ?? []).filter((c) => !f || c.name.toLowerCase().includes(f));
-  return (
-    <>
-      <SectionTitle>{label}</SectionTitle>
-      <Status r={r} label="A carregar os canais" />
-      {list.length > 0 && <ChannelList list={limit ? list.slice(0, limit) : list} />}
-      {r.data && !list.length && <T size={14} muted>{f ? `Sem canais com "${filter}".` : 'Sem canais com sinal público de momento.'}</T>}
-    </>
-  );
-}
-
+/**
+ * TV em directo: só as emissões que cada canal publica no seu próprio site ou canal oficial.
+ * O NOTHING não junta nem reproduz sinais de listas de terceiros.
+ */
 function Canais() {
   const openExternal = useExternalApp();
-  const [country, setCountry] = useRouteState<string>('tvCountry', '');
-  const [filter, setFilter] = useState('');
-  const others = COUNTRIES.filter((c) => c.code !== 'ao' && c.code !== 'pt');
+  const list = [...TV_CHANNELS].sort((a, b) => Number(b.lang === 'Português') - Number(a.lang === 'Português'));
   return (
     <>
-      <SearchField placeholder="Filtrar canais pelo nome" value={filter} onChangeText={setFilter} onSubmit={setFilter} />
-      <Chips>
-        <Chip label="Angola e Portugal" active={!country} onPress={() => setCountry('')} />
-        {others.map((c) => <Chip key={c.code} label={c.label} active={country === c.code} onPress={() => setCountry(c.code)} />)}
-      </Chips>
-      {country ? (
-        <CountryChannels code={country} label={COUNTRIES.find((c) => c.code === country)?.label ?? ''} filter={filter} />
-      ) : (
-        <>
-          <CountryChannels code="ao" label="Angola" filter={filter} />
-          <CountryChannels code="pt" label="Portugal" filter={filter} />
-          <SectionTitle>Noutros serviços</SectionTitle>
-          <View>
-            {TV_CHANNELS.map((c, i) => (
-              <MediaRow key={c.id} title={c.name} subtitle={`Directo no site oficial, ${c.lang}`} last={i === TV_CHANNELS.length - 1} left={<Cover seed={c.name} width={48} radius={12} />}
-                onPress={() => c.youtube
-                  ? openExternal({ appId: 'youtube', deepLink: `youtube://www.youtube.com/${c.youtube}/live`, androidDeepLink: `https://www.youtube.com/${c.youtube}/live`, webUrl: c.web, alternative: { label: 'Abrir no YouTube pelo navegador', run: () => openExternal({ appId: 'none', webUrl: `https://www.youtube.com/${c.youtube}/live` }) } })
-                  : openExternal({ appId: 'none', webUrl: c.web })} />
-            ))}
-          </View>
-        </>
-      )}
-      <Attribution>Lista de canais: iptv-org, domínio público. O sinal é publicado por cada canal; alguns podem estar fora do ar.</Attribution>
+      <SectionTitle>Em directo nos canais oficiais</SectionTitle>
+      <View>
+        {list.map((c, i) => (
+          <MediaRow key={c.id} title={c.name} subtitle={`Site oficial do canal, em ${c.lang.toLowerCase()}`} last={i === list.length - 1} left={<Cover seed={c.name} width={48} radius={12} />}
+            onPress={() => c.youtube
+              ? openExternal({ appId: 'youtube', deepLink: `youtube://www.youtube.com/${c.youtube}/live`, androidDeepLink: `https://www.youtube.com/${c.youtube}/live`, webUrl: c.web, alternative: { label: 'Abrir no YouTube pelo navegador', run: () => openExternal({ appId: 'none', webUrl: `https://www.youtube.com/${c.youtube}/live` }) } })
+              : openExternal({ appId: 'none', webUrl: c.web })} />
+        ))}
+      </View>
+      <Attribution>Cada emissão abre no site ou no canal oficial da própria emissora.</Attribution>
     </>
   );
 }
@@ -452,69 +414,13 @@ function ShowScreen({ params }: ScreenProps) {
   );
 }
 
-// ---- canal de TV
-
-function ChannelScreen({ params }: ScreenProps) {
-  const c = params.channel as Channel | undefined;
-  if (!c?.url) return <Screen title="Canal"><EmptyState title="Canal não encontrado" hint="Volte à lista e escolha outro canal." /></Screen>;
-  return <Screen title="Em directo"><Live channel={c} /></Screen>;
-}
-
-function Live({ channel: c }: { channel: Channel }) {
-  const source = useMemo<VideoSource>(() => ({ uri: c.url, headers: c.headers, contentType: /\.m3u8/i.test(c.url) ? 'hls' : 'auto' }), [c.url, c.headers]);
-  const player = useVideoPlayer(source, (p) => { try { p.play(); } catch {} });
-  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [attempt, setAttempt] = useState(0);
-  usePauseAudio();
-
-  useEffect(() => {
-    try { if (player.status === 'readyToPlay') setState('ready'); } catch {}
-    const sub = player.addListener('statusChange', ({ status }) => {
-      if (status === 'readyToPlay') setState('ready');
-      else if (status === 'error') setState('error');
-    });
-    // Sem resposta em 25 s, o sinal é dado como indisponível.
-    const timer = setTimeout(() => setState((s) => (s === 'loading' ? 'error' : s)), 25000);
-    return () => { sub.remove(); clearTimeout(timer); };
-  }, [player, attempt]);
-
-  const retry = () => {
-    setState('loading');
-    setAttempt((a) => a + 1);
-    try { player.replace(source); player.play(); } catch { setState('error'); }
-  };
-  const country = COUNTRIES.find((x) => x.code === c.country)?.label;
-
-  return (
-    <>
-      <View style={{ borderRadius: 20, overflow: 'hidden', backgroundColor: '#000', aspectRatio: 16 / 9, alignItems: 'center', justifyContent: 'center' }}>
-        {state !== 'error' && <VideoView player={player} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} nativeControls allowsPictureInPicture />}
-        {state === 'loading' && <T size={14} style={{ color: '#FFFFFF' }}>A ligar ao canal</T>}
-        {state === 'error' && <T size={14} style={{ color: '#FFFFFF', textAlign: 'center', paddingHorizontal: 24 }}>Sem sinal</T>}
-      </View>
-      {state === 'error' && (
-        <ErrorState message="Este canal não está a transmitir agora ou não permite ver o sinal a partir daqui. Tente de novo mais tarde ou escolha outro canal." onRetry={retry} />
-      )}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <Cover uri={c.logo} seed={c.name} width={56} radius={14} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Dot size={26} numberOfLines={2} accessibilityRole="header" style={{ letterSpacing: 0 }}>{c.name}</Dot>
-          <T size={14} muted>{[country, c.categories.join(', '), c.quality].filter(Boolean).join(', ')}</T>
-        </View>
-      </View>
-      {c.notes.map((n) => <T key={n} size={13} muted>{`${n}.`}</T>)}
-      <Attribution>Lista de canais: iptv-org, domínio público. O sinal é do próprio canal.</Attribution>
-    </>
-  );
-}
-
 registerModule({
   id: 'streaming',
   title: 'Filmes e séries',
   glyph: 'F',
   tagline: 'Filmes livres, séries e TV em directo',
   order: 2,
-  screens: { index: StreamingHome, film: FilmScreen, show: ShowScreen, channel: ChannelScreen },
+  screens: { index: StreamingHome, film: FilmScreen, show: ShowScreen },
   search: async (q) => {
     const [shows, films] = await Promise.allSettled([searchShows(q), searchFilms(q)]);
     return [
@@ -525,6 +431,5 @@ registerModule({
   sources: [
     { name: 'Internet Archive', url: 'https://archive.org/developers/', licence: 'Sem chave; filmes com licença de domínio público ou Creative Commons' },
     { name: 'TVmaze', url: 'https://www.tvmaze.com/api', licence: 'Sem chave; CC BY-SA; pelo menos 20 pedidos por 10 s' },
-    { name: 'iptv-org', url: 'https://github.com/iptv-org/iptv', licence: 'Listas de canais em domínio público (Unlicense); o sinal é de cada canal' },
   ],
 });
