@@ -1,7 +1,9 @@
 // Ícones das apps do NOTHING, em matriz de pontos. Gerados por scripts/icones-apps.py.
 // Os ícones novos, de traço fino e animados, estão em ./hairline (HairIcon, HAIRLINE, hasHairline).
 /* eslint-disable */
-export { HairIcon, HAIRLINE, hasHairline, hairlineFor, type HairDef } from './hairline';
+export { HairIcon, HAIRLINE, hasHairline, hairlineFor, appGlyphFor, type HairDef } from './hairline';
+// Ícones temáticos das apps instaladas (Monocromático, Traço fino, Original e pacotes de ícones): ./themedIcons.
+export { ICON_STYLES, setIconPrefs, useIconPrefs, useAppIconLook, type IconStyle } from './themedIcons';
 export const MODULE_ICONS: Record<string, { base: number; accent: number }> = {
   assistant: { base: require('../../assets/icones/assistant.png'), accent: require('../../assets/icones/assistant-o.png') },
   audio: { base: require('../../assets/icones/audio.png'), accent: require('../../assets/icones/audio-o.png') },

@@ -1,6 +1,10 @@
 import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 
+/** Estado da escuta e da fala do FDAIE, lido várias vezes por segundo pelo modo de voz. */
+export type VoiceState = { rms: number; partial: string; phase: 'idle' | 'starting' | 'ready' | 'speech' | 'processing'; speaking: boolean; engine: '' | 'telefone' | 'sem-rede' | 'servico' };
+export type VoiceInfo = { recognition: boolean; onDevice: boolean; ttsLanguage: string | null; ttsReady: boolean; sdk: number };
+
 /** Funções nativas do tema Ponto. Só existem na app Android instalada. */
 export type PontoNative = {
   isInstalled(pkg: string): boolean;
@@ -35,8 +39,22 @@ export type PontoNative = {
   openNotification(key: string): boolean;
   dismissNotification(key: string): boolean;
   dismissAllNotifications(): boolean;
-  media(): { title: string; artist: string; playing: boolean; package: string; active: boolean };
+  media(): MediaInfo;
   mediaAction(action: 'previous' | 'toggle' | 'next'): boolean;
+  /** Salta para a posição dada, em milissegundos, quando o leitor da outra app o permite. */
+  mediaSeek(ms: number): boolean;
+  /** Muda sempre que chega ou sai uma notificação: a central só relê a lista quando muda. */
+  notificationsVersion(): number;
+  notificationAction(key: string, index: number): boolean;
+  replyNotification(key: string, index: number, text: string): boolean;
+  /** Adia (Android 8 ou superior); o Android volta a mostrá-la passado o tempo pedido. */
+  snoozeNotification(key: string, ms: number): boolean;
+  notificationHistory(): NotificationHistoryItem[];
+  clearNotificationHistory(): boolean;
+  setAutoRotate(on: boolean): boolean;
+  setAutoBrightness(on: boolean): boolean;
+  /** Página das definições ligada a um mosaico (toque longo); tenta alternativas e acaba nas Definições. */
+  openTileSettings(kind: string): boolean;
   controlState(): ControlState;
   setTorch(on: boolean): boolean;
   setVolume(v: number): boolean;
@@ -53,10 +71,19 @@ export type PontoNative = {
   showAlarms(): boolean;
   dial(number: string): boolean;
   voiceAvailable(): boolean;
-  listen(lang: string): Promise<string>;
+  /** Ouve uma frase; rejeita com code: empty, permission, network, audio, busy, unavailable, cancelled, error. */
+  listen(lang: string, silenceMs: number): Promise<string>;
   stopListening(): boolean;
+  cancelListening(): boolean;
+  voiceState(): VoiceState;
+  voiceInfo(): VoiceInfo;
+  voicePrepare(lang: string): Promise<string | null>;
   speak(text: string, lang: string): boolean;
+  speakAsync(text: string, lang: string, rate: number, flush: boolean): Promise<'done' | 'stopped' | 'error' | 'unavailable'>;
   silence(): boolean;
+  isAssistantApp(): boolean | null;
+  openAssistantSettings(): boolean;
+  publishVoiceShortcut(): boolean;
   analyzeImage(uri: string): Promise<Record<string, any>>;
   applyWallpaperImage(uri: string, target: 'home' | 'lock' | 'both', dim: number, blur: boolean): Promise<boolean>;
   systemWallpaperColors(): Record<string, any> | null;
@@ -65,9 +92,14 @@ export type PontoNative = {
   openNotificationAccess(): boolean;
   openAppNotifications(): boolean;
   openOwnAppInfo(): boolean;
-  requestTile(kind: 'fdaie' | 'music'): boolean;
+  requestTile(kind: 'fdaie' | 'music' | 'voice'): boolean;
   canRequestTile(): boolean;
   clearIconCache(): boolean;
+  /** Pacotes de ícones instalados (formato ADW e Nova). */
+  iconPacks(): Promise<IconPack[]>;
+  /** Ícones temáticos por lote; a chave é "pacote/actividade". mono[i] false não gera a silhueta. */
+  themedIcons(packages: string[], activities: string[], mono: boolean[], pack: string | null): Promise<Record<string, ThemedIcon | null>>;
+  clearThemedIcons(): boolean;
   storageInfo(): { cache: number; data: number };
   addListener(event: 'onHome', cb: (e: { at: number }) => void): { remove(): void };
   setLockScreen(dark: boolean, labels: string[], texts: string[], day: number): Promise<boolean>;
@@ -139,12 +171,35 @@ export type SoundInfo = {
 export type PdfFile = { name: string; uri: string; contentUri: string; bytes: number; modified: number };
 export type NativeCrash = { at: number; text: string };
 
-export type SysNotification = { key: string; package: string; app: string; title: string; text: string; time: number; clearable: boolean; category: string };
+export type NotificationAction = { index: number; title: string; reply: boolean; placeholder: string };
+export type SysNotification = {
+  key: string; package: string; app: string; title: string; text: string; time: number; clearable: boolean; category: string;
+  subText?: string; lines?: string[]; ongoing?: boolean; group?: string; conversation?: boolean; silent?: boolean; importance?: number;
+  /** Notificação de leitor (MediaStyle): a central mostra-a no cartão de música. */
+  media?: boolean;
+  /** 0 a 1, ou -1 sem barra de progresso. */
+  progress?: number;
+  actions?: NotificationAction[];
+};
+export type NotificationHistoryItem = { id: string; key: string; package: string; app: string; title: string; text: string; time: number };
+export type MediaInfo = {
+  title: string; artist: string; playing: boolean; package: string; active: boolean;
+  album?: string; app?: string; position?: number; duration?: number; canSeek?: boolean;
+  /** Capa reduzida em data URI, ou null. */
+  art?: string | null;
+};
+export type NetworkKind = 'wifi' | 'mobile' | 'ethernet' | 'other' | 'none' | 'unknown';
 export type ControlState = {
   volume: number; volumeMax: number; ringer: 'normal' | 'vibrate' | 'silent'; brightness: number; autoBrightness: boolean;
   canWriteSettings: boolean; dnd: boolean; dndAccess: boolean; torch: boolean; battery: number; charging: boolean; notificationAccess: boolean;
+  /** null quando o estado não se pode ler neste aparelho. */
+  wifi?: boolean | null; bluetooth?: boolean | null; airplane?: boolean; location?: boolean | null; autoRotate?: boolean;
+  powerSave?: boolean; hasNfc?: boolean; nfc?: boolean | null; hasFlash?: boolean; network?: NetworkKind;
 };
 
+export type IconPack = { package: string; label: string };
+/** uri: PNG em cache. pack true: desenho do pacote de ícones, a cores. pack false: silhueta branca para pintar com a cor do tema. */
+export type ThemedIcon = { uri: string; pack: boolean };
 export type Role = 'phone' | 'messages' | 'camera' | 'browser';
 export type InstalledApp = { label: string; package: string; activity: string; icon: string | null };
 export type DeviceInfo = {

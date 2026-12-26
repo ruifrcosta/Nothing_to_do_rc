@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Animated, AppState, PermissionsAndroid, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { registerModule } from '../../core/registry';
+import { Alert, Animated, AppState, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { registerModule, type ScreenProps } from '../../core/registry';
 import { MODELS, cancelDownload, chat, downloadModel, llmErrorText, removeModel, stopGenerating, structured, useLlm, warmUp, type ChatMsg, type LlmState } from '../../core/llm';
 import { load, save } from '../../core/storage';
 import { useNav } from '../../core/nav';
@@ -14,7 +14,10 @@ import { Ponto } from '../../../modules/ponto';
 import { searchStations, toTrack } from '../music';
 import { contextAnswer, contextFor, memoryCommand, routineCommand, splitCommands, suggestions } from './agent';
 import { API_TYPES, setApiHandler } from '../../core/api';
-import { ACTION_PREFIX, LOOKS_LIKE_ACTION, SYSTEM, contextLine } from './prompt';
+import { ACTION_PREFIX, LOOKS_LIKE_ACTION, SYSTEM, VOICE_SYSTEM, contextLine } from './prompt';
+import { VoiceMode, WakeListener, type VoiceApi, type VoiceIO } from './VoiceMode';
+import { VoiceSettings } from './VoiceSettings';
+import { getVoicePrefs, loadVoicePrefs, voiceSupported } from './voice';
 import { CONTROL_OFF_TEXT, controlStatus, isRisky, resultText, runPhoneTask, screenSummary, toTargetApp, type Step } from './control';
 import { ControlScreen } from './ControlScreen';
 import { applySoundPreset } from '../sound';
@@ -249,8 +252,13 @@ export function ApiBridge() {
     go, apps,
     play: async (q) => { try { const l = await searchStations({ name: q }, 5); if (!l.length) return false; player.play(toTrack(l[0])); return true; } catch { return false; } },
   };
-  useEffect(() => { setApiHandler((a) => runAction(a, ref.current)); }, []);
-  return null;
+  useEffect(() => {
+    setApiHandler((a) => runAction(a, ref.current));
+    loadVoicePrefs().catch(() => {});
+    // Atalho "Falar com o FDAIE" ao manter premido o ícone do NOTHING (Android 7.1 ou superior).
+    if (voiceSupported()) { try { Ponto?.publishVoiceShortcut(); } catch {} }
+  }, []);
+  return <WakeListener />;
 }
 
 /** Comandos que o FDAIE entende no próprio telefone, sem rede nem modelo. */
@@ -391,7 +399,7 @@ const SCHEMA = {
  * Resposta do modelo no telefone. Pedidos com cara de acção passam pela escolha estruturada
  * (prefixo fixo com exemplos, em cache); se não houver acção, a conversa livre dá a resposta completa.
  */
-async function onDevice(history: Msg[], tasks: Task[], nowPlaying: string | null, onText: (s: string) => void): Promise<{ reply: string; action?: Action }> {
+async function onDevice(history: Msg[], tasks: Task[], nowPlaying: string | null, onText: (s: string) => void, voice = false): Promise<{ reply: string; action?: Action }> {
   const c = await contextFor();
   const line = contextLine({ ...c, nowPlaying: nowPlaying ?? c.nowPlaying, tasks: tasks.filter((t) => !t.done).map((t) => t.text) });
   // Conversa recente, com cada mensagem cortada, para caber no contexto do modelo.
@@ -406,6 +414,8 @@ async function onDevice(history: Msg[], tasks: Task[], nowPlaying: string | null
     const r = await structured<{ reply: string; action: Action }>([...ACTION_PREFIX, ...past.slice(-3)], SCHEMA);
     if (r && r.action?.type && r.action.type !== 'none') return { reply: (r.reply ?? '').trim(), action: r.action };
   }
+  // Por voz, respostas de uma ou duas frases: menos texto para gerar e para ouvir.
+  if (voice) return { reply: await chat([{ role: 'system', content: VOICE_SYSTEM }, ...past], onText, { maxTokens: 120 }) };
   return { reply: await chat([{ role: 'system', content: SYSTEM }, ...past], onText) };
 }
 
@@ -416,7 +426,7 @@ async function onDevice(history: Msg[], tasks: Task[], nowPlaying: string | null
 const taskState = { running: false, stop: false, subs: new Set<(running: boolean) => void>() };
 function setTaskRunning(v: boolean) { taskState.running = v; taskState.subs.forEach((f) => f(v)); }
 
-function AssistantHome() {
+function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoice?: boolean }) {
   const { theme } = useTheme();
   const { go } = useNav();
   const player = usePlayer();
@@ -428,8 +438,15 @@ function AssistantHome() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
-  const [listening, setListening] = useState(false);
   const [voiceOut, setVoiceOut] = useState(false);
+  /** Modo de voz em ecrã inteiro (botão do microfone, entrada de assistente, Definições rápidas, "Olá NOTHING"). */
+  const [voiceOpen, setVoiceOpenState] = useState(startVoice);
+  const voiceOpenRef = useRef(startVoice);
+  const setVoiceOpen = (v: boolean) => { voiceOpenRef.current = v; setVoiceOpenState(v); };
+  const voiceApi = useRef<VoiceApi | null>(null);
+  /** Pedido por voz em curso: o que diz antes de agir e o texto enquanto o modelo escreve. */
+  const ioRef = useRef<VoiceIO | null>(null);
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const scroll = useRef<any>(null);
   const appsRef = useRef(apps);
   appsRef.current = apps;
@@ -464,7 +481,8 @@ function AssistantHome() {
   /** Texto a aparecer enquanto o modelo escreve (sem guardar a cada letra). */
   const streamAt = (idx: number, content: string) => { msgsRef.current = msgsRef.current.map((x, i) => (i === idx ? { ...x, content } : x)); setMsgsState(msgsRef.current); };
   const clearHistory = () => { msgsRef.current = [WELCOME]; setMsgsState([WELCOME]); save('fdaie:history', []); };
-  const say = (reply: string) => { if (voiceOut && Ponto) try { Ponto.speak(reply, 'pt-PT'); } catch {} };
+  // No modo de voz quem fala é o próprio modo de voz; no chat, só com as respostas em voz ligadas.
+  const say = (reply: string) => { if (voiceOut && !voiceOpenRef.current && Ponto) try { Ponto.speak(reply, getVoicePrefs().lang); } catch {} };
 
   /** Pergunta no chat com Confirmar e Cancelar; a tarefa espera pela resposta. */
   const confirm = (question: string) => new Promise<boolean>((resolve) => {
@@ -472,7 +490,10 @@ function AssistantHome() {
     const id = `c${Date.now()}`;
     waiting.current.set(id, resolve);
     append({ role: 'assistant', content: question, confirm: { id, state: 'ask' } });
-    say(question);
+    // No modo de voz, a confirmação também se faz por voz; os botões do chat continuam a valer.
+    const v = voiceApi.current;
+    if (v) v.confirm(question).then((yes) => { if (yes !== null && waiting.current.has(id)) answer(id, yes); }).catch(() => {});
+    else say(question);
   });
   const answer = (id: string, yes: boolean) => {
     const r = waiting.current.get(id);
@@ -493,6 +514,11 @@ function AssistantHome() {
   /** Tarefa em vários passos no telefone, com cada passo à vista no chat. */
   const runTask = async (goal: string): Promise<string> => {
     if (taskState.running) return 'Já há uma tarefa a correr no telefone. Toque em Parar antes de pedir outra.';
+    // Por voz, diz o que vai fazer antes de começar.
+    if (ioRef.current) {
+      try { await ioRef.current.announce(`Vou fazer isto no telefone: ${goal}.`); } catch {}
+      if (stopRef.current) return 'Parei, como pediu.';
+    }
     stopRef.current = false;
     taskState.stop = false;
     setTaskRunning(true);
@@ -563,36 +589,30 @@ function AssistantHome() {
     return device(q, dev);
   };
 
-  const listen = async () => {
-    if (!Ponto || listening) return;
-    if (!Ponto.voiceAvailable()) { append({ role: 'assistant', content: 'Este telefone não tem reconhecimento de fala. Nos Huawei sem serviços Google, instale um teclado ou serviço de voz e tente de novo.' }); return; }
-    const perm = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
-    if (perm !== PermissionsAndroid.RESULTS.GRANTED) { append({ role: 'assistant', content: 'Sem acesso ao microfone não consigo ouvir. Pode autorizar nas definições do Android.' }); return; }
-    setListening(true);
-    try {
-      const heard = await Ponto.listen('pt-PT');
-      setListening(false);
-      send(heard);
-    } catch (e: any) {
-      setListening(false);
-      append({ role: 'assistant', content: e?.code === 'empty' ? 'Não ouvi nada. Toque no microfone e fale.' : e?.code === 'network' ? 'O reconhecimento de fala precisa de internet neste telefone.' : 'Não consegui ouvir agora.' });
-    }
-  };
+  /** Abre o modo de voz em ecrã inteiro. */
+  const openVoice = () => { setVoiceOpen(true); };
 
   const asked = useRef(false);
   useEffect(() => {
     const q = (route.params as any)?.q;
-    if (q && !asked.current) { asked.current = true; setTimeout(() => send(String(q)), 300); }
+    // No modo de voz, o pedido que veio com "Olá NOTHING" é tratado pelo próprio modo de voz.
+    if (q && !asked.current && !startVoice) { asked.current = true; setTimeout(() => send(String(q)), 300); }
   }, [route.params]);
 
   const busyRef = useRef(false);
-  const send = async (input = text) => {
-    const q = input.trim();
-    if (!q || busyRef.current) return;
+  /**
+   * Resolve um pedido escrito ou falado. Devolve a resposta final (para o modo de voz a dizer), ou null.
+   * Ordem: comandos no telefone primeiro, escolha de acção só para pedidos com cara de comando,
+   * conversa com o modelo nos restantes, tarefa em vários passos para pedidos dentro de outras apps.
+   */
+  const send = async (raw: string = text, io?: VoiceIO): Promise<string | null> => {
+    const q = raw.trim();
+    if (!q || busyRef.current) return null;
     busyRef.current = true;
     setBusy(true);
     stopRef.current = false;
-    setText('');
+    ioRef.current = io ?? null;
+    if (!io) setText('');
     append({ role: 'user', content: q });
     try {
       // Vários pedidos numa frase: cada um é resolvido no telefone; se algum não for, vai tudo ao modelo.
@@ -608,38 +628,51 @@ function AssistantHome() {
         const reply = answers.join(' ');
         append({ role: 'assistant', content: reply });
         say(reply);
-        return;
+        return reply;
       }
       if (llm.status !== 'ready') {
         const msg = llm.status === 'downloading'
           ? `O modelo do FDAIE está a descarregar (${Math.round(llm.progress * 100)}%). Os comandos no telefone já funcionam.`
           : 'Para conversar e fazer tarefas nas apps, descarregue o modelo do FDAIE no cartão acima. Fica no telefone e funciona sem internet. Os comandos no telefone já funcionam.';
         append({ role: 'assistant', content: msg });
-        return;
+        return io ? (llm.status === 'downloading' ? 'O modelo ainda está a descarregar. Os comandos no telefone já funcionam.' : 'Para conversar, descarregue primeiro o modelo do FDAIE no chat. Os comandos no telefone já funcionam.') : msg;
       }
       const history = msgsRef.current.filter((m) => m.content !== WELCOME.content);
       const idx = append({ role: 'assistant', content: '...' });
       let nowPlaying: string | null = null;
       if (player.track) nowPlaying = `${player.track.title}${player.track.subtitle ? `, ${player.track.subtitle}` : ''} (no NOTHING)`;
       try {
-        const r = await onDevice(history, tasksRef.current, nowPlaying, (partial) => streamAt(idx, partial));
+        const r = await onDevice(history, tasksRef.current, nowPlaying, (partial) => { streamAt(idx, partial); io?.onStream(partial); }, !!io);
         let reply = r.reply;
+        // Por voz, o que o FDAIE vai fazer é dito antes de agir; no fim só se diz o resultado novo.
+        let spoken: string | null = null;
         if (r.action?.type === 'add_task' && r.action.query) {
           updateTasks([...tasksRef.current, { id: String(Date.now()), text: r.action.query.slice(0, 200), done: false }]);
           if (!reply) reply = `Adicionei "${r.action.query}" às suas tarefas.`;
         } else if (r.action) {
-          if (r.action.type === 'phone_task') patchAt(idx, { content: reply || 'Vou fazer isso no telefone.' });
+          if (r.action.type === 'phone_task') {
+            patchAt(idx, { content: reply || 'Vou fazer isso no telefone.' });
+            const done = await runAction(r.action, dev);
+            if (done) { append({ role: 'assistant', content: done }); say(done); }
+            return done;
+          }
+          if (io && reply) { await io.announce(reply); spoken = reply; }
+          if (stopRef.current) { patchAt(idx, { content: `${reply} Parei, como pediu.`.trim() }); return null; }
           const done = await runAction(r.action, dev);
-          if (r.action.type === 'phone_task') { if (done) { append({ role: 'assistant', content: done }); say(done); } return; }
           if (done && !reply.includes(done)) reply = `${reply} ${done}`.trim();
           if (!done && !reply) reply = 'Não consegui fazer isso no telefone.';
         }
         patchAt(idx, { content: reply || 'Feito.' });
         say(reply);
+        if (spoken !== null) return reply.startsWith(spoken) ? reply.slice(spoken.length).trim() || null : reply;
+        return reply || 'Feito.';
       } catch (e) {
-        patchAt(idx, { content: llmErrorText(e) });
+        const msg = llmErrorText(e);
+        patchAt(idx, { content: msg });
+        return msg;
       }
     } finally {
+      ioRef.current = null;
       busyRef.current = false;
       setBusy(false);
     }
@@ -732,16 +765,17 @@ function AssistantHome() {
           <Chips>
             {suggestions().slice(0, 4).map((sug) => <Chip key={sug} label={sug} onPress={() => send(sug)} />)}
             <Chip label="Controlo do telefone" onPress={() => go('assistant', 'control')} />
+            <Chip label="Voz" onPress={() => go('assistant', 'voz')} />
             <Chip label="Limpar conversa" onPress={clearHistory} />
           </Chips>
         )}
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, padding: 6, borderRadius: 28, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
-          <TextInput value={text} onChangeText={setText} placeholder={listening ? 'A ouvir' : 'Pergunte ou peça algo'} placeholderTextColor={theme.muted}
+          <TextInput ref={input} value={text} onChangeText={setText} placeholder="Pergunte ou peça algo" placeholderTextColor={theme.muted}
             onSubmitEditing={() => send()} returnKeyType="send" multiline blurOnSubmit
             style={{ flex: 1, minHeight: 44, maxHeight: 120, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16, color: theme.ink }} accessibilityLabel="Mensagem para o FDAIE" />
           {!!Ponto && !text.trim() && (
-            <IconButton label={listening ? 'A ouvir' : 'Falar com o FDAIE'} active={listening} onPress={listen} size={44}>
-              <View style={{ width: 10, height: 16, borderRadius: 5, backgroundColor: listening ? '#FFFFFF' : theme.ink }} />
+            <IconButton label="Falar com o FDAIE" onPress={openVoice} size={44}>
+              <View style={{ width: 10, height: 16, borderRadius: 5, backgroundColor: theme.ink }} />
             </IconButton>
           )}
           {(!!text.trim() || busy) && (
@@ -753,9 +787,23 @@ function AssistantHome() {
           )}
         </View>
       </View>
+      {voiceOpen && (
+        <VoiceMode
+          ask={(q, io) => send(q, io)}
+          stop={stopAll}
+          bind={(api) => { voiceApi.current = api; }}
+          onClose={() => setVoiceOpen(false)}
+          onKeyboard={() => setTimeout(() => input.current?.focus(), 250)}
+          onSettings={() => go('assistant', 'voz')}
+          firstQuery={startVoice && typeof (route.params as any)?.q === 'string' ? String((route.params as any).q) : undefined}
+        />
+      )}
     </Screen>
   );
 }
+
+/** Modo de voz aberto logo à entrada: ligação nothingapp://m/assistant/voice (assistente do telefone, Definições rápidas, atalho). */
+function VoiceScreen() { return <AssistantHome startVoice />; }
 
 function greeting() {
   const h = new Date().getHours();
@@ -866,7 +914,7 @@ registerModule({
   glyph: 'F',
   tagline: 'O assistente do NOTHING: apps, música, tarefas e o seu dia',
   order: 0,
-  screens: { index: AssistantHome, control: ControlScreen },
+  screens: { index: AssistantHome, control: ControlScreen, voice: VoiceScreen, voz: VoiceSettings },
   HomeCard: AssistantCard,
   search: async (q) => [{ id: 'ask', moduleId: 'assistant', title: `Perguntar ao FDAIE: ${q}`, subtitle: 'FDAIE', screen: 'index', params: { q } }],
   sources: [{ name: 'llama.rn (llama.cpp) com Qwen2.5 Instruct, no telefone', url: 'https://github.com/mybigday/llama.rn', licence: 'MIT (llama.rn, llama.cpp); Apache 2.0 (Qwen2.5)' }],

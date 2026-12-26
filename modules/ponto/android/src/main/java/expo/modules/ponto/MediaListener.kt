@@ -13,7 +13,10 @@ import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import android.util.Base64
 import android.view.KeyEvent
+import java.io.ByteArrayOutputStream
 
 /** O que está a tocar agora. Preenchido pelo MediaListener quando tem acesso. */
 object MediaState {
@@ -21,6 +24,11 @@ object MediaState {
     var title = ""
     var artist = ""
     var art: Bitmap? = null
+    /** Capa reduzida em data URI (JPEG), para a central de controlo. Só é recalculada quando a capa muda. */
+    @Volatile var artData: String? = null
+    private var artSource: Bitmap? = null
+    var album = ""
+    var canSeek = false
     var playing = false
     var pos = 0L
     var posAt = 0L
@@ -51,7 +59,7 @@ object MediaState {
 
     fun readFrom(c: MediaController?) {
         if (c == null) {
-            title = ""; artist = ""; art = null; playing = false; pos = 0; dur = 0; pkg = ""
+            title = ""; artist = ""; album = ""; art = null; artData = null; artSource = null; playing = false; canSeek = false; pos = 0; dur = 0; pkg = ""
             return
         }
         val m: MediaMetadata? = c.metadata
@@ -63,12 +71,37 @@ object MediaState {
         art = m?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
             ?: m?.getBitmap(MediaMetadata.METADATA_KEY_ART)
             ?: m?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        album = m?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
+        encodeArt(art)
         val st: PlaybackState? = c.playbackState
+        canSeek = st != null && (st.actions and PlaybackState.ACTION_SEEK_TO) != 0L
         playing = st?.state == PlaybackState.STATE_PLAYING
         pos = st?.position ?: 0L
         posAt = st?.lastPositionUpdateTime ?: 0L
         speed = st?.playbackSpeed ?: 1f
         pkg = c.packageName ?: ""
+    }
+
+    private fun encodeArt(b: Bitmap?) {
+        if (b === artSource) return
+        artSource = b
+        artData = try {
+            if (b == null || b.isRecycled) null else {
+                val side = 192
+                val scale = side.toFloat() / maxOf(b.width, b.height).coerceAtLeast(1)
+                val small = if (scale < 1f) Bitmap.createScaledBitmap(b, (b.width * scale).toInt().coerceAtLeast(1), (b.height * scale).toInt().coerceAtLeast(1), true) else b
+                val out = ByteArrayOutputStream()
+                small.compress(Bitmap.CompressFormat.JPEG, 82, out)
+                if (small !== b) small.recycle()
+                "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+            }
+        } catch (e: Throwable) { null }
+    }
+
+    /** Salta para uma posição (milissegundos) quando a sessão o permite. */
+    fun seek(ms: Long): Boolean {
+        val c = controller ?: return false
+        return try { c.transportControls.seekTo(ms.coerceAtLeast(0L)); pos = ms; posAt = SystemClock.elapsedRealtime(); true } catch (e: Exception) { false }
     }
 
     /** Controla o leitor: pela sessão quando há acesso, senão pela tecla multimédia do sistema. */
@@ -157,5 +190,16 @@ class MediaListener : NotificationListenerService() {
     private fun changed() {
         MediaState.readFrom(MediaState.controller)
         PlayerWidget.refresh(this)
+    }
+
+    // Notificações: cada chegada ou saída muda a versão, para a central só reler quando há novidades,
+    // e as chegadas ficam no histórico local das últimas 24 horas.
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        Central.version++
+        if (sbn != null) try { Central.record(this, sbn) } catch (e: Throwable) {}
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        Central.version++
     }
 }

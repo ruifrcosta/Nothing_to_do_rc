@@ -11,13 +11,13 @@ object Packages {
     @Volatile private var dirty = true
     private var receiver: BroadcastReceiver? = null
 
-    fun markDirty() { dirty = true }
+    fun markDirty() { dirty = true; IconPacks.forget() }
 
     fun consume(): Boolean { val d = dirty; dirty = false; return d }
 
     fun register(ctx: Context) {
         if (receiver != null) return
-        val r = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { dirty = true } }
+        val r = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { dirty = true; IconPacks.forget() } }
         val f = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED)
             addAction(Intent.ACTION_PACKAGE_CHANGED); addAction(Intent.ACTION_PACKAGE_REPLACED)

@@ -13,6 +13,7 @@ import {
 import { Button, Chip, Chips, Dot, EmptyState, Field, IconButton, Loading, Row, SearchField, Sheet, T, tap } from '../ui/kit';
 import { AppIcon, AppMenu, FOLDER_COLORS, FolderIcon, IconFace, folderTint, useGridColumns, type FolderPreviewItem, type MenuTarget } from '../ui/launcher';
 import { SPRING, isReduced, rubberband } from '../ui/motion';
+import { IconPlayContext } from '../ui/themedIcons';
 
 /**
  * Gaveta de apps do NOTHING: grelha virtualizada, pastas, apps escondidas, atalhos duplicados,
@@ -43,7 +44,7 @@ const seenOf = (e: Entry, s: Record<string, number>): number =>
 const byName = (a: Entry, b: Entry) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0);
 
 export function previewOf(e: Entry): FolderPreviewItem {
-  return { key: e.key, image: e.app?.icon ?? null, glyph: e.module?.glyph, label: e.label, moduleId: e.module?.id };
+  return { key: e.key, image: e.app?.icon ?? null, glyph: e.module?.glyph, label: e.label, moduleId: e.module?.id, app: e.app ?? null };
 }
 
 export function toMenuTarget(e: Entry, folderId?: string): MenuTarget | null {
@@ -206,7 +207,7 @@ const Cell = memo(function Cell({ entry, width, size, labels, hover, lifted, sel
     );
   }
   return (
-    <AppIcon label={entry.label} image={entry.app?.icon} glyph={entry.module?.glyph} moduleId={entry.module?.id} accent={entry.module?.id === 'assistant'}
+    <AppIcon label={entry.label} image={entry.app?.icon} app={entry.app ?? null} glyph={entry.module?.glyph} moduleId={entry.module?.id} accent={entry.module?.id === 'assistant'}
       size={size} width={width} showLabel={labels} hover={hover} lifted={lifted} selected={selected} badge={entry.kind === 'dup'}
       onPress={() => h.press(entry)} onLongPress={selected === undefined ? () => h.longPress(entry) : undefined} onPressOut={() => h.pressOut(entry)} />
   );
@@ -264,6 +265,22 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
   const rowH = icon + 16 + (labels ? 24 : 0);
 
   useEffect(() => { if (active) getUsage().then((u) => setUsage({ ...u })).catch(() => {}); }, [active]);
+  // Ícones: ao abrir a gaveta, os desenhos de traço fino visíveis repetem a animação curta, depois da mola assentar.
+  const [playKey, setPlayKey] = useState(0);
+  useEffect(() => {
+    if (!active || isReduced()) return;
+    const t = setTimeout(() => setPlayKey((k) => k + 1), 160);
+    return () => clearTimeout(t);
+  }, [active]);
+  // A grelha sobe e aparece com a gaveta, no fio nativo (sem trabalho por fotograma no JavaScript).
+  const progress = motion?.progress;
+  const gridIn = useMemo(() => (progress ? {
+    opacity: progress.interpolate({ inputRange: [0.3, 1], outputRange: [0.35, 1], extrapolate: 'clamp' }),
+    transform: [
+      { translateY: progress.interpolate({ inputRange: [0.3, 1], outputRange: [28, 0], extrapolate: 'clamp' }) },
+      { scale: progress.interpolate({ inputRange: [0.3, 1], outputRange: [0.96, 1], extrapolate: 'clamp' }) },
+    ],
+  } : null), [progress]);
   // Ao fechar, a gaveta volta ao início, sem pesquisa nem selecção.
   useEffect(() => {
     if (active) return;
@@ -514,6 +531,8 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
             action={f ? { label: 'Procurar em tudo', onPress: () => { const term = q; if (standalone) onClose(); else motion?.close(true); go(null, 'search', { q: term }); } } : undefined}
           />
         ) : (
+          <Animated.View style={[{ flex: 1 }, gridIn]}>
+          <IconPlayContext.Provider value={playKey}>
           <FlatList
             ref={listRef}
             data={rows}
@@ -542,6 +561,8 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
             contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + (select ? 96 : 32) }}
             ListFooterComponent={!launcherAvailable() ? <T size={14} muted style={{ paddingHorizontal: PAD, marginTop: 8 }}>As apps instaladas aparecem aqui na app Android.</T> : undefined}
           />
+          </IconPlayContext.Provider>
+          </Animated.View>
         )}
         {showRail && (
           <View ref={railRef} onLayout={measure} {...rail.panHandlers} accessibilityLabel="Barra de letras: deslize para saltar para uma letra"
@@ -566,7 +587,7 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -icon / 2, top: -icon / 2, transform: [...ghost.getTranslateTransform(), { scale: 1.1 }] }}>
           {dragEntry.kind === 'folder'
             ? <View style={{ width: icon, height: icon, borderRadius: icon / 2, backgroundColor: folderTint(dragEntry.folder!.color, theme).bg }} />
-            : <IconFace size={icon} image={dragEntry.app?.icon} glyph={dragEntry.module?.glyph} moduleId={dragEntry.module?.id} label={dragEntry.label} badge={dragEntry.kind === 'dup'} />}
+            : <IconFace size={icon} image={dragEntry.app?.icon} app={dragEntry.app ?? null} glyph={dragEntry.module?.glyph} moduleId={dragEntry.module?.id} label={dragEntry.label} badge={dragEntry.kind === 'dup'} />}
         </Animated.View>
       )}
 
@@ -611,7 +632,7 @@ function FolderSheet({ entry, onClose, onOpen, onMenu, onAddApps }: { entry: Ent
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         {entry.children!.map((c) => (
-          <AppIcon key={c.key} label={c.label} image={c.app?.icon} glyph={c.module?.glyph} moduleId={c.module?.id} badge={c.kind === 'dup'} size={size} width={cellW} showLabel={prefs.labels}
+          <AppIcon key={c.key} label={c.label} image={c.app?.icon} app={c.app ?? null} glyph={c.module?.glyph} moduleId={c.module?.id} badge={c.kind === 'dup'} size={size} width={cellW} showLabel={prefs.labels}
             onPress={() => onOpen(c)} onLongPress={() => onMenu(c)} />
         ))}
       </View>

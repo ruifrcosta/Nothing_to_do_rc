@@ -77,6 +77,86 @@ export const HAIRLINE: Record<string, HairDef> = {
   keyboard: { s: [R(2.5, 6, 19, 12, 2.5), L(8, 15, 16, 15)], m: [D(6, 9.5, 0.9), D(9.3, 9.5, 0.9), D(12.6, 9.5, 0.9), D(15.9, 9.5, 0.9), D(19, 9.5, 0.9)], anim: 'slide', pivot: [12, 9.5], amt: -2 },
 };
 
+/*
+ * Desenhos de traço fino para as apps instaladas mais comuns (estilo Traço fino dos ícones).
+ * Cada um descreve a função da app (um auscultador, um balão de conversa, uma câmara), nunca o logótipo da marca.
+ */
+Object.assign(HAIRLINE, {
+  phone: { s: [A(10, 12, 7, 180, 2), L(10, 5, 13, 5), L(10, 19, 13, 19), L(13, 3.5, 13, 7), L(13, 17, 13, 20.5)], m: [A(13, 12, 3.5, 45, 1), A(13, 12, 7, 45, 1)], anim: 'pulse', pivot: [13, 12] },
+  sms: { s: [R(3, 4.5, 18, 12.5, 4), L(7, 17, 6.5, 20.5), L(6.5, 20.5, 11, 17)], m: [L(7.5, 9, 16.5, 9), L(7.5, 12.5, 13, 12.5)], anim: 'slide', pivot: [12, 10.75], amt: -2 },
+  bubble: { s: [C(12, 11.5, 8), L(6.4, 17.2, 4, 20.5), L(4, 20.5, 8.6, 19.2)], m: [D(8.5, 11.5, 1.1), D(12, 11.5, 1.1), D(15.5, 11.5, 1.1)], anim: 'pulse', pivot: [12, 11.5] },
+  bubble2: { s: [C(12, 11.5, 8), L(6.4, 17.2, 4, 20.5), L(4, 20.5, 8.6, 19.2), D(17.5, 5.5, 1)], m: [L(8.5, 10, 15.5, 10), L(8.5, 13.2, 13, 13.2)], anim: 'slide', pivot: [12, 11.5], amt: -2 },
+  camera: { s: [R(3, 7, 18, 13, 3), L(8.5, 7, 10, 4.5), L(10, 4.5, 14, 4.5), L(14, 4.5, 15.5, 7), D(17.6, 10, 0.9)], m: [C(12, 13.5, 3.6)], anim: 'pulse', pivot: [12, 13.5] },
+  gallery: { s: [R(3.5, 4.5, 17, 15, 3), D(15.5, 8.6, 1.3)], m: P(5.5, 17.5, 10, 12, 13, 15, 15, 13, 18.5, 17.5), anim: 'slide', pivot: [12, 15], amt: -2 },
+  clock: { s: [C(12, 12, 8.5)], m: [L(12, 12, 12, 7.5), L(12, 12, 15.5, 13.5), D(12, 12, 1.1)], anim: 'rotate', pivot: [12, 12], amt: 60 },
+  calculator: { s: [R(5, 3, 14, 18, 3), L(8, 7.5, 16, 7.5)], m: [L(8, 12.5, 11, 12.5), L(9.5, 11, 9.5, 14), L(13, 12.5, 16, 12.5), L(13, 16.3, 16, 16.3), L(13, 18, 16, 18), L(8.4, 15.9, 10.6, 18.1), L(10.6, 15.9, 8.4, 18.1)], anim: 'pulse', pivot: [12, 14.5] },
+  contacts: { s: [A(12, 20.5, 7, 270, 2), D(18.5, 5, 1)], m: [C(12, 9, 3.5)], anim: 'drop', pivot: [12, 9], amt: 2 },
+  store: { s: [R(4.5, 8.5, 15, 12, 2.5), D(12, 14.5, 1.2)], m: [A(12, 8.5, 3.5, 270, 2)], anim: 'drop', pivot: [12, 7], amt: 2 },
+  video: { s: [C(12, 12, 8.5)], m: [L(10, 8.5, 10, 15.5), L(10, 8.5, 15.8, 12), L(10, 15.5, 15.8, 12)], anim: 'slide', pivot: [12, 12], amt: 2 },
+  shortvideo: { s: [R(7, 2.5, 10, 19, 2.5), D(12, 18.8, 0.8)], m: [L(10.8, 8.5, 10.8, 13.5), L(10.8, 8.5, 14.6, 11), L(10.8, 13.5, 14.6, 11)], anim: 'drop', pivot: [12, 11], amt: 2.5 },
+  film: { s: [R(3.5, 9.5, 17, 10.5, 2), D(12, 14.75, 1.2)], m: [L(3.5, 9.5, 20, 5.8), L(8.5, 8.4, 9.6, 6.6), L(13.5, 7.3, 14.6, 5.5)], anim: 'tick', pivot: [3.5, 9.5], amt: -12 },
+  people: { s: [C(16, 8.5, 2.5), A(16, 18, 5, 0, 1)], m: [C(9, 9, 3), A(9, 19.5, 6, 270, 2)], anim: 'drop', pivot: [9, 12], amt: 2 },
+  photos: { s: [L(4, 16, 4, 6.5), A(6.5, 6.5, 2.5, 270, 1), L(6.5, 4, 15, 4), R(7, 7, 13, 13, 3), D(16.5, 10.5, 1.1)], m: P(9, 17.5, 12, 14, 14, 16, 15.5, 14.5, 18, 17.5), anim: 'slide', pivot: [13, 15], amt: -2 },
+  foldmap: { s: [...P(3, 6, 9, 4, 15, 6, 21, 4, 21, 18, 15, 20, 9, 18, 3, 20, 3, 6), L(9, 4, 9, 18), L(15, 6, 15, 20)], m: [D(12, 11, 1.4)], anim: 'drop', pivot: [12, 11], amt: 3 },
+  headphones: { s: [A(12, 13, 8, 270, 2), R(3, 13, 3.5, 7, 1.75), R(17.5, 13, 3.5, 7, 1.75), D(12, 5, 0.9)], m: [L(10, 15, 10, 18.5), L(12, 13.5, 12, 18.5), L(14, 15.5, 14, 18.5)], anim: 'eq', pivot: [12, 16] },
+  feed: { s: [R(3.5, 4, 17, 16, 3), D(8, 9, 1.4)], m: [L(11.5, 8, 17, 8), L(11.5, 10.5, 15, 10.5), L(7, 15, 17, 15)], anim: 'slide', pivot: [12, 11], amt: -2 },
+  bank: { s: [L(3, 9, 21, 9), L(6, 11.5, 6, 17), L(10, 11.5, 10, 17), L(14, 11.5, 14, 17), L(18, 11.5, 18, 17), L(3, 20, 21, 20)], m: [L(3, 9, 12, 3.5), L(12, 3.5, 21, 9), D(12, 6.6, 0.9)], anim: 'drop', pivot: [12, 6], amt: 2 },
+  card: { s: [R(3, 5.5, 18, 13, 3), L(3, 10, 21, 10)], m: [L(6, 15, 10, 15), D(17, 15, 1)], anim: 'slide', pivot: [12, 15], amt: -2 },
+  folder: { s: [L(3, 7, 3, 18.5), L(3, 7, 4.5, 4.5), L(4.5, 4.5, 9.5, 4.5), L(9.5, 4.5, 11, 7), R(3, 7, 18, 12.5, 2.5)], m: [L(7, 13, 17, 13), D(17, 10, 0.9)], anim: 'slide', pivot: [12, 13], amt: -2 },
+  videocall: { s: [R(3, 7, 12.5, 10, 2.5), D(7, 10.5, 1)], m: [L(15.5, 10.5, 21, 7.5), L(21, 7.5, 21, 16.5), L(21, 16.5, 15.5, 13.5)], anim: 'slide', pivot: [18, 12], amt: -2 },
+} as Record<string, HairDef>);
+
+/** Pacotes Android conhecidos e o desenho que descreve a sua função. */
+const APP_GLYPHS: Record<string, string[]> = {
+  phone: ['com.google.android.dialer', 'com.android.dialer', 'com.samsung.android.dialer', 'com.oneplus.dialer'],
+  sms: ['com.google.android.apps.messaging', 'com.samsung.android.messaging', 'com.android.mms', 'com.android.messaging', 'com.oneplus.mms'],
+  bubble: ['com.whatsapp', 'com.whatsapp.w4b', 'org.thoughtcrime.securesms', 'com.facebook.orca', 'com.viber.voip', 'jp.naver.line.android'],
+  bubble2: ['org.telegram.messenger', 'org.telegram.messenger.web', 'com.discord'],
+  camera: ['com.google.android.GoogleCamera', 'com.sec.android.app.camera', 'com.android.camera', 'com.android.camera2', 'com.huawei.camera', 'org.codeaurora.snapcam', 'com.oneplus.camera', 'com.oplus.camera', 'com.oppo.camera', 'com.motorola.camera3'],
+  gallery: ['com.google.android.apps.photos', 'com.google.android.apps.photosgo', 'com.sec.android.gallery3d', 'com.android.gallery3d', 'com.huawei.photos', 'com.miui.gallery', 'com.coloros.gallery3d', 'com.oneplus.gallery'],
+  settings: ['com.android.settings'],
+  clock: ['com.google.android.deskclock', 'com.sec.android.app.clockpackage', 'com.android.deskclock', 'com.coloros.alarmclock', 'com.oneplus.deskclock'],
+  calculator: ['com.google.android.calculator', 'com.sec.android.app.popupcalculator', 'com.android.calculator2', 'com.miui.calculator', 'com.coloros.calculator', 'com.oneplus.calculator'],
+  contacts: ['com.google.android.contacts', 'com.samsung.android.app.contacts'],
+  store: ['com.android.vending', 'com.huawei.appmarket', 'com.sec.android.app.samsungapps', 'com.xiaomi.mipicks', 'com.amazon.mShop.android.shopping', 'com.alibaba.aliexpresshd', 'com.einnovation.temu', 'com.zzkko', 'com.jumia.android'],
+  browser: ['com.android.chrome', 'org.mozilla.firefox', 'com.sec.android.app.sbrowser', 'com.opera.browser', 'com.opera.mini.native', 'com.microsoft.emmx', 'com.brave.browser', 'com.duckduckgo.mobile.android', 'com.huawei.browser', 'com.mi.globalbrowser'],
+  video: ['com.google.android.youtube', 'org.videolan.vlc', 'com.mxtech.videoplayer.ad', 'com.google.android.videos', 'com.google.android.apps.youtube.kids'],
+  shortvideo: ['com.zhiliaoapp.musically', 'com.ss.android.ugc.trill', 'com.kwai.video', 'video.like'],
+  film: ['com.netflix.mediaclient', 'com.amazon.avod.thirdpartyclient', 'com.disney.disneyplus', 'com.showmax.app', 'com.wbd.stream'],
+  people: ['com.facebook.katana', 'com.facebook.lite'],
+  photos: ['com.instagram.android', 'com.pinterest', 'com.snapchat.android', 'com.vsco.cam'],
+  mail: ['com.google.android.gm', 'com.microsoft.office.outlook', 'com.samsung.android.email.provider', 'com.yahoo.mobile.client.android.mail', 'ch.protonmail.android'],
+  foldmap: ['com.google.android.apps.maps', 'com.waze', 'com.here.app.maps', 'app.organicmaps', 'com.huawei.maps.app'],
+  headphones: ['com.spotify.music', 'com.google.android.apps.youtube.music', 'deezer.android.app', 'com.afmobi.boomplayer', 'com.audiomack', 'com.soundcloud.android', 'com.apple.android.music', 'com.shazam.android'],
+  feed: ['com.twitter.android', 'com.instagram.barcelona', 'com.reddit.frontpage', 'com.linkedin.android'],
+  calendar: ['com.google.android.calendar', 'com.samsung.android.calendar', 'com.android.calendar'],
+  notes: ['com.google.android.keep', 'com.samsung.android.app.notes', 'com.microsoft.office.onenote', 'com.evernote'],
+  tasks: ['com.todoist', 'com.google.android.apps.tasks', 'com.microsoft.todos', 'com.ticktick.task'],
+  folder: ['com.google.android.apps.nbu.files', 'com.sec.android.app.myfiles', 'com.android.documentsui', 'com.google.android.apps.docs', 'com.dropbox.android', 'com.huawei.hidisk', 'com.mi.android.globalFileexplorer'],
+  videocall: ['us.zoom.videomeetings', 'com.google.android.apps.tachyon', 'com.microsoft.teams', 'com.skype.raider'],
+  assistant: ['com.openai.chatgpt', 'com.anthropic.claude', 'com.google.android.apps.bard', 'com.microsoft.copilot'],
+  search: ['com.google.android.googlequicksearchbox'],
+  card: ['com.paypal.android.p2pmobile', 'com.google.android.apps.walletnfcrel', 'com.samsung.android.spay'],
+};
+const BY_PACKAGE: Record<string, string> = {};
+for (const [id, list] of Object.entries(APP_GLYPHS)) for (const p of list) BY_PACKAGE[p] = id;
+/** Pacotes que juntam Telefone e Contactos com actividades diferentes. */
+const SPLIT = new Set(['com.android.contacts', 'com.huawei.contacts', 'com.samsung.android.contacts']);
+
+/**
+ * Desenho de traço fino para uma app instalada, pela função: pelo pacote, pela actividade (Telefone e Contactos
+ * no mesmo pacote) e, para bancos e carteiras, pelo nome. Devolve o id em HAIRLINE ou undefined.
+ */
+export function appGlyphFor(pkg: string, activity?: string | null, label?: string | null): string | undefined {
+  const hit = BY_PACKAGE[pkg];
+  if (hit) return hit;
+  if (SPLIT.has(pkg)) return /dial|call|phone/i.test(activity ?? '') ? 'phone' : 'contacts';
+  const text = `${pkg} ${label ?? ''}`;
+  if (/multicaixa|unitel ?money|e-?kwanza|afrimoney|carteira|wallet/i.test(text)) return 'card';
+  if (/bank|banco|banking|\bbanca\b/i.test(text)) return 'bank';
+  return undefined;
+}
+
 /** Outros nomes para os mesmos ícones (ids de apps novas ou nomes em português). */
 const ALIAS: Record<string, string> = {
   fdaie: 'assistant', radio: 'audio', filmes: 'streaming', video: 'streaming', livros: 'reading', books: 'reading',

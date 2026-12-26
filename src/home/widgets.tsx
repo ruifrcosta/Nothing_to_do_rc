@@ -551,9 +551,9 @@ const FdaieW = memo(function FdaieW({ w, theme }: WProps) {
     return () => { alive = false; loop?.stop(); };
   }, [pulse]);
   return (
-    <Pressable onPress={() => go('assistant')} {...press} accessibilityRole="button" accessibilityLabel="Falar com o FDAIE" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: w < 2 ? 'center' : 'flex-start', paddingHorizontal: 16, gap: 12 }}>
+    <Pressable onPress={() => go('assistant')} onLongPress={() => go('assistant', 'voice')} {...press} accessibilityRole="button" accessibilityLabel="Abrir o FDAIE" accessibilityHint="Toque sem largar para falar" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: w < 2 ? 'center' : 'flex-start', paddingHorizontal: 16, gap: 12 }}>
       <Animated.View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: theme.accent, transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.25] }) }] }} />
-      {w >= 2 && <View style={{ flex: 1 }}><Dot size={20}>FDAIE</Dot><T size={12} muted numberOfLines={1}>Peça uma app, música ou tarefa</T></View>}
+      {w >= 2 && <View style={{ flex: 1 }}><Dot size={20}>FDAIE</Dot><T size={12} muted numberOfLines={1}>Toque para escrever, sem largar para falar</T></View>}
     </Pressable>
   );
 });

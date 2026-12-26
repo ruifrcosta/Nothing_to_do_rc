@@ -1,5 +1,5 @@
-import React, { memo, useRef, useState } from 'react';
-import { Image, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import React, { memo, useContext, useRef, useState } from 'react';
+import { Animated, Image, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACCENTS, useTheme, type Theme } from '../core/theme';
 import { useNav } from '../core/nav';
@@ -12,6 +12,8 @@ import {
 import type { InstalledApp } from '../../modules/ponto';
 import { Button, Dot, Field, Row, Sheet, T, tap } from './kit';
 import { HairIcon, hasHairline, MODULE_ICONS } from './icons';
+import { DUR, EASE_OUT, isReduced } from './motion';
+import { IconPlayContext, appFromIconUri, useAppIconLook, type AppRef } from './themedIcons';
 
 /** Colunas da grelha de apps: 4 num telefone, até 8 num tablet. */
 export function useGridColumns() {
@@ -70,24 +72,47 @@ type IconProps = {
   /** Marca de atalho duplicado. */
   badge?: boolean;
   moduleId?: string;
+  /** App instalada: dá o ícone temático. Sem ela, a app é lida do nome do ficheiro do ícone original. */
+  app?: AppRef | null;
 };
 
-/** Desenho do ícone sem o toque: usado na grelha, nas pastas e na cópia que segue o dedo. */
-export const IconFace = memo(function IconFace({ size, image, glyph, label, accent, moduleId, badge }: { size: number; image?: string | null; glyph?: string; label: string; accent?: boolean; moduleId?: string; badge?: boolean }) {
+/**
+ * Interior do ícone de uma app instalada: desenho de traço fino, silhueta pintada com a cor do tema,
+ * desenho do pacote de ícones ou o ícone original, conforme Definições, Ecrã inicial, Ícones das apps.
+ */
+const AppGlyph = memo(function AppGlyph({ size, image, app, label, accent, glyph }: { size: number; image?: string | null; app: AppRef | null; label: string; accent?: boolean; glyph?: string }) {
   const { theme } = useTheme();
+  const play = useContext(IconPlayContext);
+  const look = useAppIconLook(app, label, image ?? '');
+  const ink = accent ? '#FFFFFF' : theme.ink;
+  if (look.kind === 'hair') return <HairIcon id={look.id} size={size * 0.56} color={ink} accent={accent ? '#111111' : theme.accent} play={play} />;
+  if (look.kind === 'image') {
+    return look.tint
+      ? <Image source={iconSource(look.uri)} style={{ width: size * 0.8, height: size * 0.8, tintColor: ink }} resizeMode="contain" fadeDuration={0} />
+      : <Image source={iconSource(look.uri)} style={{ width: size * 0.8, height: size * 0.8 }} resizeMode="contain" fadeDuration={0} accessibilityIgnoresInvertColors />;
+  }
+  // À espera do ícone gerado: um ponto discreto, para não piscar o ícone a cores antes do temático.
+  if (look.kind === 'pending') return <View style={{ width: Math.max(4, size * 0.08), height: Math.max(4, size * 0.08), borderRadius: size, backgroundColor: theme.line }} />;
+  if (image) return <Image source={iconSource(image)} style={{ width: size * 0.74, height: size * 0.74 }} resizeMode="contain" fadeDuration={0} accessibilityIgnoresInvertColors />;
+  return <Dot size={Math.round(size * 0.44)} color={ink}>{glyph ?? label.slice(0, 1)}</Dot>;
+});
+
+/** Desenho do ícone sem o toque: usado na grelha, nas pastas e na cópia que segue o dedo. */
+export const IconFace = memo(function IconFace({ size, image, glyph, label, accent, moduleId, badge, app }: { size: number; image?: string | null; glyph?: string; label: string; accent?: boolean; moduleId?: string; badge?: boolean; app?: AppRef | null }) {
+  const { theme } = useTheme();
+  const play = useContext(IconPlayContext);
   const own = moduleId ? MODULE_ICONS[moduleId] : undefined;
+  const ref = moduleId ? null : app ? app : appFromIconUri(image);
   return (
     <View style={{ width: size, height: size }}>
       <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: accent ? theme.accent : theme.card, borderWidth: accent ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-        {moduleId && hasHairline(moduleId) ? <HairIcon id={moduleId} size={size * 0.56} color={accent ? '#FFFFFF' : theme.ink} accent={accent ? '#111111' : theme.accent} /> : own ? (
+        {moduleId && hasHairline(moduleId) ? <HairIcon id={moduleId} size={size * 0.56} color={accent ? '#FFFFFF' : theme.ink} accent={accent ? '#111111' : theme.accent} play={play} /> : own ? (
           <View style={{ width: size * 0.5, height: size * 0.5 }}>
             <Image source={own.base} style={{ position: 'absolute', width: '100%', height: '100%', tintColor: accent ? '#FFFFFF' : theme.ink }} />
             <Image source={own.accent} style={{ position: 'absolute', width: '100%', height: '100%', tintColor: accent ? '#111111' : theme.accent }} />
           </View>
-        ) : image ? (
-          <Image source={iconSource(image)} style={{ width: size * 0.74, height: size * 0.74 }} resizeMode="contain" fadeDuration={0} accessibilityIgnoresInvertColors />
         ) : (
-          <Dot size={Math.round(size * 0.44)} color={accent ? '#FFFFFF' : theme.ink}>{glyph ?? label.slice(0, 1)}</Dot>
+          <AppGlyph size={size} image={image} app={ref} label={label} accent={accent} glyph={glyph} />
         )}
       </View>
       {badge && (
@@ -110,31 +135,56 @@ function SelectMark({ on, size }: { on: boolean; size: number }) {
   );
 }
 
+/**
+ * Escala de toque no fio nativo: 0,94 em 160 ms ao pressionar, volta ao largar. Sem trabalho por fotograma no JavaScript.
+ * Com menos movimento pedido, não anima.
+ */
+export function usePressScale(to = 0.94) {
+  const v = useRef<Animated.Value | null>(null);
+  if (!v.current) v.current = new Animated.Value(1);
+  const anim = v.current;
+  const go = (val: number, d: number) => {
+    if (isReduced()) { anim.setValue(1); return; }
+    Animated.timing(anim, { toValue: val, duration: d, easing: EASE_OUT, useNativeDriver: true }).start();
+  };
+  return { scale: anim, pressIn: () => go(to, DUR.press), pressOut: () => go(1, DUR.small) };
+}
+
 /** Ícone redondo: as apps instaladas mostram o seu ícone; os módulos do NOTHING mostram o seu desenho em linha. */
-export const AppIcon = memo(function AppIcon({ label, size, width, image, glyph, accent, showLabel = true, onPress, onLongPress, onPressOut, moduleId, hover, lifted, selected, badge }: IconProps) {
+export const AppIcon = memo(function AppIcon({ label, size, width, image, glyph, accent, showLabel = true, onPress, onLongPress, onPressOut, moduleId, hover, lifted, selected, badge, app }: IconProps) {
   const { theme } = useTheme();
+  const press = usePressScale();
   return (
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress ? () => { tap('warn'); onLongPress(); } : undefined}
-      onPressOut={onPressOut}
+      onPressIn={press.pressIn}
+      onPressOut={() => { press.pressOut(); onPressOut?.(); }}
       delayLongPress={350}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={selected !== undefined ? { selected } : undefined}
       accessibilityHint={onLongPress ? 'Toque sem largar para mais opções' : undefined}
-      style={({ pressed }) => ({ width, alignItems: 'center', paddingVertical: 8, opacity: lifted ? 0.3 : pressed ? 0.7 : 1, transform: [{ scale: hover ? 1.12 : pressed ? 0.94 : 1 }] })}
+      style={{ width, alignItems: 'center', paddingVertical: 8, opacity: lifted ? 0.3 : 1, transform: [{ scale: hover ? 1.12 : 1 }] }}
     >
-      <View style={{ borderRadius: size, padding: 3, borderWidth: 2, borderColor: hover ? theme.accent : 'transparent', margin: -5 }}>
-        <IconFace size={size} image={image} glyph={glyph} label={label} accent={accent} moduleId={moduleId} badge={badge} />
-      </View>
+      <Animated.View style={{ borderRadius: size, padding: 3, borderWidth: 2, borderColor: hover ? theme.accent : 'transparent', margin: -5, transform: [{ scale: press.scale }] }}>
+        <IconFace size={size} image={image} glyph={glyph} label={label} accent={accent} moduleId={moduleId} badge={badge} app={app} />
+      </Animated.View>
       {selected !== undefined && <SelectMark on={selected} size={size} />}
       {showLabel && <T size={12} numberOfLines={1} style={{ marginTop: 6, maxWidth: width - 6, textAlign: 'center' }}>{label}</T>}
     </Pressable>
   );
 });
 
-export type FolderPreviewItem = { key: string; image?: string | null; glyph?: string; label: string; moduleId?: string };
+export type FolderPreviewItem = { key: string; image?: string | null; glyph?: string; label: string; moduleId?: string; app?: AppRef | null };
+
+/** Miniatura dentro da pasta, com o mesmo estilo de ícone da grelha. */
+const MiniGlyph = memo(function MiniGlyph({ it, mini }: { it: FolderPreviewItem; mini: number }) {
+  const { theme } = useTheme();
+  if (it.moduleId && hasHairline(it.moduleId)) return <HairIcon id={it.moduleId} size={mini * 0.62} color={theme.ink} accent={theme.accent} autoPlay={false} />;
+  if (it.moduleId && MODULE_ICONS[it.moduleId]) return <Image source={MODULE_ICONS[it.moduleId].base} style={{ width: mini * 0.6, height: mini * 0.6, tintColor: theme.ink }} />;
+  return <AppGlyph size={mini} image={it.image} app={it.app ?? appFromIconUri(it.image)} label={it.label} glyph={it.glyph} />;
+});
 
 /** Ícone de pasta: círculo na cor da pasta com até quatro apps em miniatura. */
 export const FolderFace = memo(function FolderFace({ size, color, items }: { size: number; color: FolderColor; items: FolderPreviewItem[] }) {
@@ -146,9 +196,7 @@ export const FolderFace = memo(function FolderFace({ size, color, items }: { siz
       <View style={{ width: mini * 2 + 4, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
         {items.slice(0, 4).map((it) => (
           <View key={it.key} style={{ width: mini, height: mini, borderRadius: mini / 2, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-            {it.image ? <Image source={iconSource(it.image)} style={{ width: mini * 0.8, height: mini * 0.8 }} resizeMode="contain" fadeDuration={0} />
-              : it.moduleId && MODULE_ICONS[it.moduleId] ? <Image source={MODULE_ICONS[it.moduleId].base} style={{ width: mini * 0.6, height: mini * 0.6, tintColor: theme.ink }} />
-                : <Dot size={Math.round(mini * 0.5)}>{it.glyph ?? it.label.slice(0, 1)}</Dot>}
+            <MiniGlyph it={it} mini={mini} />
           </View>
         ))}
         {items.length < 4 && Array.from({ length: 4 - items.length }).map((_, i) => (
@@ -166,13 +214,14 @@ export const FolderIcon = memo(function FolderIcon({ label, size, width, color, 
   onPress: () => void; onLongPress?: () => void; onPressOut?: () => void; hover?: boolean; lifted?: boolean;
 }) {
   const { theme } = useTheme();
+  const press = usePressScale();
   return (
-    <Pressable onPress={onPress} onLongPress={onLongPress ? () => { tap('warn'); onLongPress(); } : undefined} onPressOut={onPressOut} delayLongPress={350}
+    <Pressable onPress={onPress} onLongPress={onLongPress ? () => { tap('warn'); onLongPress(); } : undefined} onPressIn={press.pressIn} onPressOut={() => { press.pressOut(); onPressOut?.(); }} delayLongPress={350}
       accessibilityRole="button" accessibilityLabel={`Pasta ${label}, ${items.length} apps`}
-      style={({ pressed }) => ({ width, alignItems: 'center', paddingVertical: 8, opacity: lifted ? 0.3 : pressed ? 0.7 : 1, transform: [{ scale: hover ? 1.12 : pressed ? 0.94 : 1 }] })}>
-      <View style={{ borderRadius: size, padding: 3, borderWidth: 2, borderColor: hover ? theme.accent : 'transparent', margin: -5 }}>
+      style={{ width, alignItems: 'center', paddingVertical: 8, opacity: lifted ? 0.3 : 1, transform: [{ scale: hover ? 1.12 : 1 }] }}>
+      <Animated.View style={{ borderRadius: size, padding: 3, borderWidth: 2, borderColor: hover ? theme.accent : 'transparent', margin: -5, transform: [{ scale: press.scale }] }}>
         <FolderFace size={size} color={color} items={items} />
-      </View>
+      </Animated.View>
       {showLabel && <T size={12} numberOfLines={1} style={{ marginTop: 6, maxWidth: width - 6, textAlign: 'center' }}>{label}</T>}
     </Pressable>
   );
@@ -228,7 +277,7 @@ function AppMenuInner({ target, onClose, onSelectForFolder }: { target: MenuTarg
   return (
     <Sheet visible onClose={onClose} style={{ paddingHorizontal: 24, gap: 4 }} maxWidth={560}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
-        <IconFace size={40} image={target.kind === 'app' ? target.app.icon : null} glyph={target.kind === 'module' ? target.m.glyph : undefined} moduleId={target.kind === 'module' ? target.m.id : undefined} label={title} badge={!!target.dup} />
+        <IconFace size={40} image={target.kind === 'app' ? target.app.icon : null} app={target.kind === 'app' ? target.app : null} glyph={target.kind === 'module' ? target.m.glyph : undefined} moduleId={target.kind === 'module' ? target.m.id : undefined} label={title} badge={!!target.dup} />
         <View style={{ flex: 1 }}>
           <Dot size={22} numberOfLines={1}>{title}</Dot>
           {(!!target.dup || !!inFolder) && <T size={13} muted numberOfLines={1}>{[target.dup ? `Atalho de ${baseTitle}` : '', inFolder ? `Na pasta ${inFolder.name}` : ''].filter(Boolean).join('. ')}</T>}
@@ -311,8 +360,8 @@ export function Dock({ onOpenDrawer }: { onOpenDrawer?: () => void }) {
       return m && !prefs.hidden.includes(moduleKey(m.id)) ? { key: `m:${m.id}`, label: m.title, glyph: m.glyph, image: null, open: () => go(m.id), menu: { kind: 'module', m } as MenuTarget } : null;
     }
     const a = apps.find((x) => x.package === d.package && (!d.activity || x.activity === d.activity)) ?? apps.find((x) => x.package === d.package);
-    return a && !prefs.hidden.includes(a.package) ? { key: `a:${a.package}:${a.activity}`, label: a.label, glyph: undefined, image: a.icon, open: () => openInstalled(a), menu: { kind: 'app', app: a } as MenuTarget } : null;
-  }).filter(Boolean) as { key: string; label: string; glyph?: string; image: string | null; open: () => void; menu: MenuTarget }[];
+    return a && !prefs.hidden.includes(a.package) ? { key: `a:${a.package}:${a.activity}`, label: a.label, glyph: undefined, image: a.icon, app: a as AppRef, open: () => openInstalled(a), menu: { kind: 'app', app: a } as MenuTarget } : null;
+  }).filter(Boolean) as { key: string; label: string; glyph?: string; image: string | null; app?: AppRef; open: () => void; menu: MenuTarget }[];
 
   return (
     <View {...pan.panHandlers} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: insets.bottom + 10, alignItems: 'center' }}>
@@ -321,7 +370,7 @@ export function Dock({ onOpenDrawer }: { onOpenDrawer?: () => void }) {
       </Pressable>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, maxWidth: 560 }}>
         {items.map((it) => (
-          <AppIcon key={it.key} label={it.label} glyph={it.glyph} moduleId={it.key.startsWith('m:') ? it.key.slice(2) : undefined} image={it.image} size={size} width={size + 12} showLabel={false} onPress={it.open} onLongPress={() => setMenu(it.menu)} />
+          <AppIcon key={it.key} label={it.label} glyph={it.glyph} moduleId={it.key.startsWith('m:') ? it.key.slice(2) : undefined} image={it.image} app={it.app} size={size} width={size + 12} showLabel={false} onPress={it.open} onLongPress={() => setMenu(it.menu)} />
         ))}
         <Pressable onPress={() => { tap('light'); openDrawer(); }} accessibilityRole="button" accessibilityLabel="Todas as apps" style={({ pressed }) => ({ width: size + 12, alignItems: 'center', paddingVertical: 8, opacity: pressed ? 0.6 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
           <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: theme.invert, alignItems: 'center', justifyContent: 'center' }}>

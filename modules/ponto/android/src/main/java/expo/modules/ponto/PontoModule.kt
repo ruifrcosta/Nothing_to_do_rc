@@ -72,12 +72,20 @@ class PontoModule : Module() {
         OnDestroy { Packages.unregister(ctx) }
         Function("appsChanged") { Packages.consume() }
 
-        // Voz do FDAIE.
+        // Voz do FDAIE (Voice.kt): ouvir, falar e entradas de assistente do telefone.
         Function("voiceAvailable") { Voice.available(ctx) }
-        AsyncFunction("listen") { lang: String, promise: expo.modules.kotlin.Promise -> Voice.listen(ctx, lang, promise) }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
+        AsyncFunction("listen") { lang: String, silenceMs: Int, promise: expo.modules.kotlin.Promise -> Voice.listen(ctx, lang, silenceMs, promise) }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
         Function("stopListening") { Voice.stop(); true }
+        Function("cancelListening") { Voice.cancel(); true }
+        Function("voiceState") { Voice.state() }
+        Function("voiceInfo") { Voice.info(ctx) }
+        AsyncFunction("voicePrepare") { lang: String, promise: expo.modules.kotlin.Promise -> Voice.prepare(ctx, lang, promise) }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
         Function("speak") { text: String, lang: String -> Voice.speak(ctx, text, lang); true }
+        AsyncFunction("speakAsync") { text: String, lang: String, rate: Double, flush: Boolean, promise: expo.modules.kotlin.Promise -> Voice.speakAsync(ctx, text, lang, rate, flush, promise) }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
         Function("silence") { Voice.silence(); true }
+        Function("isAssistantApp") { Voice.isAssistant(ctx) }
+        Function("openAssistantSettings") { Voice.assistantSettingsIntents().any { start(it) } }
+        Function("publishVoiceShortcut") { Voice.publishShortcut(ctx) }
 
         // Fundo inteligente: análise local da imagem e aplicação como fundo do Android.
         AsyncFunction("analyzeImage") { uri: String -> Wallpaper.analyze(ctx, Uri.parse(uri)) }
@@ -117,6 +125,13 @@ class PontoModule : Module() {
             Packages.markDirty()
             true
         }
+
+        // Ícones temáticos das apps instaladas e pacotes de ícones (IconPacks.kt). Correm na fila de fundo.
+        AsyncFunction("iconPacks") { IconPacks.listPacks(ctx) }
+        AsyncFunction("themedIcons") { packages: List<String>, activities: List<String>, mono: List<Boolean>, pack: String? ->
+            IconPacks.icons(ctx, packages, activities, mono, pack)
+        }
+        Function("clearThemedIcons") { IconPacks.clear(ctx) }
 
         Function("storageInfo") {
             fun size(f: java.io.File): Long = if (f.isDirectory) (f.listFiles()?.sumOf { size(it) } ?: 0L) else f.length()
@@ -225,6 +240,17 @@ class PontoModule : Module() {
         Function("setRinger") { mode: String -> Central.setRinger(ctx, mode) }
         Function("openPanel") { kind: String -> start(Central.panel(kind)) || start(Intent(Settings.ACTION_SETTINGS)) }
         Function("openEmail") { start(Central.emailIntent()) }
+        // Central (ronda 3): versão das notificações, acções, resposta, adiar, histórico, posição da música e mosaicos.
+        Function("notificationsVersion") { Central.version.toDouble() }
+        Function("notificationAction") { key: String, index: Int -> Central.action(ctx, key, index) }
+        Function("replyNotification") { key: String, index: Int, text: String -> Central.reply(ctx, key, index, text) }
+        Function("snoozeNotification") { key: String, ms: Double -> Central.snooze(key, ms.toLong()) }
+        Function("notificationHistory") { Central.history(ctx) }
+        Function("clearNotificationHistory") { Central.clearHistory(ctx) }
+        Function("mediaSeek") { ms: Double -> Central.mediaSeek(ms.toLong()) }
+        Function("setAutoRotate") { on: Boolean -> Central.setAutoRotate(ctx, on) }
+        Function("setAutoBrightness") { on: Boolean -> Central.setAutoBrightness(ctx, on) }
+        Function("openTileSettings") { kind: String -> Central.settingsIntents(ctx, kind).any { start(it) } }
 
         /** Ecrã de bloqueio dinâmico: imagem com a informação do dia, só no bloqueio (FLAG_LOCK). */
         AsyncFunction("setLockScreen") { dark: Boolean, labels: List<String>, texts: List<String>, day: Int ->

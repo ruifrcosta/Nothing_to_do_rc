@@ -10,6 +10,7 @@ import { usePlayer } from './core/player';
 import { globalSearch, type GroupedResults } from './core/search';
 import { Ponto } from '../modules/ponto';
 import { clearErrorLog, getErrorLog, type ErrorEntry } from './core/errors';
+import { IconSettings } from './home/iconSettings';
 import { WidgetGrid, WidgetPicker, addPage, removePage, useTick, usePages } from './home/widgets';
 import { DrawerOverlay, DrawerPanel, homeStyleFor, useDrawerEntries, useDrawerMotion } from './home/drawer';
 import { deleteFolder, moduleKey, removeDuplicate, useDrawer, type SortMode } from './core/launcher';
@@ -694,11 +695,6 @@ function LauncherSettings() {
         </>
       )}
       {msg && <T size={13} muted>{msg}</T>}
-      <T size={14} muted>Ícones das apps instaladas</T>
-      <Chips>
-        <Chip label="Monocromáticos" active={mono} onPress={() => choose(true)} />
-        <Chip label="Originais" active={!mono} onPress={() => choose(false)} />
-      </Chips>
       {d && <T size={12} muted>{`${d.manufacturer} ${d.model}, ${d.isTablet ? 'tablet' : 'telefone'}. Loja usada para instalar apps: ${storeName()}.`}</T>}
     </>
   );
@@ -1070,7 +1066,7 @@ export function SettingsScreen({ params }: { params?: { section?: string } }) {
     <Screen title={section.title}>
       {section.id === 'aparencia' && <AppearanceSettings />}
       {section.id === 'fundo' && <WallpaperSettings />}
-      {section.id === 'inicio' && <><LauncherSettings /><HomeSettings /></>}
+      {section.id === 'inicio' && <><LauncherSettings /><IconSettings /><HomeSettings /></>}
       {section.id === 'bloqueio' && <LockSettings />}
       {section.id === 'notificacoes' && <NotificationSettings />}
       {section.id === 'desempenho' && <PerformanceSettings />}

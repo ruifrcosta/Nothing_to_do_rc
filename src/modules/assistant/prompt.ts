@@ -16,6 +16,13 @@ Como respondes:
 - Para horas, bateria, agenda e música usas os dados entre parênteses rectos que vêm com a pergunta.
 O que sabes fazer: responder a perguntas, escrever e resumir textos, planear o dia, organizar tarefas, e controlar o telefone (abrir apps, tocar, escrever e deslizar nas apps, volume, brilho, lanterna, alarmes, lembretes, PDF).`;
 
+/** Conversa por voz: a resposta é dita pela síntese de voz do telefone. */
+export const VOICE_SYSTEM = `${SYSTEM}
+Agora a conversa é por voz: a tua resposta é lida em voz alta pelo telefone.
+- Uma ou duas frases curtas. Sem listas, sem símbolos, sem formatação, sem ligações.
+- Escreve horas, datas e números como se dizem em voz alta.
+- Se a pergunta pede uma resposta longa, dá o essencial e diz que pode continuar no ecrã.`;
+
 /** Exemplos para a escolha de acções: frase da pessoa e o JSON certo. */
 const SHOTS: [string, string][] = [
   ['põe o volume a 30', '{"reply":"Volume a 30%.","action":{"type":"volume","value":30}}'],

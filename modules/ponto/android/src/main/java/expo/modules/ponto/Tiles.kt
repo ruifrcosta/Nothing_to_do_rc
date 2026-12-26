@@ -32,12 +32,15 @@ abstract class PontoTile(private val route: String) : TileService() {
 
 class FdaieTile : PontoTile("assistant")
 class MusicTile : PontoTile("audio")
+/** Abre o FDAIE directamente no modo de voz. */
+class VoiceTile : PontoTile("assistant/voice")
 
 object Tiles {
     fun request(ctx: Context, kind: String): Boolean {
         if (Build.VERSION.SDK_INT < 33) return false
         val (cls, label, icon) = when (kind) {
             "music" -> Triple(MusicTile::class.java, "Música", R.drawable.ic_tile_music)
+            "voice" -> Triple(VoiceTile::class.java, "Falar com o FDAIE", R.drawable.ic_tile_fdaie)
             else -> Triple(FdaieTile::class.java, "FDAIE", R.drawable.ic_tile_fdaie)
         }
         return try {
