@@ -164,7 +164,7 @@ object Security {
                     when (code) {
                         android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED,
                         android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_CANCELED,
-                        android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_NEGATIVE_BUTTON -> finish("cancel", "Cancelado.")
+                        13 /* BIOMETRIC_ERROR_NEGATIVE_BUTTON, constante escondida no SDK */ -> finish("cancel", "Cancelado.")
                         android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS,
                         android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT,
                         android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_HW_UNAVAILABLE -> {
