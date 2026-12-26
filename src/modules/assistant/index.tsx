@@ -1,10 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { PermissionsAndroid, Pressable, ScrollView, View } from 'react-native';
+import { Alert, PermissionsAndroid, Pressable, ScrollView, View } from 'react-native';
 import { registerModule } from '../../core/registry';
-import { env } from '../../core/env';
-import { getJson } from '../../core/http';
+import { MODELS, cancelDownload, chat, downloadModel, removeModel, structured, useLlm, type ChatMsg, type LlmState } from '../../core/llm';
 import { load, save } from '../../core/storage';
-import { getCapability, isPreview } from '../../core/preview';
 import { useNav } from '../../core/nav';
 import { useTheme } from '../../core/theme';
 import { getModules } from '../../core/registry';
@@ -15,14 +13,10 @@ import type { InstalledApp } from '../../../modules/ponto';
 import { Ponto } from '../../../modules/ponto';
 import { searchStations, toTrack } from '../music';
 import { contextAnswer, contextFor, memoryCommand, routineCommand, splitCommands, suggestions } from './agent';
-import { Button, Card, Chip, Chips, Dot, Field, Screen, T } from '../../ui/kit';
+import { Bubble, Button, Card, Chip, Chips, Dot, Field, Screen, T } from '../../ui/kit';
 
 type Msg = { role: 'user' | 'assistant'; content: string };
 type Action = { type: string; id?: string; query?: string; on?: boolean; value?: number };
-type Provider = 'auto' | 'claude' | 'chatgpt' | 'gemini';
-const PROVIDERS: { id: Provider; label: string }[] = [
-  { id: 'auto', label: 'Automático' }, { id: 'claude', label: 'Claude' }, { id: 'chatgpt', label: 'ChatGPT' }, { id: 'gemini', label: 'Gemini' },
-];
 
 type Device = { go: (id: string | null, screen?: string, params?: Record<string, unknown>) => void; play: (q: string) => Promise<boolean>; apps: InstalledApp[] };
 
@@ -96,8 +90,9 @@ async function device(input: string, d: Device): Promise<string | null> {
   return null;
 }
 type Task = { id: string; text: string; done: boolean };
+const WELCOME: Msg = { role: 'assistant', content: 'Olá, sou o FDAIE e corro no seu telefone, sem servidor. Abro apps, toco rádio, controlo volume, brilho, lanterna e Não incomodar, leio o tempo, a agenda e a bateria, mudo o ecrã inicial e junto widgets. Guardo o que me pedir ("lembra-te que...") e corro rotinas ("bom dia", "boa noite", "modo foco"). Pode pedir várias coisas numa frase. Toque no microfone para falar.' };
 
-const SYSTEM = 'És o FDAIE, o assistente do launcher NOTHING. Responde em português de Angola, de forma breve e clara, sem travessões. Ajudas a responder a perguntas, organizar tarefas e planear o dia. Usa as ferramentas para gerir a lista de tarefas quando o utilizador pedir.';
+const SYSTEM = 'És o FDAIE, o assistente do launcher NOTHING, a correr no telefone da pessoa. Responde em português de Angola, de forma breve e clara, sem travessões. Ajudas a responder a perguntas, organizar tarefas e planear o dia, e controlas o telefone através das acções do NOTHING.';
 
 async function loadTasks() { return load<Task[]>('assistant:tasks', []); }
 async function saveTasks(t: Task[]) { await save('assistant:tasks', t); }
@@ -124,43 +119,31 @@ async function local(input: string, tasks: Task[]): Promise<{ reply: string; tas
   return null;
 }
 
-async function remote(history: Msg[], tasks: Task[], onTasks: (t: Task[]) => void, onText: (s: string) => void, provider: Provider, onActions: (a: Action[]) => void): Promise<string> {
-  // 1. Produção: Edge Function do Supabase guarda a chave do modelo no servidor.
-  if (env.assistantUrl) {
-    const r = await getJson<{ reply: string; addTasks?: string[]; actions?: Action[] }>(env.assistantUrl, {
-      method: 'POST', ttlMs: 0, retries: 0, timeoutMs: 45000,
-      headers: env.supabaseAnonKey ? { Authorization: `Bearer ${env.supabaseAnonKey}`, apikey: env.supabaseAnonKey } : {},
-      body: {
-        messages: history.slice(-12), tasks: tasks.filter((t) => !t.done).map((t) => t.text),
-        provider: provider === 'auto' ? undefined : provider,
-        context: { time: new Date().toLocaleString('pt-PT'), modules: getModules().map((m) => `${m.id}: ${m.title}`), ...(await contextFor()) },
-      },
-    });
-    if (r.actions?.length) onActions(r.actions);
-    if (r.addTasks?.length) onTasks([...tasks, ...r.addTasks.map((text, i) => ({ id: `${Date.now()}${i}`, text, done: false }))]);
-    return r.reply;
-  }
-  // 2. Pré-visualização na página de demonstração: usa a capacidade "sample".
-  if (isPreview()) {
-    const sample = await getCapability('sample');
-    if (sample) {
-      let current = tasks;
-      const intro = `${SYSTEM}\nTarefas actuais: ${current.filter((t) => !t.done).map((t) => t.text).join('; ') || 'nenhuma'}.`;
-      const msgs = history.slice(-12).map((m, i) => (i === 0 && m.role === 'user' ? { ...m, content: `${intro}\n\n${m.content}` } : m));
-      if (msgs[0]?.role !== 'user') msgs.unshift({ role: 'user', content: intro });
-      const res = await sample(msgs, {
-        cache: false,
-        onText: ({ text }: { text: string }) => onText(text),
-        tools: [{
-          name: 'add_task', description: 'Adiciona uma tarefa à lista do utilizador.',
-          inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
-          execute: async ({ text }: { text: string }) => { current = [...current, { id: String(Date.now()), text: String(text).slice(0, 200), done: false }]; onTasks(current); return { ok: true }; },
-        }],
-      });
-      return res.text;
-    }
-  }
-  throw new Error('unconfigured');
+/** Conversa livre e escolha de acções com o modelo no telefone. */
+const ACTION_TYPES = ['none', 'open_module', 'play', 'torch', 'battery', 'volume', 'brightness', 'dnd', 'set_style', 'add_widget', 'open_settings', 'add_task'];
+const SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['reply', 'action'],
+  properties: {
+    reply: { type: 'string' },
+    action: {
+      type: 'object', additionalProperties: false, required: ['type'],
+      properties: { type: { type: 'string', enum: ACTION_TYPES }, id: { type: 'string' }, query: { type: 'string' }, value: { type: 'integer' }, on: { type: 'boolean' } },
+    },
+  },
+};
+
+async function onDevice(history: Msg[], tasks: Task[]): Promise<{ reply: string; action?: Action }> {
+  const c = await contextFor();
+  const sys = `${SYSTEM}\nHoje: ${new Date().toLocaleString('pt-PT')}. Bateria: ${c.battery ?? '?'}%. Próximo evento: ${c.nextEvent ?? 'nenhum'}.` +
+    `\nApps do NOTHING: ${getModules().map((m) => `${m.id} (${m.title})`).join(', ')}.` +
+    `\nTarefas: ${tasks.filter((t) => !t.done).map((t) => t.text).join('; ') || 'nenhuma'}.` +
+    `\nO que a pessoa pediu para lembrar: ${c.facts.join('; ') || 'nada'}.` +
+    `\nResponde sempre em JSON: "reply" com a resposta curta em português e "action" com a acção a executar (type "none" se não houver). ` +
+    `open_module usa id da app; play usa query com o nome da rádio; volume e brightness usam value de 0 a 100; torch e dnd usam on; add_task usa query com o texto da tarefa.`;
+  const msgs: ChatMsg[] = [{ role: 'system', content: sys }, ...history.slice(-8).map((m) => ({ role: m.role, content: m.content }))];
+  const r = await structured<{ reply: string; action: Action }>(msgs, SCHEMA);
+  if (r && typeof r.reply === 'string') return { reply: r.reply.trim() || 'Feito.', action: r.action?.type && r.action.type !== 'none' ? r.action : undefined };
+  return { reply: await chat(msgs.slice(0, 1).map((m) => ({ ...m, content: SYSTEM })).concat(msgs.slice(1))) };
 }
 
 function AssistantHome() {
@@ -168,9 +151,8 @@ function AssistantHome() {
   const { go } = useNav();
   const player = usePlayer();
   const { apps } = useInstalledApps();
-  const [provider, setProviderState] = useState<Provider>('auto');
-  useEffect(() => { load<Provider>('assistant:provider', 'auto').then(setProviderState); }, []);
-  const setProvider = (p: Provider) => { setProviderState(p); save('assistant:provider', p); };
+  const llm = useLlm();
+  const { route } = useNav();
   const dev: Device = {
     go, apps,
     play: async (q) => {
@@ -182,7 +164,6 @@ function AssistantHome() {
       } catch { return false; }
     },
   };
-  const WELCOME: Msg = { role: 'assistant', content: 'Olá, sou o FDAIE. Abro apps, toco rádio, controlo volume, brilho, lanterna e Não incomodar, leio o tempo, a agenda e a bateria, mudo o ecrã inicial e junto widgets. Guardo o que me pedir ("lembra-te que...") e corro rotinas ("bom dia", "boa noite", "modo foco"). Pode pedir várias coisas: "volume 30 e depois tocar rádio nacional". Toque no microfone para falar.' };
   const [msgs, setMsgsState] = useState<Msg[]>([WELCOME]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [text, setText] = useState('');
@@ -191,15 +172,17 @@ function AssistantHome() {
   const [voiceOut, setVoiceOut] = useState(false);
   const scroll = useRef<any>(null);
   useEffect(() => {
-    loadTasks().then(setTasks);
-    load<Msg[]>('fdaie:history', []).then((h) => { if (h.length) setMsgsState([WELCOME, ...h]); });
+    loadTasks().then((t) => { tasksRef.current = t; setTasks(t); });
+    load<Msg[]>('fdaie:history', []).then((h) => { const clean = h.filter((m) => m.content !== WELCOME.content && !m.content.startsWith('Olá, sou o FDAIE')); if (clean.length) setMsgsState([WELCOME, ...clean]); });
     load<boolean>('fdaie:voice', false).then(setVoiceOut);
   }, []);
   // Histórico guardado no telefone (últimas 40 mensagens).
-  const setMsgs = (m: Msg[]) => { setMsgsState(m); save('fdaie:history', m.filter((x) => x !== WELCOME && x.content !== '...').slice(-40)); };
+  const setMsgs = (m: Msg[]) => { setMsgsState(m); save('fdaie:history', m.filter((x) => x.content !== WELCOME.content && x.content !== '...').slice(-40)); };
+  const clearHistory = () => { setMsgsState([WELCOME]); save('fdaie:history', []); };
   const say = (reply: string) => { if (voiceOut && Ponto) try { Ponto.speak(reply, 'pt-PT'); } catch {} };
 
-  const updateTasks = (t: Task[]) => { setTasks(t); saveTasks(t); };
+  const tasksRef = useRef<Task[]>([]);
+  const updateTasks = (t: Task[]) => { tasksRef.current = t; setTasks(t); saveTasks(t); };
 
   /** Resolve um pedido no telefone: memória, rotinas, contexto, tarefas e acções. */
   const handleLocal = async (q: string, depth = 0): Promise<string | null> => {
@@ -218,7 +201,7 @@ function AssistantHome() {
     if (/^(parar|pausa|pausar|continuar|retomar)( a)?( musica| radio)?$/.test(n) && player.track) { player.toggle(); return player.playing ? 'Pausa.' : 'A continuar.'; }
     if (/^(proxima|seguinte|proxima musica)$/.test(n) && player.track) { player.next(); return 'Seguinte.'; }
     if (/^(o que esta a tocar|que musica e esta)$/.test(n)) return player.track ? `${player.track.title}, ${player.track.subtitle}.` : 'Nada a tocar no NOTHING.';
-    const l = await local(q, tasks);
+    const l = await local(q, tasksRef.current);
     if (l) { updateTasks(l.tasks); return l.reply; }
     return device(q, dev);
   };
@@ -239,6 +222,12 @@ function AssistantHome() {
     }
   };
 
+  const asked = useRef(false);
+  useEffect(() => {
+    const q = (route.params as any)?.q;
+    if (q && !asked.current) { asked.current = true; setTimeout(() => send(String(q)), 300); }
+  }, [route.params]);
+
   const send = async (input = text) => {
     const q = input.trim();
     if (!q || busy) return;
@@ -258,18 +247,28 @@ function AssistantHome() {
       setMsgs([...history, { role: 'assistant', content: reply }]);
       return say(reply);
     }
+    if (llm.status !== 'ready') {
+      const msg = llm.status === 'downloading'
+        ? `O modelo do FDAIE está a descarregar (${Math.round(llm.progress * 100)}%). Os comandos no telefone já funcionam.`
+        : 'Para conversar livremente, descarregue o modelo do FDAIE no cartão acima. Fica no telefone e funciona sem internet. Os comandos no telefone já funcionam.';
+      setMsgs([...history, { role: 'assistant', content: msg }]);
+      return;
+    }
     setBusy(true);
     setMsgs([...history, { role: 'assistant', content: '...' }]);
     try {
-      const reply = await remote(history.filter((m, i) => i > 0), tasks, updateTasks, (partial) => setMsgs([...history, { role: 'assistant', content: partial }]), provider,
-        (actions) => { actions.forEach((a) => { runAction(a, dev); }); });
+      const r = await onDevice(history.filter((m) => m.content !== WELCOME.content), tasksRef.current);
+      let reply = r.reply;
+      if (r.action?.type === 'add_task' && r.action.query) {
+        updateTasks([...tasksRef.current, { id: String(Date.now()), text: r.action.query.slice(0, 200), done: false }]);
+      } else if (r.action) {
+        const done = await runAction(r.action, dev);
+        if (done && !reply.includes(done)) reply = `${reply} ${done}`.trim();
+      }
       setMsgs([...history, { role: 'assistant', content: reply }]);
       say(reply);
     } catch (e: any) {
-      const msg = e?.message === 'unconfigured'
-        ? 'Para conversar livremente, o FDAIE precisa de ser ligado a um modelo (Claude, ChatGPT ou Gemini) no servidor do NOTHING. Os comandos no telefone já funcionam: abrir apps, tocar rádio, lanterna, horas e tarefas.'
-        : e?.code === 'rate_limited' ? 'Muitos pedidos seguidos. Tente daqui a pouco.' : 'Não consegui responder agora. Tente de novo.';
-      setMsgs([...history, { role: 'assistant', content: msg }]);
+      setMsgs([...history, { role: 'assistant', content: e?.message === 'no_model' ? 'O modelo ainda não está pronto.' : 'Não consegui responder com o modelo do telefone. Feche outras apps e tente de novo.' }]);
     } finally { setBusy(false); }
   };
 
@@ -288,16 +287,13 @@ function AssistantHome() {
             ))}
           </Card>
         )}
-        <Chips>{PROVIDERS.map((p) => <Chip key={p.id} label={p.label} active={provider === p.id} onPress={() => setProvider(p.id)} />)}</Chips>
-        {msgs.map((m, i) => (
-          <View key={i} style={{ alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '86%', backgroundColor: m.role === 'user' ? theme.invert : theme.card, borderRadius: 18, padding: 12, borderWidth: m.role === 'user' ? 0 : 1, borderColor: theme.line }}>
-            <T style={{ color: m.role === 'user' ? theme.onInvert : theme.ink }} selectable>{m.content}</T>
-          </View>
-        ))}
+        <ModelCard state={llm} />
+        {msgs.map((m, i) => <Bubble key={`${i}-${m.role}-${m.content.length}`} mine={m.role === 'user'} text={m.content === '...' ? 'A pensar...' : m.content} />)}
       </ScrollView>
       <View style={{ paddingHorizontal: 12, paddingTop: 8, gap: 8, borderTopWidth: 1, borderColor: theme.line }}>
         <Chips>
           {suggestions().map((s) => <Chip key={s} label={s} onPress={() => send(s)} />)}
+          {msgs.length > 1 && <Chip label="Limpar conversa" onPress={clearHistory} />}
         </Chips>
         <View style={{ flexDirection: 'row', gap: 8, paddingBottom: 12 }}>
           {!!Ponto && (
@@ -313,10 +309,52 @@ function AssistantHome() {
   );
 }
 
+function ModelCard({ state }: { state: LlmState }) {
+  const { theme } = useTheme();
+  if (state.status === 'ready') {
+    const m = MODELS.find((x) => x.id === state.id)!;
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
+        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
+        <T size={12} muted style={{ flex: 1 }}>Modelo {m.label} no telefone. Nada sai do aparelho.</T>
+        <Chip label="Apagar" onPress={() => Alert.alert('Apagar o modelo?', `Liberta ${Math.round(m.bytes / 1e6)} MB. Pode voltar a descarregar quando quiser.`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => removeModel(m.id) }])} />
+      </View>
+    );
+  }
+  return (
+    <Card>
+      <Dot size={20}>Modelo no telefone</Dot>
+      <T muted size={13} style={{ marginTop: 6 }}>O FDAIE conversa com um modelo de linguagem que corre no seu telefone, sem servidor nem conta. Descarrega uma vez, por Wi-Fi de preferência.</T>
+      {state.status === 'downloading' ? (
+        <View style={{ marginTop: 14, gap: 10 }}>
+          <View style={{ height: 8, borderRadius: 4, backgroundColor: theme.line, overflow: 'hidden' }}>
+            <View style={{ width: `${Math.round(state.progress * 100)}%`, height: 8, backgroundColor: theme.accent }} />
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <T size={13} style={{ flex: 1 }}>{Math.round(state.progress * 100)}% descarregado</T>
+            <Chip label="Cancelar" onPress={cancelDownload} />
+          </View>
+        </View>
+      ) : (
+        <View style={{ marginTop: 12, gap: 8 }}>
+          {state.status === 'error' && <T size={13} style={{ color: theme.accent }}>{state.message}</T>}
+          {MODELS.map((m) => (
+            <Pressable key={m.id} onPress={() => downloadModel(m.id)} accessibilityRole="button" accessibilityLabel={`Descarregar o modelo ${m.label}`}
+              style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: theme.line, backgroundColor: pressed ? theme.line : 'transparent' })}>
+              <T weight="700">{m.label}</T>
+              <T size={13} muted>{m.detail}</T>
+            </Pressable>
+          ))}
+        </View>
+      )}
+    </Card>
+  );
+}
+
 function AssistantCard() {
   const { go } = useNav();
   const [open, setOpen] = useState<Task[]>([]);
-  useEffect(() => { loadTasks().then((t) => setOpen(t.filter((x) => !x.done))); }, []);
+  useEffect(() => { const f = () => loadTasks().then((t) => setOpen(t.filter((x) => !x.done))); f(); const i = setInterval(f, 15000); return () => clearInterval(i); }, []);
   return (
     <Card onPress={() => go('assistant')} tone="accent">
       <T size={12} style={{ color: '#FFFFFF', opacity: 0.85 }} weight="600">FDAIE</T>
@@ -333,6 +371,6 @@ registerModule({
   order: 0,
   screens: { index: AssistantHome },
   HomeCard: AssistantCard,
-  search: async (q) => [{ id: 'ask', moduleId: 'assistant', title: `Perguntar ao FDAIE: ${q}`, subtitle: 'FDAIE', screen: 'index', params: {} }],
-  sources: [{ name: 'Claude, ChatGPT ou Gemini via função no servidor', url: 'https://supabase.com/docs/guides/functions', licence: 'Chaves guardadas como segredos no servidor; nunca no código da app' }],
+  search: async (q) => [{ id: 'ask', moduleId: 'assistant', title: `Perguntar ao FDAIE: ${q}`, subtitle: 'FDAIE', screen: 'index', params: { q } }],
+  sources: [{ name: 'llama.rn (llama.cpp) com Qwen2.5 Instruct, no telefone', url: 'https://github.com/mybigday/llama.rn', licence: 'MIT (llama.rn, llama.cpp); Apache 2.0 (Qwen2.5)' }],
 });

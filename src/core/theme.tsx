@@ -12,7 +12,10 @@ export const palettes = {
 
 export type Theme = (typeof palettes)['light'] & { mode: 'light' | 'dark' };
 export type ThemePref = 'system' | 'light' | 'dark';
-export const ACCENTS = { vermelho: '#E5322D', laranja: '#EE6A1F', verde: '#1E9A5A', azul: '#2F6BEA', violeta: '#7A4FE0' } as const;
+export const ACCENTS = { vermelho: '#E5322D', laranja: '#EE6A1F', verde: '#1E9A5A', azul: '#2F6BEA', violeta: '#7A4FE0', amarelo: '#D9A21B', rosa: '#E0457B', ciano: '#1BA3B8', areia: '#B08D57', grafite: '#9CA3AF' } as const;
+
+/** Permite aos temas prontos mudar o modo e a cor de destaque fora dos componentes. */
+export const themeControl: { setPref?: (p: ThemePref) => void; setAccent?: (a: AccentName) => void } = {};
 export type AccentName = keyof typeof ACCENTS;
 
 const Ctx = createContext<{ theme: Theme; pref: ThemePref; setPref: (p: ThemePref) => void; accent: AccentName; setAccent: (a: AccentName) => void }>({
@@ -44,6 +47,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     save('theme', p);
   };
 
+  themeControl.setPref = setPref;
+  themeControl.setAccent = setAccent;
   const mode = pref === 'system' ? (system === 'dark' ? 'dark' : 'light') : pref;
   const value = useMemo(() => ({ theme: { ...palettes[mode], accent: ACCENTS[accent], mode }, pref, setPref, accent, setAccent }), [mode, pref, accent]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

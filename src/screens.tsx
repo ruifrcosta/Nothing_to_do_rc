@@ -14,7 +14,7 @@ import { applySystemWallpaper, pickWallpaper, placementFor, reapply, setWall, us
 import { checkUpdate, currentVersion, lockEnabled, refreshLockScreen, setLockEnabled, useInstaller, useUpdate } from './core/system';
 import { clearUsage, learningEnabled, scoreNow, setLearning } from './core/usage';
 import { isPreview } from './core/preview';
-import { Button, Card, Chip, Chips, Dot, Field, Loading, Row, Screen, SectionTitle, T } from './ui/kit';
+import { Button, Card, Chip, Chips, Dot, Field, Loading, Row, Screen, SectionTitle, T, setHaptics } from './ui/kit';
 import { AppIcon, AppMenu, DOCK_SPACE, Dock, ModuleIcon, useGridColumns, type MenuTarget } from './ui/launcher';
 import {
   currentHome, device, fold, getMono, launcherAvailable, openHomeSettings, openInstalled, setMono, setPrefs, storeName, toggleHidden,
@@ -690,6 +690,8 @@ const fmtBytes = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` 
 
 function PerformanceSettings() {
   const [motion, setMotion] = useState<MotionPref>(getMotionPref());
+  const [haptic, setHaptic] = useState(true);
+  useEffect(() => { load<boolean>('haptics', true).then(setHaptic); }, []);
   const [info, setInfo] = useState<{ cache: number; data: number } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [bg, setBg] = useState<boolean | null>(null);
@@ -712,6 +714,11 @@ function PerformanceSettings() {
         {([['auto', 'Automático'], ['completas', 'Completas'], ['reduzidas', 'Reduzidas']] as [MotionPref, string][]).map(([k, l]) => <Chip key={k} label={l} active={motion === k} onPress={() => { setMotion(k); setMotionPref(k); }} />)}
       </Chips>
       <T size={13} muted>Reduzidas desliga a abertura, o abanar dos widgets e as barras do leitor. Automático segue a opção do Android.</T>
+      <SectionTitle>Vibração ao tocar</SectionTitle>
+      <Chips>
+        <Chip label="Ligada" active={haptic} onPress={() => { setHaptic(true); setHaptics(true); save('haptics', true); }} />
+        <Chip label="Desligada" active={!haptic} onPress={() => { setHaptic(false); setHaptics(false); save('haptics', false); }} />
+      </Chips>
       {!!Ponto && (
         <>
           <SectionTitle>Segundo plano</SectionTitle>

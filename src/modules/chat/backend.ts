@@ -12,7 +12,8 @@ export type ChatBackend = {
   rooms: () => Promise<Room[]>;
   history: (roomId: string) => Promise<Message[]>;
   subscribe: (roomId: string, onMessage: (m: Message) => void) => () => void;
-  send: (roomId: string, body: string) => Promise<void>;
+  /** Envia e devolve a mensagem guardada, para substituir a cópia optimista. */
+  send: (roomId: string, body: string) => Promise<Message | null>;
 };
 
 let supabase: SupabaseClient | null = null;
@@ -53,8 +54,9 @@ function supabaseBackend(sb: SupabaseClient): ChatBackend {
     async history(roomId) {
       const { data, error } = await sb.from('messages').select('id, room_id, user_id, body, created_at, profiles(display_name)').eq('room_id', roomId).order('created_at', { ascending: false }).limit(50);
       if (error) throw new Error(error.message);
-      data.forEach((r: any) => r.profiles?.display_name && names.set(r.user_id, r.profiles.display_name));
-      return (data ?? []).reverse().map(toMsg);
+      const rows: any[] = data ?? [];
+      rows.forEach((r) => r.profiles?.display_name && names.set(r.user_id, r.profiles.display_name));
+      return rows.reverse().map(toMsg);
     },
     subscribe(roomId, onMessage) {
       const ch = sb.channel(`room:${roomId}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `room_id=eq.${roomId}` }, async (p) => {
@@ -68,8 +70,9 @@ function supabaseBackend(sb: SupabaseClient): ChatBackend {
       return () => { sb.removeChannel(ch); };
     },
     async send(roomId, body) {
-      const { error } = await sb.from('messages').insert({ room_id: roomId, body: body.slice(0, 2000) });
-      if (error) throw new Error(error.message.includes('rate') ? 'Está a enviar mensagens depressa demais.' : error.message);
+      const { data, error } = await sb.from('messages').insert({ room_id: roomId, body: body.slice(0, 2000) }).select('id, room_id, user_id, body, created_at').maybeSingle();
+      if (error) throw new Error(error.message.includes('rate') ? 'Está a enviar mensagens depressa demais. Espere uns segundos e tente de novo.' : error.message);
+      return data ? toMsg(data) : null;
     },
   };
 }
@@ -99,6 +102,7 @@ function previewBackend(room: any): ChatBackend {
     async send(roomId, body) {
       const msg = { id: `${myId}-${Date.now()}`, author: name, body: body.slice(0, 2000), at: new Date().toISOString(), from: myId };
       group(roomId).emit('msg', msg);
+      return { id: msg.id, roomId, author: name, body: msg.body, at: msg.at, mine: true };
     },
   };
 }

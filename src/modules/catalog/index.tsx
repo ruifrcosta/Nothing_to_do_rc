@@ -1,12 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { View } from 'react-native';
 import { registerModule, type ScreenProps } from '../../core/registry';
 import { getText } from '../../core/http';
 import { load, save } from '../../core/storage';
 import { useResource } from '../../core/useResource';
-import { useNav } from '../../core/nav';
+import { useNav, useRouteState } from '../../core/nav';
 import { useTheme } from '../../core/theme';
-import { Attribution, Button, Card, Chip, Chips, Dot, Field, Loading, Row, Screen, SectionTitle, SourceNote, T } from '../../ui/kit';
+import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, Loading, Row, Screen, SearchField, SectionTitle, SourceNote, T } from '../../ui/kit';
 import { useExternalApp } from '../../ui/ExternalAppSheet';
 import snapshot from './snapshot.json';
 
@@ -48,9 +48,15 @@ async function getCatalog(): Promise<Catalog> {
   if (memo) return memo;
   const stored = await load<Catalog | null>('catalog:v1', null);
   if (stored?.at && Date.now() - new Date(stored.at).getTime() < 86400000) return (memo = stored);
-  const fresh = parseReadme(await getText(README, 20000));
-  save('catalog:v1', fresh);
-  return (memo = fresh);
+  try {
+    const fresh = parseReadme(await getText(README, 20000));
+    save('catalog:v1', fresh);
+    return (memo = fresh);
+  } catch (e) {
+    // Sem rede ou resposta estranha: o catálogo guardado, mesmo com mais de um dia, é mais recente do que o instantâneo.
+    if (stored?.apis?.length) return (memo = stored);
+    throw e;
+  }
 }
 
 const PT: Record<string, string> = {
@@ -84,9 +90,10 @@ function useCatalog() {
 
 function CatalogHome() {
   const { go } = useNav();
+  const { theme } = useTheme();
   const r = useCatalog();
-  const [q, setQ] = useState('');
-  const [f, setF] = useState<Filters>({ free: false, https: false, cors: false });
+  const [q, setQ] = useRouteState('q', '');
+  const [f, setF] = useRouteState<Filters>('filters', { free: false, https: false, cors: false });
   const list = r.data?.apis ?? [];
   const n = q.trim().toLowerCase();
   const matches = useMemo(() => (n.length >= 2 ? list.filter((a) => pass(a, f) && (a.name.toLowerCase().includes(n) || a.desc.toLowerCase().includes(n))).slice(0, 60) : []), [n, f, list]);
@@ -103,11 +110,11 @@ function CatalogHome() {
       {r.data && (
         <>
           <Card tone="invert">
-            <Dot size={40} color="#E5322D">{total}</Dot>
+            <Dot size={40} color={theme.accent}>{total}</Dot>
             <T size={14} style={{ opacity: 0.8 }}>{`APIs públicas em ${r.data.categories.length} categorias`}</T>
           </Card>
           <SourceNote source={r.source} />
-          <Field placeholder="Procurar API pelo nome ou descrição" value={q} onChangeText={setQ} returnKeyType="search" />
+          <SearchField placeholder="Procurar API pelo nome ou descrição" value={q} onChangeText={setQ} onSubmit={setQ} />
           <Chips>
             <Chip label="Sem chave" active={f.free} onPress={() => setF({ ...f, free: !f.free })} />
             <Chip label="HTTPS" active={f.https} onPress={() => setF({ ...f, https: !f.https })} />
@@ -116,8 +123,12 @@ function CatalogHome() {
           {n.length >= 2 ? (
             <>
               <SectionTitle>{`${matches.length} resultados`}</SectionTitle>
-              {matches.map((a) => <ApiRow key={a.cat + a.name} a={a} />)}
+              {matches.length === 0
+                ? <EmptyState title="Nenhuma API encontrada" hint="Experimente outra palavra, em inglês, ou retire os filtros." />
+                : matches.map((a) => <ApiRow key={a.cat + a.name + a.url} a={a} />)}
             </>
+          ) : total === 0 ? (
+            <EmptyState title="Nenhuma API com estes filtros" hint="Retire um dos filtros para ver mais." />
           ) : (
             r.data.categories.filter((c) => counts[c]).map((c) => (
               <Row key={c} title={ptName(c)} subtitle={`${counts[c]} APIs`} onPress={() => go('catalog', 'category', { cat: c, filters: f })} />
@@ -141,20 +152,32 @@ function ApiRow({ a }: { a: Api }) {
 
 function CategoryScreen({ params }: ScreenProps) {
   const r = useCatalog();
+  const cat = typeof params.cat === 'string' ? params.cat : '';
   const f: Filters = params.filters ?? { free: false, https: false, cors: false };
-  const list = (r.data?.apis ?? []).filter((a) => a.cat === params.cat && pass(a, f));
+  const [q, setQ] = useRouteState('q', '');
+  const all = useMemo(() => (r.data?.apis ?? []).filter((a) => a.cat === cat && pass(a, f)), [r.data, cat, f]);
+  const n = q.trim().toLowerCase();
+  const list = n ? all.filter((a) => a.name.toLowerCase().includes(n) || a.desc.toLowerCase().includes(n)) : all;
   return (
-    <Screen title={ptName(params.cat)}>
+    <Screen title={cat ? ptName(cat) : 'Categoria'}>
       {r.status === 'loading' && <Loading />}
-      {list.map((a) => <ApiRow key={a.name + a.url} a={a} />)}
+      {r.data && (
+        <>
+          {all.length > 8 && <SearchField placeholder="Filtrar nesta categoria" value={q} onChangeText={setQ} onSubmit={setQ} />}
+          {list.length === 0
+            ? <EmptyState title={n ? 'Nenhuma API encontrada' : 'Categoria vazia'} hint={n ? 'Experimente outra palavra, em inglês.' : 'Com os filtros escolhidos não há APIs nesta categoria.'} />
+            : list.map((a) => <ApiRow key={a.name + a.url} a={a} />)}
+        </>
+      )}
     </Screen>
   );
 }
 
 function ApiScreen({ params }: ScreenProps) {
-  const a: Api = params.api;
+  const a = params.api as Api | undefined;
   const { go } = useNav();
   const openExternal = useExternalApp();
+  if (!a || !a.name) return <Screen title="API"><EmptyState title="API indisponível" hint="Volte ao catálogo e escolha a API de novo." /></Screen>;
   const facts: [string, string][] = [
     ['Categoria', ptName(a.cat)],
     ['Autenticação', a.auth ? a.auth : 'Não precisa'],
@@ -184,7 +207,7 @@ function CatalogCard() {
   const { go } = useNav();
   const r = useCatalog();
   return (
-    <Card onPress={() => go('catalog')}>
+    <Card onPress={() => go('catalog')} accessibilityLabel="Abrir o catálogo de APIs">
       <T size={12} muted weight="600">Catálogo de APIs</T>
       <Dot size={26} style={{ marginTop: 4 }}>{r.data ? `${r.data.apis.length} APIs` : 'A abrir'}</Dot>
       <T size={13} muted>{r.data ? `${r.data.apis.filter((a) => !a.auth).length} sem chave, em ${r.data.categories.length} categorias` : ''}</T>

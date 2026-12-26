@@ -52,7 +52,7 @@
 4. Se o Google Play Protect avisar que a app não é conhecida, toque em **Mais detalhes, Instalar mesmo assim**. O aviso aparece porque a app não vem da Play Store.
 5. Abra o NOTHING. Na primeira utilização de Mapas ou do cartão do tempo, a app pede a localização; pode recusar e a app usa Luanda como referência.
 6. Quando o NOTHING pedir, toque em **Escolher** e seleccione **NOTHING** na lista de ecrãs iniciais. O botão de início do telefone passa a abrir o NOTHING. Para voltar ao ecrã anterior: **Definições, Apps, Apps predefinidas, Ecrã inicial**.
-7. Para os fundos, abra **Tema Ponto** e toque em **Aplicar tudo**.
+7. Para mudar o aspecto, abra **Temas** e escolha um dos 10 temas prontos.
 
 Para actualizar, descarregue o APK mais recente e instale por cima. Os dados guardados mantêm-se.
 
@@ -80,7 +80,7 @@ Para actualizar, descarregue o APK mais recente e instale por cima. Os dados gua
 
 | Módulo | O que tem | Funciona sem internet |
 |---|---|---|
-| FDAIE | Assistente do NOTHING, com voz (ouvir e falar pelo Android). Abre apps, toca rádio, controla volume, brilho, lanterna e Não incomodar, lê o tempo, a agenda e a bateria, muda o ecrã inicial e junta widgets. Memória que a pessoa controla, rotinas (bom dia, boa noite, modo foco e criadas pela pessoa) e vários pedidos numa frase. Conversa livre com Claude, ChatGPT ou Gemini através da função do servidor (secção 8) | Comandos no telefone sim; conversa livre precisa da função do servidor |
+| FDAIE | Assistente do NOTHING, com voz (ouvir e falar pelo Android). Abre apps, toca rádio, controla volume, brilho, lanterna e Não incomodar, lê o tempo, a agenda e a bateria, muda o ecrã inicial e junta widgets. Memória que a pessoa controla, rotinas (bom dia, boa noite, modo foco e criadas pela pessoa) e vários pedidos numa frase. Conversa livre com um modelo de linguagem que corre no próprio telefone (Qwen2.5 via llama.cpp), descarregado uma vez a pedido; sem servidor nem conta | Sim, depois de descarregar o modelo |
 | Música | Leitor próprio com fila, avanço automático, recuar e avançar 15 s, temporizador para dormir e controlo no ecrã de bloqueio. Música livre (netlabels do Internet Archive, Jamendo opcional), podcasts (pesquisa e episódios por RSS), audiolivros e histórias infantis (LibriVox) | Não |
 | Rádio | Milhares de rádios por país (Angola, Portugal, Brasil) e género (kizomba, gospel, jazz, informação), pesquisa por nome, no mesmo leitor | Não |
 | Streaming | Filmes de domínio público do Internet Archive com leitor de vídeo, séries com ficha e serviço oficial (TVmaze), canais de TV que transmitem em directo nos seus canais oficiais | Não |
@@ -91,7 +91,7 @@ Para actualizar, descarregue o APK mais recente e instale por cima. Os dados gua
 | Notícias | Angola (com chave GNews), mundo, tecnologia e espaço; cada notícia abre no site de origem | Última versão guardada |
 | Motivação | Frase do dia, outra frase, favoritas guardadas, desafio diário | Sim |
 | Chat | Salas públicas em tempo real com nome à escolha | Não |
-| Tema Ponto | Fundos de bloqueio e início em matriz de pontos (escuro e claro), cinco widgets nativos (relógio, leitor de música, semana, bateria, pesquisa), botão Aplicar tudo que aplica os fundos e guia os passos que o Android obriga a confirmar, alerta quando falta o Lawnchair ou o Arcticons, fundo para o WhatsApp | Sim |
+| Temas | 10 temas prontos (Ponto Noite, Ponto Papel, Horizonte, Floresta, Oceano, Ametista, Areia, Cidade, Rosa Matinal, Grafite): cada um muda num toque o fundo do início e do bloqueio, o modo claro ou escuro, a cor de destaque, o estilo do ecrã inicial, os widgets em várias páginas e o tamanho dos ícones, com Desfazer. Mais o tema Ponto clássico, cinco widgets nativos e fundo para o WhatsApp. Sem apps de temas de terceiros | Sim |
 | Navegador | Barra de endereço e pesquisa privada (DuckDuckGo), favoritos, visitados recentemente, voltar, avançar, recarregar e partilhar | Não |
 | Calendário | Mês em pontos com os dias ocupados, eventos do dia e próximos, criar evento no calendário do aparelho | Sim |
 | Correio | Mensagens novas do Gmail, Outlook, Samsung Email, Huawei Email e outras apps de email, com remetente e início do texto; toque para abrir na app | Sim |
@@ -138,7 +138,7 @@ Para actualizar, descarregue o APK mais recente e instale por cima. Os dados gua
   <img src=".github/readme/widgets-escuro.svg" alt="Os cinco widgets nativos do tema Ponto: relógio, leitor de música, semana, bateria e pesquisa." width="100%">
 </picture>
 
-O ecrã Tema Ponto aplica os fundos de bloqueio e de início, põe o NOTHING como ecrã inicial com ícones em monocromático e liga o leitor de música à app que estiver a tocar. Os cinco widgets nativos ficam disponíveis para quem preferir outro ecrã inicial, como o Lawnchair. Tudo funciona sem root.
+O ecrã Tema Ponto aplica os fundos de bloqueio e de início, põe o NOTHING como ecrã inicial com ícones em monocromático e liga o leitor de música à app que estiver a tocar. Os cinco widgets nativos ficam disponíveis para quem preferir outro ecrã inicial. Os temas não precisam de outras apps. Tudo funciona sem root.
 
 <br>
 
@@ -214,7 +214,6 @@ A app funciona sem configuração. Para activar as partes opcionais, copie `.env
 | Variável | Para quê |
 |---|---|
 | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Chat (e autorização da função do assistente) |
-| `EXPO_PUBLIC_ASSISTANT_URL` | Endereço da função `assistant` (secção 8) |
 | `EXPO_PUBLIC_JAMENDO_CLIENT_ID` | Música Creative Commons |
 | `EXPO_PUBLIC_GNEWS_KEY` | Notícias de Angola |
 | `EXPO_PUBLIC_CONTACT_URL` | Identificação da app enviada ao Radio Browser, Nominatim e Wikipedia |
@@ -282,7 +281,7 @@ Tecnologia: Expo SDK 58, React Native 0.88, TypeScript, expo-audio, expo-video, 
 
 O ecrã **Tema Ponto** usa um módulo nativo local, `modules/ponto` (Kotlin), ligado pelo autolinking do Expo. Tem os cinco widgets (`AppWidgetProvider`), o serviço que lê a música em reprodução (`NotificationListenerService`) e as funções que o ecrã chama: aplicar fundos (`WallpaperManager`), pedir para fixar widgets (`requestPinAppWidget`), abrir a escolha do ecrã inicial e verificar pacotes instalados. No Android, a detecção de apps externas da secção 1 também passa por este módulo.
 
-O que o Android obriga a confirmar no telefone: escolher o ecrã inicial, aplicar os ícones, adicionar cada widget e dar acesso às notificações para o leitor. Os fundos aplicam-se sem confirmação. Nada é instalado pela app: quando falta o Lawnchair ou o Arcticons, a app abre a Play Store ou a página oficial.
+O que o Android obriga a confirmar no telefone: escolher o ecrã inicial, aplicar os ícones, adicionar cada widget e dar acesso às notificações para o leitor. Os fundos aplicam-se sem confirmação. Os temas prontos não dependem de outras apps: fundos, cores, widgets e ecrãs são todos do NOTHING.
 
 ## 7. Acrescentar um módulo
 
@@ -292,13 +291,12 @@ O que o Android obriga a confirmar no telefone: escolher o ecrã inicial, aplica
 
 O atalho, o cartão da página inicial, a pesquisa global e a lista de fontes passam a incluir o módulo sem mais alterações. Use `getJson` e `useResource` para pedidos, e `useExternalApp` para abrir outras apps.
 
-## 8. Chat e FDAIE com Supabase
+## 8. Chat com Supabase
 
 1. Crie um projecto Supabase (de preferência um de teste primeiro).
 2. Em **Authentication > Providers**, active **Anonymous sign-ins**.
 3. Aplique `supabase/migrations/20261226120000_chat.sql` (`supabase db push` ou SQL Editor). Cria perfis, salas Geral, Treino e Leitura, mensagens com RLS, limite de 5 mensagens por 10 segundos e Realtime.
-4. Para o FDAIE, guarde pelo menos uma chave como segredo do servidor: `ANTHROPIC_API_KEY` (Claude), `OPENAI_API_KEY` (ChatGPT) ou `GEMINI_API_KEY` (Gemini), com `supabase secrets set NOME=valor`. Depois `supabase functions deploy assistant`. Opcional: `ASSISTANT_PROVIDER` e `ASSISTANT_MODEL`. Na app, o utilizador escolhe Automático, Claude, ChatGPT ou Gemini; se o escolhido falhar, a função tenta o seguinte que estiver configurado. As chaves nunca entram no APK.
-5. Preencha as variáveis da secção 3 e gere o APK de novo.
+4. Preencha as variáveis da secção 3 e gere o APK de novo.
 
 ## 9. Permissões e privacidade
 
@@ -306,7 +304,7 @@ O atalho, o cartão da página inicial, a pesquisa global e a lista de fontes pa
 - **Internet:** fontes de dados.
 - Tarefas, progresso de treino e leitura, favoritos e preferências ficam só no telefone.
 - O chat envia o nome escolhido e as mensagens para o Supabase configurado.
-- O FDAIE envia a conversa, as tarefas pendentes, a hora e os nomes das apps do NOTHING para a função do servidor. Os comandos no telefone (abrir apps, rádio, lanterna, horas, tarefas) não saem do aparelho.
+- O FDAIE corre por completo no telefone: a conversa, a memória e as tarefas não saem do aparelho. Só o ficheiro do modelo é descarregado uma vez, da Hugging Face, quando a pessoa o pede. A voz usa o reconhecimento de fala do Android, que em alguns telefones precisa de internet.
 - A aprendizagem do ecrã inicial (que apps abre e a que horas) fica só no telefone; desliga-se ou apaga-se em Definições.
 
 ## 10. Limites conhecidos
@@ -331,7 +329,7 @@ O atalho, o cartão da página inicial, a pesquisa global e a lista de fontes pa
 | O alerta diz que a app não está instalada, mas está | Gere o APK com o plugin `withAndroidQueries` activo (já está em app.json) e não teste no Expo Go |
 | Mapas mostra Luanda em vez da sua posição | A permissão de localização foi recusada; active-a em Definições > Aplicações > NOTHING > Permissões |
 | Chat diz "por configurar" | Falta a configuração do Supabase (secção 8) |
-| O FDAIE diz que precisa de ser ligado a um modelo | Falta `EXPO_PUBLIC_ASSISTANT_URL` ou uma chave no servidor (secção 8); os comandos no telefone funcionam na mesma |
+| O FDAIE diz que precisa do modelo | Abra o FDAIE e descarregue o modelo Leve (470 MB) ou Completo (1,1 GB), de preferência por Wi-Fi; os comandos no telefone funcionam na mesma |
 
 ## Licença
 

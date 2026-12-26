@@ -7,7 +7,7 @@ Data: 26/12/2026. Versão auditada: 1.0.11, depois corrigida na versão seguinte
 - Expo SDK 58, React Native 0.88, React 19, TypeScript. Uma actividade Android que é ao mesmo tempo app e ecrã inicial (filtro HOME).
 - Módulo nativo próprio em Kotlin (`modules/ponto`): lista de apps, ícones, central de notificações e controlo, widgets do Android, ecrã de bloqueio, fundo animado, actualizador, atalhos das Definições rápidas.
 - Navegação própria em pilha (`src/core/nav.tsx`). Cada app do NOTHING é um módulo registado em `src/modules`.
-- Dados locais em AsyncStorage. Servidor opcional: Supabase para chat e FDAIE.
+- Dados locais em AsyncStorage. Servidor opcional: Supabase só para o chat. O FDAIE corre no telefone (llama.rn).
 
 ## 2. Huawei
 
@@ -34,7 +34,7 @@ Escala: Bom, Aceitável, Por melhorar, Em falta.
 | Pesquisa | Aceitável | Aceitável | Aceitável | Junta apps instaladas e conteúdos |
 | Central | Bom | Bom: pede o acesso às notificações quando falta | Bom | Wi-Fi, dados e Bluetooth abrem o painel do sistema |
 | Definições | Bom | Bom | Bom | Oito secções, todas com efeito real |
-| FDAIE | Aceitável | Bom | Aceitável | Conversa livre por configurar (servidor) |
+| FDAIE | Bom | Bom | Bom | Modelo no telefone, por validar a velocidade num aparelho real |
 | Música e leitor | Bom | Bom | Aceitável | Fila, temporizador, controlo no bloqueio |
 | Rádio | Bom | Bom | Aceitável | |
 | Cinema (Streaming) | Por melhorar | Aceitável | Aceitável | Filmes em domínio público no leitor próprio; séries e TV dependem dos serviços oficiais |
@@ -76,7 +76,7 @@ Escala: Bom, Aceitável, Por melhorar, Em falta.
 |---|---|---|---|---|
 | 1 | Comportamento como ecrã inicial no Huawei | Alta | Launcher | Corrigido, por validar no aparelho |
 | 2 | Lentidão no Huawei | Alta | Launcher | Corrigido, por validar no aparelho |
-| 3 | FDAIE sem conversa livre e chat sem servidor | Alta | FDAIE, Chat | Bloqueado: precisa de projecto Supabase e de chave do modelo |
+| 3 | Chat sem servidor | Média | Chat | Bloqueado: precisa de projecto Supabase. O FDAIE já não depende de servidor |
 | 4 | Leitor sem EPUB, PDF e Google Drive | Média | Leitura | Por fazer; Drive precisa de cliente OAuth do Google |
 | 5 | Correio sem caixa completa | Média | Correio | Por fazer; Gmail precisa de cliente OAuth do Google |
 | 6 | Navegador sem separadores | Média | Navegador | Por fazer |
@@ -84,8 +84,11 @@ Escala: Bom, Aceitável, Por melhorar, Em falta.
 | 8 | Arrastar widgets com o dedo (hoje: botões antes e depois) | Baixa | Início | Por fazer |
 | 11 | Fundo escolhido pela pessoa com widgets adaptados | Alta | Início | Feito: análise local da imagem, modo automático e manual, por validar no aparelho |
 | 12 | Vários ecrãs de widgets | Média | Início | Feito: páginas novas e apagáveis no modo de edição |
-| 14 | FDAIE sem voz, memória nem rotinas | Alta | FDAIE | Feito: voz do Android (ouvir e falar), memória controlada pela pessoa, rotinas, contexto do telefone e vários pedidos numa frase; conversa livre continua a precisar do servidor |
+| 14 | FDAIE sem voz, memória nem rotinas | Alta | FDAIE | Feito: voz do Android (ouvir e falar), memória controlada pela pessoa, rotinas, contexto do telefone e vários pedidos numa frase; conversa livre passou para um modelo no telefone (v1.0.15) |
 | 15 | Interface das apps pouco cuidada | Alta | Todas | Feito: título grande em pontos com o ícone da app, secções com destaque, listas em cartões, carregamento em pontos |
+| 16 | FDAIE dependente de Claude, ChatGPT e Gemini | Alta | FDAIE | Feito: modelo Qwen2.5 (Leve 0.5B ou Completo 1.5B) a correr no telefone com llama.rn; acções do NOTHING escolhidas com saída JSON restrita; servidor removido |
+| 17 | Temas dependentes de apps de terceiros | Alta | Temas | Feito: 10 temas prontos com fundo, cores, widgets, estilo e ícones, aplicados num toque e com Desfazer; Lawnchair, Arcticons e KLWP retirados |
+| 18 | Falhas de uso nas apps | Alta | Todas | Feito: estado guardado ao voltar, botão voltar do Android tratado pelo navegador e pelo treino, puxar para actualizar, estados vazios, pesquisa com limpar, vibração ao tocar, leitor flutuante sem tapar botões, posição guardada em audiolivros, podcasts, filmes e livros, favoritos na Rádio, Navegador e Treino, calendário por meses com detalhe e apagar, chat com envio imediato |
 | 13 | Ícones próprios das apps do NOTHING | Média | Início, gaveta | Feito: matriz de pontos com destaque, gerada por scripts/icones-apps.py |
 | 9 | Pastas na gaveta | Baixa | Gaveta | Por fazer |
 | 10 | Testes automáticos de interface | Média | Qualidade | Por fazer; hoje há verificação de tipos e de fontes |

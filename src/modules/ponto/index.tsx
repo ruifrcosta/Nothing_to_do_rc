@@ -1,21 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Image, Linking, Modal, Pressable, View } from 'react-native';
+import { AppState, Image, Modal, Pressable, View } from 'react-native';
 import { registerModule } from '../../core/registry';
 import { useNav } from '../../core/nav';
-import { useTheme } from '../../core/theme';
+import { ACCENTS, useTheme } from '../../core/theme';
+import { READY_THEMES, applyReadyTheme, currentReadyTheme, undoReadyTheme, type ReadyTheme } from '../../core/themes';
 import { load, save } from '../../core/storage';
 import { Ponto } from '../../../modules/ponto';
-import { isDefaultLauncher, setMono, storeName, openHomeSettings } from '../../core/launcher';
+import { isDefaultLauncher, setMono, openHomeSettings } from '../../core/launcher';
 import { Button, Card, Chip, Chips, Dot, Row, Screen, SectionTitle, T } from '../../ui/kit';
-
-type Need = { id: string; name: string; role: string; pkgs: string[]; store: string; site: string; required: boolean };
-
-// Apps de que o tema depende. Os pacotes estão declarados no manifesto do módulo nativo.
-const NEEDS: Need[] = [
-  { id: 'lawnchair', name: 'Lawnchair', role: 'ecrã inicial alternativo, se não quiser usar o NOTHING (opcional)', pkgs: ['app.lawnchair.play', 'app.lawnchair'], store: 'app.lawnchair.play', site: 'https://lawnchair.app', required: false },
-  { id: 'arcticons', name: 'Arcticons', role: 'ícones lineares no Lawnchair (opcional; o NOTHING já mostra os ícones em monocromático)', pkgs: ['com.donnnno.arcticons', 'com.donnnno.arcticons.light', 'com.donnnno.arcticons.daynight'], store: 'com.donnnno.arcticons', site: 'https://f-droid.org/packages/com.donnnno.arcticons/', required: false },
-  { id: 'klwp', name: 'KLWP', role: 'fundo vivo com animações (opcional)', pkgs: ['org.kustom.wallpaper'], store: 'org.kustom.wallpaper', site: 'https://kustom.rocks', required: false },
-];
 
 const WIDGETS = [
   { id: 'clock', name: 'relógio' },
@@ -43,7 +35,6 @@ function PontoHome() {
   const { theme } = useTheme();
   const [dark, setDark] = useState(true);
   const [style, setStyle] = useState<'grelha' | 'horizonte'>('grelha');
-  const [installed, setInstalled] = useState<Record<string, string | null>>({});
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(false);
@@ -51,12 +42,20 @@ function PontoHome() {
   const answer = useRef<(v: string) => void>(() => {});
   const resume = useRef<() => void>(() => {});
 
-  const refresh = useCallback(() => {
-    if (!Ponto) return;
-    const next: Record<string, string | null> = {};
-    for (const n of NEEDS) next[n.id] = Ponto.firstInstalled(n.pkgs);
-    setInstalled(next);
-  }, []);
+  const [active, setActive] = useState<string | null>(null);
+  const [preview, setPreview] = useState<ReadyTheme | null>(null);
+  const [applying, setApplying] = useState(false);
+  const refresh = useCallback(() => { currentReadyTheme().then(setActive); }, []);
+  const flash = (m: string) => { setStatus(m); setTimeout(() => setStatus(''), 5000); };
+  const applyTheme = async (t: ReadyTheme, lock: boolean) => {
+    setApplying(true);
+    try {
+      const r = await applyReadyTheme(t, { lock });
+      setActive(t.id); setPreview(null);
+      flash(r.ok ? `Tema ${t.name} aplicado.` : `Tema ${t.name} aplicado, sem o fundo do Android neste aparelho.`);
+    } catch { flash('Não consegui aplicar o tema. Tente de novo.'); }
+    finally { setApplying(false); }
+  };
 
   useEffect(() => {
     load('ponto:dark', true).then(setDark);
@@ -87,30 +86,11 @@ function PontoHome() {
     resume.current = done;
   });
 
-  const missingAlert = async (n: Need, canSkip: boolean) => {
-    const v = await askUser({
-      title: `${n.name} não está instalado`,
-      body: `O ${n.name} serve para ${n.role}. Instale-o na loja e volte aqui. O NOTHING não instala nada sozinho.`,
-      choices: [
-        { label: `Instalar na ${storeName()}`, value: 'store' },
-        { label: 'Página oficial', value: 'site', kind: 'ghost' },
-        ...(canSkip ? [{ label: 'Continuar sem ele', value: 'skip', kind: 'ghost' as const }] : []),
-        { label: 'Cancelar', value: 'cancel', kind: 'ghost' },
-      ],
-    });
-    if (v === 'store') Ponto?.openStore(n.store);
-    if (v === 'site') Linking.openURL(n.site).catch(() => {});
-    return v === 'skip';
-  };
-
   const runAll = async () => {
     if (!Ponto || busy) return;
     setBusy(true);
     const done: string[] = [];
     try {
-      for (const n of NEEDS.filter((x) => x.required && !installed[x.id])) {
-        if (!(await missingAlert(n, true))) return;
-      }
       setStatus('A aplicar os fundos');
       if (await Ponto.applyWallpapers(dark, style)) done.push('Fundos de bloqueio e início');
       Ponto.setWidgetTheme(dark);
@@ -150,19 +130,31 @@ function PontoHome() {
     }
   };
 
-  if (!Ponto) {
-    return (
-      <Screen title="Tema Ponto">
-        <Card><T>O tema Ponto aplica fundos, ícones e widgets num telefone ou tablet Android. Abra o NOTHING instalado no aparelho para o usar.</T></Card>
-      </Screen>
-    );
-  }
 
   const t = dark ? 'escuro' : 'claro';
   const [lockImg, homeImg] = PREVIEW[style][t];
 
   return (
-    <Screen title="Tema Ponto">
+    <Screen title="Temas" subtitle="Fundo, cores, widgets e ecrãs num só toque, sem outras apps">
+      <SectionTitle>Temas prontos</SectionTitle>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+        {READY_THEMES.map((t) => (
+          <Pressable key={t.id} onPress={() => setPreview(t)} accessibilityRole="button" accessibilityLabel={`Tema ${t.name}${active === t.id ? ', activo' : ''}`}
+            style={({ pressed }) => ({ width: '47%', flexGrow: 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+            <View style={{ borderRadius: 22, overflow: 'hidden', borderWidth: active === t.id ? 2 : 1, borderColor: active === t.id ? theme.accent : theme.line }}>
+              <Image source={t.wallpaper} style={{ width: '100%', aspectRatio: 1080 / 1500 }} resizeMode="cover" />
+              <View style={{ position: 'absolute', top: 10, right: 10, width: 14, height: 14, borderRadius: 7, backgroundColor: ACCENTS[t.accent], borderWidth: 2, borderColor: '#FFFFFF' }} />
+            </View>
+            <T weight="700" style={{ marginTop: 8 }}>{t.name}{active === t.id ? '  activo' : ''}</T>
+            <T size={12} muted numberOfLines={2}>{t.note}</T>
+          </Pressable>
+        ))}
+      </View>
+      {!!status && <T size={14} muted>{status}</T>}
+      <Row title="Desfazer o último tema" subtitle="volta às cores, ao ecrã inicial e aos widgets de antes" onPress={async () => flash((await undoReadyTheme()) ? 'Voltei ao que tinha antes.' : 'Não há tema para desfazer.')} />
+
+      {!Ponto ? null : <>
+      <SectionTitle>Tema Ponto clássico</SectionTitle>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         {[lockImg, homeImg].map((src, i) => (
           <Image key={i} source={src} accessibilityLabel={i ? 'Fundo do ecrã inicial' : 'Fundo do ecrã de bloqueio'} style={{ flex: 1, aspectRatio: 1080 / 2340, borderRadius: 22, borderWidth: 1, borderColor: theme.line }} />
@@ -171,32 +163,48 @@ function PontoHome() {
       <Chips>
         <Chip label="Escuro" active={dark} onPress={() => choose(true)} />
         <Chip label="Claro" active={!dark} onPress={() => choose(false)} />
+      </Chips>
+      <Chips>
         <Chip label="Grelha" active={style === 'grelha'} onPress={() => pick('grelha')} />
         <Chip label="Horizonte" active={style === 'horizonte'} onPress={() => pick('horizonte')} />
       </Chips>
       <Button kind="accent" label={busy ? 'A aplicar' : 'Aplicar tudo'} onPress={runAll} disabled={busy} />
-      {!!status && <T size={14} muted>{status}</T>}
       {waiting && <Button kind="ghost" label="Continuar" onPress={() => resume.current()} />}
 
-      <SectionTitle>Apps necessárias</SectionTitle>
-      {NEEDS.map((n) => (
-        <Row key={n.id} title={n.name} subtitle={n.role}
-          right={installed[n.id] ? <T size={13}>instalada</T> : <Button kind="ghost" label={n.required ? 'Instalar' : 'Opcional'} onPress={() => missingAlert(n, false)} />} />
-      ))}
-
       <SectionTitle>Um passo de cada vez</SectionTitle>
-      <Row title="Aplicar fundos de ecrã" subtitle="bloqueio e início, sem confirmação" onPress={async () => setStatus((await Ponto!.applyWallpapers(dark, style)) ? 'Fundos aplicados.' : 'Não consegui aplicar os fundos.')} />
+      <Row title="Aplicar fundos de ecrã" subtitle="bloqueio e início, sem confirmação" onPress={async () => flash((await Ponto!.applyWallpapers(dark, style)) ? 'Fundos aplicados.' : 'Não consegui aplicar os fundos.')} />
       <Row title="Escolher o ecrã inicial" subtitle="o Android pede que escolha o NOTHING" onPress={() => openHomeSettings()} />
-      <Row title="Ícones em monocromático" subtitle="aplica-se às apps do ecrã inicial NOTHING" onPress={async () => { await setMono(true); setStatus('Ícones em monocromático.'); }} />
+      <Row title="Ícones em monocromático" subtitle="aplica-se às apps do ecrã inicial NOTHING" onPress={async () => { await setMono(true); flash('Ícones em monocromático.'); }} />
       {WIDGETS.map((w) => <Row key={w.id} title={`Adicionar widget: ${w.name}`} subtitle="o ecrã inicial pede para confirmar" onPress={() => Ponto!.pinWidget(w.id)} />)}
       <Row title="Ligar o leitor de música" subtitle="acesso às notificações para título e capa" onPress={() => Ponto!.openMediaAccess()} />
-      <Row title="Fundo do WhatsApp" subtitle="guarda em Imagens, Ponto" onPress={() => setStatus(Ponto!.saveWhatsappWallpaper(dark) ? 'Guardado em Imagens, Ponto. No WhatsApp: Definições, Conversas, Fundo da conversa, As minhas fotos.' : 'Não consegui guardar o fundo.')} />
+      <Row title="Fundo do WhatsApp" subtitle="guarda em Imagens, Ponto" onPress={() => flash(Ponto!.saveWhatsappWallpaper(dark) ? 'Guardado em Imagens, Ponto. No WhatsApp: Definições, Conversas, Fundo da conversa, As minhas fotos.' : 'Não consegui guardar o fundo.')} />
       <Row title="Animações mais rápidas" subtitle="opções de programador, escalas em 0,5x" onPress={() => Ponto!.openDevOptions()} />
 
       <SectionTitle>O que o Android pede para confirmar</SectionTitle>
       <Card>
-        <T size={14} muted>{`1. Escolher o NOTHING como ecrã inicial.\n2. Dar acesso às notificações, para o leitor mostrar título e capa.\n3. Com outro ecrã inicial: adicionar cada widget, na janela que esse ecrã mostra.\n4. Instalar apps: a ${storeName()} abre e toque em Instalar.\nOs fundos e os ícones aplicam-se sem confirmação.`}</T>
+        <T size={14} muted>{`1. Escolher o NOTHING como ecrã inicial.\n2. Dar acesso às notificações, para o leitor mostrar título e capa.\n3. Com outro ecrã inicial: adicionar cada widget, na janela que esse ecrã mostra.\nOs temas, os fundos e os ícones aplicam-se sem confirmação e sem outras apps.`}</T>
       </Card>
+      </>}
+
+      <Modal visible={!!preview} transparent animationType="slide" onRequestClose={() => setPreview(null)}>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={() => setPreview(null)} accessibilityLabel="Fechar" />
+        {preview && (
+          <View accessibilityViewIsModal style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: theme.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, paddingBottom: 36, gap: 12 }}>
+            <View style={{ flexDirection: 'row', gap: 16 }}>
+              <Image source={preview.wallpaper} style={{ width: 96, aspectRatio: 1080 / 2340, borderRadius: 16, borderWidth: 1, borderColor: theme.line }} />
+              <View style={{ flex: 1, gap: 6 }}>
+                <Dot size={24}>{preview.name}</Dot>
+                <T size={14} muted>{preview.note}</T>
+                <T size={13}>{`${preview.mode === 'dark' ? 'Escuro' : 'Claro'}, ecrã ${preview.style}, ${preview.pages.reduce((n, p) => n + p.length, 0)} widgets em ${preview.pages.length} ${preview.pages.length > 1 ? 'páginas' : 'página'}.`}</T>
+              </View>
+            </View>
+            <T size={13} muted>Os seus widgets e o estilo do ecrã inicial são substituídos pelos do tema. Pode desfazer a seguir.</T>
+            <Button kind="accent" label={applying ? 'A aplicar' : 'Aplicar ao início e ao bloqueio'} disabled={applying} onPress={() => applyTheme(preview, true)} />
+            <Button label="Só ao ecrã inicial" disabled={applying} onPress={() => applyTheme(preview, false)} />
+            <Button kind="ghost" label="Cancelar" onPress={() => setPreview(null)} />
+          </View>
+        )}
+      </Modal>
 
       <Modal visible={!!ask} transparent animationType="fade" onRequestClose={() => answer.current('cancel')}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={() => answer.current('cancel')} accessibilityLabel="Fechar" />
@@ -220,23 +228,23 @@ function PontoHome() {
 function PontoCard() {
   const { go } = useNav();
   return (
-    <Card onPress={() => go('ponto')} accessibilityLabel="Abrir o tema Ponto">
-      <Dot size={22}>Tema Ponto</Dot>
-      <T size={14} muted style={{ marginTop: 6 }}>Fundos, ícones e ecrã inicial em pontos, com um toque.</T>
+    <Card onPress={() => go('ponto')} accessibilityLabel="Abrir os temas">
+      <Dot size={22}>Temas</Dot>
+      <T size={14} muted style={{ marginTop: 6 }}>10 temas prontos: fundo, cores, widgets e ecrãs num toque.</T>
     </Card>
   );
 }
 
 registerModule({
   id: 'ponto',
-  title: 'Tema Ponto',
+  title: 'Temas',
   glyph: 'P',
-  tagline: 'Fundos, ícones e widgets para o Samsung',
+  tagline: '10 temas prontos e o tema Ponto, sem outras apps',
   order: 11,
   screens: { index: PontoHome },
   HomeCard: PontoCard,
   sources: [
     { name: 'Doto', url: 'https://fonts.google.com/specimen/Doto', licence: 'SIL Open Font License 1.1' },
-    { name: 'Arcticons', url: 'https://github.com/donnnno/arcticons', licence: 'GPL-3.0, app externa' },
+    { name: 'Fundos dos temas', url: 'https://github.com/ruifrcosta/Nothing_to_do_rc/blob/main/scripts/temas-fundos.py', licence: 'Originais do NOTHING, gerados por código' },
   ],
 });

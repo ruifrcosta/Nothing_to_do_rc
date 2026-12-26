@@ -21,6 +21,7 @@ type Ctx = {
   next: () => void;
   previous: () => void;
   seekBy: (s: number) => void;
+  seekTo: (s: number) => void;
   stop: () => void;
   setSleep: (minutes: number | null) => void;
 };
@@ -28,12 +29,22 @@ type Ctx = {
 const noop = () => {};
 const PlayerCtx = createContext<Ctx>({
   track: null, queue: [], index: 0, playing: false, buffering: false, position: 0, duration: 0, error: null, sleepAt: null,
-  play: noop, playQueue: noop, toggle: noop, next: noop, previous: noop, seekBy: noop, stop: noop, setSleep: noop,
+  play: noop, playQueue: noop, toggle: noop, next: noop, previous: noop, seekBy: noop, seekTo: noop, stop: noop, setSleep: noop,
 });
 
 /** Histórico de audição, para continuar a ouvir e para recomendações locais. */
 export async function getListenHistory() {
   return load<Track[]>('player:history', []);
+}
+
+/** Faixas longas (podcasts, audiolivros) guardam a posição para retomar onde ficaram. */
+const LONG_TRACK = 5 * 60;
+const MAX_POSITIONS = 200;
+type Positions = Record<string, number>;
+
+/** Posições guardadas, por id de faixa, em segundos. */
+export async function getSavedPositions() {
+  return load<Positions>('player:pos', {});
 }
 
 /** Leitor único do NOTHING: rádio, música, podcasts e audiolivros continuam ao mudar de ecrã, com fila e temporizador. */
@@ -47,12 +58,57 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const track = queue[index] ?? null;
   const lastFinished = useRef(false);
 
+  // Posição de reprodução: mapa em memória, gravado a cada 10 s e ao mudar de faixa.
+  const positions = useRef<Positions>({});
+  const pendingResume = useRef<string | null>(null);
+  const live = useRef({ track: null as Track | null, position: 0, duration: 0 });
+  live.current = { track, position: status.currentTime ?? 0, duration: status.duration ?? 0 };
+
+  useEffect(() => {
+    getSavedPositions().then((saved) => { positions.current = { ...saved, ...positions.current }; });
+  }, []);
+
+  const writePosition = useCallback((id: string, pos: number | null) => {
+    const next = { ...positions.current };
+    delete next[id];
+    if (pos != null) next[id] = Math.floor(pos);
+    const keys = Object.keys(next);
+    if (keys.length > MAX_POSITIONS) keys.slice(0, keys.length - MAX_POSITIONS).forEach((k) => delete next[k]);
+    positions.current = next;
+    save('player:pos', next);
+  }, []);
+
+  /** Grava a posição da faixa actual, se for longa; perto do fim conta como ouvida. */
+  const rememberPosition = useCallback(() => {
+    const { track: t, position, duration } = live.current;
+    if (!t || t.kind === 'radio' || duration <= LONG_TRACK || position < 5) return;
+    writePosition(t.id, position >= duration - 10 ? null : position);
+  }, [writePosition]);
+
+  useEffect(() => {
+    const t = setInterval(() => { if (status.playing) rememberPosition(); }, 10000);
+    return () => clearInterval(t);
+  }, [rememberPosition, status.playing]);
+
+  // Retoma onde ficou quando a faixa já está carregada e se sabe a duração.
+  useEffect(() => {
+    // Espera pela fonte nova: logo após trocar, o estado ainda pode ser o da faixa anterior.
+    if (!track || pendingResume.current !== track.id || !status.isLoaded || !(status.duration > 0) || (status.currentTime ?? 0) > 5) return;
+    pendingResume.current = null;
+    const pos = positions.current[track.id];
+    if (track.kind !== 'radio' && status.duration > LONG_TRACK && pos && pos < status.duration - 10) {
+      player.seekTo(pos).catch(() => {});
+    }
+  }, [track, status.isLoaded, status.duration, status.currentTime, player]);
+
   useEffect(() => {
     setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'doNotMix' } as any).catch(() => {});
   }, []);
 
   const start = useCallback((t: Track) => {
     setError(null);
+    rememberPosition();
+    pendingResume.current = t.id;
     try {
       player.replace({ uri: t.uri });
       player.play();
@@ -62,7 +118,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     } catch {
       setError('Este endereço não pode ser reproduzido aqui.');
     }
-  }, [player]);
+  }, [player, rememberPosition]);
 
   const playQueue = useCallback((list: Track[], first = 0) => {
     if (!list.length) return;
@@ -89,11 +145,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (status.didJustFinish && !lastFinished.current) {
       lastFinished.current = true;
+      if (track && positions.current[track.id] !== undefined) writePosition(track.id, null);
       if (index + 1 < queue.length) next();
     } else if (!status.didJustFinish) {
       lastFinished.current = false;
     }
-  }, [status.didJustFinish, index, queue.length, next]);
+  }, [status.didJustFinish, index, queue.length, next, track, writePosition]);
 
   // Temporizador para parar.
   useEffect(() => {
@@ -104,9 +161,16 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(t);
   }, [sleepAt, player]);
 
-  const toggle = () => (status.playing ? player.pause() : player.play());
-  const seekBy = (s: number) => player.seekTo(Math.max(0, (status.currentTime ?? 0) + s));
+  const toggle = () => {
+    if (status.playing) { player.pause(); rememberPosition(); } else player.play();
+  };
+  const seekBy = (s: number) => { player.seekTo(Math.max(0, (status.currentTime ?? 0) + s)).catch(() => {}); };
+  const seekTo = (s: number) => {
+    const d = status.duration ?? 0;
+    player.seekTo(Math.max(0, d > 0 ? Math.min(s, d - 1) : s)).catch(() => {});
+  };
   const stop = () => {
+    rememberPosition();
     player.pause();
     try { (player as any).setActiveForLockScreen?.(false); } catch {}
     setQueue([]);
@@ -117,7 +181,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   return (
     <PlayerCtx.Provider value={{
       track, queue, index, playing: status.playing, buffering: status.isBuffering, position: status.currentTime ?? 0, duration: status.duration ?? 0,
-      error, sleepAt, play, playQueue, toggle, next, previous, seekBy, stop, setSleep,
+      error, sleepAt, play, playQueue, toggle, next, previous, seekBy, seekTo, stop, setSleep,
     }}>
       {children}
     </PlayerCtx.Provider>

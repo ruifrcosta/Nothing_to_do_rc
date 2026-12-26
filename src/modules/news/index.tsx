@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { View } from 'react-native';
 import { registerModule } from '../../core/registry';
 import { getJson, qs } from '../../core/http';
 import { env } from '../../core/env';
 import { useResource } from '../../core/useResource';
 import { useNav } from '../../core/nav';
-import { Attribution, Card, Chip, Chips, Dot, ErrorState, Loading, Row, Screen, SourceNote, T } from '../../ui/kit';
-import { useExternalApp } from '../../ui/ExternalAppSheet';
+import { load, save } from '../../core/storage';
+import { Attribution, Card, Chip, Chips, Dot, EmptyState, ErrorState, Loading, Row, Screen, SourceNote, T } from '../../ui/kit';
 
 type Item = { id: string; title: string; source: string; url: string; at?: string };
 
@@ -15,7 +16,8 @@ const ymd = () => {
   return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())}`;
 };
 
-type Feed = { id: string; label: string; needsKey?: boolean; load: () => Promise<Item[]>; url?: string };
+/** url é uma função: a data do dia tem de ser calculada no momento, não ao abrir a app. */
+type Feed = { id: string; label: string; needsKey?: boolean; load: () => Promise<Item[]>; url?: () => string };
 
 const FEEDS: Feed[] = [
   {
@@ -26,10 +28,10 @@ const FEEDS: Feed[] = [
   {
     id: 'mundo', label: 'Mundo',
     // Wikipedia, secção "Em destaque nas notícias" (CC BY-SA), sem chave.
-    url: `https://en.wikipedia.org/api/rest_v1/feed/featured/${ymd()}`,
+    url: () => `https://en.wikipedia.org/api/rest_v1/feed/featured/${ymd()}`,
     load: async () => {
       const f = await getJson<{ news?: { story: string; links: { content_urls?: { mobile?: { page: string } } }[] }[] }>(`https://en.wikipedia.org/api/rest_v1/feed/featured/${ymd()}`, { ttlMs: 60 * 60000 });
-      return (f.news ?? []).map((n, i) => ({ id: `w${i}`, title: strip(n.story), source: 'Wikipedia, em inglês', url: n.links[0]?.content_urls?.mobile?.page ?? 'https://en.wikipedia.org/wiki/Portal:Current_events' }));
+      return (f.news ?? []).map((n, i) => ({ id: `w${ymd()}${i}`, title: strip(n.story), source: 'Wikipedia, em inglês', url: n.links[0]?.content_urls?.mobile?.page ?? 'https://en.wikipedia.org/wiki/Portal:Current_events' }));
     },
   },
   {
@@ -44,27 +46,61 @@ const FEEDS: Feed[] = [
   {
     id: 'ciencia', label: 'Espaço',
     // Spaceflight News API v4, sem chave.
-    url: 'https://api.spaceflightnewsapi.net/v4/articles/?limit=20',
+    url: () => 'https://api.spaceflightnewsapi.net/v4/articles/?limit=20',
     load: async () => (await getJson<{ results: any[] }>('https://api.spaceflightnewsapi.net/v4/articles/?limit=20', { ttlMs: 30 * 60000 })).results.map((a) => ({ id: `s${a.id}`, title: a.title, source: a.news_site, url: a.url, at: a.published_at })),
   },
 ];
 
 const ago = (iso?: string) => {
   if (!iso) return '';
-  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  const t = new Date(iso).getTime();
+  if (!isFinite(t)) return '';
+  const m = Math.max(0, Math.round((Date.now() - t) / 60000));
   return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`;
 };
 
+const MAX_READ = 300;
+/** Chave estável de leitura: o endereço mais o início do título (a Wikipedia repete endereços). */
+const readKey = (n: Item) => `${n.url}#${n.title.slice(0, 40)}`;
+/** Só itens com título e endereço válidos aparecem. */
+const clean = (list: Item[]) => list.filter((n) => typeof n.title === 'string' && n.title.trim() && typeof n.url === 'string' && /^https?:\/\//.test(n.url));
+
+function useRead() {
+  const [read, setRead] = useState<string[]>([]);
+  useEffect(() => { load<string[]>('news:read', []).then(setRead); }, []);
+  const mark = useCallback((key: string) => {
+    setRead((cur) => {
+      if (cur.includes(key)) return cur;
+      const next = [...cur, key].slice(-MAX_READ);
+      save('news:read', next);
+      return next;
+    });
+  }, []);
+  return { read, mark };
+}
+
 function NewsHome({ params }: { params: Record<string, any> }) {
-  const [feedId, setFeedId] = useState<string>(params.feed ?? (env.gnewsKey ? 'angola' : 'mundo'));
-  const feed = FEEDS.find((f) => f.id === feedId)!;
-  const openExternal = useExternalApp();
-  const blocked = feed.needsKey && !env.gnewsKey;
-  const r = useResource({ load: feed.load, cacheUrl: feed.url, deps: [feedId], enabled: !blocked });
+  const { go } = useNav();
+  const [feedId, setFeedIdState] = useState<string | null>(params.feed ?? null);
+  // Feed escolhido da última vez; sem preferência, Angola se houver chave, senão Mundo.
+  useEffect(() => {
+    if (params.feed) return;
+    load<string | null>('news:feed', null).then((id) => setFeedIdState(id && FEEDS.some((f) => f.id === id) ? id : env.gnewsKey ? 'angola' : 'mundo'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const setFeedId = (id: string) => { setFeedIdState(id); save('news:feed', id); };
+  const feed = FEEDS.find((f) => f.id === feedId) ?? FEEDS[0];
+  const blocked = !!feed.needsKey && !env.gnewsKey;
+  const day = ymd();
+  const r = useResource({ load: async () => clean(await feed.load()), cacheUrl: feed.url?.(), deps: [feed.id, day], enabled: feedId !== null && !blocked });
+  const items = r.data ? clean(r.data) : null;
+  const { read, mark } = useRead();
+  const open = (n: Item) => { mark(readKey(n)); go('browser', 'index', { url: n.url }); };
+
   return (
-    <Screen title="Notícias">
+    <Screen title="Notícias" onRefresh={blocked || feedId === null ? undefined : r.reload} refreshing={r.status === 'loading' && !!r.data}>
       <Chips>{FEEDS.map((f) => <Chip key={f.id} label={f.label} active={f.id === feedId} onPress={() => setFeedId(f.id)} />)}</Chips>
-      {blocked ? (
+      {feedId === null ? <Loading label="A recolher notícias" /> : blocked ? (
         <Card>
           <Dot size={20}>Notícias de Angola</Dot>
           <T muted size={14} style={{ marginTop: 6 }}>Esta secção usa a GNews, que pede uma chave gratuita. Defina EXPO_PUBLIC_GNEWS_KEY para activar. As outras secções funcionam sem chave.</T>
@@ -72,19 +108,24 @@ function NewsHome({ params }: { params: Record<string, any> }) {
       ) : (
         <>
           <SourceNote source={r.source} error={r.error} onRetry={r.reload} />
-          {r.status === 'loading' && <Loading label="A recolher notícias" />}
+          {r.status === 'loading' && !r.data && <Loading label="A recolher notícias" />}
           {r.status === 'error' && <ErrorState message={r.error ?? ''} onRetry={r.reload} />}
-          {r.data?.map((n) => <Row key={n.id} title={n.title} subtitle={[n.source, ago(n.at)].filter(Boolean).join(', ')} onPress={() => openExternal({ appId: 'none', webUrl: n.url })} />)}
+          {items?.map((n) => (
+            <View key={n.id} style={{ opacity: read.includes(readKey(n)) ? 0.5 : 1 }}>
+              <Row title={n.title} subtitle={[n.source, ago(n.at), read.includes(readKey(n)) ? 'Lida' : ''].filter(Boolean).join(', ')} onPress={() => open(n)} />
+            </View>
+          ))}
+          {items && !items.length && <EmptyState title="Sem notícias de momento" hint="A fonte não devolveu notícias. Puxe para baixo ou tente de novo daqui a pouco." action={{ label: 'Tentar de novo', onPress: r.reload }} />}
         </>
       )}
-      <Attribution>Cada notícia abre no site de origem. Fontes: Wikipedia (CC BY-SA), Hacker News, Spaceflight News e, com chave, GNews.</Attribution>
+      <Attribution>Cada notícia abre no navegador do NOTHING, no site de origem. Fontes: Wikipedia (CC BY-SA), Hacker News, Spaceflight News e, com chave, GNews.</Attribution>
     </Screen>
   );
 }
 
 function NewsCard() {
   const { go } = useNav();
-  const r = useResource({ load: FEEDS[1].load, cacheUrl: FEEDS[1].url });
+  const r = useResource({ load: async () => clean(await FEEDS[1].load()), cacheUrl: FEEDS[1].url?.(), deps: [ymd()] });
   return (
     <Card onPress={() => go('news')}>
       <T size={12} muted weight="600">Notícias do mundo</T>

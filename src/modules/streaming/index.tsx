@@ -1,13 +1,14 @@
-import React, { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, View } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { registerModule, type ScreenProps } from '../../core/registry';
 import { getJson, qs } from '../../core/http';
 import { useResource } from '../../core/useResource';
-import { useNav } from '../../core/nav';
+import { useNav, useRouteState } from '../../core/nav';
+import { load, save } from '../../core/storage';
 import { useTheme } from '../../core/theme';
 import { TV_CHANNELS } from '../../data/offline';
-import { Attribution, Button, Card, Chip, Chips, DotArt, Dot, ErrorState, Field, Loading, Row, Screen, SourceNote, T } from '../../ui/kit';
+import { Attribution, Button, Card, Chip, Chips, DotArt, Dot, EmptyState, ErrorState, Loading, Row, Screen, SearchField, SourceNote, T } from '../../ui/kit';
 import { useExternalApp } from '../../ui/ExternalAppSheet';
 
 // Filmes: Internet Archive, só itens marcados como domínio público ou Creative Commons.
@@ -43,31 +44,45 @@ async function searchShows(q: string): Promise<Show[]> {
 
 const TABS = ['Filmes', 'Séries', 'Canais de TV'] as const;
 
+const fmtTime = (s: number) => {
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = Math.floor(s % 60);
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
+};
+
+type TabId = (typeof TABS)[number];
+
 function StreamingHome() {
   const { go } = useNav();
   const openExternal = useExternalApp();
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Filmes');
-  const [q, setQ] = useState('');
-  const [term, setTerm] = useState('');
-  const films = useResource({ load: () => searchFilms(term), cacheUrl: filmsUrl(term), deps: [term], enabled: tab === 'Filmes' });
-  const shows = useResource({ load: () => searchShows(term || 'drama'), cacheUrl: showsUrl(term || 'drama'), deps: [term], enabled: tab === 'Séries' });
+  const [tab, setTab] = useRouteState<TabId>('tab', 'Filmes');
+  // Cada separador tem o seu termo de pesquisa, guardado no ecrã para sobreviver a abrir um filme e voltar.
+  const [filmTerm, setFilmTerm] = useRouteState<string>('filmTerm', '');
+  const [showTerm, setShowTerm] = useRouteState<string>('showTerm', '');
+  const [filmQ, setFilmQ] = useState(filmTerm);
+  const [showQ, setShowQ] = useState(showTerm);
+  const films = useResource({ load: () => searchFilms(filmTerm), cacheUrl: filmsUrl(filmTerm), deps: [filmTerm], enabled: tab === 'Filmes' });
+  const shows = useResource({ load: () => searchShows(showTerm || 'drama'), cacheUrl: showsUrl(showTerm || 'drama'), deps: [showTerm], enabled: tab === 'Séries' });
+  const current = tab === 'Filmes' ? films : tab === 'Séries' ? shows : null;
 
   return (
-    <Screen title="Streaming">
+    <Screen title="Streaming" onRefresh={current ? current.reload : undefined} refreshing={!!current && current.status === 'loading' && !!current.data}>
       <Chips>{TABS.map((t) => <Chip key={t} label={t} active={t === tab} onPress={() => setTab(t)} />)}</Chips>
-      {tab !== 'Canais de TV' && (
-        <Field placeholder={tab === 'Filmes' ? 'Procurar filme clássico' : 'Procurar série'} value={q} onChangeText={setQ} onSubmitEditing={() => setTerm(q.trim())} returnKeyType="search" />
-      )}
+      {tab === 'Filmes' && <SearchField placeholder="Procurar filme clássico" value={filmQ} onChangeText={setFilmQ} onSubmit={setFilmTerm} />}
+      {tab === 'Séries' && <SearchField placeholder="Procurar série" value={showQ} onChangeText={setShowQ} onSubmit={setShowTerm} />}
 
       {tab === 'Filmes' && (
         <>
           <SourceNote source={films.source} error={films.error} onRetry={films.reload} />
-          {films.status === 'loading' && <Loading label="A abrir o arquivo" />}
+          {films.status === 'loading' && !films.data && <Loading label="A abrir o arquivo" />}
           {films.status === 'error' && <ErrorState message={films.error ?? ''} onRetry={films.reload} />}
           {films.data?.map((f) => (
             <Row key={f.identifier} left={<DotArt seed={f.title} size={48} />} title={f.title} subtitle={[f.year, /publicdomain/.test(f.licenseurl ?? '') ? 'Domínio público' : 'Creative Commons'].filter(Boolean).join(', ')}
               onPress={() => go('streaming', 'film', { id: f.identifier })} />
           ))}
+          {films.data && !films.data.length && (
+            <EmptyState title="Nenhum filme encontrado" hint={filmTerm ? `Não há filmes livres com "${filmTerm}" no título. Experimente outro título, de preferência em inglês.` : 'O arquivo não devolveu filmes. Tente de novo.'}
+              action={filmTerm ? { label: 'Limpar pesquisa', onPress: () => { setFilmQ(''); setFilmTerm(''); } } : { label: 'Tentar de novo', onPress: films.reload }} />
+          )}
           <Attribution>Filmes: Internet Archive, apenas itens com licença de domínio público ou Creative Commons.</Attribution>
         </>
       )}
@@ -75,12 +90,16 @@ function StreamingHome() {
       {tab === 'Séries' && (
         <>
           <SourceNote source={shows.source} error={shows.error} onRetry={shows.reload} />
-          {shows.status === 'loading' && <Loading />}
+          {shows.status === 'loading' && !shows.data && <Loading />}
           {shows.status === 'error' && <ErrorState message={shows.error ?? ''} onRetry={shows.reload} />}
           {shows.data?.map((s) => (
             <Row key={s.id} left={<Poster uri={s.image?.medium} seed={s.name} />} title={s.name} subtitle={[s.genres.slice(0, 2).join(', '), s.network?.name ?? s.webChannel?.name].filter(Boolean).join(', ')}
               onPress={() => go('streaming', 'show', { show: s })} />
           ))}
+          {shows.data && !shows.data.length && (
+            <EmptyState title="Nenhuma série encontrada" hint={showTerm ? `O TVmaze não tem séries com "${showTerm}". Experimente outro nome.` : 'O TVmaze não devolveu séries. Tente de novo.'}
+              action={showTerm ? { label: 'Limpar pesquisa', onPress: () => { setShowQ(''); setShowTerm(''); } } : { label: 'Tentar de novo', onPress: shows.reload }} />
+          )}
           <Attribution>Informação de séries: TVmaze, licença CC BY-SA. O NOTHING mostra onde a série passa e abre o serviço oficial.</Attribution>
         </>
       )}
@@ -123,14 +142,64 @@ function FilmScreen({ params }: ScreenProps) {
   );
 }
 
+// Posição de cada filme, em segundos, para retomar onde ficou.
+type FilmPositions = Record<string, number>;
+const MAX_FILM_POSITIONS = 100;
+
+async function writeFilmPosition(id: string, pos: number | null) {
+  const all = await load<FilmPositions>('streaming:pos', {});
+  delete all[id];
+  if (pos != null) all[id] = Math.floor(pos);
+  const keys = Object.keys(all);
+  if (keys.length > MAX_FILM_POSITIONS) keys.slice(0, keys.length - MAX_FILM_POSITIONS).forEach((k) => delete all[k]);
+  await save('streaming:pos', all);
+}
+
 function Film({ data, id }: { data: { uri: string; title: string; description: string; licence: string }; id: string }) {
   const player = useVideoPlayer(data.uri);
   const openExternal = useExternalApp();
+  const [resumedAt, setResumedAt] = useState<number | null>(null);
+  const last = useRef({ pos: 0, dur: 0 });
+
+  // Retoma quando o vídeo fica pronto.
+  useEffect(() => {
+    let saved = 0;
+    let ready = false;
+    let done = false;
+    const apply = () => {
+      if (done || !ready || saved < 10) return;
+      done = true;
+      try {
+        if (!player.duration || saved < player.duration - 30) { player.currentTime = saved; setResumedAt(saved); }
+      } catch {}
+    };
+    load<FilmPositions>('streaming:pos', {}).then((all) => { saved = all[id] ?? 0; apply(); });
+    try { ready = player.status === 'readyToPlay'; } catch {}
+    const sub = player.addListener('statusChange', ({ status }) => { if (status === 'readyToPlay') { ready = true; apply(); } });
+    return () => sub.remove();
+  }, [player, id]);
+
+  // Lê a posição a cada 5 s e grava a cada 15 s e ao sair do ecrã.
+  useEffect(() => {
+    let ticks = 0;
+    const persist = () => {
+      const { pos, dur } = last.current;
+      if (pos < 10) return;
+      writeFilmPosition(id, dur > 0 && pos >= dur - 30 ? null : pos);
+    };
+    const t = setInterval(() => {
+      try { last.current = { pos: player.currentTime, dur: player.duration }; } catch { return; }
+      if (++ticks % 3 === 0) persist();
+    }, 5000);
+    return () => { clearInterval(t); persist(); };
+  }, [player, id]);
+
   return (
     <>
       <View style={{ borderRadius: 20, overflow: 'hidden', backgroundColor: '#000', aspectRatio: 16 / 9 }}>
         <VideoView player={player} style={{ flex: 1 }} nativeControls allowsPictureInPicture />
       </View>
+      {resumedAt != null && <T size={13} muted>{`Retomado em ${fmtTime(resumedAt)}, onde tinha ficado.`}</T>}
       <Dot size={26}>{data.title}</Dot>
       {!!data.description && <T muted>{data.description}</T>}
       <T size={13} muted>Licença: {data.licence}</T>

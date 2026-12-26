@@ -29,7 +29,7 @@ function Shell() {
     <View style={{ flex: 1, backgroundColor: showWall ? 'transparent' : theme.bg, ...(Platform.OS === 'web' ? { height: '100%' as any } : {}) }}>
       <StatusBar style={showWall ? (wall.analysis && wall.analysis.luminance > 0.6 ? 'dark' : 'light') : theme.mode === 'dark' ? 'light' : 'dark'} />
       <View style={{ flex: 1, width: '100%', maxWidth: 1100, alignSelf: 'center' }}>
-        <Screen key={`${route.moduleId}:${route.screen}:${JSON.stringify(route.params).length}`} params={route.params as any} />
+        <Screen key={`${route.moduleId}:${route.screen}:${route.key ?? 0}`} params={route.params as any} />
       </View>
       <MiniPlayer />
       <Intro />

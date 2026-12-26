@@ -1,13 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Pressable, View } from 'react-native';
 import { registerModule, type ScreenProps } from '../../core/registry';
 import { getJson, getText, qs } from '../../core/http';
 import { env } from '../../core/env';
 import { useResource } from '../../core/useResource';
-import { useNav } from '../../core/nav';
+import { useNav, useRouteState } from '../../core/nav';
 import { useTheme } from '../../core/theme';
-import { getListenHistory, usePlayer, type Track } from '../../core/player';
-import { Attribution, Button, Card, Chip, Chips, Dot, DotArt, ErrorState, Field, Loading, Row, Screen, SectionTitle, T } from '../../ui/kit';
+import { getListenHistory, getSavedPositions, usePlayer, type Track } from '../../core/player';
+import { Attribution, Button, Card, Chip, Chips, Dot, DotArt, EmptyState, ErrorState, Loading, Row, Screen, SearchField, SectionTitle, SourceNote, T, tap } from '../../ui/kit';
 
 /*
  * NOTHING Música: música livre, podcasts, audiolivros e histórias, tudo no leitor próprio.
@@ -105,12 +105,66 @@ function Bars({ on }: { on: boolean }) {
   );
 }
 
+const LIVE_HINT = 'Nada a tocar. Escolha uma rádio, música, podcast ou audiolivro.';
+const SEGMENTS = 40;
+
+/** Barra de progresso em pontos; tocar num ponto salta para essa parte da faixa. */
+function Progress() {
+  const p = usePlayer();
+  const { theme } = useTheme();
+  const frac = p.duration ? Math.min(1, p.position / p.duration) : 0;
+  const canSeek = p.duration > 0;
+  return (
+    <View style={{ gap: 6 }}>
+      <View
+        accessible
+        accessibilityRole="adjustable"
+        accessibilityLabel="Posição na faixa"
+        accessibilityValue={{ text: `${fmt(p.position)} de ${fmt(p.duration)}` }}
+        accessibilityActions={[{ name: 'increment', label: 'Avançar 30 segundos' }, { name: 'decrement', label: 'Recuar 15 segundos' }]}
+        onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'increment' ? p.seekBy(30) : p.seekBy(-15))}
+        style={{ flexDirection: 'row', gap: 3 }}
+      >
+        {Array.from({ length: SEGMENTS }).map((_, i) => (
+          <Pressable key={i} disabled={!canSeek} onPress={() => { tap('select'); p.seekTo((i / SEGMENTS) * p.duration); }} hitSlop={{ top: 16, bottom: 16 }}
+            style={{ flex: 1, height: 28, justifyContent: 'center' }}>
+            <View style={{ height: 6, borderRadius: 3, backgroundColor: i / SEGMENTS < frac ? theme.accent : theme.line }} />
+          </Pressable>
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size={12} muted>{fmt(p.position)}</T><T size={12} muted>{fmt(p.duration)}</T></View>
+    </View>
+  );
+}
+
+/** Temporizador: mostra quanto falta e actualiza sozinho, sem depender de outros renders. */
+function SleepTimer() {
+  const p = usePlayer();
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!p.sleepAt) return;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(t);
+  }, [p.sleepAt]);
+  const left = p.sleepAt ? Math.max(1, Math.ceil((p.sleepAt - now) / 60000)) : 0;
+  return (
+    <>
+      <SectionTitle>Temporizador</SectionTitle>
+      <Chips>
+        {[15, 30, 60].map((m) => <Chip key={m} label={`${m} min`} onPress={() => p.setSleep(m)} />)}
+        <Chip label="Desligado" active={!p.sleepAt} onPress={() => p.setSleep(null)} />
+      </Chips>
+      {!!p.sleepAt && <T size={14} muted>{`A reprodução pára dentro de ${left} min.`}</T>}
+    </>
+  );
+}
+
 function PlayerScreen() {
   const p = usePlayer();
   const { theme } = useTheme();
-  if (!p.track) return <Screen title="A tocar"><T muted>Nada a tocar. Escolha uma rádio, música, podcast ou audiolivro.</T></Screen>;
+  if (!p.track) return <Screen title="A tocar"><EmptyState title="Nada a tocar" hint={LIVE_HINT} /></Screen>;
   const live = p.track.kind === 'radio';
-  const frac = p.duration ? Math.min(1, p.position / p.duration) : 0;
   return (
     <Screen title="A tocar">
       <View style={{ alignItems: 'center', gap: 14, paddingTop: 8 }}>
@@ -121,27 +175,20 @@ function PlayerScreen() {
         <T muted numberOfLines={2} style={{ textAlign: 'center' }}>{p.track.subtitle}</T>
         <Bars on={p.playing} />
       </View>
+      {!live && <Progress />}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Button kind="ghost" label="Anterior" onPress={p.previous} disabled={p.index === 0 && live} style={{ flex: 1 }} />
+        <Button kind="accent" label={p.buffering ? 'A carregar' : p.playing ? 'Pausa' : 'Tocar'} onPress={p.toggle} style={{ flex: 1.3 }} />
+        <Button kind="ghost" label="Seguinte" onPress={p.next} disabled={p.index + 1 >= p.queue.length} style={{ flex: 1 }} />
+      </View>
       {!live && (
-        <View style={{ gap: 6 }}>
-          <View style={{ flexDirection: 'row', gap: 3 }}>
-            {Array.from({ length: 40 }).map((_, i) => <View key={i} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i / 40 < frac ? theme.accent : theme.line }} />)}
-          </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size={12} muted>{fmt(p.position)}</T><T size={12} muted>{fmt(p.duration)}</T></View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Button kind="ghost" label="Recuar 15 s" onPress={() => p.seekBy(-15)} style={{ flex: 1 }} />
+          <Button kind="ghost" label="Avançar 30 s" onPress={() => p.seekBy(30)} style={{ flex: 1 }} />
         </View>
       )}
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        {!live && <Button kind="ghost" label="-15 s" onPress={() => p.seekBy(-15)} style={{ flex: 1 }} />}
-        <Button kind="ghost" label="Anterior" onPress={p.previous} disabled={p.index === 0 && live} style={{ flex: 1 }} />
-        <Button kind="accent" label={p.buffering ? 'A carregar' : p.playing ? 'Pausa' : 'Tocar'} onPress={p.toggle} style={{ flex: 1.2 }} />
-        <Button kind="ghost" label="Seguinte" onPress={p.next} disabled={p.index + 1 >= p.queue.length} style={{ flex: 1 }} />
-        {!live && <Button kind="ghost" label="+30 s" onPress={() => p.seekBy(30)} style={{ flex: 1 }} />}
-      </View>
-      {p.error && <T style={{ color: '#E5322D' }}>{p.error}</T>}
-      <SectionTitle>Temporizador</SectionTitle>
-      <Chips>
-        {[15, 30, 60].map((m) => <Chip key={m} label={`${m} min`} active={!!p.sleepAt && Math.abs(p.sleepAt - Date.now() - m * 60000) < 60000} onPress={() => p.setSleep(m)} />)}
-        <Chip label="Desligado" active={!p.sleepAt} onPress={() => p.setSleep(null)} />
-      </Chips>
+      {p.error && <ErrorState message={`${p.error} Tente de novo ou escolha outra faixa.`} onRetry={() => p.playQueue(p.queue, p.index)} />}
+      <SleepTimer />
       {p.queue.length > 1 && (
         <>
           <SectionTitle>{`Fila, ${p.queue.length}`}</SectionTitle>
@@ -155,10 +202,16 @@ function PlayerScreen() {
   );
 }
 
+/** Pesquisa com o termo guardado no ecrã, para não se perder ao abrir um álbum e voltar. */
+function useSearch(name: string) {
+  const [term, setTerm] = useRouteState<string>(name, '');
+  const [q, setQ] = useState(term);
+  return { q, setQ, term, setTerm };
+}
+
 function Musica() {
   const { go } = useNav();
-  const [q, setQ] = useState('');
-  const [term, setTerm] = useState('');
+  const { q, setQ, term, setTerm } = useSearch('musicaTerm');
   const r = useResource({ load: () => albums(term), cacheUrl: albumsUrl(term), deps: [term] });
   const player = usePlayer();
   const jam = useResource({
@@ -167,12 +220,16 @@ function Musica() {
   });
   return (
     <>
-      <Field placeholder="Procurar álbum ou artista" value={q} onChangeText={setQ} onSubmitEditing={() => setTerm(q.trim())} returnKeyType="search" />
-      {r.status === 'loading' && <Loading label="A procurar música livre" />}
+      <SearchField placeholder="Procurar álbum ou artista" value={q} onChangeText={setQ} onSubmit={setTerm} />
+      <SourceNote source={r.source} error={r.error} onRetry={r.reload} />
+      {r.status === 'loading' && !r.data && <Loading label="A procurar música livre" />}
       {r.status === 'error' && <ErrorState message={r.error ?? ''} onRetry={r.reload} />}
       {r.data?.map((a) => (
         <Row key={a.identifier} left={<Image source={{ uri: `https://archive.org/services/img/${a.identifier}` }} style={{ width: 48, height: 48, borderRadius: 12 }} />} title={a.title} subtitle={Array.isArray(a.creator) ? a.creator[0] : a.creator ?? 'Netlabel'} onPress={() => go('audio', 'album', { id: a.identifier })} />
       ))}
+      {r.data && !r.data.length && (
+        <EmptyState title="Nenhum álbum encontrado" hint={term ? `Não há álbuns livres para "${term}". Experimente outro nome ou artista.` : 'O arquivo não devolveu álbuns. Tente de novo.'} action={term ? { label: 'Limpar pesquisa', onPress: () => { setQ(''); setTerm(''); } } : { label: 'Tentar de novo', onPress: r.reload }} />
+      )}
       {!!jam.data?.length && (
         <>
           <SectionTitle>Jamendo, mais ouvidas</SectionTitle>
@@ -198,29 +255,34 @@ function Album({ params }: ScreenProps) {
         <>
           <Dot size={24}>{r.data.title}</Dot>
           <T muted>{r.data.artist}</T>
-          <Button kind="accent" label="Tocar tudo" onPress={() => { player.playQueue(r.data!.tracks, 0); go('audio', 'player'); }} />
+          {r.data.tracks.length > 0 && <Button kind="accent" label="Tocar tudo" onPress={() => { player.playQueue(r.data!.tracks, 0); go('audio', 'player'); }} />}
           {r.data.tracks.map((t, i) => <Row key={t.id} title={t.title} subtitle={`Faixa ${i + 1}`} onPress={() => player.playQueue(r.data!.tracks, i)} />)}
-          {!r.data.tracks.length && <T muted>Este álbum não tem faixas em MP3.</T>}
+          {!r.data.tracks.length && <EmptyState title="Sem faixas para tocar" hint="Este álbum não tem faixas em MP3. Escolha outro álbum." />}
         </>
       )}
     </Screen>
   );
 }
 
+const POD_TOPICS = ['Angola', 'Tecnologia', 'Negócios', 'Fé', 'Saúde', 'Histórias'];
+
 function Podcasts() {
   const { go } = useNav();
-  const [q, setQ] = useState('');
-  const [term, setTerm] = useState('');
+  const { q, setQ, term, setTerm } = useSearch('podTerm');
   const r = useResource({ load: () => getJson<{ results: Pod[] }>(podsUrl(term), { ttlMs: 6 * 3600000 }).then((x) => x.results.filter((p) => p.feedUrl)), cacheUrl: podsUrl(term), deps: [term] });
   return (
     <>
-      <Field placeholder="Procurar podcast" value={q} onChangeText={setQ} onSubmitEditing={() => setTerm(q.trim())} returnKeyType="search" />
-      <Chips>{['Angola', 'Tecnologia', 'Negócios', 'Fé', 'Saúde', 'Histórias'].map((c) => <Chip key={c} label={c} active={(term || 'Angola') === c} onPress={() => { setQ(''); setTerm(c); }} />)}</Chips>
-      {r.status === 'loading' && <Loading label="A procurar podcasts" />}
+      <SearchField placeholder="Procurar podcast" value={q} onChangeText={setQ} onSubmit={setTerm} />
+      <Chips>{POD_TOPICS.map((c) => <Chip key={c} label={c} active={(term || 'Angola') === c} onPress={() => { setQ(''); setTerm(c); }} />)}</Chips>
+      <SourceNote source={r.source} error={r.error} onRetry={r.reload} />
+      {r.status === 'loading' && !r.data && <Loading label="A procurar podcasts" />}
       {r.status === 'error' && <ErrorState message={r.error ?? ''} onRetry={r.reload} />}
       {r.data?.map((p) => (
         <Row key={p.collectionId} left={p.artworkUrl600 ? <Image source={{ uri: p.artworkUrl600 }} style={{ width: 48, height: 48, borderRadius: 12 }} /> : <DotArt seed={p.collectionName} size={48} dots={5} />} title={p.collectionName} subtitle={p.artistName} onPress={() => go('audio', 'podcast', { feed: p.feedUrl, name: p.collectionName, art: p.artworkUrl600 })} />
       ))}
+      {r.data && !r.data.length && (
+        <EmptyState title="Nenhum podcast encontrado" hint={`Não há podcasts para "${term || 'Angola'}". Experimente outro termo ou um dos temas acima.`} action={{ label: 'Ver podcasts de Angola', onPress: () => { setQ(''); setTerm(''); } }} />
+      )}
       <Attribution>Directório: iTunes Search. Cada episódio vem do feed público do próprio podcast.</Attribution>
     </>
   );
@@ -230,31 +292,36 @@ function Podcast({ params }: ScreenProps) {
   const r = useResource({ load: () => episodes(String(params.feed), String(params.name), params.art), deps: [params.feed] });
   const player = usePlayer();
   return (
-    <Screen title="Podcast">
+    <Screen title="Podcast" onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
       <Dot size={22}>{String(params.name)}</Dot>
-      {r.status === 'loading' && <Loading label="A ler os episódios" />}
+      {r.status === 'loading' && !r.data && <Loading label="A ler os episódios" />}
       {r.status === 'error' && <ErrorState message={r.error ?? ''} onRetry={r.reload} />}
       {r.data?.map((t, i) => <Row key={t.id} title={t.title} subtitle={t.subtitle} onPress={() => player.playQueue(r.data!, i)} />)}
-      {r.data && !r.data.length && <T muted>Este podcast não tem episódios com áudio no feed.</T>}
+      {r.data && !r.data.length && <EmptyState title="Sem episódios" hint="Este podcast não tem episódios com áudio no feed." action={{ label: 'Tentar de novo', onPress: r.reload }} />}
     </Screen>
   );
 }
 
+const STORY_GENRE = "Children's Fiction";
+
 function Livros({ kind }: { kind: 'book' | 'story' }) {
   const { go } = useNav();
-  const [q, setQ] = useState('');
-  const [term, setTerm] = useState('');
-  const p: Record<string, string> = term ? { title: `^${term}` } : kind === 'story' ? { genre: "Children's Fiction" } : {};
+  const { q, setQ, term, setTerm } = useSearch(kind === 'story' ? 'storyTerm' : 'bookTerm');
+  // Nas histórias, a pesquisa mantém o género infantil.
+  const p: Record<string, string> = { ...(kind === 'story' ? { genre: STORY_GENRE } : {}), ...(term ? { title: `^${term}` } : {}) };
   const r = useResource({ load: () => books(p), cacheUrl: lvUrl(p), deps: [term, kind] });
   return (
     <>
-      <Field placeholder={kind === 'story' ? 'Procurar história' : 'Procurar audiolivro pelo título'} value={q} onChangeText={setQ} onSubmitEditing={() => setTerm(q.trim())} returnKeyType="search" />
-      {r.status === 'loading' && <Loading label="A procurar na LibriVox" />}
+      <SearchField placeholder={kind === 'story' ? 'Procurar história pelo título' : 'Procurar audiolivro pelo título'} value={q} onChangeText={setQ} onSubmit={setTerm} />
+      <SourceNote source={r.source} error={r.error} onRetry={r.reload} />
+      {r.status === 'loading' && !r.data && <Loading label="A procurar na LibriVox" />}
       {r.status === 'error' && <ErrorState message={r.error ?? ''} onRetry={r.reload} />}
       {r.data?.map((b) => (
         <Row key={b.id} left={<DotArt seed={b.title} size={48} dots={5} />} title={b.title} subtitle={[author(b), b.language, b.totaltime].filter(Boolean).join(', ')} onPress={() => go('audio', 'livro', { id: b.id, kind })} />
       ))}
-      {r.data && !r.data.length && <T muted>Sem resultados.</T>}
+      {r.data && !r.data.length && (
+        <EmptyState title="Sem resultados" hint={term ? `Nenhum título começa por "${term}". A LibriVox tem sobretudo títulos em inglês.` : 'A LibriVox não devolveu títulos. Tente de novo.'} action={term ? { label: 'Limpar pesquisa', onPress: () => { setQ(''); setTerm(''); } } : { label: 'Tentar de novo', onPress: r.reload }} />
+      )}
       <Attribution>Audiolivros de domínio público lidos por voluntários da LibriVox.</Attribution>
     </>
   );
@@ -264,41 +331,53 @@ function Livro({ params }: ScreenProps) {
   const r = useResource({ load: () => books({ id: String(params.id) }).then((b) => b[0]), deps: [params.id] });
   const player = usePlayer();
   const kind = params.kind === 'story' ? 'story' : 'book';
+  const tracks = r.data ? bookTracks(r.data, kind) : [];
   return (
     <Screen title={kind === 'story' ? 'História' : 'Audiolivro'}>
       {r.status === 'loading' && <Loading />}
       {r.status === 'error' && <ErrorState message={r.error ?? ''} onRetry={r.reload} />}
+      {r.status === 'ready' && !r.data && <EmptyState title="Título não encontrado" hint="A LibriVox já não tem este título. Volte e escolha outro." />}
       {r.data && (
         <>
           <Dot size={24}>{r.data.title}</Dot>
           <T muted>{[author(r.data), r.data.language, r.data.totaltime].filter(Boolean).join(', ')}</T>
-          <Button kind="accent" label="Ouvir desde o início" onPress={() => player.playQueue(bookTracks(r.data!, kind), 0)} />
-          {bookTracks(r.data, kind).map((t, i) => <Row key={t.id} title={t.title} subtitle={r.data!.sections?.[i]?.playtime ? fmt(Number(r.data!.sections![i].playtime)) : ''} onPress={() => player.playQueue(bookTracks(r.data!, kind), i)} />)}
+          {tracks.length > 0 && <Button kind="accent" label="Ouvir desde o início" onPress={() => player.playQueue(tracks, 0)} />}
+          {tracks.map((t, i) => <Row key={t.id} title={t.title} subtitle={r.data!.sections?.[i]?.playtime ? fmt(Number(r.data!.sections![i].playtime)) : ''} onPress={() => player.playQueue(tracks, i)} />)}
+          {!tracks.length && <EmptyState title="Sem capítulos" hint="Este título ainda não tem capítulos gravados." />}
         </>
       )}
     </Screen>
   );
 }
 
-function AudioHome({ params }: ScreenProps) {
-  const [tab, setTab] = useState<Tab>((params.tab as Tab) ?? 'musica');
+const TAB_KIND: Record<Tab, Track['kind']> = { musica: 'track', podcasts: 'podcast', livros: 'book', historias: 'story' };
+
+function AudioHome() {
+  const [tab, setTab] = useRouteState<Tab>('tab', 'musica');
   const { go } = useNav();
   const player = usePlayer();
-  const [recent, setRecent] = useState<Track[]>([]);
-  useEffect(() => { getListenHistory().then((h) => setRecent(h.filter((t) => t.kind !== 'radio').slice(0, 4))); }, []);
+  const [history, setHistory] = useState<Track[]>([]);
+  const [positions, setPositions] = useState<Record<string, number>>({});
+  useEffect(() => {
+    getListenHistory().then(setHistory);
+    getSavedPositions().then(setPositions);
+  }, [player.track?.id]);
+  const recent = history.filter((t) => t.kind === TAB_KIND[tab]).slice(0, 4);
   return (
     <Screen title="Música">
       <Chips>{TABS.map((t) => <Chip key={t.id} label={t.label} active={tab === t.id} onPress={() => setTab(t.id)} />)}</Chips>
       {player.track && (
-        <Card onPress={() => go('audio', 'player')} tone="invert">
+        <Card onPress={() => go('audio', 'player')} tone="invert" accessibilityLabel={`A tocar: ${player.track.title}. Abrir o leitor`}>
           <T size={12} style={{ letterSpacing: 1, opacity: 0.7 }}>A TOCAR</T>
           <T size={16} weight="600" numberOfLines={1}>{player.track.title}</T>
         </Card>
       )}
-      {tab === 'musica' && recent.length > 0 && (
+      {recent.length > 0 && (
         <>
           <SectionTitle>Continuar a ouvir</SectionTitle>
-          {recent.map((t) => <Row key={t.id} title={t.title} subtitle={t.subtitle} onPress={() => player.play(t)} />)}
+          {recent.map((t) => (
+            <Row key={t.id} title={t.title} subtitle={positions[t.id] ? `${t.subtitle}, parou em ${fmt(positions[t.id])}` : t.subtitle} onPress={() => { player.play(t); go('audio', 'player'); }} />
+          ))}
         </>
       )}
       {tab === 'musica' && <Musica />}

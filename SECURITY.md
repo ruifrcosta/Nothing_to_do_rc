@@ -8,7 +8,7 @@ Indique a versão do NOTHING, o aparelho, os passos para reproduzir e o impacto.
 
 ## O que está protegido
 
-- Nenhuma chave de serviço fica no código nem no APK. As chaves do FDAIE ficam como segredos do servidor.
+- Nenhuma chave de serviço fica no código nem no APK. O FDAIE não usa chaves: o modelo corre no telefone.
 - A compilação e a publicação de versões correm só a partir de `main`, com permissões mínimas. Os pedidos de alteração (pull requests) são verificados sem acesso a segredos e sem permissão de escrita.
 - O actualizador da app só descarrega versões publicadas neste repositório e o Android pede sempre confirmação antes de instalar.
 - Todas as alterações passam pela revisão do responsável (ver `.github/CODEOWNERS`).
