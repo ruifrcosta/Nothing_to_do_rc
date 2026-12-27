@@ -232,13 +232,14 @@ type Viewer = (f: PdfFile) => void;
 let viewer: Viewer | null = null;
 export function bindPdfViewer(fn: Viewer) { viewer = fn; }
 
-/** Abre o PDF no visualizador do NOTHING; sem navegação ligada, abre noutra app. */
+/** Abre o PDF no visualizador do NOTHING. */
 export async function openPdf(target: PdfFile | string) {
   const f: PdfFile = typeof target === 'string'
     ? ((await listPdfs()).find((x) => pathOf(x.uri) === pathOf(target)) ?? { id: uid(), title: titleFromName(target.split('/').pop() ?? ''), uri: target, createdAt: Date.now(), source: 'ficheiro' })
     : target;
   if (viewer) { viewer(f); return true; }
-  return openPdfOutside(f.uri);
+  // Sem visualizador ligado o PDF fica em Documentos do NOTHING; não abre noutra app.
+  return false;
 }
 
 /** Partilha o PDF com a folha de partilha do Android. */

@@ -81,6 +81,11 @@ export function ExternalAppProvider({ children }: { children: React.ReactNode })
         Linking.openURL(t.url).catch(() => Alert.alert('Não foi possível abrir', 'O telefone não tem uma app para esta acção.'));
         return;
       case 'app':
+        // Com versão web, abre dentro do NOTHING; só pergunta quando não há alternativa interna.
+        if (t.fallback && /^https:\/\//i.test(t.fallback) && Platform.OS !== 'web') {
+          nav('browser', 'pagina', { url: t.fallback, title: opts?.title ?? '' });
+          return;
+        }
         setAsk({ url: t.url, scheme: t.scheme, fallback: t.fallback });
         return;
       default:

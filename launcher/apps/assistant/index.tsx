@@ -12,6 +12,8 @@ import { fold, openInstalled, setPrefs, useInstalledApps, type HomeStyle } from 
 import { WIDGETS, addWidget, type WidgetType } from '../../home/widgets';
 import type { InstalledApp } from '@nothing/native';
 import { Ponto } from '@nothing/native';
+import { openPdf } from '@nothing/services/pdf/native';
+import { usePdfViewerLink } from '@nothing/services/pdf/useViewer';
 import { searchStations, toTrack } from '@nothing/app-radio';
 import { acceptPattern, contextAnswer, contextFor, dueRoutines, memoryCommand, proposalText, routineCommand, routines, splitCommands, suggestions } from './agent';
 import { commandCategory, daysPhrase, logCommand, logFeedback, logMedia, minuteText, refreshPatterns, replyOk, setPatternStatus } from '@nothing/core/learn';
@@ -242,7 +244,7 @@ async function runAction(a: Action, d: Device): Promise<string | null> {
     try {
       const title = (a.id || a.query.split(/[.\n]/)[0] || 'Documento').slice(0, 60);
       const f = await Ponto.writePdf(title, a.query, title);
-      const opened = Ponto.openPdf(f.uri);
+      const opened = await openPdf(f.uri);
       return `Criei o PDF ${f.name}, com ${f.pages} ${f.pages === 1 ? 'página' : 'páginas'}.${opened ? ' Abri-o para ver.' : ' Fica em Documentos do NOTHING.'}`;
     } catch { return 'Não consegui criar o PDF. Verifique o espaço livre e tente de novo.'; }
   }
@@ -252,6 +254,7 @@ async function runAction(a: Action, d: Device): Promise<string | null> {
 /** Liga a API do NOTHING (ligações nothingapp://api/...) às acções do FDAIE, com a app aberta em qualquer ecrã. */
 export function ApiBridge() {
   const { go } = useNav();
+  usePdfViewerLink();
   const player = usePlayer();
   const { apps } = useInstalledApps();
   const ref = useRef<Device>({ go, apps, play: async () => false });

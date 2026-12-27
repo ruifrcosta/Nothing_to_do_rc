@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NOTHING Watch</string>
+    <string name="tile_fasting">Jejum</string>
+    <string name="tile_today">Hoje</string>
+    <string name="complication_fasting">Horas de jejum</string>
+</resources>

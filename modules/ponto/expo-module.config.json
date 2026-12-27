@@ -7,7 +7,9 @@
       "expo.modules.ponto.PontoModule",
       "expo.modules.ponto.PontoExtraModule",
       "expo.modules.ponto.MailModule",
-      "expo.modules.ponto.KeyboardModule"
+      "expo.modules.ponto.KeyboardModule",
+      "expo.modules.ponto.WatchModule",
+      "expo.modules.ponto.NearbyModule"
     ]
   }
 }

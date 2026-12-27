@@ -15,12 +15,53 @@ export type InboxItem = {
 export type Message = {
   id: string; conversation_id: string; sender_id: string; body: string; client_id: string | null;
   created_at: string; edited_at: string | null; deleted_at: string | null;
+  /** Envelope cifrado ponta a ponta (crypto.ts). Sem ele, a mensagem é antiga e não cifrada. */
+  e2e?: string | null;
+  /** Mensagens temporárias: hora a partir da qual deixam de aparecer. */
+  expires_at?: string | null;
 };
 export type Member = { conversation_id: string; user_id: string; role: 'owner' | 'member'; last_read_at: string; profiles?: { display_name: string; colour: number } | null };
-export type Conversation = { id: string; is_group: boolean; title: string | null; created_by: string; created_at: string };
+export type Conversation = { id: string; is_group: boolean; title: string | null; created_by: string; created_at: string; disappear_seconds?: number | null };
 
 export const BODY_MAX = 4000;
 const enc = encodeURIComponent;
+
+// ---------------------------------------------------------------------------
+// O servidor já tem a migração 006 (cifra ponta a ponta, telefone, temporárias, denúncias)?
+// Enquanto não tiver, a app continua a funcionar como antes, sem cifra.
+// ---------------------------------------------------------------------------
+
+export type Caps = { e2e: boolean };
+const MISSING = new Set(['42P01', '42703', '42883', 'PGRST200', 'PGRST202', 'PGRST204', 'PGRST205']);
+/** Erro de objecto inexistente no servidor (tabela, coluna ou função que ainda não foi criada). */
+export const isMissing = (e: unknown) => e instanceof ChatError && !!e.code && MISSING.has(e.code);
+
+let caps: Caps | null = null;
+let capsLoading: Promise<Caps> | null = null;
+
+export function serverCaps(force = false): Promise<Caps> {
+  if (caps && !force) return Promise.resolve(caps);
+  if (capsLoading && !force) return capsLoading;
+  capsLoading = (async () => {
+    try {
+      await api('/device_keys?select=user_id&limit=1');
+      caps = { e2e: true };
+    } catch (e) {
+      if (isMissing(e)) caps = { e2e: false };
+      else {
+        // Sem rede ou erro passageiro: usa o último valor conhecido neste telefone, sem o fixar.
+        const last = await load<Caps | null>('chat:caps', null);
+        capsLoading = null;
+        return last ?? { e2e: false };
+      }
+    }
+    await save('chat:caps', caps);
+    capsLoading = null;
+    return caps;
+  })();
+  return capsLoading;
+}
+export const knownCaps = () => caps;
 
 // ---------------------------------------------------------------------------
 // Sessão e perfil
@@ -120,8 +161,10 @@ export async function blockedList(): Promise<Blocked[]> {
 // ---------------------------------------------------------------------------
 
 export async function conversation(id: string): Promise<{ conv: Conversation | null; members: Member[] }> {
+  const c = await serverCaps();
+  const cols = `id,is_group,title,created_by,created_at${c.e2e ? ',disappear_seconds' : ''}`;
   const [convs, list] = await Promise.all([
-    api<Conversation[]>(`/conversations?id=eq.${enc(id)}&select=id,is_group,title,created_by,created_at`),
+    api<Conversation[]>(`/conversations?id=eq.${enc(id)}&select=${cols}`),
     members(id),
   ]);
   return { conv: convs?.[0] ?? null, members: list };
@@ -131,33 +174,46 @@ export async function members(id: string): Promise<Member[]> {
   return (await api<Member[]>(`/members?conversation_id=eq.${enc(id)}&select=conversation_id,user_id,role,last_read_at,profiles(display_name,colour)`)) ?? [];
 }
 
-const MSG_COLS = 'id,conversation_id,sender_id,body,client_id,created_at,edited_at,deleted_at';
+const MSG_COLS_V1 = 'id,conversation_id,sender_id,body,client_id,created_at,edited_at,deleted_at';
+const MSG_COLS_V2 = `${MSG_COLS_V1},e2e,expires_at`;
+const msgCols = async () => ((await serverCaps()).e2e ? MSG_COLS_V2 : MSG_COLS_V1);
+
+/** Tira as mensagens temporárias que já expiraram. */
+export function alive(list: Message[], now = Date.now()): Message[] {
+  return list.filter((m) => !m.expires_at || Date.parse(m.expires_at) > now);
+}
 
 /** Últimas mensagens (as mais recentes no fim). */
 export async function history(id: string, limit = 60): Promise<Message[]> {
-  const rows = (await api<Message[]>(`/messages?conversation_id=eq.${enc(id)}&select=${MSG_COLS}&order=created_at.desc&limit=${limit}`)) ?? [];
-  const list = rows.reverse();
+  const rows = (await api<Message[]>(`/messages?conversation_id=eq.${enc(id)}&select=${await msgCols()}&order=created_at.desc&limit=${limit}`)) ?? [];
+  const list = alive(rows.reverse());
+  // Guarda só o que veio do servidor: as mensagens cifradas ficam cifradas neste telefone.
   await save(`chat:msgs:${id}`, list);
   return list;
 }
-export const cachedHistory = (id: string) => load<Message[]>(`chat:msgs:${id}`, []);
+export const cachedHistory = async (id: string) => alive(await load<Message[]>(`chat:msgs:${id}`, []));
 
 /** Mensagens mais antigas do que a data dada (para carregar mais ao subir). */
 export async function older(id: string, before: string, limit = 60): Promise<Message[]> {
-  const rows = (await api<Message[]>(`/messages?conversation_id=eq.${enc(id)}&created_at=lt.${enc(before)}&select=${MSG_COLS}&order=created_at.desc&limit=${limit}`)) ?? [];
-  return rows.reverse();
+  const rows = (await api<Message[]>(`/messages?conversation_id=eq.${enc(id)}&created_at=lt.${enc(before)}&select=${await msgCols()}&order=created_at.desc&limit=${limit}`)) ?? [];
+  return alive(rows.reverse());
 }
 
-/** Envia; client_id evita duplicados quando se tenta de novo depois de uma falha de rede. */
-export async function send(id: string, body: string, clientId: string): Promise<Message | null> {
+/**
+ * Envia; client_id evita duplicados quando se tenta de novo depois de uma falha de rede.
+ * Com e2e, o texto vai só dentro do envelope cifrado e o corpo fica vazio no servidor.
+ */
+export async function send(id: string, body: string, clientId: string, e2e?: string | null): Promise<Message | null> {
+  const cols = await msgCols();
+  const payload = e2e ? { conversation_id: id, body: '', client_id: clientId, e2e } : { conversation_id: id, body: body.slice(0, BODY_MAX), client_id: clientId };
   try {
-    const rows = await api<Message[]>(`/messages?select=${MSG_COLS}`, { method: 'POST', body: { conversation_id: id, body: body.slice(0, BODY_MAX), client_id: clientId }, prefer: 'return=representation' });
+    const rows = await api<Message[]>(`/messages?select=${cols}`, { method: 'POST', body: payload, prefer: 'return=representation' });
     return rows?.[0] ?? null;
   } catch (e) {
     // Já tinha chegado ao servidor numa tentativa anterior: vai buscá-la.
     if (e instanceof ChatError && e.code === '23505') {
       const me = currentUser();
-      const rows = await api<Message[]>(`/messages?client_id=eq.${enc(clientId)}${me ? `&sender_id=eq.${enc(me.id)}` : ''}&select=${MSG_COLS}`);
+      const rows = await api<Message[]>(`/messages?client_id=eq.${enc(clientId)}${me ? `&sender_id=eq.${enc(me.id)}` : ''}&select=${cols}`);
       return rows?.[0] ?? null;
     }
     throw e;
@@ -172,9 +228,74 @@ export async function deleteMessage(messageId: string) {
 // Mensagens por enviar, guardadas no telefone para sobreviverem a fechar a app.
 // ---------------------------------------------------------------------------
 
-export type Outgoing = { client_id: string; conversation_id: string; body: string; at: string; state: 'sending' | 'failed'; error?: string; offline?: boolean };
+export type Outgoing = {
+  client_id: string; conversation_id: string; body: string; at: string; state: 'sending' | 'failed'; error?: string; offline?: boolean;
+  /** Envelope já cifrado: no telefone guarda-se este e não o texto. */
+  e2e?: string;
+  /** A pessoa aceitou enviar sem cifra (alguém da conversa ainda não tem a versão com cifra). */
+  plain?: boolean;
+};
 export const outbox = (id: string) => load<Outgoing[]>(`chat:outbox:${id}`, []);
-export const saveOutbox = (id: string, list: Outgoing[]) => save(`chat:outbox:${id}`, list.slice(-50));
+/** Grava a fila; as mensagens já cifradas ficam sem o texto em claro. */
+export const saveOutbox = (id: string, list: Outgoing[]) => save(`chat:outbox:${id}`, list.slice(-50).map((o) => (o.e2e ? { ...o, body: '' } : o)));
+
+// ---------------------------------------------------------------------------
+// Mensagens temporárias, telefone e denúncias (precisam da migração 006).
+// ---------------------------------------------------------------------------
+
+export const DISAPPEAR_OPTIONS: { value: number | null; label: string }[] = [
+  { value: null, label: 'Desligadas' },
+  { value: 300, label: '5 minutos' },
+  { value: 3600, label: '1 hora' },
+  { value: 86400, label: '1 dia' },
+  { value: 604800, label: '7 dias' },
+];
+export const disappearLabel = (s: number | null | undefined) => DISAPPEAR_OPTIONS.find((o) => o.value === (s ?? null))?.label ?? `${s} s`;
+
+export const setDisappearing = (id: string, seconds: number | null) => rpc<number | null>('set_disappearing', { conv: id, seconds });
+
+export type PhoneState = { discoverable: boolean; verified: boolean; updated_at: string };
+export type PhoneFound = Found & { verified: boolean };
+
+/** Guarda o resumo do número (nunca o número). O número em claro fica só neste telefone. */
+export async function setPhone(userId: string, e164: string, hash: string, discoverable: boolean): Promise<PhoneState | null> {
+  const rows = await rpc<PhoneState[]>('set_phone', { p_hash: hash, p_discoverable: discoverable });
+  await save(`chat:phone:${userId}`, e164);
+  return rows?.[0] ?? null;
+}
+export async function clearPhone(userId: string) {
+  await rpc('clear_phone');
+  await save(`chat:phone:${userId}`, '');
+}
+export async function myPhone(): Promise<PhoneState | null> {
+  const rows = await rpc<PhoneState[]>('my_phone');
+  return rows?.[0] ?? null;
+}
+export const localPhone = (userId: string) => load<string>(`chat:phone:${userId}`, '');
+
+/** Procura por número (resumo). Pode haver mais do que uma conta, porque os números não estão verificados. */
+export async function findByPhone(hash: string): Promise<PhoneFound[]> {
+  return (await rpc<PhoneFound[]>('find_by_phone', { p_hash: hash })) ?? [];
+}
+
+export type ReportReason = 'spam' | 'assedio' | 'conteudo' | 'fraude' | 'outro';
+export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
+  { value: 'spam', label: 'Publicidade ou mensagens em massa' },
+  { value: 'assedio', label: 'Assédio ou ameaças' },
+  { value: 'conteudo', label: 'Conteúdo impróprio' },
+  { value: 'fraude', label: 'Burla ou fraude' },
+  { value: 'outro', label: 'Outro motivo' },
+];
+export type Evidence = { at: string; text: string };
+
+export const reportUser = (reported: string, conversationId: string | null, reason: ReportReason, note: string, evidence: Evidence[] | null) =>
+  rpc<string>('report_user', {
+    p_reported: reported,
+    p_conversation: conversationId,
+    p_reason: reason,
+    p_note: note.trim().slice(0, 500) || null,
+    p_evidence: evidence && evidence.length ? evidence.slice(-5).map((e) => ({ at: e.at, text: e.text.slice(0, 2000) })) : null,
+  });
 
 // ---------------------------------------------------------------------------
 // Novidades em tempo real.

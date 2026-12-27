@@ -33,10 +33,12 @@ describe('planos', () => {
 describe('fases e tempo', () => {
   test('fase por horas', () => {
     expect(STAGES[stageIndex(0)].id).toBe('digestao');
-    expect(STAGES[stageIndex(5)].id).toBe('estavel');
-    expect(STAGES[stageIndex(13)].id).toBe('transicao');
+    expect(STAGES[stageIndex(5)].id).toBe('glicose');
+    expect(STAGES[stageIndex(9)].id).toBe('transicao');
+    expect(STAGES[stageIndex(13)].id).toBe('cetose-inicio');
     expect(STAGES[stageIndex(17)].id).toBe('cetose');
-    expect(STAGES[stageIndex(30)].id).toBe('longo');
+    expect(STAGES[stageIndex(30)].id).toBe('autofagia');
+    expect(STAGES[stageIndex(50)].id).toBe('prolongado');
   });
   test('progresso e formatos', () => {
     expect(progressOf({ start: base, targetH: 16, plan: '16:8' }, base + 8 * H)).toBeCloseTo(0.5);

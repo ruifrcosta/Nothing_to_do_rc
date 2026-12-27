@@ -53,3 +53,11 @@ tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn juntarCorreio
 dependencies {
   implementation 'androidx.health.connect:connect-client:1.1.0'
 }
+
+// NOTHING Watch (WatchModule.kt, WatchListenerService.kt): Data Layer do Wear OS.
+// Conversas, Perto de mim (NearbyModule.kt): mensagens entre telefones próximos sem internet.
+dependencies {
+  implementation 'com.google.android.gms:play-services-wearable:19.0.0'
+  implementation 'com.google.android.gms:play-services-nearby:19.3.0'
+  implementation 'com.google.android.gms:play-services-base:18.5.0'
+}

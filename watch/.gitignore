@@ -1,0 +1,10 @@
+# Ficheiros gerados pelo Gradle e pelo Android Studio
+.gradle/
+.kotlin/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+# Chave de depuração do template (descarregada na compilação, ver app/build.gradle.kts)
+app/nothing-debug.keystore

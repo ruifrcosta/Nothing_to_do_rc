@@ -1,22 +1,57 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Platform, Share, StyleSheet, View } from 'react-native';
-import { registerModule } from '@nothing/core/registry';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { getModule, registerModule } from '@nothing/core/registry';
 import { load, save } from '@nothing/core/storage';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
+import { chat, stopGenerating } from '@nothing/core/llm';
 import { dayIndex } from '@nothing/services/offline';
-import { Attribution, Button, Card, Chip, Chips, EmptyState, Row, Screen, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { learnFrom, topInterests, useAi, useInterests } from '@nothing/services/ai';
+import { Check } from '@nothing/services/productivity/shared';
 import { useUndo } from '@nothing/services/undo';
+import { HairIcon } from '@nothing/ui/hairline';
+import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, Field, HeroFade, Row, Screen, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
 import {
   ALL_QUOTES, CATEGORIES, DEFAULT_PREFS, getQuoteOfDay, getQuotePrefs, onQuotePrefs, quoteText, quotesIn, setQuotePrefs,
   type Category, type Quote, type QuoteBg, type QuoteFont, type QuotePrefs,
 } from './quotes';
+import {
+  WEEKDAY_NAME, WEEKDAY_SHORT, addDay, cleanDays, cleanFavs, cleanHistory, cleanIntent, cleanIntentText, dateKey, greeting, isFav, lastDays,
+  longDate, parseWord, pickAnother, quoteSize, rememberSeen, rhythmText, shortDay, streak, toggleFav, wordOfDay, wordPrompt,
+  INTENT_MAX, type DayCell, type Intent, type Seen, type Word,
+} from './logic';
 
 export { getQuoteOfDay } from './quotes';
+
+/*
+ * Motivação: a frase do dia em letra grande, a intenção do dia, uma palavra para hoje (FDAIE com o modelo
+ * do telefone, ou escrita para o NOTHING sem modelo), frases guardadas e o ritmo dos últimos dias, sem cobranças.
+ * Tudo fica no telefone. A aprendizagem contínua regista as frases guardadas e as intenções (learnFrom).
+ */
+
+const LEARN = 'motivacao';
+const K = {
+  favs: 'motivation:favs',
+  history: 'motivation:history',
+  opened: 'motivation:opened',
+  doneDays: 'motivation:intent-done',
+  intent: (day: string) => `motivation:intent:${day}`,
+  word: (day: string) => `motivation:word:${day}`,
+};
 
 const FONT_LABEL: Record<QuoteFont, string> = { sans: 'Sem serifa', serif: 'Serifa', mono: 'Monoespaçada' };
 const BG_LABEL: Record<QuoteBg, string> = { cartao: 'Cartão', invertido: 'Invertido', destaque: 'Destaque', pontos: 'Pontos' };
 const fontFamily = (f: QuoteFont) => (f === 'serif' ? (Platform.OS === 'android' ? 'serif' : 'Georgia') : f === 'mono' ? (Platform.OS === 'android' ? 'monospace' : 'Courier') : undefined);
+
+const CHALLENGES = [
+  'Escrever três coisas pelas quais estou grato.',
+  'Fazer uma caminhada de dez minutos sem o telemóvel.',
+  'Agradecer a alguém que me ajudou.',
+  'Terminar primeiro a tarefa que mais tenho adiado.',
+  'Beber um copo de água a cada refeição.',
+  'Ler cinco páginas antes de dormir.',
+  'Arrumar o espaço onde trabalho durante cinco minutos.',
+];
 
 function useQuotePrefs(): QuotePrefs {
   const [p, setP] = useState<QuotePrefs>(getQuotePrefs());
@@ -24,219 +59,362 @@ function useQuotePrefs(): QuotePrefs {
   return p;
 }
 
-const dateKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const doneKey = (d: Date) => `motivation:done:${dateKey(d)}`;
-const WEEKDAY = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
-const WEEKDAY_NAME = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
-const fmtDay = (k: string) => { const [y, m, d] = k.split('-').map(Number); const dt = new Date(y, m - 1, d); return `${WEEKDAY_NAME[dt.getDay()]}, ${d}/${String(m).padStart(2, '0')}`; };
+/** Valor guardado no telefone, lido uma vez, com limpeza e sem actualizar depois de sair do ecrã. */
+function useStored<T>(key: string, clean: (v: unknown) => T, initial: T) {
+  const [v, setV] = useState<T>(initial);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    load<unknown>(key, null).then((raw) => { if (alive) { setV(clean(raw)); setReady(true); } }).catch(() => { if (alive) setReady(true); });
+    return () => { alive = false; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = useCallback((next: T) => { setV(next); save(key, next); }, [key]);
+  return [v, set, ready] as const;
+}
 
-type Seen = { text: string; author: string; day: string };
-const validQuote = (q: unknown): q is Quote => !!q && typeof (q as Quote).text === 'string' && typeof (q as Quote).author === 'string';
+/* ---------- peças ---------- */
 
-/** Fundo do cartão da frase: só cores do tema, ou uma grelha de pontos discreta. */
+/** Botão com ícone de traço fino e legenda curta (alvo de toque de 44). */
+function IconAction({ icon, label, onPress, active, ink }: { icon: string; label: string; onPress: () => void; active?: boolean; ink: string }) {
+  const { theme } = useTheme();
+  const [n, setN] = useState(0);
+  return (
+    <Pressable onPress={() => { setN((x) => x + 1); onPress(); }} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!active }} hitSlop={6}
+      style={({ pressed }) => ({ minHeight: 44, minWidth: 44, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.6 : 1 })}>
+      <HairIcon id={icon} size={24} color={ink} accent={active ? theme.accent : ink} play={n} autoPlay={false} />
+      <T size={14} weight="600" style={{ color: ink }}>{label}</T>
+    </Pressable>
+  );
+}
+
+/** Fundo de pontos discreto para o cartão da frase (só cores do tema). */
 function DotsBackdrop({ color }: { color: string }) {
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { flexDirection: 'row', flexWrap: 'wrap', padding: 10, opacity: 0.16, overflow: 'hidden' }]}>
-      {Array.from({ length: 160 }, (_, i) => <View key={i} style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: color }} /></View>)}
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { flexDirection: 'row', flexWrap: 'wrap', padding: 12, opacity: 0.14, overflow: 'hidden' }]}>
+      {Array.from({ length: 140 }, (_, i) => <View key={i} style={{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: color }} /></View>)}
     </View>
   );
 }
 
-/** Frase grande e respirada, com o tipo de letra e o fundo escolhidos. */
-function QuoteCard({ q, prefs, label, children }: { q: Quote; prefs: QuotePrefs; label: string; children?: React.ReactNode }) {
+/** A frase em letra grande, respirada, com o tipo de letra e o fundo escolhidos. */
+function QuoteHero({ q, prefs, label, saved, onSave, onShare, onAnother }: {
+  q: Quote; prefs: QuotePrefs; label: string; saved: boolean; onSave: () => void; onShare: () => void; onAnother: () => void;
+}) {
   const { theme } = useTheme();
   const tone = prefs.bg === 'invertido' ? 'invert' : prefs.bg === 'destaque' ? 'accent' : 'card';
   const ink = tone === 'invert' ? theme.onInvert : tone === 'accent' ? '#FFFFFF' : theme.ink;
   const sub = tone === 'card' ? theme.muted : ink;
-  const size = q.text.length > 120 ? 24 : q.text.length > 70 ? 27 : 30;
+  const size = quoteSize(q.text);
   return (
-    <Card tone={tone} style={{ paddingVertical: 28, overflow: 'hidden' }}>
+    <Card tone={tone} style={{ paddingTop: 26, paddingBottom: 14, paddingHorizontal: 22, overflow: 'hidden' }}>
       {prefs.bg === 'pontos' && <DotsBackdrop color={theme.ink} />}
-      <T size={13} weight="600" style={{ marginBottom: 16, color: tone === 'card' ? theme.accent : ink, opacity: tone === 'card' ? 1 : 0.8 }}>{label}</T>
-      <T size={size} weight={prefs.font === 'sans' ? '600' : '400'} selectable
-        style={{ color: ink, fontFamily: fontFamily(prefs.font), lineHeight: Math.round(size * 1.35), letterSpacing: prefs.font === 'sans' ? -0.3 : 0 }}>{q.text}</T>
-      <T size={15} style={{ color: sub, opacity: tone === 'card' ? 1 : 0.8, marginTop: 14 }}>{q.author}</T>
-      {children}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22 }}>
+        <Dot size={15} color={tone === 'card' ? theme.accent : ink}>{label}</Dot>
+        {!!q.category && <T size={12} style={{ color: sub, opacity: 0.8 }}>{q.category}</T>}
+      </View>
+      <T size={size} weight={prefs.font === 'sans' ? '600' : '400'} selectable accessibilityRole="header"
+        style={{ color: ink, fontFamily: fontFamily(prefs.font), lineHeight: Math.round(size * 1.28), letterSpacing: prefs.font === 'sans' ? -0.5 : 0 }}>{q.text}</T>
+      <T size={15} style={{ color: sub, opacity: tone === 'card' ? 1 : 0.85, marginTop: 18 }}>{q.author}</T>
+      <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: tone === 'card' ? theme.line : ink, opacity: tone === 'card' ? 1 : 0.3, marginTop: 22, marginBottom: 6 }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <IconAction icon="heart" label={saved ? 'Guardada' : 'Guardar'} active={saved} onPress={onSave} ink={ink} />
+        <IconAction icon="share" label="Partilhar" onPress={onShare} ink={ink} />
+        <IconAction icon="add" label="Outra" onPress={onAnother} ink={ink} />
+      </View>
     </Card>
   );
 }
 
-type Challenge = { today: boolean; streak: number; week: { day: number; done: boolean; isToday: boolean }[] };
-
-/** Dias seguidos com o desafio feito (a contar de hoje, ou de ontem se hoje ainda não está feito) e os últimos 7 dias. */
-async function challengeState(): Promise<Challenge> {
-  const now = new Date();
-  const week: Challenge['week'] = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(now);
-    d.setDate(d.getDate() - i);
-    week.push({ day: d.getDay(), done: await load<boolean>(doneKey(d), false), isToday: i === 0 });
-  }
-  const today = week[6].done;
-  const d = new Date(now);
-  if (!today) d.setDate(d.getDate() - 1);
-  let streak = 0;
-  while (streak < 3650 && (await load<boolean>(doneKey(d), false))) { streak++; d.setDate(d.getDate() - 1); }
-  return { today, streak, week };
-}
-
-function WeekDots({ week }: { week: Challenge['week'] }) {
+/** Ritmo dos últimos sete dias: pontos cheios nos dias em que abriu, a vermelho quando cumpriu a intenção. */
+function Rhythm({ cells, run }: { cells: DayCell[]; run: number }) {
   const { theme } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 }} accessibilityLabel={`Últimos sete dias: ${week.filter((w) => w.done).length} feitos`}>
-      {week.map((w, i) => (
-        <View key={i} style={{ alignItems: 'center', gap: 6, width: 32 }} accessibilityLabel={`${WEEKDAY_NAME[w.day]}, ${w.done ? 'feito' : 'por fazer'}`}>
-          <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: w.done ? theme.accent : 'transparent', borderWidth: w.done ? 0 : w.isToday ? 2 : 1, borderColor: w.isToday ? theme.ink : theme.line }} />
-          <T size={12} muted weight={w.isToday ? '700' : undefined}>{WEEKDAY[w.day]}</T>
-        </View>
-      ))}
+    <View style={{ gap: 12 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }} accessibilityLabel={`Últimos sete dias: abriu a Motivação em ${cells.filter((c) => c.opened).length}`}>
+        {cells.map((c) => (
+          <View key={c.key} style={{ alignItems: 'center', gap: 6, width: 32 }} accessibilityLabel={`${WEEKDAY_NAME[c.weekday]}, ${c.done ? 'intenção cumprida' : c.opened ? 'abriu' : 'não abriu'}`}>
+            <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: c.done ? theme.accent : c.opened ? theme.ink : 'transparent', borderWidth: c.opened || c.done ? 0 : 1, borderColor: theme.line }} />
+            <T size={11} muted weight={c.isToday ? '700' : undefined}>{WEEKDAY_SHORT[c.weekday]}</T>
+          </View>
+        ))}
+      </View>
+      <T size={13} muted style={{ textAlign: 'center' }}>{rhythmText(cells, run)}</T>
     </View>
   );
 }
 
-function MotivationHome() {
-  const scrollRef = useRef<any>(null);
-  const prefs = useQuotePrefs();
-  const [extra, setExtra] = useState<Quote | null>(null);
-  const [favs, setFavs] = useState<Quote[]>([]);
-  const [history, setHistory] = useState<Seen[]>([]);
-  const [challenge, setChallenge] = useState<Challenge | null>(null);
-  const [browse, setBrowse] = useRouteState('biblioteca', false);
-  const [showHistory, setShowHistory] = useRouteState('historico', false);
-  const undo = useUndo();
-  const daily = getQuoteOfDay(prefs.category);
+/** Intenção do dia: uma frase curta escrita pela pessoa, com sugestão e marca de cumprida. */
+function IntentCard({ intent, onSet, onToggle, suggestion }: { intent: Intent | null; onSet: (text: string) => void; onToggle: () => void; suggestion: string }) {
+  const { theme } = useTheme();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const start = () => { setDraft(intent?.text ?? ''); setEditing(true); };
+  const commit = () => { const t = cleanIntentText(draft); if (t) { onSet(t); setEditing(false); } };
+  if (intent && !editing) {
+    return (
+      <Card>
+        <View style={{ flexDirection: 'row', gap: 14, alignItems: 'flex-start' }}>
+          <View style={{ paddingTop: 2 }}><Check on={intent.done} onPress={onToggle} label={intent.done ? 'Marcar a intenção como por cumprir' : 'Marcar a intenção como cumprida'} /></View>
+          <T size={19} weight="600" style={{ flex: 1, lineHeight: 27, textDecorationLine: intent.done ? 'line-through' : 'none', color: intent.done ? theme.muted : theme.ink }}>{intent.text}</T>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>
+          <T size={13} muted style={{ flex: 1 }}>{intent.done ? 'Cumprida. Bom trabalho.' : 'Toque no círculo quando a cumprir.'}</T>
+          <Pressable onPress={() => { tap('select'); start(); }} accessibilityRole="button" accessibilityLabel="Mudar a intenção" hitSlop={8} style={{ minHeight: 44, justifyContent: 'center', paddingLeft: 12 }}>
+            <T size={14} weight="600" style={{ color: theme.accent }}>Mudar</T>
+          </Pressable>
+        </View>
+      </Card>
+    );
+  }
+  return (
+    <Card>
+      <T size={15} muted style={{ marginBottom: 10 }}>O que quer fazer hoje, numa frase?</T>
+      <Field value={draft} onChangeText={setDraft} placeholder="Por exemplo: acabar o relatório antes do almoço" maxLength={INTENT_MAX}
+        returnKeyType="done" onSubmitEditing={commit} accessibilityLabel="Intenção para hoje" autoFocus={editing} />
+      <Pressable onPress={() => { tap('select'); setDraft(suggestion); }} accessibilityRole="button" accessibilityLabel={`Usar a sugestão: ${suggestion}`}
+        style={({ pressed }) => ({ marginTop: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: theme.line, opacity: pressed ? 0.7 : 1 })}>
+        <T size={12} muted weight="600">Sugestão</T>
+        <T size={14} style={{ marginTop: 2 }}>{suggestion}</T>
+      </Pressable>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+        {editing && <Button kind="ghost" label="Cancelar" onPress={() => setEditing(false)} style={{ flex: 1 }} />}
+        <Button kind="accent" label="Guardar intenção" disabled={!cleanIntentText(draft)} onPress={commit} style={{ flex: 2 }} />
+      </View>
+    </Card>
+  );
+}
 
-  const remember = (q: Quote, list: Seen[]) => {
-    const day = dateKey(new Date());
-    if (list.some((s) => s.text === q.text && s.day === day)) return list;
-    const next = [{ text: q.text, author: q.author, day }, ...list].slice(0, 120);
-    save('motivation:history', next);
-    return next;
+type StoredWord = Word & { byModel: boolean };
+const cleanWord = (v: unknown): StoredWord | null => {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Partial<StoredWord>;
+  return typeof o.word === 'string' && typeof o.line === 'string' && o.word && o.line ? { word: o.word, line: o.line, byModel: !!o.byModel } : null;
+};
+
+/** Uma palavra para hoje: FDAIE com o modelo local (intenção e interesses), ou a palavra escrita do dia. */
+function WordCard({ day, intent }: { day: string; intent: Intent | null }) {
+  const { theme } = useTheme();
+  const { go } = useNav();
+  const ai = useAi();
+  const likes = useInterests();
+  const [stored, setStored] = useStored<StoredWord | null>(K.word(day), cleanWord, null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
+  const curated = wordOfDay(dayIndex(1000, 11));
+  const shown: StoredWord = stored ?? { ...curated, byModel: false };
+  const hasManager = !!getModule('assistant');
+
+  const generate = async () => {
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    const p = wordPrompt(intent?.text ?? '', topInterests(likes, 5));
+    let out: string | null = null;
+    try { out = await chat([{ role: 'system', content: p.system }, { role: 'user', content: p.user }], undefined, { maxTokens: 80, temperature: 0.7 }); } catch { out = null; }
+    if (!alive.current) return;
+    const w = parseWord(out);
+    if (w) { setStored({ ...w, byModel: true }); tap('success'); } else setFailed(true);
+    setBusy(false);
   };
 
-  useEffect(() => {
-    load<Quote[]>('motivation:favs', []).then((list) => setFavs(Array.isArray(list) ? list.filter(validQuote) : []));
-    load<Seen[]>('motivation:history', []).then((list) => {
-      const clean = Array.isArray(list) ? list.filter((s) => validQuote(s) && typeof s.day === 'string') : [];
-      setHistory(remember(daily, clean));
-    });
-    challengeState().then(setChallenge);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Card>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <Dot size={34} style={{ flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit>{busy ? '...' : shown.word}</Dot>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {shown.byModel && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />}
+          <T size={12} muted>{shown.byModel ? 'FDAIE, no telefone' : 'Escrita para o NOTHING'}</T>
+        </View>
+      </View>
+      <T size={16} style={{ marginTop: 10, lineHeight: 24 }}>{busy ? 'A pensar na sua palavra.' : shown.line}</T>
+      {failed && <T size={13} muted style={{ marginTop: 8 }}>O modelo não respondeu desta vez. Fica a palavra escrita do dia.</T>}
+      {ai.ready ? (
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
+          {busy
+            ? <Button kind="ghost" label="Parar" onPress={() => { stopGenerating(); }} style={{ flex: 1 }} />
+            : <Button kind={stored?.byModel ? 'ghost' : 'solid'} label={stored?.byModel ? 'Pedir outra' : intent ? 'Pedir a partir da intenção' : 'Pedir ao FDAIE'} onPress={generate} style={{ flex: 1 }} />}
+        </View>
+      ) : (
+        <View style={{ marginTop: 14, gap: 10 }}>
+          <T size={13} muted>
+            {hasManager ? 'Com o modelo FDAIE, a palavra parte da sua intenção e do que tem lido. Corre no telefone e nada sai do aparelho.' : 'Nesta versão autónoma, a palavra é escrita para o NOTHING. Com o NOTHING completo, o FDAIE escreve-a a partir da sua intenção.'}
+          </T>
+          {hasManager && <Button kind="ghost" label="Descarregar o modelo" onPress={() => go('assistant', 'models')} style={{ alignSelf: 'flex-start' }} />}
+        </View>
+      )}
+    </Card>
+  );
+}
+
+/** Aspecto do cartão (tipo de letra e fundo), numa folha para não ocupar o ecrã principal. */
+function LookSheet({ visible, onClose, prefs }: { visible: boolean; onClose: () => void; prefs: QuotePrefs }) {
+  return (
+    <Sheet visible={visible} onClose={onClose}>
+      <Dot size={22}>Aspecto do cartão</Dot>
+      <T size={13} muted>Tipo de letra</T>
+      <Chips>{(Object.keys(FONT_LABEL) as QuoteFont[]).map((f) => <Chip key={f} label={FONT_LABEL[f]} active={prefs.font === f} onPress={() => setQuotePrefs({ font: f })} />)}</Chips>
+      <T size={13} muted>Fundo</T>
+      <Chips>{(Object.keys(BG_LABEL) as QuoteBg[]).map((b) => <Chip key={b} label={BG_LABEL[b]} active={prefs.bg === b} onPress={() => setQuotePrefs({ bg: b })} />)}</Chips>
+      {(prefs.font !== DEFAULT_PREFS.font || prefs.bg !== DEFAULT_PREFS.bg) && <Button kind="ghost" label="Repor o aspecto" onPress={() => setQuotePrefs({ font: DEFAULT_PREFS.font, bg: DEFAULT_PREFS.bg })} />}
+      <Button label="Fechar" onPress={onClose} />
+    </Sheet>
+  );
+}
+
+/** Botão da barra para mudar o aspecto do cartão. */
+function LookButton({ onPress }: { onPress: () => void }) {
+  const { theme } = useTheme();
+  return (
+    <Pressable onPress={() => { tap('select'); onPress(); }} accessibilityRole="button" accessibilityLabel="Aspecto do cartão" hitSlop={8}
+      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+      <HairIcon id="eye" size={24} color={theme.ink} accent={theme.accent} autoPlay={false} />
+    </Pressable>
+  );
+}
+
+/* ---------- ecrã principal ---------- */
+
+const FAVS_PREVIEW = 5;
+const LIST_PAGE = 40;
+
+function MotivationHome() {
+  const { theme } = useTheme();
+  const scrollRef = useRef<any>(null);
+  const prefs = useQuotePrefs();
+  const undo = useUndo();
+  const [now] = useState(() => new Date());
+  const day = dateKey(now);
+  const daily = getQuoteOfDay(prefs.category);
+  const [extra, setExtra] = useState<Quote | null>(null);
+  const [look, setLook] = useState(false);
+  const [allFavs, setAllFavs] = useRouteState('favoritas', false);
+  const [showHistory, setShowHistory] = useRouteState('historico', false);
+  const [browse, setBrowse] = useRouteState('biblioteca', false);
+  const [libLimit, setLibLimit] = useState(LIST_PAGE);
+
+  const [favs, setFavs] = useStored<Quote[]>(K.favs, cleanFavs, []);
+  const [history, setHistory, historyReady] = useStored<Seen[]>(K.history, cleanHistory, []);
+  const [opened, setOpened, openedReady] = useStored<string[]>(K.opened, cleanDays, []);
+  const [doneDays, setDoneDays] = useStored<string[]>(K.doneDays, cleanDays, []);
+  const [intent, setIntent] = useStored<Intent | null>(K.intent(day), cleanIntent, null);
+
+  // Regista o dia de hoje e a frase do dia, uma vez, depois de ler o que estava guardado.
+  useEffect(() => { if (openedReady && !opened.includes(day)) setOpened(addDay(opened, day)); }, [openedReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (historyReady) { const next = rememberSeen(history, daily, day); if (next !== history) setHistory(next); } }, [historyReady, daily.text]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = extra ?? daily;
   const isToday = shown.text === daily.text;
-  const show = (q: Quote) => { setExtra(q.text === daily.text ? null : q); setHistory((h) => remember(q, h)); scrollRef.current?.scrollTo?.({ y: 0, animated: true }); };
-  const another = () => {
-    const options = quotesIn(prefs.category).filter((q) => q.text !== shown.text);
-    const pick = options[Math.floor(Math.random() * options.length)];
-    if (pick) show(pick);
+  const saved = isFav(favs, shown);
+  const cells = useMemo(() => lastDays(opened, doneDays, day), [opened, doneDays, day]);
+  const run = useMemo(() => streak(opened, day), [opened, day]);
+  const list = useMemo(() => quotesIn(prefs.category), [prefs.category]);
+
+  const show = (q: Quote) => {
+    setExtra(q.text === daily.text ? null : q);
+    setHistory(rememberSeen(history, q, day));
+    scrollRef.current?.scrollTo?.({ y: 0, animated: true });
   };
-  const storeFavs = (next: Quote[]) => { setFavs(next); save('motivation:favs', next); };
-  const saved = favs.some((f) => f.text === shown.text);
-  const toggleFav = () => {
-    if (!saved) tap('success');
-    storeFavs(saved ? favs.filter((f) => f.text !== shown.text) : [{ text: shown.text, author: shown.author, category: shown.category }, ...favs]);
+  const another = () => { const q = pickAnother(list, shown); if (q) show(q); };
+  const toggleSaved = () => {
+    if (!saved) { tap('success'); learnFrom(LEARN, 'guardado', shown.text, shown.category ? [shown.category] : undefined).catch(() => {}); }
+    setFavs(toggleFav(favs, shown));
   };
   const removeFav = (q: Quote) => {
     const before = favs;
-    storeFavs(favs.filter((f) => f.text !== q.text));
-    undo.show('Frase removida das favoritas.', () => storeFavs(before));
+    setFavs(favs.filter((f) => f.text !== q.text));
+    undo.show('Frase retirada das guardadas.', () => setFavs(before));
   };
   const share = async () => { try { await Share.share({ message: quoteText(shown) }); } catch {} };
-  const markDone = async () => {
-    const next = !challenge?.today;
-    await save(doneKey(new Date()), next);
-    if (next) tap('success');
-    setChallenge(await challengeState());
+  const pickCategory = (c: Category | null) => { setQuotePrefs({ category: c }); setExtra(null); setLibLimit(LIST_PAGE); };
+  const setIntentText = (text: string) => {
+    setIntent({ text, done: intent?.text === text ? intent.done : false });
+    learnFrom(LEARN, 'lido', text).catch(() => {});
   };
-  const pickCategory = (c: Category | null) => { setQuotePrefs({ category: c }); setExtra(null); };
-  const list = quotesIn(prefs.category);
+  const toggleIntent = () => {
+    if (!intent) return;
+    const done = !intent.done;
+    setIntent({ ...intent, done });
+    setDoneDays(done ? addDay(doneDays, day) : doneDays.filter((d) => d !== day));
+  };
+  const suggestion = CHALLENGES[dayIndex(CHALLENGES.length, 3)];
+  const favsShown = allFavs ? favs : favs.slice(0, FAVS_PREVIEW);
 
   return (
-    <Screen title="Motivação" scrollRef={scrollRef}>
-      <QuoteCard q={shown} prefs={prefs} label={isToday ? 'Frase do dia' : shown.category ?? 'Outra frase'}>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 24 }}>
-          <Button kind={prefs.bg === 'invertido' || prefs.bg === 'destaque' ? 'ghost' : 'solid'} label="Partilhar" onPress={share} style={{ flex: 1 }} />
-          <Button kind="ghost" label={saved ? 'Guardada' : 'Guardar'} onPress={toggleFav} style={{ flex: 1 }} />
-        </View>
-      </QuoteCard>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button kind="ghost" label="Outra frase" onPress={another} style={{ flex: 1 }} />
-        {!isToday && <Button kind="ghost" label="Frase do dia" onPress={() => setExtra(null)} style={{ flex: 1 }} />}
-      </View>
+    <Screen title="Motivação" subtitle={`${greeting(now.getHours())}. Hoje é ${longDate(now)}.`} scrollRef={scrollRef}
+      right={<LookButton onPress={() => setLook(true)} />}>
+      <HeroFade id={shown.text}>
+        <QuoteHero q={shown} prefs={prefs} label={isToday ? 'Frase do dia' : 'Outra frase'} saved={saved} onSave={toggleSaved} onShare={share} onAnother={another} />
+      </HeroFade>
+      {!isToday && (
+        <Pressable onPress={() => { tap('select'); setExtra(null); }} accessibilityRole="button" style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}>
+          <T size={14} weight="600" style={{ color: theme.accent }}>Voltar à frase do dia</T>
+        </Pressable>
+      )}
+
+      <SectionTitle>Intenção de hoje</SectionTitle>
+      <IntentCard intent={intent} onSet={setIntentText} onToggle={toggleIntent} suggestion={suggestion} />
+
+      <SectionTitle>Uma palavra para hoje</SectionTitle>
+      <WordCard day={day} intent={intent} />
+
+      <Card style={{ paddingVertical: 18 }}><Rhythm cells={cells} run={run} /></Card>
 
       <SectionTitle>Categoria</SectionTitle>
       <Chips>
         <Chip label="Todas" active={!prefs.category} onPress={() => pickCategory(null)} />
         {CATEGORIES.map((c) => <Chip key={c} label={c} active={prefs.category === c} onPress={() => pickCategory(c)} />)}
       </Chips>
-      <T size={12} muted>A frase do dia, o widget do ecrã inicial e Outra frase seguem a categoria escolhida.</T>
+      <T size={12} muted>A frase do dia, o widget do ecrã inicial e Outra seguem a categoria escolhida.</T>
 
-      <SectionTitle>Aspecto do cartão</SectionTitle>
-      <Chips>{(Object.keys(FONT_LABEL) as QuoteFont[]).map((f) => <Chip key={f} label={FONT_LABEL[f]} active={prefs.font === f} onPress={() => setQuotePrefs({ font: f })} />)}</Chips>
-      <Chips>{(Object.keys(BG_LABEL) as QuoteBg[]).map((b) => <Chip key={b} label={BG_LABEL[b]} active={prefs.bg === b} onPress={() => setQuotePrefs({ bg: b })} />)}</Chips>
-      {(prefs.font !== DEFAULT_PREFS.font || prefs.bg !== DEFAULT_PREFS.bg) && <Button kind="ghost" label="Repor aspecto" onPress={() => setQuotePrefs({ font: DEFAULT_PREFS.font, bg: DEFAULT_PREFS.bg })} />}
-
-      <SectionTitle>Desafio de hoje</SectionTitle>
-      <Card>
-        <T size={18} style={{ lineHeight: 26 }}>{CHALLENGES[dayIndex(CHALLENGES.length, 3)]}</T>
-        <Button kind={challenge?.today ? 'ghost' : 'accent'} label={challenge?.today ? 'Feito hoje' : 'Marcar como feito'} onPress={markDone} style={{ marginTop: 16 }} />
-        {challenge && <WeekDots week={challenge.week} />}
-        {!!challenge && (
-          <T size={13} muted style={{ marginTop: 12, textAlign: 'center' }}>
-            {challenge.streak === 0 ? 'Marque o desafio para começar uma sequência.' : challenge.streak === 1 ? '1 dia seguido' : `${challenge.streak} dias seguidos`}
-          </T>
-        )}
-      </Card>
-      {undo.bar}
-
-      <SectionTitle>Favoritas</SectionTitle>
+      <SectionTitle action={favs.length > FAVS_PREVIEW ? <Chip label={allFavs ? 'Menos' : `Todas (${favs.length})`} active={allFavs} onPress={() => setAllFavs(!allFavs)} /> : undefined}>Guardadas</SectionTitle>
       {favs.length === 0 ? (
-        <EmptyState title="Ainda sem favoritas" hint="Toque em Guardar numa frase para a encontrar aqui." />
+        <EmptyState title="Ainda sem frases guardadas" hint="Toque em Guardar numa frase para a encontrar aqui." />
       ) : (
         <>
           <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
-            {favs.map((f) => <Row key={f.text} title={f.text} subtitle={f.author} onPress={() => show(f)} onLongPress={() => removeFav(f)} />)}
+            {favsShown.map((f) => <Row key={f.text} title={f.text} subtitle={f.author} onPress={() => show(f)} onLongPress={() => removeFav(f)} />)}
           </Card>
-          <T size={12} muted>Toque para ver a frase. Mantenha premida para a remover.</T>
+          <T size={12} muted>Toque para ver a frase. Mantenha premida para a retirar.</T>
         </>
       )}
+      {undo.bar}
 
       <SectionTitle action={<Chip label={showHistory ? 'Esconder' : 'Mostrar'} active={showHistory} onPress={() => setShowHistory(!showHistory)} />}>Histórico</SectionTitle>
       {showHistory && (history.length === 0 ? <T muted size={14}>As frases que vir aparecem aqui.</T> : (
         <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
-          {history.slice(0, 30).map((s, i) => <Row key={`${s.day}-${i}`} title={s.text} subtitle={`${s.author}. ${fmtDay(s.day)}`} onPress={() => show(ALL_QUOTES.find((q) => q.text === s.text) ?? s)} />)}
+          {history.slice(0, 30).map((s, i) => (
+            <Row key={`${s.day}-${i}`} title={s.text} subtitle={[s.author, shortDay(s.day)].filter(Boolean).join('. ')} onPress={() => show(ALL_QUOTES.find((q) => q.text === s.text) ?? s)} />
+          ))}
         </Card>
       ))}
 
       <SectionTitle action={<Chip label={browse ? 'Esconder' : `Ver ${list.length}`} active={browse} onPress={() => setBrowse(!browse)} />}>{prefs.category ? `Biblioteca: ${prefs.category}` : 'Biblioteca'}</SectionTitle>
       {browse && (
-        <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
-          {list.map((q) => <Row key={q.text} title={q.text} subtitle={q.author} onPress={() => show(q)} />)}
-        </Card>
+        <>
+          <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
+            {list.slice(0, libLimit).map((q) => <Row key={q.text} title={q.text} subtitle={q.author} onPress={() => show(q)} />)}
+          </Card>
+          {list.length > libLimit && <Button kind="ghost" label={`Mostrar mais ${Math.min(LIST_PAGE, list.length - libLimit)}`} onPress={() => setLibLimit((n) => n + LIST_PAGE)} />}
+        </>
       )}
       <Attribution>{`${ALL_QUOTES.length} frases de autores em domínio público e provérbios populares, em português, guardadas no telefone.`}</Attribution>
+      <LookSheet visible={look} onClose={() => setLook(false)} prefs={prefs} />
     </Screen>
   );
 }
 
-const CHALLENGES = [
-  'Escreva três coisas pelas quais está grato hoje.',
-  'Faça uma caminhada de dez minutos sem o telemóvel.',
-  'Envie uma mensagem de agradecimento a alguém que o ajudou.',
-  'Termine primeiro a tarefa que mais tem adiado.',
-  'Beba um copo de água sempre que abrir o NOTHING hoje.',
-  'Leia cinco páginas de um livro antes de dormir.',
-  'Arrume o espaço onde trabalha durante cinco minutos.',
-];
-
+/** Cartão do ecrã inicial com a frase do dia. */
 function QuoteHomeCard() {
   const { go } = useNav();
+  const { theme } = useTheme();
   const prefs = useQuotePrefs();
   const q = getQuoteOfDay(prefs.category);
   return (
-    <Card onPress={() => go('motivation')} accessibilityLabel="Frase do dia">
-      <T size={18} weight="600" style={{ lineHeight: 24, fontFamily: fontFamily(prefs.font) }}>{q.text}</T>
+    <Card onPress={() => go('motivation')} accessibilityLabel={`Frase do dia: ${q.text}. ${q.author}`}>
+      <Dot size={13} color={theme.accent}>Frase do dia</Dot>
+      <T size={18} weight="600" style={{ lineHeight: 25, marginTop: 10, fontFamily: fontFamily(prefs.font) }} numberOfLines={5}>{q.text}</T>
       <T size={14} muted style={{ marginTop: 8 }}>{q.author}</T>
     </Card>
   );
@@ -246,7 +424,7 @@ registerModule({
   id: 'motivation',
   title: 'Motivação',
   glyph: 'F',
-  tagline: 'Frase do dia e pequenos desafios',
+  tagline: 'Frase do dia, intenção e uma palavra para hoje',
   order: 8,
   screens: { index: MotivationHome },
   HomeCard: QuoteHomeCard,

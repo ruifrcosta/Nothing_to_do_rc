@@ -3,131 +3,26 @@ import { Alert, AppState, Pressable, ScrollView, Share, StyleSheet, View } from 
 import { registerModule, type ScreenProps } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
+import { openInside } from '@nothing/core/openInside';
 import { Attribution, Bubble, Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, Field, IconButton, Loading, Row, Screen, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
 import { ChatError, OFFLINE_TEXT, sendEmailCode, signIn, signInWithCode, signOut, signUp } from '@nothing/services/neon';
 import {
-  BODY_MAX, POLL_CONVERSATION_MS, POLL_INBOX_MS, blockUser, blockedList, cachedHistory, cachedInbox, cachedMe, clearLocal,
-  conversation, createGroup, deleteMessage, findUser, hiddenConversations, hideConversation, history, inbox, leaveConversation,
-  loadSession, markRead, members as loadMembers, older, outbox, requestDeletion, saveOutbox, saveProfile, send, startDirect,
+  BODY_MAX, DISAPPEAR_OPTIONS, POLL_CONVERSATION_MS, POLL_INBOX_MS, alive, blockUser, blockedList, cachedHistory, cachedInbox, cachedMe, clearLocal,
+  conversation, createGroup, deleteMessage, disappearLabel, findByPhone, findUser, hiddenConversations, hideConversation, history, inbox, leaveConversation,
+  loadSession, markRead, members as loadMembers, older, outbox, requestDeletion, saveOutbox, saveProfile, send, setDisappearing, startDirect,
   unblockUser, watch,
-  type Blocked, type Conversation, type Found, type InboxItem, type Member, type Message, type Outgoing, type Profile, type Session,
+  type Blocked, type Conversation, type Found, type InboxItem, type Member, type Message, type Outgoing, type PhoneFound, type Profile,
 } from './backend';
-
-// ---------------------------------------------------------------------------
-// Estado partilhado entre ecrãs: sessão e se a app está à frente.
-// ---------------------------------------------------------------------------
-
-let session: Session | null = null;
-const listeners = new Set<() => void>();
-function setSession(s: Session | null) { session = s; listeners.forEach((l) => l()); }
-function useSessionValue() {
-  const [, force] = useState(0);
-  useEffect(() => { const l = () => force((n) => n + 1); listeners.add(l); return () => { listeners.delete(l); }; }, []);
-  return session;
-}
-
-let appActive = AppState.currentState !== 'background';
-AppState.addEventListener('change', (s) => { appActive = s === 'active'; });
-const isActive = () => appActive;
-
-const msgOf = (e: unknown, fallback: string) => (e instanceof ChatError ? e.message : fallback);
-const isOffline = (e: unknown) => e instanceof ChatError && e.kind === 'offline';
-const isAuth = (e: unknown) => e instanceof ChatError && e.kind === 'auth';
-
-function daysAgo(d: Date) {
-  const now = new Date();
-  return Math.floor((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000);
-}
-function hora(iso: string) {
-  const d = new Date(iso);
-  return isNaN(d.getTime()) ? '' : d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
-}
-function quando(iso: string) {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '';
-  const days = daysAgo(d);
-  if (days <= 0) return hora(iso);
-  if (days === 1) return 'Ontem';
-  if (days < 7) return d.toLocaleDateString('pt-PT', { weekday: 'short' }).replace('.', '');
-  return d.toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit' });
-}
-function dia(iso: string) {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '';
-  const days = daysAgo(d);
-  if (days <= 0) return 'Hoje';
-  if (days === 1) return 'Ontem';
-  return d.toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
-}
-
-const newClientId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
-
-// ---------------------------------------------------------------------------
-// Peças visuais
-// ---------------------------------------------------------------------------
-
-const TONES = [0.12, 0.2, 0.28, 0.36, 0.44, 0.52];
-
-function Avatar({ name, colour = 0, size = 44, group = false }: { name: string; colour?: number | null; size?: number; group?: boolean }) {
-  const { theme } = useTheme();
-  const c = Math.max(0, Math.min(7, colour ?? 0));
-  const initials = (name || '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
-  const bg = c === 0 ? theme.accent : c === 1 ? theme.invert : theme.ink;
-  const fg = c === 0 ? '#FFFFFF' : c === 1 ? theme.onInvert : theme.ink;
-  return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: bg, opacity: c >= 2 ? TONES[c - 2] : 1 }]} />
-      {!!initials && <T size={Math.round(size * 0.36)} weight="700" style={{ color: fg }}>{initials}</T>}
-      {group && <View style={{ position: 'absolute', right: 2, bottom: 2, width: size * 0.22, height: size * 0.22, borderRadius: size, backgroundColor: theme.bg, borderWidth: 2, borderColor: theme.ink }} />}
-    </View>
-  );
-}
-
-function ColourPicker({ value, onChange }: { value: number; onChange: (c: number) => void }) {
-  const { theme } = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }} accessibilityRole="radiogroup" accessibilityLabel="Cor das iniciais">
-      {[0, 1, 2, 3, 4, 5, 6, 7].map((c) => (
-        <Pressable key={c} onPress={() => { tap('select'); onChange(c); }} accessibilityRole="radio" accessibilityState={{ selected: value === c }} accessibilityLabel={`Cor ${c + 1}`} hitSlop={4}
-          style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: value === c ? 2 : 0, borderColor: theme.accent }}>
-          <Avatar name="" colour={c} size={34} />
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
-function Plus({ color }: { color: string }) {
-  return (
-    <View style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ position: 'absolute', width: 16, height: 1.5, backgroundColor: color }} />
-      <View style={{ position: 'absolute', width: 1.5, height: 16, backgroundColor: color }} />
-    </View>
-  );
-}
-function Dots({ color }: { color: string }) {
-  return <View style={{ flexDirection: 'row', gap: 3 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: color }} />)}</View>;
-}
-function Arrow({ color }: { color: string }) {
-  return (
-    <View style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ position: 'absolute', width: 1.5, height: 14, backgroundColor: color }} />
-      <View style={{ position: 'absolute', top: 2, width: 9, height: 9, borderLeftWidth: 1.5, borderTopWidth: 1.5, borderColor: color, transform: [{ rotate: '45deg' }] }} />
-    </View>
-  );
-}
-
-function OfflineNote({ show }: { show: boolean }) {
-  const { theme } = useTheme();
-  if (!show) return null;
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityLiveRegion="polite">
-      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />
-      <T size={13} muted style={{ flex: 1 }}>Sem ligação. Está a ver o que ficou guardado neste telefone.</T>
-    </View>
-  );
-}
+import { acceptKey, planSend, sealMessage, type Pins } from './crypto';
+import { duplicateIds, forgetOpened, prepareE2E, readMessage, resetE2E, useE2E, type Readable } from './e2e';
+import { cachedKeys, fetchKeys, forgetIdentity, loadPins, savePins } from './keys';
+import { looksLikePhone, normalisePhone, phoneHash, smsUri } from './phone';
+import {
+  Arrow, Avatar, ColourPicker, Dots, OfflineNote, Plus, dia, getSession, hora, isActive, isAuth, isOffline, msgOf, newClientId, quando, setSession,
+  useSessionValue, validEmail,
+} from './ui';
+import { PhoneScreen, ReportScreen, SafetyScreen, SecurityScreen, setReportEvidence } from './seguranca';
+import { NearbyScreen } from './perto';
 
 // ---------------------------------------------------------------------------
 // Entrar, criar conta, código por email
@@ -245,14 +140,16 @@ function preview(i: InboxItem, myId: string) {
   if (i.last_body === null && !i.last_deleted) return i.is_group ? `${i.member_count} pessoas` : 'Sem mensagens ainda';
   const who = i.last_sender_id === myId ? 'Você: ' : '';
   if (i.last_deleted) return `${who}Mensagem apagada`;
-  return `${who}${(i.last_body ?? '').replace(/\s+/g, ' ')}`;
+  // Mensagens cifradas: o servidor não tem o texto, por isso a lista não mostra o conteúdo.
+  if (!i.last_body) return `${who}Mensagem cifrada`;
+  return `${who}${i.last_body.replace(/\s+/g, ' ')}`;
 }
 
 function ChatHome() {
   const { theme } = useTheme();
   const { go } = useNav();
   const s = useSessionValue();
-  const [phase, setPhase] = useState<'loading' | 'signedOut' | 'profile' | 'ready' | 'error'>(session ? (session.profile ? 'ready' : 'profile') : 'loading');
+  const [phase, setPhase] = useState<'loading' | 'signedOut' | 'profile' | 'ready' | 'error'>(getSession() ? (getSession()?.profile ? 'ready' : 'profile') : 'loading');
   const [error, setError] = useState('');
   const [items, setItems] = useState<InboxItem[]>([]);
   const [hidden, setHidden] = useState<string[]>([]);
@@ -287,7 +184,7 @@ function ChatHome() {
   }, []);
 
   useEffect(() => {
-    if (!session) boot();
+    if (!getSession()) boot();
     else hiddenConversations().then(setHidden);
   }, [boot]);
 
@@ -296,7 +193,7 @@ function ChatHome() {
     try {
       setItems(await inbox());
       setOffline(false);
-      if (!session) await boot();
+      if (!getSession()) await boot();
     } catch (e) {
       if (isOffline(e)) setOffline(true);
       else if (isAuth(e)) { setSession(null); setPhase('signedOut'); }
@@ -317,6 +214,9 @@ function ChatHome() {
   }, [phase, refresh]);
 
   const myId = s?.user.id ?? '';
+  useEffect(() => {
+    if (phase === 'ready' && myId && !offline) prepareE2E(myId).catch(() => {});
+  }, [phase, myId, offline]);
   const visible = useMemo(() => items.filter((i) => !i.blocked && !hidden.includes(i.conversation_id)), [items, hidden]);
   const unread = visible.reduce((n, i) => n + (i.unread > 0 ? 1 : 0), 0);
 
@@ -344,7 +244,14 @@ function ChatHome() {
 
   if (phase === 'loading') return <Screen title="Conversas"><Loading label="A ligar" /></Screen>;
   if (phase === 'error') return <Screen title="Conversas"><ErrorState message={error} onRetry={boot} /></Screen>;
-  if (phase === 'signedOut') return <Screen title="Conversas"><AuthForm onDone={boot} /></Screen>;
+  if (phase === 'signedOut') {
+    return (
+      <Screen title="Conversas">
+        <AuthForm onDone={boot} />
+        <Card><Row title="Perto de mim" subtitle="Mensagens cifradas com telefones próximos, sem internet e sem conta" onPress={() => go('chat', 'nearby')} /></Card>
+      </Screen>
+    );
+  }
   if (phase === 'profile' && s) {
     return (
       <Screen title="Conversas">
@@ -411,7 +318,7 @@ function ChatHome() {
           </View>
         )}
       </Sheet>
-      <Attribution>Seja respeitoso. Mensagens até 4000 caracteres. As novidades chegam de 30 em 30 segundos nesta lista e de 4 em 4 segundos numa conversa aberta.</Attribution>
+      <Attribution>Seja respeitoso. Mensagens até 4000 caracteres. Com a cifra ponta a ponta activa, só as pessoas da conversa conseguem ler as mensagens; o servidor guarda apenas texto cifrado.</Attribution>
     </Screen>
   );
 }
@@ -424,10 +331,12 @@ type Shown = Message & { local?: Outgoing };
 
 function ConversationScreen({ params }: ScreenProps) {
   const { theme } = useTheme();
-  const { replace, back } = useNav();
+  const { replace, back, go } = useNav();
   const id = typeof params.id === 'string' ? params.id : '';
   const s = useSessionValue();
   const myId = s?.user.id ?? '';
+  const e2e = useE2E();
+  const identity = e2e.identity;
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error' | 'signedOut'>('loading');
   const [error, setError] = useState('');
   const [conv, setConv] = useState<Conversation | null>(null);
@@ -439,8 +348,12 @@ function ConversationScreen({ params }: ScreenProps) {
   const [notice, setNotice] = useState('');
   const [hasOlder, setHasOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [menu, setMenu] = useState(false);
+  const [menu, setMenu] = useState<'none' | 'main' | 'timer'>('none');
   const [attempt, setAttempt] = useState(0);
+  const [pins, setPins] = useState<Pins>({});
+  const [keys, setKeys] = useState<Record<string, string>>({});
+  const [keysLoaded, setKeysLoaded] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
   const scroll = useRef<any>(null);
   const atBottom = useRef(true);
   const lastMarked = useRef('');
@@ -448,26 +361,83 @@ function ConversationScreen({ params }: ScreenProps) {
   outRef.current = out;
   const offlineRef = useRef(false);
   offlineRef.current = offline;
+  const pinsRef = useRef<Pins>({});
+  pinsRef.current = pins;
+  const memsRef = useRef<Member[]>([]);
+  memsRef.current = mems;
 
   const setOutbox = useCallback((fn: (cur: Outgoing[]) => Outgoing[]) => {
     setOut((cur) => { const next = fn(cur); saveOutbox(id, next); return next; });
   }, [id]);
 
+  // Chaves fixadas dos contactos (confiança no primeiro uso) e preparação da cifra.
+  useEffect(() => {
+    if (!myId) return;
+    loadPins(myId).then(setPins).catch(() => {});
+    prepareE2E(myId).catch(() => {});
+  }, [myId]);
+
+  const updatePins = useCallback((fn: (cur: Pins) => Pins) => {
+    const next = fn(pinsRef.current);
+    if (next === pinsRef.current) return;
+    pinsRef.current = next;
+    setPins(next);
+    if (myId) savePins(myId, next);
+  }, [myId]);
+
+  const otherIds = useMemo(() => mems.map((m) => m.user_id).filter((u) => u !== myId).sort(), [mems, myId]);
+  const otherKey = otherIds.join(',');
+
+  /** Lê as chaves públicas das pessoas da conversa e fixa as que aparecem pela primeira vez. */
+  const loadKeys = useCallback(async (ids: string[]): Promise<Record<string, string>> => {
+    let k: Record<string, string>;
+    try { k = await fetchKeys(ids); } catch (e) { if (!isOffline(e)) throw e; k = await cachedKeys(ids); }
+    setKeys(k);
+    setKeysLoaded(true);
+    updatePins((cur) => {
+      let next = cur;
+      for (const uid of ids) if (k[uid] && !cur[uid]) next = { ...next, [uid]: acceptKey(undefined, k[uid]) };
+      return next;
+    });
+    return k;
+  }, [updatePins]);
+
+  useEffect(() => {
+    if (e2e.status !== 'ready' || !otherKey) return;
+    loadKeys(otherKey.split(',')).catch(() => {});
+  }, [e2e.status, otherKey, loadKeys]);
+
   const merge = useCallback((fresh: Message[]) => {
     setMsgs((cur) => {
       const map = new Map(cur.map((m) => [m.id, m]));
       for (const m of fresh) map.set(m.id, m);
-      return [...map.values()].sort((a, b) => a.created_at.localeCompare(b.created_at));
+      return alive([...map.values()].sort((a, b) => a.created_at.localeCompare(b.created_at)));
     });
     // Mensagens que já chegaram ao servidor saem da fila local.
     const done = new Set(fresh.filter((m) => m.client_id).map((m) => m.client_id));
     if (done.size && outRef.current.some((o) => done.has(o.client_id))) setOutbox((cur) => cur.filter((o) => !done.has(o.client_id)));
   }, [setOutbox]);
 
+  /** Envia uma mensagem da fila. Cifra antes de enviar, se a cifra estiver activa e a pessoa não tiver aceitado enviar sem ela. */
   const deliver = useCallback(async (o: Outgoing) => {
     setOutbox((cur) => cur.map((x) => (x.client_id === o.client_id ? { ...x, state: 'sending', error: undefined, offline: false } : x)));
     try {
-      const m = await send(id, o.body, o.client_id);
+      let envelope = o.e2e;
+      if (!envelope && !o.plain && myId) {
+        const st = await prepareE2E(myId);
+        if (st.status === 'ready' && st.identity) {
+          if (!memsRef.current.length) throw new ChatError('Ainda não foi possível carregar as pessoas desta conversa. Tente de novo.', 'offline');
+          const ids = memsRef.current.map((m) => m.user_id).filter((u) => u !== myId);
+          const k = await loadKeys(ids);
+          const plan = planSend(ids, k, pinsRef.current);
+          if (plan.kind === 'key-changed') throw new ChatError('A chave de segurança de alguém desta conversa mudou. Toque em Tentar de novo para confirmar.', 'input', 'key-changed');
+          if (plan.kind === 'needs-plain') throw new ChatError('Alguém desta conversa ainda não tem a versão com cifra. Toque em Tentar de novo para decidir.', 'input', 'needs-plain');
+          const sealed = sealMessage({ text: o.body, conversationId: id, senderId: myId, sender: st.identity.keys, recipients: plan.recipients });
+          envelope = sealed;
+          setOutbox((cur) => cur.map((x) => (x.client_id === o.client_id ? { ...x, e2e: sealed } : x)));
+        }
+      }
+      const m = await send(id, o.body, o.client_id, envelope);
       if (m) merge([m]);
       else setOutbox((cur) => cur.filter((x) => x.client_id !== o.client_id));
       setOffline(false);
@@ -475,7 +445,7 @@ function ConversationScreen({ params }: ScreenProps) {
       setOutbox((cur) => cur.map((x) => (x.client_id === o.client_id ? { ...x, state: 'failed', error: msgOf(e, 'A mensagem não foi enviada.'), offline: isOffline(e) } : x)));
       if (isOffline(e)) setOffline(true);
     }
-  }, [id, merge, setOutbox]);
+  }, [id, myId, merge, setOutbox, loadKeys]);
 
   const tick = useCallback(async () => {
     if (!id) return;
@@ -499,21 +469,21 @@ function ConversationScreen({ params }: ScreenProps) {
 
   useEffect(() => {
     if (!id) return;
-    let alive = true;
+    let live = true;
     (async () => {
       setPhase('loading');
       const [cached, pending] = await Promise.all([cachedHistory(id), outbox(id)]);
-      if (!alive) return;
+      if (!live) return;
       setOut(pending.map((o) => (o.state === 'sending' ? { ...o, state: 'failed', offline: true, error: OFFLINE_TEXT } : o)));
       if (cached.length) setMsgs(cached);
       try {
-        if (!session) {
+        if (!getSession()) {
           const sess = await loadSession();
           setSession(sess);
-          if (!sess) { if (alive) setPhase('signedOut'); return; }
+          if (!sess) { if (live) setPhase('signedOut'); return; }
         }
         const [{ conv: c, members: m }, h] = await Promise.all([conversation(id), history(id, 60)]);
-        if (!alive) return;
+        if (!live) return;
         if (!c) { setError('Esta conversa já não existe ou saiu dela.'); setPhase('error'); return; }
         setConv(c);
         setMems(m);
@@ -523,27 +493,47 @@ function ConversationScreen({ params }: ScreenProps) {
         markRead(id).catch(() => {});
         if (h.length) lastMarked.current = h[h.length - 1].created_at;
       } catch (e) {
-        if (!alive) return;
+        if (!live) return;
         if (isOffline(e) && cached.length) { setOffline(true); setPhase('ready'); return; }
         if (isAuth(e)) { setPhase('signedOut'); return; }
         setError(msgOf(e, 'Não foi possível abrir a conversa. Verifique a internet e tente de novo.'));
         setPhase('error');
       }
     })();
-    return () => { alive = false; };
+    return () => { live = false; };
   }, [id, attempt]);
 
   useEffect(() => {
     if (phase !== 'ready') return;
-    const stop = watch(POLL_CONVERSATION_MS, tick, isActive, id);
+    const stop = watch(POLL_CONVERSATION_MS, async () => {
+      await tick();
+      // Mudanças da conversa (por exemplo, mensagens temporárias ligadas por outra pessoa).
+      try { const r = await conversation(id); if (r.conv) setConv(r.conv); } catch {}
+    }, isActive, id);
     const sub = AppState.addEventListener('change', (a) => { if (a === 'active') tick(); });
     return () => { stop(); sub.remove(); };
-  }, [phase, tick]);
+  }, [phase, tick, id]);
+
+  // Mensagens temporárias: tira do ecrã as que expiram enquanto a conversa está aberta.
+  const hasTimers = !!conv?.disappear_seconds || msgs.some((m) => !!m.expires_at);
+  useEffect(() => {
+    if (!hasTimers) return;
+    const t = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(t);
+  }, [hasTimers]);
+  useEffect(() => {
+    if (msgs.some((m) => m.expires_at && Date.parse(m.expires_at) <= now)) setMsgs((cur) => alive(cur, now));
+  }, [now, msgs]);
 
   const others = mems.filter((m) => m.user_id !== myId);
   const nameOf = (uid: string) => mems.find((m) => m.user_id === uid)?.profiles?.display_name ?? 'Antigo membro';
   const colourOf = (uid: string) => mems.find((m) => m.user_id === uid)?.profiles?.colour ?? 2;
   const title = conv?.is_group ? (conv.title || 'Grupo') : others[0]?.profiles?.display_name ?? (typeof params.title === 'string' ? params.title : 'Conversa');
+  const secure = e2e.status === 'ready';
+
+  // Avisos da cifra: chaves que mudaram e pessoas sem a versão com cifra.
+  const changed = secure ? others.filter((o) => { const k = keys[o.user_id]; if (!k) return false; const p = planSend([o.user_id], keys, pins); return p.kind === 'key-changed'; }) : [];
+  const missing = secure && keysLoaded ? others.filter((o) => !keys[o.user_id]) : [];
 
   const receipt = (m: Message) => {
     if (!others.length) return 'Enviada';
@@ -551,6 +541,41 @@ function ConversationScreen({ params }: ScreenProps) {
     if (!conv?.is_group) return read ? 'Lida' : 'Enviada';
     if (read === others.length) return 'Lida por todos';
     return read ? `Lida por ${read}` : 'Enviada';
+  };
+
+  const acceptChanged = (uids: string[]) => {
+    updatePins((cur) => {
+      let next = cur;
+      for (const uid of uids) if (keys[uid]) next = { ...next, [uid]: acceptKey(cur[uid], keys[uid]) };
+      return next;
+    });
+  };
+
+  const openSafety = (uid: string) => go('chat', 'safety', { userId: uid, name: nameOf(uid) });
+
+  /** Confirma o que for preciso (chave mudada, envio sem cifra) e só depois envia. */
+  const confirmAndDeliver = (o: Outgoing) => {
+    if (secure && keysLoaded && !o.e2e && !o.plain) {
+      const plan = planSend(otherIds, keys, pins);
+      if (plan.kind === 'key-changed') {
+        const names = plan.changed.map(nameOf).join(', ');
+        Alert.alert('A chave de segurança mudou', `A chave de ${names} já não é a mesma. Pode ter mudado de telefone ou reinstalado a app, ou alguém pode estar a tentar fazer-se passar por essa pessoa. Confirme o número de segurança antes de enviar.`, [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Ver número', onPress: () => openSafety(plan.changed[0]) },
+          { text: 'Aceitar e enviar', onPress: () => { acceptChanged(plan.changed); setTimeout(() => deliver(o), 0); } },
+        ]);
+        return;
+      }
+      if (plan.kind === 'needs-plain') {
+        const names = plan.missing.map(nameOf).join(', ');
+        Alert.alert('Enviar sem cifra?', `${names} ainda não tem a versão das Conversas com cifra ponta a ponta. Se enviar agora, o servidor guarda o texto desta mensagem sem cifra.`, [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Enviar sem cifra', style: 'destructive', onPress: () => { const p = { ...o, plain: true }; setOutbox((cur) => cur.map((x) => (x.client_id === o.client_id ? p : x))); deliver(p); } },
+        ]);
+        return;
+      }
+    }
+    deliver(o);
   };
 
   const submit = () => {
@@ -562,7 +587,7 @@ function ConversationScreen({ params }: ScreenProps) {
     atBottom.current = true;
     const o: Outgoing = { client_id: newClientId(), conversation_id: id, body, at: new Date().toISOString(), state: 'sending' };
     setOutbox((cur) => [...cur, o]);
-    deliver(o);
+    confirmAndDeliver(o);
   };
 
   const removeLocal = (o: Outgoing) => setOutbox((cur) => cur.filter((x) => x.client_id !== o.client_id));
@@ -573,7 +598,7 @@ function ConversationScreen({ params }: ScreenProps) {
       { text: 'Apagar', style: 'destructive', onPress: async () => {
         try {
           await deleteMessage(m.id);
-          setMsgs((cur) => cur.map((x) => (x.id === m.id ? { ...x, body: '', deleted_at: new Date().toISOString() } : x)));
+          setMsgs((cur) => cur.map((x) => (x.id === m.id ? { ...x, body: '', e2e: null, deleted_at: new Date().toISOString() } : x)));
         } catch (e) { Alert.alert('Conversas', msgOf(e, 'Não foi possível apagar. Tente de novo.')); }
       } },
     ]);
@@ -595,7 +620,7 @@ function ConversationScreen({ params }: ScreenProps) {
   };
 
   const leave = () => {
-    setMenu(false);
+    setMenu('none');
     Alert.alert(conv?.is_group ? 'Sair do grupo?' : 'Sair da conversa?', 'Deixa de receber mensagens daqui.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Sair', style: 'destructive', onPress: async () => {
@@ -605,7 +630,7 @@ function ConversationScreen({ params }: ScreenProps) {
     ]);
   };
   const block = () => {
-    setMenu(false);
+    setMenu('none');
     const other = others[0];
     if (!other) return;
     const who = other.profiles?.display_name ?? 'esta pessoa';
@@ -617,6 +642,39 @@ function ConversationScreen({ params }: ScreenProps) {
       } },
     ]);
   };
+  const chooseTimer = async (seconds: number | null) => {
+    setMenu('none');
+    try {
+      const v = await setDisappearing(id, seconds);
+      setConv((c) => (c ? { ...c, disappear_seconds: v ?? null } : c));
+    } catch (e) { Alert.alert('Conversas', msgOf(e, 'Não foi possível mudar as mensagens temporárias. Tente de novo.')); }
+  };
+
+  // Texto de cada mensagem (decifrado em memória) e repetições a esconder.
+  const read = useMemo(() => {
+    const map = new Map<string, Readable>();
+    for (const m of msgs) if (!m.deleted_at) map.set(m.id, readMessage(m, identity, pins));
+    for (const o of out) {
+      const lid = `local-${o.client_id}`;
+      map.set(lid, o.e2e ? readMessage({ id: lid, body: '', e2e: o.e2e, conversation_id: id, sender_id: myId }, identity, pins, `${lid}:${o.e2e.length}`) : { kind: 'plain', text: o.body });
+    }
+    return map;
+  }, [msgs, out, identity, pins, id, myId]);
+  const dups = useMemo(() => duplicateIds(msgs.map((m) => { const r = read.get(m.id); return { id: m.id, innerId: r?.kind === 'e2e' ? r.innerId : undefined }; })), [msgs, read]);
+
+  const openReport = () => {
+    setMenu('none');
+    const other = others[0];
+    if (!other) return;
+    const evidence = msgs
+      .filter((m) => m.sender_id === other.user_id && !m.deleted_at)
+      .map((m) => ({ at: m.created_at, r: read.get(m.id) }))
+      .filter((x) => x.r && x.r.kind !== 'fail')
+      .slice(-5)
+      .map((x) => ({ at: x.at, text: (x.r as { text: string }).text }));
+    setReportEvidence(evidence);
+    go('chat', 'report', { userId: other.user_id, name: other.profiles?.display_name ?? 'Pessoa', conversationId: id });
+  };
 
   const fallbackTitle = typeof params.title === 'string' ? params.title : 'Conversa';
   if (!id) return <Screen title="Conversa"><EmptyState title="Conversa indisponível" hint="Volte à lista e escolha outra vez." action={{ label: 'Ver conversas', onPress: () => replace('chat', 'index') }} /></Screen>;
@@ -626,15 +684,16 @@ function ConversationScreen({ params }: ScreenProps) {
 
   // Lista com separadores de dia e, no fim, as mensagens ainda por enviar.
   const shown: Shown[] = [
-    ...msgs,
+    ...msgs.filter((m) => !dups.has(m.id)),
     ...out.filter((o) => !msgs.some((m) => m.client_id === o.client_id)).map((o) => ({ id: `local-${o.client_id}`, conversation_id: id, sender_id: myId, body: o.body, client_id: o.client_id, created_at: o.at, edited_at: null, deleted_at: null, local: o })),
   ];
   let lastDay = '';
   let lastSender = '';
+  const subtitle = [conv?.is_group ? `${mems.length} pessoas` : '', secure ? 'Cifrada ponta a ponta' : ''].filter(Boolean).join(', ') || undefined;
 
   return (
-    <Screen title={title} subtitle={conv?.is_group ? `${mems.length} pessoas` : undefined} scroll={false}
-      right={<IconButton label="Opções da conversa" onPress={() => setMenu(true)}><Dots color={theme.ink} /></IconButton>}>
+    <Screen title={title} subtitle={subtitle} scroll={false}
+      right={<IconButton label="Opções da conversa" onPress={() => setMenu('main')}><Dots color={theme.ink} /></IconButton>}>
       <ScrollView
         ref={scroll}
         onScroll={(e) => { const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent; atBottom.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 80; }}
@@ -644,6 +703,21 @@ function ConversationScreen({ params }: ScreenProps) {
         keyboardShouldPersistTaps="handled"
       >
         <OfflineNote show={offline} />
+        {changed.map((o) => (
+          <Card key={`k-${o.user_id}`}>
+            <T size={14} weight="700">A chave de segurança de {o.profiles?.display_name ?? 'uma pessoa'} mudou</T>
+            <T size={13} muted style={{ marginTop: 4 }}>Pode ter mudado de telefone ou reinstalado a app. Confirme o número de segurança com essa pessoa antes de continuar.</T>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+              <Button kind="ghost" label="Ver número" onPress={() => openSafety(o.user_id)} />
+              <Button kind="ghost" label="Aceitar a chave nova" onPress={() => acceptChanged([o.user_id])} />
+            </View>
+          </Card>
+        ))}
+        {missing.length > 0 && (
+          <T size={13} muted>{`${missing.map((o) => o.profiles?.display_name ?? 'Alguém').join(', ')} ainda não tem a versão com cifra. Antes de enviar sem cifra, a app pergunta.`}</T>
+        )}
+        {e2e.status === 'no-random' && <T size={13} muted>Este telefone ainda não consegue cifrar mensagens. Actualize o NOTHING.</T>}
+        {!!conv?.disappear_seconds && <T size={13} muted style={{ alignSelf: 'center' }}>{`Mensagens temporárias ligadas: ${disappearLabel(conv.disappear_seconds)}.`}</T>}
         {hasOlder && <View style={{ alignItems: 'center', marginBottom: 8 }}><Button kind="ghost" label={loadingOlder ? 'A carregar' : 'Mostrar mensagens anteriores'} onPress={loadOlder} disabled={loadingOlder} /></View>}
         {shown.length === 0 && <EmptyState title="Ainda não há mensagens" hint="Escreva a primeira em baixo." />}
         {shown.map((m) => {
@@ -654,9 +728,12 @@ function ConversationScreen({ params }: ScreenProps) {
           lastDay = d;
           lastSender = m.sender_id;
           const local = m.local;
+          const r = read.get(m.id);
+          const lock = r?.kind === 'plain' ? ', não cifrada' : r?.kind === 'e2e' && !mine && r.check === 'changed' ? ', chave diferente' : '';
+          const timer = m.expires_at ? ', temporária' : '';
           const meta = local
             ? (local.state === 'sending' ? 'A enviar' : 'Não enviada')
-            : `${hora(m.created_at)}${m.edited_at ? ', editada' : ''}${mine && !m.deleted_at ? `, ${receipt(m)}` : ''}`;
+            : `${hora(m.created_at)}${m.edited_at ? ', editada' : ''}${lock}${timer}${mine && !m.deleted_at ? `, ${receipt(m)}` : ''}`;
           return (
             <View key={m.id} style={{ gap: 2, marginTop: showName ? 8 : 2 }}>
               {showDay && <T size={12} muted style={{ alignSelf: 'center', marginVertical: 10 }}>{d}</T>}
@@ -666,9 +743,9 @@ function ConversationScreen({ params }: ScreenProps) {
                   <T size={12} weight="600" muted>{nameOf(m.sender_id)}</T>
                 </View>
               )}
-              {m.deleted_at ? (
-                <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, paddingVertical: 8, paddingHorizontal: 14 }}>
-                  <T size={14} muted style={{ fontStyle: 'italic' }}>Mensagem apagada</T>
+              {m.deleted_at || r?.kind === 'fail' ? (
+                <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, paddingVertical: 8, paddingHorizontal: 14 }}>
+                  <T size={14} muted style={{ fontStyle: 'italic' }}>{m.deleted_at ? 'Mensagem apagada' : r?.text}</T>
                 </View>
               ) : (
                 <Pressable
@@ -677,7 +754,7 @@ function ConversationScreen({ params }: ScreenProps) {
                   accessibilityHint={mine && !local ? 'Toque sem soltar para apagar' : undefined}
                   style={{ opacity: local?.state === 'sending' ? 0.6 : 1 }}
                 >
-                  <Bubble mine={mine} text={m.body} meta={meta} />
+                  <Bubble mine={mine} text={r?.text ?? m.body} meta={meta} />
                 </Pressable>
               )}
               {local?.state === 'failed' && (
@@ -685,7 +762,7 @@ function ConversationScreen({ params }: ScreenProps) {
                   {!!local.error && <T size={12} muted style={{ maxWidth: 280, textAlign: 'right' }}>{local.error}</T>}
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     <Button kind="ghost" label="Apagar" onPress={() => removeLocal(local)} />
-                    <Button kind="ghost" label="Tentar de novo" onPress={() => deliver(local)} />
+                    <Button kind="ghost" label="Tentar de novo" onPress={() => confirmAndDeliver(local)} />
                   </View>
                 </View>
               )}
@@ -699,7 +776,7 @@ function ConversationScreen({ params }: ScreenProps) {
           <Field
             value={text}
             onChangeText={setText}
-            placeholder="Escrever mensagem"
+            placeholder={secure ? 'Mensagem cifrada' : 'Escrever mensagem'}
             multiline
             maxHeight={140}
             maxLength={BODY_MAX}
@@ -712,19 +789,38 @@ function ConversationScreen({ params }: ScreenProps) {
           </IconButton>
         </View>
       </View>
-      <Sheet visible={menu} onClose={() => setMenu(false)}>
+      <Sheet visible={menu === 'main'} onClose={() => setMenu('none')}>
         <View style={{ gap: 4 }}>
           <T weight="700" size={18}>{title}</T>
+          <T size={13} muted>{secure ? 'As mensagens novas são cifradas ponta a ponta. Só as pessoas desta conversa as conseguem ler.' : 'A cifra ponta a ponta ainda não está activa nesta conta. Veja Privacidade e segurança na sua conta.'}</T>
           {conv?.is_group && (
             <>
               <SectionTitle>Pessoas</SectionTitle>
               {mems.map((m) => (
-                <Row key={m.user_id} left={<Avatar name={m.profiles?.display_name ?? ''} colour={m.profiles?.colour ?? 2} size={36} />} title={m.user_id === myId ? `${m.profiles?.display_name ?? 'Você'} (você)` : m.profiles?.display_name ?? 'Antigo membro'} subtitle={m.role === 'owner' ? 'Criou o grupo' : undefined} />
+                <Row key={m.user_id} left={<Avatar name={m.profiles?.display_name ?? ''} colour={m.profiles?.colour ?? 2} size={36} />}
+                  title={m.user_id === myId ? `${m.profiles?.display_name ?? 'Você'} (você)` : m.profiles?.display_name ?? 'Antigo membro'}
+                  subtitle={m.role === 'owner' ? 'Criou o grupo' : m.user_id !== myId && secure ? 'Toque para ver o número de segurança' : undefined}
+                  onPress={m.user_id !== myId && secure ? () => { setMenu('none'); openSafety(m.user_id); } : undefined} />
               ))}
             </>
           )}
+          {!conv?.is_group && !!others[0] && secure && <Row title="Número de segurança" subtitle="Confirme ao vivo que fala com a pessoa certa" onPress={() => { setMenu('none'); openSafety(others[0].user_id); }} />}
+          {secure && <Row title="Mensagens temporárias" subtitle={disappearLabel(conv?.disappear_seconds ?? null)} onPress={() => setMenu('timer')} />}
+          {!!text.trim() && <Row title="Enviar por SMS" subtitle="Abre as mensagens do telefone com o texto escrito. A SMS não é cifrada e é cobrada pelo operador." onPress={() => { setMenu('none'); openInside(smsUri(text.trim())); }} />}
+          {!conv?.is_group && !!others[0] && secure && <Row title={`Denunciar ${others[0].profiles?.display_name ?? 'pessoa'}`} subtitle="Envia um aviso a quem gere o serviço" onPress={openReport} />}
           {!conv?.is_group && !!others[0] && <Row title={`Bloquear ${others[0].profiles?.display_name ?? 'pessoa'}`} subtitle="Deixa de receber mensagens desta pessoa." onPress={block} />}
           <Row title={conv?.is_group ? 'Sair do grupo' : 'Sair da conversa'} onPress={leave} />
+        </View>
+      </Sheet>
+      <Sheet visible={menu === 'timer'} onClose={() => setMenu('none')}>
+        <View style={{ gap: 10 }}>
+          <T weight="700" size={18}>Mensagens temporárias</T>
+          <T size={13} muted>As mensagens novas desta conversa desaparecem para todas as pessoas passado o tempo escolhido. Quem as recebe pode copiar o texto ou fotografar o ecrã antes disso.</T>
+          <Chips>
+            {DISAPPEAR_OPTIONS.map((o) => (
+              <Chip key={String(o.value)} label={o.label} active={(conv?.disappear_seconds ?? null) === o.value} onPress={() => chooseTimer(o.value)} />
+            ))}
+          </Chips>
         </View>
       </Sheet>
     </Screen>
@@ -739,19 +835,43 @@ function usePersonSearch() {
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState<Found | null>(null);
+  const [phoneFound, setPhoneFound] = useState<PhoneFound[]>([]);
   const [error, setError] = useState('');
   const [searched, setSearched] = useState(false);
   const search = async () => {
     const v = q.trim();
-    if (!v) return setError('Escreva um email ou um código.');
-    setBusy(true); setError(''); setFound(null);
-    try { setFound(await findUser(v)); setSearched(true); }
-    catch (e) { setError(msgOf(e, 'Não foi possível procurar. Tente de novo.')); }
-    finally { setBusy(false); }
+    if (!v) return setError('Escreva um email, um código ou um número de telefone.');
+    setBusy(true); setError(''); setFound(null); setPhoneFound([]);
+    try {
+      if (looksLikePhone(v)) {
+        // Só o resumo do número vai ao servidor.
+        const e164 = normalisePhone(v);
+        if (!e164) { setError('Esse número não parece válido. Escreva com o indicativo, por exemplo +244 923 000 000.'); return; }
+        const list = await findByPhone(phoneHash(e164));
+        setPhoneFound(list);
+        setFound(list.length === 1 ? list[0] : null);
+      } else setFound(await findUser(v));
+      setSearched(true);
+    } catch (e) {
+      if (e instanceof ChatError && e.code === 'rate_limited') setError('Fez muitas procuras por número na última hora. Tente mais tarde.');
+      else if (e instanceof ChatError && e.code && ['42883', 'PGRST202'].includes(e.code)) setError('A procura por número ainda não está disponível no servidor.');
+      else setError(msgOf(e, 'Não foi possível procurar. Tente de novo.'));
+    } finally { setBusy(false); }
   };
-  const reset = () => { setQ(''); setFound(null); setSearched(false); setError(''); };
-  const change = (v: string) => { setQ(v); setSearched(false); setFound(null); };
-  return { q, setQ: change, busy, found, error, searched, search, reset };
+  const reset = () => { setQ(''); setFound(null); setPhoneFound([]); setSearched(false); setError(''); };
+  const change = (v: string) => { setQ(v); setSearched(false); setFound(null); setPhoneFound([]); };
+  return { q, setQ: change, busy, found, setFound, phoneFound, error, searched, search, reset };
+}
+
+/** Várias contas com o mesmo número (os números não são verificados): a pessoa escolhe pelo nome e código. */
+function PhoneMatches({ list, onPick }: { list: PhoneFound[]; onPick: (f: Found) => void }) {
+  if (list.length < 2) return null;
+  return (
+    <Card>
+      <T size={13} muted>Há mais do que uma conta com este número. Os números não são verificados: confirme o nome e o código com a pessoa.</T>
+      {list.map((f) => <Row key={f.id} left={<Avatar name={f.display_name} colour={f.colour} size={36} />} title={f.display_name} subtitle={`Código ${f.code}, número não verificado`} onPress={() => onPick(f)} />)}
+    </Card>
+  );
 }
 
 function NewConversation() {
@@ -771,22 +891,24 @@ function NewConversation() {
   const found = p.found;
   return (
     <Screen title="Nova conversa">
-      <Field label="Email ou código" placeholder="nome@exemplo.com ou ABC123" value={p.q} onChangeText={p.setQ} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" returnKeyType="search" onSubmitEditing={p.search} />
+      <Field label="Email, código ou telefone" placeholder="nome@exemplo.com, ABC123 ou 923 000 000" value={p.q} onChangeText={p.setQ} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" returnKeyType="search" onSubmitEditing={p.search} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button label={p.busy ? 'A procurar' : 'Procurar'} onPress={p.search} disabled={p.busy} />
       </View>
       {!!p.error && <T size={14}>{p.error}</T>}
+      <PhoneMatches list={p.phoneFound} onPick={p.setFound} />
       {found && (
         <Card>
-          <Row left={<Avatar name={found.display_name} colour={found.colour} />} title={found.display_name} subtitle={`Código ${found.code}`} />
+          <Row left={<Avatar name={found.display_name} colour={found.colour} />} title={found.display_name} subtitle={`Código ${found.code}${p.phoneFound.length ? ', número não verificado' : ''}`} />
           <View style={{ marginTop: 12 }}><Button label={opening ? 'A abrir' : 'Escrever mensagem'} onPress={() => open(found)} disabled={opening} /></View>
           {!!error && <T size={14} style={{ marginTop: 8 }}>{error}</T>}
         </Card>
       )}
-      {p.searched && !found && !p.busy && <EmptyState title="Não encontrámos ninguém" hint="Confirme o email completo, ou peça à pessoa o código curto que aparece na conta dela, nas Conversas." />}
+      {p.searched && !found && !p.phoneFound.length && !p.busy && <EmptyState title="Não encontrámos ninguém" hint="Confirme o email completo, o número com indicativo, ou peça à pessoa o código curto que aparece na conta dela. Só aparece por número quem o permitiu." />}
       <SectionTitle>Mais</SectionTitle>
       <Card>
         <Row title="Criar grupo" subtitle="Conversa com várias pessoas" onPress={() => go('chat', 'group')} />
+        <Row title="Perto de mim" subtitle="Sem internet e sem custo, com telefones até algumas dezenas de metros" onPress={() => go('chat', 'nearby')} />
         <Row title={`O seu código: ${me.code}`} subtitle="Partilhe para que o encontrem" onPress={() => { Share.share({ message: `Fale comigo nas Conversas do NOTHING. O meu código é ${me.code}.` }).catch(() => {}); }} />
       </Card>
     </Screen>
@@ -816,11 +938,12 @@ function NewGroup() {
     <Screen title="Novo grupo">
       <Field label="Nome do grupo" placeholder="Por exemplo: Treino de sábado" value={title} onChangeText={setTitle} maxLength={60} counter />
       <SectionTitle>Juntar pessoas</SectionTitle>
-      <Field label="Email ou código" placeholder="nome@exemplo.com ou ABC123" value={p.q} onChangeText={p.setQ} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" returnKeyType="search" onSubmitEditing={p.search} />
+      <Field label="Email, código ou telefone" placeholder="nome@exemplo.com, ABC123 ou 923 000 000" value={p.q} onChangeText={p.setQ} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" returnKeyType="search" onSubmitEditing={p.search} />
       <View style={{ flexDirection: 'row', gap: 8 }}><Button kind="ghost" label={p.busy ? 'A procurar' : 'Procurar'} onPress={p.search} disabled={p.busy} /></View>
       {!!p.error && <T size={14}>{p.error}</T>}
+      <PhoneMatches list={p.phoneFound} onPick={p.setFound} />
       {found && <Card><Row left={<Avatar name={found.display_name} colour={found.colour} />} title={found.display_name} subtitle={`Código ${found.code}`} right={<Button kind="ghost" label="Juntar" onPress={() => add(found)} />} /></Card>}
-      {p.searched && !found && !p.busy && <T size={14} muted>Não encontrámos ninguém com esse email ou código.</T>}
+      {p.searched && !found && !p.phoneFound.length && !p.busy && <T size={14} muted>Não encontrámos ninguém com esse email, código ou número.</T>}
       {people.length > 0 && (
         <>
           <SectionTitle>{`No grupo (${people.length + 1})`}</SectionTitle>
@@ -843,6 +966,7 @@ function Account() {
   const { theme } = useTheme();
   const { go, replace, back } = useNav();
   const s = useSessionValue();
+  const e2e = useE2E();
   const [editing, setEditing] = useState(false);
   const [blocked, setBlocked] = useState<Blocked[] | null>(null);
   const [blockedErr, setBlockedErr] = useState('');
@@ -857,7 +981,7 @@ function Account() {
   const out = () => {
     Alert.alert('Sair da conta?', 'As conversas guardadas neste telefone são apagadas. Continuam disponíveis quando voltar a entrar.', [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Sair', style: 'destructive', onPress: async () => { await signOut(); await clearLocal(); setSession(null); back(); } },
+      { text: 'Sair', style: 'destructive', onPress: async () => { await signOut(); await clearLocal(); forgetOpened(); resetE2E(); setSession(null); back(); } },
     ]);
   };
 
@@ -887,6 +1011,13 @@ function Account() {
             </View>
           </View>
         )}
+      </Card>
+
+      <SectionTitle>Privacidade</SectionTitle>
+      <Card>
+        <Row title="Privacidade e segurança" subtitle={e2e.status === 'ready' ? 'Cifra ponta a ponta activa' : 'Cifra, bloqueio da app e notificações'} onPress={() => go('chat', 'security')} />
+        <Row title="Número de telefone" subtitle="Opcional, para que o encontrem pelo número" onPress={() => go('chat', 'phone')} />
+        <Row title="Perto de mim" subtitle="Mensagens sem internet com telefones próximos" onPress={() => go('chat', 'nearby')} />
       </Card>
 
       <SectionTitle>Pessoas bloqueadas</SectionTitle>
@@ -933,7 +1064,13 @@ function DeleteAccount() {
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Pedir eliminação', style: 'destructive', onPress: async () => {
         setBusy(true); setError('');
-        try { await requestDeletion(); await signOut(); await clearLocal(); setSession(null); back(); back(); }
+        try {
+          await requestDeletion();
+          const uid = s?.user.id;
+          await signOut(); await clearLocal(); forgetOpened(); resetE2E();
+          if (uid) await forgetIdentity(uid);
+          setSession(null); back(); back();
+        }
         catch (e) { setError(msgOf(e, 'Não foi possível registar o pedido. Tente de novo.')); setBusy(false); }
       } },
     ]);
@@ -963,6 +1100,13 @@ registerModule({
   glyph: 'C',
   tagline: 'Mensagens entre pessoas',
   order: 9,
-  screens: { index: ChatHome, conversation: ConversationScreen, room: ConversationScreen, new: NewConversation, group: NewGroup, account: Account, delete: DeleteAccount },
-  sources: [{ name: 'Neon (projecto nothing)', url: 'https://neon.com/docs/auth/overview', licence: 'Neon Auth, Postgres com RLS e Data API' }],
+  screens: {
+    index: ChatHome, conversation: ConversationScreen, room: ConversationScreen, new: NewConversation, group: NewGroup, account: Account, delete: DeleteAccount,
+    security: SecurityScreen, safety: SafetyScreen, phone: PhoneScreen, report: ReportScreen, nearby: NearbyScreen,
+  },
+  sources: [
+    { name: 'Neon (projecto FDAIE)', url: 'https://neon.com/docs/auth/overview', licence: 'Neon Auth, Postgres com RLS e Data API' },
+    { name: 'TweetNaCl.js', url: 'https://tweetnacl.js.org', licence: 'Domínio público (Unlicense)' },
+    { name: 'Nearby Connections', url: 'https://developers.google.com/nearby/connections/overview', licence: 'Serviços Google Play' },
+  ],
 });

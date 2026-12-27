@@ -4,3 +4,4 @@ import './fasting';
 import './wellbeing';
 import './workout';
 import './calorias';
+import './watchSync';
