@@ -96,9 +96,8 @@ export function ExternalAppProvider({ children }: { children: React.ReactNode })
   }, [inside]);
 
   const open = useCallback(async (req: Request) => {
-    const app = EXTERNAL_APPS[req.appId];
-    if (!app || !req.ask) { inside(req.webUrl, { title: req.title }); return; }
-    setState({ req, app, availability: await checkApp(app) });
+    // Tudo abre dentro do NOTHING: nenhuma app NOTHING passa a pessoa para outra app ou para o navegador do telefone.
+    inside(req.webUrl, { title: req.title });
   }, [inside]);
 
   const close = () => setState(null);

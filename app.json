@@ -44,6 +44,12 @@
     },
     "plugins": [
       "expo-font",
+      [
+        "expo-notifications",
+        {
+          "color": "#E5322D"
+        }
+      ],
       "expo-audio",
       [
         "expo-video",

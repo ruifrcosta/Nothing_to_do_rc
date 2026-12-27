@@ -213,10 +213,6 @@ function PlaceDetails({ hit, me, onRoute, onUseMine }: { hit: Hit; me: Place | n
   const name = nameOf(hit);
   const ll = `${hit.lat},${hit.lon}`;
   const osm = `https://www.openstreetmap.org/?mlat=${hit.lat}&mlon=${hit.lon}#map=17/${hit.lat}/${hit.lon}`;
-  const abrirNoutra = () => {
-    const url = Platform.OS === 'ios' ? `maps://?q=${encodeURIComponent(name)}&ll=${ll}` : `geo:${ll}?q=${ll}(${encodeURIComponent(name)})`;
-    Linking.openURL(url).catch(() => openExternal({ appId: 'none', webUrl: osm }));
-  };
   const partilhar = () => { Share.share({ message: `${name}\n${hit.display_name}\n${osm}` }).catch(() => {}); };
   return (
     <View style={{ gap: 14 }}>
@@ -245,7 +241,6 @@ function PlaceDetails({ hit, me, onRoute, onUseMine }: { hit: Hit; me: Place | n
       </View>
       <Button kind="ghost" label="Partilhar o local" onPress={partilhar} />
       {/* Opcional: a rota e o mapa ficam no NOTHING; outra app só se a pessoa escolher. */}
-      <Button kind="ghost" label="Abrir noutra app de mapas" onPress={abrirNoutra} />
     </View>
   );
 }

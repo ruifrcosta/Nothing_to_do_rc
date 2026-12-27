@@ -168,7 +168,7 @@ function BibleHome() {
         {(testament === 'at' ? OT : NT).map(([pt, id, n]) => <Row key={id} title={pt} subtitle={chaptersLabel(n)} onPress={() => openBook(id)} />)}
       </List>
 
-      <Button kind="ghost" label="Outras traduções" onPress={() => { try { openExternal({ appId: 'youversion', deepLink: 'youversion://', webUrl: 'https://www.bible.com', title: 'Bible.com', ask: true }); } catch {} }} />
+      <Button kind="ghost" label="Outras traduções" onPress={() => { try { openExternal({ appId: 'none', webUrl: 'https://www.bible.com/pt', title: 'Bible.com' }); } catch {} }} />
       <Attribution>Texto: Almeida Revista e Corrigida, edição de Lisboa de 1911, domínio público, via bible-api.com. Versículos offline: tradução de João Ferreira de Almeida.</Attribution>
     </Screen>
   );
