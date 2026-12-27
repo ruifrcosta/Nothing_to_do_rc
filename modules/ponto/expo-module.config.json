@@ -5,6 +5,7 @@
   "android": {
     "modules": [
       "expo.modules.ponto.PontoModule",
+      "expo.modules.ponto.PontoExtraModule",
       "expo.modules.ponto.MailModule",
       "expo.modules.ponto.KeyboardModule"
     ]

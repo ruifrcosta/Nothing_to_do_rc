@@ -578,19 +578,41 @@ export function SearchScreen() {
 }
 
 /** Aviso de versão nova no ecrã inicial, com instalação num toque. */
+const UPDATE_ERRORS: Record<string, string> = {
+  origem: 'O endereço da versão não é o do projecto.',
+  confirmacao: 'O Android não abriu o ecrã de confirmação.',
+};
+function updateErrorText(e: string | null) {
+  if (!e) return 'A actualização falhou. Tente de novo.';
+  if (UPDATE_ERRORS[e]) return UPDATE_ERRORS[e];
+  if (/^http /.test(e)) return `O servidor de versões respondeu ${e.slice(5)}. Tente de novo dentro de minutos.`;
+  if (/timeout|timed out|Unable to resolve|failed to connect/i.test(e)) return 'Sem ligação estável durante a descarga. Tente de novo com Wi-Fi.';
+  if (/conflict|signature|assinatura|INSTALL_FAILED_UPDATE_INCOMPATIBLE/i.test(e)) return 'O Android recusou: a versão instalada foi assinada de outra forma. Instale a nova a partir do link directo.';
+  if (/storage|space|espaço/i.test(e)) return 'Falta espaço no telefone para a versão nova.';
+  return `A actualização falhou (${e}). Tente de novo.`;
+}
+
 function UpdateBanner() {
   const u = useUpdate();
   const { progress, install } = useInstaller();
   const [note, setNote] = useState<string | null>(null);
   if (!u) return null;
-  const busy = progress.state === 'downloading' || progress.state === 'installing' || progress.state === 'confirm';
+  const st = progress.state;
+  const start = () => { setNote(null); const r = install(u); if (r === 'permission') setNote('Autorize o NOTHING a instalar actualizações e toque de novo em Actualizar.'); };
+  const text = st === 'downloading' ? `A descarregar, ${Math.max(0, progress.progress)}%`
+    : st === 'installing' ? 'A entregar ao instalador do Android.'
+    : st === 'confirm' ? 'Falta confirmar a instalação no ecrã do Android.'
+    : st === 'done' ? 'Instalada. O NOTHING reinicia com a versão nova.'
+    : 'Há uma versão nova do NOTHING. Descarrega aqui e o Android pede para confirmar a instalação.';
   return (
     <Card>
       <Dot size={20}>Versão {u.version}</Dot>
-      <T size={14} muted style={{ marginTop: 6 }}>{busy ? (progress.state === 'downloading' ? `A descarregar, ${Math.max(0, progress.progress)}%` : 'Confirme a instalação no ecrã do Android.') : 'Há uma versão nova do NOTHING. Descarrega aqui e o Android pede para confirmar a instalação.'}</T>
-      {progress.state === 'error' && <T size={13} style={{ marginTop: 6, color: '#E5322D' }}>A actualização falhou. Tente de novo.</T>}
+      <T size={14} muted style={{ marginTop: 6 }}>{text}</T>
+      {st === 'error' && <T size={13} style={{ marginTop: 6, color: '#E5322D' }}>{updateErrorText(progress.error)}</T>}
       {note && <T size={13} muted style={{ marginTop: 6 }}>{note}</T>}
-      {!busy && <View style={{ marginTop: 12 }}><Button kind="accent" label="Actualizar" onPress={() => { const r = install(u); if (r === 'permission') setNote('Autorize o NOTHING a instalar actualizações e toque de novo em Actualizar.'); }} /></View>}
+      {st === 'confirm' && !!Ponto?.confirmUpdate && <View style={{ marginTop: 12 }}><Button kind="accent" label="Confirmar instalação" onPress={() => { if (!Ponto?.confirmUpdate?.()) setNote('O Android não abriu a confirmação. Toque em Actualizar para descarregar de novo.'); }} /></View>}
+      {(st === 'idle' || st === 'error' || st === 'confirm') && <View style={{ marginTop: 12 }}><Button kind={st === 'confirm' ? 'ghost' : 'accent'} label={st === 'confirm' ? 'Descarregar de novo' : 'Actualizar'} onPress={start} /></View>}
+      {st === 'installing' && <View style={{ marginTop: 12 }}><Button kind="ghost" label="Tentar de novo" onPress={start} /></View>}
     </Card>
   );
 }

@@ -111,6 +111,8 @@ export type PontoNative = {
   canInstallUpdates(): boolean;
   openInstallPermission(): boolean;
   startUpdate(url: string): boolean;
+  /** Abre o ecrã de confirmação do Android guardado (versões antigas da app não têm). */
+  confirmUpdate?(): boolean;
   updateState(): { state: 'idle' | 'downloading' | 'confirm' | 'installing' | 'done' | 'error'; progress: number; error: string | null };
 
   // Controlo do telefone pelo FDAIE (serviço de acessibilidade que a pessoa liga nas definições do Android).
@@ -284,7 +286,34 @@ export type DeviceInfo = {
   hasPlayStore: boolean; hasAppGallery: boolean; isHuawei: boolean;
 };
 
-export const Ponto: PontoNative | null = Platform.OS === 'android' ? requireOptionalNativeModule<PontoNative>('Ponto') : null;
+/**
+ * O Android tem dois módulos nativos (Ponto e PontoExtra), porque o Kotlin limita o tamanho de cada um.
+ * Aqui juntam-se num só objecto: o resto da app continua a usar Ponto.qualquerFunção.
+ */
+function joinNative(): PontoNative | null {
+  if (Platform.OS !== 'android') return null;
+  const base = requireOptionalNativeModule<any>('Ponto');
+  const extra = requireOptionalNativeModule<any>('PontoExtra');
+  if (!base) return null;
+  if (!extra) return base as PontoNative;
+  const bound = new Map<PropertyKey, unknown>();
+  return new Proxy(base, {
+    get(t, k) {
+      if (bound.has(k)) return bound.get(k);
+      const own = t[k as any];
+      const src = own !== undefined ? t : extra;
+      const v = own !== undefined ? own : extra[k as any];
+      if (typeof v !== 'function') return v;
+      // Cada função corre com o seu próprio módulo como this (os eventos e as funções nativas precisam).
+      const f = v.bind(src);
+      bound.set(k, f);
+      return f;
+    },
+    has(t, k) { return (k in t) || (k in extra); },
+  }) as PontoNative;
+}
+
+export const Ponto: PontoNative | null = joinNative();
 
 // ---- NOTHING Store, ícones próprios das apps do NOTHING e pega do painel por cima das apps
 // (Store.kt, ModuleIcons.kt, Overlay.kt). Todas opcionais: faltam numa versão antiga da app instalada.

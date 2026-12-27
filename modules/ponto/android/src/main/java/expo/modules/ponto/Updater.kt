@@ -40,9 +40,24 @@ object Updater {
             (u.host != HOST || u.path.startsWith("/ruifrcosta/Nothing_to_do_rc/releases/"))
     } catch (e: Exception) { false }
 
+    /** Ecrã de confirmação do Android guardado, para abrir a partir da app quando o sistema não o deixa abrir sozinho. */
+    @Volatile var pendingConfirm: Intent? = null
+    @Volatile private var startedAt = 0L
+
+    /** Abre a confirmação da instalação a partir do ecrã visível (toque do utilizador). */
+    fun confirm(ctx: Context, act: android.app.Activity?): Boolean {
+        val i = pendingConfirm ?: return false
+        return try {
+            if (act != null) act.startActivity(i) else ctx.startActivity(Intent(i).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (e: Exception) { error = "confirmacao"; false }
+    }
+
     fun start(ctx: Context, url: String) {
         if (!allowed(url)) { state = "error"; error = "origem"; return }
-        if (state == "downloading" || state == "installing") return
+        // Uma descarga presa (rede caída, instalador que não respondeu) deixa de bloquear novas tentativas ao fim de 10 minutos.
+        if ((state == "downloading" || state == "installing") && System.currentTimeMillis() - startedAt < 600000) return
+        startedAt = System.currentTimeMillis(); pendingConfirm = null
         state = "downloading"; progress = 0; error = null
         Thread {
             try {
@@ -102,11 +117,13 @@ class UpdateReceiver : BroadcastReceiver() {
                 Updater.state = "confirm"
                 @Suppress("DEPRECATION")
                 val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-                confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                try { if (confirm != null) ctx.startActivity(confirm) } catch (e: Exception) { Updater.state = "error"; Updater.error = "confirmacao" }
+                Updater.pendingConfirm = confirm
+                // O Android 10 ou superior pode recusar em silêncio abrir ecrãs a partir de um receptor;
+                // nesse caso o aviso no ecrã inicial mostra o botão Confirmar instalação.
+                try { if (confirm != null) ctx.startActivity(Intent(confirm).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) {}
             }
-            PackageInstaller.STATUS_SUCCESS -> { Updater.state = "done"; Updater.progress = 100 }
-            else -> { Updater.state = "error"; Updater.error = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "instalacao" }
+            PackageInstaller.STATUS_SUCCESS -> { Updater.state = "done"; Updater.progress = 100; Updater.pendingConfirm = null }
+            else -> { Updater.pendingConfirm = null; Updater.state = "error"; Updater.error = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "instalacao" }
         }
     }
 }

@@ -113,7 +113,13 @@ export function animateValue(v: Animated.Value | Animated.ValueXY, toValue: numb
   opts: { spring?: { stiffness: number; damping: number; mass: number; overshootClamping: boolean }; duration?: number; velocity?: number; done?: () => void } = {}) {
   if (level === 'desligada') { (v as any).setValue(toValue); opts.done?.(); return null; }
   let a: Animated.CompositeAnimation;
-  if (level === 'completa' && opts.spring) a = Animated.spring(v as any, { toValue: toValue as any, velocity: opts.velocity as any, ...opts.spring, useNativeDriver: true });
+  // Atenção: com Animated.ValueXY, o React Native desdobra cada chave da configuração em x e y,
+  // por isso uma chave com valor undefined (por exemplo velocity) rebenta com "Cannot read property 'x'".
+  if (level === 'completa' && opts.spring) {
+    const cfg: any = { toValue, ...opts.spring, useNativeDriver: true };
+    if (typeof opts.velocity === 'number') cfg.velocity = v instanceof Animated.ValueXY ? { x: opts.velocity, y: opts.velocity } : opts.velocity;
+    a = Animated.spring(v as any, cfg);
+  }
   else a = Animated.timing(v as any, { toValue: toValue as any, duration: level === 'completa' ? (opts.duration ?? DUR.enter) : 140, easing: EASE_OUT, useNativeDriver: true });
   a.start(() => opts.done?.());
   return a;
