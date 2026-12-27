@@ -1,8 +1,8 @@
 /// <reference types="jest" />
 import {
   LIMITS, afterSend, batches, hostOf, nativeCrashParts, overflow, randomId, sanitizeData, sanitizeEvent, scrub, stripQuery, toWire, truncate,
-} from '../src/core/telemetry';
-import { fpsFrom, screenKey, stallFrom } from '../src/core/perf';
+} from '@nothing/core/telemetry';
+import { fpsFrom, screenKey, stallFrom } from '@nothing/core/perf';
 
 describe('telemetria: limpeza de texto', () => {
   test('tira parâmetros e fragmentos de endereços', () => {

@@ -1,0 +1,15 @@
+{
+  "name": "@nothing/app-carteira",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cartões, recibos e despesas, guardados no telefone.",
+  "main": "index.tsx",
+  "nothing": {
+    "nome": "Carteira",
+    "modulos": [
+      "wallet"
+    ],
+    "android": "com.osam.nothing.carteira",
+    "autonoma": true
+  }
+}

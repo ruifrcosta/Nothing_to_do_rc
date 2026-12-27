@@ -1,0 +1,15 @@
+{
+  "name": "@nothing/app-noticias",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Notícias de fontes abertas, por tema.",
+  "main": "index.tsx",
+  "nothing": {
+    "nome": "Notícias",
+    "modulos": [
+      "news"
+    ],
+    "android": "com.osam.nothing.noticias",
+    "autonoma": true
+  }
+}

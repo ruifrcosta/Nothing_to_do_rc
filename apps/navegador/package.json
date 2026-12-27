@@ -1,0 +1,15 @@
+{
+  "name": "@nothing/app-navegador",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Navegador interno com leitor de vídeo.",
+  "main": "index.tsx",
+  "nothing": {
+    "nome": "Navegador",
+    "modulos": [
+      "browser"
+    ],
+    "android": "com.osam.nothing.navegador",
+    "autonoma": true
+  }
+}

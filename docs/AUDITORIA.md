@@ -6,7 +6,7 @@ Data: 26/12/2026. Versão auditada: 1.0.11, depois corrigida na versão seguinte
 
 - Expo SDK 58, React Native 0.88, React 19, TypeScript. Uma actividade Android que é ao mesmo tempo app e ecrã inicial (filtro HOME).
 - Módulo nativo próprio em Kotlin (`modules/ponto`): lista de apps, ícones, central de notificações e controlo, widgets do Android, ecrã de bloqueio, fundo animado, actualizador, atalhos das Definições rápidas.
-- Navegação própria em pilha (`src/core/nav.tsx`). Cada app do NOTHING é um módulo registado em `src/modules`.
+- Navegação própria em pilha (`packages/core/nav.tsx`). Cada app do NOTHING é um módulo registado em `apps`.
 - Dados locais em AsyncStorage. Servidor opcional: Supabase só para o chat. O FDAIE corre no telefone (llama.rn).
 
 ## 2. Huawei

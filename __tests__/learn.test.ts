@@ -3,9 +3,9 @@ import {
   commandCategory, compactRows, contextSuggestions, dayWeight, daysPhrase, decay, detectRoutines, feedbackWeight, hashText, hourDistance,
   inferPreferences, keywords, minuteText, norm, predictNext, prefixBoost, prefixKeys, relevantFacts, replyOk, scoreFrequency, styleHint,
   timeWeight, transitionProbs, type Ev, type SuggestCtx,
-} from '../src/core/learn';
-import { rankGroups } from '../src/core/search';
-import { dueRoutines, proposalText } from '../src/modules/assistant/agent';
+} from '@nothing/core/learn';
+import { rankGroups } from '@nothing/core/search';
+import { dueRoutines, proposalText } from '../launcher/apps/assistant/agent';
 
 const DAY = 86400000;
 /** Data local: ano, mês (1 a 12), dia, hora, minuto. */

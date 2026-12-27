@@ -1,5 +1,5 @@
 /// <reference types="jest" />
-import { backoffMs, changedConversations, feedState } from '../src/modules/chat/feed';
+import { backoffMs, changedConversations, feedState } from '@nothing/app-chat/feed';
 
 describe('Conversas: sinais do tempo real', () => {
   test('converte linhas num mapa conversa para contador', () => {

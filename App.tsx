@@ -1,36 +1,37 @@
 // O registo de erros carrega primeiro, para apanhar também falhas ao carregar os módulos.
-import { recordError } from './src/core/errors';
+import { recordError } from '@nothing/core/errors';
 // Diagnóstico: fila local de erros e desempenho; só envia com autorização (Definições > Sobre > Registo de erros).
-import { startTelemetry } from './src/core/telemetry';
-import { markStartup, screenRendered } from './src/core/perf';
-import { DiagLayer } from './src/core/diagUi';
-import './src/modules';
+import { startTelemetry } from '@nothing/core/telemetry';
+import { markStartup, screenRendered } from '@nothing/core/perf';
+import { DiagLayer } from './launcher/diagUi';
+import './launcher/apps';
 import React, { Suspense, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Ponto } from './modules/ponto';
+import { Ponto } from '@nothing/native';
 import { Animated, Keyboard, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { DUR, EASE_OUT, isReduced, motionQuality, takeLaunchOrigin } from './src/ui/motion';
+import { DUR, EASE_OUT, isReduced, motionQuality, takeLaunchOrigin } from '@nothing/ui/motion';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ThemeProvider, useTheme } from './src/core/theme';
-import { HOME_KEY, MAX_ALIVE, NO_KEEP_ALIVE, NavProvider, ScreenScope, activeKey, aliveApps, depthOf, stackOf, useNav, useNavState, type Motion, type Route } from './src/core/nav';
-import { CentralEdge, CentralHost } from './src/central';
-import { Recents } from './src/recents';
-import { AppSkeleton } from './src/ui/skeleton';
-import { PlayerProvider } from './src/core/player';
-import { ExternalAppProvider } from './src/ui/ExternalAppSheet';
-import { MiniPlayer, resolveScreen } from './src/screens';
-import { FloatingVideo } from './src/modules/streaming/float';
-import { Intro } from './src/ui/intro';
-import { setLockDark, watchSystem } from './src/core/system';
-import { useWall } from './src/core/wallpaper';
+import { ThemeProvider, useTheme } from '@nothing/core/theme';
+import { HOME_KEY, MAX_ALIVE, NO_KEEP_ALIVE, NavProvider, ScreenScope, activeKey, aliveApps, depthOf, stackOf, useNav, useNavState, type Motion, type Route } from '@nothing/core/nav';
+import { CentralEdge, CentralHost } from '@nothing/services/central';
+import { Recents } from './launcher/recents';
+import { AppSkeleton } from '@nothing/ui/skeleton';
+import { PlayerProvider } from '@nothing/core/player';
+import { ExternalAppProvider } from '@nothing/services/ExternalAppSheet';
+import { MiniPlayer, resolveScreen } from './launcher/screens';
+import { FloatingVideo } from '@nothing/services/media/float';
+import { Intro } from '@nothing/ui/intro';
+import { setLockDark, watchSystem } from './launcher/system';
+import { useWall } from '@nothing/core/wallpaper';
 import { BlurTargetView } from 'expo-blur';
-import { Button, Dot, T, blurTarget } from './src/ui/kit';
-import { getModule } from './src/core/registry';
-import { ApiBridge } from './src/modules/assistant';
-import { startAutoSync } from './src/core/sync';
-import { ProfileVeil } from './src/home/profiles';
-import { LockGate, LockLayer } from './src/core/lock';
+import { Button, Dot, T, blurTarget } from '@nothing/ui/kit';
+import { getModule } from '@nothing/core/registry';
+import { ApiBridge } from './launcher/apps/assistant';
+import { startAutoSync } from '@nothing/services/sync';
+import { ProfileVeil } from './launcher/home/profiles';
+import { LockGate, LockLayer } from '@nothing/services/lock';
+import { SOLO } from '@nothing/core/solo';
 
 /**
  * Transição entre ecrãs: ao avançar, o novo ecrã entra 24 px da direita; ao voltar, da esquerda;
@@ -233,7 +234,8 @@ function Shell() {
   // Diagnóstico: recolha local desde o arranque; o envio depende da resposta à pergunta dos relatórios.
   useEffect(() => { try { startTelemetry(); markStartup(); } catch {} }, []);
   // O bloqueio segue o tema do NOTHING; a verificação de actualizações corre ao abrir e ao voltar.
-  useEffect(() => { try { setLockDark(theme.mode === 'dark'); watchSystem(); } catch (e) { recordError(e, { module: 'inicio' }); } }, [theme.mode]);
+  // Numa app autónoma não há bloqueio nem actualizações próprias: o launcher e a NOTHING Store tratam delas.
+  useEffect(() => { if (SOLO) return; try { setLockDark(theme.mode === 'dark'); watchSystem(); } catch (e) { recordError(e, { module: 'inicio' }); } }, [theme.mode]);
   const wall = useWall();
   const onHome = route.moduleId === null && route.screen === 'home';
   // No ecrã inicial com imagem de fundo, a janela fica transparente e vê-se o fundo do Android.
@@ -242,7 +244,8 @@ function Shell() {
   const visited = useRef(new Set<string>());
   if (nav.active) visited.current.add(nav.active);
   const seen = { ...nav, order: nav.order.filter((id) => visited.current.has(id)) };
-  const ctxs = [HOME_KEY, ...aliveApps(seen, MAX_ALIVE, NO_KEEP_ALIVE)];
+  // A app autónoma não tem ecrã inicial: só as camadas das suas apps.
+  const ctxs = [...(SOLO ? [] : [HOME_KEY]), ...aliveApps(seen, MAX_ALIVE, NO_KEEP_ALIVE)];
   return (
     <View style={{ flex: 1, backgroundColor: showWall ? 'transparent' : theme.bg, ...(Platform.OS === 'web' ? { height: '100%' as any } : {}) }}>
       <StatusBar style={showWall ? (wall.analysis && wall.analysis.luminance > 0.6 ? 'dark' : 'light') : theme.mode === 'dark' ? 'light' : 'dark'} />
@@ -260,12 +263,16 @@ function Shell() {
       </BlurTargetView>
       <Boundary moduleId="leitor"><MiniPlayer /></Boundary>
       <Boundary moduleId="video"><FloatingVideo /></Boundary>
-      <Boundary moduleId="assistant"><ApiBridge /></Boundary>
-      {!onHome && <Boundary moduleId="central"><CentralEdge /></Boundary>}
-      <Boundary moduleId="central"><CentralHost /></Boundary>
-      <Boundary moduleId="recentes"><Recents /></Boundary>
-      <Boundary moduleId="intro"><Intro /></Boundary>
-      <Boundary moduleId="ambientes"><ProfileVeil /></Boundary>
+      {!SOLO && (
+        <>
+          <Boundary moduleId="assistant"><ApiBridge /></Boundary>
+          {!onHome && <Boundary moduleId="central"><CentralEdge /></Boundary>}
+          <Boundary moduleId="central"><CentralHost /></Boundary>
+          <Boundary moduleId="recentes"><Recents /></Boundary>
+          <Boundary moduleId="intro"><Intro /></Boundary>
+          <Boundary moduleId="ambientes"><ProfileVeil /></Boundary>
+        </>
+      )}
       <Boundary moduleId="diagnostico"><DiagLayer /></Boundary>
       <Boundary moduleId="seguranca"><LockLayer /></Boundary>
     </View>

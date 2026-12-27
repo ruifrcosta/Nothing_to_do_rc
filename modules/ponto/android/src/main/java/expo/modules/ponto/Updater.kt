@@ -53,7 +53,8 @@ object Updater {
         } catch (e: Exception) { error = "confirmacao"; false }
     }
 
-    fun start(ctx: Context, url: String) {
+    fun start(ctx: Context, url: String, sha256: String? = null) {
+        val expected = sha256?.lowercase()?.removePrefix("sha256:")?.takeIf { it.length == 64 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
         if (!allowed(url)) { state = "error"; error = "origem"; return }
         // Uma descarga presa (rede caída, instalador que não respondeu) deixa de bloquear novas tentativas ao fim de 10 minutos.
         if ((state == "downloading" || state == "installing") && System.currentTimeMillis() - startedAt < 600000) return
@@ -82,6 +83,7 @@ object Updater {
                     }
                     if (conn.responseCode != 200) throw Exception("http ${conn.responseCode}")
                     val total = conn.contentLengthLong
+                    val md = java.security.MessageDigest.getInstance("SHA-256")
                     session.openWrite("nothing.apk", 0, if (total > 0) total else -1).use { out ->
                         conn.inputStream.use { inp ->
                             val buf = ByteArray(64 * 1024)
@@ -90,6 +92,7 @@ object Updater {
                                 val n = inp.read(buf)
                                 if (n < 0) break
                                 out.write(buf, 0, n)
+                                md.update(buf, 0, n)
                                 done += n
                                 if (total > 0) progress = ((done * 100) / total).toInt()
                             }
@@ -97,6 +100,10 @@ object Updater {
                         session.fsync(out)
                     }
                     conn.disconnect()
+                    // Com o resumo publicado pelo GitHub, um ficheiro alterado ou incompleto nunca chega ao instalador.
+                    if (expected != null && md.digest().joinToString("") { "%02x".format(it) } != expected) {
+                        session.abandon(); throw Exception("verificacao")
+                    }
                     state = "installing"
                     val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
                     val pending = PendingIntent.getBroadcast(ctx, id, Intent(ctx, UpdateReceiver::class.java).setPackage(ctx.packageName), flags)

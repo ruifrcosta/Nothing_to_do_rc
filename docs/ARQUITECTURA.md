@@ -1,0 +1,77 @@
+# Arquitectura do NOTHING
+
+O repositório é um monorepo com workspaces npm. O launcher e as apps NOTHING partilham o mesmo código, mas cada app é um pacote com versão própria e pode ser compilada como app Android autónoma.
+
+## Estrutura
+
+```
+App.tsx, index.ts, app.json, app.config.js   Projecto Expo (launcher e apps autónomas)
+launcher/          Launcher: ecrã inicial, gaveta, definições, FDAIE (apps/assistant), Ponto (apps/ponto)
+apps/<nome>/       Apps NOTHING, uma por pasta, cada uma com package.json e versão
+packages/core      @nothing/core: navegação, dados locais, tema, rede, erros, telemetria, leitor de áudio
+packages/ui        @nothing/ui: componentes, ícones de traço fino, animação
+packages/services  @nothing/services: contas e sincronização (Neon), media, rede, PDF, central de notificações
+packages/native    @nothing/native: ponte para o módulo nativo em modules/ponto (Kotlin)
+modules/ponto      Módulo Expo local com o código Android
+plugins/           Plugins de configuração do Expo (manifesto, assinatura, canais)
+db/neon            Esquema, funções e migrações do Neon
+```
+
+## Regras de dependência
+
+| Camada | Pode importar |
+|---|---|
+| native | nada do projecto |
+| core | native |
+| ui | core, native |
+| services | core, ui, native |
+| apps/<nome> | services, ui, core, native |
+| launcher | tudo |
+
+Uma app nunca importa outra app. O que duas apps precisam passa para `packages/services`. Entre pacotes usa-se o nome do pacote (`@nothing/core/nav`); caminhos relativos só dentro do mesmo pacote.
+
+O teste `__tests__/arquitectura.test.ts` verifica estas regras em cada compilação e em cada pull request.
+
+## Apps NOTHING
+
+| Pasta | App | Pacote Android autónomo |
+|---|---|---|
+| agenda | Calendário | com.osam.nothing.agenda |
+| anime | Anime e manga | com.osam.nothing.anime |
+| biblia | Bíblia | com.osam.nothing.biblia |
+| carteira | Carteira | com.osam.nothing.carteira |
+| catalogo | APIs | com.osam.nothing.catalogo |
+| chat | Conversas | com.osam.nothing.chat |
+| correio | Correio | com.osam.nothing.correio |
+| leitura | Leitura | com.osam.nothing.leitura |
+| mapas | Mapas | com.osam.nothing.mapas |
+| motivacao | Motivação | com.osam.nothing.motivacao |
+| musica | Música | com.osam.nothing.musica |
+| navegador | Navegador | com.osam.nothing.navegador |
+| notas | Notas | com.osam.nothing.notas |
+| noticias | Notícias | com.osam.nothing.noticias |
+| pdf | PDF | com.osam.nothing.pdf |
+| radio | Rádio | com.osam.nothing.radio |
+| saude | Saúde, Jejum, Bem-estar e Treino | com.osam.nothing.saude |
+| som | Centro de som | com.osam.nothing.som |
+| store | NOTHING Store | com.osam.nothing.store |
+| streaming | Filmes e séries | com.osam.nothing.streaming |
+| tarefas | Tarefas | com.osam.nothing.tarefas |
+
+A família Saúde é um só pacote porque as quatro apps partilham dados e ecrãs.
+
+## Versões
+
+- Launcher: `1.0.<número da compilação>`, etiqueta `v1.0.N`, ficheiro `nothing.apk`.
+- Cada app: versão semântica em `apps/<nome>/package.json`, etiqueta `<nome>-v<versão>`, ficheiro `nothing-<nome>.apk`. O versionCode vem da versão (1.2.3 dá 1002003).
+- Publicar uma app: subir a versão no package.json dela, com `"publicar": true` em `nothing`. O workflow Compilar apps NOTHING compila e publica só as apps cuja versão ainda não tem lançamento. Também se pode pedir à mão em Actions.
+
+## App autónoma
+
+`NOTHING_APP=<nome>` muda a compilação (app.config.js): nome, pacote Android, versão e ícone da app; sem ecrã inicial, sem widgets, mosaicos, teclado, acessibilidade nem modelo local (plugins/withSolo.js, react-native.config.js). Em JavaScript, `SOLO` (`@nothing/core/solo`) abre a app directamente e esconde as camadas do launcher.
+
+## Acrescentar uma app
+
+1. Criar `apps/<nome>/` com `index.tsx` (registerModule) e `package.json` igual aos outros (nome `@nothing/app-<nome>`, versão, bloco `nothing`).
+2. Acrescentar `import '@nothing/app-<nome>';` em `launcher/apps.ts` e a dependência no package.json da raiz.
+3. `npm install`, `npm test`, e `python3 scripts/icones-modulos.py` para o ícone próprio.

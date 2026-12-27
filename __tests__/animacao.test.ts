@@ -1,5 +1,5 @@
 import { Animated } from 'react-native';
-import { animateValue, SPRING } from '../src/ui/motion';
+import { animateValue, SPRING } from '@nothing/ui/motion';
 
 // Erro enviado pelo Rui: "inicio:home: Cannot read property 'x' of undefined at WidgetBox".
 // Com Animated.ValueXY, uma chave undefined na configuração da mola rebentava o ecrã inicial.

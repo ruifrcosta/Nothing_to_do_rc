@@ -1,5 +1,5 @@
 /// <reference types="jest" />
-import { API, API_TYPES, apiPrompt, isInternalAction, parseApiUrl, runApi, setApiHandler } from '../src/core/api';
+import { API, API_TYPES, apiPrompt, isInternalAction, parseApiUrl, runApi, setApiHandler } from '@nothing/core/api';
 
 describe('API do NOTHING', () => {
   test('cada acção tem tipo único, título e exemplo', () => {

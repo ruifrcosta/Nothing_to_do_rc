@@ -1,0 +1,15 @@
+{
+  "name": "@nothing/app-catalogo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Catálogo de APIs públicas usadas pelo NOTHING.",
+  "main": "index.tsx",
+  "nothing": {
+    "nome": "APIs",
+    "modulos": [
+      "catalog"
+    ],
+    "android": "com.osam.nothing.catalogo",
+    "autonoma": true
+  }
+}

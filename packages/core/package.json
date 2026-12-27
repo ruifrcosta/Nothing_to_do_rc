@@ -1,0 +1,6 @@
+{
+  "name": "@nothing/core",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Núcleo do NOTHING: navegação, dados locais, tema, rede, erros e telemetria. Não depende de nenhuma app."
+}

@@ -1,0 +1,15 @@
+{
+  "name": "@nothing/app-agenda",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Calendário do telefone e eventos locais.",
+  "main": "index.tsx",
+  "nothing": {
+    "nome": "Agenda",
+    "modulos": [
+      "calendar"
+    ],
+    "android": "com.osam.nothing.agenda",
+    "autonoma": true
+  }
+}

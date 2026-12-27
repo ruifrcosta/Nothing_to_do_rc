@@ -1,8 +1,8 @@
 /// <reference types="jest" />
-import { parseQuick } from '../src/modules/tasks/parse';
-import { applyFormat, continueList, foldKeep, highlightParts, masonry, matches, noteWeight, snippet, wordCount } from '../src/modules/notes/logic';
-import { cleanRecords, hashKey, htmlToPlain, mergeWithDisk, pathOf, tableHtml, textToHtml, titleFromName, uriOf } from '../src/modules/pdf/native';
-import { chunks, cmdJs, parseMsg, viewerHtml, PDFJS_VERSION } from '../src/modules/pdf/viewer';
+import { parseQuick } from '@nothing/app-tarefas/parse';
+import { applyFormat, continueList, foldKeep, highlightParts, masonry, matches, noteWeight, snippet, wordCount } from '@nothing/app-notas/logic';
+import { cleanRecords, hashKey, htmlToPlain, mergeWithDisk, pathOf, tableHtml, textToHtml, titleFromName, uriOf } from '@nothing/services/pdf/native';
+import { chunks, cmdJs, parseMsg, viewerHtml, PDFJS_VERSION } from '@nothing/app-pdf/viewer';
 
 // Sábado, 26/12/2026, 10:00 (hora local).
 const NOW = new Date(2026, 11, 26, 10, 0);
@@ -178,8 +178,8 @@ describe('Tarefas: vistas', () => {
   beforeAll(() => { jest.useFakeTimers({ now: new Date(2026, 11, 26, 10, 0) }); });
   afterAll(() => { jest.useRealTimers(); });
   // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const { newTask } = require('../src/modules/tasks/store');
-  const { todaySections, upcomingSections, listSections, listProgress, dayProgress, searchTasks } = require('../src/modules/tasks/views');
+  const { newTask } = require('@nothing/app-tarefas/store');
+  const { todaySections, upcomingSections, listSections, listProgress, dayProgress, searchTasks } = require('@nothing/app-tarefas/views');
   const today = '2026-12-26';
   const doneAt = new Date(2026, 11, 26, 9).getTime();
   const tasks = [

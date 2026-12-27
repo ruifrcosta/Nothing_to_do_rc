@@ -2,7 +2,7 @@
 
 Data: 26/12/2026. Fonte: pesquisa dos endereços em src/ (constantes de base, getJson, getText e fetch). Complementa docs/APIS.md, que regista a verificação de cada fonte.
 
-## Regras comuns (src/core/http.ts e src/core/useResource.ts)
+## Regras comuns (packages/core/http.ts e packages/core/useResource.ts)
 
 - Tempo limite por pedido (20 s por omissão, 15 s na maioria das fontes, 25 s no Overpass).
 - Uma nova tentativa em 429 e 5xx, com espera de 0,8 s a 1,6 s.

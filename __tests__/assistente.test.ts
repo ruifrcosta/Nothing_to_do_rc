@@ -3,15 +3,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // O agente lê tempo, agenda e localização; nos testes essas fontes não existem.
 jest.mock('expo-calendar/legacy', () => ({ getCalendarPermissionsAsync: jest.fn(async () => ({ status: 'denied' })) }));
-jest.mock('../src/modules/maps/location', () => ({ getPlace: jest.fn(async () => { throw new Error('sem localização'); }) }));
-jest.mock('../src/modules/maps/weather', () => ({ describe: jest.fn(() => ''), getWeather: jest.fn() }));
-jest.mock('../src/modules/calendar', () => ({ readEvents: jest.fn(async () => ({ events: [] })) }));
+jest.mock('@nothing/services/geo/location', () => ({ getPlace: jest.fn(async () => { throw new Error('sem localização'); }) }));
+jest.mock('@nothing/services/geo/weather', () => ({ describe: jest.fn(() => ''), getWeather: jest.fn() }));
+jest.mock('@nothing/app-agenda', () => ({ readEvents: jest.fn(async () => ({ events: [] })) }));
 
-import { contextAnswer, memory, memoryCommand, routineCommand, routines, splitCommands, suggestions } from '../src/modules/assistant/agent';
-import { isStopPhrase, parseYesNo, shortForSpeech, speechText, voiceErrorText, wakeMatch } from '../src/modules/assistant/voice';
-import { isRisky, resultText, screenSummary } from '../src/modules/assistant/control';
-import { contextLine, LOOKS_LIKE_ACTION } from '../src/modules/assistant/prompt';
-import { fold } from '../src/core/launcher';
+import { contextAnswer, memory, memoryCommand, routineCommand, routines, splitCommands, suggestions } from '../launcher/apps/assistant/agent';
+import { isStopPhrase, parseYesNo, shortForSpeech, speechText, voiceErrorText, wakeMatch } from '../launcher/apps/assistant/voice';
+import { isRisky, resultText, screenSummary } from '../launcher/apps/assistant/control';
+import { contextLine, LOOKS_LIKE_ACTION } from '../launcher/apps/assistant/prompt';
+import { fold } from '@nothing/core/launcher';
 
 beforeEach(async () => { await AsyncStorage.clear(); });
 

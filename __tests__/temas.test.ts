@@ -2,10 +2,10 @@
 /// <reference types="node" />
 import fs from 'fs';
 import path from 'path';
-import { filterThemes, READY_THEMES } from '../src/core/themes';
-import { ACCENTS } from '../src/core/theme';
-import { LOCK_STYLES } from '../src/core/system';
-import { WIDGETS } from '../src/home/widgets';
+import { filterThemes, READY_THEMES } from '../launcher/themes';
+import { ACCENTS } from '@nothing/core/theme';
+import { LOCK_STYLES } from '../launcher/system';
+import { WIDGETS } from '../launcher/home/widgets';
 
 const ROOT = path.join(__dirname, '..');
 const SURFACES = ['claro', 'escuro', 'vidro-claro', 'vidro-escuro'];
@@ -44,10 +44,10 @@ describe('temas prontos', () => {
   });
 
   test('cada fundo referido existe em assets/temas', () => {
-    const src = fs.readFileSync(path.join(ROOT, 'src/core/themes.ts'), 'utf8');
+    const src = fs.readFileSync(path.join(ROOT, 'launcher/themes.ts'), 'utf8');
     const files = [...src.matchAll(/wallpaper:\s*require\('([^']+)'\)/g)].map((m) => m[1]);
     expect(files.length).toBe(READY_THEMES.length);
-    for (const f of files) expect(fs.existsSync(path.join(ROOT, 'src/core', f))).toBe(true);
+    for (const f of files) expect(fs.existsSync(path.join(ROOT, 'launcher', f))).toBe(true);
   });
 
   test('filtros dividem os temas sem perder nenhum', () => {

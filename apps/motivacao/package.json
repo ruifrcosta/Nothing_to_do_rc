@@ -1,0 +1,15 @@
+{
+  "name": "@nothing/app-motivacao",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Frases e objectivos do dia.",
+  "main": "index.tsx",
+  "nothing": {
+    "nome": "Motivação",
+    "modulos": [
+      "motivation"
+    ],
+    "android": "com.osam.nothing.motivacao",
+    "autonoma": true
+  }
+}

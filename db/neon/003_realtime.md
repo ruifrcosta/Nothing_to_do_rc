@@ -53,14 +53,14 @@ O texto seguinte descreve o estado do projecto antigo, agora "FDAIE antigo (PG17
    - tem `NEON_REALTIME_SECRET` como variável secreta da função (environment), nunca em ficheiros.
    A pessoa só recebe sinais das conversas de que é membro, porque as linhas do feed só existem para
    membros e o filtro vem do JWT verificado.
-3. A app (src/modules/chat/backend.ts, watch()) abre o WebSocket da função, e a cada sinal volta a ler
+3. A app (apps/chat/backend.ts, watch()) abre o WebSocket da função, e a cada sinal volta a ler
    pelo Data API, onde a RLS continua a decidir o que vê. Com a ligação em baixo, mantém a consulta
    periódica actual (4 s numa conversa, 30 s na caixa de entrada); com a ligação activa, consulta de
-   segurança de 60 em 60 segundos. Só o URL público da função vai para src/core/env.ts.
+   segurança de 60 em 60 segundos. Só o URL público da função vai para packages/core/env.ts.
 
 ## Decisão necessária
 
 Criar um projecto Neon novo em Postgres 18 na mesma região (as tabelas das Conversas estão vazias:
 0 perfis, 0 mensagens a 2026-12-27), voltar a aplicar 001 e 002, ligar Neon Auth e Data API, actualizar
-os dois URLs em src/core/env.ts e só então aplicar este desenho. Até lá a app continua com a consulta
+os dois URLs em packages/core/env.ts e só então aplicar este desenho. Até lá a app continua com a consulta
 periódica.

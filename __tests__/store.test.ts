@@ -5,10 +5,10 @@ import {
   aliasLink, antiLabel, categoryCounts, categoryLabel, featured, fileUrl, formatSize, htmlToText, inCategory, installMessage, isStale,
   licenceLabel, mergeRepos, newest, parseDetails, parseList, recentlyUpdated, search, statusOf, updatesFor, visible, OTHER_CATEGORY,
   type StoreApp,
-} from '../src/modules/store/logic';
+} from '@nothing/app-store/logic';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const plugin = require('../plugins/withModuleIcons');
+const plugin = require('../plugins/withModuleIcons.js');
 
 const SHA = 'a'.repeat(64);
 function app(p: Partial<StoreApp> & { p: string }): StoreApp {

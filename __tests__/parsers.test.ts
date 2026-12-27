@@ -1,11 +1,11 @@
 /// <reference types="jest" />
-import { parseRef } from '../src/modules/bible/books';
-import { fromIntent, hostOf, toUrl } from '../src/modules/browser/engine';
-import { guessProvider, guessServers } from '../src/modules/mail/providers';
-import { addressList, htmlToText, initials, sizeLabel } from '../src/modules/mail/store';
-import { licenceLabel, looksEnglish, seconds, stripHtml, subjects } from '../src/modules/streaming/sources';
-import { htmlParagraphs } from '../src/modules/reading/sources';
-import { qs } from '../src/core/http';
+import { parseRef } from '@nothing/app-biblia/books';
+import { fromIntent, hostOf, toUrl } from '@nothing/services/web/engine';
+import { guessProvider, guessServers } from '@nothing/app-correio/providers';
+import { addressList, htmlToText, initials, sizeLabel } from '@nothing/app-correio/store';
+import { licenceLabel, looksEnglish, seconds, stripHtml, subjects } from '@nothing/app-streaming/sources';
+import { htmlParagraphs } from '@nothing/app-leitura/sources';
+import { qs } from '@nothing/core/http';
 
 describe('Bíblia: referências', () => {
   test('livro, capítulo e versículo', () => {

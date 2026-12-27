@@ -1,8 +1,8 @@
 /// <reference types="jest" />
-import { ANIME_CHANNELS, episodeNumber, episodesFor, FILM_CHANNELS, isExtra, matchesTitle, normTitle, parseFeed, parseSearch, uploadsList, validChannelId, channelSearchPage } from '../src/modules/streaming/youtube';
-import { cleanList, finished, progressOf, removeKey, toggleItem, upsertResume, type LibItem } from '../src/modules/streaming/library';
-import { byDecade, byDuration, DECADES, DURATIONS, filmsUrl } from '../src/modules/streaming/sources';
-import { TV_CHANNELS, TV_GROUPS } from '../src/data/offline';
+import { ANIME_CHANNELS, episodeNumber, episodesFor, FILM_CHANNELS, isExtra, matchesTitle, normTitle, parseFeed, parseSearch, uploadsList, validChannelId, channelSearchPage } from '@nothing/services/media/youtube';
+import { cleanList, finished, progressOf, removeKey, toggleItem, upsertResume, type LibItem } from '@nothing/services/media/library';
+import { byDecade, byDuration, DECADES, DURATIONS, filmsUrl } from '@nothing/app-streaming/sources';
+import { TV_CHANNELS, TV_GROUPS } from '@nothing/services/offline';
 
 const FEED = `<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">

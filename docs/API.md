@@ -71,4 +71,4 @@ Limites fixos:
 - Só APIs oficiais do Android (alarmes e temporizadores pela app de relógio, marcador, calendário, notificações autorizadas, fundos) e fontes públicas já listadas no README.
 - A chamada nunca começa sozinha: `call` abre o marcador e a pessoa toca em ligar.
 - Nada de engenharia inversa de serviços privados de terceiros. Se um serviço não tem API pública, o NOTHING abre a app ou o site oficial.
-- O código está em `src/core/api.ts`; as acções executam-se em `src/modules/assistant/index.tsx` (função `runAction`) e as tarefas em vários passos em `src/modules/assistant/control.ts`.
+- O código está em `packages/core/api.ts`; as acções executam-se em `launcher/apps/assistant/index.tsx` (função `runAction`) e as tarefas em vários passos em `launcher/apps/assistant/control.ts`.

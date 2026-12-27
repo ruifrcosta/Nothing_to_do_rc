@@ -80,7 +80,7 @@ O Realtime não aceita consultas sobre tabelas com RLS, por isso as mensagens nu
    existem para membros e o utilizador vem do JWT verificado.
 5. Quando o `seq` de uma conversa muda, a app volta a ler pelo Data API, onde a RLS decide o que vê.
 
-Na app (`src/modules/chat/realtime.ts` e `watch()` em `backend.ts`): com a ligação activa há uma
+Na app (`apps/chat/realtime.ts` e `watch()` em `backend.ts`): com a ligação activa há uma
 consulta de segurança de 60 em 60 segundos; sem ligação, volta a consultar de 4 em 4 segundos numa
 conversa e de 30 em 30 segundos na caixa de entrada, e tenta religar com espera de 2 s até 60 s.
 Em segundo plano a ligação fecha. Ao sair da conta a ligação é fechada.

@@ -2,7 +2,7 @@
 import {
   EXTERNAL, HOME_KEY, MAX_APPS, activeKey, aliveApps, backOutcome, depthOf, initialNavState, navReducer, serializeTasks, topRoute,
   type NavAction, type NavState,
-} from '../src/core/navState';
+} from '@nothing/core/navState';
 
 const run = (...actions: NavAction[]) => actions.reduce<NavState>((s, a) => navReducer(s, a), initialNavState());
 

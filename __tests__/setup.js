@@ -1,6 +1,6 @@
 /* Preparação comum: armazenamento em memória e módulo nativo do NOTHING ausente (como fora do Android). */
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
-jest.mock('../modules/ponto', () => ({ Ponto: null }));
+jest.mock('@nothing/native', () => ({ Ponto: null }));
 // Módulos nativos de som e vídeo: os testes não tocam média.
 jest.mock('expo-audio', () => ({
   setAudioModeAsync: jest.fn(async () => {}),
@@ -10,13 +10,13 @@ jest.mock('expo-audio', () => ({
 }));
 jest.mock('expo-video', () => ({ useVideoPlayer: jest.fn(() => ({})), VideoView: 'VideoView' }));
 // motion.ts mede os fotogramas 4 s depois de carregar; nos testes esse temporizador fica num relógio falso e nunca corre.
-jest.mock('../src/ui/motion', () => {
+jest.mock('@nothing/ui/motion', () => {
   jest.useFakeTimers();
-  const actual = jest.requireActual('../src/ui/motion');
+  const actual = jest.requireActual('@nothing/ui/motion');
   jest.useRealTimers();
   return actual;
 });
-// SQLite (src/core/db.ts): base vazia em memória, sem módulo nativo. Escritas não falham, leituras devolvem vazio.
+// SQLite (packages/core/db.ts): base vazia em memória, sem módulo nativo. Escritas não falham, leituras devolvem vazio.
 // Um teste que precise de dados próprios pode substituir este mock com jest.mock('expo-sqlite', ...).
 jest.mock('expo-sqlite', () => {
   const makeDb = () => ({

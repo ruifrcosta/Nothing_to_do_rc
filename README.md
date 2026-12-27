@@ -182,7 +182,7 @@ Algumas funções abrem outra app. O NOTHING verifica primeiro se essa app está
 - O Android não permite que uma app instale outras da Play Store sem confirmação do utilizador. Por isso o NOTHING nunca simula uma instalação.
 - Na versão Web o navegador não deixa saber o que está instalado; o alerta diz isso e oferece as mesmas opções.
 
-A lista está em `src/core/externalApps.ts` e os pacotes em `plugins/withAndroidQueries.js` (obrigatório a partir do Android 11 para a detecção funcionar).
+A lista está em `packages/core/externalApps.ts` e os pacotes em `plugins/withAndroidQueries.js` (obrigatório a partir do Android 11 para a detecção funcionar).
 
 ## 2. Fontes de dados
 
@@ -257,24 +257,18 @@ No Expo Go a detecção de apps externas não é fiável; use uma build de desen
 
 ## 6. Arquitectura
 
+Monorepo com workspaces npm: o launcher e 21 apps NOTHING, cada app com versão própria e compilável como app Android autónoma. Detalhes e regras de dependência em [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md); distribuição, assinatura e lojas em [docs/DISTRIBUICAO.md](docs/DISTRIBUICAO.md).
+
 ```
-App.tsx                      fornecedores e ecrã actual
-src/core/
-  registry.ts                registo de módulos
-  nav.tsx                    navegação em pilha (botão voltar do Android incluído)
-  http.ts                    pedidos com tempo limite, nova tentativa e cache
-  useResource.ts             estado uniforme: directo, última versão guardada, offline
-  search.ts                  pesquisa global em paralelo
-  player.tsx                 leitor de áudio único
-  externalApps.ts            catálogo e detecção de apps externas
-  theme.tsx                  tema claro e escuro
-  usage.ts                   ordem personalizada pelos módulos mais usados
-  preview.ts                 adaptador da pré-visualização web
-src/ui/                      componentes e alerta de app em falta
-src/modules/<módulo>/        um módulo por pasta
-src/data/offline.ts          conteúdo próprio para quando não há rede
-supabase/                    migração do chat e função do assistente
-plugins/withAndroidQueries.js  pacotes e esquemas visíveis no Android 11+
+App.tsx, app.config.js       launcher e apps autónomas (NOTHING_APP=<nome>)
+launcher/                    ecrã inicial, gaveta, definições, FDAIE, Ponto
+apps/<nome>/                 apps NOTHING, cada uma com package.json e versão
+packages/core                @nothing/core: navegação, dados locais, tema, rede, erros
+packages/ui                  @nothing/ui: componentes, ícones, animação
+packages/services            @nothing/services: contas, sincronização, media, PDF, central
+packages/native              @nothing/native: ponte para modules/ponto (Kotlin)
+plugins/                     manifesto, assinatura, canal Play, apps autónomas
+db/neon                      esquema e funções do Neon
 ```
 Tecnologia: Expo SDK 58, React Native 0.88, TypeScript, expo-audio, expo-video, expo-location, AsyncStorage, Supabase JS. Identidade visual: monocromático com acento vermelho `#E5322D`, fonte de pontos DotoRedondo (SIL Open Font License).
 
@@ -286,9 +280,9 @@ O que o Android obriga a confirmar no telefone: escolher o ecrã inicial, aplica
 
 ## 7. Acrescentar um módulo
 
-1. Crie `src/modules/<nome>/index.tsx`.
+1. Crie `apps/<nome>/index.tsx` e `apps/<nome>/package.json` (ver docs/ARQUITECTURA.md).
 2. Chame `registerModule({ id, title, glyph, tagline, screens: { index: Ecra }, HomeCard?, search?, sources })`.
-3. Acrescente `import './<nome>';` em `src/modules/index.ts`.
+3. Acrescente `import '@nothing/app-<nome>';` em `launcher/apps.ts`, a dependência no package.json da raiz, e corra `npm install`.
 
 O atalho, o cartão da página inicial, a pesquisa global e a lista de fontes passam a incluir o módulo sem mais alterações. Use `getJson` e `useResource` para pedidos, e `useExternalApp` para abrir outras apps.
 

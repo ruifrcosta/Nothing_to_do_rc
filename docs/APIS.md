@@ -25,8 +25,8 @@ Escolhidas a partir do catálogo public-apis/public-apis e confirmadas na págin
 | Assistente | Modelo de linguagem via Edge Function | Segredo no servidor | Custo por utilização do fornecedor do modelo | Função pronta, não publicada |
 
 ## Regras aplicadas no código
-- Pedidos com tempo limite, uma nova tentativa em 429 e 5xx, cache em memória e em disco (src/core/http.ts).
-- Cada ecrã mostra a origem dos dados: directo, última versão guardada ou conteúdo offline do NOTHING (src/core/useResource.ts).
+- Pedidos com tempo limite, uma nova tentativa em 429 e 5xx, cache em memória e em disco (packages/core/http.ts).
+- Cada ecrã mostra a origem dos dados: directo, última versão guardada ou conteúdo offline do NOTHING (packages/core/useResource.ts).
 - Pesquisa global com espera de 600 ms e Nominatim limitado a 1 pedido por segundo.
 - Atribuições visíveis no fundo de cada módulo e em Definições, Fontes e licenças.
 

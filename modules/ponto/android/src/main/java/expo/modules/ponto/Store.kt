@@ -62,6 +62,23 @@ object Store {
         u.protocol == "https" && u.host in INDEX_HOSTS
     } catch (e: Exception) { false }
 
+    /** Instalações: os repositórios do índice e os lançamentos das apps NOTHING no GitHub do projecto. */
+    private fun installAllowed(url: String): Boolean = indexAllowed(url) || try {
+        val u = URL(url)
+        u.protocol == "https" && u.host == "github.com" && u.path.startsWith("/ruifrcosta/Nothing_to_do_rc/releases/download/")
+    } catch (e: Exception) { false }
+
+    /** Ecrã de confirmação do Android guardado, para abrir a partir da Store quando o sistema não o abre sozinho. */
+    @Volatile var pendingConfirm: Intent? = null
+
+    fun confirm(ctx: Context, act: android.app.Activity?): Boolean {
+        val i = pendingConfirm ?: return false
+        return try {
+            if (act != null) act.startActivity(i) else ctx.startActivity(Intent(i).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (e: Exception) { error = "confirmacao"; false }
+    }
+
     fun listPath(ctx: Context, repo: String): String? {
         val f = File(dir(ctx, repo), "list.json")
         return if (f.exists() && f.length() > 2) f.absolutePath else null
@@ -540,7 +557,7 @@ object Store {
     /** Começa a descarga; devolve false se já há uma instalação a correr ou os dados não são válidos. */
     fun install(ctx: Context, url: String, sha256: String, packageName: String): Boolean {
         val expected = sha256.lowercase()
-        if (!url.startsWith("https://") || !indexAllowed(url)) { state = "error"; error = "origem"; pkg = packageName; return false }
+        if (!url.startsWith("https://") || !installAllowed(url)) { state = "error"; error = "origem"; pkg = packageName; return false }
         if (expected.length != 64 || !expected.all { it in '0'..'9' || it in 'a'..'f' }) { state = "error"; error = "assinatura"; pkg = packageName; return false }
         if (state == "downloading" || state == "verifying" || state == "installing") return false
         pkg = packageName; error = null; progress = 0; cancelled = false
@@ -616,11 +633,12 @@ class StoreReceiver : BroadcastReceiver() {
                 Store.state = "confirm"
                 @Suppress("DEPRECATION")
                 val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-                confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                try { if (confirm != null) ctx.startActivity(confirm) } catch (e: Exception) { Store.state = "error"; Store.error = "confirmacao" }
+                Store.pendingConfirm = confirm
+                // O Android 10 ou superior pode recusar em silêncio; a Store mostra então Confirmar instalação.
+                try { if (confirm != null) ctx.startActivity(Intent(confirm).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) {}
                 return
             }
-            PackageInstaller.STATUS_SUCCESS -> { Store.state = "done"; Store.progress = 100; Store.error = null }
+            PackageInstaller.STATUS_SUCCESS -> { Store.state = "done"; Store.progress = 100; Store.error = null; Store.pendingConfirm = null }
             PackageInstaller.STATUS_FAILURE_ABORTED -> { Store.state = "idle"; Store.error = "cancelado"; Store.progress = -1 }
             PackageInstaller.STATUS_FAILURE_CONFLICT -> { Store.state = "error"; Store.error = "conflito"; Store.progress = -1 }
             PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> { Store.state = "error"; Store.error = "incompativel"; Store.progress = -1 }

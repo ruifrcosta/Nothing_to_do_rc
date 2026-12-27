@@ -110,7 +110,7 @@ export type PontoNative = {
   appVersion(): { name: string; code: number };
   canInstallUpdates(): boolean;
   openInstallPermission(): boolean;
-  startUpdate(url: string): boolean;
+  startUpdate(url: string, sha256?: string | null): boolean;
   /** Abre o ecrã de confirmação do Android guardado (versões antigas da app não têm). */
   confirmUpdate?(): boolean;
   updateState(): { state: 'idle' | 'downloading' | 'confirm' | 'installing' | 'done' | 'error'; progress: number; error: string | null };
@@ -331,6 +331,8 @@ export type StoreNative = {
   storeInstall?(url: string, sha256: string, pkg: string): boolean;
   storeState?(): { state: StoreInstallState; progress: number; error: string | null; package: string };
   storeCancel?(): boolean;
+  /** Abre o ecrã de confirmação do Android guardado pela última instalação. */
+  storeConfirm?(): boolean;
   storeResetState?(): boolean;
   setModuleIconEnabled?(id: string, on: boolean): boolean;
   moduleIconStates?(ids: string[]): Record<string, boolean>;

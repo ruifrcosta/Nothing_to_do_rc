@@ -1,7 +1,7 @@
 /// <reference types="jest" />
 import {
   EMBED_ORIGIN, openInside, parseYouTube, rememberStay, routeUrl, setInsideOpener, shouldAskLeave, startSeconds, youtubeEmbed, youtubeHtml,
-} from '../src/core/openInside';
+} from '@nothing/core/openInside';
 
 describe('Abrir dentro do NOTHING: encaminhamento', () => {
   test('páginas web vão para o visualizador interno', () => {

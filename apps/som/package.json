@@ -1,0 +1,15 @@
+{
+  "name": "@nothing/app-som",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Volumes, modos e equalização do telefone.",
+  "main": "index.tsx",
+  "nothing": {
+    "nome": "Centro de som",
+    "modulos": [
+      "sound"
+    ],
+    "android": "com.osam.nothing.som",
+    "autonoma": true
+  }
+}

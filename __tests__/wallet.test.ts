@@ -1,5 +1,5 @@
 /// <reference types="jest" />
-import { balanceOf, convert, money, parseAmount, symOf, txInBase, upsert, type Account, type Rates, type Tx } from '../src/modules/wallet/store';
+import { balanceOf, convert, money, parseAmount, symOf, txInBase, upsert, type Account, type Rates, type Tx } from '@nothing/app-carteira/store';
 
 const acc = (p: Partial<Account> = {}): Account => ({ id: 'a', name: 'Dinheiro', type: 'dinheiro', currency: 'AOA', opening: 0, ...p });
 const tx = (p: Partial<Tx>): Tx => ({ id: Math.random().toString(36), type: 'despesa', accountId: 'a', amount: 0, category: 'Outros', note: '', date: '2026-12-01', createdAt: 0, ...p });

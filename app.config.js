@@ -1,0 +1,55 @@
+// Configuração dinâmica: sem NOTHING_APP compila o launcher (app.json tal como está);
+// com NOTHING_APP=<nome> compila a app NOTHING autónoma de apps/<nome> (nome, pacote Android, versão e ícone próprios).
+const fs = require('fs');
+const path = require('path');
+
+const LAUNCHER_ONLY_PLUGINS = ['./plugins/withLauncher', './plugins/withModuleIcons', 'llama.rn'];
+
+/** versionCode a partir da versão semântica: 1.2.3 dá 1002003. Sobe sempre que a versão sobe. */
+function codeOf(version) {
+  const [a, b, c] = String(version).split('.').map((n) => parseInt(n, 10) || 0);
+  return a * 1000000 + b * 1000 + c;
+}
+
+/** Versão para a Play Store (NOTHING_CANAL=play): sem auto-actualização nem instalação de apps. */
+function withCanal(config) {
+  if (process.env.NOTHING_CANAL !== 'play') return config;
+  return {
+    ...config,
+    plugins: [...(config.plugins || []), './plugins/withPlayPolicy'],
+    extra: { ...(config.extra || {}), nothingCanal: 'play' },
+  };
+}
+
+module.exports = ({ config }) => withCanal(build(config));
+
+function build(config) {
+  const app = process.env.NOTHING_APP;
+  if (!app) return config;
+  if (!/^[a-z]{2,20}$/.test(app)) throw new Error(`NOTHING_APP inválido: ${app}`);
+  const pj = JSON.parse(fs.readFileSync(path.join(__dirname, 'apps', app, 'package.json'), 'utf8'));
+  const meta = pj.nothing || {};
+  const first = (meta.modulos || [])[0];
+  const icons = path.join(__dirname, 'assets', 'module-icons');
+  const has = (f) => fs.existsSync(path.join(icons, f));
+  const plugins = (config.plugins || []).filter((p) => !LAUNCHER_ONLY_PLUGINS.includes(Array.isArray(p) ? p[0] : p));
+  plugins.push(['./plugins/withSolo', { usesHealth: (meta.modulos || []).includes('health') }]);
+  return {
+    ...config,
+    name: meta.nome,
+    slug: `nothing-${app}`,
+    version: pj.version,
+    scheme: `nothing${app}`,
+    android: {
+      ...config.android,
+      package: meta.android,
+      versionCode: codeOf(pj.version),
+      adaptiveIcon: has(`${first}.png`)
+        ? { backgroundColor: '#111111', foregroundImage: `./assets/module-icons/${first}.png`, ...(has(`${first}-mono.png`) ? { monochromeImage: `./assets/module-icons/${first}-mono.png` } : {}) }
+        : config.android?.adaptiveIcon,
+    },
+    plugins,
+    extra: { ...(config.extra || {}), nothingApp: app, nothingModules: meta.modulos || [] },
+  };
+}
+module.exports.codeOf = codeOf;

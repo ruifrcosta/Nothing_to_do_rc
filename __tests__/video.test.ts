@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 jest.mock('react-native-webview', () => ({ WebView: 'WebView' }));
-import { embedFromParams, fullFrame } from '../src/modules/browser/video';
+import { embedFromParams, fullFrame } from '@nothing/app-navegador/video';
 
 describe('Leitor do YouTube dentro do NOTHING', () => {
   test('vídeo, lista e emissão em directo a partir dos parâmetros', () => {

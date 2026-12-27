@@ -1,7 +1,7 @@
 /// <reference types="jest" />
-import { avg, dayScore, exportSnapshot, insights, phrasePrompt, splitMean, weekChange, type MeSnapshot } from '../src/modules/health/insights';
-import { bestSteps, cleanDays, lastNightSleep, latestWeight, sourceName, sourcesText, statusText } from '../src/modules/health/sources';
-import { cleanSessions, cleanRoutines } from '../src/modules/workout/store';
+import { avg, dayScore, exportSnapshot, insights, phrasePrompt, splitMean, weekChange, type MeSnapshot } from '@nothing/app-saude/health/insights';
+import { bestSteps, cleanDays, lastNightSleep, latestWeight, sourceName, sourcesText, statusText } from '@nothing/app-saude/health/sources';
+import { cleanSessions, cleanRoutines } from '@nothing/app-saude/workout/store';
 
 const days = Array.from({ length: 14 }, (_, i) => `2026-12-${String(14 + i).padStart(2, '0')}`);
 const blank = (): MeSnapshot => ({

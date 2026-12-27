@@ -1,6 +1,6 @@
 // Android 11+ só deixa a app saber se outra app está instalada se o pacote
 // estiver declarado em <queries>. Mantém esta lista alinhada com
-// src/core/externalApps.ts (campo androidPackage).
+// packages/core/externalApps.ts (campo androidPackage).
 const { withAndroidManifest } = require('expo/config-plugins');
 
 const PACKAGES = [

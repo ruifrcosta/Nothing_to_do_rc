@@ -2,7 +2,7 @@
 import {
   artistOf, canDownload, distinctRecent, dotCells, fadeVolume, fileNameFor, forYouSeeds, indexAfterMove, maxRetries, mergeTracks, minutesLeft,
   orderCountries, queueAppend, queueInsertNext, queueMove, queueRemove, rememberSearch, retryDelay,
-} from '../src/modules/audio/logic';
+} from '@nothing/core/playerLogic';
 
 const tr = (id: string, title = id, subtitle = 'Artista', kind = 'track', genre?: string) => ({ id, title, subtitle, uri: `https://x/${id}.mp3`, kind, genre });
 

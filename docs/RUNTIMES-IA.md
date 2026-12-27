@@ -6,7 +6,7 @@ Licenças lidas no ficheiro LICENSE de cada repositório (ver docs/INVENTARIO-RE
 
 ## Situação actual no código
 
-- Motor: llama.cpp através do llama.rn 0.13.1 (package.json), carregado com import dinâmico em src/core/llm.ts.
+- Motor: llama.cpp através do llama.rn 0.13.1 (package.json), carregado com import dinâmico em packages/core/llm.ts.
 - Configuração: n_gpu_layers 0, use_mmap ligado, use_mlock desligado, contexto e número de threads calculados pelo aparelho. No app.json, enableOpenCLAndHexagon está a false: a inferência corre só no CPU.
 - Modelos: GGUF quantizados Q4_K_M, descarregados do Hugging Face a pedido da pessoa, com a licença mostrada antes: SmolLM2 360M e 1.7B, Qwen2.5 0.5B, 1.5B e 3B, Gemma 3 1B, Llama 3.2 1B e 3B, Phi-4 mini. O ecrã de modelos avalia a compatibilidade pela memória do aparelho.
 - Voz: reconhecimento pelo SpeechRecognizer do Android (no aparelho quando isOnDeviceRecognitionAvailable, API 31 ou superior; caso contrário com EXTRA_PREFER_OFFLINE) e fala pelo TextToSpeech do sistema, voz de Portugal quando existe (Voice.kt).
@@ -31,7 +31,7 @@ Notas:
 Manter llama.cpp com llama.rn como motor único.
 
 Motivos:
-1. Já integrado e testado no APK; trocar de motor obriga a reescrever src/core/llm.ts, o ecrã de modelos e a descarga.
+1. Já integrado e testado no APK; trocar de motor obriga a reescrever packages/core/llm.ts, o ecrã de modelos e a descarga.
 2. GGUF cobre todos os modelos que o FDAIE oferece, com licenças claras, e corre em qualquer CPU arm, Huawei incluída.
 3. MIT, compatível com o NOTHING.
 4. As alternativas só ganham com GPU ou NPU específicos (Adreno, Hexagon, Tensor), que não existem no aparelho principal do dono.

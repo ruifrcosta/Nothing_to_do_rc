@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { clearErrorLog, getErrorLog, recordError, trimStack } from '../src/core/errors';
+import { clearErrorLog, getErrorLog, recordError, trimStack } from '@nothing/core/errors';
 
 describe('registo de erros', () => {
   beforeEach(async () => { await clearErrorLog(); });

@@ -1,0 +1,15 @@
+{
+  "name": "@nothing/app-mapas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mapas abertos, pesquisa de lugares e tempo.",
+  "main": "index.tsx",
+  "nothing": {
+    "nome": "Mapas",
+    "modulos": [
+      "maps"
+    ],
+    "android": "com.osam.nothing.mapas",
+    "autonoma": true
+  }
+}

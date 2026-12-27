@@ -22,6 +22,8 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Verificar tipos
         run: npx tsc --noEmit
+      - name: Testes unitários e regras de arquitectura
+        run: npm test -- --ci
       - name: Validar XML do Android
         run: |
           python3 - <<'PY'

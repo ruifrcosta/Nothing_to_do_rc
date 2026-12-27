@@ -2,9 +2,9 @@
 import {
   DEFAULT_POLICY, _resetSession, cleanPolicy, hasUnlockMethod, isUnlocked, lockNow, markUnlocked, onAppState, onLeaveProtected,
   protectedScope, secretLoad, secretSave, takeManualLock, validPin, waitText, type LockPolicy,
-} from '../src/core/security';
-import type { SecurityInfo } from '../modules/ponto';
-import { load, save } from '../src/core/storage';
+} from '@nothing/core/security';
+import type { SecurityInfo } from '@nothing/native';
+import { load, save } from '@nothing/core/storage';
 
 const on: LockPolicy = { ...DEFAULT_POLICY, enabled: true, timeout: 1 };
 const info = (p: Partial<SecurityInfo>): SecurityInfo => ({ sdk: 34, biometric: 'none-enrolled', deviceSecure: false, pinSet: false, pinLength: 0, pinWaitMs: 0, pinFails: 0, vault: true, recentsHide: true, ...p });

@@ -2,7 +2,7 @@
 import {
   CUSTOM_MAX, PLANS, STAGES, bestStreak, clampCustom, coachFacts, dayKey, fmtClock, fmtHours, isComplete, localTips, mayOfferPlans, planOf,
   progressOf, stageIndex, stats, streak, suggestPlan, usualStartHour, validFast, week, type Fast,
-} from '../src/modules/fasting/logic';
+} from '@nothing/app-saude/fasting/logic';
 
 const H = 3600000;
 const D = 86400000;

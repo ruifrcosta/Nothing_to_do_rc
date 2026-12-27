@@ -1,6 +1,6 @@
 """Gera os ícones próprios das apps do NOTHING no telefone (activity-alias, plugins/withModuleIcons.js).
 
-Lê as apps registadas em src/modules/*/index.tsx e os desenhos de traço fino de src/ui/hairline.tsx (os mesmos
+Lê as apps registadas em apps/*/index.tsx e os desenhos de traço fino de packages/ui/hairline.tsx (os mesmos
 da gaveta), e grava em assets/module-icons:
   <id>.png         camada da frente do ícone adaptativo (traço branco, ponto na cor de destaque), 432 px
   <id>-mono.png    camada monocromática (Android 13 ou superior, ícones temáticos), 432 px
@@ -28,7 +28,8 @@ SKIP = {'catalog'}
 
 def modules():
     out = []
-    for f in sorted((ROOT / 'src' / 'modules').glob('*/index.tsx')):
+    files = list((ROOT / 'apps').glob('*/index.tsx')) + list((ROOT / 'apps').glob('*/*/index.tsx')) + list((ROOT / 'launcher' / 'apps').glob('*/index.tsx'))
+    for f in sorted(files):
         text = f.read_text(encoding='utf-8')
         m = re.search(r'^registerModule\(\{(.*?)^\}\);', text, re.S | re.M)
         if not m:
@@ -53,7 +54,7 @@ def P(*pts): return [L(pts[i], pts[i + 1], pts[i + 2], pts[i + 3]) for i in rang
 
 def hairline():
     """Traduz os objectos HAIRLINE e ALIAS de hairline.tsx para Python (só literais e as funções L, C, R, A, D, P)."""
-    text = (ROOT / 'src' / 'ui' / 'hairline.tsx').read_text(encoding='utf-8')
+    text = (ROOT / 'packages' / 'ui' / 'hairline.tsx').read_text(encoding='utf-8')
     env = {'L': L, 'C': C, 'R': R, 'A': A, 'D': D, 'P': P, 'true': True, 'false': False}
     sl = re.search(r'const sliders: HairDef = (\{.*?\});', text, re.S)
     body = re.search(r'export const HAIRLINE: Record<string, HairDef> = \{(.*?)^\};', text, re.S | re.M).group(1)

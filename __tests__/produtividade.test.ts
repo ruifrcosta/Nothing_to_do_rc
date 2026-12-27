@@ -1,7 +1,7 @@
 /// <reference types="jest" />
-import { addDays, addMonths, cleanTime, daysBetween, fmtDay, isoOf, monthKey, monthLabel, parseISO, todayISO } from '../src/modules/tasks/shared';
-import { newTask, nextDue } from '../src/modules/tasks/store';
-import { checklistCount, newNote, preview, toggleCheckLine } from '../src/modules/notes/store';
+import { addDays, addMonths, cleanTime, daysBetween, fmtDay, isoOf, monthKey, monthLabel, parseISO, todayISO } from '@nothing/services/productivity/shared';
+import { newTask, nextDue } from '@nothing/app-tarefas/store';
+import { checklistCount, newNote, preview, toggleCheckLine } from '@nothing/services/productivity/notesStore';
 
 describe('datas partilhadas', () => {
   test('ISO local e conversões', () => {

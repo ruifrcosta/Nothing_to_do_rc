@@ -3,8 +3,8 @@ import {
   affinityShares, bumpAffinity, classify, cleanImage, clusterItems, cp1252, decode, decodeBytes, extractParagraphs, fixMojibake, mergeItems,
   normalizeUrl, ogImage, parseBullets, parseFeed, rankForYou, readingMinutes, related, similarity, textOf, timeAgo, titleTokens, topSections, utf8,
   type Item, type Source, type Topic,
-} from '../src/modules/news/rss';
-import { SOURCES } from '../src/modules/news/feeds';
+} from '@nothing/app-noticias/rss';
+import { SOURCES } from '@nothing/app-noticias/feeds';
 
 const src = (home: Topic, id: string = home): Source => ({ id, name: id.toUpperCase(), url: `https://${id}.example/feed`, home, site: `https://${id}.example` });
 const NOW = Date.parse('2026-12-27T10:00:00Z');

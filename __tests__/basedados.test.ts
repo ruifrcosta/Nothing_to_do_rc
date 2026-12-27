@@ -3,7 +3,7 @@ import {
   AREAS, LEGACY_KEYS, SYNC_TABLES, TABLE, areaMigrations, areaOf, budgetsToRows, checksToRows, circuitsToRows, decideMerge, diffById,
   legacyPlan, measuresToRows, newId, nextCursor, rowsToBudgets, rowsToChecks, rowsToCircuits, rowsToMeasures, rowsToWater, stepsToRows,
   tableDdl, toRemoteRow, waterToRows,
-} from '../src/core/schema';
+} from '@nothing/core/schema';
 
 const id = (o: { id: string }) => o.id;
 

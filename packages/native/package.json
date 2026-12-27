@@ -1,0 +1,6 @@
+{
+  "name": "@nothing/native",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ponte para o módulo nativo do Android (modules/ponto)."
+}

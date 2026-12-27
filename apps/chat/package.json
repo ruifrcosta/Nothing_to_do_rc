@@ -1,0 +1,15 @@
+{
+  "name": "@nothing/app-chat",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Conversas em tempo real com contas do NOTHING.",
+  "main": "index.tsx",
+  "nothing": {
+    "nome": "Conversas",
+    "modulos": [
+      "chat"
+    ],
+    "android": "com.osam.nothing.chat",
+    "autonoma": true
+  }
+}

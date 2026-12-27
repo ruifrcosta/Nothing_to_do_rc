@@ -1,0 +1,15 @@
+{
+  "name": "@nothing/app-streaming",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Filmes, séries e televisão de fontes abertas e oficiais.",
+  "main": "index.tsx",
+  "nothing": {
+    "nome": "Filmes e séries",
+    "modulos": [
+      "streaming"
+    ],
+    "android": "com.osam.nothing.streaming",
+    "autonoma": true
+  }
+}

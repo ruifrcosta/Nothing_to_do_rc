@@ -95,7 +95,8 @@
         }
       ],
       "./plugins/withBuildSize",
-      "./plugins/withLargeHeap"
+      "./plugins/withLargeHeap",
+      "./plugins/withReleaseSigning"
     ]
   }
 }

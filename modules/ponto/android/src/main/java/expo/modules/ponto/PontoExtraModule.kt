@@ -136,7 +136,7 @@ class PontoExtraModule : Module() {
         Function("openInstallPermission") {
             if (Build.VERSION.SDK_INT >= 26) start(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))) else false
         }
-        Function("startUpdate") { url: String -> Updater.start(ctx, url); true }
+        Function("startUpdate") { url: String, sha256: String? -> Updater.start(ctx, url, sha256); true }
         Function("confirmUpdate") { Updater.confirm(ctx, appContext.currentActivity) }
         Function("updateState") { mapOf("state" to Updater.state, "progress" to Updater.progress, "error" to Updater.error) }
 
@@ -309,6 +309,7 @@ class PontoExtraModule : Module() {
         Function("storeInstall") { url: String, sha256: String, pkg: String -> Store.install(ctx, url, sha256, pkg) }
         Function("storeState") { Store.stateMap() }
         Function("storeCancel") { Store.cancel() }
+        Function("storeConfirm") { Store.confirm(ctx, appContext.currentActivity) }
         Function("storeResetState") { if (Store.state in setOf("done", "error", "permission", "idle")) { Store.state = "idle"; Store.error = null; Store.progress = -1 }; true }
 
         // ---- apps do NOTHING com ícone próprio no telefone (ModuleIcons.kt e plugins/withModuleIcons.js)

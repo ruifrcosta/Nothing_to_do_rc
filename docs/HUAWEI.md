@@ -27,7 +27,7 @@ Declarado em modules/ponto/android/src/main/AndroidManifest.xml:
 - Assistente: AssistActivity com ASSIST, VOICE_COMMAND e SEARCH_LONG_PRESS.
 - Serviços: papel de parede animado (PontoWallpaper), leitor de notificações para média (MediaListener), acessibilidade para o controlo do telefone (PontoAccessibility) e teclado (KeyboardService).
 
-Na app (src/core/launcher.ts e src/screens.tsx):
+Na app (packages/core/launcher.ts e launcher/screens.tsx):
 - isHuaweiChina reconhece Huawei e Honor com modelo terminado em AL00, TL00, AN00, CL00, DL00, BD00 e semelhantes.
 - Nesses aparelhos, o aviso "Tornar o NOTHING o ecrã inicial" não aparece no início, e as Definições, Ecrã inicial mostram um cartão que explica o bloqueio e as alternativas.
 - Nos Huawei de versão global, o cartão mostra os passos: Apps predefinidas, Iniciador; Arranque de apps em gestão manual; reinício se o NOTHING não aparecer; navegação por três botões em alguns EMUI.
