@@ -532,7 +532,8 @@ registerModule({
   },
   sources: [
     { name: 'OpenFreeMap', url: 'https://openfreemap.org/', licence: 'Mosaicos vectoriais sem chave nem registo; atribuição OpenMapTiles e OpenStreetMap' },
-    { name: 'MapLibre GL JS', url: 'https://maplibre.org/', licence: 'BSD-3-Clause' },
+    { name: 'OpenLayers', url: 'https://openlayers.org/', licence: 'BSD-2-Clause' },
+    { name: 'ol-mapbox-style', url: 'https://github.com/openlayers/ol-mapbox-style', licence: 'BSD-2-Clause' },
     { name: 'Nominatim (OpenStreetMap)', url: 'https://nominatim.org/', licence: 'Sem chave; 1 pedido/s no servidor público; ODbL' },
     { name: 'Overpass API', url: 'https://overpass-api.de/', licence: 'Sem chave; uso moderado; ODbL' },
     { name: 'OSRM', url: 'https://project-osrm.org/', licence: 'Servidor de demonstração, uso leve; BSD-2-Clause' },

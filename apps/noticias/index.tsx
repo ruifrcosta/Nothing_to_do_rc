@@ -8,9 +8,10 @@ import { chat, llmErrorText, stopGenerating, useLlm } from '@nothing/core/llm';
 import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, IconButton, Screen, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
 import { DUR, EASE_OUT, isReduced } from '@nothing/ui/motion';
 import { ReaderView } from '@nothing/ui/reader';
-import { SOURCES } from './feeds';
+import { SOURCES, SOURCE_WEIGHTS } from './feeds';
+import { learnFrom, translatePt, useAi, useInterests } from '@nothing/services/ai';
 import {
-  clusterItems, extractParagraphs, fold, fullDate, normalizeUrl, parseBullets, rankForYou, readingMinutes, related, SAME_STORY,
+  clusterItems, extractParagraphs, fold, fullDate, normalizeUrl, parseBullets, rankAi, rankForYou, readingMinutes, related, SAME_STORY,
   SECTIONS, sectionLabel, similarity, timeAgo, topSections, type Cluster, type Item, type SectionId, type Topic,
 } from './rss';
 import {
@@ -62,23 +63,42 @@ function Thumb({ uri, size }: { uri?: string; size: number }) {
   return <Image source={{ uri }} onError={() => setFailed(true)} accessibilityIgnoresInvertColors style={{ width: size, height: size, borderRadius: 14, backgroundColor: theme.line }} />;
 }
 
+
+/**
+ * Título em português: as fontes de IA em inglês são traduzidas no telefone pelo modelo do FDAIE (a tradução fica
+ * guardada). Sem modelo, mostra o original e indica a língua.
+ */
+function useTitlePt(item: Item, enabled: boolean): { title: string; note: string | null } {
+  const ai = useAi();
+  const [pt, setPt] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setPt(null);
+    if (item.lang === 'en' && enabled && ai.ready) translatePt(item.title).then((v) => { if (live && v) setPt(v.split('\n')[0].trim()); }).catch(() => {});
+    return () => { live = false; };
+  }, [item.title, item.lang, enabled, ai.ready]);
+  if (item.lang !== 'en') return { title: item.title, note: null };
+  return pt ? { title: pt, note: 'traduzido no telefone' } : { title: item.title, note: 'em inglês' };
+}
+
 function metaOf(c: Cluster, read: boolean): string {
   const more = c.others.length ? `mais ${c.others.length} ${c.others.length === 1 ? 'fonte' : 'fontes'}` : '';
   return [c.lead.source, timeAgo(c.lead.at), more, read ? 'lida' : ''].filter(Boolean).join(', ');
 }
 
 /** Linha de notícia: título, fonte, tempo e imagem pequena à direita. */
-function NewsRow({ c, read, last, onPress, onLongPress }: { c: Cluster; read: boolean; last: boolean; onPress: () => void; onLongPress: () => void }) {
+function NewsRow({ c, read, last, onPress, onLongPress, translate = false }: { c: Cluster; read: boolean; last: boolean; onPress: () => void; onLongPress: () => void; translate?: boolean }) {
   const { theme } = useTheme();
+  const t = useTitlePt(c.lead, translate);
   const scale = useRef(new Animated.Value(1)).current;
   const to = (v: number) => { if (!isReduced()) Animated.timing(scale, { toValue: v, duration: DUR.press, easing: EASE_OUT, useNativeDriver: true }).start(); };
-  const meta = metaOf(c, read);
+  const meta = [metaOf(c, read), t.note].filter(Boolean).join(', ');
   return (
     <Pressable onPress={() => { tap(); onPress(); }} onLongPress={() => { tap('warn'); onLongPress(); }} delayLongPress={350} onPressIn={() => to(0.97)} onPressOut={() => to(1)}
-      accessibilityRole="button" accessibilityLabel={`${c.lead.title}. ${meta}`} accessibilityHint="Toque longo para guardar, partilhar ou silenciar a fonte">
+      accessibilityRole="button" accessibilityLabel={`${t.title}. ${meta}`} accessibilityHint="Toque longo para guardar, partilhar ou silenciar a fonte">
       <Animated.View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', paddingVertical: 14, minHeight: 72, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: read ? 0.55 : 1, transform: [{ scale }] }}>
         <View style={{ flex: 1, gap: 6 }}>
-          <T size={16} weight="600" numberOfLines={3} style={{ lineHeight: 22 }}>{c.lead.title}</T>
+          <T size={16} weight="600" numberOfLines={3} style={{ lineHeight: 22 }}>{t.title}</T>
           <T size={13} muted numberOfLines={1}>{meta}</T>
         </View>
         <Thumb uri={c.lead.image} size={72} />
@@ -91,7 +111,7 @@ function List({ items, readSet, onOpen, onMenu }: { items: Cluster[]; readSet: S
   if (!items.length) return null;
   return (
     <Card style={{ paddingVertical: 2, paddingHorizontal: 16 }}>
-      {items.map((c, i) => <NewsRow key={c.id} c={c} read={readSet.has(normalizeUrl(c.lead.url))} last={i === items.length - 1} onPress={() => onOpen(c)} onLongPress={() => onMenu(c)} />)}
+      {items.map((c, i) => <NewsRow key={c.id} c={c} read={readSet.has(normalizeUrl(c.lead.url))} last={i === items.length - 1} onPress={() => onOpen(c)} onLongPress={() => onMenu(c)} translate={i < 12} />)}
     </Card>
   );
 }
@@ -101,15 +121,16 @@ function Hero({ c, read, onPress, onLongPress }: { c: Cluster; read: boolean; on
   const { theme } = useTheme();
   const img = useItemImage(c.lead);
   const [failed, setFailed] = useState(false);
+  const t = useTitlePt(c.lead, true);
   useEffect(() => setFailed(false), [img]);
   return (
-    <Pressable onPress={() => { tap(); onPress(); }} onLongPress={() => { tap('warn'); onLongPress(); }} delayLongPress={350} accessibilityRole="button" accessibilityLabel={`${c.lead.title}. ${metaOf(c, read)}`}
+    <Pressable onPress={() => { tap(); onPress(); }} onLongPress={() => { tap('warn'); onLongPress(); }} delayLongPress={350} accessibilityRole="button" accessibilityLabel={`${t.title}. ${metaOf(c, read)}`}
       style={({ pressed }) => ({ borderRadius: 24, overflow: 'hidden', backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
       {!!img && !failed && <Image source={{ uri: img }} onError={() => setFailed(true)} accessibilityIgnoresInvertColors style={{ width: '100%', aspectRatio: 16 / 9, backgroundColor: theme.line }} />}
       <View style={{ padding: 20, gap: 8, opacity: read ? 0.6 : 1 }}>
-        <T size={13} muted>{metaOf(c, false)}</T>
-        <T size={22} weight="700" style={{ lineHeight: 29, letterSpacing: -0.3 }} numberOfLines={4}>{c.lead.title}</T>
-        {!!c.lead.summary && <T size={15} muted numberOfLines={3} style={{ lineHeight: 22 }}>{c.lead.summary}</T>}
+        <T size={13} muted>{[metaOf(c, false), t.note].filter(Boolean).join(', ')}</T>
+        <T size={22} weight="700" style={{ lineHeight: 29, letterSpacing: -0.3 }} numberOfLines={4}>{t.title}</T>
+        {!!c.lead.summary && c.lead.lang !== 'en' && <T size={15} muted numberOfLines={3} style={{ lineHeight: 22 }}>{c.lead.summary}</T>}
       </View>
     </Pressable>
   );
@@ -204,12 +225,18 @@ function NewsHome() {
   const readSet = useMemo(() => new Set(s.read), [s.read]);
   const pool = useMemo(() => (section === 'para-si' ? s.items : s.items.filter((i) => i.sections.includes(section as Topic))), [s.items, section]);
   const clusters = useMemo(() => clusterItems(pool), [pool]);
-  const ordered = useMemo(() => (section === 'para-si' ? rankForYou(clusters, s.affinity, readSet) : clusters), [section, clusters, s.affinity, readSet]);
+  const interests = useInterests('noticias');
+  const ordered = useMemo(() => (
+    section === 'para-si' ? rankForYou(clusters, s.affinity, readSet, Date.now(), interests)
+      : section === 'ia' ? rankAi(clusters, SOURCE_WEIGHTS, Date.now(), interests, readSet)
+        : clusters
+  ), [section, clusters, s.affinity, readSet, interests]);
   const hero = useMemo(() => ordered.slice(0, 6).find((c) => c.lead.image && !readSet.has(normalizeUrl(c.lead.url))) ?? ordered[0], [ordered, readSet]);
   const rest = useMemo(() => ordered.filter((c) => c !== hero), [ordered, hero]);
   const fresh = prevSeen ? s.items.filter((i) => i.at && Date.parse(i.at) > prevSeen).length : 0;
 
-  const open = (c: Cluster) => { markRead(c.lead); go('news', 'article', { item: c.lead, others: c.others.slice(0, 6) }); };
+  // Cada notícia aberta ensina os temas de interesse (só no telefone).
+  const open = (c: Cluster) => { markRead(c.lead); learnFrom('noticias', 'lido', c.lead.title).catch(() => {}); go('news', 'article', { item: c.lead, others: c.others.slice(0, 6) }); };
   const onMenu = (c: Cluster) => setMenu(c.lead);
 
   // "Para si": as principais e depois as secções mais lidas, três notícias cada.
@@ -269,12 +296,29 @@ function NewsHome() {
           )}
         </>
       ) : (
-        <List items={rest.slice(0, 50)} readSet={readSet} onOpen={open} onMenu={onMenu} />
+        <>
+          <List items={rest.slice(0, 50)} readSet={readSet} onOpen={open} onMenu={onMenu} />
+          {section === 'ia' && <AiNote />}
+        </>
       )}
 
       <Attribution>Texto e imagens de cada jornal, a partir dos seus RSS oficiais. Cada notícia abre em modo de leitura, com ligação ao original.</Attribution>
       <ItemMenu item={menu} onClose={() => setMenu(null)} />
     </Screen>
+  );
+}
+
+/** Nota da secção IA: como se ordena e, sem modelo, como ter os títulos em português. */
+function AiNote() {
+  const { go } = useNav();
+  const ai = useAi();
+  return (
+    <View style={{ gap: 8 }}>
+      <T size={13} muted>Ordenado por relevância: peso da fonte, importância do assunto, número de fontes com a mesma notícia, actualidade e os temas que costuma ler. As fontes dos laboratórios (OpenAI, Google DeepMind, Hugging Face) e a MIT Technology Review publicam em inglês.</T>
+      {ai.ready
+        ? <T size={13} muted>Os títulos são traduzidos no telefone pelo modelo do FDAIE, e o resumo de cada artigo sai em português.</T>
+        : <Button kind="ghost" label="Descarregar o modelo para traduzir" onPress={() => go('assistant', 'models')} style={{ alignSelf: 'flex-start' }} />}
+    </View>
   );
 }
 
@@ -522,7 +566,7 @@ function SourcesScreen() {
       <SectionTitle>Para si</SectionTitle>
       <T size={14} muted>A ordem de Para si usa as secções que lê. Esse histórico fica só neste telefone e não é enviado para lado nenhum.</T>
       <Button kind="ghost" label={hasHistory ? 'Apagar histórico de leitura' : 'Sem histórico de leitura'} disabled={!hasHistory} onPress={() => { clearHistory(); tap('success'); }} />
-      <Attribution>Só feeds RSS oficiais, em português. Jornal de Angola, ANGOP, Novo Jornal, Expansão e Rádio Nacional de Angola não publicam feed RSS oficial; entram quando o publicarem.</Attribution>
+      <Attribution>Só feeds RSS oficiais, em português, mais as fontes de inteligência artificial em inglês, traduzidas no telefone. Jornal de Angola, ANGOP, Novo Jornal, Expansão e Rádio Nacional de Angola não publicam feed RSS oficial; entram quando o publicarem.</Attribution>
     </Screen>
   );
 }

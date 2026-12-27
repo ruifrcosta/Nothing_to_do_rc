@@ -43,6 +43,7 @@ O teste `__tests__/arquitectura.test.ts` verifica estas regras em cada compilaç
 | catalogo | APIs | com.osam.nothing.catalogo |
 | chat | Conversas | com.osam.nothing.chat |
 | correio | Correio | com.osam.nothing.correio |
+| estudo | Estudo | com.osam.nothing.estudo |
 | leitura | Leitura | com.osam.nothing.leitura |
 | mapas | Mapas | com.osam.nothing.mapas |
 | motivacao | Motivação | com.osam.nothing.motivacao |
@@ -52,13 +53,19 @@ O teste `__tests__/arquitectura.test.ts` verifica estas regras em cada compilaç
 | noticias | Notícias | com.osam.nothing.noticias |
 | pdf | PDF | com.osam.nothing.pdf |
 | radio | Rádio | com.osam.nothing.radio |
-| saude | Saúde, Jejum, Bem-estar e Treino | com.osam.nothing.saude |
+| saude | Saúde, Jejum, Calorias, Bem-estar e Treino | com.osam.nothing.saude |
 | som | Centro de som | com.osam.nothing.som |
 | store | NOTHING Store | com.osam.nothing.store |
 | streaming | Filmes e séries | com.osam.nothing.streaming |
 | tarefas | Tarefas | com.osam.nothing.tarefas |
 
-A família Saúde é um só pacote porque as quatro apps partilham dados e ecrãs.
+A família Saúde é um só pacote porque as cinco apps partilham dados e ecrãs.
+
+## Inteligência
+
+- `packages/services/ai.ts`: resumir, traduzir, explicar, perguntar e testar com o modelo local do FDAIE (`packages/core/llm.ts`); sem modelo, resumo por extracção (`aiText.ts`).
+- Aprendizagem contínua: `learnFrom(app, tipo, texto)` regista sinais em SQLite; `useInterests` devolve os temas com esquecimento (metade a cada 21 dias). As Notícias, o Estudo e as Calorias ordenam e sugerem com eles. Os temas vêem-se e apagam-se em FDAIE, O que aprendi.
+- Visão: `packages/core/vision.ts` (modelos SmolVLM2 e Qwen2.5-VL com projector multimodal), usado pelas Calorias. Fica fora das apps autónomas, que não incluem o llama.rn.
 
 ## Versões
 

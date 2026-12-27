@@ -83,7 +83,11 @@ let pending: { key: string; at: number } | null = null;
 /** Navegação pedida (nav.tsx): começa a contar até o ecrã aparecer. */
 export function markNav(moduleId: string | null | undefined, screen?: string | null) {
   pending = { key: screenKey(moduleId, screen), at: Date.now() };
+  lastScreenListener?.(pending.key);
 }
+/** O diagnóstico guarda o último ecrã aberto, para saber onde estava a pessoa quando a app fechou. */
+let lastScreenListener: ((key: string) => void) | null = null;
+export function onScreenOpened(f: ((key: string) => void) | null) { lastScreenListener = f; }
 
 /** O ecrã montou (App.tsx): mede depois do fotograma seguinte. */
 export function screenRendered(moduleId: string | null | undefined, screen?: string | null) {

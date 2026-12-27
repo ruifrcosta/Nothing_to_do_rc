@@ -56,8 +56,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "O NOTHING usa a fotografia que escolher como fundo do ecrã inicial. A imagem não sai do telefone.",
-          "cameraPermission": false,
+          "photosPermission": "O NOTHING usa a fotografia que escolher como fundo do ecrã inicial ou para analisar uma refeição nas Calorias. A imagem não sai do telefone.",
+          "cameraPermission": "O NOTHING usa a câmara para fotografar refeições nas Calorias. A fotografia é analisada no telefone e não sai do aparelho.",
           "microphonePermission": false
         }
       ],

@@ -3,8 +3,9 @@
  * Leitura de RSS e Atom, descodificação de texto, classificação por secções,
  * agrupamento da mesma notícia em várias fontes, ordenação "Para si" e modo de leitura.
  */
+import { interestScore } from '@nothing/services/aiText';
 
-export type SectionId = 'para-si' | 'angola' | 'portugal' | 'lusofonia' | 'mundo' | 'desporto' | 'economia' | 'tecnologia' | 'cultura';
+export type SectionId = 'para-si' | 'angola' | 'portugal' | 'lusofonia' | 'mundo' | 'desporto' | 'economia' | 'tecnologia' | 'ia' | 'cultura';
 export type Topic = Exclude<SectionId, 'para-si'>;
 
 export type Item = {
@@ -17,6 +18,8 @@ export type Item = {
   image?: string;
   summary?: string;
   sections: Topic[];
+  /** Língua da fonte; as fontes de IA em inglês são traduzidas no telefone. */
+  lang?: 'pt' | 'en';
 };
 
 export type Cluster = { id: string; lead: Item; others: Item[]; sections: Topic[]; at?: string };
@@ -30,6 +33,7 @@ export const SECTIONS: { id: SectionId; label: string }[] = [
   { id: 'desporto', label: 'Desporto' },
   { id: 'economia', label: 'Economia' },
   { id: 'tecnologia', label: 'Tecnologia' },
+  { id: 'ia', label: 'IA' },
   { id: 'cultura', label: 'Cultura' },
 ];
 export const TOPICS = SECTIONS.filter((s) => s.id !== 'para-si').map((s) => s.id as Topic);
@@ -136,6 +140,10 @@ export type Source = {
   /** Secção de origem: onde as notícias desta fonte entram sempre (salvo indicação de Mundo ou Lusofonia). */
   home: Topic;
   site: string;
+  /** Língua do feed (por omissão, português). */
+  lang?: 'pt' | 'en';
+  /** Peso da fonte na relevância da secção IA (fontes primárias dos laboratórios pesam mais). */
+  weight?: number;
 };
 
 /** Normaliza para comparar palavras: minúsculas, sem acentos. */
@@ -148,6 +156,13 @@ const TOPIC_WORDS: Record<'desporto' | 'economia' | 'tecnologia' | 'cultura' | '
   cultura: ['cultura', 'musica', 'cinema', 'livros', 'literatura', 'artes', 'arte', 'teatro', 'exposicoes', 'exposicao', 'concertos', 'concerto', 'discos', 'festival', 'festivais', 'televisao', 'series', 'danca', 'patrimonio', 'ipsilon', 'semba', 'kizomba', 'carnaval', 'museu'],
   mundo: ['mundo', 'internacional', 'guerra da ucrania', 'ucrania', 'russia', 'medio oriente', 'israel', 'gaza', 'irao', 'estados unidos', 'eua', 'europa', 'uniao europeia', 'china', 'africa', 'franca', 'alemanha', 'reino unido', 'espanha', 'onu', 'nato', 'trump', 'america latina'],
 };
+// Inteligência artificial: palavras em minúsculas sem acentos (títulos, categorias e caminho do endereço).
+const AI_WORDS = ['inteligencia artificial', 'ia generativa', 'agentes de ia', 'chatgpt', 'openai', 'anthropic', 'claude', 'gemini', 'deepmind',
+  'copilot', 'llm', 'llms', 'modelo de linguagem', 'modelos de linguagem', 'machine learning', 'aprendizagem automatica', 'aprendizado de maquina',
+  'redes neuronais', 'redes neurais', 'artificial intelligence', 'generative ai', 'large language model', 'hugging face', 'mistral ai', 'deepseek',
+  'llama', 'qwen', 'grok', 'xai', 'midjourney', 'stable diffusion', 'sora', 'nvidia blackwell', 'ai act'];
+// "IA" e "AI" só em maiúsculas: em português "ia" também é o verbo ir ("ele ia").
+const AI_CAPS = /(^|[^A-Za-z0-9])(IA|AI)(?=$|[^A-Za-z0-9])/;
 const LUSO_WORDS = ['mocambique', 'cabo verde', 'cabo-verde', 'guine-bissau', 'guine bissau', 'sao tome', 'timor', 'brasil', 'brasileiro', 'brasileira', 'cplp', 'lusofon', 'lusofona', 'lusofono', 'macau'];
 const ANGOLA_WORDS = ['angola', 'angolano', 'angolana', 'angolanos', 'luanda', 'benguela', 'huambo', 'huila', 'cabinda', 'lubango', 'malanje', 'uige', 'cunene', 'kwanza'];
 
@@ -161,7 +176,13 @@ const RE = {
   mundo: wordRe(TOPIC_WORDS.mundo),
   luso: wordRe(LUSO_WORDS),
   angola: wordRe(ANGOLA_WORDS),
+  ia: wordRe(AI_WORDS),
 };
+
+/** A notícia é sobre inteligência artificial? */
+export function isAi(title: string, url = '', categories: string[] = []): boolean {
+  return AI_CAPS.test(title) || RE.ia.test(fold(`${title} | ${categories.join(' | ')} | ${pathWords(url)}`));
+}
 
 /** Partes do caminho do endereço, como palavras (por exemplo /noticias/desporto/ dá "noticias desporto"). */
 const pathWords = (url: string) => fold(url.replace(/^https?:\/\/[^/]+/i, '').replace(/[?#].*$/, '').split('/').slice(0, 4).join(' ').replace(/[-_]/g, ' '));
@@ -187,7 +208,8 @@ export function classify(src: Pick<Source, 'home'>, title: string, url: string, 
   else if (worldSignal) region = 'mundo';
   else if (src.home === 'angola' || src.home === 'portugal' || src.home === 'lusofonia' || src.home === 'mundo') region = src.home;
   if (region) out.add(region);
-  if (src.home === 'desporto' || src.home === 'economia' || src.home === 'tecnologia' || src.home === 'cultura') out.add(src.home);
+  if (src.home === 'desporto' || src.home === 'economia' || src.home === 'tecnologia' || src.home === 'cultura' || src.home === 'ia') out.add(src.home);
+  if (isAi(title, url, categories)) { out.add('ia'); out.add('tecnologia'); }
   if (!out.size) out.add(src.home);
   return TOPICS.filter((t) => out.has(t));
 }
@@ -222,6 +244,7 @@ export function parseFeed(xml: string, src: Source): Item[] {
         image: imageOf(b, url),
         summary: summary || undefined,
         sections: classify(src, title, url, cats),
+        ...(src.lang === 'en' ? { lang: 'en' as const } : {}),
       });
     } catch {
       // Um item estragado não deita fora o resto do feed.
@@ -351,7 +374,7 @@ export function topSections(a: Affinity, n = 3): Topic[] {
  * Ordem "Para si": recência (meia-vida de 8 horas), multiplicada pelo interesse nas secções
  * da notícia, com bónus quando várias fontes a dão. Notícias já lidas descem.
  */
-export function rankForYou(clusters: Cluster[], a: Affinity, read: Set<string> = new Set(), now = Date.now()): Cluster[] {
+export function rankForYou(clusters: Cluster[], a: Affinity, read: Set<string> = new Set(), now = Date.now(), interests: Record<string, number> = {}): Cluster[] {
   const shares = affinityShares(a);
   const score = (c: Cluster) => {
     const t = c.at ? Date.parse(c.at) : NaN;
@@ -360,10 +383,47 @@ export function rankForYou(clusters: Cluster[], a: Affinity, read: Set<string> =
     const interest = c.sections.reduce((m, s) => Math.max(m, shares[s] ?? 0), 0);
     const coverage = Math.min(3, c.others.length) * 0.12;
     const seen = [c.lead, ...c.others].some((x) => read.has(normalizeUrl(x.url))) ? 0.2 : 1;
-    return (recency * (1 + 2.5 * interest) + coverage + (c.lead.image ? 0.05 : 0)) * seen;
+    // Aprendizagem contínua: temas dos títulos que a pessoa costuma abrir (com esquecimento).
+    const learned = interestScore(c.lead.title, interests);
+    return (recency * (1 + 2.5 * interest + 1.5 * learned) + coverage + (c.lead.image ? 0.05 : 0)) * seen;
   };
   return clusters.map((c) => [c, score(c)] as const).sort((x, y) => y[1] - x[1]).map(([c]) => c);
 }
+
+/* ---------- relevância na secção IA ---------- */
+
+// Acontecimentos que mais pesam: modelos novos, lançamentos, regulação, segurança, investimento e investigação.
+const AI_IMPORTANT = ['lanca', 'lancou', 'lancamento', 'apresenta', 'novo modelo', 'novos modelos', 'launch', 'launches', 'releases', 'release',
+  'introducing', 'announces', 'unveils', 'new model', 'open source', 'codigo aberto', 'open weights', 'gpt', 'claude', 'gemini', 'llama', 'qwen',
+  'deepseek', 'mistral', 'grok', 'regulacao', 'regulamento', 'ai act', 'lei', 'regulation', 'safety', 'seguranca', 'investimento', 'investment',
+  'funding', 'aquisicao', 'acquisition', 'benchmark', 'research', 'investigacao', 'paper', 'agentes', 'agents', 'reasoning', 'raciocinio'];
+const AI_IMPORTANT_RE = wordRe(AI_IMPORTANT);
+
+/**
+ * Pontuação das notícias de IA: peso da fonte (laboratórios e revistas de referência), importância do assunto,
+ * quantas fontes dão a mesma notícia, actualidade (metade a cada 36 horas) e os interesses aprendidos.
+ */
+export function aiRelevance(c: Cluster, weights: Record<string, number>, now = Date.now(), interests: Record<string, number> = {}, read: Set<string> = new Set()): number {
+  const all = [c.lead, ...c.others];
+  const source = Math.max(...all.map((x) => weights[x.sourceId] ?? 0.5));
+  const words = fold(all.map((x) => x.title).join(' | '));
+  let important = 0;
+  for (const w of AI_IMPORTANT) if (wordRe([w]).test(words)) important += 0.15;
+  important = Math.min(0.6, important);
+  const coverage = Math.min(4, new Set(all.map((x) => x.sourceId)).size - 1) * 0.2;
+  const t = c.at ? Date.parse(c.at) : NaN;
+  const hours = Number.isFinite(t) ? Math.max(0, (now - t) / 36e5) : 48;
+  const recency = Math.pow(0.5, hours / 36);
+  const learned = interestScore(all.map((x) => x.title).join(' '), interests);
+  const seen = all.some((x) => read.has(normalizeUrl(x.url))) ? 0.35 : 1;
+  return (source + important + coverage + learned) * (0.25 + 0.75 * recency) * seen;
+}
+
+/** Notícias de IA pela relevância. */
+export function rankAi(clusters: Cluster[], weights: Record<string, number>, now = Date.now(), interests: Record<string, number> = {}, read: Set<string> = new Set()): Cluster[] {
+  return clusters.map((c) => [c, aiRelevance(c, weights, now, interests, read)] as const).sort((x, y) => y[1] - x[1]).map(([c]) => c);
+}
+export const isImportantAi = (title: string) => AI_IMPORTANT_RE.test(fold(title));
 
 /** Notícias relacionadas: títulos parecidos (mas não a mesma notícia), ou da mesma secção. */
 export function related(target: Pick<Item, 'title' | 'url' | 'sections'>, pool: Item[], n = 4): Item[] {

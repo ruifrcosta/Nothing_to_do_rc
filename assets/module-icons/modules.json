@@ -1,43 +1,35 @@
 [
   {
+    "id": "calendar",
+    "label": "Calendário"
+  },
+  {
     "id": "anime",
     "label": "Anime e manga"
-  },
-  {
-    "id": "assistant",
-    "label": "FDAIE"
-  },
-  {
-    "id": "audio",
-    "label": "Música"
   },
   {
     "id": "bible",
     "label": "Bíblia"
   },
   {
-    "id": "browser",
-    "label": "Navegador"
-  },
-  {
-    "id": "calendar",
-    "label": "Calendário"
+    "id": "wallet",
+    "label": "Carteira"
   },
   {
     "id": "chat",
     "label": "Conversas"
   },
   {
-    "id": "fasting",
-    "label": "Jejum"
-  },
-  {
-    "id": "health",
-    "label": "Saúde"
-  },
-  {
     "id": "mail",
     "label": "Correio"
+  },
+  {
+    "id": "study",
+    "label": "Estudo"
+  },
+  {
+    "id": "reading",
+    "label": "Leitura"
   },
   {
     "id": "maps",
@@ -48,28 +40,48 @@
     "label": "Motivação"
   },
   {
-    "id": "music",
-    "label": "Rádio"
+    "id": "audio",
+    "label": "Música"
   },
   {
-    "id": "news",
-    "label": "Notícias"
+    "id": "browser",
+    "label": "Navegador"
   },
   {
     "id": "notes",
     "label": "Notas"
   },
   {
+    "id": "news",
+    "label": "Notícias"
+  },
+  {
     "id": "pdf",
     "label": "PDF"
   },
   {
-    "id": "ponto",
-    "label": "Temas"
+    "id": "music",
+    "label": "Rádio"
   },
   {
-    "id": "reading",
-    "label": "Leitura"
+    "id": "calories",
+    "label": "Calorias"
+  },
+  {
+    "id": "fasting",
+    "label": "Jejum"
+  },
+  {
+    "id": "health",
+    "label": "Saúde"
+  },
+  {
+    "id": "wellbeing",
+    "label": "Bem-estar"
+  },
+  {
+    "id": "workout",
+    "label": "Treino"
   },
   {
     "id": "sound",
@@ -88,15 +100,11 @@
     "label": "Tarefas"
   },
   {
-    "id": "wallet",
-    "label": "Carteira"
+    "id": "assistant",
+    "label": "FDAIE"
   },
   {
-    "id": "wellbeing",
-    "label": "Bem-estar"
-  },
-  {
-    "id": "workout",
-    "label": "Treino"
+    "id": "ponto",
+    "label": "Temas"
   }
 ]

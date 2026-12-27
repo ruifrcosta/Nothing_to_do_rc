@@ -4,7 +4,7 @@ import { defineMigrations, safeAll, safeRun } from './db';
 import { getErrorLog, onErrorRecorded, type ErrorEntry } from './errors';
 import { onHttpFailure } from './http';
 import { load, save } from './storage';
-import { setPerfSink, startPerf } from './perf';
+import { onScreenOpened, setPerfSink, startPerf } from './perf';
 
 /*
  * Relatórios de erros e desempenho do NOTHING.
@@ -375,14 +375,17 @@ async function catchUpNative() {
     }
   } catch {}
   const exitAt = await load<number>('diag:exitAt', Date.now() - 3 * 86_400_000);
+  const last = await load<{ key: string; at: number } | null>('diag:lastScreen', null);
   try {
     const list = Ponto.exitReasons?.(exitAt) ?? [];
     let newest = exitAt;
     for (const x of list) {
       newest = Math.max(newest, x.at);
-      const base = { importance: x.importance, pssKb: x.pssKb, rssKb: x.rssKb, reason: x.reason, description: x.description };
+      // Último ecrã aberto antes da saída (só se foi aberto antes dela).
+      const screen = last && last.at <= x.at ? last.key : null;
+      const base = { importance: x.importance, pssKb: x.pssKb, rssKb: x.rssKb, reason: x.reason, description: x.description, screen };
       if (x.reason === 'anr') await track({ kind: 'anr', module: 'nativo', message: x.description || 'A app deixou de responder (ANR).', stack: x.trace, at: x.at, data: base });
-      else if (x.reason === 'crash_native') await track({ kind: 'native_crash', module: 'nativo', message: x.description || 'Erro nativo (C/C++).', at: x.at, data: { ...base, source: 'nativo' } });
+      else if (x.reason === 'crash_native') await track({ kind: 'native_crash', module: screen ? screen.split(':')[0] : 'nativo', message: `Erro nativo${screen ? ` em ${screen}` : ''}: ${x.description || 'C/C++'}`, stack: x.trace ?? null, at: x.at, data: { ...base, source: 'nativo' } });
       else if (x.reason === 'low_memory' || x.reason === 'excessive_resource_usage' || x.reason === 'initialization_failure') {
         await track({ kind: 'perf', module: 'nativo', message: `Processo terminado pelo sistema: ${x.reason}`, at: x.at, data: { ...base, exit: x.reason, ...memory() } });
       }
@@ -399,6 +402,7 @@ export function startTelemetry() {
   if (started) return;
   started = true;
   onErrorRecorded((e) => { trackError(e).catch(() => {}); });
+  onScreenOpened((key) => { save('diag:lastScreen', { key, at: Date.now() }); });
   onHttpFailure((f) => {
     const host = hostOf(f.url);
     if (!host || DIAG_URL.includes(host)) return;

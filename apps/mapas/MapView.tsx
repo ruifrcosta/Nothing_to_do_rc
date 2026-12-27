@@ -4,15 +4,19 @@ import { WebView as RNWebView } from 'react-native-webview';
 import { useTheme } from '@nothing/core/theme';
 import { Button, T } from '@nothing/ui/kit';
 import { openInside } from '@nothing/core/openInside';
+import { OLMS_JS, OL_JS } from './vendor/openlayers';
 
 // As definições de tipos da WebView ainda não acompanham o React 19; o componente funciona igual.
 const WebView = RNWebView as unknown as React.ComponentType<any>;
 
 /*
- * Mapa do NOTHING: MapLibre GL JS numa WebView, com os estilos vectoriais públicos do OpenFreeMap
- * (sem chave, sem registo, sem cookies). Positron no tema claro, Dark no escuro. Marcadores em pontos
- * na cor de destaque, a posição da pessoa e a rota de carro. A câmara só se move quando o ecrã pede
- * (voar para um lugar, enquadrar resultados), para não saltar a cada actualização.
+ * Mapa do NOTHING: OpenLayers numa WebView, com os estilos vectoriais públicos do OpenFreeMap
+ * (sem chave, sem registo, sem cookies). Positron no tema claro, Dark no escuro.
+ * Desenha em Canvas 2D, sem WebGL: o WebGL na WebView corre dentro do processo da app e, em alguns
+ * telefones (por exemplo Samsung com Android 16 ou superior), um erro do controlador gráfico fechava o NOTHING.
+ * As bibliotecas vêm embutidas na app (vendor/openlayers.ts), por isso o mapa não depende de CDNs.
+ * Marcadores em pontos na cor de destaque, a posição da pessoa e a rota de carro. A câmara só se move
+ * quando o ecrã pede (voar para um lugar, enquadrar resultados), para não saltar a cada actualização.
  */
 
 export type Marker = { lat: number; lon: number; label: string };
@@ -37,62 +41,63 @@ type Props = {
   onTapMap?: () => void;
 };
 
-const VERSION = '4.7.1';
 const STYLE = { light: 'https://tiles.openfreemap.org/styles/positron', dark: 'https://tiles.openfreemap.org/styles/dark' };
 
-function html(dark: boolean, accent: string, ink: string, bg: string, center: LatLon, zoom: number) {
-  const cdn = [`https://unpkg.com/maplibre-gl@${VERSION}/dist/`, `https://cdn.jsdelivr.net/npm/maplibre-gl@${VERSION}/dist/`];
+export function mapHtml(dark: boolean, accent: string, ink: string, bg: string, center: LatLon, zoom: number) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<style>html,body,#m{height:100%;width:100%;margin:0;padding:0;background:${bg};overflow:hidden}
-.maplibregl-ctrl-attrib,.maplibregl-ctrl-logo{display:none!important}
+<style>html,body,#m{height:100%;width:100%;margin:0;padding:0;background:${bg};overflow:hidden;-webkit-tap-highlight-color:transparent}
+.ol-viewport{touch-action:none}
 .me{width:16px;height:16px;border-radius:8px;background:${accent};border:2px solid ${dark ? '#0A0A0A' : '#FFFFFF'};box-shadow:0 0 0 8px ${accent}33}
 .pin{width:12px;height:12px;border-radius:6px;background:${accent};border:2px solid ${dark ? '#0A0A0A' : '#FFFFFF'};transition:transform .18s cubic-bezier(.23,1,.32,1)}
-.pin.sel{transform:scale(1.6);background:${ink};border-color:${accent}}</style></head>
+.pin.sel{transform:scale(1.6);background:${ink};border-color:${accent}}</style>
+<script>${OL_JS}</script>
+<script>${OLMS_JS}</script></head>
 <body><div id="m"></div>
 <script>
-var CDN=${JSON.stringify(cdn)},map=null,markers=[],meMk=null,ready=false,queue=[],loaded=false;
+var map=null,view=null,markers=[],meMk=null,queue=[],loaded=false,routeSrc=null,userMove=false;
 function post(o){try{window.ReactNativeWebView&&window.ReactNativeWebView.postMessage(JSON.stringify(o))}catch(e){}}
-function css(i){var l=document.createElement('link');l.rel='stylesheet';l.href=CDN[i]+'maplibre-gl.css';l.onerror=function(){if(i+1<CDN.length)css(i+1)};document.head.appendChild(l)}
-function js(i){var s=document.createElement('script');s.src=CDN[i]+'maplibre-gl.js';s.onload=start;s.onerror=function(){if(i+1<CDN.length)js(i+1);else post({type:'error',reason:'script'})};document.head.appendChild(s)}
+function ll(p){return ol.proj.fromLonLat([p.lon,p.lat])}
 function el(cls){var w=document.createElement('div'),d=document.createElement('div');d.className=cls;w.appendChild(d);w.style.padding='10px';w.style.cursor='pointer';return w}
+function overlay(e,p){var o=new ol.Overlay({element:e,position:ll(p),positioning:'center-center',stopEvent:true});map.addOverlay(o);return o}
 var api={
   data:function(d){
-    markers.forEach(function(m){m.remove()});markers=[];
+    markers.forEach(function(o){map.removeOverlay(o)});markers=[];
     (d.markers||[]).forEach(function(p,i){
       var e=el('pin'+(d.selected===i?' sel':''));
       e.addEventListener('click',function(ev){ev.stopPropagation();post({type:'select',index:i})});
-      markers.push(new maplibregl.Marker({element:e}).setLngLat([p.lon,p.lat]).addTo(map));
+      markers.push(overlay(e,p));
     });
-    if(meMk){meMk.remove();meMk=null}
-    if(d.me){meMk=new maplibregl.Marker({element:el('me')}).setLngLat([d.me.lon,d.me.lat]).addTo(map)}
-    var line={type:'Feature',properties:{},geometry:{type:'LineString',coordinates:(d.route||[]).map(function(p){return [p[1],p[0]]})}};
-    var src=map.getSource('rota');
-    if(src){src.setData(line)}else{
-      map.addSource('rota',{type:'geojson',data:line});
-      map.addLayer({id:'rota',type:'line',source:'rota',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'${accent}','line-width':5,'line-opacity':.9}});
-    }
+    if(meMk){map.removeOverlay(meMk);meMk=null}
+    if(d.me){meMk=overlay(el('me'),d.me)}
+    routeSrc.clear();
+    if(d.route&&d.route.length>1){routeSrc.addFeature(new ol.Feature(new ol.geom.LineString(d.route.map(function(p){return ol.proj.fromLonLat([p[1],p[0]])}))))}
   },
-  fly:function(c){map.flyTo({center:[c.lon,c.lat],zoom:c.zoom||map.getZoom(),speed:1.4,essential:true})},
+  fly:function(c){view.animate({center:ll(c),zoom:c.zoom||view.getZoom(),duration:700})},
   fit:function(c){
     if(!c.points||!c.points.length)return;
     if(c.points.length===1){api.fly({lat:c.points[0].lat,lon:c.points[0].lon,zoom:c.maxZoom||15});return}
-    var b=new maplibregl.LngLatBounds();c.points.forEach(function(p){b.extend([p.lon,p.lat])});
-    map.fitBounds(b,{padding:48,maxZoom:c.maxZoom||16,duration:700});
+    var ext=ol.extent.boundingExtent(c.points.map(ll));
+    view.fit(ext,{padding:[48,48,48,48],maxZoom:c.maxZoom||16,duration:700});
   },
-  pad:function(p){map.easeTo({padding:{top:p.top,bottom:p.bottom,left:0,right:0},duration:250})}
+  pad:function(p){view.padding=[p.top||0,0,p.bottom||0,0]}
 };
 window.cmd=function(c){if(!loaded){queue.push(c);return}try{api[c.op](c)}catch(e){post({type:'log',msg:String(e)})}};
 function start(){
   try{
-    map=new maplibregl.Map({container:'m',style:'${dark ? STYLE.dark : STYLE.light}',center:[${center.lon},${center.lat}],zoom:${zoom},attributionControl:false,dragRotate:false,pitchWithRotate:false,fadeDuration:150});
-    map.touchZoomRotate.disableRotation();
-  }catch(e){post({type:'error',reason:'webgl'});return}
-  map.on('load',function(){loaded=true;var q=queue;queue=[];q.forEach(window.cmd);post({type:'ready'})});
-  map.on('error',function(e){if(!loaded)post({type:'error',reason:'tiles',msg:String(e&&e.error&&e.error.message||'')})});
-  map.on('moveend',function(e){if(e.originalEvent){var c=map.getCenter();post({type:'move',lat:c.lat,lon:c.lng,zoom:map.getZoom()})}});
-  map.on('click',function(){post({type:'tap'})});
+    view=new ol.View({center:ol.proj.fromLonLat([${center.lon},${center.lat}]),zoom:${zoom},enableRotation:false,maxZoom:19});
+    map=new ol.Map({target:'m',view:view,controls:[]});
+    routeSrc=new ol.source.Vector();
+  }catch(e){post({type:'error',reason:'script',msg:String(e)});return}
+  olms.apply(map,'${dark ? STYLE.dark : STYLE.light}').then(function(){
+    var route=new ol.layer.Vector({source:routeSrc,zIndex:1000,style:new ol.style.Style({stroke:new ol.style.Stroke({color:'${accent}',width:5,lineCap:'round',lineJoin:'round'})})});
+    map.addLayer(route);
+    loaded=true;var q=queue;queue=[];q.forEach(window.cmd);post({type:'ready'});
+  }).catch(function(e){post({type:'error',reason:'tiles',msg:String(e&&e.message||e)})});
+  map.getViewport().addEventListener('pointerdown',function(){userMove=true});
+  map.on('moveend',function(){if(!userMove)return;userMove=false;var c=ol.proj.toLonLat(view.getCenter());post({type:'move',lat:c[1],lon:c[0],zoom:view.getZoom()})});
+  map.on('singleclick',function(){post({type:'tap'})});
 }
-css(0);js(0);
+if(window.ol&&window.olms)start();else post({type:'error',reason:'script'});
 </script></body></html>`;
 }
 
@@ -105,7 +110,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ center, m
   // A posição inicial só conta ao criar o mapa; depois a câmara move-se por comandos.
   const initial = useRef({ center, zoom }).current;
   const source = useMemo(
-    () => ({ html: html(theme.mode === 'dark', theme.accent, theme.ink, theme.bg, initial.center, initial.zoom), baseUrl: 'https://nothing.local/' }),
+    () => ({ html: mapHtml(theme.mode === 'dark', theme.accent, theme.ink, theme.bg, initial.center, initial.zoom), baseUrl: 'https://nothing.local/' }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [theme.mode, theme.accent, theme.ink, theme.bg, attempt],
   );
@@ -158,7 +163,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ center, m
     <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg }]} accessibilityLabel={`Mapa com ${markers.length} lugares`}>
       <WebView
         key={attempt}
-        // Se o processo da página (WebGL) cair, recarrega o mapa em vez de fechar o NOTHING.
+        // Se o processo da página cair, recarrega o mapa em vez de fechar o NOTHING.
         onRenderProcessGone={() => setAttempt((a: number) => a + 1)}
         ref={web}
         source={source}

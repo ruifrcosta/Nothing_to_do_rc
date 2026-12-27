@@ -93,6 +93,12 @@ object Crash {
                                 sb.toString()
                             }
                         } catch (e: Throwable) { null }
+                    } else if (info.reason == ApplicationExitInfo.REASON_CRASH_NATIVE && Build.VERSION.SDK_INT >= 31) {
+                        // Android 12 ou superior: o relatório nativo (tombstone) vem em protobuf. Guardam-se só os
+                        // textos legíveis (sinal, bibliotecas .so e funções da pilha), que bastam para saber a causa.
+                        trace = try {
+                            info.traceInputStream?.use { inp -> readableStrings(inp.readBytes(), 6000) }
+                        } catch (e: Throwable) { null }
                     }
                     mapOf(
                         "reason" to reason,
@@ -105,5 +111,32 @@ object Crash {
                     )
                 }
         } catch (e: Throwable) { emptyList() }
+    }
+
+    /** Textos legíveis (ASCII, 4 caracteres ou mais) de um ficheiro binário, sem repetições, até max caracteres. */
+    fun readableStrings(bytes: ByteArray, max: Int): String {
+        val seen = LinkedHashSet<String>()
+        val cur = StringBuilder()
+        var total = 0
+        fun flush() {
+            if (cur.length >= 4) {
+                val t = cur.toString().trim()
+                // Só o que ajuda a perceber o erro: sinal, bibliotecas, funções, mensagens de abortar.
+                if (t.contains(".so") || t.contains("SIG") || t.contains("Abort") || t.contains("abort") || t.contains("::") ||
+                    t.contains("Java_") || t.contains("libc") || t.contains("fault") || t.contains("Cause") || t.startsWith("_Z")) {
+                    if (seen.add(t.take(200))) total += t.take(200).length + 1
+                }
+            }
+            cur.setLength(0)
+        }
+        for (b in bytes) {
+            val c = b.toInt() and 0xFF
+            if (c in 32..126) cur.append(c.toChar()) else flush()
+            if (total > max) break
+        }
+        flush()
+        val out = StringBuilder()
+        for (t in seen) { if (out.length + t.length + 1 > max) break; out.append(t).append('\n') }
+        return out.toString()
     }
 }

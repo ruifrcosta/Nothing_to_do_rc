@@ -16,6 +16,7 @@ import {
 } from '@nothing/core/learn';
 import { deleteFact, editFact, memory, removeLearned, acceptPattern, setMemory, type Fact } from './apps/assistant/agent';
 import { AppIcon, useGridColumns } from './launcherUi';
+import { forgetInterests, topInterests, useInterests } from '@nothing/services/ai';
 import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Row, Screen, SectionTitle, T } from '@nothing/ui/kit';
 
 /*
@@ -316,6 +317,7 @@ export function LearnedScreen() {
         );
       })}
 
+      <InterestsSection />
       <SectionTitle>Uso nos últimos 30 dias</SectionTitle>
       {!st?.top.length ? <EmptyState title="Ainda sem dados" hint="Use o telefone normalmente: as apps que abre aparecem aqui." /> : st.top.map((t) => (
         <Row key={t.id} title={nameOf(t.id, apps) ?? 'App removida'} subtitle={`${t.n} ${t.n === 1 ? 'abertura' : 'aberturas'}`}
@@ -336,5 +338,28 @@ export function LearnedScreen() {
       <Row title="Apagar tudo" subtitle="Factos, preferências, rotinas aprendidas e registo" onPress={eraseAll} />
       {msg && <T size={13} muted>{msg}</T>}
     </Screen>
+  );
+}
+
+/** Temas que as apps aprenderam (Notícias, Estudo, Calorias), com esquecimento. Cada tema pode ser apagado. */
+function InterestsSection() {
+  const m = useInterests();
+  const top = topInterests(m, 12);
+  return (
+    <>
+      <SectionTitle>Temas de interesse</SectionTitle>
+      {top.length ? (
+        <>
+          <T size={13} muted>O que lê, estuda e regista nas apps NOTHING ajusta a ordem das notícias, os artigos sugeridos e os alimentos frequentes. O peso de cada tema cai para metade a cada três semanas sem uso. Toque num tema para o esquecer.</T>
+          <Chips>{top.map((t) => <Chip key={t} label={t} onPress={() => { forgetInterests(undefined, t).catch(() => {}); }} />)}</Chips>
+          <Button kind="ghost" label="Esquecer todos os temas" onPress={() => Alert.alert('Esquecer os temas?', 'As apps deixam de usar os temas aprendidos até voltar a usá-las.', [
+            { text: 'Cancelar', style: 'cancel' },
+            { text: 'Esquecer', style: 'destructive', onPress: () => { forgetInterests().catch(() => {}); } },
+          ])} />
+        </>
+      ) : (
+        <T size={13} muted>Ainda sem temas. À medida que lê notícias, estuda ou regista refeições, os temas aparecem aqui.</T>
+      )}
+    </>
   );
 }
