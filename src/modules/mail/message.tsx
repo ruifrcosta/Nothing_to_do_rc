@@ -168,6 +168,7 @@ export function MessageScreen({ params }: { params: Record<string, any> }) {
           {doc ? (
             <View style={{ marginHorizontal: -20, height, backgroundColor: '#FFFFFF', borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
               <WebView
+                onRenderProcessGone={() => {}}
                 originWhitelist={['*']}
                 source={{ html: doc, baseUrl: 'about:blank' }}
                 javaScriptEnabled

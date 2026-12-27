@@ -28,6 +28,8 @@ class PontoAccessibility : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        // Pega do painel do NOTHING por cima das apps (Overlay.kt), se a pessoa a ligou.
+        try { Overlay.restore(this) } catch (e: Exception) {}
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -37,17 +39,20 @@ class PontoAccessibility : AccessibilityService() {
             lastPackage = pkg
             // A última app aberta antes do NOTHING, para "toca em..." pedido no chat agir nessa app.
             if (pkg != packageName && pkg != "com.android.systemui" && !pkg.contains("inputmethod") && !pkg.contains("keyboard")) lastOtherPackage = pkg
+            try { Overlay.onWindow(this, pkg) } catch (e: Exception) {}
         }
     }
 
     override fun onInterrupt() {}
 
     override fun onUnbind(intent: Intent?): Boolean {
+        try { Overlay.release(this) } catch (e: Exception) {}
         if (instance === this) instance = null
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
+        try { Overlay.release(this) } catch (e: Exception) {}
         if (instance === this) instance = null
         super.onDestroy()
     }

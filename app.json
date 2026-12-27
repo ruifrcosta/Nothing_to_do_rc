@@ -45,7 +45,13 @@
     "plugins": [
       "expo-font",
       "expo-audio",
-      ["expo-video", { "supportsPictureInPicture": true, "supportsBackgroundPlayback": true }],
+      [
+        "expo-video",
+        {
+          "supportsPictureInPicture": true,
+          "supportsBackgroundPlayback": true
+        }
+      ],
       "expo-web-browser",
       [
         "expo-image-picker",
@@ -69,11 +75,13 @@
       ],
       "./plugins/withAndroidQueries",
       "./plugins/withLauncher",
+      "./plugins/withModuleIcons",
       [
         "expo-build-properties",
         {
           "android": {
             "usesCleartextTraffic": true,
+            "minSdkVersion": 26,
             "extraProguardRules": "-keep class com.rnllama.** { *; }"
           }
         }
@@ -86,7 +94,8 @@
           "enableOpenCLAndHexagon": false
         }
       ],
-      "./plugins/withBuildSize"
+      "./plugins/withBuildSize",
+      "./plugins/withLargeHeap"
     ]
   }
 }

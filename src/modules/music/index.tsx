@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 import { registerModule, type ScreenProps } from '../../core/registry';
 import { getJson, qs } from '../../core/http';
 import { useResource, type ResourceState } from '../../core/useResource';
-import { usePlayer, type Track } from '../../core/player';
+import { getListenHistory, usePlayer, usePlayerState, type Track } from '../../core/player';
 import { useNav, useRouteState } from '../../core/nav';
 import { load, save } from '../../core/storage';
 import { useTheme } from '../../core/theme';
 import { Attribution, Button, Card, Chip, Chips, EmptyState, ErrorState, IconButton, Loading, Screen, SearchField, SectionTitle, SourceNote, T } from '../../ui/kit';
-import { Cover, Hero, MediaRow, NowDot, PlayButton } from '../audio/ui';
+import { Cover, GenreTile, Grid, MediaRow, NowDot, Shelf, Tile } from '../audio/ui';
+import { distinctRecent, maxRetries, orderCountries } from '../audio/logic';
 
 // Radio Browser: sem chave, dados das estações em domínio público, pede User-Agent próprio.
 // Cada estação publica o seu próprio stream; o NOTHING só o reproduz.
@@ -23,7 +24,8 @@ const COUNTRY: Record<string, string> = {
   BE: 'Bélgica', CH: 'Suíça', AT: 'Áustria', LU: 'Luxemburgo', PL: 'Polónia', GR: 'Grécia', MX: 'México', AR: 'Argentina', CO: 'Colômbia', CU: 'Cuba', JM: 'Jamaica',
 };
 const countryName = (s: Station) => (s.countrycode && COUNTRY[s.countrycode.toUpperCase()]) || s.country || '';
-const logo = (s: Station) => (s.favicon?.startsWith('https://') ? s.favicon : undefined);
+// O logótipo passa a https no Cover; se falhar, aparece arte em pontos.
+const logo = (s: Station) => (s.favicon && /^https?:\/\//.test(s.favicon) ? s.favicon : undefined);
 
 const GENRES = [
   { id: 'kizomba', label: 'Kizomba' },
@@ -41,7 +43,6 @@ const GENRES = [
   { id: 'classical', label: 'Clássica' },
   { id: 'talk', label: 'Programas falados' },
 ];
-const PLACES = [{ id: 'BR', label: 'Brasil' }, { id: 'MZ', label: 'Moçambique' }, { id: 'CV', label: 'Cabo Verde' }, { id: 'ST', label: 'São Tomé e Príncipe' }, { id: 'GW', label: 'Guiné-Bissau' }];
 const TOP = { id: 'top', label: 'Mais ouvidas no mundo' };
 
 const stationsUrl = (q: Record<string, string>, limit = 40) =>
@@ -60,21 +61,28 @@ export const toTrack = (s: Station): Track => ({
 // Conta a audição, como o Radio Browser pede às apps clientes.
 const countClick = (id: string) => getJson(`${RB}/url/${id}`, { ttlMs: 0, retries: 0 }).catch(() => {});
 
-/** Estações favoritas, guardadas no telefone para abrir sem rede. */
+/** Estações favoritas, guardadas no telefone para abrir sem rede. Um só armazenamento para todos os ecrãs da Rádio. */
+let favStore: Station[] = [];
+let favLoaded = false;
+const favListeners = new Set<() => void>();
+const favEmit = () => favListeners.forEach((l) => l());
+function ensureFavs() {
+  if (favLoaded) return;
+  favLoaded = true;
+  load<Station[]>('music:favs', []).then((v) => { favStore = Array.isArray(v) ? v.filter((x) => x?.stationuuid) : []; favEmit(); }).catch(() => {});
+}
 function useFavourites() {
-  const [favs, setFavs] = useState<Station[]>([]);
-  useEffect(() => { load<Station[]>('music:favs', []).then(setFavs); }, []);
+  useEffect(ensureFavs, []);
+  const favs = useSyncExternalStore((l) => { favListeners.add(l); return () => { favListeners.delete(l); }; }, () => favStore, () => favStore);
   const toggle = useCallback((st: Station) => {
-    setFavs((cur) => {
-      const next = cur.some((x) => x.stationuuid === st.stationuuid) ? cur.filter((x) => x.stationuuid !== st.stationuuid) : [st, ...cur];
-      save('music:favs', next);
-      return next;
-    });
+    favStore = favStore.some((x) => x.stationuuid === st.stationuuid) ? favStore.filter((x) => x.stationuuid !== st.stationuuid) : [st, ...favStore];
+    save('music:favs', favStore);
+    favEmit();
   }, []);
   return { favs, toggle, isFav: (id: string) => favs.some((x) => x.stationuuid === id) };
 }
 
-const playStation = (player: ReturnType<typeof usePlayer>, st: Station) => { player.play(toTrack(st)); countClick(st.stationuuid); };
+const playStation = (player: { play: (t: Track) => void }, st: Station) => { player.play(toTrack(st)); countClick(st.stationuuid); };
 
 function FavMark({ on }: { on: boolean }) {
   const { theme } = useTheme();
@@ -120,23 +128,50 @@ function Status<T>({ r }: { r: ResourceState<T> }) {
   );
 }
 
-const DEFAULT = 'destaques';
-const isGenre = (id: string | null) => GENRES.some((g) => g.id === id);
-const isPlace = (id: string | null) => PLACES.some((p) => p.id === id);
+/** Estações ouvidas recentemente, do histórico do leitor (guardado no telefone). */
+function useRecentRadio() {
+  const player = usePlayerState();
+  const [list, setList] = useState<Track[]>([]);
+  useEffect(() => { getListenHistory().then((h) => setList(distinctRecent(h, 'radio', 12))).catch(() => {}); }, [player.track?.id]);
+  return list;
+}
+
+/** Cartão grande de estação para as favoritas: logótipo, nome e país. */
+function StationShelf({ stations, onLong, big }: { stations: Station[]; onLong?: (s: Station) => void; big?: boolean }) {
+  const player = usePlayerState();
+  return (
+    <Shelf>
+      {stations.map((s) => {
+        const name = s.name.trim();
+        const now = player.track?.id === s.stationuuid;
+        return (
+          <Tile key={s.stationuuid} title={name} subtitle={countryName(s) || 'Rádio'} uri={logo(s)} width={big ? 148 : 112} active={now}
+            accessibilityLabel={`${now && player.playing ? 'A tocar' : 'Ouvir'} ${name}`}
+            onPress={() => playStation(player, s)} onLongPress={onLong ? () => onLong(s) : undefined} />
+        );
+      })}
+    </Shelf>
+  );
+}
+
+const NEAR = orderCountries(Object.keys(COUNTRY), (c) => COUNTRY[c] ?? c);
 
 function MusicHome({ params }: ScreenProps) {
   const { go, setParams } = useNav();
-  const player = usePlayer();
+  const player = usePlayerState();
   const { favs, toggle, isFav } = useFavourites();
-  const [filterId, setFilterIdState] = useState<string | null>(null);
+  const recent = useRecentRadio();
+  const [country, setCountryState] = useState<string | null>(null);
   const [term, setTerm] = useRouteState<string>('term', '');
   const [q, setQ] = useState(term);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
-  // Último filtro escolhido; até ser lido, não se pede nada à rede.
+  // País escolhido em "Perto de si"; Angola por defeito. Até ser lido, não se pede nada à rede.
   useEffect(() => {
-    load<string>('music:filter', DEFAULT).then((id) => setFilterIdState(isGenre(id) || isPlace(id) || id === TOP.id ? id : DEFAULT));
+    load<string>('radio:country', 'AO').then((c) => setCountryState(COUNTRY[c] ? c : 'AO')).catch(() => setCountryState('AO'));
   }, []);
-  const setFilter = (id: string) => { setFilterIdState(id); save('music:filter', id); setQ(''); setTerm(''); };
+  const setCountry = (c: string) => { setCountryState(c); save('radio:country', c); };
 
   // Resultado da pesquisa global: toca a estação ao abrir, uma só vez.
   useEffect(() => {
@@ -148,81 +183,104 @@ function MusicHome({ params }: ScreenProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const ready = filterId !== null;
-  const home = !term && filterId === DEFAULT;
-  const listQ: Record<string, string> | null = term ? { name: term }
-    : filterId === TOP.id ? {}
-      : isGenre(filterId) ? { tag: filterId! }
-        : isPlace(filterId) ? { countrycode: filterId! } : null;
-  const listKey = JSON.stringify(listQ);
-  const ao = useResource({ load: () => searchStations({ countrycode: 'AO' }, 20), cacheUrl: stationsUrl({ countrycode: 'AO' }, 20), enabled: ready && home });
-  const pt = useResource({ load: () => searchStations({ countrycode: 'PT' }, 15), cacheUrl: stationsUrl({ countrycode: 'PT' }, 15), enabled: ready && home });
-  const list = useResource({ load: () => searchStations(listQ ?? {}), cacheUrl: stationsUrl(listQ ?? {}), deps: [listKey], enabled: ready && !home && !!listQ });
-  const reload = () => { if (home) { ao.reload(); pt.reload(); } else list.reload(); };
-  const refreshing = home ? ao.status === 'loading' && !!ao.data : list.status === 'loading' && !!list.data;
+  const onType = (v: string) => {
+    setQ(v);
+    if (timer.current) clearTimeout(timer.current);
+    const clean = v.trim();
+    if (!clean) { setTerm(''); return; }
+    if (clean.length < 2) return;
+    timer.current = setTimeout(() => setTerm(clean), 400);
+  };
+
+  const near = useResource({ load: () => searchStations({ countrycode: country ?? 'AO' }, 25), cacheUrl: stationsUrl({ countrycode: country ?? 'AO' }, 25), deps: [country], enabled: !!country && !term });
+  const found = useResource({ load: () => searchStations({ name: term }), cacheUrl: stationsUrl({ name: term }), deps: [term], enabled: !!term });
+  const reload = () => (term ? found.reload() : near.reload());
+  const refreshing = term ? found.status === 'loading' && !!found.data : near.status === 'loading' && !!near.data;
 
   const t = player.track?.kind === 'radio' ? player.track : null;
-  const pick = favs[0] ?? ao.data?.[0];
-  const label = term ? `Resultados para "${term}"` : [...GENRES, ...PLACES, TOP].find((f) => f.id === filterId)?.label ?? '';
+  const status = t ? (player.reconnecting ? `Sem sinal. A ligar de novo, tentativa ${player.reconnecting} de ${maxRetries('radio')}` : player.buffering ? 'A sintonizar' : player.playing ? 'Em directo' : 'Em pausa') : '';
 
   return (
     <Screen title="Rádio" onRefresh={reload} refreshing={refreshing}>
-      {t ? (
-        <Hero label={player.playing ? 'A tocar agora' : 'Em pausa'} title={t.title} subtitle={t.subtitle} art={<Cover uri={t.artwork} seed={t.title} width={96} radius={20} />}
-          onPress={() => go('audio', 'player')} accessibilityLabel={`${t.title}. Abrir o leitor`}>
-          <PlayButton playing={player.playing} label={player.playing ? 'Pausa' : 'Continuar'} onPress={player.toggle} />
-          <Button kind="ghost" label="Abrir o leitor" onPress={() => go('audio', 'player')} />
-        </Hero>
-      ) : pick ? (
-        <Hero label={favs[0] ? 'A sua favorita' : 'Em destaque'} title={pick.name.trim()} subtitle={['Rádio', countryName(pick)].filter(Boolean).join(', ')}
-          art={<Cover uri={logo(pick)} seed={pick.name} width={96} radius={20} />}>
-          <PlayButton playing={false} label={`Ouvir ${pick.name.trim()}`} onPress={() => playStation(player, pick)} />
-        </Hero>
-      ) : null}
+      {t && !!player.reconnecting && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityLiveRegion="polite">
+          <NowDot />
+          <T size={14} muted>{`${t.title}: ${status}.`}</T>
+        </View>
+      )}
 
-      <SearchField placeholder="Procurar rádio pelo nome" value={q} onChangeText={setQ} onSubmit={setTerm} />
-      <Chips>
-        <Chip label="Destaques" active={!term && filterId === DEFAULT} onPress={() => setFilter(DEFAULT)} />
-        {GENRES.map((g) => <Chip key={g.id} label={g.label} active={!term && filterId === g.id} onPress={() => setFilter(g.id)} />)}
-        {PLACES.map((p) => <Chip key={p.id} label={p.label} active={!term && filterId === p.id} onPress={() => setFilter(p.id)} />)}
-        <Chip label={TOP.label} active={!term && filterId === TOP.id} onPress={() => setFilter(TOP.id)} />
-      </Chips>
+      {player.error && t && (
+        <ErrorState message={`${player.error} Tente de novo ou escolha outra estação.`} onRetry={player.toggle} />
+      )}
 
-      {!ready && <Loading label="A sintonizar" />}
+      <SearchField placeholder="Procurar estação pelo nome" value={q} onChangeText={onType} onSubmit={(v) => { if (timer.current) clearTimeout(timer.current); setTerm(v); }} />
 
-      {home && (
+      {term ? (
+        <>
+          <SectionTitle>{`Resultados para "${term}"`}</SectionTitle>
+          <Status r={found} />
+          {!!found.data?.length && <StationList stations={found.data} isFav={isFav} toggleFav={toggle} />}
+          {found.data && !found.data.length && (
+            <EmptyState title="Nenhuma estação encontrada" hint={`Não há estações com o nome "${term}". Experimente outro nome.`} action={{ label: 'Limpar pesquisa', onPress: () => { setQ(''); setTerm(''); } }} />
+          )}
+        </>
+      ) : (
         <>
           <SectionTitle>Favoritas</SectionTitle>
-          {favs.length ? <StationList stations={favs} isFav={isFav} toggleFav={toggle} /> : (
+          {favs.length ? <StationShelf stations={favs} big onLong={toggle} /> : (
             <T size={14} muted>Toque no círculo ao lado de uma estação, ou mantenha-a premida, para a guardar aqui.</T>
           )}
-          <SectionTitle>Angola</SectionTitle>
-          <Status r={ao} />
-          {!!ao.data?.length && <StationList stations={ao.data} isFav={isFav} toggleFav={toggle} showCountry={false} />}
-          {ao.data && !ao.data.length && <T size={14} muted>Sem estações de Angola disponíveis agora.</T>}
-          <SectionTitle>Portugal</SectionTitle>
-          <Status r={pt} />
-          {!!pt.data?.length && <StationList stations={pt.data} isFav={isFav} toggleFav={toggle} showCountry={false} />}
-          {pt.data && !pt.data.length && <T size={14} muted>Sem estações de Portugal disponíveis agora.</T>}
-        </>
-      )}
 
-      {ready && !home && (
-        <>
-          <SectionTitle>{label}</SectionTitle>
-          <Status r={list} />
-          {!!list.data?.length && <StationList stations={list.data} isFav={isFav} toggleFav={toggle} showCountry={!!term || !isPlace(filterId)} />}
-          {list.data && !list.data.length && (
-            <EmptyState title="Nenhuma estação encontrada" hint={term ? `Não há estações com o nome "${term}". Experimente outro nome.` : 'Esta lista está vazia de momento. Escolha outro filtro.'}
-              action={term ? { label: 'Limpar pesquisa', onPress: () => { setQ(''); setTerm(''); } } : { label: 'Ver destaques', onPress: () => setFilter(DEFAULT) }} />
+          {recent.length > 0 && (
+            <>
+              <SectionTitle>Ouvidas recentemente</SectionTitle>
+              <Shelf>
+                {recent.map((r) => (
+                  <Tile key={r.id} title={r.title} subtitle={r.subtitle.replace(/^Rádio,?\s*/, '') || 'Rádio'} uri={r.artwork} width={104} active={player.track?.id === r.id}
+                    onPress={() => { player.play(r); countClick(r.id); }} />
+                ))}
+              </Shelf>
+            </>
           )}
+
+          <SectionTitle action={country ? <Button kind="ghost" label="Ver mais" style={{ minHeight: 36, paddingHorizontal: 14 }} onPress={() => go('music', 'lista', { kind: 'country', id: country, label: COUNTRY[country] ?? country })} /> : undefined}>
+            Perto de si
+          </SectionTitle>
+          <Chips>{NEAR.map((c) => <Chip key={c} label={COUNTRY[c] ?? c} active={country === c} onPress={() => setCountry(c)} />)}</Chips>
+          {!country && <Loading label="A sintonizar" />}
+          {!!country && <Status r={near} />}
+          {!!near.data?.length && <StationList stations={near.data} isFav={isFav} toggleFav={toggle} showCountry={false} />}
+          {near.data && !near.data.length && <T size={14} muted>{`Sem estações de ${COUNTRY[country ?? 'AO'] ?? 'este país'} disponíveis agora. Escolha outro país.`}</T>}
+
+          <SectionTitle>Géneros</SectionTitle>
+          <Grid>
+            {GENRES.map((g) => <GenreTile key={g.id} label={g.label} onPress={() => go('music', 'lista', { kind: 'tag', id: g.id, label: g.label })} />)}
+          </Grid>
+
+          <View>
+            <MediaRow title={TOP.label} subtitle="As estações com mais audições no Radio Browser" left={<Cover seed="Mundo" width={48} radius={12} />} onPress={() => go('music', 'lista', { kind: 'top', id: 'top', label: TOP.label })} last />
+          </View>
         </>
       )}
 
-      {player.error && player.track?.kind === 'radio' && (
-        <ErrorState message={`${player.error} A estação pode estar fora do ar. Tente de novo ou escolha outra.`} onRetry={() => player.track && player.play(player.track)} />
-      )}
+      <Attribution>Rádios: Radio Browser (dados de domínio público). Cada estação transmite o seu próprio sinal.</Attribution>
+    </Screen>
+  );
+}
 
+/** Lista completa: país, género ou as mais ouvidas no mundo. */
+function StationListScreen({ params }: ScreenProps) {
+  const { toggle, isFav } = useFavourites();
+  const kind = String(params.kind ?? 'top');
+  const id = String(params.id ?? '');
+  const query: Record<string, string> = kind === 'country' ? { countrycode: id } : kind === 'tag' ? { tag: id } : {};
+  const key = JSON.stringify(query);
+  const r = useResource({ load: () => searchStations(query, 80), cacheUrl: stationsUrl(query, 80), deps: [key] });
+  return (
+    <Screen title={String(params.label ?? 'Rádio')} onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
+      <Status r={r} />
+      {!!r.data?.length && <StationList stations={r.data} isFav={isFav} toggleFav={toggle} showCountry={kind !== 'country'} />}
+      {r.data && !r.data.length && <EmptyState title="Lista vazia" hint="O Radio Browser não devolveu estações para esta escolha. Puxe para actualizar ou volte e escolha outra." action={{ label: 'Tentar de novo', onPress: r.reload }} />}
       <Attribution>Rádios: Radio Browser (dados de domínio público). Cada estação transmite o seu próprio sinal.</Attribution>
     </Screen>
   );
@@ -253,7 +311,7 @@ registerModule({
   glyph: 'R',
   tagline: 'Rádios de Angola, Portugal e do mundo',
   order: 2,
-  screens: { index: MusicHome },
+  screens: { index: MusicHome, lista: StationListScreen },
   HomeCard: NowPlayingCard,
   search: async (q) =>
     (await searchStations({ name: q }, 5)).map((s) => ({ id: s.stationuuid, moduleId: 'music', title: s.name.trim(), subtitle: ['Rádio', countryName(s)].filter(Boolean).join(', '), screen: 'index', params: { station: s } })),

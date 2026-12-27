@@ -12,7 +12,7 @@ import { secretLoad, secretSave } from '../../core/security';
 export type VideoSourceId = 'ia' | 'commons' | 'nasa';
 
 /** Item de lista comum a todas as fontes de vídeo reproduzível. */
-export type VideoItem = { src: VideoSourceId; id: string; title: string; year?: string; thumb?: string; licence?: string; tags?: string[]; date?: string };
+export type VideoItem = { src: VideoSourceId; id: string; title: string; year?: string; thumb?: string; licence?: string; tags?: string[]; date?: string; duration?: number };
 
 /** Tudo o que o ecrã do filme precisa para reproduzir. */
 export type FilmData = {
@@ -63,7 +63,7 @@ const clean = (t: string) => t.replace(/[()":\[\]{}^~*?\\/]/g, ' ').replace(/\s+
 
 const IA = 'https://archive.org';
 const COLLECTIONS = 'feature_films OR short_films OR moviesandfilms OR animationandcartoons OR Comedy_Films OR SciFi_Horror OR Film_Noir OR silent_films';
-type IADoc = { identifier: string; title: string; year?: string | number; licenseurl?: string; subject?: string | string[]; addeddate?: string };
+type IADoc = { identifier: string; title: string; year?: string | number; licenseurl?: string; subject?: string | string[]; addeddate?: string; runtime?: string | string[] };
 
 export const IA_ORDERS = [
   { id: 'recentes', label: 'Mais recentes' },
@@ -89,21 +89,59 @@ export const FILM_GENRES: { id: string; label: string }[] = [
 export const iaThumb = (id: string) => `${IA}/services/img/${encodeURIComponent(id)}`;
 export const iaPage = (id: string) => `${IA}/details/${encodeURIComponent(id)}`;
 
-export const filmsUrl = (term = '', genre = '', order: IAOrder = 'recentes') => {
-  const recent = order === 'recentes' && !term;
+/** Décadas para o filtro de ano. "antigos" é tudo antes de 1990. */
+export const DECADES: { id: string; label: string; from?: number; to?: number }[] = [
+  { id: '', label: 'Qualquer ano' },
+  { id: '2020', label: 'Anos 2020', from: 2020, to: 2100 },
+  { id: '2010', label: 'Anos 2010', from: 2010, to: 2019 },
+  { id: '2000', label: 'Anos 2000', from: 2000, to: 2009 },
+  { id: '1990', label: 'Anos 90', from: 1990, to: 1999 },
+  { id: 'antigos', label: 'Antes de 1990', from: 1800, to: 1989 },
+];
+
+/** Filtro de duração, em minutos. */
+export const DURATIONS: { id: string; label: string; min?: number; max?: number }[] = [
+  { id: '', label: 'Qualquer duração' },
+  { id: 'curta', label: 'Até 40 min', max: 40 },
+  { id: 'media', label: '40 a 90 min', min: 40, max: 90 },
+  { id: 'longa', label: 'Mais de 90 min', min: 90 },
+];
+
+/** Aplica o filtro de duração. Sem duração conhecida, o item só fica quando o filtro está desligado. */
+export function byDuration<T extends { duration?: number }>(list: T[], id: string): T[] {
+  const d = DURATIONS.find((x) => x.id === id);
+  if (!d || !id) return list;
+  return list.filter((x) => {
+    const m = (x.duration ?? 0) / 60;
+    if (!m) return false;
+    return (d.min == null || m >= d.min) && (d.max == null || m <= d.max);
+  });
+}
+
+/** Aplica o filtro de década a qualquer lista com ano. */
+export function byDecade<T extends { year?: string }>(list: T[], id: string): T[] {
+  const d = DECADES.find((x) => x.id === id);
+  if (!d || !id) return list;
+  return list.filter((x) => { const y = Number(x.year); return y >= (d.from ?? 0) && y <= (d.to ?? 9999); });
+}
+
+export const filmsUrl = (term = '', genre = '', order: IAOrder = 'recentes', decade = '') => {
+  const dec = DECADES.find((d) => d.id === decade && d.id);
+  const recent = order === 'recentes' && !term && !dec;
   const sort = order === 'vistos' ? 'downloads desc' : order === 'chegados' ? 'addeddate desc' : 'year desc';
   return `${IA}/advancedsearch.php?${qs({
-    q: `collection:(${COLLECTIONS}) AND mediatype:(movies) AND (licenseurl:*publicdomain* OR licenseurl:*creativecommons*)${recent ? ' AND year:[1990 TO 2100]' : ''}${genre ? ` AND subject:("${genre}")` : ''}${term ? ` AND title:(${clean(term)})` : ''}`,
+    q: `collection:(${COLLECTIONS}) AND mediatype:(movies) AND (licenseurl:*publicdomain* OR licenseurl:*creativecommons*)${recent ? ' AND year:[1990 TO 2100]' : ''}${dec ? ` AND year:[${dec.from} TO ${dec.to}]` : ''}${genre ? ` AND subject:("${genre}")` : ''}${term ? ` AND title:(${clean(term)})` : ''}`,
     'fl[]': 'identifier', rows: 50, output: 'json', 'sort[]': sort,
-  })}&fl[]=title&fl[]=year&fl[]=licenseurl&fl[]=subject&fl[]=addeddate`;
+  })}&fl[]=title&fl[]=year&fl[]=licenseurl&fl[]=subject&fl[]=addeddate&fl[]=runtime`;
 };
 
-export async function searchFilms(term = '', genre = '', order: IAOrder = 'recentes'): Promise<VideoItem[]> {
+export async function searchFilms(term = '', genre = '', order: IAOrder = 'recentes', decade = ''): Promise<VideoItem[]> {
   const run = async (o: IAOrder) => {
-    const res = await getJson<{ response?: { docs?: IADoc[] } }>(filmsUrl(term, genre, o), { ttlMs: 60 * 60000, timeoutMs: 20000 });
+    const res = await getJson<{ response?: { docs?: IADoc[] } }>(filmsUrl(term, genre, o, decade), { ttlMs: 60 * 60000, timeoutMs: 20000 });
     return (res.response?.docs ?? []).filter((d) => d?.identifier).map((d): VideoItem => ({
-      src: 'ia', id: d.identifier, title: String(d.title ?? d.identifier), year: d.year ? String(d.year).slice(0, 4) : undefined,
+      src: 'ia', id: d.identifier, title: String(Array.isArray(d.title) ? d.title[0] : d.title ?? d.identifier), year: d.year ? String(d.year).slice(0, 4) : undefined,
       thumb: iaThumb(d.identifier), licence: licenceLabel(d.licenseurl), tags: subjects(d.subject), date: d.addeddate,
+      duration: seconds(Array.isArray(d.runtime) ? d.runtime[0] : d.runtime) || undefined,
     }));
   };
   const list = await run(order);
@@ -282,6 +320,27 @@ export async function searchShows(q: string, sortRecent = false): Promise<Show[]
   return sortRecent ? list.sort(byRecent) : list;
 }
 
+/** Elenco principal de uma série no TVmaze. */
+export async function showCast(id: number): Promise<Person[]> {
+  type C = { person?: { name?: string; image?: { medium?: string } | null }; character?: { name?: string } };
+  const r = await getJson<C[]>(`https://api.tvmaze.com/shows/${id}/cast`, { ttlMs: 24 * 3600000, timeoutMs: 15000 });
+  return (Array.isArray(r) ? r : []).filter((c) => c?.person?.name).slice(0, 12)
+    .map((c) => ({ name: c.person!.name!, role: c.character?.name, photo: c.person?.image?.medium?.replace(/^http:/, 'https:') }));
+}
+
+/** Ficha de uma série pelo id, para abrir a partir de "A seguir" sem guardar a série inteira. */
+export async function showById(id: number): Promise<Show> {
+  const s = await getJson<Show>(`https://api.tvmaze.com/shows/${id}`, { ttlMs: 24 * 3600000, timeoutMs: 15000 });
+  if (!s?.id) throw new HttpError('O TVmaze não encontrou esta série.', 404);
+  return { ...s, genres: s.genres ?? [] };
+}
+
+/** Séries de um género para as filas da página Séries (pesquisa pelo nome do género no TVmaze). */
+export const TOPIC_ROWS: { id: string; label: string }[] = [
+  { id: 'drama', label: 'Drama' }, { id: 'comedy', label: 'Comédia' }, { id: 'crime', label: 'Crime' }, { id: 'documentary', label: 'Documentário' },
+  { id: 'family', label: 'Família' }, { id: 'history', label: 'História' }, { id: 'novela', label: 'Novelas' },
+];
+
 const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -376,14 +435,15 @@ export const tmdbSearch = (type: 'movie' | 'tv', q: string) => ptList(`/search/$
 
 export type Provider = { name: string; logo?: string; kind: string };
 export type WatchRegion = { link?: string; providers: Provider[] };
-export type TmdbDetail = TmdbItem & { genres: string[]; runtime?: number; seasons?: number; homepage?: string; regions: Record<'AO' | 'PT' | 'BR', WatchRegion> };
+export type Person = { name: string; role?: string; photo?: string };
+export type TmdbDetail = TmdbItem & { genres: string[]; runtime?: number; seasons?: number; homepage?: string; cast: Person[]; regions: Record<'AO' | 'PT' | 'BR', WatchRegion> };
 
 const KIND: Record<string, string> = { free: 'Grátis', ads: 'Com anúncios', flatrate: 'Subscrição', rent: 'Aluguer', buy: 'Compra' };
 
 export async function tmdbDetail(type: 'movie' | 'tv', id: number): Promise<TmdbDetail> {
-  type Raw = TmdbRaw & { genres?: { name: string }[]; runtime?: number; number_of_seasons?: number; homepage?: string };
+  type Raw = TmdbRaw & { genres?: { name: string }[]; runtime?: number; number_of_seasons?: number; homepage?: string; credits?: { cast?: { name?: string; character?: string; profile_path?: string | null }[] } };
   const [pt, prov] = await Promise.all([
-    tmdb<Raw>(`/${type}/${id}`, { language: 'pt-PT' }),
+    tmdb<Raw>(`/${type}/${id}`, { language: 'pt-PT', append_to_response: 'credits' }),
     tmdb<{ results?: Record<string, { link?: string } & Record<string, { provider_name?: string; logo_path?: string }[] | string>> }>(`/${type}/${id}/watch/providers`).catch(() => null),
   ]);
   let overview = (pt.overview ?? '').trim();
@@ -407,6 +467,7 @@ export async function tmdbDetail(type: 'movie' | 'tv', id: number): Promise<Tmdb
   return {
     ...toItem({ ...pt, overview, title: title || pt.title, name: title || pt.name }, type),
     genres: (pt.genres ?? []).map((g) => g.name).filter(Boolean), runtime: pt.runtime, seasons: pt.number_of_seasons, homepage: pt.homepage || undefined,
+    cast: (pt.credits?.cast ?? []).filter((c) => c?.name).slice(0, 12).map((c) => ({ name: c.name!, role: c.character || undefined, photo: TMDB_IMG(c.profile_path, 'w185') })),
     regions: { AO: region('AO'), PT: region('PT'), BR: region('BR') },
   };
 }

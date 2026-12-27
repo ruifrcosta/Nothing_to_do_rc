@@ -60,6 +60,9 @@ class PontoModule : Module() {
 
         // Botão de início com o NOTHING aberto: volta à página inicial, como um ecrã inicial deve fazer.
         OnNewIntent { intent ->
+            // Como numa actividade singleTask normal: o intent novo passa a ser o actual, para a ligação ou o ícone
+            // próprio de uma app do NOTHING (ModuleIcons.kt) se lerem quando o NOTHING já estava aberto.
+            try { appContext.currentActivity?.intent = intent } catch (e: Exception) {}
             if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) sendEvent("onHome", mapOf("at" to System.currentTimeMillis().toDouble()))
         }
 
@@ -447,6 +450,9 @@ class PontoModule : Module() {
 
         Function("lastNativeCrash") { Crash.last(ctx) }
         Function("clearNativeCrash") { Crash.clear(ctx) }
+        // Diagnóstico (telemetry.ts): tempo desde o arranque do processo e saídas anteriores (ANR, erro nativo, memória).
+        Function("processUptimeMs") { Crash.uptimeMs() }
+        Function("exitReasons") { sinceMs: Double -> Crash.exitReasons(ctx, sinceMs) }
 
         // ---- ficha do telefone para o gestor de modelos do FDAIE (DeviceSpecs.kt)
 
@@ -467,6 +473,25 @@ class PontoModule : Module() {
         OnActivityResult { _, payload ->
             DeviceCheck.onResult(payload.requestCode, payload.resultCode)
             Security.onResult(payload.requestCode, payload.resultCode)
+            HealthConnect.onResult(appContext.reactContext, payload.requestCode)
+        }
+
+        // ---- Health Connect para a app Saúde: relógios e pulseiras, só leitura local (HealthConnect.kt)
+
+        Function("healthStatus") { HealthConnect.status(ctx) }
+        AsyncFunction("healthGranted") { promise: expo.modules.kotlin.Promise -> HealthConnect.granted(ctx, promise) }
+        AsyncFunction("healthRequest") { keys: List<String>, promise: expo.modules.kotlin.Promise ->
+            HealthConnect.request(ctx, appContext.currentActivity, keys, promise)
+        }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
+        Function("healthOpenSettings") { HealthConnect.openSettings(ctx, appContext.currentActivity) }
+        Function("healthOpenInstall") { HealthConnect.openInstall(ctx, appContext.currentActivity) }
+        AsyncFunction("healthDaily") { days: Int, promise: expo.modules.kotlin.Promise -> HealthConnect.daily(ctx, days, promise) }
+        AsyncFunction("healthSessions") { days: Int, promise: expo.modules.kotlin.Promise -> HealthConnect.sessions(ctx, days, promise) }
+        AsyncFunction("healthLatestHeartRate") { promise: expo.modules.kotlin.Promise -> HealthConnect.latestHeartRate(ctx, promise) }
+        AsyncFunction("healthWriteHydration") { ml: Double, at: Double, promise: expo.modules.kotlin.Promise -> HealthConnect.writeHydration(ctx, ml, at, promise) }
+        AsyncFunction("healthWriteWeight") { kg: Double, at: Double, promise: expo.modules.kotlin.Promise -> HealthConnect.writeWeight(ctx, kg, at, promise) }
+        AsyncFunction("healthWriteExercise") { start: Double, end: Double, type: Int, title: String, promise: expo.modules.kotlin.Promise ->
+            HealthConnect.writeExercise(ctx, start, end, type, title, promise)
         }
 
         // ---- segurança: biometria, PIN da app, janela protegida e cofre (Security.kt)
@@ -502,5 +527,32 @@ class PontoModule : Module() {
         Function("consumeLaunchLink") { AppShortcuts.consumeLink(appContext.currentActivity) }
         Function("moveToBack") { AppShortcuts.moveToBack(appContext.currentActivity) }
         Function("expandStatusBar") { AppShortcuts.expandStatusBar(ctx) }
+
+        // ---- NOTHING Store: índice F-Droid em fluxo, descarga verificada por SHA-256 e instalador do Android (Store.kt)
+
+        AsyncFunction("storeRefresh") { repo: String, base: String, force: Boolean, promise: expo.modules.kotlin.Promise ->
+            Store.refresh(ctx, repo, base, force, promise)
+        }
+        Function("storeRefreshState") { Store.refreshState() }
+        Function("storeInfo") { repo: String -> Store.info(ctx, repo) }
+        AsyncFunction("storeDetails") { repo: String, offset: Double, length: Int -> Store.details(ctx, repo, offset.toLong(), length) }
+        AsyncFunction("storeInstalled") { packages: List<String> -> Store.installed(ctx, packages) }
+        Function("storeInstall") { url: String, sha256: String, pkg: String -> Store.install(ctx, url, sha256, pkg) }
+        Function("storeState") { Store.stateMap() }
+        Function("storeCancel") { Store.cancel() }
+        Function("storeResetState") { if (Store.state in setOf("done", "error", "permission", "idle")) { Store.state = "idle"; Store.error = null; Store.progress = -1 }; true }
+
+        // ---- apps do NOTHING com ícone próprio no telefone (ModuleIcons.kt e plugins/withModuleIcons.js)
+
+        Function("setModuleIconEnabled") { id: String, on: Boolean -> ModuleIcons.set(ctx, id, on) }
+        Function("moduleIconStates") { ids: List<String> -> ModuleIcons.states(ctx, ids) }
+        Function("getLaunchAlias") { ModuleIcons.peek(appContext.currentActivity) }
+        Function("consumeLaunchAlias") { ModuleIcons.consume(appContext.currentActivity) }
+
+        // ---- pega do painel do NOTHING por cima de qualquer app (Overlay.kt, precisa do serviço de acessibilidade)
+
+        Function("panelHandleEnabled") { Overlay.enabled(ctx) }
+        Function("panelHandleShowing") { Overlay.showing() }
+        Function("setPanelHandle") { on: Boolean -> Overlay.setEnabled(ctx, on) }
     }
 }

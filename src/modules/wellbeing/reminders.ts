@@ -35,10 +35,9 @@ function nextAt(hour: number, minute: number, weekday?: number) {
  * Cria lembretes repetidos. Sem dias: um evento diário. Com dias (0 domingo a 6 sábado): um evento
  * semanal por dia, porque o Android não aceita vários dias numa só regra.
  */
-export async function createReminder(title: string, hour: number, minute: number, days?: number[]): Promise<ReminderResult> {
+export async function createReminder(title: string, hour: number, minute: number, days?: number[], notes = 'Lembrete da app Bem-estar do NOTHING.'): Promise<ReminderResult> {
   const cal = await writableCalendar();
   if (!cal.id) return { ids: [], error: cal.error };
-  const notes = 'Lembrete da app Bem-estar do NOTHING.';
   const ids: string[] = [];
   try {
     const list = days && days.length && days.length < 7 ? days : [undefined];

@@ -23,3 +23,6 @@ import './wallet';
 import './pdf';
 import './sound';
 import './anime';
+import './store';
+import './health';
+import './fasting';

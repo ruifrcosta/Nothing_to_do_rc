@@ -11,6 +11,8 @@ import { ExerciseScreen, SessionScreen } from './circuito';
 import { ExerciseProgress, ProgressScreen, SessionDetail } from './progresso';
 import { PlanScreen, RoutineScreen, itemSummary, useStart } from './rotinas';
 import { LiveSession, SessionSummary } from './sessao';
+import { isConnected, useHealth } from '../health/connect';
+import { sourcesText } from '../health/sources';
 import {
   createFromTemplate, displayName, getWorkout, plannedFor, saveRoutine, sessionMinutes, setPrefs, streakOf, templateNames, trainingDays, useWorkout,
 } from './store';
@@ -50,6 +52,7 @@ function WorkoutHome() {
   const [newOpen, setNewOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [prefsOpen, setPrefsOpen] = useState(false);
+  const hc = useHealth();
   const days = useMemo(() => trainingDays(w), [w]);
   if (!w.ready) return <Screen title="Treino"><Loading /></Screen>;
   const today = todayISO();
@@ -125,6 +128,12 @@ function WorkoutHome() {
         <Line title="Recordes" subtitle="Melhor carga, 1RM estimado e evolução por exercício" onPress={() => go('workout', 'progresso', { tab: 'recordes' })} />
         <Line title="Peso e medidas" subtitle={w.body.length ? `Último peso: ${String(w.body[w.body.length - 1].kg).replace('.', ',')} kg` : 'Peso corporal com meta e medidas'} onPress={() => go('workout', 'progresso', { tab: 'corpo' })} />
         <Line last title="Volume por músculo" subtitle="Séries por grupo muscular na semana ou no mês" onPress={() => go('workout', 'progresso', { tab: 'musculos' })} />
+      </Group>
+
+      <SectionTitle>Relógio e Saúde</SectionTitle>
+      <Group>
+        <Line title="Relógio" subtitle={isConnected(hc) ? `Ligado: ${sourcesText(hc.sources) || 'Health Connect'}${hc.prefs.writeWorkout ? ', treinos enviados para o Health Connect' : ''}` : 'Coração, calorias e treinos do relógio pelo Health Connect'} onPress={() => go('health', 'relogio')} />
+        <Line last title="Saúde" subtitle="Resumo do dia com Bem-estar e Jejum" onPress={() => go('health')} />
       </Group>
 
       <SectionTitle action={<Button kind="ghost" label="Abrir" onPress={() => go('workout', 'biblioteca')} />}>Biblioteca de exercícios</SectionTitle>

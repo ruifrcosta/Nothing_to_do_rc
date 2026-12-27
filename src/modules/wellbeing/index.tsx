@@ -2,7 +2,6 @@ import React from 'react';
 import { View } from 'react-native';
 import { registerModule } from '../../core/registry';
 import { useNav } from '../../core/nav';
-import { useTheme } from '../../core/theme';
 import { Card, Chip, Dot, Row, Screen, SectionTitle, T, tap } from '../../ui/kit';
 import { BreatheScreen, minutesOn, useBreath } from './breathe';
 import { CheckDot, DotRing } from './charts';
@@ -11,15 +10,17 @@ import { EntryScreen, JournalScreen, canLock, useJournal } from './journal';
 import { WellbeingSettings } from './settings';
 import { SleepScreen, lastNight, useNights } from './sleep';
 import { StepsScreen, useSteps } from './steps';
-import { KEYS, MOODS, MONTH_NAME, WEEKDAY_NAME, doneValue, dueToday, fmtDuration, fmtInt, fraction, nightMinutes, read, todayKey, useSettings, valueOn, waterGoalOf, waterOn, type Habit } from './store';
+import { KEYS, MOODS, MONTH_NAME, WEEKDAY_NAME, addDays, dayKey, doneValue, dueToday, fmtDuration, fmtInt, fraction, nightMinutes, read, todayKey, useSettings, valueOn, waterGoalOf, waterOn, type Habit } from './store';
 import { WaterScreen, fmtMl, useWater } from './water';
+import { isConnected, useHealth } from '../health/connect';
+import { bestSteps, lastNightSleep, sourcesText } from '../health/sources';
 
 /** Metas do dia: passos, água, hábitos, sono e respiração num só ecrã. É o início da app Bem-estar. */
 function TodayScreen() {
-  const { theme } = useTheme();
   const { go } = useNav();
   const [settings] = useSettings();
   const steps = useSteps(false);
+  const hc = useHealth();
   const { log, add } = useWater();
   const { habits, checks, setValue } = useHabits();
   const { nights } = useNights();
@@ -33,22 +34,24 @@ function TodayScreen() {
   const due = habits.filter((h) => dueToday(h, checks));
   const done = due.filter((h) => doneValue(h, valueOn(checks, h, k)));
   const night = lastNight(nights);
-  const sleepMin = night ? nightMinutes(night.bed, night.wake) : 0;
+  const watchSleep = lastNightSleep(hc.days, k, dayKey(addDays(now, -1)));
+  const sleepMin = night ? nightMinutes(night.bed, night.wake) : watchSleep ?? 0;
   const breath = minutesOn(sessions, k);
   const mood = entries.find((e) => e.day === k);
-  const stepsOk = steps.status === 'ok';
-  const stepCount = steps.read?.steps ?? 0;
+  const best = bestSteps(steps.status === 'ok' ? steps.read?.steps : 0, hc.days[k]?.steps);
+  const stepsOk = steps.status === 'ok' || best.from === 'relógio';
+  const stepCount = best.steps;
 
   const parts = [
     ...(stepsOk ? [Math.min(1, stepCount / Math.max(1, settings.stepGoal))] : []),
     Math.min(1, water / Math.max(1, waterGoal)),
     ...(due.length ? [done.length / due.length] : []),
-    night ? Math.min(1, sleepMin / Math.max(60, settings.sleepGoal)) : 0,
+    sleepMin ? Math.min(1, sleepMin / Math.max(60, settings.sleepGoal)) : 0,
     Math.min(1, breath / 5),
   ];
   const overall = parts.reduce((a, b) => a + b, 0) / parts.length;
 
-  const stepsText = steps.status === 'loading' ? 'A ler o sensor' : stepsOk ? `${fmtInt(stepCount)} de ${fmtInt(settings.stepGoal)}`
+  const stepsText = stepsOk ? `${fmtInt(stepCount)} de ${fmtInt(settings.stepGoal)}${best.from === 'relógio' ? ', do relógio' : ''}` : steps.status === 'loading' ? 'A ler o sensor'
     : steps.status === 'permission' ? 'Falta autorização' : steps.status === 'none' ? 'Sem sensor de passos neste telefone' : steps.status === 'unsupported' ? 'Só no telefone Android' : 'Leitura falhou';
 
   const quickWater = () => { add(250); if (water < waterGoal && water + 250 >= waterGoal) tap('success'); };
@@ -71,7 +74,7 @@ function TodayScreen() {
         <Row title="Água" subtitle={`${fmtMl(water)} de ${fmtMl(waterGoal)}`} onPress={() => go('wellbeing', 'agua')}
           right={<Chip label="+ 250 ml" onPress={quickWater} />} />
         <Row title="Hábitos" subtitle={habits.length === 0 ? 'Ainda sem hábitos' : due.length === 0 ? 'Nada previsto para hoje' : `${done.length} de ${due.length} feitos`} onPress={() => go('wellbeing', 'habitos')} />
-        <Row title="Sono" subtitle={night ? `${fmtDuration(sleepMin)} na última noite` : 'Sem registo da última noite'} onPress={() => go('wellbeing', 'sono')} />
+        <Row title="Sono" subtitle={sleepMin ? `${fmtDuration(sleepMin)} na última noite${night ? '' : ', do relógio'}` : 'Sem registo da última noite'} onPress={() => go('wellbeing', 'sono')} />
         <Row title="Respiração" subtitle={breath ? `${Math.round(breath)} min hoje` : 'Ainda sem sessões hoje'} onPress={() => go('wellbeing', 'respirar')} />
         <Row title="Diário" subtitle={mood ? `Humor: ${MOODS[mood.mood - 1]}` : canLock() && settings.journalLock ? 'Protegido pelo bloqueio do telefone' : 'Sem entrada hoje'} onPress={() => go('wellbeing', 'diario')} />
       </Card>
@@ -95,6 +98,8 @@ function TodayScreen() {
 
       <SectionTitle>Mais</SectionTitle>
       <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
+        <Row title="Relógio" subtitle={isConnected(hc) ? `Ligado: ${sourcesText(hc.sources) || 'Health Connect'}` : 'Passos, sono e coração do relógio pelo Health Connect'} onPress={() => go('health', 'relogio')} />
+        <Row title="Saúde" subtitle="Resumo com Treino e Jejum, e a visão 360" onPress={() => go('health')} />
         <Row title="Definições" subtitle="Peso, metas, bloqueio do diário e exportação" onPress={() => go('wellbeing', 'definicoes')} />
       </Card>
     </Screen>

@@ -2,9 +2,12 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, PermissionsAndroid, Platform, View } from 'react-native';
 import { Ponto, type StepInfo, type StepRead } from '../../../modules/ponto';
 import { useTheme } from '../../core/theme';
-import { Button, Card, CountUp, Dot, Loading, Screen, SectionTitle, T } from '../../ui/kit';
+import { Button, Card, CountUp, Dot, Loading, Row, Screen, SectionTitle, T } from '../../ui/kit';
 import { Bars, DotRing, Stepper } from './charts';
 import { WEEKDAY_ABBR, addDays, dayKey, fmtInt, pad2, saveStepsHistory, useSettings } from './store';
+import { useNav } from '../../core/nav';
+import { isConnected, useHealth } from '../health/connect';
+import { bestSteps, sourcesText } from '../health/sources';
 
 export type StepsState = { status: 'loading' | 'ok' | 'none' | 'permission' | 'unsupported' | 'error'; info: StepInfo | null; read: StepRead | null };
 
@@ -55,11 +58,16 @@ export function useSteps(live = false) {
 /** Passos: anel do dia, meta, barras da semana e estado claro do sensor e da autorização. */
 export function StepsScreen() {
   const { theme } = useTheme();
+  const { go } = useNav();
   const [settings, patch] = useSettings();
   const steps = useSteps(true);
+  const hc = useHealth();
+  const watchToday = hc.days[dayKey(new Date())]?.steps ?? 0;
   const [blocked, setBlocked] = useState(false);
   const goal = settings.stepGoal;
-  const today = steps.read?.steps ?? 0;
+  const best = bestSteps(steps.status === 'ok' ? steps.read?.steps : 0, watchToday);
+  const today = best.steps;
+  const showRing = steps.status === 'ok' || watchToday > 0;
 
   const ask = async () => {
     const r = await requestStepPermission();
@@ -69,29 +77,29 @@ export function StepsScreen() {
 
   const hist = steps.read?.history ?? {};
   const days = Array.from({ length: 7 }, (_, i) => addDays(new Date(), i - 6));
-  const bars = days.map((d, i) => ({ label: WEEKDAY_ABBR[d.getDay()], value: i === 6 ? today : hist[dayKey(d)] ?? 0, highlight: i === 6 }));
+  const bars = days.map((d, i) => ({ label: WEEKDAY_ABBR[d.getDay()], value: i === 6 ? today : Math.max(hist[dayKey(d)] ?? 0, hc.days[dayKey(d)]?.steps ?? 0), highlight: i === 6 }));
   const withData = bars.filter((b) => b.value > 0);
   const avg = withData.length ? withData.reduce((a, b) => a + b.value, 0) / withData.length : 0;
   const since = steps.read?.since ? new Date(steps.read.since) : null;
   const partial = since && (since.getHours() > 0 || since.getMinutes() > 0) && dayKey(since) === dayKey(new Date());
 
   let body: React.ReactNode = null;
-  if (steps.status === 'loading') body = <Loading label="A ler o sensor de passos" />;
-  else if (steps.status === 'unsupported') {
+  if (steps.status === 'loading' && !showRing) body = <Loading label="A ler o sensor de passos" />;
+  else if (steps.status === 'unsupported' && !showRing) {
     body = (
       <Card style={{ paddingVertical: 24 }}>
         <Dot size={24}>Só no telefone Android</Dot>
         <T muted size={14} style={{ marginTop: 8 }}>A contagem de passos usa o sensor do telefone e só existe na app Android instalada.</T>
       </Card>
     );
-  } else if (steps.status === 'none') {
+  } else if (steps.status === 'none' && !showRing) {
     body = (
       <Card style={{ paddingVertical: 24 }}>
         <Dot size={24}>Sem sensor de passos</Dot>
         <T muted size={14} style={{ marginTop: 8 }}>Este telefone não tem contador nem detector de passos, por isso a app não consegue contar os passos.</T>
       </Card>
     );
-  } else if (steps.status === 'permission') {
+  } else if (steps.status === 'permission' && !showRing) {
     body = (
       <Card style={{ paddingVertical: 24 }}>
         <Dot size={24}>Falta autorização</Dot>
@@ -101,7 +109,7 @@ export function StepsScreen() {
         <Button kind="accent" label={blocked ? 'Abrir definições da app' : 'Dar autorização'} onPress={() => (blocked ? Linking.openSettings().catch(() => {}) : ask())} style={{ marginTop: 16 }} />
       </Card>
     );
-  } else if (steps.status === 'error') {
+  } else if (steps.status === 'error' && !showRing) {
     body = (
       <Card style={{ paddingVertical: 24 }}>
         <Dot size={24}>Leitura falhou</Dot>
@@ -118,10 +126,10 @@ export function StepsScreen() {
         </DotRing>
         <T size={14} muted style={{ marginTop: 12, textAlign: 'center' }}>
           {today >= goal ? 'Meta de hoje cumprida.' : `Faltam ${fmtInt(goal - today)} passos.`}
-          {partial && since ? ` A contar desde as ${pad2(since.getHours())}:${pad2(since.getMinutes())}.` : ''}
+          {best.from === 'relógio' ? ` Contagem do relógio (${sourcesText(hc.sources) || 'Health Connect'}).` : partial && since ? ` A contar desde as ${pad2(since.getHours())}:${pad2(since.getMinutes())}.` : ''}
         </T>
-        {steps.read?.mode === 'detector' && <T size={13} style={{ marginTop: 8, textAlign: 'center', color: theme.accent }}>Este telefone só tem detector de passos: conta apenas com este ecrã aberto.</T>}
-        {steps.read?.mode === 'stale' && <T size={13} muted style={{ marginTop: 8, textAlign: 'center' }}>Sem leitura nova do sensor; a mostrar o último valor.</T>}
+        {best.from === 'telefone' && steps.read?.mode === 'detector' && <T size={13} style={{ marginTop: 8, textAlign: 'center', color: theme.accent }}>Este telefone só tem detector de passos: conta apenas com este ecrã aberto.</T>}
+        {best.from === 'telefone' && steps.read?.mode === 'stale' && <T size={13} muted style={{ marginTop: 8, textAlign: 'center' }}>Sem leitura nova do sensor; a mostrar o último valor.</T>}
       </Card>
     );
   }
@@ -129,7 +137,7 @@ export function StepsScreen() {
   return (
     <Screen title="Passos" onRefresh={steps.refresh}>
       {body}
-      {steps.status === 'ok' && (
+      {showRing && (
         <>
           <SectionTitle>Última semana</SectionTitle>
           <Bars data={bars} goal={goal} format={(v) => `${fmtInt(v)} passos`} />
@@ -140,7 +148,10 @@ export function StepsScreen() {
       <View style={{ alignItems: 'center' }}>
         <Stepper value={goal} onChange={(stepGoal) => patch({ stepGoal })} step={500} min={1000} max={40000} format={fmtInt} label="Meta de passos" />
       </View>
-      <T size={12} muted>O contador do telefone recomeça quando o telefone reinicia; a app guarda o que já tinha contado. A Health Connect ainda não está ligada.</T>
+      <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
+        <Row title="Relógio" subtitle={isConnected(hc) ? `Ligado: ${sourcesText(hc.sources) || 'Health Connect'}. Fica o maior valor entre o relógio e o telefone.` : 'Ligar pelo Health Connect para usar os passos do relógio'} onPress={() => go('health', 'relogio')} />
+      </Card>
+      <T size={12} muted>O contador do telefone recomeça quando o telefone reinicia; a app guarda o que já tinha contado.</T>
     </Screen>
   );
 }

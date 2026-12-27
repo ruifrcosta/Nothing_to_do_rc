@@ -12,21 +12,23 @@ import {
 import { addReminder, cancelReminder, LIST_IDS, listLabel, refreshEntry, removeEntry, setList, setProgress, useEntries, type Entry, type ListId } from './lists';
 import { cached, hhmm, weekday } from './net';
 import { openOfficial, OriginalText } from './translate';
+import { FreeTab, MangaOfficial, OfficialEpisodes } from './official';
 
 /*
  * Anime e manga: temporada, em alta, calendário de estreias, tops, pesquisa e fichas.
- * Só metadados (AniList, Jikan, Kitsu, MangaDex). Para ver ou ler, a app abre o serviço oficial.
+ * Metadados do AniList, Jikan, Kitsu e MangaDex. Episódios grátis só dos canais oficiais de licenciadores no YouTube,
+ * no leitor incorporado oficial dentro do NOTHING. Manga: as edições oficiais abrem no navegador interno.
  */
 
 const H = 3600000;
-type Tab = 'temporada' | 'alta' | 'calendario' | 'top' | 'listas';
+type Tab = 'temporada' | 'gratis' | 'alta' | 'calendario' | 'top' | 'listas';
 const TABS: Record<Kind, { id: Tab; label: string }[]> = {
-  anime: [{ id: 'temporada', label: 'Temporada' }, { id: 'alta', label: 'Em alta' }, { id: 'calendario', label: 'Calendário' }, { id: 'top', label: 'Melhores' }, { id: 'listas', label: 'As minhas listas' }],
+  anime: [{ id: 'temporada', label: 'Temporada' }, { id: 'gratis', label: 'Grátis e oficial' }, { id: 'alta', label: 'Em alta' }, { id: 'calendario', label: 'Calendário' }, { id: 'top', label: 'Melhores' }, { id: 'listas', label: 'As minhas listas' }],
   manga: [{ id: 'alta', label: 'Em alta' }, { id: 'top', label: 'Melhores' }, { id: 'listas', label: 'As minhas listas' }],
 };
 
 const ATTRIB: Record<string, string> = {
-  al: 'Dados: AniList.', mal: 'Dados: MyAnimeList, através da Jikan.', kt: 'Dados: Kitsu.', md: 'Dados: MangaDex. Os capítulos lêem-se nas edições oficiais.',
+  al: 'Dados: AniList.', mal: 'Dados: MyAnimeList, através da Jikan.', kt: 'Dados: Kitsu.', md: 'Dados: MangaDex. Os capítulos lêem-se só nas edições oficiais.',
 };
 
 /** "daqui a 3 h", "daqui a 2 dias". */
@@ -258,12 +260,13 @@ function AnimeHome() {
       <View key={nonce}>
         {term ? <SearchResults kind={kind} term={term} entries={entries} clear={clear} />
           : active === 'temporada' ? <SeasonTab entries={entries} />
+            : active === 'gratis' ? <FreeTab />
             : active === 'calendario' ? <CalendarTab entries={entries} />
               : active === 'listas' ? <ListsTab kind={kind} entries={entries} ready={ready} />
                 : <SortedTab kind={kind} which={active === 'top' ? 'top' : 'alta'} entries={entries} />}
       </View>
 
-      <Attribution>Dados: AniList, MyAnimeList (através da Jikan), Kitsu e MangaDex. Só fichas e calendário: para ver ou ler, a app abre o serviço oficial.</Attribution>
+      <Attribution>Dados: AniList, MyAnimeList (através da Jikan), Kitsu e MangaDex. Episódios grátis só de canais oficiais de licenciadores no YouTube. Manga só nas edições oficiais.</Attribution>
     </Screen>
   );
 }
@@ -396,7 +399,15 @@ function Detail({ params }: ScreenProps) {
               ? 'A fonte não indica serviços oficiais para esta série em Angola. Procure no serviço de vídeo que usa.'
               : 'A fonte não indica edições oficiais. Procure numa livraria ou no serviço da editora.'} />
           )}
-          <T size={13} muted>{m.kind === 'anime' ? 'Abre o serviço oficial. A disponibilidade depende do país e da subscrição.' : 'Os capítulos não se lêem nesta app: abrem na edição oficial.'}</T>
+          <T size={13} muted>{m.kind === 'anime' ? 'Abre o serviço oficial dentro do NOTHING. A disponibilidade depende do país e da subscrição.' : 'Ler na fonte oficial: a edição abre no navegador interno do NOTHING.'}</T>
+          {m.kind === 'anime' && <OfficialEpisodes m={m} />}
+          {m.kind === 'manga' && (
+            <>
+              <SectionTitle>Capítulos grátis nas plataformas oficiais</SectionTitle>
+              <MangaOfficial />
+              <T size={13} muted>O catálogo varia por editora e por país. O NOTHING não mostra traduções de fãs.</T>
+            </>
+          )}
 
           {!!m.synopsis && (
             <>
@@ -429,7 +440,7 @@ function Detail({ params }: ScreenProps) {
             </>
           )}
 
-          <Attribution>{`${ATTRIB[m.src] ?? ''}${m.kind === 'manga' && m.src === 'al' ? ' Edições oficiais: MangaDex.' : ''} A app não transmite episódios nem capítulos.`}</Attribution>
+          <Attribution>{`${ATTRIB[m.src] ?? ''}${m.kind === 'manga' && m.src === 'al' ? ' Ligações para edições oficiais: MangaDex.' : ''} Episódios só dos canais oficiais, no leitor do YouTube.`}</Attribution>
         </>
       )}
     </Screen>
@@ -456,7 +467,7 @@ registerModule({
   id: 'anime',
   title: 'Anime e manga',
   glyph: 'A',
-  tagline: 'Temporada, calendário de estreias, fichas e as suas listas',
+  tagline: 'Episódios grátis oficiais, temporada, calendário e as suas listas',
   order: 8,
   screens: { index: AnimeHome, ficha: Detail },
   HomeCard: AnimeCard,
@@ -471,6 +482,7 @@ registerModule({
     { name: 'AniList', url: 'https://docs.anilist.co/', licence: 'GraphQL sem chave; até 90 pedidos por minuto; só metadados; uso não comercial' },
     { name: 'Jikan (MyAnimeList)', url: 'https://docs.api.jikan.moe/', licence: 'Sem chave; 3 pedidos por segundo e 60 por minuto; recurso e tops' },
     { name: 'Kitsu', url: 'https://kitsu.docs.apiary.io/', licence: 'Sem chave; recurso de pesquisa de anime' },
-    { name: 'MangaDex', url: 'https://api.mangadex.org/docs/', licence: 'Sem chave; só fichas e ligações para edições oficiais; capítulos não se lêem na app' },
+    { name: 'MangaDex', url: 'https://api.mangadex.org/docs/', licence: 'Sem chave; só fichas e ligações para edições oficiais; capítulos de fãs nunca se mostram' },
+    { name: 'Canais oficiais de anime no YouTube', url: 'https://developers.google.com/youtube/player_parameters', licence: 'Muse Asia, Ani-One Asia e GUNDAM CHANNEL INTL; feed público e leitor incorporado oficial' },
   ],
 });

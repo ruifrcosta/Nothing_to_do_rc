@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { openInside } from '../../core/openInside';
 import type { ScreenProps } from '../../core/registry';

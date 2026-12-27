@@ -55,6 +55,9 @@ export const deezerSearch = async (q: string) => dzTracks((await dz<{ data?: DzT
 export const deezerSearchArtists = async (q: string): Promise<DzCard[]> =>
   ((await dz<{ data?: DzArtist[] }>('/search/artist', { q, limit: 10 })).data ?? []).filter((a) => a?.id).map((a) => ({ id: String(a.id), title: a.name, subtitle: a.nb_fan ? `${a.nb_fan.toLocaleString('pt-PT')} fãs no Deezer` : 'Artista', artwork: a.picture_medium }));
 
+export const deezerSearchAlbums = async (q: string): Promise<DzCard[]> =>
+  ((await dz<{ data?: DzAlbum[] }>('/search/album', { q, limit: 10 })).data ?? []).filter((a) => a?.id).map((a) => ({ id: String(a.id), title: a.title, subtitle: a.artist?.name ?? '', artwork: a.cover_medium }));
+
 export async function deezerArtist(id: string): Promise<{ name: string; artwork?: string; link?: string; top: MusicTrack[]; albums: DzCard[] }> {
   const [a, top, albums] = await Promise.all([
     dz<DzArtist>(`/artist/${encodeURIComponent(id)}`),

@@ -4,12 +4,17 @@ import { useNav } from '../../core/nav';
 import { useTheme } from '../../core/theme';
 import { Button, Card, CountUp, Field, Row, Screen, SectionTitle, T, tap } from '../../ui/kit';
 import { useUndo } from '../workout/undo';
+import { hcWriteWater } from '../health/connect';
 import { Bars, DotRing } from './charts';
 import { KEYS, WEEKDAY_ABBR, addDays, dayKey, fmtDay, fmtInt, todayKey, useSettings, useStored, waterGoalOf, waterOn, type WaterLog } from './store';
 
 export function useWater() {
   const [log, setLog] = useStored<WaterLog>(KEYS.water, {});
-  const add = (ml: number, k = todayKey()) => setLog((prev) => ({ ...prev, [k]: [...(prev[k] ?? []), ml] }));
+  const add = (ml: number, k = todayKey()) => {
+    setLog((prev) => ({ ...prev, [k]: [...(prev[k] ?? []), ml] }));
+    // Com a opção ligada na app Saúde, o registo de hoje vai também para o Health Connect.
+    if (k === todayKey()) hcWriteWater(ml).catch(() => {});
+  };
   const undoLast = (k = todayKey()) => setLog((prev) => ({ ...prev, [k]: (prev[k] ?? []).slice(0, -1) }));
   return { log, setLog, add, undoLast };
 }

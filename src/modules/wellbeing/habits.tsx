@@ -15,7 +15,13 @@ import {
 export function useHabits() {
   const [habits, setHabits, ready] = useStored<Habit[]>(KEYS.habits, []);
   const [checks, setChecks] = useStored<Checks>(KEYS.checks, {});
-  const list = Array.isArray(habits) ? habits.filter((h) => h && typeof h.id === 'string') : [];
+  // Linhas incompletas (cópias antigas ou vindas da nuvem) ficam com valores por omissão em vez de fechar a app.
+  const list = Array.isArray(habits) ? habits.filter((h) => h && typeof h.id === 'string').map((h) => ({
+    ...h, name: typeof h.name === 'string' ? h.name : 'Hábito', kind: h.kind === 'measure' ? 'measure' as const : 'bool' as const,
+    target: Number(h.target) || 1, unit: typeof h.unit === 'string' ? h.unit : '',
+    freq: h.freq && (h.freq.type === 'daily' || (h.freq.type === 'weekly' && Number(h.freq.times) > 0) || (h.freq.type === 'days' && Array.isArray(h.freq.days))) ? h.freq : { type: 'daily' as const },
+    created: typeof h.created === 'string' ? h.created : todayKey(), archived: !!h.archived,
+  })) : [];
   const setValue = (id: string, k: string, v: number) => setChecks((prev) => {
     const row = { ...(prev[id] ?? {}) };
     if (v > 0) row[k] = v; else delete row[k];

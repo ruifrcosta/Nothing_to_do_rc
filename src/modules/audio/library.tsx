@@ -5,11 +5,13 @@ import { useNav, useRouteState } from '../../core/nav';
 import { load, save } from '../../core/storage';
 import { useResource } from '../../core/useResource';
 import { useTheme } from '../../core/theme';
-import { getListenHistory, usePlayer, type Track } from '../../core/player';
+import { getListenHistory, usePlayer, usePlayerState, type Track } from '../../core/player';
 import { Attribution, Button, Chip, Chips, Dot, EmptyState, ErrorState, Field, IconButton, Loading, Screen, SectionTitle, Sheet, SourceNote, T } from '../../ui/kit';
 import { useExternalApp } from '../../ui/ExternalAppSheet';
 import { LastfmKeyCard } from './mbScreens';
 import { Cover, fmt, Hero, MediaRow, NowDot, PlayButton } from './ui';
+import { download, removeDownload, useDownloads, withLocal } from './downloads';
+import { canDownload, distinctRecent } from './logic';
 import { deezerAlbum, deezerArtist, deezerChart, deezerChartKey, fullTrackQuery, getJamendoKey, jamendo, SAMPLE_LABEL, savedJamendoKey, setJamendoKey, type DzCard } from './sources';
 
 /*
@@ -64,13 +66,21 @@ function DotsGlyph() {
 }
 
 /** Folha de acções de uma faixa: favorita, juntar a uma lista, procurar a faixa completa (amostras). */
-export function TrackActions({ track, onClose, listId }: { track: Track | null; onClose: () => void; listId?: string }) {
+export function TrackActions({ track, onClose, listId, inQueue }: { track: Track | null; onClose: () => void; listId?: string; inQueue?: boolean }) {
   const L = useLibrary();
+  const D = useDownloads();
+  const player = usePlayer();
   const { go } = useNav();
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
+  const [msg, setMsg] = useState('');
   const t = track;
-  const close = () => { setNaming(false); setName(''); onClose(); };
+  const close = () => { setNaming(false); setName(''); setMsg(''); onClose(); };
+  const isCurrent = !!t && player.track?.id === t.id;
+  const fetchIt = (x: Track) => {
+    setMsg('A transferir. Pode fechar esta folha.');
+    download(x).then(() => setMsg('')).catch((e: any) => setMsg(e?.message ?? 'A transferência falhou. Tente de novo.'));
+  };
   return (
     <Sheet visible={!!t} onClose={close}>
       {!!t && (
@@ -79,6 +89,11 @@ export function TrackActions({ track, onClose, listId }: { track: Track | null; 
           <T size={14} muted numberOfLines={2}>{t.subtitle}</T>
           <View>
             <MediaRow title={L.isFav(t.id) ? 'Tirar das favoritas' : 'Guardar nas favoritas'} onPress={() => { L.toggleFav(t); close(); }} />
+            {!isCurrent && !inQueue && <MediaRow title="Tocar a seguir" subtitle={player.track ? 'Depois da faixa que está a tocar' : undefined} onPress={() => { player.playNext(withLocal([t])[0]); close(); }} />}
+            {!isCurrent && !inQueue && !!player.track && <MediaRow title="Juntar ao fim da fila" onPress={() => { player.addToQueue(withLocal([t])[0]); close(); }} />}
+            {D.has(t.id) ? <MediaRow title="Apagar do telefone" subtitle="Tira a faixa transferida" onPress={() => { removeDownload(t.id); close(); }} />
+              : canDownload(t) && <MediaRow title={D.progress(t.id) !== undefined ? `A transferir, ${D.progress(t.id)}%` : 'Transferir para ouvir sem rede'} subtitle="Licença livre: pode guardar no telefone" onPress={() => fetchIt(t)} />}
+            {t.id.startsWith('au:') && !!t.artistId && <MediaRow title={`Ver ${t.subtitle}`} subtitle="Faixas do artista no Audius" onPress={() => { close(); go('audio', 'artist', { id: t.artistId, name: t.subtitle }); }} />}
             {t.id.startsWith('dz:') && (
               <MediaRow title="Procurar a faixa completa numa fonte livre" subtitle="Audius e Jamendo, música publicada com autorização" onPress={() => { close(); go('audio', 'index', { tab: 'musica', musicaTerm: fullTrackQuery(t) }); }} />
             )}
@@ -88,6 +103,7 @@ export function TrackActions({ track, onClose, listId }: { track: Track | null; 
               <MediaRow key={p.id} title={`Juntar a ${p.name}`} subtitle={`${p.tracks.length} faixas`} last={i === arr.length - 1} onPress={() => { L.addTo(p.id, t); close(); }} />
             ))}
           </View>
+          {!!msg && <T size={14} muted>{msg}</T>}
           {naming && (
             <View style={{ gap: 8 }}>
               <Field value={name} onChangeText={setName} placeholder="Nome da lista" autoFocus onSubmitEditing={() => { L.createList(name, t); close(); }} />
@@ -102,15 +118,17 @@ export function TrackActions({ track, onClose, listId }: { track: Track | null; 
 
 /** Lista de faixas com capa, artista e duração; toque longo ou o botão de três pontos abre as acções. */
 export function TrackRows({ tracks, numbered, listId }: { tracks: Track[]; numbered?: boolean; listId?: string }) {
-  const player = usePlayer();
+  const player = usePlayerState();
+  const D = useDownloads();
   const [menu, setMenu] = useState<Track | null>(null);
   return (
     <View>
       {tracks.map((t, i) => {
         const now = player.track?.id === t.id;
         const dur = (t as { duration?: number }).duration;
+        const saved = D.has(t.id);
         return (
-          <MediaRow key={`${t.id}-${i}`} title={t.title} subtitle={t.subtitle} active={now} last={i === tracks.length - 1}
+          <MediaRow key={`${t.id}-${i}`} title={t.title} subtitle={saved ? `${t.subtitle}, no telefone` : t.subtitle} active={now} last={i === tracks.length - 1}
             left={(
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 {numbered && <T size={13} muted style={{ width: 20, textAlign: 'right' }}>{`${i + 1}`}</T>}
@@ -123,7 +141,7 @@ export function TrackRows({ tracks, numbered, listId }: { tracks: Track[]; numbe
                 <IconButton label={`Mais opções para ${t.title}`} onPress={() => setMenu(t)} size={40}><DotsGlyph /></IconButton>
               </View>
             )}
-            onPress={() => player.playQueue(tracks, i)} onLongPress={() => setMenu(t)} />
+            onPress={() => player.playQueue(withLocal(tracks), i)} onLongPress={() => setMenu(t)} />
         );
       })}
       <TrackActions track={menu} onClose={() => setMenu(null)} listId={listId} />
@@ -141,41 +159,45 @@ function CardRows({ items, onOpen }: { items: DzCard[]; onOpen: (c: DzCard) => v
   );
 }
 
-// ---- A minha música
+// ---- Biblioteca
 
-type LibTab = 'favoritas' | 'listas' | 'recentes';
+type LibTab = 'favoritas' | 'listas' | 'transferidas' | 'historico';
+const LIB_TABS: { id: LibTab; label: string }[] = [
+  { id: 'favoritas', label: 'Favoritas' }, { id: 'listas', label: 'Listas' }, { id: 'transferidas', label: 'No telefone' }, { id: 'historico', label: 'Histórico' },
+];
+const mb = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1).replace('.', ',')} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`);
 
-export function LibraryScreen() {
+/** Conteúdo da Biblioteca: favoritas, listas próprias, faixas transferidas e histórico. Tudo fica no telefone. */
+export function LibraryBody() {
   const L = useLibrary();
+  const D = useDownloads();
   const { go } = useNav();
-  const player = usePlayer();
+  const player = usePlayerState();
   const [tab, setTab] = useRouteState<LibTab>('libTab', 'favoritas');
   const [recent, setRecent] = useState<Track[]>([]);
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
-  useEffect(() => { getListenHistory().then((h) => setRecent(h.filter((t) => t.kind === 'track'))); }, [player.track?.id]);
+  useEffect(() => { getListenHistory().then((h) => setRecent(distinctRecent(h, 'track', 50))).catch(() => {}); }, [player.track?.id]);
+  const create = () => { const p = L.createList(name); setNaming(false); setName(''); go('audio', 'lista', { id: p.id }); };
+  const counts: Record<LibTab, number> = { favoritas: L.favs.length, listas: L.lists.length, transferidas: D.items.length, historico: recent.length };
   return (
-    <Screen title="A minha música">
-      <Chips>
-        <Chip label={`Favoritas (${L.favs.length})`} active={tab === 'favoritas'} onPress={() => setTab('favoritas')} />
-        <Chip label={`Listas (${L.lists.length})`} active={tab === 'listas'} onPress={() => setTab('listas')} />
-        <Chip label="Ouvidas recentemente" active={tab === 'recentes'} onPress={() => setTab('recentes')} />
-      </Chips>
+    <>
+      <Chips>{LIB_TABS.map((x) => <Chip key={x.id} label={counts[x.id] ? `${x.label} ${counts[x.id]}` : x.label} active={tab === x.id} onPress={() => setTab(x.id)} />)}</Chips>
       {!L.ready && <Loading />}
       {L.ready && tab === 'favoritas' && (L.favs.length ? (
         <>
-          <SectionTitle action={<Button kind="ghost" label="Tocar tudo" onPress={() => { player.playQueue(L.favs, 0); go('audio', 'player'); }} />}>Favoritas</SectionTitle>
+          <SectionTitle action={<Button kind="ghost" label="Tocar tudo" onPress={() => { player.playQueue(withLocal(L.favs), 0); go('audio', 'player'); }} />}>Favoritas</SectionTitle>
           <TrackRows tracks={L.favs} />
         </>
-      ) : <EmptyState title="Ainda sem favoritas" hint="Mantenha premida uma faixa, ou toque nos três pontos ao lado dela, e escolha Guardar nas favoritas." />)}
+      ) : <EmptyState title="Ainda sem favoritas" hint="No leitor, toque no círculo ao lado do título. Numa lista, toque nos três pontos da faixa." />)}
       {L.ready && tab === 'listas' && (
         <>
           <SectionTitle action={<Button kind="ghost" label="Lista nova" onPress={() => setNaming(true)} />}>As suas listas</SectionTitle>
           {naming && (
             <View style={{ gap: 8 }}>
-              <Field value={name} onChangeText={setName} placeholder="Nome da lista" autoFocus />
+              <Field value={name} onChangeText={setName} placeholder="Nome da lista" autoFocus onSubmitEditing={create} />
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Button kind="accent" label="Criar" onPress={() => { const p = L.createList(name); setNaming(false); setName(''); go('audio', 'lista', { id: p.id }); }} />
+                <Button kind="accent" label="Criar" onPress={create} />
                 <Button kind="ghost" label="Cancelar" onPress={() => { setNaming(false); setName(''); }} />
               </View>
             </View>
@@ -190,10 +212,27 @@ export function LibraryScreen() {
           ) : !naming && <EmptyState title="Ainda sem listas" hint="Crie uma lista e junte faixas a partir dos três pontos de cada faixa." action={{ label: 'Criar lista', onPress: () => setNaming(true) }} />}
         </>
       )}
-      {L.ready && tab === 'recentes' && (recent.length ? <TrackRows tracks={recent} /> : <EmptyState title="Nada ouvido ainda" hint="As faixas que ouvir aparecem aqui." />)}
+      {L.ready && tab === 'transferidas' && (D.items.length ? (
+        <>
+          <SectionTitle action={<Button kind="ghost" label="Tocar tudo" onPress={() => { player.playQueue(withLocal(D.items.map((d) => d.track)), 0); go('audio', 'player'); }} />}>
+            {D.totalBytes ? `No telefone, ${mb(D.totalBytes)}` : 'No telefone'}
+          </SectionTitle>
+          <TrackRows tracks={D.items.map((d) => d.track)} />
+        </>
+      ) : <EmptyState title="Nada transferido" hint="Faixas com licença livre (Internet Archive, ccMixter, Jamendo e audiolivros da LibriVox) podem ficar no telefone. Use os três pontos da faixa e escolha Transferir." />)}
+      {L.ready && tab === 'historico' && (recent.length ? (
+        <>
+          <SectionTitle>Ouvidas recentemente</SectionTitle>
+          <TrackRows tracks={recent} />
+        </>
+      ) : <EmptyState title="Nada ouvido ainda" hint="As faixas que ouvir aparecem aqui." />)}
       <Attribution>Guardado apenas neste telefone.</Attribution>
-    </Screen>
+    </>
   );
+}
+
+export function LibraryScreen() {
+  return <Screen title="Biblioteca"><LibraryBody /></Screen>;
 }
 
 export function PlaylistLocalScreen({ params }: ScreenProps) {
@@ -202,15 +241,17 @@ export function PlaylistLocalScreen({ params }: ScreenProps) {
   const player = usePlayer();
   const p = L.lists.find((x) => x.id === params.id);
   const [renaming, setRenaming] = useState(false);
+  const [confirm, setConfirm] = useState(false);
   const [name, setName] = useState('');
   if (!L.ready) return <Screen title="Lista"><Loading /></Screen>;
   if (!p) return <Screen title="Lista"><EmptyState title="Lista não encontrada" hint="Esta lista foi apagada." action={{ label: 'Voltar', onPress: back }} /></Screen>;
   return (
     <Screen title="Lista">
       <Hero label={`${p.tracks.length} faixas`} title={p.name} art={<Cover uri={p.tracks[0]?.artwork} seed={p.name} width={112} radius={20} />}>
-        {p.tracks.length > 0 && <PlayButton playing={false} label="Tocar a lista" onPress={() => { player.playQueue(p.tracks, 0); go('audio', 'player'); }} />}
+        {p.tracks.length > 0 && <PlayButton playing={false} label="Tocar a lista" onPress={() => { player.playQueue(withLocal(p.tracks), 0); go('audio', 'player'); }} />}
         <Button kind="ghost" label="Mudar o nome" onPress={() => { setName(p.name); setRenaming(true); }} />
-        <Button kind="ghost" label="Apagar a lista" onPress={() => { L.deleteList(p.id); back(); }} />
+        {confirm ? <Button kind="accent" label="Confirmar: apagar" onPress={() => { L.deleteList(p.id); back(); }} />
+          : <Button kind="ghost" label="Apagar a lista" onPress={() => setConfirm(true)} />}
       </Hero>
       {renaming && (
         <View style={{ gap: 8 }}>

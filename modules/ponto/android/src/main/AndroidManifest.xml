@@ -24,6 +24,19 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Opção da Central: puxar para baixo abre o painel de notificações do Android (permissão normal). -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+    <!-- App Saúde: dados do Health Connect (relógios e pulseiras). Cada tipo só é lido depois de a pessoa o autorizar
+         no ecrã do Health Connect; os dados ficam no telefone. -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED" />
+    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+    <uses-permission android:name="android.permission.health.READ_HYDRATION" />
+    <uses-permission android:name="android.permission.health.WRITE_HYDRATION" />
+    <uses-permission android:name="android.permission.health.WRITE_WEIGHT" />
+    <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
 
     <queries>
         <package android:name="app.lawnchair.play" />
@@ -85,6 +98,8 @@
         </intent>
         <package android:name="com.android.vending" />
         <package android:name="com.huawei.appmarket" />
+        <!-- Health Connect como app (Android 13 ou inferior). -->
+        <package android:name="com.google.android.apps.healthdata" />
     </queries>
 
     <application>
@@ -109,6 +124,8 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_search" />
         </receiver>
         <receiver android:name="expo.modules.ponto.UpdateReceiver" android:exported="false" />
+        <!-- NOTHING Store: resultado das instalações feitas pelo instalador do Android (Store.kt). -->
+        <receiver android:name="expo.modules.ponto.StoreReceiver" android:exported="false" />
         <service android:name="expo.modules.ponto.FdaieTile" android:exported="true" android:label="FDAIE"
             android:icon="@drawable/ic_tile_fdaie" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
@@ -185,5 +202,26 @@
             </intent-filter>
             <meta-data android:name="android.view.im" android:resource="@xml/ponto_teclado" />
         </service>
+        <!-- App Saúde: explicação do uso dos dados, aberta pelo Health Connect a partir do ecrã de autorizações. -->
+        <activity
+            android:name="expo.modules.ponto.HealthPrivacyActivity"
+            android:exported="true"
+            android:label="Saúde no NOTHING"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+        <!-- Android 14 ou superior: o mesmo ecrã pela categoria HEALTH_PERMISSIONS. -->
+        <activity-alias
+            android:name="expo.modules.ponto.HealthPermissionUsage"
+            android:exported="true"
+            android:targetActivity="expo.modules.ponto.HealthPrivacyActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
     </application>
 </manifest>

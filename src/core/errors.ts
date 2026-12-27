@@ -23,6 +23,13 @@ const KEY = 'errors:log';
 const MAX = 30;
 
 let cache: ErrorEntry[] | null = null;
+
+/** Quem quer saber de cada erro registado (telemetry.ts, que só envia com autorização). */
+const errorListeners = new Set<(e: ErrorEntry) => void>();
+export function onErrorRecorded(fn: (e: ErrorEntry) => void) {
+  errorListeners.add(fn);
+  return () => { errorListeners.delete(fn); };
+}
 let chain: Promise<unknown> = Promise.resolve();
 
 /** Corta uma pilha às primeiras linhas úteis. */
@@ -52,6 +59,7 @@ export function recordError(e: unknown, info: { module?: string | null; stack?: 
     fatal: !!info.fatal,
     at: Date.now(),
   };
+  errorListeners.forEach((fn) => { try { fn(entry); } catch {} });
   const run = chain.then(async () => {
     const list = cache ?? (await load<ErrorEntry[]>(KEY, []));
     const next = [entry, ...(Array.isArray(list) ? list : [])].slice(0, MAX);

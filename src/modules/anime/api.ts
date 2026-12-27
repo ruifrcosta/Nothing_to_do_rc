@@ -6,7 +6,8 @@ import { cached, cooldown, plain, spacer } from './net';
  * AniList (GraphQL, sem chave, até 90 pedidos por minuto): fonte principal.
  * Jikan v4 (dados do MyAnimeList, sem chave, 3 por segundo e 60 por minuto): tops e recurso.
  * Kitsu (sem chave): recurso de pesquisa de anime.
- * MangaDex (sem chave): fichas de manga e ligações para as edições oficiais. Os capítulos não se lêem na app.
+ * MangaDex (sem chave): fichas de manga e ligações para as edições oficiais. Os capítulos do MangaDex são traduções
+ * de fãs sem licença e por isso nunca se mostram: para ler, a app abre a edição oficial no navegador interno.
  */
 
 export type Kind = 'anime' | 'manga';
@@ -19,6 +20,8 @@ export type Media = {
   kind: Kind;
   title: string;
   native?: string;
+  /** Outros nomes da obra (inglês, romaji), para encontrar episódios nos canais oficiais. */
+  altTitles?: string[];
   cover?: string;
   banner?: string;
   year?: number;
@@ -152,6 +155,7 @@ function fromAl(m: AlMedia): Media {
   return {
     id: `al:${m.id}`, src: 'al', kind, alId: m.id, idMal: m.idMal ?? undefined,
     title: m.title.userPreferred || m.title.romaji || m.title.english || 'Sem título', native: m.title.native ?? undefined,
+    altTitles: [m.title.english, m.title.romaji].filter((t): t is string => !!t),
     cover: m.coverImage?.extraLarge || m.coverImage?.large, banner: m.bannerImage ?? undefined,
     year: m.seasonYear ?? m.startDate?.year ?? undefined, season: seasonPt(m.season), format: formatPt(m.format), status: statusPt(m.status, kind),
     episodes: m.episodes ?? undefined, chapters: m.chapters ?? undefined, volumes: m.volumes ?? undefined, duration: m.duration ?? undefined,
@@ -237,6 +241,7 @@ function fromJk(m: JkItem, kind: Kind): Media | null {
   if ((m.explicit_genres ?? []).length || /^Rx/.test(m.rating ?? '')) return null;
   return {
     id: `mal:${kind}:${m.mal_id}`, src: 'mal', kind, idMal: m.mal_id, title: m.title, native: m.title_japanese ?? undefined,
+    altTitles: m.title_english ? [m.title_english] : undefined,
     cover: m.images?.jpg?.large_image_url || m.images?.jpg?.image_url, year: m.year ?? m.aired?.prop?.from?.year ?? m.published?.prop?.from?.year ?? undefined,
     season: seasonPt(m.season), format: formatPt(m.type), status: statusPt(m.status, kind), episodes: m.episodes ?? undefined,
     chapters: m.chapters ?? undefined, volumes: m.volumes ?? undefined, score: m.score ? Math.round(m.score * 10) : undefined,

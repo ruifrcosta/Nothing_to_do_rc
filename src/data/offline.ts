@@ -59,7 +59,11 @@ export const READINGS = [
 // Nada de listas que juntam sinais de terceiros. Cada endereço é o domínio da própria emissora
 // ou o canal oficial dela no YouTube; onde não se sabe a página exacta da emissão, abre a página inicial.
 export type TvGroup = 'Angola' | 'Portugal' | 'Brasil' | 'Lusofonia' | 'Notícias internacionais' | 'Desporto' | 'Música' | 'Infantil' | 'Ciência';
-/** youtubeId: id do canal oficial (UC...), para a emissão em directo no leitor incorporado; youtube: nome @ do canal. */
+/**
+ * youtubeId: id do canal oficial (UC...), para a emissão em directo no leitor incorporado; youtube: nome @ do canal.
+ * Cada youtubeId foi confirmado em 27/12/2026 em páginas públicas de estatísticas (vidIQ, NoxInfluencer) que ligam a youtube.com/channel/<id>.
+ * Canal sem id confirmado fica só com o nome @ (abre a página do canal dentro do NOTHING) ou com o site da emissora.
+ */
 export type TvChannel = { id: string; name: string; group: TvGroup; web: string; youtube?: string; youtubeId?: string; note?: string };
 
 export const TV_GROUPS: TvGroup[] = ['Angola', 'Portugal', 'Brasil', 'Lusofonia', 'Notícias internacionais', 'Desporto', 'Música', 'Infantil', 'Ciência'];
@@ -79,12 +83,12 @@ export const TV_CHANNELS: TvChannel[] = [
   { id: 'cnnpt', name: 'CNN Portugal', group: 'Portugal', web: 'https://cnnportugal.iol.pt' },
   { id: 'portocanal', name: 'Porto Canal', group: 'Portugal', web: 'https://portocanal.pt' },
   { id: 'parlamento', name: 'Canal Parlamento', group: 'Portugal', web: 'https://canal.parlamento.pt' },
-  { id: 'euronews-pt', name: 'Euronews em português', group: 'Portugal', web: 'https://pt.euronews.com/live' },
+  { id: 'euronews-pt', name: 'Euronews em português', group: 'Portugal', web: 'https://pt.euronews.com/live', youtube: '@euronewspt', youtubeId: 'UCUmEPYxmnyQDeRUcFkslmQw' },
 
   { id: 'tvbrasil', name: 'TV Brasil', group: 'Brasil', web: 'https://tvbrasil.ebc.com.br', note: 'Televisão pública' },
   { id: 'cultura', name: 'TV Cultura', group: 'Brasil', web: 'https://cultura.uol.com.br' },
   { id: 'globo', name: 'Globo', group: 'Brasil', web: 'https://globoplay.globo.com', note: 'Globoplay; a emissão em directo exige conta gratuita' },
-  { id: 'cnnbr', name: 'CNN Brasil', group: 'Brasil', web: 'https://www.cnnbrasil.com.br', youtube: '@CNNbrasil' },
+  { id: 'cnnbr', name: 'CNN Brasil', group: 'Brasil', web: 'https://www.cnnbrasil.com.br', youtube: '@CNNbrasil', youtubeId: 'UCvdwhh_fDyWccR42-rReZLw' },
   { id: 'band', name: 'Band', group: 'Brasil', web: 'https://www.band.uol.com.br' },
 
   { id: 'rtp-africa', name: 'RTP África', group: 'Lusofonia', web: 'https://www.rtp.pt/play/direto/rtpafrica' },
@@ -95,10 +99,10 @@ export const TV_CHANNELS: TvChannel[] = [
   { id: 'france24', name: 'France 24', group: 'Notícias internacionais', web: 'https://www.france24.com/en/live', youtube: '@FRANCE24English', youtubeId: 'UCQfwfsi5VrQ8yKZ-UWmAEFg', note: 'Em inglês' },
   { id: 'aje', name: 'Al Jazeera English', group: 'Notícias internacionais', web: 'https://www.aljazeera.com/live/', youtube: '@aljazeeraenglish', youtubeId: 'UCNye-wNBqNL5ZzHSJj3l8Bg', note: 'Em inglês' },
   { id: 'skynews', name: 'Sky News', group: 'Notícias internacionais', web: 'https://news.sky.com', youtube: '@SkyNews', youtubeId: 'UCoMdktPbSTixAyNGwb-UYkQ', note: 'Em inglês' },
-  { id: 'africanews', name: 'Africanews', group: 'Notícias internacionais', web: 'https://www.africanews.com', youtube: '@africanews', note: 'Notícias de África, em inglês e francês' },
-  { id: 'trt', name: 'TRT World', group: 'Notícias internacionais', web: 'https://www.trtworld.com', youtube: '@trtworld', note: 'Em inglês' },
+  { id: 'africanews', name: 'Africanews', group: 'Notícias internacionais', web: 'https://www.africanews.com', youtube: '@africanews', youtubeId: 'UC1_E8NeF5QHY2dtdLRBCCLA', note: 'Notícias de África, em inglês e francês' },
+  { id: 'trt', name: 'TRT World', group: 'Notícias internacionais', web: 'https://www.trtworld.com', youtube: '@trtworld', youtubeId: 'UC7fWeaHhqgM4Ry-RMpM2YYw', note: 'Em inglês' },
   { id: 'nhk', name: 'NHK World', group: 'Notícias internacionais', web: 'https://www3.nhk.or.jp/nhkworld/', note: 'Em inglês' },
-  { id: 'euronews', name: 'Euronews', group: 'Notícias internacionais', web: 'https://pt.euronews.com/live', note: 'Em português' },
+  { id: 'euronews', name: 'Euronews', group: 'Notícias internacionais', web: 'https://pt.euronews.com/live', youtube: '@euronewspt', youtubeId: 'UCUmEPYxmnyQDeRUcFkslmQw', note: 'Em português' },
 
   { id: 'canal11', name: 'Canal 11', group: 'Desporto', web: 'https://canal11.pt', note: 'Canal da Federação Portuguesa de Futebol' },
   { id: 'fifaplus', name: 'FIFA+', group: 'Desporto', web: 'https://www.plus.fifa.com', note: 'Jogos e documentários gratuitos da FIFA' },

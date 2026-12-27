@@ -2,12 +2,14 @@ import React, { createContext, use, useCallback, useContext, useEffect, useMemo,
 import { AppState, BackHandler, Linking } from 'react-native';
 import { Ponto } from '../../modules/ponto';
 import { track } from './usage';
+import { markNav } from './perf';
 import { isDefaultLauncher } from './launcher';
 import { parseApiUrl, runApi } from './api';
 import { load, save } from './storage';
 import { getModule } from './registry';
 import { useTheme } from './theme';
 import { canConsumeLaunchLink, consumeLaunchLink, moveToBack, refreshAppShortcuts, reportShortcutUsed } from './appShortcuts';
+import { consumeAliasLink } from '../modules/store/launch';
 import { HOME_KEY, activeKey, backOutcome, depthOf, initialNavState, navReducer, serializeTasks, topRoute, type NavState, type Route } from './navState';
 
 export type { Motion, NavState, Route } from './navState';
@@ -21,9 +23,10 @@ export { HOME_KEY, activeKey, aliveApps, depthOf, stackOf } from './navState';
  */
 
 /** Apps montadas ao mesmo tempo, além do ecrã inicial. */
-export const MAX_ALIVE = 4;
+export const MAX_ALIVE = 2;
 /** Apps que não ficam montadas em segundo plano (o vídeo continuaria a tocar escondido). */
-export const NO_KEEP_ALIVE: readonly string[] = ['streaming'];
+// Apps pesadas (WebView, mapa, vídeo, leitores) não ficam montadas em segundo plano: retomam pelos parâmetros guardados.
+export const NO_KEEP_ALIVE: readonly string[] = ['streaming', 'maps', 'browser', 'news', 'pdf', 'anime', 'mail', 'store'];
 
 export type CentralTab = 'notificacoes' | 'controlo';
 type CentralState = { tab: CentralTab; via: 'toque' | 'arrasto'; seq: number } | null;
@@ -104,24 +107,32 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
   const live = useRef(state);
   live.current = state;
   const centralSeq = useRef(0);
+  /** Central aberta de fora (pega do painel por cima de outra app): ao fechar, o telefone volta a essa app. */
+  const centralExternal = useRef(false);
 
   frontCtx = activeKey(state);
 
   const openCentral = useCallback((tab: CentralTab = 'notificacoes', via: 'toque' | 'arrasto' = 'toque') => {
     setRecents(false);
+    centralExternal.current = false;
     setCentral({ tab, via, seq: ++centralSeq.current });
   }, []);
-  const closeCentral = useCallback(() => setCentral(null), []);
+  const closeCentral = useCallback(() => {
+    setCentral(null);
+    if (centralExternal.current) { centralExternal.current = false; if (!isDefaultLauncher()) moveToBack(); }
+  }, []);
 
   const go = useCallback((moduleId: string | null, screen = 'index', params: Record<string, unknown> = {}) => {
     // A Central abre por cima do ecrã actual, em vez de ser um ecrã da pilha.
     if (moduleId === null && screen === 'central') { openCentral(params.tab === 'controlo' ? 'controlo' : 'notificacoes'); return; }
     if (moduleId) track(moduleId, screen);
+    markNav(moduleId, screen);
     setRecents(false);
     dispatch({ type: 'go', moduleId, screen, params });
   }, [openCentral]);
   /** Troca o ecrã actual sem empilhar (por exemplo, capítulo seguinte). */
   const replace = useCallback((moduleId: string | null, screen = 'index', params: Record<string, unknown> = {}) => {
+    markNav(moduleId, screen);
     dispatch({ type: 'replace', moduleId, screen, params });
   }, []);
   /** Guarda estado no ecrã actual (separador, pesquisa, filtro) para não se perder ao voltar. */
@@ -157,6 +168,8 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
       if (!url) return;
       const api = parseApiUrl(url);
       if (api) { runApi(api).catch(() => {}); return; }
+      // nothingapp://central: a pega do painel (Overlay.kt) abre o centro de controlo por cima da app em uso.
+      if (/^nothingapp:\/\/central\b/i.test(url)) { openCentral('controlo', 'arrasto'); centralExternal.current = true; return; }
       const m = url.match(LINK);
       if (!m) return;
       const id = m[1].toLowerCase();
@@ -170,7 +183,7 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
     };
     // No Android, a ligação lê-se e limpa-se na própria actividade: não reabre a app quando o NOTHING volta à frente.
     const native = canConsumeLaunchLink();
-    const consume = () => open(consumeLaunchLink());
+    const consume = () => { open(consumeLaunchLink()); open(consumeAliasLink()); };
     if (native) consume();
     else Linking.getInitialURL().then(open).catch(() => {});
     const sub = Linking.addEventListener('url', (e) => { if (native) consume(); else open(e.url); });

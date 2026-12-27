@@ -47,3 +47,9 @@ dependencies {
 }
 
 tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn juntarCorreio }
+
+// App Saúde (HealthConnect.kt): ligação ao Health Connect para ler dados de relógios e pulseiras no telefone.
+// Versão estável 1.1.0 (exige compileSdk 36 ou superior e minSdk 26).
+dependencies {
+  implementation 'androidx.health.connect:connect-client:1.1.0'
+}

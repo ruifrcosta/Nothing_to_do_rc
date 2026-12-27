@@ -14,6 +14,7 @@ import { globalSearch, type GroupedResults } from './core/search';
 import { LearnSearchEmpty } from './core/learnUi';
 import { Ponto } from '../modules/ponto';
 import { clearErrorLog, getErrorLog, type ErrorEntry } from './core/errors';
+import { DiagSettings } from './core/diagUi';
 import { IconSettings } from './home/iconSettings';
 import { AmbientesSection, ConfigSection, ContrastSection, GridSection, MotionSection, WallImageSection } from './home/personalise';
 import { DataSyncSettings } from './core/syncSettings';
@@ -38,6 +39,7 @@ import { Animated } from 'react-native';
 import { ModelManager } from './modules/assistant/ModelsScreen';
 import { useDeviceSpecs } from './core/device';
 import { SecuritySettings } from './core/lock';
+import { ModuleIconSettings, PanelHandleSettings } from './modules/store/moduleIcons';
 // Leitor flutuante (MiniPlayer): nomes próprios para não colidir com outras importações deste ficheiro.
 import { usePlayerProgress, usePlayerState } from './core/player';
 import { IconButton as MpIconButton } from './ui/kit';
@@ -1008,6 +1010,7 @@ function ErrorLogSettings() {
             <Row title="Partilhar o registo" subtitle="Envia o texto dos erros para análise" onPress={() => Share.share({ message: text.slice(0, 20000) }).catch(() => {})} />
             <Row title="Limpar o registo" onPress={async () => { await clearErrorLog(); try { (Ponto as any)?.clearNativeCrash?.(); } catch {} refresh(); }} />
           </>}
+      <DiagSettings />
     </>
   );
 }
@@ -1063,9 +1066,9 @@ export function SettingsScreen({ params }: { params?: { section?: string } }) {
     <Screen title={section.title}>
       {section.id === 'aparencia' && <AppearanceSettings />}
       {section.id === 'fundo' && <WallpaperSettings />}
-      {section.id === 'inicio' && <><LauncherSettings /><IconSettings /><HomeSettings /></>}
+      {section.id === 'inicio' && <><LauncherSettings /><IconSettings /><HomeSettings /><ModuleIconSettings /></>}
       {section.id === 'bloqueio' && <LockSettings />}
-      {section.id === 'notificacoes' && <NotificationSettings />}
+      {section.id === 'notificacoes' && <><NotificationSettings /><PanelHandleSettings /></>}
       {section.id === 'desempenho' && <PerformanceSettings />}
       {section.id === 'privacidade' && <PrivacySettings />}
       {section.id === 'copia' && <BackupSettings />}

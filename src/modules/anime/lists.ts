@@ -132,3 +132,44 @@ export async function cancelReminder(id: string) {
   delete next.reminder;
   emit({ ...entries, [id]: next });
 }
+
+// ---- episódios vistos nos canais oficiais do YouTube
+
+const YT_KEY = 'anime:vistosYt';
+let watched: Record<string, number> = {};
+let watchedReady = false;
+let watchedLoading: Promise<void> | null = null;
+const watchedSubs = new Set<(w: Record<string, number>) => void>();
+
+function ensureWatched() {
+  if (watchedReady) return Promise.resolve();
+  watchedLoading ??= load<Record<string, number>>(YT_KEY, {}).then((w) => {
+    watched = w && typeof w === 'object' ? w : {};
+    watchedReady = true;
+    watchedSubs.forEach((f) => f(watched));
+  }).catch(() => { watchedReady = true; });
+  return watchedLoading;
+}
+
+/** Marca ou desmarca um vídeo como visto. Guarda no máximo os 2000 mais recentes. */
+export async function setWatchedVideo(videoId: string, on: boolean) {
+  await ensureWatched();
+  const next = { ...watched };
+  if (on) next[videoId] = Date.now(); else delete next[videoId];
+  const keys = Object.keys(next);
+  if (keys.length > 2000) keys.sort((a, b) => next[a] - next[b]).slice(0, keys.length - 2000).forEach((k) => delete next[k]);
+  watched = next;
+  save(YT_KEY, watched);
+  watchedSubs.forEach((f) => f(watched));
+}
+
+export function useWatchedVideos() {
+  const [w, setW] = useState(watched);
+  useEffect(() => {
+    const f = (x: Record<string, number>) => setW(x);
+    watchedSubs.add(f);
+    ensureWatched().then(() => setW(watched));
+    return () => { watchedSubs.delete(f); };
+  }, []);
+  return w;
+}

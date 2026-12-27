@@ -188,3 +188,33 @@ export function saveLists(lists: TaskList[]) {
 export async function clearDone() {
   emit({ tasks: state.tasks.filter((t) => !t.done) });
 }
+
+/**
+ * Conclui a tarefa (e cria a seguinte, se repete) e devolve a função que desfaz tudo,
+ * para o botão Desfazer do aviso. Devolve null se a tarefa não existe ou já estava feita.
+ */
+export async function completeTask(id: string): Promise<(() => Promise<void>) | null> {
+  await ensureLoaded();
+  const t = state.tasks.find((x) => x.id === id);
+  if (!t || t.done) return null;
+  await saveTask({ ...t, done: true, doneAt: Date.now() });
+  let createdId: string | null = null;
+  if (t.repeat !== 'none') {
+    const n = newTask({ ...t, id: uid(), done: false, doneAt: undefined, eventId: null, createdAt: Date.now(), due: nextDue(t.due, t.repeat), subtasks: t.subtasks.map((s) => ({ ...s, done: false })) });
+    await saveTask(n);
+    createdId = n.id;
+  }
+  return async () => {
+    if (createdId) await removeTask(createdId);
+    const cur = state.tasks.find((x) => x.id === id);
+    if (cur) await saveTask({ ...cur, done: false, doneAt: undefined });
+  };
+}
+
+/** Marca ou desmarca um passo sem abrir a tarefa. */
+export async function toggleSubtask(taskId: string, subId: string) {
+  await ensureLoaded();
+  const t = state.tasks.find((x) => x.id === taskId);
+  if (!t) return;
+  emit({ tasks: state.tasks.map((x) => (x.id === taskId ? { ...x, subtasks: x.subtasks.map((s) => (s.id === subId ? { ...s, done: !s.done } : s)) } : x)) });
+}

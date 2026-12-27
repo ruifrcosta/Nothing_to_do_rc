@@ -1,279 +1,375 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { registerModule, type ScreenProps } from '../../core/registry';
-import { APP_AGENT } from '../../core/env';
-import { HttpError } from '../../core/http';
-import { useResource } from '../../core/useResource';
-import { useNav } from '../../core/nav';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Image, Pressable, Share, StyleSheet, View } from 'react-native';
+import { registerModule, type ScreenProps, type SearchResult } from '../../core/registry';
+import { useNav, useRouteState } from '../../core/nav';
 import { useTheme } from '../../core/theme';
-import { load, save } from '../../core/storage';
-import { Attribution, Button, Card, Chip, Chips, EmptyState, ErrorState, Loading, Screen, SourceNote, T, tap } from '../../ui/kit';
-import { DUR, EASE_OUT } from '../../ui/motion';
+import { useResource } from '../../core/useResource';
+import { chat, llmErrorText, stopGenerating, useLlm } from '../../core/llm';
+import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, IconButton, Screen, SectionTitle, Sheet, T, tap } from '../../ui/kit';
+import { DUR, EASE_OUT, isReduced } from '../../ui/motion';
 import { ReaderView } from '../../ui/reader';
+import { SOURCES } from './feeds';
+import {
+  clusterItems, extractParagraphs, fold, fullDate, normalizeUrl, parseBullets, rankForYou, readingMinutes, related, SAME_STORY,
+  SECTIONS, sectionLabel, similarity, timeAgo, topSections, type Cluster, type Item, type SectionId, type Topic,
+} from './rss';
+import {
+  clearHistory, fetchText, getNews, initNews, isSaved, markRead, markVisit, pageImage, refreshNews, setMuted, toggleSaved, useItemImage, useNews,
+} from './store';
 
 /*
- * Notícias em português a partir de RSS públicos, sem chave e sem dependências.
- * Endereços confirmados em Dezembro de 2026. Jornal de Angola, Novo Jornal, ANGOP e DW África
- * ficaram de fora por não haver endereço RSS oficial confirmado.
+ * Notícias em português, a partir dos RSS oficiais de cada jornal (lista em feeds.ts).
+ * Tudo fica no telefone: a última versão para ler sem ligação, o histórico de leitura que
+ * ordena "Para si", os artigos guardados e as fontes silenciadas. Nada é enviado para fora.
  */
-type Item = { id: string; title: string; source: string; url: string; at?: string; image?: string; summary?: string };
-type Src = { name: string; url: string };
 
-const SRC = {
-  opais: { name: 'O País', url: 'https://www.opais.ao/feed/' },
-  noticiasAngola: { name: 'Notícias de Angola', url: 'https://noticiasdeangola.co.ao/feed/' },
-  rtp: { name: 'RTP Notícias', url: 'https://www.rtp.pt/noticias/rss' },
-  observador: { name: 'Observador', url: 'https://observador.pt/feed/' },
-  publico: { name: 'Público', url: 'https://feeds.feedburner.com/PublicoRSS' },
-  bbc: { name: 'BBC News Brasil', url: 'https://feeds.bbci.co.uk/portuguese/rss.xml' },
-} satisfies Record<string, Src>;
+const isItem = (x: any): x is Item => !!x && typeof x.title === 'string' && typeof x.url === 'string' && /^https?:\/\//.test(x.url);
+const asItem = (x: any): Item | null => (isItem(x) ? { ...x, sections: Array.isArray(x.sections) ? x.sections : [] } : null);
 
-type Feed = { id: string; label: string; sources: Src[] };
-const FEEDS: Feed[] = [
-  { id: 'angola', label: 'Angola', sources: [SRC.opais, SRC.noticiasAngola] },
-  { id: 'portugal', label: 'Portugal', sources: [SRC.rtp, SRC.observador, SRC.publico] },
-  { id: 'mundo', label: 'Mundo', sources: [SRC.bbc] },
-  { id: 'todas', label: 'Todas', sources: Object.values(SRC) },
-];
+/* ---------- símbolos ---------- */
 
-/** Pedido de texto (RSS ou HTML) com tempo limite e mensagens em português. */
-async function fetchText(url: string, timeoutMs = 15000): Promise<string> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, {
-      signal: ctrl.signal,
-      headers: { Accept: 'application/rss+xml, application/xml, text/xml, text/html;q=0.9, */*;q=0.8', ...(Platform.OS === 'web' ? {} : { 'User-Agent': APP_AGENT }) },
-    });
-    if (!res.ok) throw new HttpError(`A fonte respondeu com erro ${res.status}.`, res.status);
-    return await res.text();
-  } catch (e: any) {
-    if (e instanceof HttpError) throw e;
-    if (e?.name === 'AbortError') throw new HttpError('A fonte demorou demasiado a responder.', undefined, 'timeout');
-    throw new HttpError('Sem ligação à fonte. Verifique a internet.', undefined, 'network');
-  } finally {
-    clearTimeout(timer);
-  }
+function BookmarkGlyph({ filled, color }: { filled?: boolean; color: string }) {
+  return (
+    <View style={{ width: 14, height: 18 }}>
+      <View style={{ width: 14, height: 14, borderWidth: 2, borderBottomWidth: 0, borderColor: color, borderTopLeftRadius: 2, borderTopRightRadius: 2, backgroundColor: filled ? color : 'transparent' }} />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <View style={{ width: 7, height: 2, backgroundColor: color, transform: [{ rotate: '35deg' }, { translateY: -1 }] }} />
+        <View style={{ width: 7, height: 2, backgroundColor: color, transform: [{ rotate: '-35deg' }, { translateY: -1 }] }} />
+      </View>
+    </View>
+  );
+}
+function SourcesGlyph({ color }: { color: string }) {
+  return (
+    <View style={{ gap: 3 }}>
+      {[16, 12, 16].map((w, i) => (
+        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+          <View style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: color }} />
+          <View style={{ width: w, height: 2, borderRadius: 1, backgroundColor: color }} />
+        </View>
+      ))}
+    </View>
+  );
 }
 
-const NAMED: Record<string, string> = {
-  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', hellip: '...', ndash: '-', mdash: '-', laquo: '"', raquo: '"',
-  lsquo: "'", rsquo: "'", ldquo: '"', rdquo: '"', ordm: 'º', ordf: 'ª', euro: '€', middot: ',',
-  aacute: 'á', agrave: 'à', acirc: 'â', atilde: 'ã', eacute: 'é', ecirc: 'ê', iacute: 'í', oacute: 'ó', ocirc: 'ô', otilde: 'õ', uacute: 'ú', ccedil: 'ç',
-  Aacute: 'Á', Agrave: 'À', Acirc: 'Â', Atilde: 'Ã', Eacute: 'É', Ecirc: 'Ê', Iacute: 'Í', Oacute: 'Ó', Ocirc: 'Ô', Otilde: 'Õ', Uacute: 'Ú', Ccedil: 'Ç',
-};
-/** Descodifica entidades HTML e troca travessões e aspas angulares por sinais simples. */
-function decode(s: string) {
-  return s
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
-    .replace(/&([a-z]+);/gi, (m, n) => NAMED[n] ?? m)
-    .replace(/[\u2014\u2013]/g, '-')
-    .replace(/[\u00AB\u00BB]/g, '"')
-    .replace(/\u00B7/g, ',');
-}
-const unCdata = (s: string) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
-const textOf = (html: string) => decode(unCdata(html).replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
-function tag(block: string, name: string) {
-  const m = block.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`, 'i'));
-  return m ? unCdata(m[1]).trim() : '';
-}
-const attr = (re: RegExp, s: string) => { const m = s.match(re); return m ? decode(m[1]) : undefined; };
-
-function imageOf(block: string) {
-  const media = attr(/<media:content[^>]*?url="([^"]+)"[^>]*?(?:medium="image"|type="image)/i, block)
-    ?? attr(/<media:content[^>]*?(?:medium="image"|type="image[^"]*")[^>]*?url="([^"]+)"/i, block)
-    ?? attr(/<media:content[^>]*?url="([^"]+\.(?:jpe?g|png|webp)[^"]*)"/i, block)
-    ?? attr(/<media:thumbnail[^>]*?url="([^"]+)"/i, block)
-    ?? attr(/<enclosure[^>]*?url="([^"]+)"[^>]*?type="image/i, block)
-    ?? attr(/<enclosure[^>]*?type="image[^"]*"[^>]*?url="([^"]+)"/i, block);
-  if (media) return media;
-  const html = decode(unCdata(tag(block, 'content:encoded') || tag(block, 'description')));
-  return attr(/<img[^>]*?src="([^"]+)"/i, html);
-}
-
-function toIso(s: string) {
-  if (!s) return undefined;
-  const t = new Date(s.trim()).getTime();
-  return isFinite(t) ? new Date(t).toISOString() : undefined;
-}
-
-/** Leitura simples de RSS 2.0 e Atom com expressões regulares. */
-function parseFeed(xml: string, src: Src): Item[] {
-  const blocks = xml.match(/<item[\s>][\s\S]*?<\/item>/gi) ?? xml.match(/<entry[\s>][\s\S]*?<\/entry>/gi) ?? [];
-  return blocks.map((b) => {
-    let title = textOf(tag(b, 'title'));
-    if (src === SRC.rtp) title = title.replace(/^\d{1,2}h\s+(?=\S)/, '');
-    const link = textOf(tag(b, 'link')) || attr(/<link[^>]*?href="([^"]+)"/i, b) || textOf(tag(b, 'guid'));
-    const image = imageOf(b);
-    const summary = textOf(tag(b, 'description') || tag(b, 'summary')).slice(0, 280);
-    const at = toIso(tag(b, 'pubDate') || tag(b, 'dc:date') || tag(b, 'published') || tag(b, 'updated'));
-    return { id: `${src.name}|${link}`, title, source: src.name, url: link, at, image: image?.startsWith('http') ? image.replace(/^http:\/\//, 'https://') : undefined, summary };
-  });
-}
-
-/** Só itens com título e endereço válidos aparecem. */
-const clean = (list: Item[]) => list.filter((n) => typeof n.title === 'string' && n.title.trim() && typeof n.url === 'string' && /^https?:\/\//.test(n.url));
-
-async function loadFeed(feed: Feed): Promise<Item[]> {
-  const results = await Promise.allSettled(feed.sources.map(async (s) => parseFeed(await fetchText(s.url), s)));
-  const ok = results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
-  if (!ok.length) {
-    const fail = results.find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined;
-    throw fail?.reason instanceof Error ? fail.reason : new Error('As fontes não devolveram notícias.');
-  }
-  const seen = new Set<string>();
-  const items = clean(ok).filter((n) => (seen.has(n.url) ? false : (seen.add(n.url), true)))
-    .sort((a, b) => (b.at ? Date.parse(b.at) : 0) - (a.at ? Date.parse(a.at) : 0))
-    .slice(0, 60);
-  // Guarda a última versão: useResource mostra-a quando não há ligação.
-  save(`http:GET:${cacheKey(feed)}`, { at: Date.now(), data: items });
-  return items;
-}
-const cacheKey = (f: Feed) => `rss:${f.id}`;
-
-const ago = (iso?: string) => {
-  if (!iso) return '';
-  const t = new Date(iso).getTime();
-  if (!isFinite(t)) return '';
-  const m = Math.max(0, Math.round((Date.now() - t) / 60000));
-  return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`;
-};
-const fullDate = (iso?: string) => {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (!isFinite(d.getTime())) return '';
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}, ${p(d.getHours())}:${p(d.getMinutes())}`;
-};
-
-const MAX_READ = 300;
-const readKey = (n: Pick<Item, 'url'>) => n.url;
-
-function useRead() {
-  const [read, setRead] = useState<string[]>([]);
-  useEffect(() => { load<string[]>('news:read', []).then(setRead); }, []);
-  const mark = useCallback((key: string) => {
-    setRead((cur) => {
-      if (cur.includes(key)) return cur;
-      const next = [...cur, key].slice(-MAX_READ);
-      save('news:read', next);
-      return next;
-    });
-  }, []);
-  return { read, mark };
-}
+/* ---------- peças ---------- */
 
 function Thumb({ uri, size }: { uri?: string; size: number }) {
   const { theme } = useTheme();
   const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [uri]);
   if (!uri || failed) return null;
   return <Image source={{ uri }} onError={() => setFailed(true)} accessibilityIgnoresInvertColors style={{ width: size, height: size, borderRadius: 14, backgroundColor: theme.line }} />;
 }
 
-/** Linha de notícia: título, fonte e hora, imagem pequena à direita. */
-function NewsRow({ n, read, last, onPress }: { n: Item; read: boolean; last: boolean; onPress: () => void }) {
+function metaOf(c: Cluster, read: boolean): string {
+  const more = c.others.length ? `mais ${c.others.length} ${c.others.length === 1 ? 'fonte' : 'fontes'}` : '';
+  return [c.lead.source, timeAgo(c.lead.at), more, read ? 'lida' : ''].filter(Boolean).join(', ');
+}
+
+/** Linha de notícia: título, fonte, tempo e imagem pequena à direita. */
+function NewsRow({ c, read, last, onPress, onLongPress }: { c: Cluster; read: boolean; last: boolean; onPress: () => void; onLongPress: () => void }) {
   const { theme } = useTheme();
   const scale = useRef(new Animated.Value(1)).current;
-  const to = (v: number) => Animated.timing(scale, { toValue: v, duration: DUR.press, easing: EASE_OUT, useNativeDriver: true }).start();
-  const meta = [n.source, ago(n.at), read ? 'Lida' : ''].filter(Boolean).join(', ');
+  const to = (v: number) => { if (!isReduced()) Animated.timing(scale, { toValue: v, duration: DUR.press, easing: EASE_OUT, useNativeDriver: true }).start(); };
+  const meta = metaOf(c, read);
   return (
-    <Pressable onPress={() => { tap(); onPress(); }} onPressIn={() => to(0.98)} onPressOut={() => to(1)} accessibilityRole="button" accessibilityLabel={`${n.title}. ${meta}`}>
-      <Animated.View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', paddingVertical: 14, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: read ? 0.5 : 1, transform: [{ scale }] }}>
-        <View style={{ flex: 1, gap: 4 }}>
-          <T size={16} weight="600" numberOfLines={3}>{n.title}</T>
+    <Pressable onPress={() => { tap(); onPress(); }} onLongPress={() => { tap('warn'); onLongPress(); }} delayLongPress={350} onPressIn={() => to(0.97)} onPressOut={() => to(1)}
+      accessibilityRole="button" accessibilityLabel={`${c.lead.title}. ${meta}`} accessibilityHint="Toque longo para guardar, partilhar ou silenciar a fonte">
+      <Animated.View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', paddingVertical: 14, minHeight: 72, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: read ? 0.55 : 1, transform: [{ scale }] }}>
+        <View style={{ flex: 1, gap: 6 }}>
+          <T size={16} weight="600" numberOfLines={3} style={{ lineHeight: 22 }}>{c.lead.title}</T>
           <T size={13} muted numberOfLines={1}>{meta}</T>
         </View>
-        <Thumb uri={n.image} size={72} />
+        <Thumb uri={c.lead.image} size={72} />
       </Animated.View>
     </Pressable>
   );
 }
 
-function NewsHome({ params }: ScreenProps) {
+function List({ items, readSet, onOpen, onMenu }: { items: Cluster[]; readSet: Set<string>; onOpen: (c: Cluster) => void; onMenu: (c: Cluster) => void }) {
+  if (!items.length) return null;
+  return (
+    <Card style={{ paddingVertical: 2, paddingHorizontal: 16 }}>
+      {items.map((c, i) => <NewsRow key={c.id} c={c} read={readSet.has(normalizeUrl(c.lead.url))} last={i === items.length - 1} onPress={() => onOpen(c)} onLongPress={() => onMenu(c)} />)}
+    </Card>
+  );
+}
+
+/** Notícia principal: imagem grande (do RSS ou da página), fonte, tempo e título. */
+function Hero({ c, read, onPress, onLongPress }: { c: Cluster; read: boolean; onPress: () => void; onLongPress: () => void }) {
+  const { theme } = useTheme();
+  const img = useItemImage(c.lead);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [img]);
+  return (
+    <Pressable onPress={() => { tap(); onPress(); }} onLongPress={() => { tap('warn'); onLongPress(); }} delayLongPress={350} accessibilityRole="button" accessibilityLabel={`${c.lead.title}. ${metaOf(c, read)}`}
+      style={({ pressed }) => ({ borderRadius: 24, overflow: 'hidden', backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+      {!!img && !failed && <Image source={{ uri: img }} onError={() => setFailed(true)} accessibilityIgnoresInvertColors style={{ width: '100%', aspectRatio: 16 / 9, backgroundColor: theme.line }} />}
+      <View style={{ padding: 20, gap: 8, opacity: read ? 0.6 : 1 }}>
+        <T size={13} muted>{metaOf(c, false)}</T>
+        <T size={22} weight="700" style={{ lineHeight: 29, letterSpacing: -0.3 }} numberOfLines={4}>{c.lead.title}</T>
+        {!!c.lead.summary && <T size={15} muted numberOfLines={3} style={{ lineHeight: 22 }}>{c.lead.summary}</T>}
+      </View>
+    </Pressable>
+  );
+}
+
+/** Esqueleto com a forma da lista, enquanto chega a primeira versão. */
+function Skeleton() {
+  const { theme } = useTheme();
+  const pulse = useRef(new Animated.Value(0.5)).current;
+  useEffect(() => {
+    if (isReduced()) return;
+    const a = Animated.loop(Animated.sequence([
+      Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
+      Animated.timing(pulse, { toValue: 0.5, duration: 700, useNativeDriver: true }),
+    ]));
+    a.start();
+    return () => a.stop();
+  }, [pulse]);
+  const bar = (w: `${number}%`, h = 14) => <View style={{ width: w, height: h, borderRadius: 7, backgroundColor: theme.line }} />;
+  return (
+    <Animated.View style={{ gap: 16, opacity: pulse }} accessibilityLabel="A recolher notícias">
+      <View style={{ borderRadius: 24, overflow: 'hidden', backgroundColor: theme.card }}>
+        <View style={{ width: '100%', aspectRatio: 16 / 9, backgroundColor: theme.line }} />
+        <View style={{ padding: 20, gap: 10 }}>{bar('40%', 12)}{bar('92%', 20)}{bar('70%', 20)}</View>
+      </View>
+      {[0, 1, 2, 3].map((i) => (
+        <View key={i} style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+          <View style={{ flex: 1, gap: 8 }}>{bar('95%')}{bar('75%')}{bar('35%', 10)}</View>
+          <View style={{ width: 72, height: 72, borderRadius: 14, backgroundColor: theme.line }} />
+        </View>
+      ))}
+    </Animated.View>
+  );
+}
+
+function shareItem(item: Item) {
+  Share.share({ message: `${item.title}\n${item.url}`, title: item.title }).catch(() => {});
+}
+
+function MenuLine({ label, onPress, last }: { label: string; onPress: () => void; last?: boolean }) {
+  const { theme } = useTheme();
+  return (
+    <Pressable onPress={() => { tap('select'); onPress(); }} accessibilityRole="button"
+      style={({ pressed }) => ({ minHeight: 52, justifyContent: 'center', borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
+      <T size={16}>{label}</T>
+    </Pressable>
+  );
+}
+
+/** Acções de uma notícia: guardar, partilhar, silenciar a fonte. */
+function ItemMenu({ item, onClose }: { item: Item | null; onClose: () => void }) {
+  const saved = item ? isSaved(item.url) : false;
+  const act = (fn: () => void) => () => { fn(); onClose(); };
+  return (
+    <Sheet visible={!!item} onClose={onClose}>
+      {item && (
+        <View>
+          <T size={13} muted numberOfLines={2} style={{ marginBottom: 8 }}>{`${item.source}: ${item.title}`}</T>
+          <MenuLine label={saved ? 'Remover dos guardados' : 'Guardar para ler depois'} onPress={act(() => { toggleSaved(item); tap('success'); })} />
+          <MenuLine label="Partilhar" onPress={act(() => shareItem(item))} />
+          <MenuLine label={`Silenciar ${item.source}`} onPress={act(() => setMuted(item.sourceId, true))} last />
+        </View>
+      )}
+    </Sheet>
+  );
+}
+
+/* ---------- ecrã principal ---------- */
+
+function statusLine(s: ReturnType<typeof useNews>, fresh: number): string {
+  if (s.loading && !s.items.length) return 'A recolher notícias';
+  const parts: string[] = [];
+  if (s.offline && s.at) parts.push(`Sem ligação: versão guardada ${timeAgo(s.at)}`);
+  else if (s.at) parts.push(`Actualizado ${timeAgo(s.at)}`);
+  if (fresh > 0) parts.push(`${fresh} ${fresh === 1 ? 'nova' : 'novas'} desde a última visita`);
+  if (s.failed.length && !s.offline) parts.push(`${s.failed.length} ${s.failed.length === 1 ? 'fonte não respondeu' : 'fontes não responderam'}`);
+  return parts.join('. ');
+}
+
+function NewsHome() {
   const { go } = useNav();
   const { theme } = useTheme();
-  const [feedId, setFeedIdState] = useState<string | null>(FEEDS.some((f) => f.id === params.feed) ? params.feed : null);
-  // Feed escolhido da última vez; sem preferência, Angola.
-  useEffect(() => {
-    if (feedId) return;
-    load<string | null>('news:feed', null).then((id) => setFeedIdState(id && FEEDS.some((f) => f.id === id) ? id : 'angola'));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const setFeedId = (id: string) => { setFeedIdState(id); save('news:feed', id); };
-  const feed = FEEDS.find((f) => f.id === feedId) ?? FEEDS[0];
-  const r = useResource({ load: () => loadFeed(feed), cacheUrl: cacheKey(feed), deps: [feed.id], enabled: feedId !== null });
-  const items = r.data ? clean(r.data) : null;
-  const { read, mark } = useRead();
-  const open = (n: Item) => { mark(readKey(n)); go('news', 'article', { item: n }); };
-  const hero = items?.find((n) => n.image) ?? items?.[0];
-  const rest = items?.filter((n) => n !== hero) ?? [];
+  const s = useNews();
+  const [tab, setTabState] = useRouteState<SectionId>('tab', 'para-si');
+  const section: SectionId = SECTIONS.some((x) => x.id === tab) ? tab : 'para-si';
+  const scrollRef = useRef<any>(null);
+  const setTab = (t: SectionId) => { setTabState(t); scrollRef.current?.scrollTo?.({ y: 0, animated: false }); };
+  const [menu, setMenu] = useState<Item | null>(null);
+  const [prevSeen, setPrevSeen] = useState<number | null>(null);
+  useEffect(() => { initNews().then(() => { setPrevSeen(getNews().lastSeen); markVisit(); }); }, []);
+
+  const readSet = useMemo(() => new Set(s.read), [s.read]);
+  const pool = useMemo(() => (section === 'para-si' ? s.items : s.items.filter((i) => i.sections.includes(section as Topic))), [s.items, section]);
+  const clusters = useMemo(() => clusterItems(pool), [pool]);
+  const ordered = useMemo(() => (section === 'para-si' ? rankForYou(clusters, s.affinity, readSet) : clusters), [section, clusters, s.affinity, readSet]);
+  const hero = useMemo(() => ordered.slice(0, 6).find((c) => c.lead.image && !readSet.has(normalizeUrl(c.lead.url))) ?? ordered[0], [ordered, readSet]);
+  const rest = useMemo(() => ordered.filter((c) => c !== hero), [ordered, hero]);
+  const fresh = prevSeen ? s.items.filter((i) => i.at && Date.parse(i.at) > prevSeen).length : 0;
+
+  const open = (c: Cluster) => { markRead(c.lead); go('news', 'article', { item: c.lead, others: c.others.slice(0, 6) }); };
+  const onMenu = (c: Cluster) => setMenu(c.lead);
+
+  // "Para si": as principais e depois as secções mais lidas, três notícias cada.
+  const forYou = useMemo(() => {
+    if (section !== 'para-si') return null;
+    const top = rest.slice(0, 8);
+    const used = new Set([hero?.id, ...top.map((c) => c.id)]);
+    const groups = topSections(s.affinity, 3).map((t) => {
+      const list = rest.filter((c) => !used.has(c.id) && c.sections.includes(t)).slice(0, 3);
+      list.forEach((c) => used.add(c.id));
+      return { t, list };
+    }).filter((g) => g.list.length);
+    return { top, groups };
+  }, [section, rest, hero, s.affinity]);
+
+  const showSkeleton = !s.ready || (s.loading && !s.items.length);
+  const status = statusLine(s, fresh);
+  const reload = () => { refreshNews(true).catch(() => {}); };
 
   return (
-    <Screen title="Notícias" onRefresh={feedId === null ? undefined : r.reload} refreshing={r.status === 'loading' && !!r.data}>
-      <Chips>{FEEDS.map((f) => <Chip key={f.id} label={f.label} active={f.id === feedId} onPress={() => setFeedId(f.id)} />)}</Chips>
-      {feedId === null ? <Loading label="A recolher notícias" /> : (
-        <>
-          <SourceNote source={r.source} error={r.error} onRetry={r.reload} />
-          {r.status === 'loading' && !r.data && <Loading label="A recolher notícias" />}
-          {r.status === 'error' && <ErrorState message={`${r.error ?? 'As fontes não responderam.'} Puxe para actualizar ou tente de novo.`} onRetry={r.reload} />}
-          {hero && (
-            <Card onPress={() => open(hero)} accessibilityLabel={`${hero.title}. ${hero.source}`} style={{ padding: 0, overflow: 'hidden' }}>
-              {!!hero.image && <Image source={{ uri: hero.image }} accessibilityIgnoresInvertColors style={{ width: '100%', aspectRatio: 16 / 9, backgroundColor: theme.line }} />}
-              <View style={{ padding: 20, gap: 8, opacity: read.includes(readKey(hero)) ? 0.6 : 1 }}>
-                <T size={13} muted>{[hero.source, ago(hero.at)].filter(Boolean).join(', ')}</T>
-                <T size={21} weight="700" style={{ lineHeight: 28 }} numberOfLines={4}>{hero.title}</T>
-                {!!hero.summary && hero.summary !== hero.title && <T size={14} muted numberOfLines={3}>{hero.summary}</T>}
-              </View>
-            </Card>
-          )}
-          {rest.length > 0 && (
-            <Card style={{ paddingVertical: 2, paddingHorizontal: 16 }}>
-              {rest.map((n, i) => <NewsRow key={n.id} n={n} read={read.includes(readKey(n))} last={i === rest.length - 1} onPress={() => open(n)} />)}
-            </Card>
-          )}
-          {items && !items.length && <EmptyState title="Sem notícias de momento" hint="As fontes não devolveram notícias. Puxe para actualizar ou tente daqui a pouco." action={{ label: 'Tentar de novo', onPress: r.reload }} />}
-        </>
+    <Screen title="Notícias" scrollRef={scrollRef} onRefresh={reload} refreshing={s.loading && s.items.length > 0}
+      right={(
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <IconButton label={`Artigos guardados${s.saved.length ? `, ${s.saved.length}` : ''}`} onPress={() => go('news', 'guardados')}><BookmarkGlyph color={theme.ink} filled={s.saved.length > 0} /></IconButton>
+          <IconButton label="Fontes e preferências" onPress={() => go('news', 'fontes')}><SourcesGlyph color={theme.ink} /></IconButton>
+        </View>
+      )}>
+      <Chips>{SECTIONS.map((x) => <Chip key={x.id} label={x.label} active={x.id === section} onPress={() => setTab(x.id)} />)}</Chips>
+      {!!status && !showSkeleton && <T size={13} muted>{status}</T>}
+
+      {showSkeleton && <Skeleton />}
+      {!showSkeleton && !s.items.length && !!s.error && (
+        <ErrorState message={`${s.error} Verifique a internet e tente de novo.`} onRetry={reload} />
       )}
-      <Attribution>{`Fontes: ${feed.sources.map((s) => s.name).join(', ')}. Cada notícia abre em modo de leitura, com ligação ao original.`}</Attribution>
+      {!showSkeleton && !s.items.length && !s.error && !s.loading && (
+        <EmptyState title="Sem notícias guardadas" hint="Ligue-se à internet para recolher as notícias de hoje." action={{ label: 'Actualizar', onPress: reload }} />
+      )}
+      {!showSkeleton && s.items.length > 0 && !ordered.length && (
+        <EmptyState title={`Sem notícias de ${sectionLabel(section)} agora`} hint="As fontes desta secção não trouxeram notícias recentes. Puxe para actualizar ou veja outra secção."
+          action={{ label: 'Ver Para si', onPress: () => setTab('para-si') }} />
+      )}
+
+      {hero && <Hero c={hero} read={readSet.has(normalizeUrl(hero.lead.url))} onPress={() => open(hero)} onLongPress={() => onMenu(hero)} />}
+
+      {forYou ? (
+        <>
+          {forYou.top.length > 0 && <SectionTitle>Principais</SectionTitle>}
+          <List items={forYou.top} readSet={readSet} onOpen={open} onMenu={onMenu} />
+          {forYou.groups.map((g) => (
+            <View key={g.t} style={{ gap: 12 }}>
+              <SectionTitle action={<Chip label="Ver tudo" onPress={() => setTab(g.t)} />}>{sectionLabel(g.t)}</SectionTitle>
+              <List items={g.list} readSet={readSet} onOpen={open} onMenu={onMenu} />
+            </View>
+          ))}
+          {s.items.length > 0 && (
+            <T size={13} muted>{Object.keys(s.affinity).length ? 'Ordenado pelas secções que mais lê. O histórico fica só neste telefone.' : 'À medida que lê, esta página dá prioridade às secções que prefere. O histórico fica só neste telefone.'}</T>
+          )}
+        </>
+      ) : (
+        <List items={rest.slice(0, 50)} readSet={readSet} onOpen={open} onMenu={onMenu} />
+      )}
+
+      <Attribution>Texto e imagens de cada jornal, a partir dos seus RSS oficiais. Cada notícia abre em modo de leitura, com ligação ao original.</Attribution>
+      <ItemMenu item={menu} onClose={() => setMenu(null)} />
     </Screen>
   );
 }
 
-const BOILERPLATE = /cookies|subscrev|assine|assinatura|newsletter|todos os direitos|publicidade|inicie sess|leia também|siga-nos|partilhe/i;
+/* ---------- artigo ---------- */
 
-/**
- * Modo de leitura: os parágrafos com mais de 60 caracteres dentro de <article>
- * ou, se não houver, em toda a página.
- */
-function extractParagraphs(html: string): string[] {
-  const body = html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<(nav|footer|aside|form|figcaption)[\s\S]*?<\/\1>/gi, '');
-  const paras = (block: string) => {
-    const out: string[] = [];
-    for (const m of block.matchAll(/<p(?:\s[^>]*)?>([\s\S]*?)<\/p>/gi)) {
-      const t = textOf(m[1]);
-      if (t.length <= 60) continue;
-      if (t.length < 200 && BOILERPLATE.test(t)) continue;
-      if (out[out.length - 1] !== t) out.push(t);
-    }
-    return out;
-  };
-  const size = (ps: string[]) => ps.reduce((n, p) => n + p.length, 0);
-  const articles = body.match(/<article[\s\S]*?<\/article>/gi) ?? [];
-  const best = articles.map(paras).sort((a, b) => size(b) - size(a))[0] ?? [];
-  return best.length >= 2 ? best : paras(body);
+const articleCache = new Map<string, { paragraphs: string[]; image?: string }>();
+
+async function loadArticle(url: string) {
+  const hit = articleCache.get(url);
+  if (hit) return hit;
+  const html = await fetchText(url, 20000);
+  const paragraphs = extractParagraphs(html);
+  const image = await pageImage(url, html).catch(() => undefined);
+  const v = { paragraphs, image };
+  if (articleCache.size > 30) { const first = articleCache.keys().next().value; if (first) articleCache.delete(first); }
+  articleCache.set(url, v);
+  return v;
+}
+
+type Summary = { status: 'idle' | 'busy' | 'done' | 'error'; text: string; bullets: string[]; error?: string };
+
+function SummaryBox({ s }: { s: Summary }) {
+  const { theme } = useTheme();
+  if (s.status === 'idle') return null;
+  return (
+    <View style={{ borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, padding: 16, gap: 10, marginBottom: 20 }} accessibilityLiveRegion="polite">
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />
+        <T size={13} muted weight="700">Resumo feito no telefone</T>
+      </View>
+      {s.status === 'error' && <T size={15}>{s.error ?? 'Não consegui resumir.'}</T>}
+      {s.status === 'busy' && !s.text && <T size={15} muted>A resumir com o modelo do telefone</T>}
+      {s.status === 'busy' && !!s.text && <T size={15} style={{ lineHeight: 23 }}>{s.text}</T>}
+      {s.status === 'done' && (s.bullets.length ? s.bullets : [s.text]).map((b, i) => (
+        <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: theme.ink, marginTop: 9 }} />
+          <T size={15} style={{ flex: 1, lineHeight: 23 }}>{b}</T>
+        </View>
+      ))}
+      {s.status === 'done' && <T size={12} muted>O texto não saiu do telefone. Pode conter erros: confirme no artigo.</T>}
+      {s.status === 'busy' && <View style={{ flexDirection: 'row' }}><Chip label="Parar" onPress={() => { stopGenerating().catch(() => {}); }} /></View>}
+    </View>
+  );
+}
+
+function OtherRow({ x, last, onPress }: { x: Item; last: boolean; onPress: () => void }) {
+  const { theme } = useTheme();
+  return (
+    <Pressable onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={`${x.title}. ${x.source}`}
+      style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 12, minHeight: 56, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
+      <View style={{ flex: 1, gap: 4 }}>
+        <T size={15} weight="600" numberOfLines={2}>{x.title}</T>
+        <T size={13} muted numberOfLines={1}>{[x.source, timeAgo(x.at)].filter(Boolean).join(', ')}</T>
+      </View>
+      <Thumb uri={x.image} size={52} />
+    </Pressable>
+  );
 }
 
 function ArticleScreen({ params }: ScreenProps) {
-  const { go } = useNav();
+  const { go, replace } = useNav();
   const { theme } = useTheme();
-  const item: Item | undefined = params.item && typeof params.item.url === 'string' ? params.item : undefined;
-  const r = useResource({
-    load: async () => extractParagraphs(await fetchText(item?.url ?? '', 20000)),
-    deps: [item?.url],
-    enabled: !!item,
-  });
+  const item = useMemo(() => asItem(params.item), [params.item]);
+  const othersParam = useMemo<Item[]>(() => (Array.isArray(params.others) ? params.others.map(asItem).filter((x: Item | null): x is Item => !!x) : []), [params.others]);
+  const news = useNews(false);
+  const llm = useLlm();
+  const [summary, setSummary] = useState<Summary>({ status: 'idle', text: '', bullets: [] });
+  const r = useResource({ load: () => loadArticle(item?.url ?? ''), deps: [item?.url], enabled: !!item });
+  const fellBack = useRef(false);
+
+  useEffect(() => { if (item) markRead(item); }, [item?.url]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setSummary({ status: 'idle', text: '', bullets: [] }); fellBack.current = false; }, [item?.url]);
+
+  // Sem texto extraível: abre a página dentro do NOTHING, no lugar deste ecrã.
+  useEffect(() => {
+    if (!item || fellBack.current) return;
+    if (r.status === 'ready' && r.data && r.data.paragraphs.length < 2) {
+      fellBack.current = true;
+      replace('browser', 'pagina', { url: item.url, title: item.title, reader: true });
+    }
+  }, [r.status, r.data, item, replace]);
+
+  const pool = news.items;
+  const alsoIn = useMemo(() => {
+    if (!item) return [];
+    const fromPool = pool.filter((x) => x.sourceId !== item.sourceId && normalizeUrl(x.url) !== normalizeUrl(item.url) && similarity(item.title, x.title) >= SAME_STORY);
+    const seen = new Set<string>([item.sourceId]);
+    return [...othersParam, ...fromPool].filter((x) => (seen.has(x.sourceId) ? false : (seen.add(x.sourceId), true))).slice(0, 5);
+  }, [item, pool, othersParam]);
+  const more = useMemo(() => {
+    if (!item) return [];
+    const skip = new Set(alsoIn.map((x) => normalizeUrl(x.url)));
+    return related(item, pool.filter((x) => !skip.has(normalizeUrl(x.url))), 4);
+  }, [item, pool, alsoIn]);
+
   if (!item) {
     return (
       <Screen title="Notícias">
@@ -281,58 +377,190 @@ function ArticleScreen({ params }: ScreenProps) {
       </Screen>
     );
   }
-  const browse = () => go('browser', 'pagina', { url: item.url, title: item.title });
-  const meta = [item.source, fullDate(item.at)].filter(Boolean).join(', ');
 
-  if (r.status === 'loading' && !r.data) return <Screen title={item.source}><Loading label="A preparar o modo de leitura" /></Screen>;
-  if (!r.data || r.data.length === 0) {
+  const browse = () => go('browser', 'pagina', { url: item.url, title: item.title });
+  const paragraphs = r.data?.paragraphs ?? [];
+  const meta = [item.source, fullDate(item.at)].filter(Boolean).join(', ');
+  const image = item.image ?? r.data?.image;
+  const saved = news.saved.some((x) => normalizeUrl(x.url) === normalizeUrl(item.url));
+
+  if (r.status === 'loading' && !r.data) {
     return (
       <Screen title={item.source}>
-        <T size={21} weight="700" style={{ lineHeight: 28 }}>{item.title}</T>
+        <T size={22} weight="700" style={{ lineHeight: 29 }}>{item.title}</T>
         <T size={13} muted>{meta}</T>
-        {!!item.summary && item.summary !== item.title && <T size={16} style={{ lineHeight: 26 }}>{item.summary}</T>}
-        {r.status === 'error'
-          ? <ErrorState message={`${r.error ?? 'O artigo não abriu.'} Tente de novo ou abra no navegador.`} onRetry={r.reload}><Button kind="ghost" label="Abrir no navegador" onPress={browse} /></ErrorState>
-          : <EmptyState title="Modo de leitura indisponível" hint="Este site não deixa extrair o texto. Abra o artigo no navegador para o ler." action={{ label: 'Abrir no navegador', onPress: browse }} />}
+        <Skeleton />
       </Screen>
     );
   }
+  if (r.status === 'error' || paragraphs.length < 2) {
+    return (
+      <Screen title={item.source}>
+        <T size={22} weight="700" style={{ lineHeight: 29 }}>{item.title}</T>
+        <T size={13} muted>{meta}</T>
+        {!!item.summary && <T size={16} style={{ lineHeight: 26 }}>{item.summary}</T>}
+        {r.status === 'error'
+          ? <ErrorState message={`${r.error ?? 'O artigo não abriu.'} Tente de novo ou abra a página original.`} onRetry={r.reload}><Button kind="ghost" label="Abrir a página original" onPress={browse} /></ErrorState>
+          : <EmptyState title="A abrir a página original" hint="Este site não deixa extrair o texto para o modo de leitura." action={{ label: 'Abrir a página original', onPress: browse }} />}
+      </Screen>
+    );
+  }
+
+  const minutes = readingMinutes(paragraphs);
+  const canSummarise = llm.status === 'ready';
+  const summarise = async () => {
+    if (summary.status === 'busy') return;
+    setSummary({ status: 'busy', text: '', bullets: [] });
+    const text = paragraphs.join('\n\n').slice(0, 4500);
+    try {
+      const out = await chat([
+        { role: 'system', content: 'Resumes notícias em português europeu. Responde só com três pontos curtos, um por linha, cada um a começar por "- ". Sem introdução, sem opiniões, sem travessões. Usa só factos do texto.' },
+        { role: 'user', content: `Título: ${item.title}\n\n${text}` },
+      ], (t) => setSummary((cur) => (cur.status === 'busy' ? { ...cur, text: t } : cur)), { maxTokens: 240, temperature: 0.3 });
+      setSummary({ status: 'done', text: out.trim(), bullets: parseBullets(out) });
+      tap('success');
+    } catch (e) {
+      setSummary({ status: 'error', text: '', bullets: [], error: llmErrorText(e) });
+    }
+  };
+  const openOther = (x: Item) => { markRead(x); go('news', 'article', { item: x }); };
+
   return (
     <ReaderView
       title={item.title}
-      subtitle={meta}
-      paragraphs={r.data}
-      header={item.image ? <Image source={{ uri: item.image }} accessibilityIgnoresInvertColors style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 20, marginBottom: 20, backgroundColor: theme.line }} /> : undefined}
+      subtitle={`${meta}. Leitura de ${minutes} min`}
+      paragraphs={paragraphs}
+      header={(
+        <View>
+          {!!image && <Image source={{ uri: image }} accessibilityIgnoresInvertColors style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 20, marginBottom: 20, backgroundColor: theme.line }} />}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 20 }}>
+            <Chip label={saved ? 'Guardado' : 'Guardar'} active={saved} onPress={() => { const on = toggleSaved(item); tap(on ? 'success' : 'select'); }} />
+            <Chip label="Partilhar" onPress={() => shareItem(item)} />
+            {canSummarise && <Chip label={summary.status === 'busy' ? 'A resumir' : 'Resumir'} active={summary.status !== 'idle'} onPress={summarise} />}
+            <Chip label="Original" onPress={browse} />
+          </View>
+          <SummaryBox s={summary} />
+        </View>
+      )}
       footer={(
-        <View style={{ gap: 12, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+        <View style={{ gap: 12, paddingTop: 4, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+          {alsoIn.length > 0 && (
+            <View>
+              <SectionTitle>Também em</SectionTitle>
+              {alsoIn.map((x, i) => <OtherRow key={x.id} x={x} last={i === alsoIn.length - 1} onPress={() => openOther(x)} />)}
+            </View>
+          )}
+          {more.length > 0 && (
+            <View>
+              <SectionTitle>Relacionadas</SectionTitle>
+              {more.map((x, i) => <OtherRow key={x.id} x={x} last={i === more.length - 1} onPress={() => openOther(x)} />)}
+            </View>
+          )}
           <Attribution>{`Texto de ${item.source}, extraído para leitura. Pode faltar conteúdo que só aparece no original.`}</Attribution>
-          <Button kind="ghost" label="Abrir no navegador" onPress={browse} />
+          <Button kind="ghost" label="Abrir a página original" onPress={browse} />
         </View>
       )}
     />
   );
 }
 
+/* ---------- guardados ---------- */
+
+function SavedScreen() {
+  const { go } = useNav();
+  const s = useNews(false);
+  const [menu, setMenu] = useState<Item | null>(null);
+  const readSet = useMemo(() => new Set(s.read), [s.read]);
+  const clusters = useMemo<Cluster[]>(() => s.saved.map((x) => ({ id: x.id, lead: x, others: [], sections: x.sections, at: x.at })), [s.saved]);
+  return (
+    <Screen title="Guardados" subtitle={s.saved.length ? `${s.saved.length} ${s.saved.length === 1 ? 'artigo' : 'artigos'} neste telefone` : undefined}>
+      {s.ready && !s.saved.length && (
+        <EmptyState title="Ainda não guardou artigos" hint="Num artigo, toque em Guardar. Na lista, toque longo numa notícia e escolha Guardar para ler depois." action={{ label: 'Ver notícias', onPress: () => go('news') }} />
+      )}
+      <List items={clusters} readSet={readSet} onOpen={(c) => go('news', 'article', { item: c.lead })} onMenu={(c) => setMenu(c.lead)} />
+      <ItemMenu item={menu} onClose={() => setMenu(null)} />
+    </Screen>
+  );
+}
+
+/* ---------- fontes ---------- */
+
+function SourcesScreen() {
+  const { theme } = useTheme();
+  const s = useNews(false);
+  const groups = (['angola', 'portugal', 'lusofonia', 'mundo', 'desporto', 'economia', 'tecnologia'] as Topic[])
+    .map((t) => ({ t, list: SOURCES.filter((x) => x.home === t) })).filter((g) => g.list.length);
+  const counts = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const i of s.items) m[i.sourceId] = (m[i.sourceId] ?? 0) + 1;
+    return m;
+  }, [s.items]);
+  const hasHistory = s.read.length > 0;
+  return (
+    <Screen title="Fontes" subtitle="Silencie as fontes que não quer ver">
+      {groups.map((g) => (
+        <View key={g.t} style={{ gap: 12 }}>
+          <SectionTitle>{sectionLabel(g.t)}</SectionTitle>
+          <Card style={{ paddingVertical: 2, paddingHorizontal: 16 }}>
+            {g.list.map((src, i) => {
+              const muted = s.muted.includes(src.id);
+              const failed = s.failed.includes(src.name);
+              const sub = muted ? 'Silenciada' : failed ? 'Não respondeu na última actualização' : counts[src.id] ? `${counts[src.id]} notícias recentes` : 'Sem notícias recentes';
+              return (
+                <View key={src.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, minHeight: 60, borderBottomWidth: i === g.list.length - 1 ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line }}>
+                  <View style={{ flex: 1, gap: 2, opacity: muted ? 0.5 : 1 }}>
+                    <T size={16} weight="600">{src.name}</T>
+                    <T size={13} muted>{sub}</T>
+                  </View>
+                  <Chip label={muted ? 'Activar' : 'Silenciar'} active={muted} onPress={() => setMuted(src.id, !muted)} />
+                </View>
+              );
+            })}
+          </Card>
+        </View>
+      ))}
+      <SectionTitle>Para si</SectionTitle>
+      <T size={14} muted>A ordem de Para si usa as secções que lê. Esse histórico fica só neste telefone e não é enviado para lado nenhum.</T>
+      <Button kind="ghost" label={hasHistory ? 'Apagar histórico de leitura' : 'Sem histórico de leitura'} disabled={!hasHistory} onPress={() => { clearHistory(); tap('success'); }} />
+      <Attribution>Só feeds RSS oficiais, em português. Jornal de Angola, ANGOP, Novo Jornal, Expansão e Rádio Nacional de Angola não publicam feed RSS oficial; entram quando o publicarem.</Attribution>
+    </Screen>
+  );
+}
+
+/* ---------- cartão do início e pesquisa ---------- */
+
 function NewsCard() {
   const { go } = useNav();
-  const feed = FEEDS[0];
-  const r = useResource({ load: () => loadFeed(feed), cacheUrl: cacheKey(feed), deps: [] });
+  const s = useNews();
+  const top = useMemo(() => rankForYou(clusterItems(s.items.slice(0, 150)), s.affinity, new Set(s.read)).slice(0, 2), [s.items, s.affinity, s.read]);
   return (
-    <Card onPress={() => go('news')}>
-      <T size={12} muted weight="600">Notícias de Angola</T>
-      {r.data?.slice(0, 2).map((n) => <T key={n.id} size={15} numberOfLines={2} style={{ marginTop: 8 }}>{n.title}</T>)}
-      {!r.data && <T muted size={15} style={{ marginTop: 6 }}>{r.status === 'loading' ? 'A recolher' : 'Abra para ver as notícias'}</T>}
+    <Card onPress={() => go('news')} accessibilityLabel="Abrir Notícias">
+      <Dot size={18} style={{ letterSpacing: 0 }}>Notícias</Dot>
+      {top.map((c) => <T key={c.id} size={15} numberOfLines={2} style={{ marginTop: 8 }}>{c.lead.title}</T>)}
+      {!top.length && <T muted size={15} style={{ marginTop: 6 }}>{s.loading || !s.ready ? 'A recolher notícias' : 'Abra para ver as notícias'}</T>}
+      {!!s.at && <T muted size={12} style={{ marginTop: 8 }}>{`Actualizado ${timeAgo(s.at)}`}</T>}
     </Card>
   );
+}
+
+async function searchNews(q: string): Promise<SearchResult[]> {
+  await initNews();
+  const words = fold(q.trim()).split(/\s+/).filter((w) => w.length > 1);
+  if (!words.length) return [];
+  return getNews().items
+    .filter((i) => { const t = fold(`${i.title} ${i.summary ?? ''}`); return words.every((w) => t.includes(w)); })
+    .slice(0, 8)
+    .map((i) => ({ id: `news:${i.id}`, moduleId: 'news', title: i.title, subtitle: [i.source, timeAgo(i.at)].filter(Boolean).join(', '), screen: 'article', params: { item: i } }));
 }
 
 registerModule({
   id: 'news',
   title: 'Notícias',
   glyph: 'N',
-  tagline: 'Angola, Portugal e mundo, em português',
+  tagline: 'Angola, Portugal, lusofonia e mundo, em português',
   order: 7,
-  screens: { index: NewsHome, article: ArticleScreen },
+  screens: { index: NewsHome, article: ArticleScreen, guardados: SavedScreen, fontes: SourcesScreen },
   HomeCard: NewsCard,
-  sources: Object.values(SRC).map((s) => ({ name: s.name, url: s.url, licence: 'RSS público; texto e imagens do respectivo jornal, com ligação ao original' })),
+  search: searchNews,
+  sources: SOURCES.map((s) => ({ name: s.name, url: s.url, licence: 'RSS oficial; texto e imagens do respectivo jornal, com ligação ao original' })),
 });

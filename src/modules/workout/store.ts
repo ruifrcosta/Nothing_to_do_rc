@@ -7,6 +7,7 @@ import { startAutoSync } from '../../core/sync';
 import { circuitsToRows, measuresToRows, rowsToCircuits, rowsToMeasures, type MeasureRow } from '../../core/schema';
 import { isoOf, parseISO, todayISO, uid } from '../tasks/shared';
 import type { FreeEx } from './biblioteca';
+import { hcWriteWeight, hcWriteWorkout } from '../health/connect';
 
 export type ExKind = 'forca' | 'tempo' | 'cardio';
 export type ExRef = { id: string; name: string; muscles: string[]; equipment: string | null; image?: string | null; kind: ExKind; custom?: boolean; description?: string };
@@ -69,11 +70,23 @@ function emit(next: Partial<State>, persist = true) {
   } else (Object.keys(next) as (keyof State)[]).forEach((k) => { const key = KEYS[k]; if (key) save(key, state[k]); });
 }
 
+/** Protege contra linhas incompletas (cópias antigas ou vindas da nuvem): sem exercícios ou datas, o ecrã fechava. */
+export function cleanSessions(list: unknown): WorkoutSession[] {
+  if (!Array.isArray(list)) return [];
+  return list.filter((x) => x && typeof x === 'object' && typeof x.id === 'string' && Number.isFinite(x.startedAt))
+    .map((x) => ({ ...x, name: typeof x.name === 'string' ? x.name : 'Treino', exercises: (Array.isArray(x.exercises) ? x.exercises : []).filter((e: any) => e && e.ex).map((e: any) => ({ ...e, sets: Array.isArray(e.sets) ? e.sets : [] })) }));
+}
+export function cleanRoutines(list: unknown): Routine[] {
+  if (!Array.isArray(list)) return [];
+  return list.filter((x) => x && typeof x === 'object' && typeof x.id === 'string')
+    .map((x) => ({ ...x, name: typeof x.name === 'string' ? x.name : 'Rotina', items: (Array.isArray(x.items) ? x.items : []).filter((i: any) => i && i.ex) }));
+}
+
 async function readSql(): Promise<Omit<State, 'ready'>> {
   const v = await loadBound(BIND);
   const m = rowsToMeasures(v.meas ?? []);
   return {
-    routines: v.routines ?? [], plan: { days: v.plan?.days ?? {}, overrides: v.plan?.overrides ?? {} }, sessions: v.sessions ?? [], active: v.active ?? null,
+    routines: cleanRoutines(v.routines), plan: { days: v.plan?.days ?? {}, overrides: v.plan?.overrides ?? {} }, sessions: cleanSessions(v.sessions), active: cleanSessions(v.active ? [v.active] : [])[0] ?? null,
     body: m.body as BodyEntry[], measures: m.measures as Measure[], custom: v.custom ?? [], prefs: { ...DEFAULT_PREFS, ...(v.prefs ?? {}) }, circuits: v.circuits ?? [],
   };
 }
@@ -98,7 +111,7 @@ export function ensureWorkout() {
       ]);
       const arr = <T,>(x: T[] | null | undefined) => (Array.isArray(x) ? x : []);
       state = {
-        ready: true, routines: arr(routines), plan: { days: plan?.days ?? {}, overrides: plan?.overrides ?? {} }, sessions: arr(sessions), active: active ?? null,
+        ready: true, routines: cleanRoutines(routines), plan: { days: plan?.days ?? {}, overrides: plan?.overrides ?? {} }, sessions: cleanSessions(sessions), active: cleanSessions(active ? [active] : [])[0] ?? null,
         body: arr(body), measures: arr(measures), custom: arr(custom), prefs: { ...DEFAULT_PREFS, ...(prefs ?? {}) }, circuits: arr(circuits),
       };
       subs.forEach((f) => f(state));
@@ -216,7 +229,11 @@ export const saveCustom = (e: ExRef) => emit({ custom: state.custom.some((x) => 
 export const removeCustom = (id: string) => emit({ custom: state.custom.filter((x) => x.id !== id) });
 
 // Peso corporal e medidas.
-export function addBody(kg: number, date = todayISO()) { emit({ body: [...state.body.filter((b) => b.date !== date), { date, kg }].sort((a, b) => a.date.localeCompare(b.date)) }); }
+export function addBody(kg: number, date = todayISO()) {
+  emit({ body: [...state.body.filter((b) => b.date !== date), { date, kg }].sort((a, b) => a.date.localeCompare(b.date)) });
+  // Com a opção ligada na app Saúde, o peso de hoje vai também para o Health Connect.
+  if (date === todayISO()) hcWriteWeight(kg).catch(() => {});
+}
 export const removeBody = (date: string) => emit({ body: state.body.filter((b) => b.date !== date) });
 export function addMeasure(m: Measure) { emit({ measures: [...state.measures.filter((x) => x.date !== m.date), m].sort((a, b) => a.date.localeCompare(b.date)) }); }
 export const removeMeasure = (date: string) => emit({ measures: state.measures.filter((x) => x.date !== date) });
@@ -311,6 +328,7 @@ export function finishActive() {
   const done: WorkoutSession = { ...a, endedAt: Date.now(), exercises: a.exercises.map((e) => ({ ...e, sets: e.sets.filter((s) => s.done) })).filter((e) => e.sets.length) };
   if (a.bodyWeight) addBody(a.bodyWeight, isoOf(new Date(a.startedAt)));
   emit({ active: null, sessions: done.exercises.length ? [...state.sessions, done] : state.sessions });
+  if (done.exercises.length && done.endedAt) hcWriteWorkout(done.startedAt, done.endedAt, done.name).catch(() => {});
   return done;
 }
 export const discardActive = () => emit({ active: null });
@@ -368,4 +386,5 @@ export async function logCircuit(planId: string, startedAt: number, partial: boo
   await ensureWorkout();
   const minutes = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
   emit({ circuits: [...state.circuits, { at: new Date().toISOString(), planId, minutes, ...(partial ? { partial: true } : {}) }] });
+  hcWriteWorkout(startedAt, Date.now(), 'Circuito guiado do NOTHING', false).catch(() => {});
 }

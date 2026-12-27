@@ -21,6 +21,19 @@ type Options = {
 
 const memory = new Map<string, { at: number; data: unknown }>();
 
+/** Avisos de pedidos falhados para o diagnóstico (telemetry.ts guarda só o servidor e o estado). */
+type HttpFailure = { url: string; status?: number; kind: HttpError['kind'] };
+const failureListeners = new Set<(f: HttpFailure) => void>();
+export function onHttpFailure(fn: (f: HttpFailure) => void) {
+  failureListeners.add(fn);
+  return () => { failureListeners.delete(fn); };
+}
+function reportFailure(url: string, e: unknown) {
+  if (!failureListeners.size) return;
+  const f: HttpFailure = e instanceof HttpError ? { url, status: e.status, kind: e.kind } : { url, kind: 'network' };
+  failureListeners.forEach((fn) => { try { fn(f); } catch {} });
+}
+
 function withAgent(headers: Record<string, string> = {}) {
   // Os navegadores não deixam definir User-Agent; no nativo identificamos a app,
   // como pedem Radio Browser, Nominatim e Wikipedia.
@@ -80,6 +93,7 @@ export async function getJson<T>(url: string, o: Options = {}): Promise<T> {
       if (e instanceof HttpError && e.kind === 'http') break;
     }
   }
+  reportFailure(url, lastError);
   throw lastError instanceof Error ? lastError : new HttpError('Erro desconhecido.');
 }
 
@@ -90,9 +104,14 @@ export async function getCached<T>(url: string): Promise<T | null> {
 }
 
 export async function getText(url: string, timeoutMs = 15000): Promise<string> {
-  const res = await once(url, { timeoutMs, headers: { Accept: 'text/plain' } });
-  if (!res.ok) throw new HttpError(`A fonte respondeu com erro ${res.status}.`, res.status);
-  return res.text();
+  try {
+    const res = await once(url, { timeoutMs, headers: { Accept: 'text/plain' } });
+    if (!res.ok) throw new HttpError(`A fonte respondeu com erro ${res.status}.`, res.status);
+    return await res.text();
+  } catch (e) {
+    reportFailure(url, e);
+    throw e;
+  }
 }
 
 export const qs = (params: Record<string, string | number | undefined>) =>

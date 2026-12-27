@@ -1,5 +1,9 @@
 // O registo de erros carrega primeiro, para apanhar também falhas ao carregar os módulos.
 import { recordError } from './src/core/errors';
+// Diagnóstico: fila local de erros e desempenho; só envia com autorização (Definições > Sobre > Registo de erros).
+import { startTelemetry } from './src/core/telemetry';
+import { markStartup, screenRendered } from './src/core/perf';
+import { DiagLayer } from './src/core/diagUi';
 import './src/modules';
 import React, { Suspense, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Ponto } from './modules/ponto';
@@ -177,6 +181,12 @@ function useFirstFrame(instant: boolean) {
   return ready;
 }
 
+/** Marca o momento em que o ecrã aparece (diagnóstico de ecrãs lentos); não desenha nada. */
+function ScreenMark({ moduleId, screen }: { moduleId: string | null; screen: string }) {
+  useEffect(() => { screenRendered(moduleId, screen); }, [moduleId, screen]);
+  return null;
+}
+
 /**
  * Uma pilha montada: o ecrã de cima de uma app (ou do ecrã inicial). Escondida, continua montada com o seu
  * estado; à frente, anima ao entrar.
@@ -195,7 +205,7 @@ const Layer = memo(function Layer({ ctx, route, depth, active, enter, inner }: {
         <Transition key={`${route.moduleId}:${route.screen}:${route.key ?? 0}`} dir={inner}>
           <Boundary moduleId={route.moduleId ?? `inicio:${route.screen}`} fallback={screenFallback(moduleTitle)}>
             <LockGate>
-              {ready ? <Suspense fallback={skeleton}><Screen params={route.params as any} /></Suspense> : skeleton}
+              {ready ? <Suspense fallback={skeleton}><Screen params={route.params as any} /><ScreenMark moduleId={route.moduleId} screen={route.screen} /></Suspense> : skeleton}
             </LockGate>
           </Boundary>
         </Transition>
@@ -220,6 +230,8 @@ function Shell() {
   useEffect(() => { try { Ponto?.fitOrientation(); } catch {} }, []);
   // Sincronização com o Neon: só corre se a pessoa a tiver ligado nas Definições.
   useEffect(() => { try { startAutoSync(); } catch {} }, []);
+  // Diagnóstico: recolha local desde o arranque; o envio depende da resposta à pergunta dos relatórios.
+  useEffect(() => { try { startTelemetry(); markStartup(); } catch {} }, []);
   // O bloqueio segue o tema do NOTHING; a verificação de actualizações corre ao abrir e ao voltar.
   useEffect(() => { try { setLockDark(theme.mode === 'dark'); watchSystem(); } catch (e) { recordError(e, { module: 'inicio' }); } }, [theme.mode]);
   const wall = useWall();
@@ -254,6 +266,7 @@ function Shell() {
       <Boundary moduleId="recentes"><Recents /></Boundary>
       <Boundary moduleId="intro"><Intro /></Boundary>
       <Boundary moduleId="ambientes"><ProfileVeil /></Boundary>
+      <Boundary moduleId="diagnostico"><DiagLayer /></Boundary>
       <Boundary moduleId="seguranca"><LockLayer /></Boundary>
     </View>
   );

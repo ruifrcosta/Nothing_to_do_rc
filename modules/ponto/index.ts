@@ -184,9 +184,29 @@ export type PontoNative = {
   vaultGet(key: string): Promise<string | null>;
   vaultDelete(key: string): Promise<boolean>;
 
+  // Health Connect (HealthConnect.kt), usado pela app Saúde. Pode faltar em versões antigas da app.
+  healthStatus?(): HealthStatus;
+  /** Chaves autorizadas, por exemplo "read:steps" ou "write:weight". */
+  healthGranted?(): Promise<string[]>;
+  /** Abre o ecrã de autorizações do Health Connect; null quando não abriu. */
+  healthRequest?(keys: string[]): Promise<string[] | null>;
+  healthOpenSettings?(): boolean;
+  healthOpenInstall?(): boolean;
+  healthDaily?(days: number): Promise<HealthDailyRead>;
+  healthSessions?(days: number): Promise<HealthSessionsRead>;
+  healthLatestHeartRate?(): Promise<{ bpm: number; at: number; source: string } | null>;
+  healthWriteHydration?(ml: number, at: number): Promise<boolean>;
+  healthWriteWeight?(kg: number, at: number): Promise<boolean>;
+  /** type: tipo de exercício do Health Connect (70 treino de força, 0 outro). */
+  healthWriteExercise?(start: number, end: number, type: number, title: string): Promise<boolean>;
+
   // Último erro nativo que fechou a app.
   lastNativeCrash(): NativeCrash | null;
   clearNativeCrash(): boolean;
+  // Diagnóstico (Crash.kt): podem faltar em versões antigas da app.
+  processUptimeMs?(): number;
+  /** Android 11 ou superior; lista vazia em versões anteriores. */
+  exitReasons?(sinceMs: number): ExitReason[];
 };
 
 export type GlobalAction = 'back' | 'home' | 'recents' | 'notifications' | 'quick_settings' | 'power_dialog' | 'lock_screen' | 'screenshot' | 'split_screen';
@@ -203,11 +223,17 @@ export type SoundInfo = {
 };
 export type PdfFile = { name: string; uri: string; contentUri: string; bytes: number; modified: number };
 export type NativeCrash = { at: number; text: string };
+export type ExitReason = { reason: 'anr' | 'crash_native' | 'crash' | 'low_memory' | 'excessive_resource_usage' | 'initialization_failure' | 'signaled' | 'user_requested' | 'exit_self' | 'other'; at: number; description: string; importance: number; pssKb: number; rssKb: number; trace: string | null };
 export type BiometricState = 'available' | 'none-enrolled' | 'no-hardware' | 'unavailable' | 'unknown';
 export type SecurityInfo = { sdk: number; biometric: BiometricState; deviceSecure: boolean; pinSet: boolean; pinLength: number; pinWaitMs: number; pinFails: number; vault: boolean; recentsHide: boolean };
 export type AuthResult = { result: 'ok' | 'cancel' | 'error' | 'none'; message: string };
 export type PinCheck = { ok: boolean; set: boolean; waitMs: number; fails: number; left: number };
 export type PinChange = 'ok' | 'invalid' | 'wrong' | 'wait';
+export type HealthStatus = { status: 'available' | 'update' | 'unavailable'; sdk: number; builtIn: boolean; manufacturer: string };
+export type HealthDay = { steps?: number; kcal?: number; waterMl?: number; sleepMin?: number; exerciseMin?: number; restingHr?: number; hrAvg?: number; hrMin?: number; hrMax?: number; weightKg?: number };
+export type HealthDailyRead = { days: Record<string, HealthDay>; sources: string[] };
+export type HealthSession = { start: number; end: number; title: string | null; source: string; type?: number; stages?: number };
+export type HealthSessionsRead = { sleep: HealthSession[]; exercise: HealthSession[] };
 export type StepPermission = 'granted' | 'denied' | 'not-needed';
 export type StepInfo = { counter: boolean; detector: boolean; permission: StepPermission; sdk: number };
 /** mode: counter (leitura nova), stale (valor guardado), detector, permission (falta autorização), none (sem sensor). */
@@ -259,3 +285,30 @@ export type DeviceInfo = {
 };
 
 export const Ponto: PontoNative | null = Platform.OS === 'android' ? requireOptionalNativeModule<PontoNative>('Ponto') : null;
+
+// ---- NOTHING Store, ícones próprios das apps do NOTHING e pega do painel por cima das apps
+// (Store.kt, ModuleIcons.kt, Overlay.kt). Todas opcionais: faltam numa versão antiga da app instalada.
+export type StoreInfoNative = { path: string | null; updatedAt: number; count: number; repoTimestamp: number };
+export type StoreInstallState = 'idle' | 'downloading' | 'verifying' | 'confirm' | 'installing' | 'done' | 'error' | 'permission';
+export type StoreInstalledNative = { vc: number; v: string; signers: string[]; installer: string | null };
+export type StoreNative = {
+  /** Lê o index-v2.json do repositório em fluxo e guarda a lista leve; rejeita com origem, ocupado ou falha. */
+  storeRefresh?(repo: string, base: string, force: boolean): Promise<StoreInfoNative>;
+  storeRefreshState?(): { repo: string; bytes: number; apps: number; running: boolean };
+  storeInfo?(repo: string): StoreInfoNative;
+  storeDetails?(repo: string, offset: number, length: number): Promise<string | null>;
+  storeInstalled?(packages: string[]): Promise<Record<string, StoreInstalledNative>>;
+  /** Descarrega por https, confirma o SHA-256 e entrega ao instalador do Android. false se não começou. */
+  storeInstall?(url: string, sha256: string, pkg: string): boolean;
+  storeState?(): { state: StoreInstallState; progress: number; error: string | null; package: string };
+  storeCancel?(): boolean;
+  storeResetState?(): boolean;
+  setModuleIconEnabled?(id: string, on: boolean): boolean;
+  moduleIconStates?(ids: string[]): Record<string, boolean>;
+  getLaunchAlias?(): string | null;
+  consumeLaunchAlias?(): string | null;
+  panelHandleEnabled?(): boolean;
+  panelHandleShowing?(): boolean;
+  setPanelHandle?(on: boolean): boolean;
+};
+export const PontoStore = Ponto as unknown as StoreNative | null;

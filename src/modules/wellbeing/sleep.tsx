@@ -4,6 +4,8 @@ import { useTheme } from '../../core/theme';
 import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Row, Screen, SectionTitle, Sheet, T, tap } from '../../ui/kit';
 import { Bars, LevelDots, LevelPicker, Stepper } from './charts';
 import { createReminder, removeReminder } from './reminders';
+import { useHealth } from '../health/connect';
+import { sourceName } from '../health/sources';
 import { KEYS, QUALITY, WEEKDAY_ABBR, addDays, dayKey, fmtClock, fmtDay, fmtDuration, nightMinutes, parseDay, todayKey, uid, useSettings, useStored, type Night } from './store';
 
 export function useNights() {
@@ -34,12 +36,21 @@ export function SleepScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const hc = useHealth();
   const last = nights.find((n) => n.day === todayKey());
   const avg = weekAverage(nights);
+  // Sessão de sono do relógio que acabou hoje e ainda não está no registo.
+  const watch = hc.sessions.sleep.find((x) => dayKey(new Date(x.end)) === todayKey());
+  const fromWatch = (): Night | null => {
+    if (!watch) return null;
+    const a = new Date(watch.start), b = new Date(watch.end);
+    return { id: uid(), day: todayKey(), bed: a.getHours() * 60 + a.getMinutes(), wake: b.getHours() * 60 + b.getMinutes(), quality: 3, note: `Do relógio (${sourceName(watch.source)})` };
+  };
   const days = Array.from({ length: 7 }, (_, i) => addDays(new Date(), i - 6));
   const bars = days.map((d, i) => {
     const n = nights.find((x) => x.day === dayKey(d));
-    return { label: WEEKDAY_ABBR[d.getDay()], value: n ? nightMinutes(n.bed, n.wake) / 60 : 0, highlight: i === 6 };
+    const w = hc.days[dayKey(d)]?.sleepMin ?? 0;
+    return { label: WEEKDAY_ABBR[d.getDay()], value: n ? nightMinutes(n.bed, n.wake) / 60 : w / 60, highlight: i === 6 };
   });
 
   const startLog = () => setEditing(last ?? { id: uid(), day: todayKey(), bed: settings.bedtime, wake: settings.wake, quality: 3 });
@@ -98,9 +109,17 @@ export function SleepScreen() {
         </View>
       </Card>
 
+      {!last && watch && (
+        <Card style={{ gap: 8 }}>
+          <T size={12} muted weight="600">{`Do relógio, ${sourceName(watch.source)}`}</T>
+          <T size={16}>{`${fmtDuration((watch.end - watch.start) / 60000)}, das ${fmtClock(new Date(watch.start).getHours() * 60 + new Date(watch.start).getMinutes())} às ${fmtClock(new Date(watch.end).getHours() * 60 + new Date(watch.end).getMinutes())}.`}</T>
+          <Button label="Guardar no registo e dar a qualidade" onPress={() => { const n = fromWatch(); if (n) setEditing(n); }} />
+        </Card>
+      )}
+
       <SectionTitle>Última semana</SectionTitle>
       <Bars data={bars} goal={nightMinutes(settings.bedtime, settings.wake) / 60} format={(h) => (h ? fmtDuration(h * 60) : 'sem registo')} />
-      <T size={13} muted>{avg ? `Média: ${fmtDuration(avg.minutes)} por noite, qualidade ${QUALITY[Math.round(avg.quality) - 1]?.toLowerCase() ?? ''} (${avg.count} ${avg.count === 1 ? 'noite' : 'noites'}).` : 'Registe as noites para ver a média semanal.'}</T>
+      <T size={13} muted>{avg ? `Média: ${fmtDuration(avg.minutes)} por noite, qualidade ${QUALITY[Math.round(avg.quality) - 1]?.toLowerCase() ?? ''} (${avg.count} ${avg.count === 1 ? 'noite' : 'noites'}).` : Object.keys(hc.days).length ? 'As barras sem registo mostram o sono lido do relógio.' : 'Registe as noites para ver a média semanal.'}</T>
 
       <SectionTitle>Abrandar antes de deitar</SectionTitle>
       <Chips>

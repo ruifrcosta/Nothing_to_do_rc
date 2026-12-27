@@ -129,3 +129,17 @@ export const playlistTracks = (id: string) => call(`/playlists/${encodeURICompon
 const userParams = { sort: 'plays', limit: 50 };
 export const userTracksKey = (id: string) => audiusKey(`/users/${id}/tracks`, userParams);
 export const userTracks = (id: string) => call(`/users/${encodeURIComponent(id)}/tracks`, userParams, tracks);
+
+// ---- pesquisa de artistas e listas
+
+export type AudiusArtist = { id: string; name: string; handle: string; artwork?: string; followers: number; tracks: number };
+const users = (data: any): AudiusArtist[] => (Array.isArray(data) ? data : [])
+  .filter((u: AUser & { follower_count?: number; track_count?: number; is_deactivated?: boolean }) => u?.id && u.name && !u.is_deactivated)
+  .map((u: AUser & { follower_count?: number; track_count?: number }) => ({ id: String(u.id), name: String(u.name).trim(), handle: u.handle ?? '', artwork: art(u.profile_picture), followers: Number(u.follower_count) || 0, tracks: Number(u.track_count) || 0 }))
+  .filter((u) => u.tracks > 0);
+
+const qParams = (q: string) => ({ query: q, limit: 10 });
+export const searchArtistsKey = (q: string) => audiusKey('/users/search', qParams(q));
+export const searchArtists = (q: string) => call('/users/search', qParams(q), users);
+export const searchPlaylistsKey = (q: string) => audiusKey('/playlists/search', qParams(q));
+export const searchPlaylists = (q: string) => call('/playlists/search', qParams(q), playlists);

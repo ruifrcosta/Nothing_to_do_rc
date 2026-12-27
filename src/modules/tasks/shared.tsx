@@ -60,13 +60,24 @@ export function cleanTime(t: string): string | null {
   return h < 24 && mi < 60 ? `${pad(h)}:${pad(mi)}` : null;
 }
 
-/** Caixa de visto redonda, com alvo de toque largo. */
+/** Caixa de visto redonda, com alvo de toque largo. Ao marcar, o círculo enche e dá um pequeno salto. */
 export function Check({ on, onPress, label }: { on: boolean; onPress: () => void; label: string }) {
   const { theme } = useTheme();
+  const pop = useRef(new Animated.Value(1)).current;
+  const was = useRef(on);
+  React.useEffect(() => {
+    if (on && !was.current && !isReduced()) {
+      pop.setValue(0.86);
+      Animated.spring(pop, { toValue: 1, speed: 26, bounciness: 10, useNativeDriver: true }).start();
+    }
+    was.current = on;
+  }, [on, pop]);
   return (
     <Pressable onPress={() => { tap(on ? 'select' : 'success'); onPress(); }} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label}
-      style={({ pressed }) => ({ width: 28, height: 28, borderRadius: 14, borderWidth: on ? 0 : 1.5, borderColor: theme.muted, backgroundColor: on ? theme.accent : 'transparent', alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.9 : 1 }] })}>
-      {on && <View style={{ width: 12, height: 7, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: '#FFFFFF', transform: [{ rotate: '-45deg' }], marginTop: -3 }} />}
+      style={({ pressed }) => ({ width: 28, height: 28, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.9 : 1 }] })}>
+      <Animated.View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: on ? 0 : 1.5, borderColor: theme.muted, backgroundColor: on ? theme.accent : 'transparent', alignItems: 'center', justifyContent: 'center', transform: [{ scale: pop }] }}>
+        {on && <View style={{ width: 12, height: 7, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: '#FFFFFF', transform: [{ rotate: '-45deg' }], marginTop: -3 }} />}
+      </Animated.View>
     </Pressable>
   );
 }
@@ -97,7 +108,9 @@ export function SwipeRow({ children, onRight, onLeft, rightLabel = 'Concluir', l
   const x = useRef(new Animated.Value(0)).current;
   const cbs = useRef({ onRight, onLeft });
   cbs.current = { onRight, onLeft };
-  const [dir, setDir] = useState<0 | 1 | -1>(0);
+  const [dir, setDirState] = useState<0 | 1 | -1>(0);
+  const dirRef = useRef<0 | 1 | -1>(0);
+  const setDir = (d: 0 | 1 | -1) => { if (dirRef.current !== d) { dirRef.current = d; setDirState(d); } };
   const pan = useRef(PanResponder.create({
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.6,
     onPanResponderTerminationRequest: () => false,

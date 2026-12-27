@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Share, View } from 'react-native';
 import { Ponto } from '../../../modules/ponto';
+import { useNav } from '../../core/nav';
 import { useTheme } from '../../core/theme';
 import { Button, Card, Chip, Chips, Field, Row, Screen, SectionTitle, T, tap } from '../../ui/kit';
 import { Stepper } from './charts';
@@ -9,9 +10,10 @@ import { canLock } from './journal';
 import { fmtInt, habitsCsv, useSettings, waterGoalFromWeight, waterGoalOf } from './store';
 import { fmtMl } from './water';
 
-/** Definições da app Bem-estar: peso e metas, bloqueio do diário, exportação e estado da Health Connect. */
+/** Definições da app Bem-estar: peso e metas, bloqueio do diário, exportação e ligação ao relógio. */
 export function WellbeingSettings() {
   const { theme } = useTheme();
+  const { go } = useNav();
   const [settings, patch] = useSettings();
   const { habits, checks } = useHabits();
   const [weight, setWeight] = useState(settings.weightKg ? String(settings.weightKg) : '');
@@ -64,7 +66,9 @@ export function WellbeingSettings() {
       <View style={{ alignItems: 'center' }}>
         <Stepper value={settings.stepGoal} onChange={(stepGoal) => patch({ stepGoal })} step={500} min={1000} max={40000} format={fmtInt} label="Meta de passos" />
       </View>
-      <T size={13} muted>Health Connect: ainda não está ligada. Os passos vêm só do sensor deste telefone.</T>
+      <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
+        <Row title="Relógio e Health Connect" subtitle="Passos, sono e coração do relógio, lidos no telefone" onPress={() => go('health', 'relogio')} />
+      </Card>
 
       <SectionTitle>Diário</SectionTitle>
       <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>

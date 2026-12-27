@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { openInside } from '../../core/openInside';
 import { useTheme } from '../../core/theme';
 import { Card, Dot, DotArt, T, tap } from '../../ui/kit';
+import { isReduced } from '../../ui/motion';
+import { dotCells } from './logic';
 
 /*
  * Peças partilhadas pela Música, pela Rádio e pelos Filmes e séries:
@@ -135,4 +137,153 @@ export function PlayButton({ playing, onPress, label, size = 48 }: { playing: bo
       {playing ? <PauseGlyph size={size * 0.36} color="#FFFFFF" /> : <PlayGlyph size={size * 0.38} color="#FFFFFF" />}
     </Pressable>
   );
+}
+
+// ---- prateleiras e mosaicos (Início da Música e da Rádio)
+
+/** Prateleira horizontal de capas, como nas apps de música. */
+export function Shelf({ children }: { children: React.ReactNode }) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 20 }} style={{ marginHorizontal: -20 }}>
+      <View style={{ width: 8 }} />
+      {children}
+    </ScrollView>
+  );
+}
+
+/** Capa grande com título e linha secundária, para as prateleiras. */
+export function Tile({ title, subtitle, uri, seed, width = 136, round, active, onPress, onLongPress, accessibilityLabel }: {
+  title: string; subtitle?: string; uri?: string; seed?: string; width?: number; round?: boolean; active?: boolean; onPress: () => void; onLongPress?: () => void; accessibilityLabel?: string;
+}) {
+  const { theme } = useTheme();
+  return (
+    <Pressable onPress={() => { tap(); onPress(); }} onLongPress={onLongPress ? () => { tap('warn'); onLongPress(); } : undefined} accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? [title, subtitle].filter(Boolean).join(', ')} accessibilityState={{ selected: !!active }}
+      style={({ pressed }) => ({ width, gap: 8, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+      <View>
+        <Cover uri={uri} seed={seed ?? title} width={width} radius={round ? width / 2 : 18} />
+        {active && <View style={{ position: 'absolute', right: 10, bottom: 10, width: 12, height: 12, borderRadius: 6, backgroundColor: theme.accent, borderWidth: 2, borderColor: theme.bg }} />}
+      </View>
+      <View style={{ gap: 1 }}>
+        <T size={14} weight="600" numberOfLines={1} style={[{ textAlign: round ? 'center' : 'left' }, active ? { color: theme.accent } : null]}>{title}</T>
+        {!!subtitle && <T size={12} muted numberOfLines={1} style={{ textAlign: round ? 'center' : 'left' }}>{subtitle}</T>}
+      </View>
+    </Pressable>
+  );
+}
+
+/** Mosaico de género: nome em pontos sobre o cartão, com arte em pontos no canto. */
+export function GenreTile({ label, hint, onPress, half = true }: { label: string; hint?: string; onPress: () => void; half?: boolean }) {
+  const { theme } = useTheme();
+  return (
+    <Pressable onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={hint ? `${label}, ${hint}` : label}
+      style={({ pressed }) => ({ width: half ? '48.5%' : '100%', minHeight: 84, borderRadius: 20, padding: 14, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, justifyContent: 'space-between', overflow: 'hidden', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+      <Dot size={18} numberOfLines={2} style={{ letterSpacing: 0, maxWidth: '78%' }}>{label}</Dot>
+      {!!hint && <T size={12} muted numberOfLines={1}>{hint}</T>}
+      <View pointerEvents="none" style={{ position: 'absolute', right: -6, bottom: -6, opacity: 0.55 }}><DotArt seed={label} size={48} dots={4} /></View>
+    </Pressable>
+  );
+}
+
+/** Grelha de dois em dois. */
+export function Grid({ children }: { children: React.ReactNode }) {
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>{children}</View>;
+}
+
+/** Barra de progresso em pontos: tocar ou arrastar salta para essa parte. */
+export function DotProgress({ fraction, onSeek, count = 36, disabled, label, valueText, onIncrement, onDecrement }: {
+  fraction: number; onSeek: (f: number) => void; count?: number; disabled?: boolean; label: string; valueText: string; onIncrement?: () => void; onDecrement?: () => void;
+}) {
+  const { theme } = useTheme();
+  const [w, setW] = useState(0);
+  const [drag, setDrag] = useState<number | null>(null);
+  const at = (x: number) => Math.max(0, Math.min(1, x / (w || 1)));
+  const f = drag ?? fraction;
+  const lit = dotCells(f, count);
+  const size = w > 0 ? Math.max(3, Math.min(7, (w - (count - 1) * 3) / count)) : 5;
+  return (
+    <View
+      onLayout={(e) => setW(e.nativeEvent.layout.width)}
+      onStartShouldSetResponder={() => !disabled && w > 0}
+      onMoveShouldSetResponder={() => !disabled && w > 0}
+      onResponderTerminationRequest={() => false}
+      onResponderGrant={(e) => setDrag(at(e.nativeEvent.locationX))}
+      onResponderMove={(e) => setDrag(at(e.nativeEvent.locationX))}
+      onResponderRelease={() => { if (drag != null) { tap('select'); onSeek(drag); } setDrag(null); }}
+      onResponderTerminate={() => setDrag(null)}
+      accessible accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ text: valueText }}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'increment' ? onIncrement?.() : onDecrement?.())}
+      style={{ height: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      {Array.from({ length: count }, (_, i) => (
+        <View key={i} pointerEvents="none" style={{ width: size, height: i === lit - 1 && drag != null ? size * 2 : size, borderRadius: size, backgroundColor: i < lit ? theme.accent : theme.line }} />
+      ))}
+    </View>
+  );
+}
+
+// ---- mais símbolos
+
+export function ChevronGlyph({ color, dir = 'down', size = 10 }: { color: string; dir?: 'down' | 'up' | 'right'; size?: number }) {
+  const rot = dir === 'down' ? '-45deg' : dir === 'up' ? '135deg' : '-135deg';
+  return <View style={{ width: size, height: size, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: color, transform: [{ rotate: rot }], marginTop: dir === 'down' ? -size / 2 : dir === 'up' ? size / 2 : 0 }} />;
+}
+
+export function CloseGlyph({ color, size = 14 }: { color: string; size?: number }) {
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ position: 'absolute', width: size, height: 1.5, borderRadius: 1, backgroundColor: color, transform: [{ rotate: '45deg' }] }} />
+      <View style={{ position: 'absolute', width: size, height: 1.5, borderRadius: 1, backgroundColor: color, transform: [{ rotate: '-45deg' }] }} />
+    </View>
+  );
+}
+
+/** Pega para arrastar: duas linhas finas. */
+export function HandleGlyph({ color }: { color: string }) {
+  return <View style={{ gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 16, height: 1.5, borderRadius: 1, backgroundColor: color }} />)}</View>;
+}
+
+/** Favorita: círculo de traço fino, cheio quando ligado. */
+export function FavGlyph({ on, color, fill }: { on: boolean; color: string; fill: string }) {
+  return <View style={{ width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, borderColor: on ? fill : color, backgroundColor: on ? fill : 'transparent' }} />;
+}
+
+/** Transferir: seta para baixo sobre uma linha. */
+export function DownGlyph({ color, done }: { color: string; done?: boolean }) {
+  return (
+    <View style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'flex-end' }}>
+      {done ? <View style={{ width: 10, height: 6, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: color, transform: [{ rotate: '-45deg' }], marginBottom: 5 }} /> : (
+        <>
+          <View style={{ position: 'absolute', top: 0, width: 2, height: 10, backgroundColor: color, borderRadius: 1 }} />
+          <View style={{ position: 'absolute', top: 4, width: 7, height: 7, borderRightWidth: 2, borderBottomWidth: 2, borderColor: color, transform: [{ rotate: '45deg' }] }} />
+        </>
+      )}
+      <View style={{ width: 14, height: 2, backgroundColor: color, borderRadius: 1 }} />
+    </View>
+  );
+}
+
+/** Transição suave: duas ondas que se cruzam, desenhadas com pontos. */
+export function FadeGlyph({ color }: { color: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 16 }}>
+      {[4, 8, 12, 16, 12, 8, 4].map((h, i) => <View key={i} style={{ width: 2, height: h, borderRadius: 1, backgroundColor: color, opacity: i === 3 ? 1 : 0.6 }} />)}
+    </View>
+  );
+}
+
+/** Indicador de directo: ponto que pulsa devagar (parado se o movimento estiver reduzido). */
+export function LiveDot({ on }: { on: boolean }) {
+  const { theme } = useTheme();
+  const v = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (!on || isReduced()) { v.setValue(1); return; }
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(v, { toValue: 0.3, duration: 700, useNativeDriver: true }),
+      Animated.timing(v, { toValue: 1, duration: 700, useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [on, v]);
+  return <Animated.View accessibilityElementsHidden style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: on ? theme.accent : theme.muted, opacity: v }} />;
 }

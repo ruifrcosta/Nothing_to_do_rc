@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { isPictureInPictureSupported, useVideoPlayer, VideoView, type SubtitleTrack, type AudioTrack, type VideoPlayer } from 'expo-video';
 import { useTheme } from '../../core/theme';
 import { Dot, Sheet, T, tap } from '../../ui/kit';
@@ -102,7 +102,10 @@ export const VideoPlayerView = forwardRef<VideoHandle, Props>(function VideoPlay
   const startRef = useRef(startAt);
   startRef.current = startAt;
   const jumped = useRef(false);
-  const pip = isPictureInPictureSupported();
+  const pip = (() => { try { return isPictureInPictureSupported(); } catch { return false; } })();
+  const isFull = useRef(false);
+  const { width: winW, height: winH } = useWindowDimensions();
+  const landscape = winW > winH;
 
   useImperativeHandle(ref, () => ({
     player,
@@ -192,8 +195,16 @@ export const VideoPlayerView = forwardRef<VideoHandle, Props>(function VideoPlay
     setSpeed(next);
     try { player.playbackRate = next; } catch {}
   };
-  const fullscreen = () => { view.current?.enterFullscreen().catch(() => {}); };
-  const floatOut = () => { view.current?.startPictureInPicture().catch(() => {}); };
+  const fullscreen = () => { try { view.current?.enterFullscreen().catch(() => {}); } catch {} };
+
+  // Num aparelho que roda, virar para a horizontal com o vídeo a tocar abre o ecrã inteiro.
+  const wasLandscape = useRef(landscape);
+  useEffect(() => {
+    if (landscape && !wasLandscape.current && !isFull.current && playing) fullscreen();
+    wasLandscape.current = landscape;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [landscape]);
+  const floatOut = () => { try { view.current?.startPictureInPicture().catch(() => {}); } catch {} };
   const pickSub = (t: SubtitleTrack | null) => { try { player.subtitleTrack = t; setSub(t); } catch {} setTracksOpen(false); };
   const pickAudio = (t: AudioTrack) => { try { player.audioTrack = t; } catch {} setTracksOpen(false); };
 
@@ -205,7 +216,8 @@ export const VideoPlayerView = forwardRef<VideoHandle, Props>(function VideoPlay
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ borderRadius: 20, overflow: 'hidden', backgroundColor: '#000', aspectRatio: 16 / 9 }}>
       <VideoView ref={view} player={player} style={StyleSheet.absoluteFill} nativeControls={false} contentFit="contain"
-        allowsPictureInPicture startsPictureInPictureAutomatically fullscreenOptions={{ enable: true, orientation: 'landscape' }} />
+        allowsPictureInPicture={pip} startsPictureInPictureAutomatically={pip} fullscreenOptions={{ enable: true, orientation: 'landscape' }}
+        onFullscreenEnter={() => { isFull.current = true; }} onFullscreenExit={() => { isFull.current = false; }} />
 
       <Pressable style={StyleSheet.absoluteFill} onPress={(e) => onSurface(e.nativeEvent.locationX)} accessibilityLabel={shown ? 'Esconder os controlos' : 'Mostrar os controlos'}
         accessibilityHint="Dois toques à esquerda recuam 10 segundos, à direita avançam 10 segundos" />

@@ -158,6 +158,8 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ center, m
     <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg }]} accessibilityLabel={`Mapa com ${markers.length} lugares`}>
       <WebView
         key={attempt}
+        // Se o processo da página (WebGL) cair, recarrega o mapa em vez de fechar o NOTHING.
+        onRenderProcessGone={() => setAttempt((a: number) => a + 1)}
         ref={web}
         source={source}
         originWhitelist={['*']}
