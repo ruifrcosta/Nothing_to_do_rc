@@ -10,6 +10,7 @@
       "motivation"
     ],
     "android": "com.osam.nothing.motivacao",
-    "autonoma": true
+    "autonoma": true,
+    "publicar": true
   }
 }

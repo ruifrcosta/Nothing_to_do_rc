@@ -10,6 +10,7 @@
       "catalog"
     ],
     "android": "com.osam.nothing.catalogo",
-    "autonoma": true
+    "autonoma": true,
+    "publicar": true
   }
 }

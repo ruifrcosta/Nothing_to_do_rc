@@ -10,6 +10,7 @@
       "sound"
     ],
     "android": "com.osam.nothing.som",
-    "autonoma": true
+    "autonoma": true,
+    "publicar": true
   }
 }

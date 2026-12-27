@@ -10,6 +10,7 @@
       "audio"
     ],
     "android": "com.osam.nothing.musica",
-    "autonoma": true
+    "autonoma": true,
+    "publicar": true
   }
 }

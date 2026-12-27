@@ -10,6 +10,7 @@
       "store"
     ],
     "android": "com.osam.nothing.store",
-    "autonoma": true
+    "autonoma": true,
+    "publicar": true
   }
 }

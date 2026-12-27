@@ -10,6 +10,7 @@
       "browser"
     ],
     "android": "com.osam.nothing.navegador",
-    "autonoma": true
+    "autonoma": true,
+    "publicar": true
   }
 }

@@ -10,6 +10,7 @@
       "anime"
     ],
     "android": "com.osam.nothing.anime",
-    "autonoma": true
+    "autonoma": true,
+    "publicar": true
   }
 }

@@ -10,6 +10,7 @@
       "reading"
     ],
     "android": "com.osam.nothing.leitura",
-    "autonoma": true
+    "autonoma": true,
+    "publicar": true
   }
 }

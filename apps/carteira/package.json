@@ -10,6 +10,7 @@
       "wallet"
     ],
     "android": "com.osam.nothing.carteira",
-    "autonoma": true
+    "autonoma": true,
+    "publicar": true
   }
 }

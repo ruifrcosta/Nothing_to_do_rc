@@ -10,6 +10,7 @@
       "calendar"
     ],
     "android": "com.osam.nothing.agenda",
-    "autonoma": true
+    "autonoma": true,
+    "publicar": true
   }
 }

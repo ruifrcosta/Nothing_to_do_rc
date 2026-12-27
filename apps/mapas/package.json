@@ -10,6 +10,7 @@
       "maps"
     ],
     "android": "com.osam.nothing.mapas",
-    "autonoma": true
+    "autonoma": true,
+    "publicar": true
   }
 }

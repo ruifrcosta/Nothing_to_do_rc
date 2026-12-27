@@ -10,6 +10,7 @@
       "mail"
     ],
     "android": "com.osam.nothing.correio",
-    "autonoma": true
+    "autonoma": true,
+    "publicar": true
   }
 }

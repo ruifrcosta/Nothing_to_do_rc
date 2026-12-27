@@ -13,6 +13,7 @@
       "workout"
     ],
     "android": "com.osam.nothing.saude",
-    "autonoma": true
+    "autonoma": true,
+    "publicar": true
   }
 }

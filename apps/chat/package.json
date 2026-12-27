@@ -10,6 +10,7 @@
       "chat"
     ],
     "android": "com.osam.nothing.chat",
-    "autonoma": true
+    "autonoma": true,
+    "publicar": true
   }
 }

@@ -10,6 +10,7 @@
       "tasks"
     ],
     "android": "com.osam.nothing.tarefas",
-    "autonoma": true
+    "autonoma": true,
+    "publicar": true
   }
 }
