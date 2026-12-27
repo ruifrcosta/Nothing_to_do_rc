@@ -11,10 +11,14 @@ import { Button, Card, Chip, Chips, Dot, Field, SectionTitle, Sheet, T, tap, use
 import { DUR, EASE_OUT, isReduced } from '../../ui/motion';
 import { copyText } from '../../../modules/ponto/mail';
 import {
-  DESKTOP_UA, DOWNLOAD, ENGINES, FIND_CLEAR, HOME, INTERNO, LONG_PRESS, READER, engineById, findScript, fromIntent, hostOf, isSecure, isWeb, toUrl as toUrlWith, type EngineId,
+  DESKTOP_UA, ENGINES, FIND_CLEAR, HOME, INTERNO, LONG_PRESS, READER, engineById, findScript, hostOf, isSecure, isWeb, toUrl as toUrlWith, type EngineId,
 } from './engine';
 import { ZOOMS, addVisit, favourites, history, loadTabs, prefs, saveTabs, toggleFavourite } from './store';
 import { FavouritesPanel, HistoryPanel, ReaderPanel, SettingsPanel, type Article } from './library';
+import { PageScreen } from './page';
+import { VideoScreen } from './video';
+import { rememberStay, routeUrl, shouldAskLeave } from '../../core/openInside';
+import { useAskApp, useOpenInside } from '../../ui/ExternalAppSheet';
 
 // As definições de tipos da WebView ainda não acompanham o React 19; o componente funciona igual.
 const WebView = RNWebView as unknown as React.ComponentType<any>;
@@ -49,7 +53,6 @@ const newId = () => `t${Date.now().toString(36)}${(seq++).toString(36)}`;
 const makeTab = (src: string, priv = false, desktop = false, title = ''): Tab => ({
   id: newId(), src, url: src, title, private: priv, desktop, key: 0, back: false, fwd: false, loading: src !== HOME, progress: 0, failed: null,
 });
-const semApp = () => Alert.alert('Ligação não suportada', 'Nenhuma app deste aparelho abre esta ligação.');
 
 // ---------- símbolos de traço fino ----------
 
@@ -178,6 +181,8 @@ function StartPage({ priv, engine, onSearch, onOpen, onPanel }: { priv: boolean;
 function Navegador({ params }: { params: Record<string, any> }) {
   const { theme } = useTheme();
   const { back, depth } = useNav();
+  const inside = useOpenInside();
+  const askApp = useAskApp();
   const insets = useSafeAreaInsets();
   const playerInset = usePlayerInset();
   const p = prefs.use();
@@ -200,6 +205,8 @@ function Navegador({ params }: { params: Record<string, any> }) {
   const lru = useRef<string[]>([]);
   const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const switcher = useRef(new Animated.Value(0)).current;
+  /** Separador aberto por outra app: o voltar, sem histórico, regressa a essa app. */
+  const fromApp = useRef<string | null>(null);
 
   const tab = tabs.find((t) => t.id === active) ?? tabs[0];
   const atHome = !tab || tab.src === HOME;
@@ -234,6 +241,7 @@ function Navegador({ params }: { params: Record<string, any> }) {
         const cur = list.find((t) => t.id === act);
         if (cur && cur.src === HOME) list = list.map((t) => (t.id === act ? { ...t, src, url: src, loading: true } : t));
         else { const t = makeTab(src); list = [...list, t]; act = t.id; }
+        if (depth > 1) fromApp.current = act;
       }
       setTabs(list);
       setActive(act);
@@ -248,8 +256,8 @@ function Navegador({ params }: { params: Record<string, any> }) {
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
-    if (params.url) openTab(toUrl(String(params.url)));
-  }, [params.url, params.nonce, openTab]);
+    if (params.url) { const id = openTab(toUrl(String(params.url))); if (depth > 1) fromApp.current = id; }
+  }, [params.url, params.nonce, openTab, depth]);
 
   // Guarda os separadores normais (os privados nunca).
   useEffect(() => {
@@ -309,26 +317,24 @@ function Navegador({ params }: { params: Record<string, any> }) {
     else Share.share({ message: value }).catch(() => {});
   };
 
+  /** Ligações para fora da Web: correio, mapas e chamadas seguem pelo NOTHING; outras apps só com a escolha da pessoa. */
   const openOutside = (target: string) => {
-    if (/^intent:/i.test(target)) {
-      const { app, fallback } = fromIntent(target);
-      const toFallback = () => { if (fallback) navigate(fallback); else semApp(); };
-      if (app) Linking.openURL(app).catch(toFallback); else toFallback();
+    const t = routeUrl(target);
+    if (t.kind === 'app') {
+      const host = tab ? hostOf(tab.url) : '';
+      if (!shouldAskLeave(host, t.scheme)) return;
+      askApp(target, { fallback: t.fallback, onStay: () => { rememberStay(host, t.scheme); if (t.fallback) navigate(t.fallback); } });
       return;
     }
-    Linking.openURL(target).catch(semApp);
+    if (t.kind === 'page') { navigate(t.url); return; }
+    if (t.kind !== 'invalid') inside(target);
   };
 
   const onShouldStart = (req: { url: string; isTopFrame?: boolean }) => {
     const u = req.url;
     if (req.isTopFrame === false) return true;
-    if (INTERNO.test(u)) {
-      if (isWeb(u) && DOWNLOAD.test(u)) {
-        Linking.openURL(u).then(() => flash('A transferência seguiu para outra app')).catch(semApp);
-        return false;
-      }
-      return true;
-    }
+    // Ficheiros (PDF, ZIP, ...) ficam a cargo do gestor de transferências do Android, sem sair do NOTHING.
+    if (INTERNO.test(u)) return true;
     openOutside(u);
     return false;
   };
@@ -364,6 +370,7 @@ function Navegador({ params }: { params: Record<string, any> }) {
     if (editing) { setEditing(false); Keyboard.dismiss(); return true; }
     if (finding) { closeFind(); return true; }
     if (tab && !atHome && tab.back) { updateTab(tab.id, { failed: null }); web()?.goBack(); return true; }
+    if (tab && !atHome && !tab.back && fromApp.current === tab.id && depth > 1) { fromApp.current = null; return false; }
     if (tab && !atHome && !tab.back) { navigate(''); return true; }
     return false;
   });
@@ -440,6 +447,8 @@ function Navegador({ params }: { params: Record<string, any> }) {
                     forceDarkOn={theme.mode === 'dark'}
                     allowsFullscreenVideo
                     mediaPlaybackRequiresUserAction
+                    downloadingMessage="A transferir o ficheiro"
+                    lackPermissionToDownloadMessage="Sem autorização para guardar ficheiros. Autorize nas definições da app e tente de novo."
                     setBuiltInZoomControls
                     setDisplayZoomControls={false}
                     allowsBackForwardNavigationGestures
@@ -641,7 +650,6 @@ function Navegador({ params }: { params: Record<string, any> }) {
               <MenuRow label="Procurar na página" onPress={() => { setMenu(false); setFinding(true); }} />
               <MenuRow label="Versão para computador" value={tab.desktop ? 'Ligada' : 'Desligada'} onPress={() => { updateTab(tab.id, { desktop: !tab.desktop, src: tab.url, key: tab.key + 1, loading: true }); setMenu(false); }} />
               <MenuRow label="Copiar endereço" onPress={() => { setMenu(false); copy(tab.url, 'Endereço'); }} />
-              <MenuRow label="Abrir noutro navegador" onPress={() => { setMenu(false); Linking.openURL(tab.url).catch(semApp); }} />
             </>
           )}
           <MenuRow label="Favoritos" onPress={() => { setMenu(false); setPanel('favourites'); }} />
@@ -694,7 +702,7 @@ registerModule({
   glyph: 'W',
   tagline: 'Navegador NOTHING com pesquisa privada',
   order: 12,
-  screens: { index: Navegador },
+  screens: { index: Navegador, pagina: PageScreen, video: VideoScreen },
   search: async (q) => [{ id: `web:${q}`, moduleId: 'browser', title: `Pesquisar "${q}" na Web`, subtitle: engineById(prefs.get().engine).label, screen: 'index', params: { url: q } }],
   sources: [
     { name: 'DuckDuckGo', url: 'https://duckduckgo.com', licence: 'Motor de pesquisa por omissão; cada site tem os seus termos' },

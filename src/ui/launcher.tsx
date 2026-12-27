@@ -3,6 +3,8 @@ import { Animated, Image, PanResponder, Pressable, StyleSheet, View, useWindowDi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACCENTS, useTheme, type Theme } from '../core/theme';
 import { useNav } from '../core/nav';
+import { canPinShortcuts } from '../core/appShortcuts';
+import { pinToPhone } from '../recents';
 import { getModule, type ModuleDefinition } from '../core/registry';
 import {
   addToFolder, appKey, dupKey, duplicateEntry, moduleKey, openAppInfo, openInstalled, removeDuplicate, removeFromFolder,
@@ -258,6 +260,7 @@ export function AppMenu({ target, onClose, onSelectForFolder }: { target: MenuTa
 
 function AppMenuInner({ target, onClose, onSelectForFolder }: { target: MenuTarget; onClose: () => void; onSelectForFolder?: (key: string) => void }) {
   const { go } = useNav();
+  const { theme } = useTheme();
   const dock = useDock();
   const prefs = usePrefs();
   const drawerData = useDrawer();
@@ -297,6 +300,7 @@ function AppMenuInner({ target, onClose, onSelectForFolder }: { target: MenuTarg
           {target.dup && <Row title="Mudar o nome" onPress={() => show('nome', title)} />}
           <Row title={hidden ? 'Mostrar na gaveta' : 'Esconder'} subtitle={hidden ? undefined : 'Sai da gaveta e do ecrã inicial. Volta em Definições, Ecrã inicial'} onPress={act(() => toggleHidden(hKey))} />
           {target.dup && <Row title="Apagar este atalho" subtitle="A app continua instalada" onPress={act(() => removeDuplicate(target.dup!.id))} />}
+          {target.kind === 'module' && canPinShortcuts() && <Row title="Pôr no ecrã do telefone" subtitle="Ícone próprio no ecrã inicial do Android, que abre esta app no NOTHING" onPress={act(() => pinToPhone(target.m.id, theme.accent))} />}
           {target.kind === 'app' && <Row title="Informações da app" onPress={act(() => openAppInfo(target.app.package))} />}
           {target.kind === 'app' && !target.dup && <Row title="Desinstalar" subtitle="O Android pede confirmação" onPress={act(() => uninstall(target.app.package))} />}
         </View>

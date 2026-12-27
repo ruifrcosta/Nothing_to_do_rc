@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
+import { openInside } from '../../core/openInside';
 import type { ScreenProps } from '../../core/registry';
 import { useResource } from '../../core/useResource';
 import { useNav } from '../../core/nav';
@@ -16,7 +17,8 @@ import {
  * lista de faixas e artistas relacionados. Só informação: para ouvir, a página procura nas fontes livres da Música.
  */
 
-const open = (url: string) => Linking.openURL(url).catch(() => {});
+/** Páginas oficiais dos artistas e do MusicBrainz abrem dentro do NOTHING. */
+const open = (url: string) => { openInside(url); };
 const year = (d?: string) => (d ? d.slice(0, 4) : '');
 const listens = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} M audições` : n >= 1e3 ? `${Math.round(n / 1e3)} mil audições` : `${n} audições`);
 

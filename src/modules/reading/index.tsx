@@ -303,7 +303,7 @@ function BookScreen({ params }: ScreenProps) {
   }, [r.data, posReady, total]);
 
   const turnTo = (p: number) => { setPage(p); rememberPage(entry(p)); };
-  const site = () => go('browser', 'index', { url: `https://www.gutenberg.org/ebooks/${id}` });
+  const site = () => go('browser', 'pagina', { url: `https://www.gutenberg.org/ebooks/${id}` });
 
   if (r.status === 'loading' && !r.data) return <Screen title={title}><Loading label="A abrir o livro" /></Screen>;
   if (!r.data) {
@@ -368,7 +368,7 @@ function ArticleScreen({ params }: ScreenProps) {
     deps: [title],
   });
   const url = `${WIKI}/wiki/${encodeURIComponent((r.data?.title ?? title).replace(/ /g, '_'))}`;
-  const openSite = () => go('browser', 'index', { url });
+  const openSite = () => go('browser', 'pagina', { url });
 
   if (r.status === 'loading' && !r.data) return <Screen title={title}><Loading label="A abrir o artigo" /></Screen>;
   if (!r.data || !r.data.paras.length) {

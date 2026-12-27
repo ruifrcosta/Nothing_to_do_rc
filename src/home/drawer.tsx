@@ -235,7 +235,7 @@ function matchScore(e: Entry, f: string) {
 
 export function DrawerPanel({ active, onClose, motion, standalone }: { active: boolean; onClose: () => void; motion?: DrawerMotion; standalone?: boolean }) {
   const { theme } = useTheme();
-  const { go } = useNav();
+  const { go, showRecents } = useNav();
   const insets = useSafeAreaInsets();
   const prefs = usePrefs();
   const { cols, cell, icon, labels, labelSize } = useGridColumns();
@@ -333,8 +333,11 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
       // A app abre por cima; a gaveta fecha por baixo sem animação, como no One UI ao voltar ao início.
       setTimeout(() => (standalone ? undefined : motion?.close(true)), 400);
     } else if (e.module) {
+      // A app do NOTHING abre por cima (ou volta onde estava); a gaveta fecha por baixo, para o início estar
+      // limpo quando se voltar a ele.
       if (standalone) onClose();
       go(e.module.id);
+      if (!standalone) setTimeout(() => motion?.close(true), 400);
     }
   };
 
@@ -515,6 +518,9 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
             <View style={{ flex: 1 }}>
               <SearchField value={q} onChangeText={setQ} placeholder="Procurar apps" onSubmit={() => { if (list[0] && list[0].kind !== 'folder') openEntry(list[0]); }} />
             </View>
+            <IconButton label="Apps recentes do NOTHING" onPress={() => { tap('select'); showRecents(); }}>
+              <View style={{ flexDirection: 'row', gap: 3 }}>{[0, 1].map((i) => <View key={i} style={{ width: 7, height: 12, borderRadius: 2.5, borderWidth: 1.5, borderColor: i ? theme.accent : theme.ink }} />)}</View>
+            </IconButton>
             <IconButton label="Opções da gaveta" onPress={() => setOptions(true)}>
               <View style={{ gap: 3 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: i === 1 ? theme.accent : theme.ink }} />)}</View>
             </IconButton>

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Linking, Platform, StyleSheet, View } from 'react-native';
+import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { openInside } from '../../core/openInside';
 import { useTheme } from '../../core/theme';
 import { formatBytes, thermalLabel, useDeviceSpecs, type DeviceSpecs } from '../../core/device';
 import {
@@ -78,7 +79,7 @@ function ModelLine({ m, a, st }: { m: ModelInfo; a: Assessment; st: ManagerState
     if (m.terms) {
       Alert.alert(`Licença ${m.licence}`, `${m.terms}\n\n${intro}`, [
         { text: 'Cancelar', style: 'cancel' },
-        { text: 'Ver os termos', onPress: () => { Linking.openURL(m.licenceUrl).catch(() => Alert.alert('Não consegui abrir a página', 'Verifique se tem um navegador instalado e tente de novo.')); } },
+        { text: 'Ver os termos', onPress: () => { if (!openInside(m.licenceUrl, { title: 'Termos do modelo' })) Alert.alert('Não consegui abrir a página', 'Tente de novo dentro de momentos.'); } },
         { text: 'Aceitar e descarregar', onPress: go },
       ]);
     } else if (m.bytes > 1e9) {

@@ -243,8 +243,9 @@ function PlaceDetails({ hit, me, onRoute, onUseMine }: { hit: Hit; me: Place | n
           </View>
         )}
       </View>
-      <Button kind="accent" label="Abrir noutra app de mapas" onPress={abrirNoutra} />
       <Button kind="ghost" label="Partilhar o local" onPress={partilhar} />
+      {/* Opcional: a rota e o mapa ficam no NOTHING; outra app só se a pessoa escolher. */}
+      <Button kind="ghost" label="Abrir noutra app de mapas" onPress={abrirNoutra} />
     </View>
   );
 }

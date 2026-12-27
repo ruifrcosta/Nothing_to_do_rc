@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { WebView as RNWebView } from 'react-native-webview';
+import { EMBED_ORIGIN, parseYouTube, youtubeEmbed, youtubeHtml } from '../../core/openInside';
 import { useNav } from '../../core/nav';
 import { useTheme } from '../../core/theme';
 import { T, tap } from '../../ui/kit';
@@ -14,7 +16,13 @@ import { PauseGlyph, PlayGlyph } from '../audio/ui';
  * O componente FloatingVideo tem de estar montado na raiz da app (junto ao leitor de áudio).
  */
 
-export type FloatItem = { uri: string; title: string; src: string; id: string; position: number };
+export type FloatItem = {
+  uri: string; title: string; src: string; id: string; position: number;
+  /** Vídeo ou emissão do YouTube: toca no leitor incorporado oficial em vez do expo-video. */
+  youtube?: { videoId?: string; channelId?: string; embed: string };
+};
+
+const WebView = RNWebView as unknown as React.ComponentType<any>;
 
 let current: FloatItem | null = null;
 let hosts = 0;
@@ -36,14 +44,12 @@ export function FloatingVideo() {
   useEffect(() => { hosts += 1; emit(); return () => { hosts -= 1; emit(); }; }, []);
   const item = useFloatItem();
   if (!item) return null;
+  if (item.youtube) return <FloatYouTube key={`${item.src}:${item.id}`} item={item} yt={item.youtube} />;
   return <FloatWindow key={`${item.src}:${item.id}`} item={item} />;
 }
 
 function FloatWindow({ item }: { item: FloatItem }) {
-  const { theme } = useTheme();
   const { go } = useNav();
-  const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
   const [playing, setPlaying] = useState(true);
   const player = useVideoPlayer(item.uri, (p) => {
     try { if (item.position > 1) p.currentTime = item.position; p.play(); } catch {}
@@ -54,6 +60,75 @@ function FloatWindow({ item }: { item: FloatItem }) {
     const err = player.addListener('statusChange', ({ status }) => { if (status === 'error') closeFloat(); });
     return () => { sub.remove(); err.remove(); };
   }, [player]);
+
+  const expand = () => {
+    let at = item.position;
+    try { at = player.currentTime; } catch {}
+    closeFloat();
+    go('streaming', 'film', { src: item.src, id: item.id, startAt: at });
+  };
+  const toggle = () => { try { if (player.playing) player.pause(); else player.play(); } catch {} };
+
+  return (
+    <FloatShell title={item.title} playing={playing} onExpand={expand} onToggle={toggle}>
+      <VideoView player={player} style={StyleSheet.absoluteFill} nativeControls={false} contentFit="contain" />
+    </FloatShell>
+  );
+}
+
+/** Mini janela do YouTube: o mesmo leitor incorporado oficial, sem extrair o vídeo. */
+function FloatYouTube({ item, yt }: { item: FloatItem; yt: NonNullable<FloatItem['youtube']> }) {
+  const { go } = useNav();
+  const [playing, setPlaying] = useState(true);
+  const web = useRef<{ injectJavaScript(js: string): void } | null>(null);
+  const time = useRef(item.position);
+  const html = useMemo(() => {
+    const ref = yt.videoId ? { type: 'video' as const, id: yt.videoId, start: 0 } : yt.channelId ? { type: 'channel' as const, id: yt.channelId } : parseYouTube(yt.embed);
+    const embed = ref ? youtubeEmbed(ref, { autoplay: true, start: item.position }) : null;
+    return embed ? youtubeHtml(embed) : null;
+  }, [yt.videoId, yt.channelId, yt.embed, item.position]);
+  if (!html) return null;
+
+  const onMessage = (raw: string) => {
+    let m: any;
+    try { m = JSON.parse(raw); } catch { return; }
+    if (m?.type === 'time' && Number.isFinite(m.t)) time.current = m.t;
+    else if (m?.type === 'state') { if (m.s === 1) setPlaying(true); else if (m.s === 2 || m.s === 0) setPlaying(false); }
+    else if (m?.type === 'error') closeFloat();
+  };
+  const expand = () => {
+    closeFloat();
+    go('browser', 'video', { videoId: yt.videoId, channelId: yt.channelId, embed: yt.embed, title: item.title, start: Math.floor(time.current) });
+  };
+  const toggle = () => {
+    web.current?.injectJavaScript(`window.nothingCmd&&window.nothingCmd('${playing ? 'pauseVideo' : 'playVideo'}');true;`);
+    setPlaying(!playing);
+  };
+
+  return (
+    <FloatShell title={item.title} playing={playing} onExpand={expand} onToggle={toggle}>
+      <WebView
+        ref={(r: { injectJavaScript(js: string): void } | null) => { web.current = r; }}
+        source={{ html, baseUrl: EMBED_ORIGIN }}
+        originWhitelist={['*']}
+        onShouldStartLoadWithRequest={(r: { url: string; isTopFrame?: boolean }) => r.isTopFrame === false || /^about:/i.test(r.url) || r.url.startsWith(EMBED_ORIGIN)}
+        onMessage={(e: { nativeEvent: { data: string } }) => onMessage(e.nativeEvent.data)}
+        onRenderProcessGone={() => closeFloat()}
+        allowsInlineMediaPlayback
+        mediaPlaybackRequiresUserAction={false}
+        scrollEnabled={false}
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }]}
+      />
+    </FloatShell>
+  );
+}
+
+/** Moldura arrastável comum às duas janelas: tocar abre em grande, botões de pausa e fechar. */
+function FloatShell({ title, playing, onExpand, onToggle, children }: { title: string; playing: boolean; onExpand: () => void; onToggle: () => void; children: React.ReactNode }) {
+  const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
 
   const maxX = width - W - M;
   const minY = insets.top + M;
@@ -83,24 +158,21 @@ function FloatWindow({ item }: { item: FloatItem }) {
   const expand = () => {
     if (moved.current) return;
     tap();
-    let at = item.position;
-    try { at = player.currentTime; } catch {}
-    closeFloat();
-    go('streaming', 'film', { src: item.src, id: item.id, startAt: at });
+    onExpand();
   };
-  const toggle = () => { tap(); try { if (player.playing) player.pause(); else player.play(); } catch {} };
+  const toggle = () => { tap(); onToggle(); };
 
   return (
     <Animated.View {...pan.panHandlers} style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, transform: pos.getTranslateTransform(), borderRadius: 20, overflow: 'hidden', backgroundColor: '#000', borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
-      <VideoView player={player} style={StyleSheet.absoluteFill} nativeControls={false} contentFit="contain" />
-      <Pressable onPress={expand} accessibilityRole="button" accessibilityLabel={`Abrir ${item.title} em ecrã grande`} style={StyleSheet.absoluteFill} />
+      {children}
+      <Pressable onPress={expand} accessibilityRole="button" accessibilityLabel={`Abrir ${title} em ecrã grande`} style={StyleSheet.absoluteFill} />
       <View style={{ position: 'absolute', left: 8, right: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }} pointerEvents="box-none">
         <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={playing ? 'Pausa' : 'Continuar'} hitSlop={8}
           style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center' }}>
           {playing ? <PauseGlyph size={13} color="#FFFFFF" /> : <PlayGlyph size={14} color="#FFFFFF" />}
         </Pressable>
         <View style={{ flex: 1 }} pointerEvents="none">
-          <T size={12} weight="600" numberOfLines={1} style={{ color: '#FFFFFF' }}>{item.title}</T>
+          <T size={12} weight="600" numberOfLines={1} style={{ color: '#FFFFFF' }}>{title}</T>
         </View>
         <Pressable onPress={() => { tap(); closeFloat(); }} accessibilityRole="button" accessibilityLabel="Fechar a janela do vídeo" hitSlop={8}
           style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' }}>

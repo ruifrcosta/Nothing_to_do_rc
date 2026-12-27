@@ -1,15 +1,18 @@
 // O registo de erros carrega primeiro, para apanhar também falhas ao carregar os módulos.
 import { recordError } from './src/core/errors';
 import './src/modules';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Ponto } from './modules/ponto';
-import { Animated, Platform, ScrollView, View, useWindowDimensions } from 'react-native';
-import { DUR, EASE_OUT, motionQuality, takeLaunchOrigin } from './src/ui/motion';
+import { Animated, Keyboard, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { DUR, EASE_OUT, isReduced, motionQuality, takeLaunchOrigin } from './src/ui/motion';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from './src/core/theme';
-import { NavProvider, useNav } from './src/core/nav';
+import { HOME_KEY, MAX_ALIVE, NO_KEEP_ALIVE, NavProvider, ScreenScope, activeKey, aliveApps, depthOf, stackOf, useNav, useNavState, type Motion, type Route } from './src/core/nav';
+import { CentralEdge, CentralHost } from './src/central';
+import { Recents } from './src/recents';
+import { AppSkeleton } from './src/ui/skeleton';
 import { PlayerProvider } from './src/core/player';
 import { ExternalAppProvider } from './src/ui/ExternalAppSheet';
 import { MiniPlayer, resolveScreen } from './src/screens';
@@ -62,8 +65,15 @@ function Transition({ children, dir }: { children: React.ReactNode; dir: 'push' 
 /** Ecrã mostrado quando uma app falha: diz o que aconteceu e deixa voltar ou tentar de novo. */
 function ScreenFallback({ message, title, onRetry }: { message: string; title?: string; onRetry: () => void }) {
   const { theme } = useTheme();
-  const { back, depth, reset } = useNav();
+  const { back, depth, reset, route, closeApp } = useNav();
   const insets = useSafeAreaInsets();
+  // Na raiz de uma app, sair fecha a app (para não voltar ao erro); mais fundo, volta ao ecrã anterior.
+  const closesApp = route.moduleId !== null && depth <= 2;
+  const leave = () => {
+    if (closesApp && route.moduleId) closeApp(route.moduleId);
+    else if (depth > 1) back();
+    else { reset(); onRetry(); }
+  };
   return (
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, gap: 16 }}>
       <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -76,7 +86,7 @@ function ScreenFallback({ message, title, onRetry }: { message: string; title?: 
       </View>
       <View style={{ gap: 10, marginTop: 8 }}>
         <Button kind="accent" label="Tentar de novo" onPress={onRetry} />
-        <Button kind="ghost" label={depth > 1 ? 'Voltar' : 'Voltar ao início'} onPress={() => { if (depth > 1) back(); else { reset(); onRetry(); } }} />
+        <Button kind="ghost" label={closesApp ? 'Fechar a app' : depth > 1 ? 'Voltar' : 'Voltar ao início'} onPress={leave} />
       </View>
     </ScrollView>
   );
@@ -108,13 +118,104 @@ const screenFallback = (title?: string) => (error: Error, retry: () => void) => 
   <ScreenFallback message={error.message || 'Erro sem mensagem.'} title={title} onRetry={retry} />
 );
 
+type Enter = { ctx: string; motion: Motion; tick: number };
+type InnerDir = 'push' | 'back' | 'none';
+
+/**
+ * Activação de uma app (abrir, retomar, trocar, voltar ao início) sem desmontar o que está dentro:
+ * a camada anima por cima e o estado da app fica intacto.
+ */
+function useEnterAnim(active: boolean, enter: Enter | null) {
+  const { width, height } = useWindowDimensions();
+  const v = useRef(new Animated.Value(1)).current;
+  const [anim, setAnim] = useState<{ kind: Motion; from: { x: number; y: number } | null; quality: string } | null>(null);
+  const last = useRef(-1);
+  useLayoutEffect(() => {
+    if (!active || !enter || enter.tick === last.current) return;
+    last.current = enter.tick;
+    const quality = motionQuality();
+    const animated = ['open', 'resume', 'switch', 'home', 'back'].includes(enter.motion) && quality !== 'desligada' && enter.tick > 0;
+    if (!animated) { v.setValue(1); setAnim(null); return; }
+    const from = (enter.motion === 'open' || enter.motion === 'resume') && quality === 'completa' ? takeLaunchOrigin() : null;
+    setAnim({ kind: enter.motion, from, quality });
+    v.setValue(0);
+    const a = Animated.timing(v, { toValue: 1, duration: quality === 'reduzida' ? 130 : from ? 280 : DUR.enter, easing: EASE_OUT, useNativeDriver: true });
+    a.start();
+  }, [active, enter, v]);
+  return useMemo(() => {
+    if (!anim) return null;
+    if (anim.quality === 'reduzida') return { opacity: v };
+    const k = anim.kind;
+    if (anim.from) {
+      const s0 = 0.4;
+      return {
+        opacity: v.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, 1, 1] }),
+        transform: [
+          { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [(anim.from.x - width / 2) * (1 - s0), 0] }) },
+          { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [(anim.from.y - height / 2) * (1 - s0), 0] }) },
+          { scale: v.interpolate({ inputRange: [0, 1], outputRange: [s0, 1] }) },
+        ],
+      };
+    }
+    if (k === 'back') return { opacity: v, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) }] };
+    // Início: o ecrã inicial aproxima-se ligeiramente, como quando uma app se recolhe.
+    if (k === 'home') return { opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1.04, 1] }) }] };
+    return { opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] };
+  }, [anim, v, width, height]);
+}
+
+/** A app abre logo com o esqueleto do primeiro ecrã; o ecrã verdadeiro monta depois da animação de abertura. */
+function useFirstFrame(instant: boolean) {
+  const [ready, setReady] = useState(instant);
+  useEffect(() => {
+    if (ready) return;
+    // Espera o primeiro fotograma e a maior parte da animação de abertura (corre no fio nativo).
+    let t: ReturnType<typeof setTimeout> | null = null;
+    const raf = requestAnimationFrame(() => { t = setTimeout(() => setReady(true), 220); });
+    return () => { cancelAnimationFrame(raf); if (t) clearTimeout(t); };
+  }, [ready]);
+  return ready;
+}
+
+/**
+ * Uma pilha montada: o ecrã de cima de uma app (ou do ecrã inicial). Escondida, continua montada com o seu
+ * estado; à frente, anima ao entrar.
+ */
+const Layer = memo(function Layer({ ctx, route, depth, active, enter, inner }: { ctx: string; route: Route; depth: number; active: boolean; enter: Enter | null; inner: InnerDir }) {
+  const ready = useFirstFrame(ctx === HOME_KEY || isReduced());
+  const anim = useEnterAnim(active, enter);
+  const scope = useMemo(() => ({ ctx, route, depth, active }), [ctx, route, depth, active]);
+  const Screen = resolveScreen(route.moduleId, route.screen);
+  const moduleTitle = route.moduleId ? getModule(route.moduleId)?.title : undefined;
+  const skeleton = <AppSkeleton moduleId={route.moduleId} />;
+  return (
+    <Animated.View pointerEvents={active ? 'auto' : 'none'} importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
+      style={[StyleSheet.absoluteFill, { display: active ? 'flex' : 'none' }, anim]}>
+      <ScreenScope value={scope}>
+        <Transition key={`${route.moduleId}:${route.screen}:${route.key ?? 0}`} dir={inner}>
+          <Boundary moduleId={route.moduleId ?? `inicio:${route.screen}`} fallback={screenFallback(moduleTitle)}>
+            <LockGate>
+              {ready ? <Suspense fallback={skeleton}><Screen params={route.params as any} /></Suspense> : skeleton}
+            </LockGate>
+          </Boundary>
+        </Transition>
+      </ScreenScope>
+    </Animated.View>
+  );
+});
+
 function Shell() {
   const { theme } = useTheme();
-  const { route, depth } = useNav();
-  const prev = useRef({ depth, home: route.moduleId === null && route.screen === 'home' });
-  const wasHome = prev.current.home;
-  const dir: 'push' | 'back' | 'open' | 'none' = depth > prev.current.depth ? (wasHome ? 'open' : 'push') : depth < prev.current.depth ? 'back' : 'none';
-  useEffect(() => { prev.current = { depth, home: route.moduleId === null && route.screen === 'home' }; });
+  const { route } = useNav();
+  const nav = useNavState();
+  const front = activeKey(nav);
+  // A camada que acabou de vir para a frente anima; dentro da mesma app, o ecrã novo anima ao empilhar ou voltar.
+  const activation = useRef<Enter>({ ctx: HOME_KEY, motion: 'none', tick: 0 });
+  const sameCtx = activation.current.ctx === front;
+  if (!sameCtx) activation.current = { ctx: front, motion: nav.motion, tick: nav.tick };
+  const inner: InnerDir = sameCtx && nav.motion === 'push' ? 'push' : sameCtx && nav.motion === 'back' ? 'back' : 'none';
+  // Ao trocar de app, o teclado da app que fica para trás fecha-se.
+  useEffect(() => { Keyboard.dismiss(); }, [front]);
   // Telefones na vertical; tablets rodam com o aparelho.
   useEffect(() => { try { Ponto?.fitOrientation(); } catch {} }, []);
   // Sincronização com o Neon: só corre se a pessoa a tiver ligado nas Definições.
@@ -122,24 +223,35 @@ function Shell() {
   // O bloqueio segue o tema do NOTHING; a verificação de actualizações corre ao abrir e ao voltar.
   useEffect(() => { try { setLockDark(theme.mode === 'dark'); watchSystem(); } catch (e) { recordError(e, { module: 'inicio' }); } }, [theme.mode]);
   const wall = useWall();
-  const Screen = resolveScreen(route.moduleId, route.screen);
-  const moduleTitle = route.moduleId ? getModule(route.moduleId)?.title : undefined;
+  const onHome = route.moduleId === null && route.screen === 'home';
   // No ecrã inicial com imagem de fundo, a janela fica transparente e vê-se o fundo do Android.
-  const showWall = wall.enabled && Platform.OS === 'android' && route.moduleId === null && route.screen === 'home';
-  const key = `${route.moduleId}:${route.screen}:${route.key ?? 0}`;
+  const showWall = wall.enabled && Platform.OS === 'android' && onHome;
+  // Só ficam montadas as apps abertas nesta sessão: as repostas do arranque anterior montam quando se volta a elas.
+  const visited = useRef(new Set<string>());
+  if (nav.active) visited.current.add(nav.active);
+  const seen = { ...nav, order: nav.order.filter((id) => visited.current.has(id)) };
+  const ctxs = [HOME_KEY, ...aliveApps(seen, MAX_ALIVE, NO_KEEP_ALIVE)];
   return (
     <View style={{ flex: 1, backgroundColor: showWall ? 'transparent' : theme.bg, ...(Platform.OS === 'web' ? { height: '100%' as any } : {}) }}>
       <StatusBar style={showWall ? (wall.analysis && wall.analysis.luminance > 0.6 ? 'dark' : 'light') : theme.mode === 'dark' ? 'light' : 'dark'} />
       <BlurTargetView ref={blurTarget as any} style={{ flex: 1, width: '100%', maxWidth: 1100, alignSelf: 'center' }}>
-        <Transition key={key} dir={dir}>
-          <Boundary moduleId={route.moduleId ?? `inicio:${route.screen}`} fallback={screenFallback(moduleTitle)}>
-            <LockGate><Screen params={route.params as any} /></LockGate>
-          </Boundary>
-        </Transition>
+        {ctxs.map((ctx) => {
+          const stack = stackOf(nav, ctx);
+          const top = stack[stack.length - 1];
+          if (!top) return null;
+          const active = ctx === front;
+          return (
+            <Layer key={ctx} ctx={ctx} route={top} depth={depthOf(nav, ctx)} active={active}
+              enter={active && activation.current.ctx === ctx ? activation.current : null} inner={active ? inner : 'none'} />
+          );
+        })}
       </BlurTargetView>
       <Boundary moduleId="leitor"><MiniPlayer /></Boundary>
       <Boundary moduleId="video"><FloatingVideo /></Boundary>
       <Boundary moduleId="assistant"><ApiBridge /></Boundary>
+      {!onHome && <Boundary moduleId="central"><CentralEdge /></Boundary>}
+      <Boundary moduleId="central"><CentralHost /></Boundary>
+      <Boundary moduleId="recentes"><Recents /></Boundary>
       <Boundary moduleId="intro"><Intro /></Boundary>
       <Boundary moduleId="ambientes"><ProfileVeil /></Boundary>
       <Boundary moduleId="seguranca"><LockLayer /></Boundary>

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { openInside } from '../../core/openInside';
 import { WebView as RNWebView } from 'react-native-webview';
 import { PontoMail, mailErrorMessage, type MailAttachment, type MailMessage } from '../../../modules/ponto/mail';
 import { useNav } from '../../core/nav';
@@ -80,8 +81,8 @@ export function MessageScreen({ params }: { params: Record<string, any> }) {
       go('mail', 'compose', { accountId: id, to, subject: subj });
       return;
     }
-    if (/^https?:/i.test(url)) { go('browser', 'index', { url }); return; }
-    Linking.openURL(url).catch(() => Alert.alert('Ligação não suportada', 'Nenhuma app deste aparelho abre esta ligação.'));
+    // Ligações do email abrem dentro do NOTHING; chamadas seguem para o telefone; outras apps só com escolha.
+    if (!openInside(url)) Alert.alert('Ligação não suportada', 'Esta ligação não abriu. Tente de novo.');
   };
 
   const archive = async () => { if (await runAction(ref, 'archive')) back(); };

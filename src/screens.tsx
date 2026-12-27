@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, Linking, Modal, PanResponder, Pressable, ScrollView, Share, View, useWindowDimensions } from 'react-native';
+import { Alert, AppState, Modal, PanResponder, Pressable, ScrollView, Share, View, useWindowDimensions } from 'react-native';
+import { openInside } from './core/openInside';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { CentralScreen } from './central';
+import { CentralScreen, beginCentralPull, centralDrag, systemShadeAvailable, useCentralPrefs, setCentralPrefs } from './central';
+import { canPinShortcuts } from './core/appShortcuts';
+import { pinToPhone } from './recents';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getModule, getModules } from './core/registry';
 import { useNav } from './core/nav';
@@ -151,7 +154,7 @@ export function HomeScreen() {
 }
 
 function HomeInner() {
-  const { go } = useNav();
+  const { go, openCentral, central, homeTick, showRecents } = useNav();
   const { theme } = useTheme();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -182,34 +185,67 @@ function HomeInner() {
   useEffect(() => { if (page > pages.length - 1) setPage(Math.max(0, pages.length - 1)); }, [pages.length, page]);
   useBackIntercept(() => { if (edit) { setEdit(false); return true; } return false; });
   const enterEdit = () => { if (busy || motion.isOpen) return; tap('warn'); setEdit(true); };
+  // Botão de início do telefone com o início à frente: sai da edição (a gaveta fecha-se sozinha).
+  useEffect(() => { if (homeTick) setEdit(false); }, [homeTick]);
 
-  // Puxar para baixo no topo: lado esquerdo abre as notificações, lado direito o controlo.
-  const pull = useRef(PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) => g.dy > 14 && Math.abs(g.dy) > Math.abs(g.dx),
-    onPanResponderRelease: (e, g) => { if (g.dy > 50) go(null, 'central', { tab: g.x0 > width / 2 ? 'controlo' : 'notificacoes' }); },
-  })).current;
-
-  // Deslizar para cima em qualquer ponto abre a gaveta a seguir o dedo. Numa página com scroll, só no fim da página.
+  // Dois gestos verticais no ecrã inicial, um para cada lado:
+  // - para cima, em qualquer ponto, abre a gaveta a seguir o dedo (numa página com scroll, só no fim da página);
+  // - para baixo, a partir da metade de cima, abre a Central a seguir o dedo (lado direito com os mosaicos abertos);
+  //   numa página com scroll, só com a página no topo. Nenhum deles corre durante a edição ou a mexer num widget.
   const metrics = useRef<Record<number, { h: number; ch: number; y: number }>>({});
   const endAtBegin = useRef(false);
-  const live = useRef<{ canOpen: () => boolean; atEnd: () => boolean; motion: typeof motion }>({ canOpen: () => false, atEnd: () => false, motion });
+  const topAtBegin = useRef(false);
+  const gesture = useRef<'gaveta' | 'central' | 'sistema' | null>(null);
+  // A Central desce proporcionalmente: chega ao fundo quando o dedo chega ao fundo, mesmo começando a meio.
+  const pullScale = useRef(1);
+  const live = useRef<{ canOpen: () => boolean; atEnd: () => boolean; atTop: () => boolean; motion: typeof motion; openCentral: typeof openCentral; width: number; height: number }>({ canOpen: () => false, atEnd: () => false, atTop: () => false, motion, openCentral, width, height });
   live.current = {
-    canOpen: () => !edit && !busy && !motion.isOpen,
+    canOpen: () => !edit && !busy && !motion.isOpen && !central,
     atEnd: () => {
       if (style !== 'widgets') return false;
       const m = metrics.current[page];
       return !m || m.ch <= m.h + 4 || m.y + m.h >= m.ch - 4;
     },
+    atTop: () => {
+      if (style !== 'widgets') return false;
+      const m = metrics.current[page];
+      return !m || m.y <= 2;
+    },
     motion,
+    openCentral,
+    width,
+    height,
   };
   const up = (g: { dx: number; dy: number }) => g.dy < -14 && Math.abs(g.dy) > Math.abs(g.dx) * 1.6;
+  const down = (g: { dx: number; dy: number; y0: number }) => g.dy > 14 && Math.abs(g.dy) > Math.abs(g.dx) * 1.6 && g.y0 < live.current.height / 2;
   const swipe = useRef(PanResponder.create({
-    onMoveShouldSetPanResponderCapture: (_, g) => up(g) && live.current.canOpen() && live.current.atEnd(),
-    onMoveShouldSetPanResponder: (_, g) => up(g) && live.current.canOpen(),
-    onPanResponderGrant: () => live.current.motion.drag.begin(),
-    onPanResponderMove: (_, g) => live.current.motion.drag.move(-g.dy),
-    onPanResponderRelease: (_, g) => live.current.motion.drag.end(-g.dy, -g.vy),
-    onPanResponderTerminate: (_, g) => live.current.motion.drag.end(-g.dy, -g.vy),
+    onMoveShouldSetPanResponderCapture: (_, g) => live.current.canOpen() && ((up(g) && live.current.atEnd()) || (down(g) && live.current.atTop())),
+    onMoveShouldSetPanResponder: (_, g) => live.current.canOpen() && (up(g) || down(g)),
+    onPanResponderGrant: (_, g) => {
+      if (g.dy > 0) {
+        const tab = g.x0 > live.current.width / 2 ? 'controlo' : 'notificacoes';
+        gesture.current = beginCentralPull(live.current.openCentral, tab) === 'sistema' ? 'sistema' : 'central';
+        pullScale.current = live.current.height / Math.max(200, live.current.height - g.y0);
+        if (gesture.current === 'central') { tap('light'); centralDrag.move(g.dy * pullScale.current); }
+      } else {
+        gesture.current = 'gaveta';
+        live.current.motion.drag.begin();
+      }
+    },
+    onPanResponderMove: (_, g) => {
+      if (gesture.current === 'gaveta') live.current.motion.drag.move(-g.dy);
+      else if (gesture.current === 'central') centralDrag.move(g.dy * pullScale.current);
+    },
+    onPanResponderRelease: (_, g) => {
+      if (gesture.current === 'gaveta') live.current.motion.drag.end(-g.dy, -g.vy);
+      else if (gesture.current === 'central') centralDrag.end(g.dy * pullScale.current, g.vy * pullScale.current);
+      gesture.current = null;
+    },
+    onPanResponderTerminate: (_, g) => {
+      if (gesture.current === 'gaveta') live.current.motion.drag.end(-g.dy, -g.vy);
+      else if (gesture.current === 'central') centralDrag.end(g.dy * pullScale.current, g.vy * pullScale.current);
+      gesture.current = null;
+    },
     onPanResponderTerminationRequest: () => false,
   })).current;
   const track = (i: number) => ({
@@ -218,22 +254,29 @@ function HomeInner() {
     onScroll: (e: { nativeEvent: { contentOffset: { y: number } } }) => { metrics.current[i] = { ...(metrics.current[i] ?? { h: 0, ch: 0 }), y: e.nativeEvent.contentOffset.y }; },
     // No Android a página rola de forma nativa e pode ganhar o gesto: puxar para cima no fim da página
     // (o arrasto começa e acaba no fim, sem rolar) também abre a gaveta.
+    // Do mesmo modo, puxar para baixo com a página no topo (o arrasto começa e acaba no topo de uma página que
+    // rola, sem rolar) abre a Central.
     onScrollBeginDrag: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
       metrics.current[i] = { ...(metrics.current[i] ?? { h: 0, ch: 0 }), y: e.nativeEvent.contentOffset.y };
       endAtBegin.current = live.current.atEnd();
+      topAtBegin.current = live.current.atTop();
     },
     onScrollEndDrag: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
       metrics.current[i] = { ...(metrics.current[i] ?? { h: 0, ch: 0 }), y: e.nativeEvent.contentOffset.y };
       if (endAtBegin.current && live.current.atEnd() && live.current.canOpen()) live.current.motion.open();
+      else if (topAtBegin.current && live.current.atTop() && live.current.canOpen() && gesture.current === null) {
+        if (beginCentralPull(live.current.openCentral, 'notificacoes') === 'painel') centralDrag.end(live.current.height * 0.5, 1);
+      }
       endAtBegin.current = false;
+      topAtBegin.current = false;
     },
     scrollEventThrottle: 64,
   });
 
   const header = (
-    <Animated.View {...pull.panHandlers} style={[fade, { paddingTop: 12 }]}>
+    <Animated.View style={[fade, { paddingTop: 12 }]}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Pressable onPress={() => go('assistant')} accessibilityRole="button" accessibilityLabel="Falar com o FDAIE" hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
+        <Pressable onPress={() => go('assistant')} onLongPress={() => { tap('select'); showRecents(); }} delayLongPress={400} accessibilityRole="button" accessibilityLabel="Falar com o FDAIE" accessibilityHint="Toque sem largar para ver as apps recentes" hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
           <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: theme.accent }} />
           <Dot size={20} style={{ letterSpacing: 4 }}>NOTHING</Dot>
         </Pressable>
@@ -266,7 +309,7 @@ function HomeInner() {
     const pw = Math.min(width, 1100);
     const where = placementFor(wall);
     const head = (
-      <Animated.View {...pull.panHandlers} style={[fade, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', maxWidth: 720, width: '100%', alignSelf: 'center' }]}>
+      <Animated.View style={[fade, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', maxWidth: 720, width: '100%', alignSelf: 'center' }]}>
         <T muted size={13} style={{ textTransform: 'capitalize' }}>{date}</T>
         <View style={{ flexDirection: 'row' }}>
           <Pressable onPress={() => go(null, 'search')} accessibilityRole="search" accessibilityLabel="Pesquisar" hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
@@ -804,18 +847,32 @@ function AppearanceSettings() {
 function NotificationSettings() {
   const [st, setSt] = useState(() => { try { return Ponto?.controlState() ?? null; } catch { return null; } });
   const [msg, setMsg] = useState<string | null>(null);
-  const { go } = useNav();
+  const [pinOpen, setPinOpen] = useState(false);
+  const { go, showRecents } = useNav();
+  const { theme } = useTheme();
+  const cp = useCentralPrefs();
   useEffect(() => {
     const sub = AppState.addEventListener('change', (a) => { if (a === 'active') try { setSt(Ponto?.controlState() ?? null); } catch {} });
     return () => sub.remove();
   }, []);
   if (!Ponto) return <T muted>Disponível na app instalada no Android.</T>;
+  const shade = systemShadeAvailable();
+  const canPin = canPinShortcuts();
   const tile = (k: 'fdaie' | 'music') => { const ok = Ponto!.requestTile(k); setMsg(ok ? 'O Android vai perguntar se quer juntar o atalho.' : 'Junte o atalho ao editar as Definições rápidas, no lápis do painel do Android.'); };
   return (
     <>
       <SectionTitle>Central do NOTHING</SectionTitle>
-      <T size={14} muted>Puxe para baixo no topo do ecrã inicial: à esquerda abre as notificações, à direita o controlo. O Android não deixa substituir a cortina de notificações do sistema.</T>
+      <T size={14} muted>Puxe para baixo na metade de cima do ecrã inicial: o painel desce com o dedo, com os mosaicos em cima e as notificações por baixo. A partir do lado direito, ou puxando mais, abre os mosaicos todos. Dentro das apps do NOTHING, puxe logo abaixo da barra de estado.</T>
       <Row title="Abrir a Central" onPress={() => go(null, 'central')} />
+      <T size={13} muted weight="600">Ao puxar para baixo no ecrã inicial</T>
+      <Chips>
+        <Chip label="Central do NOTHING" active={cp.pull === 'nothing'} onPress={() => setCentralPrefs({ pull: 'nothing' })} />
+        {shade && <Chip label="Painel do Android" active={cp.pull === 'sistema'} onPress={() => setCentralPrefs({ pull: 'sistema' })} />}
+      </Chips>
+      {shade && cp.pull === 'sistema' && (
+        <T size={13} muted>O NOTHING abre o painel de notificações do próprio Android. Funciona melhor com o controlo do telefone ligado em Acessibilidade; se o sistema recusar, abre a Central do NOTHING.</T>
+      )}
+      <Row title={cp.edge ? 'Puxar do topo nas apps: ligado' : 'Puxar do topo nas apps: desligado'} subtitle="Abre a Central a partir da faixa logo abaixo da barra de estado" onPress={() => setCentralPrefs({ edge: !cp.edge })} />
       <Row title={st?.notificationAccess ? 'Acesso às notificações: ligado' : 'Acesso às notificações: desligado'} subtitle="Necessário para ver e limpar notificações e controlar a música de outras apps" onPress={() => Ponto?.openNotificationAccess()} />
       <Row title={st?.dndAccess ? 'Não incomodar: autorizado' : 'Não incomodar: por autorizar'} subtitle="Permite ligar o Não incomodar a partir da Central" onPress={() => Ponto?.openDndAccess()} />
       <Row title="Notificações do NOTHING" subtitle="Leitor de música e avisos da app, nas definições do Android" onPress={() => Ponto?.openAppNotifications()} />
@@ -824,6 +881,17 @@ function NotificationSettings() {
       <Row title="Juntar o atalho FDAIE" onPress={() => tile('fdaie')} />
       <Row title="Juntar o atalho Música" onPress={() => tile('music')} />
       {msg && <T size={13} muted>{msg}</T>}
+      <SectionTitle>Apps do NOTHING</SectionTitle>
+      <T size={14} muted>Cada app do NOTHING guarda o ecrã onde estava quando sai dela. Toque sem largar no ícone do NOTHING, em qualquer ecrã inicial, para abrir as apps mais usadas.</T>
+      <Row title="Apps recentes" subtitle="Voltar a uma app aberta ou fechá-la" onPress={showRecents} />
+      {canPin && <Row title="Pôr uma app no ecrã do telefone" subtitle="Ícone próprio noutro ecrã inicial, por exemplo a Carteira" onPress={() => setPinOpen(true)} />}
+      <Sheet visible={pinOpen} onClose={() => setPinOpen(false)} style={{ paddingHorizontal: 24, gap: 4 }}>
+        <Dot size={22}>Pôr no ecrã do telefone</Dot>
+        <T size={14} muted style={{ marginBottom: 8 }}>O ecrã inicial do telefone pede confirmação. O ícone abre a app directamente no NOTHING.</T>
+        <ScrollView style={{ maxHeight: 420 }}>
+          {getModules().map((m) => <Row key={m.id} title={m.title} subtitle={m.tagline} onPress={() => { setPinOpen(false); pinToPhone(m.id, theme.accent); }} />)}
+        </ScrollView>
+      </Sheet>
     </>
   );
 }
@@ -951,7 +1019,7 @@ function AboutSettings() {
       <ErrorLogSettings />
       <SectionTitle>Avisos legais</SectionTitle>
       <T size={13} muted>NOTHING, código aberto com licença MIT. A fonte Doto segue a SIL Open Font License 1.1. As fontes de dados e as suas licenças estão listadas no repositório.</T>
-      <Row title="Licença e fontes de dados" subtitle="github.com/ruifrcosta/Nothing_to_do_rc" onPress={() => Linking.openURL('https://github.com/ruifrcosta/Nothing_to_do_rc#2-fontes-de-dados')} />
+      <Row title="Licença e fontes de dados" subtitle="github.com/ruifrcosta/Nothing_to_do_rc" onPress={() => { openInside('https://github.com/ruifrcosta/Nothing_to_do_rc#2-fontes-de-dados', { title: 'Licença e fontes de dados' }); }} />
       <InternalAccess />
     </>
   );

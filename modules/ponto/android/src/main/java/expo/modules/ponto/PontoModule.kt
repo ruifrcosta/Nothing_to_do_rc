@@ -488,5 +488,19 @@ class PontoModule : Module() {
         Function("openDevOptions") {
             start(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) || start(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS))
         }
+
+        // ---- apps do NOTHING como apps normais: atalhos, ligações e voltar (AppShortcuts.kt)
+
+        Function("setAppShortcuts") { ids: List<String>, labels: List<String>, glyphs: List<String>, accent: String? ->
+            AppShortcuts.setDynamic(ctx, ids, labels, glyphs, accent)
+        }
+        Function("canPinShortcuts") { AppShortcuts.canPin(ctx) }
+        Function("pinAppShortcut") { id: String, label: String, glyph: String, accent: String? ->
+            AppShortcuts.pin(ctx, id, label, glyph, accent)
+        }
+        Function("reportShortcutUsed") { id: String -> AppShortcuts.reportUsed(ctx, id) }
+        Function("consumeLaunchLink") { AppShortcuts.consumeLink(appContext.currentActivity) }
+        Function("moveToBack") { AppShortcuts.moveToBack(appContext.currentActivity) }
+        Function("expandStatusBar") { AppShortcuts.expandStatusBar(ctx) }
     }
 }

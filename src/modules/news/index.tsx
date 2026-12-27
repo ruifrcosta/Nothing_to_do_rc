@@ -281,7 +281,7 @@ function ArticleScreen({ params }: ScreenProps) {
       </Screen>
     );
   }
-  const browse = () => go('browser', 'index', { url: item.url });
+  const browse = () => go('browser', 'pagina', { url: item.url, title: item.title });
   const meta = [item.source, fullDate(item.at)].filter(Boolean).join(', ');
 
   if (r.status === 'loading' && !r.data) return <Screen title={item.source}><Loading label="A preparar o modo de leitura" /></Screen>;

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { openInside } from '../../core/openInside';
 import { PontoMail, mailErrorMessage, type MailConfig, type MailSecurity } from '../../../modules/ponto/mail';
 import { useNav } from '../../core/nav';
 import { useTheme } from '../../core/theme';
@@ -143,7 +144,7 @@ export function SetupScreen({ params }: { params: Record<string, any> }) {
 
   const openHelp = () => {
     if (!p.helpUrl) return;
-    Linking.openURL(p.helpUrl).catch(() => Alert.alert('Não foi possível abrir', `Abra ${p.helpUrl} no navegador.`));
+    if (!openInside(p.helpUrl, { title: 'Ajuda do fornecedor' })) Alert.alert('Não foi possível abrir', `Abra ${p.helpUrl} no Navegador do NOTHING.`);
   };
 
   return (

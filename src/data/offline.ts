@@ -59,7 +59,8 @@ export const READINGS = [
 // Nada de listas que juntam sinais de terceiros. Cada endereço é o domínio da própria emissora
 // ou o canal oficial dela no YouTube; onde não se sabe a página exacta da emissão, abre a página inicial.
 export type TvGroup = 'Angola' | 'Portugal' | 'Brasil' | 'Lusofonia' | 'Notícias internacionais' | 'Desporto' | 'Música' | 'Infantil' | 'Ciência';
-export type TvChannel = { id: string; name: string; group: TvGroup; web: string; youtube?: string; note?: string };
+/** youtubeId: id do canal oficial (UC...), para a emissão em directo no leitor incorporado; youtube: nome @ do canal. */
+export type TvChannel = { id: string; name: string; group: TvGroup; web: string; youtube?: string; youtubeId?: string; note?: string };
 
 export const TV_GROUPS: TvGroup[] = ['Angola', 'Portugal', 'Brasil', 'Lusofonia', 'Notícias internacionais', 'Desporto', 'Música', 'Infantil', 'Ciência'];
 
@@ -90,10 +91,10 @@ export const TV_CHANNELS: TvChannel[] = [
   { id: 'rtc', name: 'RTC Cabo Verde', group: 'Lusofonia', web: 'https://www.rtc.cv' },
   { id: 'rtpi-luso', name: 'RTP Internacional', group: 'Lusofonia', web: 'https://www.rtp.pt/play/direto/rtpinternacional' },
 
-  { id: 'dw', name: 'DW News', group: 'Notícias internacionais', web: 'https://www.dw.com/en/live-tv/channel-english', youtube: '@dwnews', note: 'Em inglês' },
-  { id: 'france24', name: 'France 24', group: 'Notícias internacionais', web: 'https://www.france24.com/en/live', youtube: '@FRANCE24English', note: 'Em inglês' },
-  { id: 'aje', name: 'Al Jazeera English', group: 'Notícias internacionais', web: 'https://www.aljazeera.com/live/', youtube: '@aljazeeraenglish', note: 'Em inglês' },
-  { id: 'skynews', name: 'Sky News', group: 'Notícias internacionais', web: 'https://news.sky.com', youtube: '@SkyNews', note: 'Em inglês' },
+  { id: 'dw', name: 'DW News', group: 'Notícias internacionais', web: 'https://www.dw.com/en/live-tv/channel-english', youtube: '@dwnews', youtubeId: 'UCknLrEdhRCp1aegoMqRaCZg', note: 'Em inglês' },
+  { id: 'france24', name: 'France 24', group: 'Notícias internacionais', web: 'https://www.france24.com/en/live', youtube: '@FRANCE24English', youtubeId: 'UCQfwfsi5VrQ8yKZ-UWmAEFg', note: 'Em inglês' },
+  { id: 'aje', name: 'Al Jazeera English', group: 'Notícias internacionais', web: 'https://www.aljazeera.com/live/', youtube: '@aljazeeraenglish', youtubeId: 'UCNye-wNBqNL5ZzHSJj3l8Bg', note: 'Em inglês' },
+  { id: 'skynews', name: 'Sky News', group: 'Notícias internacionais', web: 'https://news.sky.com', youtube: '@SkyNews', youtubeId: 'UCoMdktPbSTixAyNGwb-UYkQ', note: 'Em inglês' },
   { id: 'africanews', name: 'Africanews', group: 'Notícias internacionais', web: 'https://www.africanews.com', youtube: '@africanews', note: 'Notícias de África, em inglês e francês' },
   { id: 'trt', name: 'TRT World', group: 'Notícias internacionais', web: 'https://www.trtworld.com', youtube: '@trtworld', note: 'Em inglês' },
   { id: 'nhk', name: 'NHK World', group: 'Notícias internacionais', web: 'https://www3.nhk.or.jp/nhkworld/', note: 'Em inglês' },
@@ -105,14 +106,14 @@ export const TV_CHANNELS: TvChannel[] = [
   { id: 'redbull', name: 'Red Bull TV', group: 'Desporto', web: 'https://www.redbull.com', note: 'Desportos radicais e música' },
 
   { id: 'artec', name: 'ARTE Concert', group: 'Música', web: 'https://www.arte.tv/en/arte-concert/', note: 'Concertos completos' },
-  { id: 'lofi', name: 'Lofi Girl', group: 'Música', web: 'https://www.youtube.com/@LofiGirl', youtube: '@LofiGirl', note: 'Emissão contínua no canal oficial' },
+  { id: 'lofi', name: 'Lofi Girl', group: 'Música', web: 'https://www.youtube.com/@LofiGirl', youtube: '@LofiGirl', youtubeId: 'UCSJ4gkVC6NrvII8umztf0Ow', note: 'Emissão contínua no canal oficial' },
   { id: 'boiler', name: 'Boiler Room', group: 'Música', web: 'https://boilerroom.tv', note: 'Sessões ao vivo' },
 
   { id: 'zigzag', name: 'RTP Zig Zag', group: 'Infantil', web: 'https://www.rtp.pt/zigzag' },
   { id: 'kuriakoskids', name: 'Kuriakos Kids', group: 'Infantil', web: 'https://kuriakoskids.com' },
   { id: 'sesame', name: 'Rua Sésamo', group: 'Infantil', web: 'https://www.youtube.com/@SesameStreet', youtube: '@SesameStreet', note: 'Canal oficial, em inglês' },
 
-  { id: 'nasa', name: 'NASA+', group: 'Ciência', web: 'https://plus.nasa.gov/', youtube: '@NASA', note: 'Lançamentos e Estação Espacial, em inglês' },
+  { id: 'nasa', name: 'NASA+', group: 'Ciência', web: 'https://plus.nasa.gov/', youtube: '@NASA', youtubeId: 'UCLA_DiR1FfKNvjuUpBHmylQ', note: 'Lançamentos e Estação Espacial, em inglês' },
   { id: 'explore', name: 'Explore.org', group: 'Ciência', web: 'https://explore.org/livecams', note: 'Câmaras em directo na natureza' },
   { id: 'esa', name: 'ESA', group: 'Ciência', web: 'https://www.esa.int', note: 'Agência Espacial Europeia' },
 ];

@@ -2,6 +2,7 @@
 // Esquema e políticas de RLS em db/neon/001_chat.sql.
 import { load, save } from '../../core/storage';
 import { ChatError, api, currentUser, refreshSession, rpc, type AuthUser } from './neon';
+import { onRealtime, realtimeConnected, stopRealtime } from './realtime';
 
 export type Profile = { id: string; display_name: string; colour: number; code: string; deletion_requested_at?: string | null };
 export type Found = { id: string; display_name: string; colour: number; code: string };
@@ -52,6 +53,7 @@ export async function requestDeletion(): Promise<string | null> {
 
 /** Apaga o que as Conversas guardaram neste telefone (ao sair da conta). */
 export async function clearLocal() {
+  stopRealtime();
   const inboxRows = await load<InboxItem[]>('chat:inbox', []);
   await Promise.all(inboxRows.flatMap((r) => [save(`chat:msgs:${r.conversation_id}`, []), save(`chat:outbox:${r.conversation_id}`, [])]));
   await Promise.all([save('chat:me', null), save('chat:inbox', []), save('chat:hidden', []), save('chat:blockedNames', {})]);
@@ -175,26 +177,62 @@ export const outbox = (id: string) => load<Outgoing[]>(`chat:outbox:${id}`, []);
 export const saveOutbox = (id: string, list: Outgoing[]) => save(`chat:outbox:${id}`, list.slice(-50));
 
 // ---------------------------------------------------------------------------
-// Novidades em tempo quase real.
-// O projecto Neon não tem o Realtime activo (activá-lo liga a replicação lógica de todo o projecto
-// e precisa de uma função no servidor para emitir tokens). Até lá, a app consulta o servidor:
-// de 4 em 4 segundos com uma conversa aberta e de 30 em 30 segundos na caixa de entrada,
-// e pára enquanto a app está em segundo plano.
-// Para trocar por Neon Realtime, substitua watch() por uma subscrição que chame onTick quando
-// chegar uma linha nova em messages ou members; os ecrãs não mudam.
+// Novidades em tempo real.
+// Com o Neon Realtime ligado (realtime.ts), cada aviso de "conversa mudou" chama onTick logo, e fica
+// só uma consulta de segurança de 60 em 60 segundos. Sem ligação (rede em baixo, serviço indisponível
+// ou a voltar a ligar), a app consulta o servidor como antes: de 4 em 4 segundos com uma conversa
+// aberta e de 30 em 30 segundos na caixa de entrada. Pára enquanto a app está em segundo plano.
 // ---------------------------------------------------------------------------
 
 export const POLL_CONVERSATION_MS = 4000;
 export const POLL_INBOX_MS = 30000;
+export const POLL_SAFETY_MS = 60000;
+const COALESCE_MS = 150;
 
-export function watch(intervalMs: number, onTick: () => Promise<void> | void, isActive: () => boolean = () => true): () => void {
+/**
+ * Chama onTick quando há novidades. intervalMs é o intervalo sem tempo real.
+ * Com conversationId, só os avisos dessa conversa contam; sem ele, qualquer conversa conta.
+ */
+export function watch(
+  intervalMs: number,
+  onTick: () => Promise<void> | void,
+  isActive: () => boolean = () => true,
+  conversationId?: string,
+): () => void {
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
-  const loop = async () => {
-    if (stopped) return;
-    if (isActive()) { try { await onTick(); } catch {} }
-    if (!stopped) timer = setTimeout(loop, intervalMs);
+  let soon: ReturnType<typeof setTimeout> | null = null;
+  let running = false;
+  let again = false;
+
+  const run = async () => {
+    if (stopped || !isActive()) return;
+    if (running) { again = true; return; }
+    running = true;
+    try { await onTick(); } catch {}
+    running = false;
+    if (again && !stopped) { again = false; run(); }
   };
-  timer = setTimeout(loop, intervalMs);
-  return () => { stopped = true; if (timer) clearTimeout(timer); };
+  const schedule = () => {
+    if (timer) clearTimeout(timer);
+    if (stopped) return;
+    timer = setTimeout(async () => { await run(); schedule(); }, realtimeConnected() ? POLL_SAFETY_MS : intervalMs);
+  };
+  const runSoon = () => {
+    if (soon) return;
+    soon = setTimeout(() => { soon = null; run(); }, COALESCE_MS);
+  };
+
+  const off = onRealtime((e) => {
+    if (stopped) return;
+    if (e.type === 'state') { schedule(); return; }
+    if (e.type === 'all' || !conversationId || e.ids.includes(conversationId)) { runSoon(); schedule(); }
+  });
+  schedule();
+  return () => {
+    stopped = true;
+    if (timer) clearTimeout(timer);
+    if (soon) clearTimeout(soon);
+    off();
+  };
 }

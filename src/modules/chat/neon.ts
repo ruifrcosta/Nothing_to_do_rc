@@ -184,6 +184,9 @@ async function token(force = false): Promise<string> {
   return jwt.token;
 }
 
+/** JWT actual (renovado se faltar menos de um minuto), para serviços que o verificam, como o chatrt. */
+export const accessToken = (force = false) => token(force);
+
 const API_ERRORS: Record<string, string> = {
   rate_limited: 'Está a enviar mensagens depressa demais. Espere uns segundos e tente de novo.',
   blocked: 'Esta pessoa não está a receber as suas mensagens.',

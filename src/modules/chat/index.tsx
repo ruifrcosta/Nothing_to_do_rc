@@ -535,7 +535,7 @@ function ConversationScreen({ params }: ScreenProps) {
 
   useEffect(() => {
     if (phase !== 'ready') return;
-    const stop = watch(POLL_CONVERSATION_MS, tick, isActive);
+    const stop = watch(POLL_CONVERSATION_MS, tick, isActive, id);
     const sub = AppState.addEventListener('change', (a) => { if (a === 'active') tick(); });
     return () => { stop(); sub.remove(); };
   }, [phase, tick]);

@@ -9,7 +9,7 @@ import { useTheme } from '../../core/theme';
 import { chat, useLlm } from '../../core/llm';
 import { TV_CHANNELS, TV_GROUPS, type TvChannel } from '../../data/offline';
 import { Attribution, Button, Chip, Chips, Dot, EmptyState, ErrorState, Field, IconButton, Loading, Screen, SearchField, SectionTitle, SourceNote, T } from '../../ui/kit';
-import { useExternalApp } from '../../ui/ExternalAppSheet';
+import { useExternalApp, useOpenInside } from '../../ui/ExternalAppSheet';
 import { Cover, fmt, fmtLong, Hero, MediaRow } from '../audio/ui';
 import { VideoPlayerView, type VideoHandle } from './player';
 import { FloatingVideo, floatAvailable, openFloat, closeFloat } from './float';
@@ -383,12 +383,15 @@ function Series({ tmdbKey }: { tmdbKey: string | null }) {
  * O NOTHING não junta nem reproduz sinais de listas de terceiros.
  */
 function Canais() {
-  const openExternal = useExternalApp();
+  const openInside = useOpenInside();
   const [group, setGroup] = useRouteState<string>('tvGroup', '');
   const groups = TV_GROUPS.filter((g) => !group || g === group);
-  const open = (c: TvChannel) => c.youtube
-    ? openExternal({ appId: 'youtube', deepLink: `youtube://www.youtube.com/${c.youtube}/live`, androidDeepLink: `https://www.youtube.com/${c.youtube}/live`, webUrl: c.web, alternative: { label: 'Abrir no YouTube pelo navegador', run: () => openExternal({ appId: 'none', webUrl: `https://www.youtube.com/${c.youtube}/live` }) } })
-    : openExternal({ appId: 'none', webUrl: c.web });
+  // Tudo dentro do NOTHING: emissão do canal oficial no leitor incorporado do YouTube (com o id do canal),
+  // a página do canal no visualizador interno (só com o nome @), ou o site da emissora.
+  const open = (c: TvChannel) => openInside(
+    c.youtubeId ? `https://www.youtube.com/channel/${c.youtubeId}/live` : c.youtube ? `https://www.youtube.com/${c.youtube}/live` : c.web,
+    { title: c.name },
+  );
   return (
     <>
       <Chips>
@@ -402,13 +405,13 @@ function Canais() {
           <View key={g}>
             <SectionTitle>{g}</SectionTitle>
             {list.map((c, i) => (
-              <MediaRow key={c.id} title={c.name} subtitle={c.note ?? (c.youtube ? 'Site e canal oficial no YouTube' : 'Site oficial da emissora')} last={i === list.length - 1}
+              <MediaRow key={c.id} title={c.name} subtitle={c.note ?? (c.youtubeId ? 'Em directo no canal oficial, dentro do NOTHING' : c.youtube ? 'Canal oficial no YouTube' : 'Site oficial da emissora')} last={i === list.length - 1}
                 left={<Cover seed={c.name} width={48} radius={12} />} onPress={() => open(c)} />
             ))}
           </View>
         );
       })}
-      <Attribution>Cada emissão abre no site ou no canal oficial da própria emissora. Algumas emissoras limitam a emissão ao seu país.</Attribution>
+      <Attribution>Cada emissão abre dentro do NOTHING, no leitor oficial do YouTube ou no site da própria emissora. Algumas emissoras limitam a emissão ao seu país.</Attribution>
     </>
   );
 }

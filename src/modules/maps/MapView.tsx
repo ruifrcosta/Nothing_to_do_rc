@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { WebView as RNWebView } from 'react-native-webview';
 import { useTheme } from '../../core/theme';
 import { Button, T } from '../../ui/kit';
+import { openInside } from '../../core/openInside';
 
 // As definições de tipos da WebView ainda não acompanham o React 19; o componente funciona igual.
 const WebView = RNWebView as unknown as React.ComponentType<any>;
@@ -163,6 +164,12 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ center, m
         javaScriptEnabled
         domStorageEnabled
         setSupportMultipleWindows={false}
+        // Ligações do mapa (atribuição dos dados) abrem no visualizador do NOTHING em vez de substituir o mapa.
+        onShouldStartLoadWithRequest={(r: { url: string; isTopFrame?: boolean }) => {
+          if (r.isTopFrame === false || /^(about|data|blob):/i.test(r.url) || r.url.startsWith('https://nothing.local/')) return true;
+          openInside(r.url);
+          return false;
+        }}
         applicationNameForUserAgent="NOTHING-launcher/1.0"
         onLoadStart={() => { ready.current = false; }}
         onMessage={onMessage}

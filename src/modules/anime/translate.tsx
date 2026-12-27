@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Alert, Linking, View } from 'react-native';
+import { Alert, View } from 'react-native';
+import { openInside } from '../../core/openInside';
 import { chat, llmErrorText, useLlm } from '../../core/llm';
 import { load, save } from '../../core/storage';
 import { Button, T } from '../../ui/kit';
 
-/** Abre o serviço ou a página oficial; se o telefone não conseguir, diz porquê. */
+/** Abre o serviço ou a página oficial dentro do NOTHING. */
 export function openOfficial(url?: string) {
   if (!url) return;
-  Linking.openURL(url).catch(() => Alert.alert('Não foi possível abrir', 'O telefone não conseguiu abrir esta ligação. Verifique se tem um navegador instalado e tente de novo.'));
+  if (!openInside(url)) Alert.alert('Não foi possível abrir', 'A página não abriu. Tente de novo dentro de momentos.');
 }
 
 /**

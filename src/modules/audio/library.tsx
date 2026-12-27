@@ -263,7 +263,7 @@ export function DzArtistScreen({ params }: ScreenProps) {
           <Hero label="Artista" title={r.data.name} subtitle={SAMPLE_LABEL} art={<Cover uri={r.data.artwork} seed={r.data.name} width={112} radius={56} />}>
             <Button kind="ghost" label="Procurar em fontes livres" onPress={() => go('audio', 'index', { tab: 'musica', musicaTerm: r.data!.name })} />
             <Button kind="ghost" label="Discografia completa" onPress={() => go('audio', 'mbartist', { name: r.data!.name })} />
-            {!!r.data.link && <Button kind="ghost" label="Abrir no Deezer" onPress={() => openExternal({ appId: 'none', webUrl: r.data!.link! })} />}
+            {!!r.data.link && <Button kind="ghost" label="Ver a página no Deezer" onPress={() => openExternal({ appId: 'none', webUrl: r.data!.link! })} />}
           </Hero>
           <SectionTitle>Mais ouvidas</SectionTitle>
           {r.data.top.length ? <TrackRows tracks={r.data.top} numbered /> : <T size={14} muted>Sem amostras disponíveis.</T>}
@@ -293,7 +293,7 @@ export function DzAlbumScreen({ params }: ScreenProps) {
         <>
           <Hero label={[r.data.year, SAMPLE_LABEL].filter(Boolean).join(', ')} title={r.data.title} subtitle={r.data.artist} art={<Cover uri={r.data.artwork} seed={r.data.title} width={112} radius={20} />}>
             <Button kind="ghost" label="Ficha completa" onPress={() => go('audio', 'mbalbum', { title: r.data!.title, artist: r.data!.artist })} />
-            {!!r.data.link && <Button kind="ghost" label="Abrir no Deezer" onPress={() => openExternal({ appId: 'none', webUrl: r.data!.link! })} />}
+            {!!r.data.link && <Button kind="ghost" label="Ver a página no Deezer" onPress={() => openExternal({ appId: 'none', webUrl: r.data!.link! })} />}
           </Hero>
           {r.data.tracks.length ? <TrackRows tracks={r.data.tracks} numbered /> : <EmptyState title="Sem amostras" hint="Este álbum não tem amostras disponíveis." />}
           <Attribution>Dados e amostras: Deezer.</Attribution>

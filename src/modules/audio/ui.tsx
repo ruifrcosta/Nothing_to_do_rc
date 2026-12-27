@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { openInside } from '../../core/openInside';
 import { useTheme } from '../../core/theme';
 import { Card, Dot, DotArt, T, tap } from '../../ui/kit';
 
@@ -22,7 +23,8 @@ export const fmtLong = (s: number) => {
 };
 
 /** Abre um endereço externo; se falhar, não rebenta a app. */
-export const openLink = (url?: string) => { if (url) Linking.openURL(url).catch(() => {}); };
+/** Página da fonte ou do artista, dentro do NOTHING. */
+export const openLink = (url?: string) => { if (url) openInside(url); };
 
 /** Capa com cantos arredondados; sem imagem (ou se falhar), arte em pontos com a mesma medida. */
 export function Cover({ uri, seed, width, ratio = 1, radius = 14 }: { uri?: string; seed: string; width: number; ratio?: number; radius?: number }) {

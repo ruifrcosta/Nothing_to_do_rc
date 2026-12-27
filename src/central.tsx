@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, Image, LayoutAnimation, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ponto, type ControlState, type MediaInfo, type NotificationHistoryItem, type SysNotification } from '../modules/ponto';
 import { useTheme } from './core/theme';
 import { useInstalledApps } from './core/launcher';
-import { useBackIntercept, useNav } from './core/nav';
+import { useBackIntercept, useNav, type CentralTab } from './core/nav';
+import { canExpandStatusBar, expandStatusBar } from './core/appShortcuts';
 import { load, save } from './core/storage';
 import { Button, Card, Chip, Dot, DotArt, EmptyState, Field, Glass, HeroFade, IconButton, SectionTitle, T, tap } from './ui/kit';
 import { DUR, EASE_OUT, SPRING, isReduced, rubberband, useFadeIn, usePressScale } from './ui/motion';
@@ -75,16 +76,19 @@ function useNotifications() {
   const [items, setItems] = useState<SysNotification[] | null>(readNotifications);
   const ver = useRef<number | null>(readVersion());
   const lastFull = useRef(Date.now());
+  const off = useRef(items === null);
   const refresh = useCallback(() => {
     lastFull.current = Date.now();
     ver.current = readVersion();
     const next = readNotifications();
+    off.current = next === null;
     setItems((prev) => (same(prev, next) ? prev : next));
   }, []);
   useEffect(() => {
+    // Sem acesso (ou com o serviço ainda a ligar), relê a cada volta: a lista aparece logo que o Android liga o NOTHING.
     const t = setInterval(() => {
       const v = readVersion();
-      if (v === null || v !== ver.current || Date.now() - lastFull.current > 15000) refresh();
+      if (off.current || v === null || v !== ver.current || Date.now() - lastFull.current > 15000) refresh();
     }, 900);
     const sub = AppState.addEventListener('change', (s) => s === 'active' && refresh());
     return () => { clearInterval(t); sub.remove(); };
@@ -184,7 +188,7 @@ export function NotificationAccessCard({ why }: { why: string }) {
     <Card>
       <Dot size={20}>Acesso às notificações</Dot>
       <T size={14} muted style={{ marginTop: 6 }}>{why} O Android pede que active o NOTHING em Acesso às notificações. Pode retirar o acesso quando quiser.</T>
-      <Button kind="accent" label="Abrir definição" onPress={() => safe(() => Ponto?.openMediaAccess(), false)} style={{ marginTop: 12 }} />
+      <Button kind="accent" label="Dar acesso às notificações" onPress={() => safe(() => Ponto?.openMediaAccess(), false)} style={{ marginTop: 12 }} />
     </Card>
   );
 }
@@ -192,19 +196,23 @@ export function NotificationAccessCard({ why }: { why: string }) {
 /** Linha de configuração dentro do painel, quando falta o acesso ou o serviço ainda não ligou. */
 function AccessRow() {
   const { theme } = useTheme();
-  const granted = hasAccess();
+  // Relê o acesso enquanto a linha está visível e ao voltar das definições do Android.
+  const [granted] = usePoll(hasAccess, 1500);
+  const openAccess = () => { tap('select'); safe(() => Ponto?.openMediaAccess(), false); };
   return (
     <View style={{ borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, padding: 16, gap: 10 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Pressable onPress={openAccess} accessibilityRole="button" accessibilityLabel={granted ? 'A ligar às notificações. Abrir a definição' : 'Dar acesso às notificações'}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
         <Ico id="cc-bell" size={24} />
-        <T size={16} weight="600" style={{ flex: 1 }}>{granted ? 'A ligar às notificações' : 'Acesso às notificações desligado'}</T>
-      </View>
+        <T size={16} weight="600" style={{ flex: 1 }}>{granted ? 'A ligar às notificações' : 'Dar acesso às notificações'}</T>
+        {!granted && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />}
+      </Pressable>
       <T size={14} muted>
         {granted
           ? 'O acesso está dado, mas o Android ainda não ligou o serviço do NOTHING. Se as notificações não aparecerem, desligue e volte a ligar o acesso.'
-          : 'Para ver aqui as notificações de todas as apps, responder e adiar, active o NOTHING em Acesso às notificações. Os dados ficam no telefone.'}
+          : 'O acesso está desligado. Para ver aqui as notificações de todas as apps, responder e adiar, active o NOTHING em Acesso às notificações. Os dados ficam no telefone.'}
       </T>
-      <Button kind="accent" label="Abrir definição" onPress={() => safe(() => Ponto?.openMediaAccess(), false)} />
+      <Button kind="accent" label={granted ? 'Abrir definição' : 'Dar acesso às notificações'} onPress={openAccess} />
     </View>
   );
 }
@@ -898,6 +906,60 @@ function MediaCard({ onActive }: { onActive: (active: boolean) => void }) {
   );
 }
 
+// ---------- abrir a puxar: o painel segue o dedo
+
+/** Arrasto que começou fora do painel (ecrã inicial, faixa do topo): o painel montado lê-o aqui. */
+type DragListener = { move: (dy: number) => void; end: (dy: number, vy: number) => void };
+let dragListener: DragListener | null = null;
+let pendingDrag: { dy: number; end?: { dy: number; vy: number } } | null = null;
+export const centralDrag = {
+  move(dy: number) { if (dragListener) dragListener.move(dy); else pendingDrag = { ...(pendingDrag ?? {}), dy }; },
+  end(dy: number, vy: number) { if (dragListener) dragListener.end(dy, vy); else pendingDrag = { dy, end: { dy, vy } }; },
+};
+
+export type CentralPrefs = {
+  /** O que abre ao puxar para baixo no ecrã inicial: a Central do NOTHING ou o painel do Android. */
+  pull: 'nothing' | 'sistema';
+  /** Puxar a partir do topo dentro das apps do NOTHING também abre a Central. */
+  edge: boolean;
+};
+const DEFAULT_CENTRAL: CentralPrefs = { pull: 'nothing', edge: true };
+let centralPrefs: CentralPrefs = DEFAULT_CENTRAL;
+const prefSubs = new Set<() => void>();
+load<CentralPrefs>('central:prefs', DEFAULT_CENTRAL).then((v) => {
+  if (v && typeof v === 'object') { centralPrefs = { ...DEFAULT_CENTRAL, ...v }; prefSubs.forEach((f) => f()); }
+}).catch(() => {});
+export const centralPrefsNow = () => centralPrefs;
+export function setCentralPrefs(patch: Partial<CentralPrefs>) {
+  centralPrefs = { ...centralPrefs, ...patch };
+  save('central:prefs', centralPrefs);
+  prefSubs.forEach((f) => f());
+}
+export function useCentralPrefs(): CentralPrefs {
+  const [, force] = useState(0);
+  useEffect(() => { const f = () => force((n) => n + 1); prefSubs.add(f); return () => { prefSubs.delete(f); }; }, []);
+  return centralPrefs;
+}
+
+/** Há forma de abrir o painel do Android: a acção de acessibilidade do NOTHING ou o StatusBarManager. */
+export const systemShadeAvailable = () => canGlobal() || canExpandStatusBar();
+/** Abre o painel de notificações do Android. Devolve false se o sistema não deixou. */
+export function openSystemShade(): boolean {
+  if (canGlobal() && controlOn() && safe(() => Ponto?.globalAction('notifications'), 'off') === 'ok') return true;
+  return expandStatusBar();
+}
+
+/**
+ * Começa um puxar para baixo: com a opção do painel do Android ligada e disponível, abre-o; senão monta a
+ * Central do NOTHING a seguir o dedo (depois chame centralDrag.move e centralDrag.end). Devolve 'sistema' ou 'painel'.
+ */
+export function beginCentralPull(openCentral: (tab?: CentralTab, via?: 'toque' | 'arrasto') => void, tab: CentralTab): 'sistema' | 'painel' {
+  if (centralPrefs.pull === 'sistema' && openSystemShade()) return 'sistema';
+  pendingDrag = { dy: 0 };
+  openCentral(tab, 'arrasto');
+  return 'painel';
+}
+
 // ---------- painel
 
 const NET_LABEL: Record<string, string> = { wifi: 'Wi-Fi', mobile: 'Dados móveis', ethernet: 'Cabo de rede', other: 'Ligado à rede', none: 'Sem rede', unknown: '' };
@@ -916,11 +978,12 @@ function StatusPill({ text, accent }: { text: string; accent?: boolean }) {
  * Painel da central. Desce do topo com uma mola, o fundo escurece, e fecha a arrastar a pega para cima
  * (segue o dedo; para baixo resiste) ou com o botão de voltar. Serve como ecrã e pode ser montado por cima do início.
  */
-export function CentralPanel({ initialTab = 'notificacoes', onClose }: { initialTab?: 'notificacoes' | 'controlo'; onClose: () => void }) {
+export function CentralPanel({ initialTab = 'notificacoes', onClose, dragged = false }: { initialTab?: 'notificacoes' | 'controlo'; onClose: () => void; dragged?: boolean }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { height, width } = useWindowDimensions();
   const travel = Math.min(height, 1000);
+  const follow = dragged && !isReduced();
   const y = useRef(new Animated.Value(isReduced() ? 0 : -travel)).current;
   const dim = useRef(new Animated.Value(isReduced() ? 1 : 0)).current;
   const closing = useRef(false);
@@ -942,12 +1005,12 @@ export function CentralPanel({ initialTab = 'notificacoes', onClose }: { initial
   const changeTiles = (next: TileId[]) => { setTiles(next); save('central:tiles', next); };
 
   useEffect(() => {
-    if (isReduced()) return;
+    if (isReduced() || follow) return;
     Animated.parallel([
       Animated.spring(y, { toValue: 0, ...SPRING.sheet, useNativeDriver: true }),
       Animated.timing(dim, { toValue: 1, duration: DUR.enter, easing: EASE_OUT, useNativeDriver: true }),
     ]).start();
-  }, [y, dim]);
+  }, [y, dim, follow]);
 
   const live = useRef({ onClose });
   live.current = { onClose };
@@ -967,6 +1030,42 @@ export function CentralPanel({ initialTab = 'notificacoes', onClose }: { initial
     close();
     return true;
   });
+
+  // Aberto a puxar: a borda de baixo do painel fica debaixo do dedo. Largar a meio abre; um puxar longo
+  // (como o segundo deslizar do One UI) abre também os mosaicos todos; pouco ou para cima fecha.
+  useLayoutEffect(() => {
+    if (!dragged) return;
+    const move = (dy: number) => {
+      if (!follow || closing.current) return;
+      y.setValue(dy <= travel ? Math.min(0, dy - travel) : rubberband(dy - travel, 320));
+      dim.setValue(Math.max(0, Math.min(1, dy / (travel * 0.5))));
+    };
+    const end = (dy: number, vy: number) => {
+      if (closing.current) return;
+      if (dy > travel * 0.18 || vy > 0.5) {
+        if (dy > travel * 0.7) { animateLayout(); setExpanded(true); }
+        if (!follow) return;
+        Animated.parallel([
+          Animated.spring(y, { toValue: 0, velocity: vy, ...SPRING.flick, useNativeDriver: true }),
+          Animated.timing(dim, { toValue: 1, duration: DUR.small, easing: EASE_OUT, useNativeDriver: true }),
+        ]).start();
+      } else close();
+    };
+    dragListener = { move, end };
+    const p = pendingDrag;
+    pendingDrag = null;
+    if (p) { move(p.dy); if (p.end) end(p.end.dy, p.end.vy); }
+    return () => { if (dragListener?.move === move) dragListener = null; };
+  }, [dragged, follow, travel, y, dim, close]);
+
+  // Segundo deslizar para baixo com a lista no topo: mostra os mosaicos todos.
+  const scrollY = useRef(0);
+  const more = useRef({ can: false });
+  more.current.can = !expanded && !editing && tiles.length > COMPACT;
+  const secondPull = useRef(PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_, g) => more.current.can && scrollY.current <= 2 && g.dy > 14 && g.dy > Math.abs(g.dx) * 1.6,
+    onPanResponderRelease: (_, g) => { if (g.dy > 40 && more.current.can) { tap('select'); animateLayout(); setExpanded(true); } },
+  })).current;
 
   const pull = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => true,
@@ -993,7 +1092,9 @@ export function CentralPanel({ initialTab = 'notificacoes', onClose }: { initial
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)', opacity: dim }]} />
       <Animated.View style={{ flex: 1, transform: [{ translateY: y }] }}>
         <View style={{ flex: 1, backgroundColor: theme.bg, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden' }}>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: handleH + 16, paddingHorizontal: 20, gap: 16, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
+          <View style={{ flex: 1 }} {...secondPull.panHandlers}>
+          <ScrollView onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={64}
+            keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: handleH + 16, paddingHorizontal: 20, gap: 16, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
               <View style={{ flex: 1 }}>
                 <Dot size={40} accessibilityRole="header">{time}</Dot>
@@ -1056,6 +1157,7 @@ export function CentralPanel({ initialTab = 'notificacoes', onClose }: { initial
               <T size={13} muted>Wi-Fi, dados, Bluetooth, localização e modo de avião abrem o painel do próprio Android: o sistema não deixa outras apps ligá-los ou desligá-los. Toque longo num mosaico abre as definições.</T>
             )}
           </ScrollView>
+          </View>
 
           {/* Barra de estado e pega em vidro: o conteúdo que passa por baixo fica desfocado. */}
           <Glass strong style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top }} />
@@ -1069,6 +1171,38 @@ export function CentralPanel({ initialTab = 'notificacoes', onClose }: { initial
       </Animated.View>
     </View>
   );
+}
+
+/** Central montada por cima de tudo (App.tsx), quando a navegação a abre. */
+export function CentralHost() {
+  const { central, closeCentral } = useNav();
+  if (!central) return null;
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <CentralPanel key={central.seq} initialTab={central.tab} dragged={central.via === 'arrasto'} onClose={closeCentral} />
+    </View>
+  );
+}
+
+/**
+ * Faixa fina logo abaixo da barra de estado, nas apps do NOTHING: puxar para baixo a partir dela abre a Central
+ * a seguir o dedo. A própria barra de estado é do Android (abre o painel do sistema).
+ */
+export function CentralEdge() {
+  const insets = useSafeAreaInsets();
+  const { openCentral, central } = useNav();
+  const prefs = useCentralPrefs();
+  const live = useRef({ openCentral, mode: 'painel' as 'sistema' | 'painel' });
+  live.current.openCentral = openCentral;
+  const pan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && g.dy > Math.abs(g.dx),
+    onPanResponderGrant: (_, g) => { live.current.mode = beginCentralPull(live.current.openCentral, 'notificacoes'); },
+    onPanResponderMove: (_, g) => { if (live.current.mode === 'painel') centralDrag.move(g.dy + insets.top); },
+    onPanResponderRelease: (_, g) => { if (live.current.mode === 'painel') centralDrag.end(g.dy + insets.top, g.vy); },
+    onPanResponderTerminate: (_, g) => { if (live.current.mode === 'painel') centralDrag.end(g.dy + insets.top, g.vy); },
+  })).current;
+  if (!prefs.edge || central) return null;
+  return <View {...pan.panHandlers} accessible={false} style={{ position: 'absolute', top: insets.top, left: 48, right: 48, height: 8 }} />;
 }
 
 export function CentralScreen({ params }: { params: Record<string, any> }) {
