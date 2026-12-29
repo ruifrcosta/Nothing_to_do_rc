@@ -97,7 +97,7 @@ object Crash {
                         // Android 12 ou superior: o relatório nativo (tombstone) vem em protobuf. Guardam-se só os
                         // textos legíveis (sinal, bibliotecas .so e funções da pilha), que bastam para saber a causa.
                         trace = try {
-                            info.traceInputStream?.use { inp -> readableStrings(inp.readBytes(), 6000) }
+                            info.traceInputStream?.use { inp -> val raw = inp.readBytes(); Tombstone.summary(raw) ?: readableStrings(raw, 6000) }
                         } catch (e: Throwable) { null }
                     }
                     mapOf(

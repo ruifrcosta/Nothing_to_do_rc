@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import * as FS from 'expo-file-system/legacy';
 import { load, save } from './storage';
 import { THERMAL_SEVERE, formatBytes, memoryNow, readDeviceSpecs, thermalNow, type DeviceSpecs } from './device';
-import { releaseLlm, stopGenerating, threadsFor } from './llm';
+import { onMemoryNeeded, releaseLlm, stopGenerating, threadsFor } from './llm';
 import { SOLO } from './solo';
 
 /*
@@ -274,7 +274,14 @@ export async function selectVision(id: VisionId): Promise<string | null> {
 }
 
 /** Tira o modelo de visão da memória (ao sair do ecrã que o usa, ou antes de carregar outro). */
+/** Liberta o modelo de visão, esperando que a análise em curso termine (libertar a meio fecha a app). */
 export async function releaseVision() {
+  if (!ctx && !loading) return;
+  try { await ctx?.stopCompletion(); } catch {}
+  await serial(releaseVisionNow);
+}
+
+async function releaseVisionNow() {
   const c = ctx;
   ctx = null; ctxId = null; loading = null;
   if (mgr.loaded) patch({ loaded: null });
@@ -319,7 +326,7 @@ async function context() {
   }
   if (loading) return loading;
   loading = (async () => {
-    if (ctx) await releaseVision();
+    if (ctx) await releaseVisionNow();
     if (!(await filesOk(id))) { await refreshVision(); throw new Error('no_model'); }
     const d = await preflight(id);
     let initLlama: any;
@@ -412,7 +419,9 @@ export async function stopVision() { try { await ctx?.stopCompletion(); } catch 
 /** Pára a análise em curso e tira o modelo da memória depois de o motor ficar livre (ao sair do ecrã que o usa). */
 export async function releaseVisionWhenIdle() {
   await stopVision();
-  await queue.then(() => undefined, () => undefined);
   await releaseVision();
 }
 
+
+// O modelo de texto pede memória: sai o de visão primeiro (dois modelos juntos esgotam a memória do telefone).
+onMemoryNeeded(() => releaseVision());

@@ -332,11 +332,22 @@ export async function selectModel(id: ModelId): Promise<string | null> {
   return null;
 }
 
-export async function releaseLlm() {
+/** Liberta já, sem esperar: só para usar dentro de uma tarefa da fila (nenhuma geração a correr). */
+async function releaseNow() {
   const c = ctx;
   ctx = null; ctxId = null; loading = null;
   if (mgr.loaded) patch({ loaded: null });
   try { await c?.release(); } catch {}
+}
+
+/**
+ * Liberta o modelo da memória. Pára a geração em curso e espera que ela termine antes de libertar:
+ * libertar o motor a meio de uma geração fecha a app com um erro nativo (SIGSEGV).
+ */
+export async function releaseLlm() {
+  if (!ctx && !loading) return;
+  try { await ctx?.stopCompletion(); } catch {}
+  await serial(releaseNow);
 }
 
 let loading: Promise<any> | null = null;
@@ -351,6 +362,10 @@ function lighterThan(id: ModelId | null): ModelInfo | null {
 }
 let lastRefused: ModelId | null = null;
 
+const memoryHooks = new Set<() => Promise<void>>();
+/** Regista quem deve libertar memória antes de o modelo de texto carregar (por exemplo, o modelo de visão). */
+export function onMemoryNeeded(fn: () => Promise<void>) { memoryHooks.add(fn); return () => { memoryHooks.delete(fn); }; }
+
 /**
  * Verificação antes de carregar: temperatura, memória total e memória livre agora.
  * Recusa com too_hot, too_heavy ou low_memory em vez de deixar o Android fechar a app.
@@ -362,6 +377,8 @@ async function preflight(id: ModelId) {
   let d: DeviceSpecs | null = null;
   try { d = await readDeviceSpecs(true); } catch {}
   if (assess(m, d, true).verdict === 'pesado') { lastRefused = id; throw new Error('too_heavy'); }
+  // Outros modelos (visão) saem antes da medição de memória livre.
+  for (const fn of memoryHooks) { try { await fn(); } catch {} }
   const mem = memoryNow();
   // Com mmap, o ficheiro não tem de caber todo de uma vez; pede-se 80% do tamanho mais 250 MB livres.
   if (mem.lowMemory || (mem.availRam != null && mem.availRam < m.bytes * 0.8 + 250e6)) { lastRefused = id; throw new Error('low_memory'); }
@@ -382,8 +399,8 @@ async function context() {
   }
   if (loading) return loading;
   loading = (async () => {
-    // Um só modelo em memória: o anterior sai antes de o novo entrar.
-    if (ctx) await releaseLlm();
+    // Um só modelo em memória: o anterior sai antes de o novo entrar (já dentro da fila).
+    if (ctx) await releaseNow();
     const info = await FS.getInfoAsync(pathOf(id)).catch(() => ({ exists: false } as const));
     if (!info.exists) { await refreshLlm(); throw new Error('no_model'); }
     const d = await preflight(id);
@@ -430,7 +447,7 @@ export function llmErrorText(e: unknown): string {
 
 /** Carrega o modelo em memória antes de ser preciso (ao abrir o FDAIE), para a primeira resposta não esperar. */
 export async function warmUp() {
-  try { if (state.status === 'ready') await context(); } catch {}
+  try { if (state.status === 'ready') await serial(() => context()); } catch {}
 }
 
 export type ChatMsg = { role: 'system' | 'user' | 'assistant'; content: string };
