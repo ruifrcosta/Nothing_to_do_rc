@@ -30,10 +30,39 @@ class KbSettings(
     val spaceCursor: Boolean,
     val deleteSwipe: Boolean,
     val oneHanded: String,
+    /** Escrita por deslize. */
+    val glide: Boolean = true,
+    /** Rasto do dedo ao deslizar. */
+    val glideTrail: Boolean = true,
+    /** Aprender a palavra que costuma vir a seguir (pares de palavras). */
+    val learnPairs: Boolean = true,
+    /** Sem espaço antes de , . ! ? ; : e espaço depois. */
+    val smartPunct: Boolean = true,
+    /** Fechar aspas e parênteses sozinho. */
+    val autoPairs: Boolean = false,
+    /** Barra de ferramentas por cima das sugestões. */
+    val toolbar: Boolean = true,
+    /** A barra foi fechada pela pessoa no próprio teclado. */
+    val toolbarCollapsed: Boolean = false,
+    /** Sugerir emojis para algumas palavras. */
+    val emojiSuggest: Boolean = true,
+    /** Letra matricial (Doto) no espaço e na faixa de sugestões. */
+    val dotMatrix: Boolean = true,
+    /** Força da vibração: leve, media ou forte. */
+    val hapticStrength: String = "media",
+    /** Volume do som das teclas: baixo, medio ou alto. */
+    val soundVolume: String = "medio",
 ) {
+    /** Altura base de uma fila, em dp. */
+    val rowDp: Float get() = when (height) { "minimo" -> 44f; "compacto" -> 48f; "alto" -> 60f; "maximo" -> 66f; else -> 54f }
+
+    /** Volume do som das teclas para AudioManager.playSoundEffect (0 a 1). */
+    val soundLevel: Float get() = when (soundVolume) { "baixo" -> 0.25f; "alto" -> 1f; else -> 0.55f }
+
     companion object {
         const val KEY = "teclado"
         const val KEY_ONE_HANDED = "teclado_uma_mao"
+        const val KEY_TOOLBAR_CLOSED = "teclado_barra_fechada"
 
         fun read(ctx: Context): KbSettings {
             val p = Ponto.prefs(ctx)
@@ -50,7 +79,16 @@ class KbSettings(
                 autoCaps = b("autoCaps", true), doubleSpace = b("doubleSpace", true), learn = b("learn", true),
                 clipboard = b("clipboard", false), spaceCursor = b("spaceCursor", true), deleteSwipe = b("deleteSwipe", true),
                 oneHanded = try { p.getString(KEY_ONE_HANDED, "off") ?: "off" } catch (e: Exception) { "off" },
+                glide = b("glide", true), glideTrail = b("glideTrail", true), learnPairs = b("learnPairs", true),
+                smartPunct = b("smartPunct", true), autoPairs = b("autoPairs", false), toolbar = b("toolbar", true),
+                toolbarCollapsed = try { p.getBoolean(KEY_TOOLBAR_CLOSED, false) } catch (e: Exception) { false },
+                emojiSuggest = b("emojiSuggest", true), dotMatrix = b("dotMatrix", true),
+                hapticStrength = s("hapticStrength", "media"), soundVolume = s("soundVolume", "medio"),
             )
+        }
+
+        fun setToolbarCollapsed(ctx: Context, collapsed: Boolean) {
+            Ponto.prefs(ctx).edit().putBoolean(KEY_TOOLBAR_CLOSED, collapsed).apply()
         }
 
         fun setOneHanded(ctx: Context, mode: String) {
@@ -63,11 +101,17 @@ class KbSettings(
 class Palette(
     val bg: Int, val key: Int, val keyText: Int, val special: Int, val specialText: Int,
     val accent: Int, val accentText: Int, val border: Int, val radiusDp: Float, val outline: Boolean,
+    /** Cor da linha fina de cima (deslize e voz). Por defeito, a cor de destaque. */
+    val line: Int = accent,
+    /** Cor da tecla premida dada pelo tema (0: calculada). */
+    pressed: Int = 0,
 ) {
-    val hint: Int get() = blend(key, keyText, 0.55f)
-    val pressedKey: Int get() = blend(key, keyText, 0.22f)
-    val pressedSpecial: Int get() = blend(special, specialText, 0.22f)
-    val divider: Int get() = blend(bg, keyText, 0.18f)
+    // Cores derivadas calculadas uma vez, para não as recalcular ao desenhar.
+    val hint: Int = blend(key, keyText, 0.55f)
+    val pressedKey: Int = if (pressed != 0) pressed else blend(key, keyText, 0.22f)
+    val pressedSpecial: Int = blend(special, specialText, 0.22f)
+    val divider: Int = blend(bg, keyText, 0.18f)
+    val faint: Int = blend(bg, keyText, 0.4f)
 
     companion object {
         fun blend(a: Int, b: Int, t: Float): Int {
@@ -96,6 +140,7 @@ class Palette(
                     keyText = color(o, "keyText", 0xFFF2F2EF.toInt()), special = color(o, "special", 0xFF2C2C2C.toInt()),
                     specialText = color(o, "specialText", 0xFFF2F2EF.toInt()), accent = accent, accentText = accentText,
                     border = color(o, "border", 0), radiusDp = radius(s.shape), outline = s.shape == "contorno",
+                    line = color(o, "glyph", accent), pressed = color(o, "keyPressed", 0),
                 )
                 else -> nothing(ctx, s, accent, accentText)
             }

@@ -22,6 +22,8 @@ object KeyboardStore {
 
     val user = UserWords()
     val engine = SuggestionEngine(null, user)
+    /** Descodificador do deslize. Só é usado na linha principal (o serviço do teclado). */
+    val decoder = GlideDecoder(engine)
 
     private fun learnedFile(ctx: Context): File = File(File(ctx.noBackupFilesDir, "teclado"), "aprendidas.txt")
 
@@ -31,9 +33,14 @@ object KeyboardStore {
         if (dictLang != lang) {
             dictLang = lang
             engine.proximity = Proximity.forLang(lang)
+            engine.lang = lang
             io.execute {
                 // Só há lista para português; em inglês o teclado usa só as palavras aprendidas.
-                engine.dict = if (lang == "pt") loadDict(app) else null
+                val d = if (lang == "pt") loadDict(app) else null
+                engine.glideIndex = null
+                engine.dict = d
+                // Índice do deslize: cerca de 30 ms e 600 KB, feito depois da lista para as sugestões chegarem primeiro.
+                engine.glideIndex = if (d == null) null else try { GlideIndex.build(d) } catch (e: OutOfMemoryError) { null }
             }
         }
         if (!userLoaded) io.execute { ensureUser(app) }

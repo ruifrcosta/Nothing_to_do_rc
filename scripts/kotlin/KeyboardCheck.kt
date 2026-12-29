@@ -3,6 +3,13 @@
 import expo.modules.ponto.keyboard.EditorProfile
 import expo.modules.ponto.keyboard.FieldKind
 import expo.modules.ponto.keyboard.Fold
+import expo.modules.ponto.keyboard.GlideDecoder
+import expo.modules.ponto.keyboard.GlideIndex
+import expo.modules.ponto.keyboard.GlideKeys
+import expo.modules.ponto.keyboard.GlideLayout
+import expo.modules.ponto.keyboard.GlidePath
+import expo.modules.ponto.keyboard.Phrases
+import expo.modules.ponto.keyboard.Punct
 import expo.modules.ponto.keyboard.Ime
 import expo.modules.ponto.keyboard.KeyCode
 import expo.modules.ponto.keyboard.KeyGrid
@@ -15,6 +22,7 @@ import expo.modules.ponto.keyboard.TextRules
 import expo.modules.ponto.keyboard.UserWords
 import expo.modules.ponto.keyboard.WordList
 import java.io.File
+import java.util.Random
 
 var failures = 0
 var checks = 0
@@ -158,6 +166,159 @@ fun main(args: Array<String>) {
     user.clear()
     check("apagar palavras aprendidas", !eng.isValid("kilambense") && user.wordCount == 0)
 
+    // Contracções, abreviaturas e emojis.
+    check("ligote fica ligo-te", auto("ligote") == "ligo-te", "${auto("ligote")}")
+    check("chamase fica chama-se", auto("chamase") == "chama-se", "${auto("chamase")}")
+    check("dame fica dá-me", auto("dame") == "dá-me", "${auto("dame")}")
+    check("fimdesemana fica fim-de-semana", auto("fimdesemana") == "fim-de-semana", "${auto("fimdesemana")}")
+    check("pessoa não leva hífen", auto("pessoa") == null)
+    val vc = eng.suggest("vc", null)
+    check("vc sugere você sem corrigir", vc.autoCorrect == null && vc.items.firstOrNull() == "você", vc.items.toString())
+    check("Obg sugere Obrigado", eng.suggest("Obg", null).items.firstOrNull() == "Obrigado", eng.suggest("Obg", null).items.toString())
+    check("emoji para obrigado", eng.suggest("obrigado", null).emoji == Phrases.emojiFor("obrigado") && Phrases.emojiFor("Obrigado") != null)
+    check("emoji para parabéns", Phrases.emojiFor("parabéns") != null && Phrases.emojiFor("xpto") == null)
+    eng.emojiSuggestions = false
+    check("emojis desligados", eng.suggest("obrigado", null).emoji == null && eng.predictEmoji("amor") == null)
+    eng.emojiSuggestions = true
+    check("emoji depois da palavra", eng.predictEmoji("amor") != null)
+    val engEn = SuggestionEngine(null, UserWords(), Proximity.forLang("en")).also { it.lang = "en" }
+    check("inglês: dont fica don't", engEn.suggest("dont", null).autoCorrect == "don't")
+    check("inglês: im fica I'm", engEn.suggest("im", null).autoCorrect == "I'm")
+    check("inglês: Dont fica Don't", engEn.suggest("Dont", null).autoCorrect == "Don't")
+    check("inglês: i fica I", engEn.suggest("i", null).autoCorrect == "I")
+
+    // Palavra seguinte com maiúsculas e pares aprendidos (bigramas).
+    check("palavra seguinte em maiúsculas fixas", eng.predict("bom", false, allCaps = true).firstOrNull() == "DIA")
+    val bi = UserWords(); val engBi = SuggestionEngine(dict, bi)
+    check("por sugere favor", engBi.predict("por", false).firstOrNull() == "favor", engBi.predict("por", false).toString())
+    repeat(4) { bi.learnPair("bom", "trabalho") }
+    check("par aprendido passa à frente da tabela", engBi.predict("bom", false).firstOrNull() == "trabalho", engBi.predict("bom", false).toString())
+    check("par aprendido ajuda a correcção", engBi.suggest("trabalgo", "bom").autoCorrect == "trabalho")
+
+    // Pontuação inteligente.
+    fun pe(before: String, ch: Char, auto: Boolean = false, after: String = "", smart: Boolean = true, pairs: Boolean = false) = Punct.edit(before, after, ch, auto, smart, pairs)
+    check("vírgula depois de sugestão tira o espaço e põe outro", pe("olá ", ',', auto = true).let { it.deleteBefore == 1 && it.text == ", " && it.autoSpace })
+    check("vírgula depois de espaço da pessoa tira o espaço", pe("olá ", ',').let { it.deleteBefore == 1 && it.text == "," && it.spaceNext })
+    check("ponto final sem espaço antes", pe("fim ", '.').let { it.deleteBefore == 1 && it.text == "." && !it.spaceNext })
+    check("dois pontos depois de espaço da pessoa fica (para :) )", pe("olá ", ':').deleteBefore == 0)
+    check("sem pontuação inteligente o espaço da pessoa fica", pe("olá ", ',', smart = false).deleteBefore == 0)
+    check("ponto de exclamação pede espaço", pe("Olá", '!').spaceNext)
+    check("3,5 não leva espaço", Punct.needsSpaceBefore('5') == false && Punct.needsSpaceBefore('t'))
+    check("vírgula sozinha no início não apaga", pe(" ", ',').deleteBefore == 0)
+    check("parêntese fecha sozinho", pe("ver ", '(', pairs = true).let { it.text == "()" && it.cursorBack == 1 })
+    check("parêntese sem pares", pe("ver ", '(').text == "(")
+    check("passa por cima do fecho", pe("(texto", ')', after = ")", pairs = true).skipAfter)
+    check("aspas abrem par", pe("disse ", '"', pairs = true).let { it.text == "\"\"" && it.cursorBack == 1 })
+    check("aspas a fechar passam por cima", pe("disse \"olá", '"', after = "\"", pairs = true).skipAfter)
+    check("aspas abertas", Punct.openQuotes("ele disse \"olá") && !Punct.openQuotes("\"a\" b"))
+    check("palavra seguinte à direita", TextRules.charsToNextWordEnd(" olá mundo") == 4 && TextRules.charsToNextWordEnd("") == 0)
+    check("símbolos: espaço depois de sinal volta às letras", Punct.backToLetters("20€", ' ') && !Punct.backToLetters("923", ' ') && Punct.backToLetters("x", '\''))
+
+    // Escrita por deslize.
+    check("teclas do deslize", GlideKeys.of('ã') == 0 && GlideKeys.of('ç') == GlideKeys.CEDILLA && GlideKeys.of('-') < 0)
+    val seqBuf = ByteArray(40)
+    check("isso desliza como iso", GlideKeys.sequence("isso", seqBuf) == 3)
+    val tg0 = System.nanoTime()
+    val gindex = GlideIndex.build(dict)
+    val glideBuildMs = (System.nanoTime() - tg0) / 1_000_000
+    eng.glideIndex = gindex
+    check("índice do deslize", gindex.size > 38000, "${gindex.size}")
+    val glideUser = UserWords()
+    val geng = SuggestionEngine(dict, glideUser).also { it.glideIndex = gindex }
+    val decoder = GlideDecoder(geng)
+    val glideGrid = KeyGrid(letters, 1080f, 150f, 12f, 16f, 8f, 120f)
+    val glideLayout = GlideLayout(letters)
+    val path = GlidePath()
+    fun keyFor(c: Char) = glideGrid.keys.first { it.def.code == KeyCode.CHAR && it.def.text.length == 1 && GlideKeys.of(it.def.text[0]) == GlideKeys.of(c) }
+    /** Traço sintético: alvo com erro em cada letra, cantos arredondados, pontos irregulares e tremor. */
+    fun synth(word: String, rnd: Random, noise: Float = 0.22f, cut: Int = 3) {
+        path.reset()
+        val targets = ArrayList<FloatArray>()
+        for (c in word) {
+            if (GlideKeys.of(c) < 0) continue
+            val k = keyFor(c)
+            targets += floatArrayOf(k.centerX + (rnd.nextGaussian() * noise * glideGrid.unit).toFloat(), k.centerY + (rnd.nextGaussian() * noise * glideGrid.rowHeight).toFloat())
+        }
+        val raw = ArrayList<FloatArray>()
+        for (i in targets.indices) {
+            if (i == 0) { raw += targets[0]; continue }
+            val a = targets[i - 1]; val b = targets[i]
+            val steps = maxOf(2, (Math.hypot((b[0] - a[0]).toDouble(), (b[1] - a[1]).toDouble()) / (4 + rnd.nextInt(10))).toInt())
+            for (s in 1..steps) raw += floatArrayOf(a[0] + (b[0] - a[0]) * s / steps, a[1] + (b[1] - a[1]) * s / steps)
+        }
+        // Cantos arredondados: média móvel.
+        val w = cut
+        for (i in raw.indices) {
+            var sx = 0f; var sy = 0f; var n = 0
+            for (j in maxOf(0, i - w)..minOf(raw.size - 1, i + w)) { sx += raw[j][0]; sy += raw[j][1]; n++ }
+            val keepEnds = i == 0 || i == raw.size - 1
+            val x = if (keepEnds) raw[i][0] else sx / n
+            val y = if (keepEnds) raw[i][1] else sy / n
+            path.add(glideGrid.canonX(x + (rnd.nextGaussian() * 2).toFloat()), glideGrid.canonY(y + (rnd.nextGaussian() * 2).toFloat()))
+        }
+    }
+    val glideWords = listOf("que", "não", "para", "obrigado", "bom", "dia", "você", "está", "muito", "bem", "olá", "tudo", "casa",
+        "amanhã", "hoje", "trabalho", "onde", "quando", "porque", "sim", "agora", "depois", "fazer", "quero", "preciso", "tempo", "ainda",
+        "sempre", "nada", "coisa", "pessoa", "noite", "tarde", "semana", "dinheiro", "amigo", "família", "comer", "jantar", "almoço",
+        "chegar", "sair", "ligar", "falar", "saber", "conhecer", "grande", "pequeno", "primeiro", "verdade", "problema", "mensagem",
+        "telefone", "escola", "cidade", "luanda", "acção", "óptimo", "feliz", "certeza", "vamos", "estou", "tenho", "posso", "podes",
+        "também", "melhor", "isso", "aqui", "fixe", "beijos", "saudades", "combinado", "desculpa", "favor", "claro", "então", "obrigada",
+        "mãe", "pai", "filho", "rua", "carro", "água", "café", "logo", "mesmo", "outra", "nunca", "amor", "vida", "mundo", "gente", "hora")
+    var top1 = 0; var top3 = 0; var total = 0; var micros = 0L; var maxMicros = 0L; var compared = 0L
+    val misses = ArrayList<String>()
+    val rnd = Random(7)
+    for (round in 0 until 3) for (wd in glideWords) {
+        synth(wd, rnd)
+        val res = decoder.decode(path, glideLayout, null)
+        total++
+        micros += decoder.lastMicros; maxMicros = maxOf(maxMicros, decoder.lastMicros); compared += decoder.lastCompared
+        val idx = res.indexOfFirst { it.word.equals(wd, ignoreCase = true) }
+        if (idx == 0) top1++
+        if (idx in 0..2) top3++ else if (misses.size < 12) misses += "$wd>${res.take(3).joinToString("/") { it.word }}"
+    }
+    // Tempo depois de aquecer a JVM.
+    var warm = 0L
+    for (wd in glideWords) { synth(wd, rnd); decoder.decode(path, glideLayout, null); warm += decoder.lastMicros }
+    val warmAvg = warm / glideWords.size
+    val acc1 = top1 * 100.0 / total; val acc3 = top3 * 100.0 / total
+    check("deslize: primeira proposta certa em 85% ou mais", acc1 >= 85.0, "%.1f%% %s".format(acc1, misses))
+    check("deslize: certa entre as três primeiras em 95% ou mais", acc3 >= 95.0, "%.1f%%".format(acc3))
+    check("deslize: menos de 30 ms por palavra", warmAvg < 30_000, "$warmAvg µs")
+    // Traço mais desleixado.
+    var sloppy = 0; var sloppy1 = 0
+    for (wd in glideWords) {
+        synth(wd, rnd, 0.32f)
+        val r = decoder.decode(path, glideLayout, null)
+        if (r.take(3).any { it.word.equals(wd, true) }) sloppy++
+        if (r.firstOrNull()?.word.equals(wd, true)) sloppy1++
+    }
+    val sloppyAcc = sloppy * 100.0 / glideWords.size
+    val sloppy1Acc = sloppy1 * 100.0 / glideWords.size
+    check("deslize desleixado: entre as três primeiras em 85% ou mais", sloppyAcc >= 85.0, "%.1f%%".format(sloppyAcc))
+    // Deslize rápido: cantos muito cortados.
+    var fast1 = 0; var fast3 = 0
+    for (wd in glideWords) {
+        synth(wd, rnd, 0.22f, cut = 7)
+        val r = decoder.decode(path, glideLayout, null)
+        if (r.take(3).any { it.word.equals(wd, true) }) fast3++
+        if (r.firstOrNull()?.word.equals(wd, true)) fast1++
+    }
+    val fast1Acc = fast1 * 100.0 / glideWords.size; val fast3Acc = fast3 * 100.0 / glideWords.size
+    check("deslize rápido: entre as três primeiras em 85% ou mais", fast3Acc >= 85.0, "%.1f%%".format(fast3Acc))
+    // Palavra anterior ajuda.
+    synth("dia", Random(3))
+    check("deslize com palavra anterior", decoder.decode(path, glideLayout, "bom").firstOrNull()?.word == "dia")
+    // Palavra aprendida.
+    glideUser.learn("Kizua", accepted = true)
+    synth("kizua", Random(5))
+    check("deslize encontra palavra aprendida", decoder.decode(path, glideLayout, null).take(3).any { it.word == "Kizua" }, decoder.decode(path, glideLayout, null).map { it.word }.toString())
+    // Toque curto não é deslize.
+    path.reset(); path.add(1.5f, 0.5f); path.add(1.6f, 0.52f)
+    check("traço curto não dá palavras", decoder.decode(path, glideLayout, null).isEmpty())
+    // Disposição inglesa sem ç.
+    val enLayout = GlideLayout(Layouts.build(LayoutOptions(lang = "en")))
+    check("inglês: ç no lugar do c", enLayout.x[GlideKeys.CEDILLA] == enLayout.x['c' - 'a'])
+
     // Tempo.
     val words = listOf("obrigsdo", "nao", "qie", "estou", "amanha", "trabalgo", "fixe", "obrig", "projecti", "acao")
     val t1 = System.nanoTime()
@@ -166,6 +327,8 @@ fun main(args: Array<String>) {
     check("sugestão rápida", perCall < 20000.0, "$perCall µs")
 
     println("Lista: ${dict.size} palavras, lida em $loadMs ms. Sugestão: ${"%.0f".format(perCall)} µs por palavra na JVM.")
+    println("Deslize: índice em $glideBuildMs ms; ${glideWords.size} palavras x 3 traços: primeira certa %.1f%%, entre as três primeiras %.1f%%; desleixado %.1f%% (primeira %.1f%%); rápido %.1f%% (primeira %.1f%%); %d µs por palavra (máximo %d µs na primeira volta), %d palavras comparadas em média.".format(acc1, acc3, sloppyAcc, sloppy1Acc, fast3Acc, fast1Acc, warmAvg, maxMicros, compared / total))
+    if (misses.isNotEmpty()) println("Deslize, falhas nas três primeiras: $misses")
     println("Exemplos: nao=${auto("nao")}, trabalgo=${auto("trabalgo")}, amanha=${auto("amanha")}, acao=${auto("acao")}, projecti=${eng.suggest("projecti", null).items}")
     println(if (failures == 0) "Teclado: $checks verificações, todas certas." else "Teclado: $failures de $checks verificações falharam.")
     if (failures > 0) System.exit(1)

@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 import Constants from 'expo-constants';
 import { Ponto } from '@nothing/native';
-import { ACCENTS, useTheme, type AccentName, type ThemePref } from '@nothing/core/theme';
+import { useTheme, type ThemePref } from '@nothing/core/theme';
+import { TemaGaleria } from '../temas/ui';
 import { CANAL, SOLO } from '@nothing/core/solo';
 import { getModule } from '@nothing/core/registry';
 import { getJson } from '@nothing/core/http';
@@ -19,10 +20,14 @@ const THEMES: { id: ThemePref; label: string }[] = [
   { id: 'light', label: 'Claro' },
   { id: 'dark', label: 'Escuro' },
 ];
-const ACCENT_LABEL: Record<AccentName, string> = {
-  vermelho: 'Vermelho', laranja: 'Laranja', verde: 'Verde', azul: 'Azul', violeta: 'Violeta', amarelo: 'Amarelo', rosa: 'Rosa', ciano: 'Ciano',
-  areia: 'Areia', grafite: 'Grafite', coral: 'Coral', turquesa: 'Turquesa', terracota: 'Terracota', indigo: 'Índigo', lima: 'Lima', menta: 'Menta',
-};
+/** Letras incluídas nos temas (assets/fonts, com o texto de cada licença). */
+const FONT_SOURCES = [
+  { name: 'Doto', url: 'https://github.com/google/fonts/tree/main/ofl/doto', licence: 'SIL Open Font License 1.1' },
+  { name: 'Space Grotesk', url: 'https://github.com/floriankarsten/space-grotesk', licence: 'SIL Open Font License 1.1' },
+  { name: 'Outfit', url: 'https://github.com/Outfitio/Outfit-Fonts', licence: 'SIL Open Font License 1.1' },
+  { name: 'IBM Plex Sans', url: 'https://github.com/IBM/plex', licence: 'SIL Open Font License 1.1' },
+  { name: 'JetBrains Mono', url: 'https://github.com/JetBrains/JetBrainsMono', licence: 'SIL Open Font License 1.1' },
+];
 const STORE_PKG = 'com.osam.nothing.store';
 const LAUNCHER_PKG = 'com.osam.nothingapp';
 
@@ -46,19 +51,15 @@ export async function findUpdate(app: string, installedVersion: string): Promise
 }
 
 function AppearanceSection() {
-  const { pref, setPref, accent, setAccent, theme } = useTheme();
+  const { pref, setPref, tema } = useTheme();
+  const [msg, setMsg] = useState<string | null>(null);
   return (
     <>
       <SectionTitle>Aspecto</SectionTitle>
-      <Card style={{ gap: 12 }}>
-        <T weight="600">Tema</T>
-        <Chips>{THEMES.map((t) => <Chip key={t.id} label={t.label} active={pref === t.id} onPress={() => setPref(t.id)} />)}</Chips>
-        <T weight="600">Cor de destaque</T>
-        <Chips>
-          {(Object.keys(ACCENTS) as AccentName[]).map((a) => <Chip key={a} label={ACCENT_LABEL[a] ?? a} active={accent === a} onPress={() => setAccent(a)} />)}
-        </Chips>
-        <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.accent }} accessibilityLabel={`Cor escolhida: ${ACCENT_LABEL[accent] ?? accent}`} />
-      </Card>
+      <T size={14} muted>{`Tema activo: ${tema.nome}. Para ficar igual ao launcher, abra Temas no launcher, toque no tema, Partilhar o código, e cole-o aqui em Criar um tema, Colar um código.`}</T>
+      <Chips>{THEMES.map((t) => <Chip key={t.id} label={t.label} active={pref === t.id} onPress={() => setPref(t.id)} />)}</Chips>
+      <TemaGaleria onMsg={setMsg} />
+      {msg && <T size={13} muted>{msg}</T>}
     </>
   );
 }
@@ -156,6 +157,7 @@ function AboutSection() {
       <SectionTitle>Fontes e licenças</SectionTitle>
       <Card style={{ paddingVertical: 4 }}>
         {unique.map((s) => <Row key={s.url} title={s.name} subtitle={s.licence} onPress={() => { openInside(s.url, { title: s.name }); }} />)}
+        {FONT_SOURCES.map((s) => <Row key={s.url} title={`Letra ${s.name}`} subtitle={s.licence} onPress={() => { openInside(s.url, { title: s.name }); }} />)}
         <Row title="Código do NOTHING" subtitle="MIT, github.com/ruifrcosta/Nothing_to_do_rc" onPress={() => { openInside('https://github.com/ruifrcosta/Nothing_to_do_rc', { title: 'NOTHING' }); }} />
       </Card>
     </>

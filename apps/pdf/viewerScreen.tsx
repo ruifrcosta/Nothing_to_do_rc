@@ -1,5 +1,7 @@
-// Visualizador de PDF do NOTHING: pdf.js numa WebView, ficheiro enviado aos pedaços, páginas
-// desenhadas à medida que aparecem, pesquisa, miniaturas, notas por página e FDAIE.
+// Visualizador de PDF do NOTHING. Por omissão, o leitor nativo (PdfRenderer do Android, sem WebView:
+// @nothing/services/pdf/nativeViewer). O modo compatível (pdf.js numa WebView, ficheiro enviado aos pedaços)
+// fica para o que o Android antigo não faz no nativo: texto para o FDAIE e pesquisa antes do Android 15,
+// documentos protegidos antes do Android 15, ou um ficheiro que o leitor nativo não abriu.
 // Se o processo da WebView fechar (falta de memória), a app mostra um aviso e volta a abrir; nunca fecha.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
@@ -14,6 +16,7 @@ import { Button, Card, Dot, Field, Loading, Screen, Sheet, T, tap } from '@nothi
 import { GlyphButton } from '@nothing/services/productivity/taskUi';
 import { uid } from '@nothing/services/productivity/shared';
 import { hashKey, listPdfs, pathOf, sharePdf } from '@nothing/services/pdf/native';
+import { NativePdfViewer, nativePdfAvailable, type NativePdfHandle } from '@nothing/services/pdf/nativeViewer';
 import { cmdJs, parseMsg, viewerHtml, type ViewerCmd, type ViewerError } from './viewer';
 import { prepareFeed, listLocal, type Feed } from './files';
 import { TEXT_MAX_CHARS, TEXT_MAX_PAGES, cleanNotes, fmtBytes, notesOnPage, removeNote, upsertNote, type PageNote } from './logic';
@@ -99,7 +102,8 @@ function NotesSheet({ visible, onClose, notes, page, total, onSave, onRemove, on
   );
 }
 
-export function PdfViewer({ params }: ScreenProps) {
+/** Modo compatível: pdf.js numa WebView. */
+export function PdfWebViewer({ params }: ScreenProps) {
   const { theme } = useTheme();
   const { back, setParams } = useNav();
   const reduced = useReduceMotion();
@@ -324,7 +328,7 @@ export function PdfViewer({ params }: ScreenProps) {
   const pageHasNotes = notesOnPage(notes, page).length > 0;
 
   return (
-    <Screen title={title} scroll={false} right={<GlyphButton name="more" label="Mais opções do documento" onPress={() => setMenu(true)} />}>
+    <Screen title={title} subtitle={typeof params.nota === 'string' ? params.nota : undefined} scroll={false} right={<GlyphButton name="more" label="Mais opções do documento" onPress={() => setMenu(true)} />}>
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1, backgroundColor: theme.bg }}>
           <WebView key={nonce} ref={web} source={{ html, baseUrl: BASE_URL }} originWhitelist={['*']} javaScriptEnabled domStorageEnabled cacheEnabled cacheMode="LOAD_CACHE_ELSE_NETWORK"
@@ -420,6 +424,118 @@ export function PdfViewer({ params }: ScreenProps) {
       {status === 'ready' && (
         <AiSheet visible={aiOpen} onClose={() => setAiOpen(false)} title={title} page={page} loadText={loadText} loadPage={loadPage} />
       )}
+      <RenameSheet doc={renaming} onClose={() => setRenaming(null)} onDone={(d) => { if (d.file.uri !== uri && notes.length) save(notesKey(d.file.uri), notes); setDoc(d); setParams({ uri: d.file.uri, title: d.file.title, id: d.file.id }); }} />
+    </Screen>
+  );
+}
+
+const FALLBACK_NOTE: Record<'abrir' | 'palavra-passe' | 'pesquisa', string> = {
+  abrir: 'O leitor nativo não abriu este ficheiro. Aberto no modo compatível.',
+  'palavra-passe': 'Documento protegido: esta versão do Android só o abre no modo compatível.',
+  pesquisa: 'A pesquisa no texto precisa do Android 15 no leitor nativo. Aberto no modo compatível.',
+};
+
+/** Escolhe o leitor: nativo quando o módulo existe e o pedido não é o modo compatível; senão pdf.js. */
+export function PdfViewer(props: ScreenProps) {
+  const { setParams } = useNav();
+  const compat = props.params.modo === 'compativel' || !nativePdfAvailable();
+  if (compat) return <PdfWebViewer {...props} />;
+  return <PdfNativeScreen {...props} onFallback={(why) => setParams({ ...props.params, modo: 'compativel', nota: FALLBACK_NOTE[why] })} />;
+}
+
+/** Leitor nativo com as notas por página, o FDAIE e o menu do documento. */
+function PdfNativeScreen({ params, onFallback }: ScreenProps & { onFallback: (why: 'abrir' | 'palavra-passe' | 'pesquisa') => void }) {
+  const { back, setParams } = useNav();
+  const uri = typeof params.uri === 'string' ? params.uri : '';
+  const fallbackTitle = typeof params.title === 'string' && params.title ? params.title : 'Documento';
+  const viewer = useRef<NativePdfHandle | null>(null);
+  const [doc, setDoc] = useState<Doc | null>(null);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [textOk, setTextOk] = useState(false);
+  const [initial, setInitial] = useState<number | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [notes, setNotes] = useState<PageNote[]>([]);
+  const [goTo, setGoTo] = useState('');
+  const [renaming, setRenaming] = useState<Doc | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => {
+    let live = true;
+    Promise.all([listPdfs().catch(() => []), listLocal().catch(() => [])]).then(([all, local]) => {
+      if (!live) return;
+      const p = pathOf(uri);
+      const l = local.find((x) => pathOf(x.uri) === p);
+      const f = all.find((x) => pathOf(x.uri) === p);
+      setDoc(l ? { file: localToFile(l), local: l } : { file: f ?? { id: String(params.id ?? uri), title: fallbackTitle, uri, createdAt: Date.now(), source: 'ficheiro' }, local: null });
+    });
+    load<unknown>(notesKey(uri), []).then((v) => { if (live) setNotes(cleanNotes(v)); }).catch(() => {});
+    load<LastRead>('pdf:last', {}).then((m) => { if (live) setInitial(m?.[lastKey(uri)]?.page ?? 1); }).catch(() => { if (live) setInitial(1); });
+    return () => { live = false; clearTimeout(saveTimer.current); };
+  }, [uri]); // eslint-disable-line react-hooks/exhaustive-deps
+  const storeNotes = (next: PageNote[]) => { setNotes(next); save(notesKey(uri), next); };
+  const onPage = (n: number, t: number) => {
+    setPage(n);
+    setTotal(t);
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      load<LastRead>('pdf:last', {}).then((m) => {
+        const map: LastRead = m && typeof m === 'object' ? m : {};
+        map[lastKey(uri)] = { page: n, total: t, at: Date.now() };
+        const keys = Object.keys(map).sort((a, b) => (map[b]?.at ?? 0) - (map[a]?.at ?? 0));
+        for (const k of keys.slice(100)) delete map[k];
+        save('pdf:last', map);
+      }).catch(() => {});
+    }, 700);
+  };
+  const loadText = useCallback(async (progress: (read: number, total: number) => void): Promise<DocText | null> => {
+    const v = viewer.current;
+    if (!v || !v.textSupported) return null;
+    return v.allText(TEXT_MAX_PAGES, TEXT_MAX_CHARS, progress);
+  }, []);
+  const loadPage = useCallback(async (n: number) => (viewer.current ? viewer.current.pageText(n) : ''), []);
+  const jump = () => {
+    const n = parseInt(goTo, 10);
+    if (!Number.isFinite(n) || n < 1 || (total && n > total)) { Alert.alert('Página inválida', total ? `Escreva um número entre 1 e ${total}.` : 'Escreva o número da página.'); return; }
+    viewer.current?.goTo(n);
+    setGoTo('');
+    setMenu(false);
+  };
+  const title = doc?.file.title ?? fallbackTitle;
+  const openAi = () => { if (textOk) setAiOpen(true); else onFallback('pesquisa'); };
+
+  return (
+    <Screen title={title} scroll={false} right={<GlyphButton name="more" label="Mais opções do documento" onPress={() => setMenu(true)} />}>
+      {initial === null ? <Loading label="A abrir o documento" /> : (
+        <NativePdfViewer ref={viewer} uri={uri} initialPage={initial} onFallback={onFallback} onPage={onPage}
+          onReady={(i) => { setTotal(i.pages); setTextOk(i.text); }}
+          marked={(n) => notesOnPage(notes, n).length > 0}
+          extra={<>
+            <HairButton id="notes" label="Notas do documento" active={notesOnPage(notes, page).length > 0} onPress={() => setNotesOpen(true)} />
+            <HairButton id="assistant" label="FDAIE: resumir, perguntar e explicar" onPress={openAi} />
+          </>} />
+      )}
+      <Sheet visible={menu} onClose={() => setMenu(false)}>
+        <Dot size={22} numberOfLines={2}>{title}</Dot>
+        {total > 0 && <T size={13} muted>{`${total} ${total === 1 ? 'página' : 'páginas'}${doc?.file.bytes ? `, ${fmtBytes(doc.file.bytes)}` : ''}${notes.length ? `, ${notes.length} ${notes.length === 1 ? 'nota' : 'notas'}` : ''}. Leitor nativo do Android.`}</T>}
+        {total > 1 && (
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+            <Field value={goTo} onChangeText={(v) => setGoTo(v.replace(/[^0-9]/g, '').slice(0, 6))} placeholder={`Ir para a página (1 a ${total})`} keyboardType="number-pad" returnKeyType="go" onSubmitEditing={jump} containerStyle={{ flex: 1 }} accessibilityLabel="Número da página" />
+            <Button label="Ir" disabled={!goTo} onPress={jump} />
+          </View>
+        )}
+        <Button kind="ghost" label="Resumir, perguntar ou explicar" onPress={() => { setMenu(false); openAi(); }} />
+        <Button kind="ghost" label="Notas" onPress={() => { setMenu(false); setNotesOpen(true); }} />
+        {!textOk && <Button kind="ghost" label="Abrir no modo compatível" onPress={() => { setMenu(false); setParams({ ...params, modo: 'compativel' }); }} />}
+        <Button kind="ghost" label="Partilhar" disabled={!doc} onPress={() => { setMenu(false); if (doc) sharePdf(doc.file); }} />
+        <Button kind="ghost" label="Mudar o nome" disabled={!doc} onPress={() => { setMenu(false); if (doc) setRenaming(doc); }} />
+        <Button kind="ghost" label="Apagar" disabled={!doc} onPress={() => { setMenu(false); if (doc) confirmDelete(doc, back); }} />
+      </Sheet>
+      <NotesSheet visible={notesOpen} onClose={() => setNotesOpen(false)} notes={notes} page={page} total={total}
+        onSave={(n) => storeNotes(upsertNote(notes, n))} onRemove={(id) => storeNotes(removeNote(notes, id))} onGo={(n) => viewer.current?.goTo(n)} />
+      {textOk && <AiSheet visible={aiOpen} onClose={() => setAiOpen(false)} title={title} page={page} loadText={loadText} loadPage={loadPage} />}
       <RenameSheet doc={renaming} onClose={() => setRenaming(null)} onDone={(d) => { if (d.file.uri !== uri && notes.length) save(notesKey(d.file.uri), notes); setDoc(d); setParams({ uri: d.file.uri, title: d.file.title, id: d.file.id }); }} />
     </Screen>
   );

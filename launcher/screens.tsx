@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, Modal, PanResponder, Pressable, ScrollView, Share, View, useWindowDimensions } from 'react-native';
+import { Alert, AppState, Modal, PanResponder, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { openInside } from '@nothing/core/openInside';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CentralScreen, beginCentralPull, centralDrag, useCentralPrefs, setCentralPrefs } from '@nothing/services/central';
@@ -13,8 +13,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getModule, getModules } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { ACCENTS, ThemeOverride, useTheme, type AccentName, type ThemePref } from '@nothing/core/theme';
+import { TEMAS } from '@nothing/core/temas/catalogo';
 import { usePlayer } from '@nothing/core/player';
-import { globalSearch, type GroupedResults } from '@nothing/core/search';
+import { globalSearch, searchActions, type GroupedResults } from '@nothing/core/search';
 import { LearnSearchEmpty } from './learnUi';
 import { Ponto } from '@nothing/native';
 import { clearErrorLog, getErrorLog, type ErrorEntry } from '@nothing/core/errors';
@@ -50,6 +51,10 @@ import { ModuleIconSettings, PanelHandleSettings } from '@nothing/app-store/modu
 import { MiniPlayer as SharedMiniPlayer } from '@nothing/services/media/miniPlayer';
 import { KeyboardSettings } from './apps/ponto/keyboardSettings';
 import { SetupBanner, SetupStatusSection, openSetup } from '@nothing/services/setup';
+import { AgentBlock } from './home/barra';
+import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from './settingsSections';
+import { filterSections, groupSections } from './agentico/organizar';
+import { clearActionFb, setAgentPrefs, useAgentPrefs } from './agentico/store';
 
 function greeting() {
   const h = new Date().getHours();
@@ -275,23 +280,28 @@ function HomeInner() {
     scrollEventThrottle: 64,
   });
 
+  // Hierarquia do início: marca e atalhos, relógio em pontos com a data, depois a barra FDAIE e as acções.
+  const iconBtn = (label: string, onPress: () => void, child: React.ReactNode, role: 'button' | 'search' = 'button') => (
+    <Pressable onPress={onPress} accessibilityRole={role} accessibilityLabel={label} hitSlop={6} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}>{child}</Pressable>
+  );
+  const searchGlyph = <View style={{ width: 15, height: 15, borderRadius: 8, borderWidth: 1.6, borderColor: theme.ink }} />;
+  const moreGlyph = <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: i === 2 ? theme.accent : theme.ink }} />)}</View>;
   const header = (
-    <Animated.View style={[fade, { paddingTop: 12 }]}>
+    <Animated.View style={[fade, { paddingTop: 8, gap: 2 }]}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Pressable onPress={() => go('assistant')} onLongPress={() => { tap('select'); showRecents(); }} delayLongPress={400} accessibilityRole="button" accessibilityLabel="Falar com o FDAIE" accessibilityHint="Toque sem largar para ver as apps recentes" hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
-          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: theme.accent }} />
-          <Dot size={20} style={{ letterSpacing: 4 }}>NOTHING</Dot>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
+          <Dot size={16} style={{ letterSpacing: 5 }}>NOTHING</Dot>
         </Pressable>
         <View style={{ flexDirection: 'row' }}>
-          <Pressable onPress={() => go(null, 'settings')} accessibilityRole="button" accessibilityLabel="Definições" hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === 2 ? theme.accent : theme.ink }} />)}</View>
-          </Pressable>
+          {iconBtn('Pesquisar em tudo', () => go(null, 'search'), searchGlyph, 'search')}
+          {iconBtn('Definições', () => go(null, 'settings'), moreGlyph)}
         </View>
       </View>
-      <Pressable onLongPress={() => setPicker(true)} delayLongPress={400} accessibilityRole="button" accessibilityLabel="Relógio. Toque sem largar para mudar o estilo do ecrã inicial">
-        {style === 'minimal' ? <View style={{ paddingVertical: 24 }}><Clock big /></View> : <Clock />}
+      <Pressable onLongPress={() => setPicker(true)} delayLongPress={400} accessibilityRole="button" accessibilityLabel="Relógio. Toque sem largar para mudar o estilo do ecrã inicial" style={{ paddingTop: style === 'minimal' ? 24 : 8 }}>
+        {style === 'minimal' ? <Clock big /> : <Clock />}
       </Pressable>
-      <T muted style={{ textTransform: 'capitalize' }}>{greeting()}, {date}</T>
+      <T muted size={14} style={{ textTransform: 'capitalize', letterSpacing: 0.2 }}>{greeting()}, {date}</T>
     </Animated.View>
   );
 
@@ -330,11 +340,13 @@ function HomeInner() {
                 <Pressable onLongPress={enterEdit} onPress={() => { if (busy) setClearSel((n) => n + 1); }} delayLongPress={450} accessible={false}
                   style={{ flexGrow: 1, gap: 16, justifyContent: where === 'baixo' && !edit ? 'flex-end' : 'flex-start' }}>
                   {i === 0 && where !== 'baixo' && !edit && head}
+                  {i === 0 && where !== 'baixo' && !edit && <View style={{ maxWidth: 720, width: '100%', alignSelf: 'center' }}><AgentBlock /></View>}
                   {i === 0 && !edit && <SetupBanner />}
                   {i === 0 && !edit && <UpdateBanner />}
                   {Math.abs(i - page) <= 1
                     ? <WidgetGrid page={i} editing={edit} scale={edit ? 0.9 : 1} clearSignal={clearSel} onBusyChange={setBusy} onAddWidget={() => setWidgetPicker(true)} />
                     : <View style={{ height: 240 }} />}
+                  {i === 0 && where === 'baixo' && !edit && <View style={{ maxWidth: 720, width: '100%', alignSelf: 'center' }}><AgentBlock /></View>}
                   {i === 0 && where === 'baixo' && !edit && head}
                 </Pressable>
               </ScrollView>
@@ -359,7 +371,7 @@ function HomeInner() {
           <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / pw))}>
             <View style={{ width: pw, paddingHorizontal: 20, gap: 14 }}>
               {header}
-              {search}
+              <AgentBlock fallback={search} compact />
               <SetupBanner />
               <UpdateBanner />
               <ScrollView contentContainerStyle={{ gap: 14, paddingBottom: DOCK_SPACE }} showsVerticalScrollIndicator={false}><Cards /></ScrollView>
@@ -386,7 +398,7 @@ function HomeInner() {
               <T size={13}>Pré-visualização web. Esta página bloqueia ligações a outros servidores, por isso as fontes em directo aparecem como conteúdo offline.</T>
             </Card>
           )}
-          {style !== 'minimal' && search}
+          <AgentBlock fallback={style !== 'minimal' ? search : null} compact={style === 'minimal'} />
           <SetupBanner />
           <UpdateBanner />
           {style === 'inteligente' && (
@@ -464,7 +476,7 @@ function EditPill({ label, onPress, accent }: { label: string; onPress: () => vo
   return (
     <Pressable onPress={() => { tap('light'); onPress(); }} accessibilityRole="button"
       style={({ pressed }) => ({ paddingHorizontal: 16, height: 44, borderRadius: 22, justifyContent: 'center', backgroundColor: accent ? theme.accent : theme.card, borderWidth: accent ? 0 : 1, borderColor: theme.line, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-      <T size={13} weight="600" style={{ color: accent ? '#FFFFFF' : theme.ink }}>{label}</T>
+      <T size={13} weight="600" style={{ color: accent ? theme.accentInk : theme.ink }}>{label}</T>
     </Pressable>
   );
 }
@@ -525,6 +537,7 @@ export function AppsScreen() {
 
 export function SearchScreen() {
   const { go, route } = useNav();
+  const { theme } = useTheme();
   const [q, setQ] = useState(typeof route.params.q === 'string' ? (route.params.q as string) : '');
   const [res, setRes] = useState<GroupedResults | null>(null);
   const [busy, setBusy] = useState(false);
@@ -546,9 +559,17 @@ export function SearchScreen() {
   const { cell, icon } = useGridColumns();
   const fq = fold(q.trim());
   const appHits = fq.length >= 1 ? apps.filter((a) => fold(a.label).includes(fq)).slice(0, 8) : [];
+  // Acções do agente para o texto escrito: sem rede, logo à primeira letra que chega.
+  const actions = useMemo(() => searchActions(q, 3), [q]);
   return (
     <Screen title="Pesquisar">
-      <Field autoFocus placeholder="O que procura?" value={q} onChangeText={setQ} returnKeyType="search" accessibilityLabel="Pesquisa global" />
+      <Field autoFocus placeholder="Procure ou peça uma acção" value={q} onChangeText={setQ} returnKeyType="search" accessibilityLabel="Pesquisa global" />
+      {actions.length > 0 && (
+        <View>
+          <SectionTitle>Fazer</SectionTitle>
+          {actions.map((a) => <Row key={a.id} title={a.title} subtitle={a.subtitle} onPress={a.run} left={<View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: a.risk === 'external' ? 'transparent' : theme.accent, borderWidth: a.risk === 'external' ? 1.5 : 0, borderColor: theme.accent }} />} />)}
+        </View>
+      )}
       {appHits.length > 0 && (
         <View>
           <SectionTitle>Apps</SectionTitle>
@@ -588,6 +609,7 @@ function updateErrorText(e: string | null) {
 }
 
 function UpdateBanner() {
+  const { theme } = useTheme();
   const u = useUpdate();
   const { progress, install } = useInstaller(!!u);
   const [note, setNote] = useState<string | null>(null);
@@ -603,7 +625,7 @@ function UpdateBanner() {
     <Card>
       <Dot size={20}>Versão {u.version}</Dot>
       <T size={14} muted style={{ marginTop: 6 }}>{text}</T>
-      {st === 'error' && <T size={13} style={{ marginTop: 6, color: '#E5322D' }}>{updateErrorText(progress.error)}</T>}
+      {st === 'error' && <T size={13} style={{ marginTop: 6, color: theme.danger }}>{updateErrorText(progress.error)}</T>}
       {note && <T size={13} muted style={{ marginTop: 6 }}>{note}</T>}
       {st === 'confirm' && !!Ponto?.confirmUpdate && <View style={{ marginTop: 12 }}><Button kind="accent" label="Confirmar instalação" onPress={() => { if (!Ponto?.confirmUpdate?.()) setNote('O Android não abriu a confirmação. Toque em Actualizar para descarregar de novo.'); }} /></View>}
       {(st === 'idle' || st === 'error' || st === 'confirm') && <View style={{ marginTop: 12 }}><Button kind={st === 'confirm' ? 'ghost' : 'accent'} label={st === 'confirm' ? 'Descarregar de novo' : 'Actualizar'} onPress={start} /></View>}
@@ -786,21 +808,6 @@ function InternalAccess() {
   );
 }
 
-const SECTIONS: { id: string; title: string; desc: string }[] = [
-  { id: 'autorizacoes', title: 'Estado das autorizações', desc: 'O que o NOTHING precisa do Android, o que está pronto e o que falta' },
-  { id: 'aparencia', title: 'Aparência', desc: 'Ambientes, tema, cor de destaque e temas prontos' },
-  { id: 'fundo', title: 'Fundo e widgets', desc: 'Imagem de fundo do início e do bloqueio, cores e contraste dos widgets' },
-  { id: 'inicio', title: 'Ecrã inicial', desc: 'Estilo, grelha e espaçamento, ícones, barra inferior e apps ocultas' },
-  { id: 'bloqueio', title: 'Bloqueio e fundos', desc: 'Fundo dinâmico do bloqueio e fundo animado' },
-  { id: 'notificacoes', title: 'Notificações e atalhos', desc: 'Central, acesso às notificações e Definições rápidas' },
-  { id: 'desempenho', title: 'Desempenho', desc: 'Qualidade das animações, segundo plano, armazenamento' },
-  { id: 'privacidade', title: 'Privacidade', desc: 'Bloqueio das apps com PIN ou impressão digital, dados e permissões' },
-  { id: 'teclado', title: 'Teclado', desc: 'Teclado NOTHING: activar, tema, sugestões, correcção, emojis e privacidade' },
-  { id: 'anuncios', title: 'Bloqueio de anúncios', desc: 'Anúncios e rastreadores, listas de bloqueio e permitidos' },
-  { id: 'copia', title: 'Cópia de segurança', desc: 'Exportar e importar a configuração num ficheiro' },
-  { id: 'assistente', title: 'Assistente FDAIE', desc: 'Modelo no telefone, voz, memória' },
-  { id: 'sobre', title: 'Sobre', desc: 'Versão, actualizações e avisos legais' },
-];
 
 function WallpaperSettings() {
   const { theme } = useTheme();
@@ -856,28 +863,35 @@ function WallpaperSettings() {
 }
 
 function AppearanceSettings() {
-  const { theme, pref, setPref, accent, setAccent } = useTheme();
+  const { theme, tema, pref, setPref, accentHex, setAccentHex } = useTheme();
   const { go } = useNav();
   const opts: [ThemePref, string][] = [['system', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']];
   return (
     <>
       <AmbientesSection />
-      <SectionTitle>Tema</SectionTitle>
+      <SectionTitle>Tema e estilo</SectionTitle>
+      <Row title={tema.nome} subtitle={`${TEMAS.length} temas: cores, letras, cantos, ícones, widgets e teclado`} onPress={() => go('ponto')}
+        left={<View style={{ flexDirection: 'row', gap: 3 }}>{[theme.bg, theme.card, theme.ink, theme.accent].map((c, i) => <View key={i} style={{ width: 14, height: 28, borderRadius: theme.rad(4), backgroundColor: c, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }} />)}</View>} />
+      <SectionTitle>Modo</SectionTitle>
       <Chips>{opts.map(([v, l]) => <Chip key={v} label={l} active={pref === v} onPress={() => setPref(v)} />)}</Chips>
-      <T size={13} muted>Automático segue o modo claro ou escuro do Android.</T>
+      <T size={13} muted>{tema.modo === 'livre' ? 'Automático segue o modo claro ou escuro do Android.' : `O tema ${tema.nome} foi desenhado para o modo ${tema.modo}. Pode mudar o modo na mesma.`}</T>
       <SectionTitle>Cor de destaque</SectionTitle>
       <View style={{ flexDirection: 'row', gap: 14, flexWrap: 'wrap' }}>
+        <Pressable onPress={() => setAccentHex(null)} accessibilityRole="radio" accessibilityState={{ selected: !accentHex }} accessibilityLabel="Cor do tema"
+          style={{ width: 48, height: 48, borderRadius: 24, borderWidth: !accentHex ? 3 : 1, borderColor: !accentHex ? theme.ink : theme.line, alignItems: 'center', justifyContent: 'center' }}>
+          <T size={11} weight="600">Tema</T>
+        </Pressable>
         {(Object.keys(ACCENTS) as AccentName[]).map((a) => (
-          <Pressable key={a} onPress={() => setAccent(a)} accessibilityRole="radio" accessibilityState={{ selected: accent === a }} accessibilityLabel={a}
-            style={{ width: 48, height: 48, borderRadius: 24, borderWidth: accent === a ? 3 : 0, borderColor: theme.ink, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable key={a} onPress={() => setAccentHex(ACCENTS[a])} accessibilityRole="radio" accessibilityState={{ selected: accentHex === ACCENTS[a] }} accessibilityLabel={a}
+            style={{ width: 48, height: 48, borderRadius: 24, borderWidth: accentHex === ACCENTS[a] ? 3 : 0, borderColor: theme.ink, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: ACCENTS[a] }} />
           </Pressable>
         ))}
       </View>
-      <T size={13} muted>A cor muda em todo o NOTHING. Os widgets do Android mantêm o vermelho do tema Ponto. O fundo do bloqueio segue esta cor ao escolher um tema de bloqueio. Para usar as cores do telefone, veja Aplicar ao telefone, abaixo.</T>
+      <T size={13} muted>A cor muda em todo o NOTHING e no teclado, ajustada para se ler bem sobre o fundo do tema. Para escolher qualquer outra cor, abra o editor em Temas. Para usar as cores do telefone, veja Aplicar ao telefone, abaixo.</T>
       <SystemThemeSettings />
       <SectionTitle>Fundos, ícones e widgets do Android</SectionTitle>
-      <Row title="Tema Ponto" subtitle="Fundos em pontos, ícones e widgets nativos" onPress={() => go('ponto')} />
+      <Row title="Tema Ponto" subtitle="Fundos em pontos, ícones e widgets nativos" onPress={() => go('ponto', 'index', { tab: 'classico' })} />
     </>
   );
 }
@@ -1096,20 +1110,14 @@ export function SettingsScreen({ params }: { params?: { section?: string } }) {
   const { go } = useNav();
   // O diagnóstico guarda a secção aberta: um fecho nas Definições diz em que secção estava a pessoa.
   useEffect(() => { if (params?.section) markSubScreen(null, 'settings', params.section); }, [params?.section]);
-  const section = SECTIONS.find((x) => x.id === params?.section);
-  if (!section) {
-    return (
-      <Screen title="Definições">
-        {SECTIONS.map((x) => <Row key={x.id} title={x.title} subtitle={x.desc} onPress={() => go(null, 'settings', { section: x.id })} />)}
-      </Screen>
-    );
-  }
+  const section = SETTINGS_SECTIONS.find((x) => x.id === params?.section);
+  if (!section) return <SettingsIndex />;
   return (
     <Screen title={section.title}>
       {section.id === 'autorizacoes' && <SetupStatusSection title={null} />}
       {section.id === 'aparencia' && <AppearanceSettings />}
       {section.id === 'fundo' && <WallpaperSettings />}
-      {section.id === 'inicio' && <><LauncherSettings /><IconSettings /><HomeSettings /><ModuleIconSettings /></>}
+      {section.id === 'inicio' && <><LauncherSettings /><AgentHomeSettings /><IconSettings /><HomeSettings /><ModuleIconSettings /></>}
       {section.id === 'bloqueio' && <LockSettings />}
       {section.id === 'notificacoes' && <><NotificationSettings /><PanelHandleSettings /></>}
       {section.id === 'desempenho' && <PerformanceSettings />}
@@ -1119,7 +1127,57 @@ export function SettingsScreen({ params }: { params?: { section?: string } }) {
       {section.id === 'copia' && <BackupSettings />}
       {section.id === 'assistente' && <AssistantSettings />}
       {section.id === 'sobre' && <AboutSettings />}
+      {section.id === 'agentes' && <Row title="Abrir os Agentes" subtitle={section.desc} onPress={() => go('agentes')} />}
     </Screen>
+  );
+}
+
+/** Índice das Definições: pesquisa por cima, secções por grupos em cartões, nomes claros. */
+function SettingsIndex() {
+  const { go } = useNav();
+  const { theme } = useTheme();
+  const [q, setQ] = useState('');
+  const open = (id: string) => { if (id === 'agentes') go('agentes'); else go(null, 'settings', { section: id }); };
+  const found = q.trim() ? filterSections(SETTINGS_SECTIONS, q) : null;
+  return (
+    <Screen title="Definições">
+      <Field placeholder="Procurar nas Definições" value={q} onChangeText={setQ} returnKeyType="search" accessibilityLabel="Procurar nas Definições" />
+      {found ? (
+        found.length ? (
+          <Card>{found.map((x) => <Row key={x.id} title={x.title} subtitle={`${x.group}. ${x.desc}`} onPress={() => open(x.id)} />)}</Card>
+        ) : <T muted>{`Nada nas Definições com "${q.trim()}". Peça ao FDAIE na barra do ecrã inicial.`}</T>
+      ) : groupSections(SETTINGS_SECTIONS, SETTINGS_GROUPS).map((g) => (
+        <View key={g.group} style={{ gap: 6 }}>
+          <Dot size={13} color={theme.muted} style={{ letterSpacing: 2, paddingHorizontal: 4 }}>{g.group.toUpperCase()}</Dot>
+          <Card>{g.items.map((x) => <Row key={x.id} title={x.title} subtitle={x.desc} onPress={() => open(x.id)} />)}</Card>
+        </View>
+      ))}
+    </Screen>
+  );
+}
+
+/** O FDAIE no ecrã inicial: barra, acções sugeridas e cartões dos agentes, cada um com o seu interruptor. */
+function AgentHomeSettings() {
+  const p = useAgentPrefs();
+  const [msg, setMsg] = useState<string | null>(null);
+  const opt = (label: string, on: boolean, set: (v: boolean) => void) => (
+    <Chips>
+      <Chip label={`${label}: ligado`} active={on} onPress={() => set(true)} />
+      <Chip label="Desligado" active={!on} onPress={() => set(false)} />
+    </Chips>
+  );
+  return (
+    <>
+      <SectionTitle>FDAIE no ecrã inicial</SectionTitle>
+      <T size={14} muted>A barra FDAIE aparece em todos os estilos: escreva ou diga um pedido. O que só lê corre logo, o que muda dados fica com Desfazer e o que chega a outra pessoa pede confirmação. O interruptor Agente pode agir, nos Agentes, também vale aqui.</T>
+      {opt('Barra FDAIE', p.bar, (v) => { setAgentPrefs({ bar: v }).catch(() => {}); })}
+      <T size={14} muted>Acções sugeridas para agora: mudam com a hora, o jejum, a música, as mensagens, o próximo evento e a bateria. Toque sem largar numa acção para a esconder durante umas horas.</T>
+      {opt('Acções sugeridas', p.actions, (v) => { setAgentPrefs({ actions: v }).catch(() => {}); })}
+      <T size={14} muted>Cartões dos agentes automáticos que ligou nos Agentes.</T>
+      {opt('Cartões dos agentes', p.cards, (v) => { setAgentPrefs({ cards: v }).catch(() => {}); })}
+      <Button kind="ghost" label="Esquecer o que as sugestões aprenderam" onPress={() => { clearActionFb().then(() => setMsg('As sugestões voltam à ordem de origem.')).catch(() => {}); }} />
+      {msg && <T size={13} muted>{msg}</T>}
+    </>
   );
 }
 

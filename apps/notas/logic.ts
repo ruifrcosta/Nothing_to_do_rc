@@ -144,3 +144,9 @@ export function noteWeight(title: string, body: string) {
 
 /** Número de palavras, para a linha de informação do editor. */
 export const wordCount = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
+
+/** Fotografias de uma nota: só endereços de ficheiro válidos, sem repetidos, no máximo 20. */
+export function cleanPhotos(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  return [...new Set(v.filter((x): x is string => typeof x === 'string' && /^(file|content):\/\//.test(x)))].slice(0, 20);
+}

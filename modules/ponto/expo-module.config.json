@@ -11,7 +11,11 @@
       "expo.modules.ponto.WatchModule",
       "expo.modules.ponto.NearbyModule",
       "expo.modules.ponto.AdBlockModule",
-      "expo.modules.ponto.PontoSystemModule"
+      "expo.modules.ponto.PontoSystemModule",
+      "expo.modules.ponto.RelogioModule",
+      "expo.modules.ponto.FicheirosModule",
+      "expo.modules.ponto.PdfNativoModule",
+      "expo.modules.ponto.CamaraModule"
     ]
   }
 }

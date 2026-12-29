@@ -358,7 +358,7 @@ function NotifRow({ n, icon, showApp, first, act }: { n: SysNotification; icon?:
                   <Field value={text} onChangeText={setText} placeholder={replyAction.placeholder || 'Escreva a resposta'} autoFocus multiline maxHeight={120}
                     returnKeyType="send" submitBehavior="blurAndSubmit" onSubmitEditing={sendReply} containerStyle={{ flex: 1 }} accessibilityLabel={`Resposta para ${n.title || n.app}`} />
                   <IconButton label="Enviar resposta" onPress={sendReply} active={!!text.trim()} size={48}>
-                    <Ico id="cc-send" size={20} color={text.trim() ? '#FFFFFF' : theme.muted} />
+                    <Ico id="cc-send" size={20} color={text.trim() ? theme.accentInk : theme.muted} />
                   </IconButton>
                 </View>
               )}
@@ -1105,7 +1105,7 @@ export function CentralPanel({ initialTab = 'notificacoes', onClose, dragged = f
               </View>
               {s && (
                 <IconButton label={editing ? 'Terminar edição dos mosaicos' : 'Editar mosaicos'} onPress={() => { animateLayout(); setEditing((v) => !v); }} active={editing}>
-                  <Ico id="cc-edit" size={20} color={editing ? '#FFFFFF' : theme.ink} />
+                  <Ico id="cc-edit" size={20} color={editing ? theme.accentInk : theme.ink} />
                 </IconButton>
               )}
               <IconButton label="Definições do Android" onPress={() => safe(() => Ponto?.openTileSettings('settings'), false)}><Ico id="cc-gear" size={20} /></IconButton>

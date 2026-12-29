@@ -19,7 +19,7 @@ export function Switch({ value, onChange, label }: { value: boolean; onChange: (
   return (
     <Pressable onPress={() => onChange(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} accessibilityLabel={label} hitSlop={8}
       style={{ width: 48, height: 28, borderRadius: 14, padding: 3, justifyContent: 'center', backgroundColor: value ? theme.accent : theme.line }}>
-      <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#FFFFFF', alignSelf: value ? 'flex-end' : 'flex-start' }} />
+      <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: value ? theme.accentInk : theme.card, alignSelf: value ? 'flex-end' : 'flex-start' }} />
     </Pressable>
   );
 }

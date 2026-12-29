@@ -138,6 +138,21 @@ Os modelos do telefone (Qwen 2.5 de 0,5B a 3B, em CPU) têm pouco contexto e pou
 - Sem modelo, o agente só percebe pedidos que as ferramentas reconhecem com `match` e diz o que não percebeu.
 - O modelo não lê imagens nem ecrãs inteiros: `telefone.read_screen` devolve o texto do ecrã, marcado como conteúdo de fora.
 
+## O agente no ecrã inicial
+
+O launcher também é agêntico. Tudo usa o mesmo motor e as mesmas regras do chat (`runtime.ts`, `policy.ts`): leitura corre, mudanças correm com Desfazer, o que é externo pára num cartão de confirmação, o interruptor "Agente pode agir" vale aqui, apps em modo seguro não são tocadas e no modo seguro geral o modelo não é usado. Ferramentas internas (tocar e escrever noutras apps) ficam só no chat do FDAIE. Cada execução fica no registo do ecrã Agentes.
+
+| Peça | Onde | O que faz |
+|---|---|---|
+| Barra FDAIE | Todos os estilos do início (`launcher/home/barra.tsx`) | Escrever ou dizer um pedido. Sugestões ao vivo: o que corre já, objectivos em vários passos (com os passos à vista antes de correr), ferramentas parecidas, apps, contactos das Conversas e secções das Definições. Os passos aparecem no painel, com confirmação e Desfazer. |
+| Acções seguintes | Por baixo da barra | De 3 a 5 sugestões pela hora, jejum, música, mensagens por ler, tarefas, próximo evento, bateria, leituras dos dados e apps previstas. Só leitura e escrita, nunca externas. Toque corre; toque sem largar esconde durante 6 horas. Toques e dispensas mudam a ordem (metade do peso a cada 21 dias). |
+| Cartões dos agentes | Por baixo das acções | O cartão mais recente de cada agente automático ligado, das últimas 12 horas. As sugestões do cartão correm no painel, com confirmação se forem externas. |
+| Fazer na pesquisa | Pesquisa universal e gaveta | `registerSearchActions` em `packages/core/search.ts`; o launcher regista as ferramentas do agente (`launcher/agentico/registar.ts`). |
+| Acções de uma app | Toque sem largar num ícone, num widget (Acções FDAIE) e nos Recentes | As ferramentas que a app registou; as que precisam de dados abrem a barra com uma frase de exemplo. |
+| Anel de pontos | Barra e painel (`launcher/home/glifo.tsx`) | Agente a trabalhar (roda), carga e jejum (pontos acesos até ao progresso), música (respira). Parado com menos movimento. |
+
+Lógica pura em `launcher/agentico/` (`contexto.ts`, `barra.ts`, `pesquisa.ts`, `organizar.ts`), testada em `__tests__/launcher-agentico.test.ts`. Cada parte desliga-se em Definições, Ecrã inicial, FDAIE no ecrã inicial.
+
 ## Testes
 
 - `__tests__/agente.test.ts`: texto, registo, escolha das ferramentas, esquema e validação dos passos, marca de conteúdo de fora, regras de segurança, planeador, API como ferramentas, aprendizagem, memória, prompt, interruptor e caminho no chat.

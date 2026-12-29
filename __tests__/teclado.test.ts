@@ -66,6 +66,14 @@ describe('definições do teclado', () => {
     expect(sent.layout).toBe('pt');
   });
 
+  test('definições novas: deslize, pontuação, barra, força da vibração e volume', () => {
+    const j = keyboardPayload(DEFAULT_KEYBOARD, '#E5322D');
+    expect(j).toMatchObject({ glide: true, glideTrail: true, learnPairs: true, smartPunct: true, autoPairs: false, toolbar: true, emojiSuggest: true, dotMatrix: true, hapticStrength: 'media', soundVolume: 'medio' });
+    const p = normalizeKeyboardPrefs({ height: 'maximo', hapticStrength: 'brutal', soundVolume: 'alto' } as never);
+    expect(p).toMatchObject({ height: 'maximo', hapticStrength: 'media', soundVolume: 'alto', glide: true });
+    expect(normalizeKeyboardPrefs({ height: 'minimo' } as never).height).toBe('minimo');
+  });
+
   test('estado do teclado vem do Android', () => {
     expect(keyboardState()).toMatchObject({ enabled: true, selected: true, learnedWords: 12, oneHanded: 'right' });
   });

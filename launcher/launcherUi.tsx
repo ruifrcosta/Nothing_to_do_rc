@@ -2,6 +2,10 @@ import React, { memo, useContext, useRef, useState } from 'react';
 import { Animated, Image, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACCENTS, useTheme, type Theme } from '@nothing/core/theme';
+import { inkOn } from '@nothing/core/temas/cor';
+
+/** Cor do pormenor de destaque de um ícone desenhado sobre um mosaico na cor de destaque. */
+const markOn = (ink: string) => (ink.toUpperCase() === '#FFFFFF' ? '#111111' : '#FFFFFF');
 import { useNav } from '@nothing/core/nav';
 import { canPinShortcuts } from '@nothing/core/appShortcuts';
 import { pinToPhone } from './recents';
@@ -16,6 +20,9 @@ import { Button, Dot, Field, Glass, Row, Sheet, T, tap } from '@nothing/ui/kit';
 import { HairIcon, hasHairline, MODULE_ICONS } from '@nothing/ui/icons';
 import { DUR, EASE_OUT, isReduced, setLaunchOrigin } from '@nothing/ui/motion';
 import { IconPlayContext, appFromIconUri, useAppIconLook, type AppRef } from '@nothing/ui/themedIcons';
+import { AgentActions } from './home/agentActions';
+
+export { AgentActions };
 
 /** Colunas da grelha de apps: 4 num telefone, até 8 num tablet. */
 export function useGridColumns() {
@@ -50,8 +57,9 @@ export const FOLDER_COLORS: { id: FolderColor; label: string }[] = [
 export function folderTint(c: FolderColor, theme: Theme): { bg: string; ink: string; border: boolean } {
   if (c === 'neutra') return { bg: theme.card, ink: theme.ink, border: true };
   if (c === 'escura') return { bg: theme.invert, ink: theme.onInvert, border: false };
-  if (c === 'destaque') return { bg: theme.accent, ink: '#FFFFFF', border: false };
-  return { bg: (ACCENTS as Record<string, string>)[c] ?? theme.accent, ink: '#FFFFFF', border: false };
+  if (c === 'destaque') return { bg: theme.accent, ink: theme.accentInk, border: false };
+  const bg = (ACCENTS as Record<string, string>)[c] ?? theme.accent;
+  return { bg, ink: inkOn(bg), border: false };
 }
 
 type IconProps = {
@@ -88,8 +96,8 @@ const AppGlyph = memo(function AppGlyph({ size, image, app, label, accent, glyph
   const { theme } = useTheme();
   const play = useContext(IconPlayContext);
   const look = useAppIconLook(app, label, image ?? '');
-  const ink = accent ? '#FFFFFF' : theme.ink;
-  if (look.kind === 'hair') return <HairIcon id={look.id} size={size * 0.56} color={ink} accent={accent ? '#111111' : theme.accent} play={play} />;
+  const ink = accent ? theme.accentInk : theme.ink;
+  if (look.kind === 'hair') return <HairIcon id={look.id} size={size * 0.56} color={ink} accent={accent ? markOn(theme.accentInk) : theme.accent} play={play} />;
   if (look.kind === 'image') {
     return look.tint
       ? <Image source={iconSource(look.uri)} style={{ width: size * 0.8, height: size * 0.8, tintColor: ink }} resizeMode="contain" fadeDuration={0} />
@@ -110,10 +118,10 @@ export const IconFace = memo(function IconFace({ size, image, glyph, label, acce
   return (
     <View style={{ width: size, height: size }}>
       <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: accent ? theme.accent : theme.card, borderWidth: accent ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-        {moduleId && hasHairline(moduleId) ? <HairIcon id={moduleId} size={size * 0.56} color={accent ? '#FFFFFF' : theme.ink} accent={accent ? '#111111' : theme.accent} play={play} /> : own ? (
+        {moduleId && hasHairline(moduleId) ? <HairIcon id={moduleId} size={size * 0.56} color={accent ? theme.accentInk : theme.ink} accent={accent ? markOn(theme.accentInk) : theme.accent} play={play} /> : own ? (
           <View style={{ width: size * 0.5, height: size * 0.5 }}>
-            <Image source={own.base} style={{ position: 'absolute', width: '100%', height: '100%', tintColor: accent ? '#FFFFFF' : theme.ink }} />
-            <Image source={own.accent} style={{ position: 'absolute', width: '100%', height: '100%', tintColor: accent ? '#111111' : theme.accent }} />
+            <Image source={own.base} style={{ position: 'absolute', width: '100%', height: '100%', tintColor: accent ? theme.accentInk : theme.ink }} />
+            <Image source={own.accent} style={{ position: 'absolute', width: '100%', height: '100%', tintColor: accent ? markOn(theme.accentInk) : theme.accent }} />
           </View>
         ) : (
           <AppGlyph size={size} image={image} app={ref} label={label} accent={accent} glyph={glyph} />
@@ -134,7 +142,7 @@ function SelectMark({ on, size }: { on: boolean; size: number }) {
   const d = Math.max(18, size * 0.32);
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top: 2, right: 2, width: d, height: d, borderRadius: d / 2, borderWidth: 2, borderColor: on ? theme.accent : theme.line, backgroundColor: on ? theme.accent : theme.bg, alignItems: 'center', justifyContent: 'center' }}>
-      {on && <View style={{ width: d * 0.32, height: d * 0.32, borderRadius: d, backgroundColor: '#FFFFFF' }} />}
+      {on && <View style={{ width: d * 0.32, height: d * 0.32, borderRadius: d, backgroundColor: theme.accentInk }} />}
     </View>
   );
 }
@@ -289,6 +297,8 @@ function AppMenuInner({ target, onClose, onSelectForFolder }: { target: MenuTarg
           {(!!target.dup || !!inFolder) && <T size={13} muted numberOfLines={1}>{[target.dup ? `Atalho de ${baseTitle}` : '', inFolder ? `Na pasta ${inFolder.name}` : ''].filter(Boolean).join('. ')}</T>}
         </View>
       </View>
+
+      {view === 'main' && target.kind === 'module' && <AgentActions apps={[target.m.id]} onClose={onClose} />}
 
       {view === 'main' && (
         <View>

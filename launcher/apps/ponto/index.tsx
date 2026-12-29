@@ -4,7 +4,9 @@ import { LOCK_STYLES, getLockLook, lockPreview, setLockLook, type LockLook, type
 import { registerModule } from '@nothing/core/registry';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { ACCENTS, useTheme } from '@nothing/core/theme';
-import { READY_THEMES, applyReadyTheme, currentReadyTheme, filterThemes, undoReadyTheme, type ReadyTheme, type ThemeFilter } from '../../themes';
+import { READY_THEMES, applyReadyTheme, applyStyleFull, currentReadyTheme, filterThemes, undoReadyTheme, type ReadyTheme, type ThemeFilter } from '../../themes';
+import { TEMAS } from '@nothing/core/temas/catalogo';
+import { TemaGaleria } from '@nothing/services/temas/ui';
 import { load, save } from '@nothing/core/storage';
 import { Ponto } from '@nothing/native';
 import { isDefaultLauncher, setMono, openHomeSettings } from '@nothing/core/launcher';
@@ -45,7 +47,7 @@ function PontoHome() {
   const resume = useRef<() => void>(() => {});
 
   const [active, setActive] = useState<string | null>(null);
-  const [tab, setTab] = useRouteState<'inicio' | 'bloqueio' | 'teclado' | 'classico'>('tab', 'inicio');
+  const [tab, setTab] = useRouteState<'estilos' | 'inicio' | 'bloqueio' | 'teclado' | 'classico'>('tab', 'estilos');
   const [filter, setFilter] = useRouteState<ThemeFilter>('filtro', 'todos');
   const [preview, setPreview] = useState<ReadyTheme | null>(null);
   const [applying, setApplying] = useState(false);
@@ -139,8 +141,14 @@ function PontoHome() {
   const [lockImg, homeImg] = PREVIEW[style][t];
 
   return (
-    <Screen title="Temas" subtitle="Fundo, cores, widgets e ecrãs num só toque, sem outras apps">
-      <Segmented value={tab} onChange={setTab} options={[['inicio', 'Início'], ['bloqueio', 'Bloqueio'], ['teclado', 'Teclado'], ['classico', 'Ponto']]} />
+    <Screen title="Temas" subtitle={`${TEMAS.length} estilos completos e ${READY_THEMES.length} fundos, sem outras apps`}>
+      <Segmented value={tab} onChange={setTab} options={[['estilos', 'Estilos'], ['inicio', 'Fundos'], ['bloqueio', 'Bloqueio'], ['teclado', 'Teclado'], ['classico', 'Ponto']]} />
+      {tab === 'estilos' && (
+        <>
+          <TemaGaleria onApplyFull={applyStyleFull} onMsg={flash} />
+          {!!status && <T size={14} muted>{status}</T>}
+        </>
+      )}
       {tab === 'inicio' && (
         <>
           <Chips>
@@ -365,7 +373,7 @@ function PontoCard() {
   return (
     <Card onPress={() => go('ponto')} accessibilityLabel="Abrir os temas">
       <Dot size={22}>Temas</Dot>
-      <T size={14} muted style={{ marginTop: 6 }}>{`${READY_THEMES.length} temas prontos: fundo, cores, widgets, bloqueio e teclado.`}</T>
+      <T size={14} muted style={{ marginTop: 6 }}>{`${TEMAS.length} estilos e ${READY_THEMES.length} fundos: cores, letras, widgets, bloqueio e teclado.`}</T>
     </Card>
   );
 }
@@ -374,12 +382,16 @@ registerModule({
   id: 'ponto',
   title: 'Temas',
   glyph: 'P',
-  tagline: `${READY_THEMES.length} temas prontos, teclado e o tema Ponto, sem outras apps`,
+  tagline: `${TEMAS.length} estilos, ${READY_THEMES.length} fundos, editor e teclado, sem outras apps`,
   order: 11,
   screens: { index: PontoHome, teclado: KeyboardScreen },
   HomeCard: PontoCard,
   sources: [
     { name: 'Doto', url: 'https://fonts.google.com/specimen/Doto', licence: 'SIL Open Font License 1.1' },
+    { name: 'Space Grotesk (Florian Karsten)', url: 'https://github.com/floriankarsten/space-grotesk', licence: 'SIL Open Font License 1.1' },
+    { name: 'Outfit', url: 'https://github.com/Outfitio/Outfit-Fonts', licence: 'SIL Open Font License 1.1' },
+    { name: 'IBM Plex Sans', url: 'https://github.com/IBM/plex', licence: 'SIL Open Font License 1.1' },
+    { name: 'JetBrains Mono', url: 'https://github.com/JetBrains/JetBrainsMono', licence: 'SIL Open Font License 1.1' },
     { name: 'Lista de palavras do teclado (FrequencyWords, Hermit Dave)', url: 'https://github.com/hermitdave/FrequencyWords', licence: 'CC BY-SA 4.0' },
     { name: 'Fundos dos temas', url: 'https://github.com/ruifrcosta/Nothing_to_do_rc/blob/main/scripts/temas-fundos.py', licence: 'Originais do NOTHING, gerados por código' },
   ],

@@ -13,6 +13,7 @@ import { WIDGETS, addWidget, type WidgetType } from '../../home/widgets';
 import type { InstalledApp } from '@nothing/native';
 import { Ponto } from '@nothing/native';
 import { openPdf } from '@nothing/services/pdf/native';
+import { createAlarm, startTimerWithText } from '@nothing/services/relogio/clock';
 import { usePdfViewerLink } from '@nothing/services/pdf/useViewer';
 import { searchStations, toTrack } from '@nothing/app-radio';
 import { acceptPattern, contextAnswer, contextFor, dueRoutines, memoryCommand, proposalText, routineCommand, routines, splitCommands, suggestions } from './agent';
@@ -146,18 +147,9 @@ async function runAction(a: Action, d: Device): Promise<string | null> {
     return `Juntei o widget ${WIDGETS[t].label} ao ecrã inicial.`;
   }
   if (a.type === 'open_settings') { d.go(null, 'settings', a.id ? { section: a.id } : undefined); return 'A abrir as Definições.'; }
-  if (a.type === 'set_alarm' && typeof a.value === 'number') {
-    if (!Ponto) return 'Os alarmes só funcionam na app instalada no Android.';
-    const h = Math.floor(a.value / 60) % 24, m = Math.round(a.value % 60);
-    const t = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-    return Ponto.setAlarm(h, m, a.query || 'NOTHING') ? `Alarme marcado para as ${t}.` : 'Este telefone não tem uma app de relógio que aceite alarmes.';
-  }
-  if (a.type === 'set_timer' && typeof a.value === 'number' && a.value > 0) {
-    if (!Ponto) return 'O temporizador só funciona na app instalada no Android.';
-    const min = Math.floor(a.value / 60), sec = a.value % 60;
-    return Ponto.setTimer(Math.round(a.value), a.query || 'NOTHING') ? `Temporizador de ${min ? `${min} min` : ''}${min && sec ? ' e ' : ''}${sec ? `${sec} s` : ''} iniciado.` : 'Este telefone não tem uma app de relógio com temporizador.';
-  }
-  if (a.type === 'show_alarms') return Ponto?.showAlarms() ? 'A abrir os alarmes.' : 'Não encontrei a app de relógio.';
+  if (a.type === 'set_alarm' && typeof a.value === 'number') return (await createAlarm({ hour: Math.floor(a.value / 60) % 24, minute: Math.round(a.value % 60), label: a.query || '' })).text;
+  if (a.type === 'set_timer' && typeof a.value === 'number' && a.value > 0) return (await startTimerWithText(Math.round(a.value), a.query || '')).text;
+  if (a.type === 'show_alarms') { d.go('clock'); return 'A abrir os alarmes do Relógio.'; }
   if (a.type === 'call' && a.query) {
     const num = a.query.replace(/[^\d+]/g, '');
     if (num.length < 6) return 'Não percebi o número.';
@@ -298,6 +290,8 @@ const taskSubs = new Set<() => void>();
 async function execApi(a: Action, ctx: ToolContext, fallback: Device): Promise<ApiOutcome> {
   const base = (ctx.origin === 'agent' || ctx.origin === 'chat') && chatDevice.current ? chatDevice.current : fallback;
   const d: Device = ctx.confirmed ? { ...base, confirm: async () => true } : ctx.origin === 'proactive' ? { ...base, confirm: undefined, task: undefined } : base;
+  if (a.type === 'set_alarm' && typeof a.value === 'number') { const r = await createAlarm({ hour: Math.floor(a.value / 60) % 24, minute: Math.round(a.value % 60), label: a.query || '' }); return { text: r.text, undo: r.undo }; }
+  if (a.type === 'set_timer' && typeof a.value === 'number' && a.value > 0) { const r = await startTimerWithText(Math.round(a.value), a.query || ''); return { text: r.text, undo: r.undo }; }
   let st: ReturnType<NonNullable<typeof Ponto>['controlState']> | null = null;
   try { st = Ponto?.controlState() ?? null; } catch { st = null; }
   const styleBefore = a.type === 'set_style' ? prefsNow().style : null;

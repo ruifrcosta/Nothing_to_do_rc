@@ -69,7 +69,7 @@ export async function readSnapshot(): Promise<Snapshot> {
     autoBlockerHint: n?.autoBlockerHint ?? false,
     providers: providerIds(),
   };
-  const [notifications, location, calendar, activity, bluetooth, health, model] = await Promise.all([
+  const [notifications, location, calendar, activity, bluetooth, health, model, fullScreen, media, camera] = await Promise.all([
     n ? Promise.resolve(!!n.notifications) : check(runtimePermissions('notificacoes', facts)),
     n ? Promise.resolve(!!n.location) : check(['android.permission.ACCESS_COARSE_LOCATION']),
     n ? Promise.resolve(!!n.calendar) : check(runtimePermissions('calendario', facts)),
@@ -78,6 +78,9 @@ export async function readSnapshot(): Promise<Snapshot> {
     check(bluetoothPermissions(sdk, facts.hasGms)),
     readHealth(facts),
     readProvider('modelo'),
+    readProvider('ecra_completo'),
+    readProvider('multimedia'),
+    readProvider('camara'),
   ]);
   const status: StatusInput = {
     home: n?.home ?? safe(() => !!Ponto?.isDefaultLauncher(), false),
@@ -96,6 +99,9 @@ export async function readSnapshot(): Promise<Snapshot> {
     install: n?.install ?? safe(() => !!Ponto?.canInstallUpdates(), false),
     vpn: n?.vpn ?? safe(() => !!PontoAdBlock?.isPrepared(), false),
     model,
+    fullScreen,
+    media,
+    camera,
   };
   return { facts, status, native: n };
 }
@@ -193,6 +199,11 @@ export async function performStep(id: SetupId, f: Facts, ctx: SetupContext | nul
     case 'vpn': {
       if (!PontoAdBlock) return 'unavailable';
       try { return (await PontoAdBlock.prepare()) ? 'granted' : 'denied'; } catch { return 'unavailable'; }
+    }
+    case 'ecra_completo': {
+      const p = providers.get(id);
+      if (!p) return 'unavailable';
+      try { p.open(ctx ?? { go: () => {} }); return 'opened'; } catch { return 'unavailable'; }
     }
     case 'modelo': {
       const p = providers.get('modelo');

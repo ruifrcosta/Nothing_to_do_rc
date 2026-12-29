@@ -32,3 +32,45 @@ export async function globalSearch(query: string): Promise<GroupedResults> {
     .filter((g) => g.results.length || g.error);
   try { return rankGroups(q, groups); } catch { return groups; }
 }
+
+/*
+ * Acções na pesquisa universal: além dos resultados dos módulos, quem regista um fornecedor (o launcher regista o
+ * agente do FDAIE) junta "Fazer: ..." para o texto escrito. O núcleo só guarda os fornecedores e junta as listas;
+ * correr a acção, com as regras de segurança, fica com quem a forneceu.
+ */
+export type SearchAction = {
+  id: string;
+  title: string;
+  subtitle?: string;
+  risk?: 'read' | 'write' | 'external';
+  run: () => void;
+};
+export type SearchActionProvider = (query: string) => SearchAction[];
+
+const actionProviders: SearchActionProvider[] = [];
+
+/** Regista um fornecedor de acções; devolve a função que o retira. */
+export function registerSearchActions(p: SearchActionProvider): () => void {
+  actionProviders.push(p);
+  return () => { const i = actionProviders.indexOf(p); if (i >= 0) actionProviders.splice(i, 1); };
+}
+
+/** Junta as listas pela ordem dos fornecedores, sem repetir identificadores, até limit. */
+export function mergeActions(lists: SearchAction[][], limit = 3): SearchAction[] {
+  const seen = new Set<string>();
+  const out: SearchAction[] = [];
+  for (const l of lists) for (const a of l) {
+    if (out.length >= limit) return out;
+    if (!a || typeof a.id !== 'string' || seen.has(a.id)) continue;
+    seen.add(a.id);
+    out.push(a);
+  }
+  return out;
+}
+
+/** Acções para o texto escrito (síncrono, sem rede). Um fornecedor que falha não afecta os outros. */
+export function searchActions(query: string, limit = 3): SearchAction[] {
+  const q = query.trim();
+  if (q.length < 2) return [];
+  return mergeActions(actionProviders.map((p) => { try { return p(q) ?? []; } catch { return []; } }), limit);
+}

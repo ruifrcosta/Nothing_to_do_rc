@@ -7,6 +7,7 @@ import { useBackIntercept, useNav, useNavState, type Route } from '@nothing/core
 import { canPinShortcuts, pinAppShortcut } from '@nothing/core/appShortcuts';
 import { AppMark, Button, Dot, DotArt, EmptyState, T, tap } from '@nothing/ui/kit';
 import { DUR, EASE_OUT, SPRING, isReduced, rubberband } from '@nothing/ui/motion';
+import { AgentActions } from './home/agentActions';
 
 /**
  * Recentes das apps do NOTHING: cada app aberta fica com o ecrã onde estava. Tocar num cartão volta à app,
@@ -67,12 +68,13 @@ function RecentsView() {
           </View>
         ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={cardW + 16} decelerationRate="fast"
-            style={{ flexGrow: 0, marginTop: 24 }} contentContainerStyle={{ paddingHorizontal: Math.max(20, (width - cardW) / 2), gap: 16, alignItems: 'center', height: cardH + 80 }}>
+            style={{ flexGrow: 0, marginTop: 24 }} contentContainerStyle={{ paddingHorizontal: Math.max(20, (width - cardW) / 2), gap: 16, alignItems: 'center', height: cardH + 150 }}>
             {items.map((id) => (
               <RecentCard key={id} id={id} stack={nav.apps[id]} current={nav.active === id} w={cardW} h={cardH}
                 onOpen={() => { tap('select'); switchTo(id); }}
                 onClose={() => closeApp(id)}
-                onPin={pin ? () => pinToPhone(id, theme.accent) : undefined} />
+                onPin={pin ? () => pinToPhone(id, theme.accent) : undefined}
+                onAgent={hideRecents} />
             ))}
           </ScrollView>
         )}
@@ -84,7 +86,7 @@ function RecentsView() {
   );
 }
 
-function RecentCard({ id, stack, current, w, h, onOpen, onClose, onPin }: { id: string; stack: Route[]; current: boolean; w: number; h: number; onOpen: () => void; onClose: () => void; onPin?: () => void }) {
+function RecentCard({ id, stack, current, w, h, onOpen, onClose, onPin, onAgent }: { id: string; stack: Route[]; current: boolean; w: number; h: number; onOpen: () => void; onClose: () => void; onPin?: () => void; onAgent: () => void }) {
   const { theme } = useTheme();
   const m = getModule(id);
   const y = useRef(new Animated.Value(0)).current;
@@ -126,6 +128,7 @@ function RecentCard({ id, stack, current, w, h, onOpen, onClose, onPin }: { id: 
           <T size={13} muted>{deeper}</T>
         </View>
       </Pressable>
+      <AgentActions apps={[id]} onClose={onAgent} max={2} />
       {onPin && <Button kind="ghost" label="Pôr no ecrã do telefone" onPress={onPin} />}
     </Animated.View>
   );

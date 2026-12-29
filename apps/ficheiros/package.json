@@ -1,0 +1,17 @@
+{
+  "name": "@nothing/app-ficheiros",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ficheiros e Galeria: fotografias, vídeos, áudio, documentos e transferências do telefone.",
+  "main": "index.tsx",
+  "nothing": {
+    "nome": "Ficheiros",
+    "modulos": [
+      "files",
+      "gallery"
+    ],
+    "android": "com.osam.nothing.ficheiros",
+    "autonoma": true,
+    "publicar": true
+  }
+}

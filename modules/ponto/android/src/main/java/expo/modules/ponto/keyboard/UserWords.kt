@@ -40,6 +40,7 @@ class UserWords(private val maxWords: Int = 4000, private val maxPairs: Int = 80
             else -> shapes[key] = word
         }
         changed = true
+        if (now + 1 == KNOWN || accepted) known = null
         if (words.size > maxWords) trimWords()
     }
 
@@ -60,6 +61,7 @@ class UserWords(private val maxWords: Int = 4000, private val maxPairs: Int = 80
         val key = word.lowercase()
         if (words.remove(key) != null) changed = true
         shapes.remove(key)
+        known = null
     }
 
     /** Palavras seguintes aprendidas depois de 'prev', da mais usada para a menos usada. */
@@ -83,7 +85,18 @@ class UserWords(private val maxWords: Int = 4000, private val maxPairs: Int = 80
     }
 
     @Synchronized fun clear() {
-        words.clear(); shapes.clear(); pairs.clear(); pairCount = 0; changed = true
+        words.clear(); shapes.clear(); pairs.clear(); pairCount = 0; changed = true; known = null
+    }
+
+    private var known: List<Pair<String, Int>>? = null
+
+    /** Palavras conhecidas (escritas pelo menos duas vezes ou aceites), com a contagem. Guardada até a lista mudar. */
+    @Synchronized fun knownWords(): List<Pair<String, Int>> {
+        known?.let { return it }
+        val out = ArrayList<Pair<String, Int>>()
+        for ((w, c) in words) if (c >= KNOWN) out += w to c
+        known = out
+        return out
     }
 
     @Synchronized fun markSaved() { changed = false }
@@ -91,6 +104,7 @@ class UserWords(private val maxWords: Int = 4000, private val maxPairs: Int = 80
     private fun trimWords() {
         val drop = words.entries.sortedBy { it.value }.take(words.size - maxWords * 9 / 10).map { it.key }
         for (k in drop) { words.remove(k); shapes.remove(k) }
+        known = null
     }
 
     private fun trimPairs() {
@@ -116,7 +130,7 @@ class UserWords(private val maxWords: Int = 4000, private val maxPairs: Int = 80
     }
 
     @Synchronized fun load(text: String) {
-        words.clear(); shapes.clear(); pairs.clear(); pairCount = 0
+        words.clear(); shapes.clear(); pairs.clear(); pairCount = 0; known = null
         for (line in text.lineSequence()) {
             val f = line.split('\t')
             when {

@@ -44,6 +44,7 @@ O teste `__tests__/arquitectura.test.ts` verifica estas regras em cada compilaç
 | chat | Conversas | com.osam.nothing.chat |
 | correio | Correio | com.osam.nothing.correio |
 | estudo | Estudo | com.osam.nothing.estudo |
+| ficheiros | Ficheiros e Galeria | com.osam.nothing.ficheiros |
 | leitura | Leitura | com.osam.nothing.leitura |
 | mapas | Mapas | com.osam.nothing.mapas |
 | motivacao | Motivação | com.osam.nothing.motivacao |
@@ -53,13 +54,16 @@ O teste `__tests__/arquitectura.test.ts` verifica estas regras em cada compilaç
 | noticias | Notícias | com.osam.nothing.noticias |
 | pdf | PDF | com.osam.nothing.pdf |
 | radio | Rádio | com.osam.nothing.radio |
+| relogio | Relógio: alarmes, temporizador, cronómetro e relógio mundial | com.osam.nothing.relogio |
 | saude | Saúde, Jejum, Calorias, Bem-estar e Treino | com.osam.nothing.saude |
 | som | Centro de som | com.osam.nothing.som |
 | store | NOTHING Store | com.osam.nothing.store |
 | streaming | Filmes e séries | com.osam.nothing.streaming |
 | tarefas | Tarefas | com.osam.nothing.tarefas |
 
-A família Saúde é um só pacote porque as cinco apps partilham dados e ecrãs.
+A família Saúde é um só pacote porque as cinco apps partilham dados e ecrãs. Os Ficheiros registam dois módulos (Ficheiros e Galeria).
+
+O que o NOTHING ainda entrega a outras apps, e o que já faz sozinho (Relógio, Ficheiros e Galeria, PDF nativo, Câmara), está em `docs/NATIVO.md`.
 
 ## Inteligência
 
@@ -95,7 +99,7 @@ Não leva: ecrã inicial, gaveta, Recentes, central de notificações, FDAIE e m
 Regras:
 
 - Uma app nunca depende de módulos do launcher (`assistant`, `ponto`, `dados`, ecrãs `go(null, ...)` do início além de `settings`).
-- O que é de outra app abre-se só com `hasModule('<id>')` (`@nothing/core/registry`) e tem alternativa dentro da app: páginas com `viewerModule()` (`@nothing/services/web/viewer`), correio pela app do telefone, locais no OpenStreetMap, PDF na app de PDF do telefone, o modelo com `ModelLink` (`@nothing/services/solo/launcherOnly`).
+- O que é de outra app abre-se só com `hasModule('<id>')` (`@nothing/core/registry`) e tem alternativa dentro da app: páginas com `viewerModule()` (`@nothing/services/web/viewer`), correio pela app do telefone, locais no OpenStreetMap, PDF no leitor nativo do NOTHING (módulo interno `pdfnativo`, `@nothing/services/pdf/register`), o modelo com `ModelLink` (`@nothing/services/solo/launcherOnly`).
 - `node scripts/verificar-autonomas.mjs` lista os módulos de cada app e falha se uma app levar ficheiros do launcher ou de outra app, ou puder abrir um módulo que não tem. `__tests__/autonomas.test.ts` corre-o em cada compilação.
 
 ## Configuração inicial e Estado das autorizações

@@ -23,6 +23,8 @@ class KeyDef(
 ) {
     /** Etiqueta em maiúsculas, calculada uma vez para não criar texto ao desenhar. */
     val upperLabel: String = label.uppercase()
+    /** Opções do toque longo em maiúsculas, também calculadas uma vez. */
+    val popupUpper: List<String> = if (popup.isEmpty()) popup else popup.map { if (it == POPUP_EMOJI) it else it.uppercase() }
     val isChar: Boolean get() = code == KeyCode.CHAR
     /** Tecla com fundo de tecla especial (Shift, apagar, páginas). */
     val special: Boolean get() = code != KeyCode.CHAR && code != KeyCode.TEXT && code != KeyCode.SPACE && code != KeyCode.ENTER
@@ -250,6 +252,12 @@ class KeyGrid(val layout: LayoutDef, val width: Float, val rowHeight: Float, val
     }
 
     fun rowOf(index: Int): Int = keys[index].row
+
+    /** Posição horizontal no espaço normalizado do deslize (uma tecla tem largura 1). Ver GlideLayout. */
+    fun canonX(x: Float): Float = (x - offsetX - padX) / unit
+
+    /** Posição vertical no espaço normalizado do deslize, em filas. */
+    fun canonY(y: Float): Float = (y - padTop) / rowHeight
 
     fun firstOf(code: KeyCode): PlacedKey? = keys.firstOrNull { it.def.code == code }
 }

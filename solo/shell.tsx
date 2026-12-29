@@ -21,6 +21,7 @@ export const DiagLayer = Nothing;
 export const Recents = Nothing;
 export const ApiBridge = Nothing;
 export const ProfileVeil = Nothing;
+export const AgentHost = Nothing;
 export const CentralEdge = Nothing;
 export const CentralHost = Nothing;
 export const setLockDark = (_dark: boolean) => {};

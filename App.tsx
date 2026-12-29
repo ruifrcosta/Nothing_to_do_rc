@@ -16,7 +16,7 @@ import { AppSkeleton } from '@nothing/ui/skeleton';
 import { PlayerProvider } from '@nothing/core/player';
 import { ExternalAppProvider } from '@nothing/services/ExternalAppSheet';
 // Launcher ou app autónoma: o metro.config.js troca ./launcher/shell por ./solo/shell quando NOTHING_APP está definido.
-import { ApiBridge, CentralEdge, CentralHost, DiagLayer, MiniPlayer, ProfileVeil, Recents, resolveScreen, setLockDark, watchSystem } from './launcher/shell';
+import { AgentHost, ApiBridge, CentralEdge, CentralHost, DiagLayer, MiniPlayer, ProfileVeil, Recents, resolveScreen, setLockDark, watchSystem } from './launcher/shell';
 import { FloatingVideo } from '@nothing/services/media/float';
 import { Intro } from '@nothing/ui/intro';
 import { useWall } from '@nothing/core/wallpaper';
@@ -266,6 +266,7 @@ function Shell() {
           <Boundary moduleId="central"><CentralHost /></Boundary>
           <Boundary moduleId="recentes"><Recents /></Boundary>
           <Boundary moduleId="ambientes"><ProfileVeil /></Boundary>
+          <Boundary moduleId="agentes"><AgentHost /></Boundary>
         </>
       )}
       {/* Por cima das apps e por baixo da abertura animada: o assistente aparece quando a abertura acaba. */}
@@ -289,8 +290,21 @@ function RootFallback({ onRetry }: { onRetry: () => void }) {
 }
 
 export default function App() {
-  const [fontsLoaded] = useFonts({ DotoRedondo: require('./assets/fonts/DotoRedondo-Bold.ttf') });
-  if (!fontsLoaded) return <View style={{ flex: 1, backgroundColor: '#0A0A0A' }} />;
+  // Letras dos temas (SIL Open Font License 1.1, ficheiros e licenças em assets/fonts). Os nomes são os de
+  // FONTES em packages/core/temas/tokens.ts.
+  const [fontsLoaded, fontsError] = useFonts({
+    DotoRedondo: require('./assets/fonts/DotoRedondo-Bold.ttf'),
+    SpaceGrotesk: require('./assets/fonts/SpaceGrotesk-Regular.ttf'),
+    'SpaceGrotesk-Bold': require('./assets/fonts/SpaceGrotesk-Bold.ttf'),
+    Outfit: require('./assets/fonts/Outfit-Regular.ttf'),
+    'Outfit-Bold': require('./assets/fonts/Outfit-Bold.ttf'),
+    IBMPlexSans: require('./assets/fonts/IBMPlexSans-Regular.ttf'),
+    'IBMPlexSans-Bold': require('./assets/fonts/IBMPlexSans-Bold.ttf'),
+    JetBrainsMono: require('./assets/fonts/JetBrainsMono-Regular.ttf'),
+    'JetBrainsMono-Bold': require('./assets/fonts/JetBrainsMono-Bold.ttf'),
+  });
+  // Se uma letra falhar, a app abre na mesma com a letra do sistema.
+  if (!fontsLoaded && !fontsError) return <View style={{ flex: 1, backgroundColor: '#0A0A0A' }} />;
   return (
     <SafeAreaProvider>
       <ThemeProvider>

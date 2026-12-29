@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, Keyboard, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native';
+import { Alert, AppState, Image, Keyboard, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native';
+import * as FileSystem from 'expo-file-system/legacy';
 import { registerModule, type ScreenProps } from '@nothing/core/registry';
 import { useBackIntercept, useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
@@ -7,13 +8,14 @@ import { load, save } from '@nothing/core/storage';
 import { AppMark, Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Screen, SearchField, Sheet, T, tap, SoloSettingsButton } from '@nothing/ui/kit';
 import { exportAndOffer, textToHtml } from '@nothing/services/pdf/native';
 import { usePdfViewerLink } from '@nothing/services/pdf/useViewer';
+import { PHOTO_ERROR, takePhoto } from '@nothing/services/camara';
 import { Check, Group, Line, SwipeRow, fmtDateTime, uid } from '@nothing/services/productivity/shared';
 import { Fab, Glyph, GlyphButton, useSnack, type GlyphName } from '@nothing/services/productivity/taskUi';
 import {
   COLOR_LABEL, checklistCount, findNote, getNotes, newNote, preview, removeNote, saveFolders, toggleCheckLine, upsertNote, useNotes,
   type Folder, type Note, type NoteColor,
 } from '@nothing/services/productivity/notesStore';
-import { applyFormat, continueList, highlightParts, masonry, matches, noteWeight, snippet, wordCount, type Format, type Sel } from './logic';
+import { applyFormat, cleanPhotos, continueList, highlightParts, masonry, matches, noteWeight, snippet, wordCount, type Format, type Sel } from './logic';
 import './tools';
 
 function useColor() {
@@ -305,6 +307,21 @@ function NoteScreen({ params }: ScreenProps) {
 
 const TOOLS: [Format, GlyphName, string][] = [['bold', 'bold', 'Negrito'], ['list', 'bullets', 'Lista'], ['check', 'checkbox', 'Caixa de verificação'], ['title', 'heading', 'Título']];
 
+/** Copia a fotografia da câmara para a pasta das Notas (a cache pode ser limpa pelo Android). */
+async function keepPhoto(uri: string, noteId: string): Promise<string> {
+  const base = FileSystem.documentDirectory;
+  if (!base) return uri;
+  const dir = `${base}notas-fotos/`;
+  try {
+    await FileSystem.makeDirectoryAsync(dir, { intermediates: true }).catch(() => {});
+    const to = `${dir}${noteId}-${Date.now()}.jpg`;
+    await FileSystem.copyAsync({ from: uri, to });
+    return to;
+  } catch {
+    return uri;
+  }
+}
+
 function NoteEditor({ initial, isNew, startEditing }: { initial: Note; isNew: boolean; startEditing: boolean }) {
   usePdfViewerLink();
   const { theme } = useTheme();
@@ -323,9 +340,9 @@ function NoteEditor({ initial, isNew, startEditing }: { initial: Note; isNew: bo
   const created = useRef(!isNew);
 
   function persist(cur: Note) {
-    if (!cur.title.trim() && !cur.body.trim()) return;
+    if (!cur.title.trim() && !cur.body.trim() && !cleanPhotos(cur.photos).length) return;
     const prev = findNote(cur.id);
-    if (prev && prev.title === cur.title && prev.body === cur.body && prev.color === cur.color && prev.folderId === cur.folderId && prev.pinned === cur.pinned && prev.tags.join() === cur.tags.join()) return;
+    if (prev && prev.title === cur.title && prev.body === cur.body && prev.color === cur.color && prev.folderId === cur.folderId && prev.pinned === cur.pinned && prev.tags.join() === cur.tags.join() && cleanPhotos(prev.photos).join() === cleanPhotos(cur.photos).join()) return;
     upsertNote({ ...cur, updatedAt: Date.now() });
     if (!created.current) { created.current = true; setParams({ id: cur.id }); }
   }
@@ -336,7 +353,7 @@ function NoteEditor({ initial, isNew, startEditing }: { initial: Note; isNew: bo
     return () => {
       sub.remove();
       const cur = latest.current;
-      if (!cur.title.trim() && !cur.body.trim()) { if (created.current) removeNote(cur.id); return; }
+      if (!cur.title.trim() && !cur.body.trim() && !cleanPhotos(cur.photos).length) { if (created.current) removeNote(cur.id); return; }
       persist(cur);
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -368,6 +385,19 @@ function NoteEditor({ initial, isNew, startEditing }: { initial: Note; isNew: bo
   const folder = n.folderId ? folders.find((f) => f.id === n.folderId) : undefined;
   const meta = [folder?.name, created.current ? `editada ${fmtDateTime(findNote(n.id)?.updatedAt ?? n.updatedAt)}` : 'nova', `${wordCount(n.body)} palavras`, n.tags.map((t) => `#${t}`).join(' ')].filter(Boolean).join(', ');
   const c = checklistCount(n.body);
+  const photos = cleanPhotos(n.photos);
+  const shoot = async () => {
+    setMenu(false);
+    const r = await takePhoto({ maxSide: 2000, quality: 85 });
+    if (!r.ok) { if (r.reason !== 'cancelada') Alert.alert('Sem câmara', PHOTO_ERROR[r.reason]); return; }
+    const kept = await keepPhoto(r.photo.uri, n.id);
+    tap('success');
+    setN((cur) => ({ ...cur, photos: cleanPhotos([...(cur.photos ?? []), kept]) }));
+  };
+  const dropPhoto = (uri: string) => Alert.alert('Tirar a fotografia da nota?', undefined, [
+    { text: 'Cancelar', style: 'cancel' },
+    { text: 'Tirar', style: 'destructive', onPress: () => { setN((cur) => ({ ...cur, photos: cleanPhotos(cur.photos).filter((x) => x !== uri) })); if (uri.startsWith('file://')) FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {}); } },
+  ]);
 
   const right = (
     <View style={{ flexDirection: 'row' }}>
@@ -393,6 +423,15 @@ function NoteEditor({ initial, isNew, startEditing }: { initial: Note; isNew: bo
           )}
         </View>
         <T size={13} muted>{meta}{c.total ? `, ${c.done} de ${c.total} feitos` : ''}</T>
+        {photos.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {photos.map((p) => (
+              <Pressable key={p} onLongPress={() => dropPhoto(p)} accessibilityRole="image" accessibilityLabel="Fotografia da nota" accessibilityHint="Mantenha premido para a tirar">
+                <Image source={{ uri: p }} style={{ width: 112, height: 112, borderRadius: 14, backgroundColor: theme.card }} resizeMode="cover" resizeMethod="resize" />
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
         <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.line, marginVertical: 4 }} />
         {editing ? (
           <TextInput ref={body} value={n.body} onChangeText={onBody} multiline scrollEnabled={false} textAlignVertical="top" autoFocus={isNew && !!initial.title}
@@ -433,6 +472,7 @@ function NoteEditor({ initial, isNew, startEditing }: { initial: Note; isNew: bo
           <Button kind="ghost" label="Partilhar" onPress={() => { setMenu(false); shareNote(n); }} style={{ flex: 1 }} />
           <Button kind="ghost" label="Exportar PDF" disabled={!n.title.trim() && !n.body.trim()} onPress={() => { setMenu(false); persist(latest.current); exportNote(n); }} style={{ flex: 1 }} />
         </View>
+        <Button kind="ghost" label="Fotografar" onPress={shoot} />
         <Button kind="ghost" label="Apagar nota" onPress={() => { setMenu(false); del(); }} />
       </Sheet>
     </Screen>

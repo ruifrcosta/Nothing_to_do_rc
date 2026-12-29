@@ -8,6 +8,8 @@ import { getModules, type ModuleDefinition } from '@nothing/core/registry';
 import { getUsage } from '@nothing/core/usage';
 import { noteQuery, searchBoost } from '@nothing/core/learn';
 import { NextApps } from '../learnUi';
+import { searchActions } from '@nothing/core/search';
+import { CATEGORY_LABEL, categoriesIn, categoryOf, type Category } from '../agentico/organizar';
 import {
   addToFolder, appKey, createFolder, deleteFolder, dupKey, fold, folderKey, launcherAvailable, moduleKey, openInstalled, setPrefs,
   updateFolder, useDrawer, useInstalledApps, usePrefs, useSeen, type Duplicate, type Folder, type SortMode,
@@ -244,6 +246,7 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
   const [usage, setUsage] = useState<Record<string, number>>({});
   const [q, setQ] = useState('');
   const [tab, setTab] = useState<Tab>('todas');
+  const [cat, setCat] = useState<Category | null>(null);
   const [menu, setMenu] = useState<MenuTarget | null>(null);
   const [folderOpen, setFolderOpen] = useState<string | null>(null);
   const [options, setOptions] = useState(false);
@@ -287,7 +290,7 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
   // Ao fechar, a gaveta volta ao início, sem pesquisa nem selecção.
   useEffect(() => {
     if (active) return;
-    setQ(''); setSelect(null); setMenu(null); setFolderOpen(null); setOptions(false);
+    setQ(''); setSelect(null); setMenu(null); setFolderOpen(null); setOptions(false); setCat(null);
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, [active]);
 
@@ -307,12 +310,15 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
     else if (effTab === 'nothing') pool = visible.filter((e) => !!e.module);
     else if (effTab === 'pastas') pool = folders;
     else pool = top;
+    // Categorias das apps do NOTHING (Saúde, Música e vídeo, Leitura...), no separador NOTHING ou sem separadores.
+    const byCat = cat && (effTab === 'nothing' || !showTabs);
+    if (byCat) pool = pool.filter((e) => !!e.module && categoryOf(e.module.id) === cat);
     const sorted = [...pool];
     if (prefs.sort === 'uso') sorted.sort((a, b) => usageOf(b, usage) - usageOf(a, usage) || byName(a, b));
     else if (prefs.sort === 'recentes') sorted.sort((a, b) => seenOf(b, seen) - seenOf(a, seen) || byName(a, b));
     else sorted.sort(byName);
     return sorted;
-  }, [f, visible, folders, top, effTab, prefs.sort, usage, seen]);
+  }, [f, visible, folders, top, effTab, prefs.sort, usage, seen, cat, showTabs]);
 
   const rows = useMemo(() => {
     const out: Entry[][] = [];
@@ -526,10 +532,17 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
             </IconButton>
           </View>
         )}
+        {!!f && !select && <DrawerActions q={q} onRun={() => { if (standalone) onClose(); else motion?.close(true); }} />}
         {!f && !select && <NextApps entries={visible} onOpen={(e) => openEntry(e as Entry)} refreshKey={active} />}
         {showTabs && !select && (
           <Chips>
-            {TABS.filter((t) => t.id !== 'pastas' || folders.length).map((t) => <Chip key={t.id} label={t.label} active={effTab === t.id} onPress={() => { setTab(t.id); listRef.current?.scrollToOffset({ offset: 0, animated: false }); }} />)}
+            {TABS.filter((t) => t.id !== 'pastas' || folders.length).map((t) => <Chip key={t.id} label={t.label} active={effTab === t.id} onPress={() => { setTab(t.id); setCat(null); listRef.current?.scrollToOffset({ offset: 0, animated: false }); }} />)}
+          </Chips>
+        )}
+        {!f && !select && (effTab === 'nothing' || !showTabs) && (
+          <Chips>
+            <Chip label="Todas as categorias" active={!cat} onPress={() => setCat(null)} />
+            {categoriesIn(visible.filter((e) => !!e.module).map((e) => e.module!.id)).map((c) => <Chip key={c} label={CATEGORY_LABEL[c]} active={cat === c} onPress={() => { setCat(c); listRef.current?.scrollToOffset({ offset: 0, animated: false }); }} />)}
           </Chips>
         )}
       </View>
@@ -614,6 +627,24 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
 }
 
 /** Folha da pasta: nome, cor, apps, juntar mais e desfazer. */
+/** "Fazer: ..." do agente para o texto escrito na gaveta: corre no painel do agente, com as regras de segurança. */
+function DrawerActions({ q, onRun }: { q: string; onRun: () => void }) {
+  const { theme } = useTheme();
+  const actions = useMemo(() => searchActions(q, 2), [q]);
+  if (!actions.length) return null;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {actions.map((a) => (
+        <Pressable key={a.id} onPress={() => { tap('light'); onRun(); a.run(); }} accessibilityRole="button" accessibilityLabel={`${a.title}. ${a.subtitle ?? ''}`}
+          style={({ pressed }) => ({ minHeight: 44, maxWidth: '100%', paddingHorizontal: 14, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
+          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />
+          <T size={13} weight="600" numberOfLines={1} style={{ flexShrink: 1 }}>{a.title}</T>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 function FolderSheet({ entry, onClose, onOpen, onMenu, onAddApps }: { entry: Entry | null; onClose: () => void; onOpen: (e: Entry) => void; onMenu: (e: Entry) => void; onAddApps: () => void }) {
   const { theme } = useTheme();
   const { width } = useWindowDimensions();

@@ -168,6 +168,7 @@ const ALIAS: Record<string, string> = {
   todo: 'tasks', notas: 'notes', carteira: 'wallet', finance: 'wallet', financas: 'wallet', som: 'sound', soundcenter: 'sound',
   audiocenter: 'sound', equalizer: 'sound', definicoes: 'settings', pdfme: 'pdf', teclado: 'keyboard',
   wellbeing: 'heart', bemestar: 'heart', anime: 'film', manga: 'film',
+  relogio: 'clock', files: 'folder', ficheiros: 'folder', galeria: 'gallery',
 };
 
 export const hairlineFor = (id?: string | null): HairDef | undefined => (id ? HAIRLINE[id] ?? HAIRLINE[ALIAS[id] ?? ''] : undefined);

@@ -57,14 +57,14 @@ function mixHex(a: string, b: string, t: number) {
 }
 
 /** Miniatura do fundo que o NOTHING vai gerar (o mesmo desenho do SystemTheme.kt, em pequeno). */
-function WallPreview({ theme, width = 96 }: { theme: Theme; width?: number }) {
+function WallPreview({ theme, seed, width = 96 }: { theme: Theme; seed: string; width?: number }) {
   const w = width, h = width * 2;
   const disc = w * 0.96, ring = w * 1.24;
   return (
     <View accessibilityLabel="Pré-visualização do fundo do telefone" style={{ width: w, height: h, borderRadius: 16, overflow: 'hidden', backgroundColor: theme.bg, borderWidth: 1, borderColor: theme.line }}>
-      <View style={{ position: 'absolute', left: w * 0.8 - ring / 2, top: h * 0.8 - ring / 2, width: ring, height: ring, borderRadius: ring / 2, borderWidth: w * 0.05, borderColor: mixHex(theme.accent, theme.bg, 0.45) }} />
-      <View style={{ position: 'absolute', left: w * 0.8 - disc / 2, top: h * 0.8 - disc / 2, width: disc, height: disc, borderRadius: disc / 2, backgroundColor: theme.accent }} />
-      <View style={{ position: 'absolute', left: w * 0.16 - w * 0.035, top: h * 0.22 - w * 0.035, width: w * 0.07, height: w * 0.07, borderRadius: w * 0.035, backgroundColor: theme.accent }} />
+      <View style={{ position: 'absolute', left: w * 0.8 - ring / 2, top: h * 0.8 - ring / 2, width: ring, height: ring, borderRadius: ring / 2, borderWidth: w * 0.05, borderColor: mixHex(seed, theme.bg, 0.45) }} />
+      <View style={{ position: 'absolute', left: w * 0.8 - disc / 2, top: h * 0.8 - disc / 2, width: disc, height: disc, borderRadius: disc / 2, backgroundColor: seed }} />
+      <View style={{ position: 'absolute', left: w * 0.16 - w * 0.035, top: h * 0.22 - w * 0.035, width: w * 0.07, height: w * 0.07, borderRadius: w * 0.035, backgroundColor: seed }} />
     </View>
   );
 }
@@ -86,6 +86,9 @@ export function SystemThemeSettings() {
   const sdk = typeof Platform.Version === 'number' ? Platform.Version : 0;
   const samsung = safe(() => sys?.samsungThemeApps?.() ?? null, null);
   const seed = readPhoneSeed();
+  // Receita do fundo do tema: a cor de destaque ou, se for pouco viva, a cor de partida viva do tema, para o
+  // Android não a ignorar e escolher cores do sistema a condizer.
+  const wallSeed = isMuted(theme.accent) ? theme.seed : theme.accent;
 
   const run = async (backup: boolean) => {
     setBusy(true);
@@ -93,11 +96,11 @@ export function SystemThemeSettings() {
     try {
       const live = safe(() => !!Ponto?.isLiveWallpaperActive?.(), false);
       if (live && typeof sys?.setLiveWallpaperColors === 'function') {
-        const ok = sys.setLiveWallpaperColors(theme.bg, theme.accent);
+        const ok = sys.setLiveWallpaperColors(theme.bg, wallSeed);
         setMsg(ok ? 'O fundo animado do NOTHING passou a dar a cor de destaque ao telefone. O painel e as definições mudam de cor em poucos segundos.' : 'O Android não aceitou as cores do fundo animado.');
         return;
       }
-      const r = await sys!.applyThemeWallpaper!(theme.bg, theme.accent, theme.ink, target, backup);
+      const r = await sys!.applyThemeWallpaper!(theme.bg, wallSeed, theme.ink, target, backup);
       if (!r?.ok) {
         setMsg(r?.reason === 'memoria' ? 'Faltou memória para gerar o fundo. Feche outras apps e tente de novo.' : 'O Android não deixou mudar o fundo.');
         return;
@@ -115,7 +118,7 @@ export function SystemThemeSettings() {
   const apply = () => {
     if (!canApply) return;
     const info = safe(() => sys?.wallpaperBackupInfo?.() ?? null, null);
-    const muted = isMuted(theme.accent);
+    const muted = isMuted(wallSeed);
     const warnings: string[] = [];
     if (info && !info.hasBackup && !info.readable) warnings.push(info.live
       ? 'O fundo actual é animado: o Android não deixa guardar uma cópia. Para o repor, escolha-o de novo nas definições do fundo.'
@@ -172,7 +175,7 @@ export function SystemThemeSettings() {
         ? 'O Android tira as cores do painel, das definições, do teclado e das outras apps do fundo do ecrã. O NOTHING cria um fundo com este tema e esta cor de destaque e aplica-o ao telefone.'
         : 'Este Android não tira as cores do sistema do fundo (isso começa no Android 12). O NOTHING pode aplicar o fundo do tema, mas o painel e as definições mantêm as cores do sistema.'}</T>
       <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
-        <WallPreview theme={theme} />
+        <WallPreview theme={theme} seed={wallSeed} />
         <View style={{ flex: 1, gap: 8 }}>
           <Chips>
             <Chip label="Início e bloqueio" active={target === 'both'} onPress={() => setTarget('both')} />

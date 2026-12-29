@@ -28,6 +28,10 @@
     "label": "Estudo"
   },
   {
+    "id": "files",
+    "label": "Ficheiros"
+  },
+  {
     "id": "reading",
     "label": "Leitura"
   },
@@ -62,6 +66,10 @@
   {
     "id": "music",
     "label": "Rádio"
+  },
+  {
+    "id": "clock",
+    "label": "Relógio"
   },
   {
     "id": "calories",

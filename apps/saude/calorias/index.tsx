@@ -1,6 +1,7 @@
 import React from 'react';
 import { Alert, Platform, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { PHOTO_ERROR, takePhoto } from '@nothing/services/camara';
 import { registerModule } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
@@ -23,22 +24,28 @@ import { editMealDraft, startDraft, useCalSettings, useMeals } from './store';
  * excepto as pesquisas de produtos no Open Food Facts, quando a pessoa as faz.
  */
 
-/** Abre a câmara ou a galeria e segue para o editor com a fotografia. */
+/**
+ * Fotografa com a câmara do NOTHING (ou escolhe da galeria do telefone) e segue para o editor com a fotografia.
+ * A fotografia fica com 1600 píxeis no lado maior: o modelo de visão reduz ainda a imagem antes de a analisar.
+ */
 async function pickPhoto(source: 'camera' | 'galeria', go: (m: string, s?: string, p?: Record<string, unknown>) => void) {
   try {
     if (source === 'camera') {
-      const perm = await ImagePicker.requestCameraPermissionsAsync();
-      if (!perm.granted) {
-        Alert.alert('Sem acesso à câmara', 'Para fotografar a refeição, permita o acesso à câmara nas definições do telefone. Também pode escolher uma fotografia da galeria.', [
+      const r = await takePhoto({ maxSide: 1600, quality: 70 });
+      if (!r.ok) {
+        if (r.reason === 'cancelada') return;
+        Alert.alert('Sem câmara', `${PHOTO_ERROR[r.reason]} Também pode escolher uma fotografia da galeria.`, [
           { text: 'Fechar', style: 'cancel' },
           { text: 'Abrir a galeria', onPress: () => pickPhoto('galeria', go) },
         ]);
         return;
       }
+      startDraft(r.photo.uri);
+      go('calories', 'refeicao', { analyse: true });
+      return;
     }
-    // Qualidade 0,6: ficheiro mais pequeno; o motor do modelo reduz ainda a imagem antes de a analisar.
     const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.6, exif: false };
-    const r = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+    const r = await ImagePicker.launchImageLibraryAsync(opts);
     if (r.canceled || !r.assets?.[0]?.uri) return;
     startDraft(r.assets[0].uri);
     go('calories', 'refeicao', { analyse: true });

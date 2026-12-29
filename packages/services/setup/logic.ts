@@ -8,7 +8,8 @@
 export type SetupId =
   | 'ecra_inicial' | 'notificacoes' | 'definicoes_restritas' | 'acesso_notificacoes' | 'acessibilidade'
   | 'bateria' | 'arranque' | 'utilizacao' | 'alarmes' | 'localizacao' | 'calendario' | 'actividade'
-  | 'bluetooth' | 'saude_connect' | 'instalar_apps' | 'vpn' | 'modelo';
+  | 'bluetooth' | 'saude_connect' | 'instalar_apps' | 'vpn' | 'modelo'
+  | 'multimedia' | 'camara' | 'ecra_completo';
 
 /**
  * Ordem do assistente, da mais importante para a opcional. As definições restritas vêm antes do acesso às
@@ -16,7 +17,7 @@ export type SetupId =
  */
 export const ORDER: SetupId[] = [
   'ecra_inicial', 'notificacoes', 'definicoes_restritas', 'acesso_notificacoes', 'acessibilidade',
-  'bateria', 'arranque', 'utilizacao', 'alarmes', 'localizacao', 'calendario', 'actividade',
+  'bateria', 'arranque', 'utilizacao', 'alarmes', 'ecra_completo', 'localizacao', 'calendario', 'multimedia', 'camara', 'actividade',
   'bluetooth', 'saude_connect', 'instalar_apps', 'vpn', 'modelo',
 ];
 
@@ -43,6 +44,9 @@ export const ITEMS: Record<SetupId, ItemDef> = {
   saude_connect: { id: 'saude_connect', title: 'Health Connect', reason: 'Para ler passos, sono e ritmo cardíaco do relógio ou da pulseira.', importance: 'opcional', action: 'Abrir Health Connect' },
   instalar_apps: { id: 'instalar_apps', title: 'Instalar apps', reason: 'Para a NOTHING Store e as actualizações instalarem apps.', importance: 'recomendado', action: 'Permitir instalar apps' },
   vpn: { id: 'vpn', title: 'VPN do bloqueio de anúncios', reason: 'Autoriza a VPN local que bloqueia anúncios em todo o telefone. Nada sai do telefone.', importance: 'opcional', action: 'Autorizar a VPN' },
+  ecra_completo: { id: 'ecra_completo', title: 'Alarme em ecrã completo', reason: 'Para o alarme do Relógio aparecer por cima do ecrã de bloqueio, com Adiar e Parar.', importance: 'recomendado', action: 'Permitir ecrã completo' },
+  multimedia: { id: 'multimedia', title: 'Fotografias, vídeos e áudio', reason: 'Para os Ficheiros e a Galeria mostrarem o que está guardado no telefone.', importance: 'recomendado', action: 'Permitir acesso' },
+  camara: { id: 'camara', title: 'Câmara', reason: 'Para fotografar refeições nas Calorias e juntar fotografias às Notas, com a câmara do próprio NOTHING.', importance: 'opcional', action: 'Permitir a câmara' },
   modelo: { id: 'modelo', title: 'Modelo do FDAIE', reason: 'Descarregue um modelo para o FDAIE responder sem Internet.', importance: 'opcional', action: 'Escolher o modelo' },
 };
 
@@ -104,6 +108,10 @@ export function supported(id: SetupId, f: Facts): boolean {
     case 'instalar_apps': return f.installDeclared && f.canal === 'github';
     case 'vpn': return f.vpnComponent && f.canal === 'github';
     case 'modelo': return !f.soloApp && f.providers.includes('modelo');
+    // Passos trazidos pelas apps que os usam (Relógio, Ficheiros, câmara do NOTHING), com registerSetupProvider.
+    case 'ecra_completo': return f.sdk >= 34 && f.providers.includes('ecra_completo');
+    case 'multimedia': return f.providers.includes('multimedia');
+    case 'camara': return f.providers.includes('camara');
     default: return false;
   }
 }
@@ -117,6 +125,8 @@ export const APP_NEEDS: Record<string, SetupId[]> = {
   musica: ['notificacoes'],
   radio: ['notificacoes'],
   navegador: ['vpn'],
+  relogio: ['notificacoes', 'alarmes', 'ecra_completo', 'bateria'],
+  ficheiros: ['multimedia'],
   saude: ['notificacoes', 'actividade', 'alarmes', 'saude_connect', 'bluetooth'],
   store: ['notificacoes', 'instalar_apps'],
 };
@@ -156,6 +166,8 @@ export type StatusInput = {
   restricted: 'allowed' | 'restricted' | 'unknown';
   battery: boolean; usage: boolean; exact: boolean; location: boolean; calendar: boolean; activity: boolean;
   bluetooth: boolean; health: boolean; install: boolean; vpn: boolean; model: boolean;
+  /** Passos trazidos pelas apps (lidos pelos seus fornecedores); em falta contam como por fazer. */
+  fullScreen?: boolean; media?: boolean; camera?: boolean;
 };
 
 /** O que o NOTHING se lembra da configuração (guardado no telefone). */
@@ -226,6 +238,9 @@ export function stateOf(id: SetupId, s: StatusInput, f: Facts, m: Memory): ItemS
     case 'instalar_apps': return b(s.install);
     case 'vpn': return b(s.vpn);
     case 'modelo': return b(s.model);
+    case 'ecra_completo': return b(!!s.fullScreen);
+    case 'multimedia': return b(!!s.media);
+    case 'camara': return b(!!s.camera);
     default: return 'falta';
   }
 }
@@ -301,6 +316,12 @@ export function bluetoothPermissions(sdk: number, hasGms: boolean): string[] {
   return ['android.permission.ACCESS_FINE_LOCATION'];
 }
 
+/** Fotografias, vídeos e áudio: Android 13 ou seguinte por tipo; antes, a leitura do armazenamento. */
+export function mediaPermissions(sdk: number): string[] {
+  if (sdk >= 33) return ['android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO', 'android.permission.READ_MEDIA_AUDIO'];
+  return ['android.permission.READ_EXTERNAL_STORAGE'];
+}
+
 /** Autorizações de execução pedidas pela janela do Android em cada passo (vazio: o passo abre um ecrã das definições). */
 export function runtimePermissions(id: SetupId, f: Facts): string[] {
   switch (id) {
@@ -309,6 +330,8 @@ export function runtimePermissions(id: SetupId, f: Facts): string[] {
     case 'calendario': return ['android.permission.READ_CALENDAR', 'android.permission.WRITE_CALENDAR'];
     case 'actividade': return f.sdk >= 29 ? ['android.permission.ACTIVITY_RECOGNITION'] : [];
     case 'bluetooth': return bluetoothPermissions(f.sdk, f.hasGms);
+    case 'multimedia': return mediaPermissions(f.sdk);
+    case 'camara': return ['android.permission.CAMERA'];
     default: return [];
   }
 }

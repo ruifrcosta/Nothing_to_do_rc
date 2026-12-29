@@ -134,7 +134,7 @@ export function PlayButton({ playing, onPress, label, size = 48 }: { playing: bo
   return (
     <Pressable onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={label} hitSlop={8}
       style={({ pressed }) => ({ width: size, height: size, borderRadius: size / 2, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-      {playing ? <PauseGlyph size={size * 0.36} color="#FFFFFF" /> : <PlayGlyph size={size * 0.38} color="#FFFFFF" />}
+      {playing ? <PauseGlyph size={size * 0.36} color={theme.accentInk} /> : <PlayGlyph size={size * 0.38} color={theme.accentInk} />}
     </Pressable>
   );
 }

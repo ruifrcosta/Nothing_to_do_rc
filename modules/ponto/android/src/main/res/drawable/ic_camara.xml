@@ -1,0 +1,5 @@
+<!-- Câmara do NOTHING: corpo de traço fino com a objectiva (botões do ecrã da câmara). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:fillColor="#00000000" android:strokeLineJoin="round" android:pathData="M6,7h2.5l1.5,-2.5h4l1.5,2.5h2.5a3,3 0,0 1,3 3v7a3,3 0,0 1,-3 3h-12a3,3 0,0 1,-3 -3v-7a3,3 0,0 1,3 -3z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:fillColor="#00000000" android:pathData="M12,9.9a3.6,3.6 0,1 1,0 7.2a3.6,3.6 0,1 1,0 -7.2z" />
+</vector>

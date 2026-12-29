@@ -24,17 +24,30 @@ const PERMS_LAUNCHER = [
 ];
 const PERMS_HEALTH_PREFIX = 'android.permission.health.';
 
-function soloManifest(manifest, { usesHealth, adBlock = false }) {
+// Relógio do NOTHING (alarmes que tocam pelo próprio NOTHING): só o launcher e a app autónoma Relógio.
+const CLOCK = [['activity', 'relogio.AlarmActivity'], ['service', 'relogio.AlarmService'], ['receiver', 'relogio.ClockReceiver'], ['receiver', 'relogio.ClockBootReceiver']];
+const PERMS_CLOCK = ['android.permission.USE_FULL_SCREEN_INTENT', 'android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED', 'android.permission.USE_EXACT_ALARM'];
+// Câmara do NOTHING (CameraX): o launcher e as apps que fotografam (Saúde, nas Calorias, e Notas).
+const CAMERA = [['activity', 'camara.CamaraActivity']];
+const PERMS_CAMERA = ['android.permission.CAMERA'];
+const CAMERA_APPS = ['saude', 'notas'];
+// Ficheiros e Galeria: leitura das fotografias, vídeos e áudio só no launcher e na app autónoma Ficheiros.
+const PERMS_MEDIA = ['android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO', 'android.permission.READ_MEDIA_AUDIO', 'android.permission.READ_MEDIA_VISUAL_USER_SELECTED'];
+
+function soloManifest(manifest, { usesHealth, adBlock = false, app: soloApp = null }) {
   manifest.manifest.$['xmlns:tools'] = manifest.manifest.$['xmlns:tools'] || 'http://schemas.android.com/tools';
   const app = manifest.manifest.application[0];
-  const remove = [...LAUNCHER_ONLY, ...(usesHealth ? [] : HEALTH), ...(adBlock ? [] : ADBLOCK)];
+  const clock = soloApp === 'relogio';
+  const camera = CAMERA_APPS.includes(soloApp);
+  const media = soloApp === 'ficheiros';
+  const remove = [...LAUNCHER_ONLY, ...(usesHealth ? [] : HEALTH), ...(adBlock ? [] : ADBLOCK), ...(clock ? [] : CLOCK), ...(camera ? [] : CAMERA)];
   for (const [tag, cls] of remove) {
     const name = `expo.modules.ponto.${cls}`;
     app[tag] = (app[tag] || []).filter((e) => e.$['android:name'] !== name);
     app[tag].push({ $: { 'android:name': name, 'tools:node': 'remove' } });
   }
   const perms = manifest.manifest['uses-permission'] || [];
-  const dropList = adBlock ? PERMS_LAUNCHER : [...PERMS_LAUNCHER, ...PERMS_ADBLOCK];
+  const dropList = [...PERMS_LAUNCHER, ...(adBlock ? [] : PERMS_ADBLOCK), ...(clock ? [] : PERMS_CLOCK), ...(camera ? [] : PERMS_CAMERA), ...(media ? [] : PERMS_MEDIA)];
   const drop = new Set(dropList);
   const kept = perms.filter((p) => !drop.has(p.$['android:name']) && (usesHealth || !p.$['android:name'].startsWith(PERMS_HEALTH_PREFIX)));
   for (const name of dropList) kept.push({ $: { 'android:name': name, 'tools:node': 'remove' } });
@@ -52,7 +65,7 @@ module.exports = function withSolo(config, props = {}) {
   return withAndroidManifest(config, (c) => {
     // adBlock: por defeito só na app autónoma Navegador (app.config.js pode passar o valor explicitamente).
     const adBlock = props.adBlock !== undefined ? !!props.adBlock : process.env.NOTHING_APP === 'navegador';
-    c.modResults = soloManifest(c.modResults, { usesHealth: !!props.usesHealth, adBlock });
+    c.modResults = soloManifest(c.modResults, { usesHealth: !!props.usesHealth, adBlock, app: process.env.NOTHING_APP || null });
     return c;
   });
 };

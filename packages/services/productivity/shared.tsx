@@ -76,7 +76,7 @@ export function Check({ on, onPress, label }: { on: boolean; onPress: () => void
     <Pressable onPress={() => { tap(on ? 'select' : 'success'); onPress(); }} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label}
       style={({ pressed }) => ({ width: 28, height: 28, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.9 : 1 }] })}>
       <Animated.View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: on ? 0 : 1.5, borderColor: theme.muted, backgroundColor: on ? theme.accent : 'transparent', alignItems: 'center', justifyContent: 'center', transform: [{ scale: pop }] }}>
-        {on && <View style={{ width: 12, height: 7, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: '#FFFFFF', transform: [{ rotate: '-45deg' }], marginTop: -3 }} />}
+        {on && <View style={{ width: 12, height: 7, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: theme.accentInk, transform: [{ rotate: '-45deg' }], marginTop: -3 }} />}
       </Animated.View>
     </Pressable>
   );
@@ -131,7 +131,7 @@ export function SwipeRow({ children, onRight, onLeft, rightLabel = 'Concluir', l
     <View style={{ overflow: 'hidden' }}>
       {dir !== 0 && (
         <View style={[StyleSheet.absoluteFill, { flexDirection: 'row', alignItems: 'center', justifyContent: dir > 0 ? 'flex-start' : 'flex-end', paddingHorizontal: 16, backgroundColor: dir > 0 ? theme.accent : theme.invert }]}>
-          <T size={14} weight="700" style={{ color: dir > 0 ? '#FFFFFF' : theme.onInvert }}>{dir > 0 ? rightLabel : leftLabel}</T>
+          <T size={14} weight="700" style={{ color: dir > 0 ? theme.accentInk : theme.onInvert }}>{dir > 0 ? rightLabel : leftLabel}</T>
         </View>
       )}
       <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: x }], backgroundColor: theme.card }}>{children}</Animated.View>

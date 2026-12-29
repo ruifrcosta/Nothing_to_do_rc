@@ -103,6 +103,14 @@ object TextRules {
         return before.length - i
     }
 
+    /** Quantos caracteres andar para a direita até ao fim da palavra seguinte (salta espaços e pontuação antes dela). */
+    fun charsToNextWordEnd(after: CharSequence): Int {
+        var i = 0
+        while (i < after.length && !isWordChar(after[i])) i++
+        while (i < after.length && isWordChar(after[i])) i++
+        return i
+    }
+
     /** Aplica a forma de maiúsculas de 'like' a 'word': Tudo, Primeira ou nada. */
     fun matchCase(word: String, like: String): String {
         if (like.isEmpty() || word.isEmpty()) return word

@@ -24,17 +24,19 @@ Em qualquer campo, toque sem largar no espaço para mudar de teclado. Quando há
 
 - Acentos por toque longo, a deslizar até à opção: á à â ã, é ê è, í, ó ô õ, ú ü, ç, ñ e outros. A primeira opção fica escolhida se largar sem mexer.
 - Sem a fila de números, o toque longo na primeira fila dá o algarismo (q dá 1, w dá 2 e assim por diante).
-- Símbolos em duas páginas; toque longo no € dá Kz, $, £ e ¥.
+- Símbolos em duas páginas; toque longo no € dá Kz, $, £ e ¥. Na página de símbolos, um espaço a seguir a um sinal (20€, depois espaço) volta às letras; a seguir a um algarismo fica nos números, para escrever 923 000 000. O apóstrofo também volta às letras.
 - A tecla Enter mostra a acção do campo: Enviar, Ir, Pesquisar, Seguinte, Concluído ou Anterior. Em campos de várias linhas muda de linha.
 
 ## Escrita
 
-- Toque: cada tecla vai até meio do espaço para as vizinhas e as teclas das pontas até à margem, por isso um toque ao lado conta para a tecla mais próxima. Deslizar o dedo para outra letra antes de largar escreve essa letra. Com dois dedos seguidos, o segundo confirma a tecla do primeiro.
+- Toque: cada tecla vai até meio do espaço para as vizinhas e as teclas das pontas até à margem, por isso um toque ao lado conta para a tecla mais próxima. Com o deslize desligado, deslizar o dedo para outra letra antes de largar escreve essa letra. Com dois dedos seguidos, o segundo confirma a tecla do primeiro.
+- Deslize: passe o dedo pelas letras da palavra sem levantar. O teclado escolhe a palavra, põe um espaço antes dela (salvo a seguir a parêntese, aspas, barra ou arroba) e mostra outras duas propostas na faixa; tocar numa troca a palavra. Apagar logo a seguir tira a palavra inteira e o espaço que o deslize pôs. Letras escritas a seguir continuam a palavra. Com Shift ligado sai com maiúscula; com maiúsculas fixas, toda em maiúsculas. Só nas letras, em campos de texto com sugestões (nunca em palavras-passe, emails ou endereços), e só em português (em inglês não há lista de palavras). Uma linha fina na cor de destaque segue o dedo no cimo do teclado e o rasto do dedo pode ser desligado.
 - Maiúsculas: um toque na seta liga para uma letra; dois toques seguidos (ou toque longo) fixam; mais um desliga. Maiúscula automática no início da frase, só quando o campo a pede, sem disparar depois de abreviaturas como Sr., Dr., Eng. ou de iniciais.
 - Dois espaços seguidos depois de uma palavra escrevem ponto final e espaço.
 - Apagar: um toque apaga um carácter (um emoji composto conta como um). A segurar, repete e acelera; depois de cerca de vinte repetições apaga palavras inteiras. Deslizar para a esquerda no apagar marca palavras inteiras; ao largar apaga-as; voltar à direita cancela.
 - Deslizar no espaço move o cursor, uma letra por passo.
-- Vibração ao tocar (segue também a definição de vibração ao tocar do Android) e som das teclas opcional (só com o telefone em modo normal).
+- Vibração ao tocar, curta, com três forças: leve (o tique mais curto do telefone), média (o toque de teclado do Android) e forte (um clique). Segue a definição de vibração ao tocar do Android. Os passos do cursor e o início de um deslize usam sempre a leve. Som das teclas opcional, com três volumes (só com o telefone em modo normal).
+- Pontuação inteligente (ligada por defeito): sem espaço antes de , . ! ? (e também antes de ; e : quando o espaço foi posto pelo teclado, para :) e ;) continuarem a funcionar) e espaço antes da palavra seguinte a seguir a , ; ! ? (números não: 3,5 e 10:30 ficam iguais). Depois de ! ou ? a palavra seguinte começa com maiúscula. Fechar aspas e parênteses sozinho é opcional: escreve o par, deixa o cursor no meio e passa por cima do fecho quando se escreve o fecho.
 - Balão por cima da tecla premida, que pode ser desligado.
 
 ## Sugestões e correcção
@@ -43,8 +45,12 @@ Em qualquer campo, toque sem largar no espaço para mudar de teclado. Quando há
 - O motor completa palavras, corrige erros de uma tecla (tecla vizinha, letra a mais, letra a menos, duas letras trocadas) e acentos em falta (nao fica não, voce fica você). Prefere a grafia anterior ao Acordo de 1990 quando a pessoa escreve sem a consoante (acao fica acção, otimo fica óptimo, direcao fica direcção).
 - Desfazer: um toque no apagar logo a seguir a uma correcção volta à palavra escrita, e essa palavra deixa de ser corrigida no campo.
 - A correcção automática pode ser desligada. Nunca corrige nomes, filtros, emails, endereços web, números nem palavras-passe.
-- Palavra seguinte: depois de um espaço, a faixa sugere a palavra que costuma vir a seguir (por exemplo bom dia, muito obrigado), a partir de uma pequena tabela escrita para o NOTHING e das sequências que a pessoa escreve.
-- Sem sugestões, a faixa mostra as ferramentas: emojis, área de transferência (se ligada), voz, uma mão e definições. Os três pontos à esquerda mostram as ferramentas a qualquer momento.
+- Palavra seguinte: depois de um espaço, a faixa sugere a palavra que costuma vir a seguir (por exemplo bom dia, muito obrigado, por favor), a partir de uma pequena tabela escrita para o NOTHING e dos pares de palavras que a pessoa escreve (aprendidos no telefone; depois de umas vezes passam à frente da tabela). Os pares também ajudam a correcção e o deslize a escolher. Esta aprendizagem pode ser desligada à parte. No início da frase as sugestões vêm com maiúscula; com maiúsculas fixas, em maiúsculas.
+- Contracções: verbo e pronome escritos juntos ganham hífen (ligote fica ligo-te, chamase fica chama-se, dame fica dá-me, fimdesemana fica fim-de-semana). Em inglês, dont fica don't, im fica I'm e i fica I.
+- Abreviaturas de mensagens: vc, tb, obg, pf, hj, fds, msg e outras mostram a palavra inteira no meio da faixa, mas nunca são trocadas sozinhas.
+- Emojis nas sugestões (podem ser desligados): para algumas palavras (obrigado, parabéns, café, Angola e outras) aparece um emoji à direita da faixa; tocar escreve-o depois da palavra. Só aparecem emojis que a letra do telefone sabe desenhar.
+- Barra de ferramentas (ligada por defeito): por cima das sugestões, com área de transferência (se ligada), emojis, teclas de cursor, voz, uma mão e definições. A seta à direita fecha-a; com a barra fechada, os três pontos à esquerda da faixa voltam a abri-la. A escolha fica guardada. Desligada nas definições, as ferramentas aparecem na faixa quando não há sugestões, como antes. Com a barra aberta e o histórico da área de transferência ligado, um texto copiado no último minuto e meio aparece na faixa para colar com um toque.
+- Teclas de cursor: no lugar das letras, setas (repetem a segurar), palavra anterior e seguinte, início e fim, Seleccionar (as setas passam a seleccionar), Tudo, Copiar, Cortar, Colar, Apagar e ABC para voltar.
 
 ## Extras
 
@@ -52,7 +58,8 @@ Em qualquer campo, toque sem largar no espaço para mudar de teclado. Quando há
 - Área de transferência: desligada por defeito. Ligada, guarda os textos copiados na última hora, só em memória, até 20. Nunca guarda textos marcados como sensíveis pelo Android nem texto copiado num campo de palavra-passe, e não aparece em campos de palavra-passe. Botão Limpar no painel e nas definições; toque sem largar num texto tira-o da lista.
 - Voz: se houver um teclado de voz activo no Android, muda para ele; sem isso, usa o reconhecimento de voz do Android dentro do teclado, de preferência no próprio telefone, e precisa da autorização de microfone do NOTHING. Em telefones sem serviço de reconhecimento (por exemplo, Huawei sem serviços Google) o teclado diz que a voz não está disponível.
 - Uma mão: teclas encostadas à esquerda ou à direita. Do lado livre, a seta passa o teclado para o outro lado e o rectângulo volta ao teclado inteiro.
-- Tema: Segue o NOTHING (escuro ou claro como a app, Enter na cor de destaque, por defeito #E5322D), Cores do sistema (Material You, Android 12 ou superior) ou um dos oito temas de cores. A palavra NOTHING no espaço usa a letra Doto.
+- Tema: Segue o NOTHING (escuro ou claro como a app, ou as cores do tema activo do NOTHING, Enter na cor de destaque, por defeito #E5322D), Cores do sistema (Material You, Android 12 ou superior) ou um dos oito temas de cores. Um só destaque: o Enter, o ponto da sugestão principal, a opção escolhida nos acentos e a linha fina de cima. Letra matricial (Doto) no espaço e na faixa de sugestões, opcional.
+- Desenho: grelha certa com intervalos claros entre teclas, cinco alturas de tecla (mínimo, compacto, normal, alto, máximo) iguais em letras e símbolos, tecla premida que encolhe um pouco e cor que desvanece em cerca de um décimo de segundo ao largar. Com a voz, a linha fina de cima cresce com o som.
 - Acessibilidade: com o TalkBack, cada tecla é lida e escreve-se ao levantar o dedo.
 
 ## Privacidade
@@ -78,12 +85,15 @@ Em qualquer campo, toque sem largar no espaço para mudar de teclado. Quando há
 | --- | --- |
 | `KeyboardService.kt` | Serviço do teclado: campo actual, composição da palavra, correcção e desfazer, apagar, cursor, painéis, voz, área de transferência |
 | `KeyboardModule.kt` | Ponte para a app: guardar definições, activar, escolher, estado, apagar palavras e histórico, modo de uma mão |
-| `keyboard/KeyboardView.kt` | Vista única em Canvas: faixa, teclas, balão, acentos, toque, acessibilidade |
+| `keyboard/KeyboardView.kt` | Vista única em Canvas: barra, faixa, teclas, balão, acentos, teclas de cursor, rasto do deslize, linha fina, toque, acessibilidade |
 | `keyboard/Layouts.kt` | Disposições, geometria, toque com tecla mais próxima, vizinhança das teclas |
 | `keyboard/Editor.kt` | Regras do campo a partir de inputType e imeOptions |
 | `keyboard/TextRules.kt` | Maiúsculas automáticas, ponto com dois espaços, palavras, repetição do apagar |
 | `keyboard/Dictionary.kt` | Lista de palavras compacta, procura sem acentos e por prefixo |
-| `keyboard/Suggest.kt` | Sugestões, correcção e palavra seguinte |
+| `keyboard/Suggest.kt` | Sugestões, correcção, contracções, abreviaturas, emojis e palavra seguinte |
+| `keyboard/Glide.kt` | Escrita por deslize: teclas, traço, índice por primeira e última tecla, descodificador |
+| `keyboard/Phrases.kt` | Abreviaturas, contracções e emojis sugeridos |
+| `keyboard/Punct.kt` | Pontuação inteligente, pares de aspas e parênteses, regresso às letras nos símbolos |
 | `keyboard/UserWords.kt` | Palavras aprendidas e pares, com limites e gravação em texto |
 | `keyboard/KeyboardStore.kt` | Dados partilhados: lista, palavras aprendidas, emojis recentes, histórico |
 | `keyboard/KeyboardPrefs.kt` | Definições lidas da app e cores (NOTHING, Material You, temas) |
@@ -91,8 +101,16 @@ Em qualquer campo, toque sem largar no espaço para mudar de teclado. Quando há
 | `modules/ponto/keyboard.ts` | Tipos, definições por defeito e envio para o Android |
 | `launcher/apps/ponto/keyboardSettings.tsx` | Ecrã de definições do teclado |
 
+## Escrita por deslize: como funciona
+
+- O traço do dedo e as teclas ficam num espaço normalizado (uma tecla tem largura 1), por isso o resultado não depende da largura do ecrã, da altura das teclas nem do modo de uma mão. O traço guarda no máximo 512 pontos em memória fixa: mover o dedo não cria objectos.
+- O traço é reamostrado em 48 pontos à mesma distância. Só se comparam as palavras que começam numa das quatro teclas mais perto do início e acabam numa das quatro mais perto do fim (índice por primeira e última tecla, feito numa linha de fundo em cerca de 30 ms quando a lista é lida). Palavras com caminho muito mais curto ou mais comprido do que o traço ficam de fora.
+- Primeira passagem: distância média ponto a ponto entre o traço e o caminho da palavra (centros das teclas). As 40 melhores passam à segunda: alinhamento elástico com banda (aceita velocidades diferentes ao longo do traço) e verificação, por programação dinâmica, de que o dedo passou perto de cada letra pela ordem. A pontuação junta a semelhança, a frequência da palavra e a palavra anterior.
+- As palavras aprendidas (nomes, palavras novas) também entram.
+
 ## Verificação
 
-- `scripts/kotlin/check-keyboard.sh` compila as partes sem Android (disposições, toque, regras do campo, maiúsculas, lista, sugestões, correcção, aprendizagem) e corre 88 verificações na JVM. Variável `KOTLINC` com o caminho do compilador Kotlin.
+- `scripts/kotlin/check-keyboard.sh` compila as partes sem Android (disposições, toque, regras do campo, maiúsculas, lista, sugestões, correcção, contracções, abreviaturas, emojis, aprendizagem e pares, pontuação inteligente, deslize) e corre 135 verificações na JVM. Variável `KOTLINC` com o caminho do compilador Kotlin.
+- Deslize, na JVM, com traços sintéticos para 94 palavras portuguesas comuns (erro de cerca de um quarto de tecla em cada letra, cantos arredondados, pontos irregulares e tremor; três traços por palavra): primeira proposta certa em 94%, certa entre as três primeiras em 100%. Com traços desleixados (um terço de tecla de erro): 99% entre as três primeiras, 93% à primeira. Com cantos muito cortados (deslize rápido): 100% entre as três primeiras, 94% à primeira. Cerca de 0,7 ms por palavra, com cerca de 680 palavras comparadas.
 - `__tests__/teclado.test.ts` verifica as definições enviadas ao Android, a lista de palavras e a licença, a ausência de rede e de registo no código do teclado e o texto sem travessões.
-- No telefone falta confirmar: velocidade de abertura, toque e balões, voz, área de transferência, painel de emojis, modo de uma mão e TalkBack.
+- No telefone falta confirmar: velocidade de abertura, toque e balões, deslize com o dedo a sério (os números acima são de traços sintéticos), vibração nas três forças, voz e linha de cima, área de transferência, painel de emojis, teclas de cursor nas várias apps, barra de ferramentas, modo de uma mão e TalkBack.

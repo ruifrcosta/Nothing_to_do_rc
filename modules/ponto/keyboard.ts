@@ -9,6 +9,10 @@ export type KeyboardState = {
   clips: number;
   oneHanded: OneHanded;
   materialYou: boolean;
+  /** Pares de palavras aprendidos (palavra seguinte). Versões antigas do Android não o mandam. */
+  learnedPairs?: number;
+  /** O índice da escrita por deslize já está pronto no teclado. */
+  glideReady?: boolean;
 };
 
 /** Funções nativas do teclado do NOTHING (KeyboardModule.kt). Só existem na app Android instalada. */
@@ -27,7 +31,9 @@ export type KeyboardNative = {
 export const Keyboard: KeyboardNative | null = Platform.OS === 'android' ? requireOptionalNativeModule<KeyboardNative>('PontoKeyboard') : null;
 
 export type KeyShape = 'arredondado' | 'quadrado' | 'pilula' | 'contorno';
-export type KeyHeight = 'compacto' | 'normal' | 'alto';
+export type KeyHeight = 'minimo' | 'compacto' | 'normal' | 'alto' | 'maximo';
+export type HapticStrength = 'leve' | 'media' | 'forte';
+export type SoundVolume = 'baixo' | 'medio' | 'alto';
 export type KeyboardLayout = 'pt' | 'en';
 export type OneHanded = 'off' | 'left' | 'right';
 
@@ -71,19 +77,45 @@ export type KeyboardPrefs = {
   clipboard: boolean;
   spaceCursor: boolean;
   deleteSwipe: boolean;
+  /** Escrita por deslize: passar o dedo pelas letras sem levantar. */
+  glide: boolean;
+  /** Rasto do dedo ao deslizar. */
+  glideTrail: boolean;
+  /** Aprender a palavra que costuma vir a seguir (pares de palavras). */
+  learnPairs: boolean;
+  /** Sem espaço antes de , . ! ? ; : e com espaço depois. */
+  smartPunct: boolean;
+  /** Fechar aspas e parênteses sozinho. */
+  autoPairs: boolean;
+  /** Barra de ferramentas por cima das sugestões. */
+  toolbar: boolean;
+  /** Emojis sugeridos para algumas palavras. */
+  emojiSuggest: boolean;
+  /** Letra matricial no espaço e na faixa de sugestões. */
+  dotMatrix: boolean;
+  hapticStrength: HapticStrength;
+  soundVolume: SoundVolume;
 };
 
 export const DEFAULT_KEYBOARD: KeyboardPrefs = {
   theme: THEME_NOTHING, height: 'normal', haptic: true, sound: false, preview: true, numberRow: false, layout: 'pt',
   suggestions: true, autoCorrect: true, autoCaps: true, doubleSpace: true, learn: true, clipboard: false,
   spaceCursor: true, deleteSwipe: true,
+  glide: true, glideTrail: true, learnPairs: true, smartPunct: true, autoPairs: false, toolbar: true,
+  emojiSuggest: true, dotMatrix: true, hapticStrength: 'media', soundVolume: 'medio',
 };
+
+export const KEY_HEIGHTS: KeyHeight[] = ['minimo', 'compacto', 'normal', 'alto', 'maximo'];
+const HAPTICS: HapticStrength[] = ['leve', 'media', 'forte'];
+const VOLUMES: SoundVolume[] = ['baixo', 'medio', 'alto'];
 
 /** Junta definições guardadas (de versões antigas, sem os campos novos) com os valores por defeito. */
 export function normalizeKeyboardPrefs(p: Partial<KeyboardPrefs> | null | undefined): KeyboardPrefs {
   const out: KeyboardPrefs = { ...DEFAULT_KEYBOARD, ...(p ?? {}) };
   if (out.layout !== 'pt' && out.layout !== 'en') out.layout = 'pt';
-  if (out.height !== 'compacto' && out.height !== 'normal' && out.height !== 'alto') out.height = 'normal';
+  if (!KEY_HEIGHTS.includes(out.height)) out.height = 'normal';
+  if (!HAPTICS.includes(out.hapticStrength)) out.hapticStrength = 'media';
+  if (!VOLUMES.includes(out.soundVolume)) out.soundVolume = 'medio';
   const known = out.theme === THEME_NOTHING || out.theme === THEME_SYSTEM || KEYBOARD_THEMES.some((t) => t.id === out.theme);
   if (!known) out.theme = THEME_NOTHING;
   return out;
@@ -100,6 +132,8 @@ export function keyboardPayload(prefs: KeyboardPrefs, accent: string): Record<st
     height: p.height, haptic: p.haptic, sound: p.sound, preview: p.preview, numberRow: p.numberRow, layout: p.layout,
     suggestions: p.suggestions, autoCorrect: p.autoCorrect, autoCaps: p.autoCaps, doubleSpace: p.doubleSpace,
     learn: p.learn, clipboard: p.clipboard, spaceCursor: p.spaceCursor, deleteSwipe: p.deleteSwipe,
+    glide: p.glide, glideTrail: p.glideTrail, learnPairs: p.learnPairs, smartPunct: p.smartPunct, autoPairs: p.autoPairs,
+    toolbar: p.toolbar, emojiSuggest: p.emojiSuggest, dotMatrix: p.dotMatrix, hapticStrength: p.hapticStrength, soundVolume: p.soundVolume,
   };
   if (t) Object.assign(base, { bg: t.bg, key: t.key, keyText: t.keyText, special: t.special, specialText: t.specialText, border: t.border ?? '' });
   return base;

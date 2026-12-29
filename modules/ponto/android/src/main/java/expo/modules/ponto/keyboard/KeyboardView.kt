@@ -3,6 +3,7 @@ package expo.modules.ponto.keyboard
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
@@ -19,15 +20,17 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeProvider
+import android.view.animation.AnimationUtils
 import expo.modules.ponto.Ponto
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Vista única do teclado: faixa de sugestões e ferramentas por cima, teclas por baixo, balão da tecla
- * premida e janela de acentos desenhados por cima. Tudo num Canvas, com Paint e geometria em cache,
- * sem criar objectos durante o toque. O serviço (KeyboardService) recebe as acções pela interface Host.
+ * Vista única do teclado: barra de ferramentas (opcional, pode ser fechada), faixa de sugestões, teclas,
+ * balão da tecla premida, janela de acentos, teclas de cursor, rasto do deslize e a linha fina de cima
+ * (deslize e voz). Tudo num Canvas, com Paint, geometria e textos em cache, sem criar objectos durante o toque.
+ * O serviço (KeyboardService) recebe as acções pela interface Host.
  */
 @SuppressLint("ViewConstructor")
 class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
@@ -41,33 +44,51 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         fun onSpaceSwipe(steps: Int)
         fun onDeleteSwipe(words: Int, done: Boolean)
         fun onSuggestion(index: Int)
+        fun onEmojiSuggestion()
+        fun onClipSuggestion()
         fun onTool(tool: Tool)
         fun onOneHanded(mode: String)
         fun onToolsToggled()
+        fun onToolbarCollapsed(collapsed: Boolean)
         fun onMessageTap()
+        /** O dedo começou a deslizar pelas letras. */
+        fun onGlideStart()
+        /** O dedo levantou no fim de um deslize. Devolve falso se não houve palavra (o teclado escreve a tecla). */
+        fun onGlide(path: GlidePath): Boolean
+        fun onEdit(action: EditAction)
         fun spaceSwipeEnabled(): Boolean
         fun deleteSwipeEnabled(): Boolean
+        fun glideEnabled(): Boolean
     }
 
     enum class Tool(val label: String) {
-        EMOJI("Emojis"), CLIPBOARD("Área de transferência"), VOICE("Escrever por voz"),
+        EMOJI("Emojis"), CLIPBOARD("Área de transferência"), CURSOR("Teclas de cursor"), VOICE("Escrever por voz"),
         ONE_HANDED("Teclado de uma mão"), SETTINGS("Definições do teclado")
+    }
+
+    /** Acções das teclas de cursor. repeat: repete enquanto o dedo fica em cima. */
+    enum class EditAction(val label: String, val repeat: Boolean = false) {
+        HOME("Início"), UP("Para cima", true), END("Fim"), SELECT_ALL("Tudo"),
+        LEFT("Para a esquerda", true), SELECT("Seleccionar"), RIGHT("Para a direita", true), COPY("Copiar"),
+        WORD_LEFT("Palavra anterior", true), DOWN("Para baixo", true), WORD_RIGHT("Palavra seguinte", true), PASTE("Colar"),
+        BACK("ABC"), CUT("Cortar"), DELETE("Apagar", true)
     }
 
     enum class Shift { OFF, ON, LOCKED }
 
-    private enum class Mode { NONE, KEY, POPUP, SPACE_SWIPE, DELETE_SWIPE, STRIP, SIDE, CONSUMED }
+    private enum class Mode { NONE, KEY, POPUP, SPACE_SWIPE, DELETE_SWIPE, STRIP, BAR, SIDE, CONSUMED, GLIDE, EDIT }
 
     // ---------- medidas ----------
     private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics)
     private fun sp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics)
 
     private val stripH = dp(44f)
-    private val padX = dp(3f)
+    private val toolbarH = dp(40f)
+    private val padX = dp(4f)
     private val padTop = dp(2f)
-    private val padBottom = dp(4f)
+    private val padBottom = dp(5f)
     private val gapX = dp(6f)
-    private val gapY = dp(9f)
+    private val gapY = dp(8f)
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop.toFloat()
     private val swipeStep = dp(11f)
     private val deleteStep = dp(26f)
@@ -78,16 +99,27 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     private var rowHeight = dp(54f)
     private var preview = true
     private var oneHanded = "off"
+    private var trailOn = true
+    private var dotMatrix = true
+    private var barOn = false
     private var grid: KeyGrid? = null
     var shift = Shift.OFF
         private set
     private var enterLabel: String? = null
-    private var slots = arrayOfNulls<String>(3)
-    private var slotText = arrayOfNulls<String>(3)
+    private var enterSize = 0f
+    private val slots = arrayOfNulls<String>(3)
+    private val slotText = arrayOfNulls<String>(3)
     private var slotAuto = false
+    private var emojiSlot: String? = null
+    private var clipChip: String? = null
+    private var clipChipText: String? = null
+    private var clipChipWidth = 0f
     private var tools: List<Tool> = listOf(Tool.EMOJI, Tool.VOICE, Tool.ONE_HANDED, Tool.SETTINGS)
     private var showTools = true
     private var message: String? = null
+    private var messageText: String? = null
+    private var editMode = false
+    private var editSelect = false
 
     // Toque.
     private var mode = Mode.NONE
@@ -97,39 +129,72 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     private var downIndex = -1
     private var stripIndex = -1
     private var popupOptions: List<String> = emptyList()
+    private var popupUpper: List<String> = emptyList()
     private var popupIndex = 0
     private val popupRect = RectF()
     private var popupCell = 0f
     private var swipeSent = 0
     private var deleteWords = 0
     private var pressedIndex = -1
+    private var editIndex = -1
+
+    // Animação ao largar uma tecla: a cor de premida desvanece.
+    private var fadeIndex = -1
+    private var fadeStart = 0L
+
+    // Deslize: traço normalizado para o descodificador e rasto em píxeis para desenhar.
+    private val glidePath = GlidePath()
+    private val trailX = FloatArray(TRAIL)
+    private val trailY = FloatArray(TRAIL)
+    private var trailHead = 0
+    private var trailCount = 0
+    private var trailFadeStart = 0L
+    private var glideStartDist = dp(40f)
+
+    // Linha fina de cima: deslize (segue o dedo) e voz (cresce com o som).
+    private var voiceOn = false
+    private var voiceLevel = 0f
+    private var lineX = 0f
 
     private val longPress = Runnable { onLongPressTimeout() }
+    private val editRepeat = object : Runnable {
+        override fun run() {
+            val a = EDIT_CELLS.getOrNull(editIndex) ?: return
+            if (mode != Mode.EDIT || !a.repeat) return
+            host.onEdit(a)
+            postDelayed(this, 55L)
+        }
+    }
 
     // ---------- desenho em cache ----------
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val icon = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val label = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT }
     private val small = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    private val editPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = sp(14f) }
     private val stripPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = sp(16f) }
     private val stripBold = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = sp(16f); typeface = Typeface.DEFAULT_BOLD }
+    private val emojiPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = sp(22f) }
     private val spacePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = sp(13f) }
+    private val doto: Typeface? = try { Ponto.font(ctx) } catch (e: Exception) { null }
     private val rect = RectF()
     private val path = Path()
     private val boundsTmp = Rect()
+    private val editRects = FloatArray(EDIT_CELLS.size * 4)
 
     init {
         isHapticFeedbackEnabled = true
         isSoundEffectsEnabled = false
         contentDescription = "Teclado NOTHING"
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
-        try { spacePaint.typeface = Ponto.font(ctx) } catch (e: Exception) {}
     }
 
     // ---------- configuração ----------
 
-    fun configure(layout: LayoutDef, palette: Palette, settings: KbSettings, enterLabel: String?) {
+    /** Aplica disposição, cores e definições. barVisible: a barra de ferramentas está aberta. */
+    fun configure(layout: LayoutDef, palette: Palette, settings: KbSettings, enterLabel: String?, barVisible: Boolean = false) {
         val oldHeight = preferredHeight()
         val oldOneHanded = oneHanded
         this.layoutDef = layout
@@ -137,10 +202,14 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         this.enterLabel = enterLabel
         this.preview = settings.preview
         this.oneHanded = settings.oneHanded
+        this.trailOn = settings.glideTrail
+        this.barOn = barVisible
+        this.dotMatrix = settings.dotMatrix
         val land = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        val base = when (settings.height) { "compacto" -> 48f; "alto" -> 60f; else -> 54f } * (if (land) 0.76f else 1f)
+        val base = settings.rowDp * (if (land) 0.76f else 1f)
         // Altura igual em letras e símbolos: as filas dividem a altura das letras (com ou sem fila de números).
         rowHeight = if (layout.numeric) dp(base * 1.12f) else dp(base) * (if (settings.numberRow) 5 else 4) / layout.rows.size
+        if (layout.numeric) editMode = false
         applyColors()
         cancelTouch()
         rebuildGrid()
@@ -154,23 +223,52 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         invalidate()
     }
 
-    fun setEnterLabel(l: String?) { if (l != enterLabel) { enterLabel = l; invalidate() } }
+    fun setEnterLabel(l: String?) { if (l != enterLabel) { enterLabel = l; computeEnterSize(); invalidate() } }
 
-    /** Sugestões: items[0] vai para o meio. auto: a do meio será aplicada ao escrever espaço. */
-    fun setSuggestions(items: List<String>, auto: Boolean) {
+    /** Sugestões: items[0] vai para o meio. auto: a do meio será aplicada ao escrever espaço. emoji: vai para a direita. */
+    fun setSuggestions(items: List<String>, auto: Boolean, emoji: String? = null) {
         slots[0] = items.getOrNull(1); slots[1] = items.getOrNull(0); slots[2] = items.getOrNull(2)
+        emojiSlot = emoji
         slotAuto = auto && items.isNotEmpty()
-        showTools = items.isEmpty()
-        message = null
+        showTools = items.isEmpty() && emoji == null
+        message = null; messageText = null
+        prepareSlots()
+        invalidate()
+    }
+
+    /** Texto copiado há pouco, mostrado na faixa para colar com um toque (null para tirar). */
+    fun setClipChip(text: String?) {
+        if (text == clipChip) return
+        clipChip = text
         prepareSlots()
         invalidate()
     }
 
     fun setTools(list: List<Tool>) { tools = list; invalidate() }
 
-    fun toggleTools() { showTools = !showTools || slots.all { it == null }; message = null; invalidate() }
+    fun toggleTools() { showTools = !showTools || (slots.all { it == null } && emojiSlot == null); message = null; messageText = null; invalidate() }
 
-    fun setMessage(text: String?) { message = text; invalidate() }
+    fun setMessage(text: String?) { message = text; prepareMessage(); invalidate() }
+
+    /** Teclas de cursor no lugar das letras. */
+    fun setEditMode(on: Boolean) {
+        if (on == editMode) return
+        cancelTouch()
+        editMode = on
+        if (!on) editSelect = false
+        invalidate()
+    }
+
+    val inEditMode: Boolean get() = editMode
+
+    fun setEditSelect(on: Boolean) { if (on != editSelect) { editSelect = on; invalidate() } }
+
+    /** Voz: liga a linha fina de cima; level de 0 a 1 faz a linha crescer com o som. */
+    fun setVoice(on: Boolean, level: Float = 0f) {
+        voiceOn = on
+        voiceLevel = level.coerceIn(0f, 1f)
+        invalidate()
+    }
 
     private fun prepareSlots() {
         val w = cellWidth() - dp(8f)
@@ -178,6 +276,14 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
             val s = slots[i]
             slotText[i] = if (s == null) null else TextUtils.ellipsize(s, if (i == 1 && slotAuto) stripBold else stripPaint, max(w, 1f), TextUtils.TruncateAt.END).toString()
         }
+        val c = clipChip
+        clipChipText = if (c == null) null else TextUtils.ellipsize(c.replace('\n', ' '), stripPaint, max(width * 0.6f, 1f), TextUtils.TruncateAt.END).toString()
+        clipChipWidth = clipChipText?.let { stripPaint.measureText(it) } ?: 0f
+    }
+
+    private fun prepareMessage() {
+        val m = message
+        messageText = if (m == null) null else TextUtils.ellipsize(m, stripPaint, max(width - stripLeft() * 1.5f, 1f), TextUtils.TruncateAt.END).toString()
     }
 
     private fun applyColors() {
@@ -185,24 +291,62 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         small.color = palette.hint
         stripPaint.color = palette.keyText
         stripBold.color = palette.keyText
+        editPaint.color = palette.keyText
         spacePaint.color = Palette.blend(palette.key, palette.keyText, 0.45f)
+        val face = if (dotMatrix && doto != null) doto else null
+        spacePaint.typeface = face ?: Typeface.DEFAULT
+        spacePaint.textSize = if (face != null) sp(14f) else sp(12f)
+        spacePaint.letterSpacing = if (face != null) 0.08f else 0.2f
+        stripPaint.typeface = face ?: Typeface.DEFAULT
+        stripBold.typeface = if (face != null) Typeface.create(face, Typeface.BOLD) else Typeface.DEFAULT_BOLD
+        stripPaint.textSize = if (face != null) sp(17f) else sp(16f)
+        stripBold.textSize = stripPaint.textSize
     }
 
-    private fun keysWidth(): Float = if (oneHanded == "off") width.toFloat() else width * 0.82f
-    private fun keysOffset(): Float = if (oneHanded == "right") width * 0.18f else 0f
+    private fun barH(): Float = if (barOn) toolbarH else 0f
+    private fun stripTop(): Float = barH()
+    private fun stripBottom(): Float = barH() + stripH
+    private fun stripLeft(): Float = if (barOn) 0f else stripH
+    private fun keysTop(): Float = stripBottom() + padTop
 
     private fun rebuildGrid() {
         val w = if (width > 0) width.toFloat() else resources.displayMetrics.widthPixels.toFloat()
         val kw = if (oneHanded == "off") w else w * 0.82f
         val off = if (oneHanded == "right") w * 0.18f else 0f
-        grid = KeyGrid(layoutDef, kw, rowHeight, gapX, gapY, padX, stripH + padTop, off)
+        val g = KeyGrid(layoutDef, kw, rowHeight, gapX, gapY, padX, keysTop(), off)
+        grid = g
+        glideStartDist = g.unit * 0.9f
+        // Teclas de cursor: grelha de 4 por 4 na área das teclas.
+        val left = off + padX; val right = off + kw - padX
+        val top = keysTop(); val bottom = top + layoutDef.rows.size * rowHeight
+        val cw = (right - left) / 4f; val ch = (bottom - top) / 4f
+        for (i in EDIT_CELLS.indices) {
+            val col = EDIT_COL[i]; val row = EDIT_ROW[i]; val span = EDIT_SPAN[i]
+            editRects[i * 4] = left + col * cw + gapX / 2f
+            editRects[i * 4 + 1] = top + row * ch + gapY / 2f
+            editRects[i * 4 + 2] = left + (col + span) * cw - gapX / 2f
+            editRects[i * 4 + 3] = top + (row + 1) * ch - gapY / 2f
+        }
+        computeEnterSize()
         prepareSlots()
+        prepareMessage()
+    }
+
+    /** Tamanho da letra do Enter para caber na tecla, calculado ao configurar e não ao desenhar. */
+    private fun computeEnterSize() {
+        val l = enterLabel ?: return
+        val k = grid?.firstOf(KeyCode.ENTER) ?: return
+        label.typeface = Typeface.DEFAULT_BOLD
+        var size = sp(14f)
+        label.textSize = size
+        val max = k.width - dp(8f)
+        while (label.measureText(l) > max && size > sp(9f)) { size -= sp(1f); label.textSize = size }
+        enterSize = size
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec).let { if (it > 0) it else resources.displayMetrics.widthPixels }
-        val h = (stripH + padTop + layoutDef.rows.size * rowHeight + padBottom).toInt()
-        setMeasuredDimension(w, h)
+        setMeasuredDimension(w, preferredHeight())
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -210,47 +354,122 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         rebuildGrid()
     }
 
-    fun preferredHeight(): Int = (stripH + padTop + layoutDef.rows.size * rowHeight + padBottom).toInt()
+    /** Altura da vista: igual em todas as páginas do mesmo campo, para a janela do teclado não saltar. */
+    fun preferredHeight(): Int = (barH() + stripH + padTop + layoutDef.rows.size * rowHeight + padBottom).toInt()
 
     // ---------- desenho ----------
 
     override fun onDraw(canvas: Canvas) {
         canvas.drawColor(palette.bg)
+        val now = AnimationUtils.currentAnimationTimeMillis()
+        var animating = false
+        if (barOn) drawBar(canvas)
         drawStrip(canvas)
         val g = grid ?: return
-        for (i in g.keys.indices) drawKey(canvas, g.keys[i], i == pressedIndex)
+        if (editMode) drawEdit(canvas)
+        else {
+            val fadeT = if (fadeIndex >= 0) ((now - fadeStart).toFloat() / FADE_MS).coerceIn(0f, 1f) else 1f
+            if (fadeT >= 1f) fadeIndex = -1 else animating = true
+            for (i in g.keys.indices) drawKey(canvas, g.keys[i], i == pressedIndex, if (i == fadeIndex) 1f - fadeT else 0f)
+        }
         if (oneHanded != "off") drawSide(canvas)
-        if (mode == Mode.KEY && preview && pressedIndex >= 0) {
+        if (mode == Mode.KEY && preview && pressedIndex >= 0 && !editMode) {
             val k = g.keys[pressedIndex]
             if (k.def.code == KeyCode.CHAR) drawPreview(canvas, k)
         }
         if (mode == Mode.POPUP) drawPopup(canvas)
+        if (trailCount > 1 && trailOn) animating = drawTrail(canvas, now) || animating
+        if (mode == Mode.GLIDE || voiceOn) { drawLine(canvas, now); animating = animating || voiceOn }
+        if (animating) postInvalidateOnAnimation()
     }
 
-    private fun cellWidth(): Float = (max(width, 1).toFloat() - stripH) / 3f
+    private fun cellWidth(): Float = (max(width, 1).toFloat() - stripLeft()) / 3f
+
+    /** Linha fina de cima, à maneira das luzes Glyph: fraca em toda a largura e um troço forte que segue o dedo ou a voz. */
+    private fun drawLine(canvas: Canvas, now: Long) {
+        val h = dp(2f)
+        val c = palette.line
+        fill.color = Color.argb(70, Color.red(c), Color.green(c), Color.blue(c))
+        canvas.drawRect(0f, 0f, width.toFloat(), h, fill)
+        fill.color = c
+        if (mode == Mode.GLIDE) {
+            val half = dp(36f)
+            canvas.drawRect(max(0f, lineX - half), 0f, min(width.toFloat(), lineX + half), h, fill)
+        } else {
+            // Voz: largura com o som e um pulsar lento enquanto está calado.
+            val pulse = 0.06f + 0.04f * kotlin.math.sin(now / 260.0).toFloat()
+            val half = width * max(pulse, voiceLevel) / 2f
+            canvas.drawRect(width / 2f - half, 0f, width / 2f + half, h, fill)
+        }
+    }
+
+    private fun drawTrail(canvas: Canvas, now: Long): Boolean {
+        var alphaMul = 1f
+        if (mode != Mode.GLIDE) {
+            alphaMul = 1f - (now - trailFadeStart).toFloat() / TRAIL_FADE_MS
+            if (alphaMul <= 0f) { trailCount = 0; return false }
+        }
+        val c = palette.line
+        val n = trailCount
+        for (i in 1 until n) {
+            val a = (trailHead - n + i - 1 + TRAIL) % TRAIL
+            val b = (trailHead - n + i + TRAIL) % TRAIL
+            val f = i.toFloat() / n
+            trailPaint.strokeWidth = dp(1.5f) + dp(3.5f) * f
+            trailPaint.color = Color.argb((210 * f * alphaMul).toInt().coerceIn(0, 255), Color.red(c), Color.green(c), Color.blue(c))
+            canvas.drawLine(trailX[a], trailY[a], trailX[b], trailY[b], trailPaint)
+        }
+        return mode != Mode.GLIDE
+    }
+
+    private fun drawBar(canvas: Canvas) {
+        val n = tools.size + 1
+        val cw = width / n.toFloat()
+        val cy = toolbarH / 2f
+        for (i in 0 until n) {
+            val x = cw * i + cw / 2f
+            if (mode == Mode.BAR && stripIndex == i) {
+                fill.color = palette.pressedKey
+                canvas.drawCircle(x, cy, dp(17f), fill)
+            }
+            if (i < tools.size) {
+                val t = tools[i]
+                val active = (t == Tool.CURSOR && editMode) || (t == Tool.ONE_HANDED && oneHanded != "off")
+                if (active) { fill.color = palette.accent; canvas.drawCircle(x, toolbarH - dp(5f), dp(2f), fill) }
+                drawTool(canvas, t, x, cy, dp(19f))
+            } else drawChevron(canvas, x, cy, dp(14f), palette.hint, up = true)
+        }
+        fill.color = palette.divider
+        canvas.drawRect(dp(12f), toolbarH - dp(0.5f), width - dp(12f), toolbarH + dp(0.5f), fill)
+    }
 
     private fun drawStrip(canvas: Canvas) {
-        val cy = stripH / 2f
-        // Botão das ferramentas: três pontos.
-        fill.color = if (showTools && slots.any { it != null }) palette.accent else palette.hint
-        val r = dp(2.2f)
-        val cx = stripH / 2f
-        canvas.drawCircle(cx - dp(7f), cy, r, fill)
-        canvas.drawCircle(cx, cy, r, fill)
-        canvas.drawCircle(cx + dp(7f), cy, r, fill)
-        val msg = message
+        val top = stripTop()
+        val cy = top + stripH / 2f
+        val left = stripLeft()
+        if (!barOn) {
+            // Botão das ferramentas: três pontos.
+            fill.color = if (showTools && (slots.any { it != null } || emojiSlot != null)) palette.accent else palette.hint
+            val r = dp(2.2f)
+            val cx = stripH / 2f
+            canvas.drawCircle(cx - dp(7f), cy, r, fill)
+            canvas.drawCircle(cx, cy, r, fill)
+            canvas.drawCircle(cx + dp(7f), cy, r, fill)
+        }
+        val msg = messageText
         if (msg != null) {
-            val t = TextUtils.ellipsize(msg, stripPaint, width - stripH * 1.5f, TextUtils.TruncateAt.END).toString()
             stripPaint.color = palette.keyText
-            canvas.drawText(t, stripH + (width - stripH) / 2f, baseline(stripPaint, cy), stripPaint)
+            canvas.drawText(msg, left + (width - left) / 2f, baseline(stripPaint, cy), stripPaint)
             return
         }
-        if (showTools) {
+        val hasSuggestions = slots.any { it != null } || emojiSlot != null
+        if (showTools && !barOn) {
             val n = tools.size
             if (n == 0) return
-            val cw = (width - stripH) / n.toFloat()
-            for ((i, t) in tools.withIndex()) {
-                val x = stripH + cw * i + cw / 2f
+            val cw = (width - left) / n.toFloat()
+            for (i in tools.indices) {
+                val t = tools[i]
+                val x = left + cw * i + cw / 2f
                 if (mode == Mode.STRIP && stripIndex == 10 + i) {
                     fill.color = palette.pressedKey
                     canvas.drawCircle(x, cy, dp(18f), fill)
@@ -259,26 +478,41 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
             }
             return
         }
+        if (!hasSuggestions) {
+            val clip = clipChipText ?: return
+            // Texto copiado há pouco: pastilha para colar.
+            val w = min(width - dp(24f), clipChipWidth + dp(48f))
+            rect.set(width / 2f - w / 2f, top + dp(7f), width / 2f + w / 2f, top + stripH - dp(7f))
+            fill.color = if (mode == Mode.STRIP && stripIndex == 200) palette.pressedKey else palette.key
+            canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, fill)
+            drawClipIcon(canvas, rect.left + dp(18f), cy, dp(14f), palette.hint)
+            stripPaint.color = palette.keyText
+            canvas.drawText(clip, rect.centerX() + dp(10f), baseline(stripPaint, cy), stripPaint)
+            return
+        }
         val cw = cellWidth()
         for (i in 0..2) {
-            val text = slotText[i] ?: continue
-            val x = stripH + cw * i + cw / 2f
+            val x = left + cw * i + cw / 2f
+            val emoji = if (i == 2) emojiSlot else null
+            val text = slotText[i]
+            if (emoji == null && text == null) continue
             if (mode == Mode.STRIP && stripIndex == i) {
                 fill.color = palette.pressedKey
-                rect.set(x - cw / 2f + dp(3f), dp(5f), x + cw / 2f - dp(3f), stripH - dp(5f))
+                rect.set(x - cw / 2f + dp(3f), top + dp(5f), x + cw / 2f - dp(3f), top + stripH - dp(5f))
                 canvas.drawRoundRect(rect, dp(10f), dp(10f), fill)
             }
+            if (emoji != null) { canvas.drawText(emoji, x, baseline(emojiPaint, cy), emojiPaint); continue }
             val p = if (i == 1 && slotAuto) stripBold else stripPaint
             p.color = palette.keyText
-            canvas.drawText(text, x, baseline(p, cy), p)
+            canvas.drawText(text!!, x, baseline(p, cy), p)
             if (i == 1 && slotAuto) {
                 fill.color = palette.accent
-                canvas.drawCircle(x, stripH - dp(6f), dp(2f), fill)
+                canvas.drawCircle(x, top + stripH - dp(6f), dp(2f), fill)
             }
         }
         fill.color = palette.divider
-        canvas.drawRect(stripH + cw - dp(0.5f), dp(14f), stripH + cw + dp(0.5f), stripH - dp(14f), fill)
-        canvas.drawRect(stripH + 2 * cw - dp(0.5f), dp(14f), stripH + 2 * cw + dp(0.5f), stripH - dp(14f), fill)
+        canvas.drawRect(left + cw - dp(0.5f), top + dp(14f), left + cw + dp(0.5f), top + stripH - dp(14f), fill)
+        canvas.drawRect(left + 2 * cw - dp(0.5f), top + dp(14f), left + 2 * cw + dp(0.5f), top + stripH - dp(14f), fill)
     }
 
     private fun baseline(p: Paint, cy: Float): Float = cy - (p.descent() + p.ascent()) / 2f
@@ -286,24 +520,32 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     private var keyBg = 0
     private var keyFg = 0
 
-    /** Cores da tecla em keyBg e keyFg (sem criar objectos ao desenhar). */
-    private fun keyColors(k: KeyDef, pressed: Boolean) {
+    /** Cores da tecla em keyBg e keyFg (sem criar objectos ao desenhar). fade: resto da cor de premida (0 a 1). */
+    private fun keyColors(k: KeyDef, pressed: Boolean, fade: Float) {
         when {
             k.code == KeyCode.ENTER -> { keyBg = if (pressed) Palette.blend(palette.accent, palette.accentText, 0.25f) else palette.accent; keyFg = palette.accentText }
             k.code == KeyCode.SHIFT && shift != Shift.OFF -> { keyBg = palette.keyText; keyFg = palette.key }
-            k.special -> { keyBg = if (pressed) palette.pressedSpecial else palette.special; keyFg = palette.specialText }
-            else -> { keyBg = if (pressed) palette.pressedKey else palette.key; keyFg = palette.keyText }
+            k.special -> {
+                keyBg = if (pressed) palette.pressedSpecial else if (fade > 0f) Palette.blend(palette.special, palette.pressedSpecial, fade) else palette.special
+                keyFg = palette.specialText
+            }
+            else -> {
+                keyBg = if (pressed) palette.pressedKey else if (fade > 0f) Palette.blend(palette.key, palette.pressedKey, fade) else palette.key
+                keyFg = palette.keyText
+            }
         }
     }
 
-    private fun drawKey(canvas: Canvas, p: PlacedKey, pressed: Boolean) {
+    private fun drawKey(canvas: Canvas, p: PlacedKey, pressed: Boolean, fade: Float) {
         val k = p.def
-        keyColors(k, pressed)
+        keyColors(k, pressed, fade)
         val bg = keyBg; val fg = keyFg
-        rect.set(p.left, p.top, p.right, p.bottom)
+        // Tecla premida encolhe um pouco: resposta visível sem animação pesada.
+        val inset = if (pressed) dp(1.2f) else 0f
+        rect.set(p.left + inset, p.top + inset, p.right - inset, p.bottom - inset)
         val radius = min(dp(palette.radiusDp), rect.height() / 2f)
         if (palette.outline && k.code != KeyCode.ENTER) {
-            if (pressed) { fill.color = palette.special; canvas.drawRoundRect(rect, radius, radius, fill) }
+            if (pressed || fade > 0f) { fill.color = if (pressed) palette.special else Palette.blend(palette.bg, palette.special, fade); canvas.drawRoundRect(rect, radius, radius, fill) }
             stroke.color = if (palette.border != 0) palette.border else palette.special
             stroke.strokeWidth = max(1f, dp(1f))
             canvas.drawRoundRect(rect, radius, radius, stroke)
@@ -327,13 +569,9 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
                 val h = k.hint
                 if (h != null) {
                     small.color = palette.hint
-                    if (layoutDef.numeric) {
-                        small.textSize = sp(10f)
-                        canvas.drawText(h, cx, cy + dp(13f), small)
-                    } else {
-                        small.textSize = sp(10f)
-                        canvas.drawText(h, p.right - dp(7f), p.top + dp(12f), small)
-                    }
+                    small.textSize = sp(10f)
+                    if (layoutDef.numeric) canvas.drawText(h, cx, cy + dp(13f), small)
+                    else canvas.drawText(h, p.right - dp(7f), p.top + dp(12f), small)
                 } else if (k.popup.isNotEmpty() && !layoutDef.numeric && k.popup[0] == POPUP_EMOJI) {
                     drawSmiley(canvas, p.right - dp(8f), p.top + dp(9f), dp(7f), palette.hint)
                 }
@@ -353,9 +591,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
                 if (l == null) drawEnter(canvas, cx, cy, dp(20f), fg)
                 else {
                     label.color = fg; label.typeface = Typeface.DEFAULT_BOLD
-                    label.textSize = sp(14f)
-                    val max = p.width - dp(8f)
-                    while (label.measureText(l) > max && label.textSize > sp(9f)) label.textSize -= sp(1f)
+                    label.textSize = if (enterSize > 0f) enterSize else sp(14f)
                     canvas.drawText(l, cx, baseline(label, cy), label)
                 }
             }
@@ -364,6 +600,40 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
             else -> {
                 label.color = fg; label.textSize = sp(15f); label.typeface = Typeface.DEFAULT
                 canvas.drawText(k.label, cx, baseline(label, cy), label)
+            }
+        }
+    }
+
+    private fun drawEdit(canvas: Canvas) {
+        val radius = dp(palette.radiusDp)
+        for (i in EDIT_CELLS.indices) {
+            val a = EDIT_CELLS[i]
+            rect.set(editRects[i * 4], editRects[i * 4 + 1], editRects[i * 4 + 2], editRects[i * 4 + 3])
+            val pressed = mode == Mode.EDIT && editIndex == i
+            val on = a == EditAction.SELECT && editSelect
+            fill.color = when {
+                on -> palette.accent
+                pressed -> palette.pressedSpecial
+                a == EditAction.BACK || a == EditAction.DELETE -> palette.special
+                else -> palette.key
+            }
+            val r = min(radius, rect.height() / 2f)
+            canvas.drawRoundRect(rect, r, r, fill)
+            val fg = if (on) palette.accentText else palette.keyText
+            val cx = rect.centerX(); val cy = rect.centerY(); val s = dp(16f)
+            when (a) {
+                EditAction.UP -> drawArrow(canvas, cx, cy, s, fg, 0f, -1f, false)
+                EditAction.DOWN -> drawArrow(canvas, cx, cy, s, fg, 0f, 1f, false)
+                EditAction.LEFT -> drawArrow(canvas, cx, cy, s, fg, -1f, 0f, false)
+                EditAction.RIGHT -> drawArrow(canvas, cx, cy, s, fg, 1f, 0f, false)
+                EditAction.WORD_LEFT -> drawArrow(canvas, cx, cy, s, fg, -1f, 0f, true)
+                EditAction.WORD_RIGHT -> drawArrow(canvas, cx, cy, s, fg, 1f, 0f, true)
+                EditAction.DELETE -> drawDelete(canvas, cx, cy, dp(22f), fg)
+                else -> {
+                    editPaint.color = fg
+                    editPaint.typeface = if (a == EditAction.BACK) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                    canvas.drawText(a.label, cx, baseline(editPaint, cy), editPaint)
+                }
             }
         }
     }
@@ -388,23 +658,25 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         canvas.drawRoundRect(popupRect, dp(14f), dp(14f), fill)
         stroke.color = palette.divider; stroke.strokeWidth = max(1f, dp(0.8f))
         canvas.drawRoundRect(popupRect, dp(14f), dp(14f), stroke)
-        val upper = shift != Shift.OFF
-        for ((i, o) in popupOptions.withIndex()) {
+        val upper = shift != Shift.OFF && layoutDef.letters
+        val list = if (upper) popupUpper else popupOptions
+        for (i in list.indices) {
+            val o = list[i]
             val l = popupRect.left + popupCell * i
             rect.set(l + dp(3f), popupRect.top + dp(3f), l + popupCell - dp(3f), popupRect.bottom - dp(3f))
             val sel = i == popupIndex
             if (sel) { fill.color = palette.accent; canvas.drawRoundRect(rect, dp(10f), dp(10f), fill) }
             val color = if (sel) palette.accentText else palette.specialText
-            if (o == POPUP_EMOJI) { drawSmiley(canvas, rect.centerX(), rect.centerY(), dp(18f), color); continue }
+            if (popupOptions[i] == POPUP_EMOJI) { drawSmiley(canvas, rect.centerX(), rect.centerY(), dp(18f), color); continue }
             label.color = color
             label.textSize = if (o.length > 2) sp(15f) else sp(22f)
             label.typeface = Typeface.DEFAULT
-            canvas.drawText(if (upper && layoutDef.letters) o.uppercase() else o, rect.centerX(), baseline(label, rect.centerY()), label)
+            canvas.drawText(o, rect.centerX(), baseline(label, rect.centerY()), label)
         }
     }
 
     private fun sideRect(out: RectF) {
-        val top = stripH + padTop
+        val top = keysTop()
         val bottom = height - padBottom
         if (oneHanded == "left") out.set(width * 0.82f, top, width.toFloat(), bottom) else out.set(0f, top, width * 0.18f, bottom)
     }
@@ -500,6 +772,42 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         c.drawArc(rect, 20f, 140f, false, icon)
     }
 
+    private fun drawChevron(c: Canvas, cx: Float, cy: Float, s: Float, color: Int, up: Boolean) {
+        icon.color = color; icon.strokeWidth = dp(1.6f)
+        val h = s / 2f; val d = if (up) -1f else 1f
+        c.drawLine(cx - h, cy - d * h * 0.4f, cx, cy + d * h * 0.4f, icon)
+        c.drawLine(cx, cy + d * h * 0.4f, cx + h, cy - d * h * 0.4f, icon)
+    }
+
+    /** Seta na direcção (dx, dy); double: duas pontas sem haste (palavra inteira). */
+    private fun drawArrow(c: Canvas, cx: Float, cy: Float, s: Float, color: Int, dx: Float, dy: Float, double: Boolean) {
+        icon.color = color; icon.strokeWidth = dp(1.8f)
+        val h = s / 2f
+        if (double) {
+            arrowHead(c, cx - dx * h * 0.35f, cy - dy * h * 0.35f, h, dx, dy)
+            arrowHead(c, cx + dx * h * 0.35f, cy + dy * h * 0.35f, h, dx, dy)
+        } else {
+            c.drawLine(cx - dx * h, cy - dy * h, cx + dx * h * 0.5f, cy + dy * h * 0.5f, icon)
+            arrowHead(c, cx, cy, h, dx, dy)
+        }
+    }
+
+    private fun arrowHead(c: Canvas, ox: Float, oy: Float, h: Float, dx: Float, dy: Float) {
+        val tx = ox + dx * h * 0.5f; val ty = oy + dy * h * 0.5f
+        val b = h * 0.6f
+        c.drawLine(tx, ty, tx - dx * b - dy * b, ty - dy * b - dx * b, icon)
+        c.drawLine(tx, ty, tx - dx * b + dy * b, ty - dy * b + dx * b, icon)
+    }
+
+    private fun drawClipIcon(c: Canvas, cx: Float, cy: Float, s: Float, color: Int) {
+        val h = s / 2f
+        icon.color = color; icon.strokeWidth = dp(1.4f)
+        rect.set(cx - h * 0.75f, cy - h * 0.8f, cx + h * 0.75f, cy + h)
+        c.drawRoundRect(rect, dp(2f), dp(2f), icon)
+        rect.set(cx - h * 0.35f, cy - h, cx + h * 0.35f, cy - h * 0.6f)
+        c.drawRoundRect(rect, dp(1f), dp(1f), icon)
+    }
+
     private fun drawTool(c: Canvas, t: Tool, cx: Float, cy: Float, s: Float) {
         val color = palette.keyText
         icon.color = color; icon.strokeWidth = dp(1.6f)
@@ -514,12 +822,22 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
                 c.drawLine(cx - h * 0.4f, cy - h * 0.1f, cx + h * 0.4f, cy - h * 0.1f, icon)
                 c.drawLine(cx - h * 0.4f, cy + h * 0.35f, cx + h * 0.2f, cy + h * 0.35f, icon)
             }
+            Tool.CURSOR -> {
+                // Cruz de setas.
+                val a = h * 0.9f; val k = h * 0.35f
+                c.drawLine(cx - a, cy, cx + a, cy, icon); c.drawLine(cx, cy - a, cx, cy + a, icon)
+                c.drawLine(cx - a, cy, cx - a + k, cy - k, icon); c.drawLine(cx - a, cy, cx - a + k, cy + k, icon)
+                c.drawLine(cx + a, cy, cx + a - k, cy - k, icon); c.drawLine(cx + a, cy, cx + a - k, cy + k, icon)
+                c.drawLine(cx, cy - a, cx - k, cy - a + k, icon); c.drawLine(cx, cy - a, cx + k, cy - a + k, icon)
+                c.drawLine(cx, cy + a, cx - k, cy + a - k, icon); c.drawLine(cx, cy + a, cx + k, cy + a - k, icon)
+            }
             Tool.VOICE -> {
                 rect.set(cx - h * 0.35f, cy - h, cx + h * 0.35f, cy + h * 0.25f)
                 c.drawRoundRect(rect, h * 0.35f, h * 0.35f, icon)
                 rect.set(cx - h * 0.7f, cy - h * 0.6f, cx + h * 0.7f, cy + h * 0.6f)
                 c.drawArc(rect, 0f, 180f, false, icon)
                 c.drawLine(cx, cy + h * 0.6f, cx, cy + h, icon)
+                if (voiceOn) { fill.color = palette.accent; c.drawCircle(cx + h, cy - h, dp(2.5f), fill) }
             }
             Tool.ONE_HANDED -> {
                 rect.set(cx - h * 0.55f, cy - h, cx + h * 0.55f, cy + h)
@@ -548,13 +866,19 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> startPointer(e, 0)
             MotionEvent.ACTION_POINTER_DOWN -> {
-                // Escrita rápida: o segundo dedo confirma a tecla do primeiro e começa a sua.
+                // Escrita rápida: o segundo dedo confirma a tecla do primeiro e começa a sua. Durante o deslize é ignorado.
                 if (mode == Mode.KEY) finishKey(commit = true)
                 if (mode == Mode.NONE) startPointer(e, e.actionIndex)
             }
             MotionEvent.ACTION_MOVE -> {
                 val i = e.findPointerIndex(pointerId)
-                if (i >= 0) movePointer(e.getX(i), e.getY(i))
+                if (i >= 0) {
+                    if (mode == Mode.GLIDE) {
+                        // Pontos intermédios que o Android junta num só evento: o traço fica fiel sem criar objectos.
+                        for (h in 0 until e.historySize) addGlidePoint(e.getHistoricalX(i, h), e.getHistoricalY(i, h))
+                    }
+                    movePointer(e.getX(i), e.getY(i))
+                }
             }
             MotionEvent.ACTION_POINTER_UP -> if (e.getPointerId(e.actionIndex) == pointerId) endPointer(e.getX(e.actionIndex), e.getY(e.actionIndex))
             MotionEvent.ACTION_UP -> if (e.getPointerId(e.actionIndex) == pointerId) endPointer(e.x, e.y) else cancelTouch()
@@ -567,7 +891,13 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         val x = e.getX(index); val y = e.getY(index)
         pointerId = e.getPointerId(index)
         downX = x; downY = y
-        if (y < stripH) {
+        if (barOn && y < toolbarH) {
+            mode = Mode.BAR
+            stripIndex = barHit(x)
+            invalidate()
+            return
+        }
+        if (y < stripBottom()) {
             mode = Mode.STRIP
             stripIndex = stripHit(x)
             invalidate()
@@ -576,6 +906,16 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         if (oneHanded != "off") {
             sideRect(rect)
             if (rect.contains(x, y)) { mode = Mode.SIDE; return }
+        }
+        if (editMode) {
+            val i = editHit(x, y)
+            if (i < 0) return
+            mode = Mode.EDIT; editIndex = i
+            val a = EDIT_CELLS[i]
+            host.onEdit(a)
+            if (a.repeat) postDelayed(editRepeat, 400L)
+            invalidate()
+            return
         }
         val g = grid ?: return
         val idx = g.find(x, y)
@@ -594,16 +934,35 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         invalidate()
     }
 
+    private fun barHit(x: Float): Int = (x / (width / (tools.size + 1f))).toInt().coerceIn(0, tools.size)
+
+    private fun editHit(x: Float, y: Float): Int {
+        var best = -1; var bestD = Float.MAX_VALUE
+        for (i in EDIT_CELLS.indices) {
+            val l = editRects[i * 4]; val t = editRects[i * 4 + 1]; val r = editRects[i * 4 + 2]; val b = editRects[i * 4 + 3]
+            if (x >= l - gapX / 2f && x <= r + gapX / 2f && y >= t - gapY / 2f && y <= b + gapY / 2f) return i
+            val dx = (l + r) / 2f - x; val dy = (t + b) / 2f - y
+            val d = dx * dx + dy * dy
+            if (d < bestD) { bestD = d; best = i }
+        }
+        return best
+    }
+
     private fun stripHit(x: Float): Int {
-        if (x < stripH) return 100
+        if (!barOn && x < stripH) return 100
         if (message != null) return 101
-        if (showTools) {
+        val left = stripLeft()
+        val hasSuggestions = slots.any { it != null } || emojiSlot != null
+        if (showTools && !barOn) {
             val n = tools.size
             if (n == 0) return -1
-            return 10 + ((x - stripH) / ((width - stripH) / n.toFloat())).toInt().coerceIn(0, n - 1)
+            return 10 + ((x - left) / ((width - left) / n.toFloat())).toInt().coerceIn(0, n - 1)
         }
-        return ((x - stripH) / cellWidth()).toInt().coerceIn(0, 2)
+        if (!hasSuggestions) return if (clipChip != null) 200 else -1
+        return ((x - left) / cellWidth()).toInt().coerceIn(0, 2)
     }
+
+    private fun isGlideKey(k: KeyDef): Boolean = k.code == KeyCode.CHAR && k.text.length == 1 && k.text[0].isLetter()
 
     private fun movePointer(x: Float, y: Float) {
         val g = grid ?: return
@@ -611,6 +970,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
             Mode.KEY -> {
                 val k = g.keys[downIndex].def
                 val dx = x - downX
+                val dy = y - downY
                 if (k.code == KeyCode.SPACE && abs(dx) > slop * 1.5f && host.spaceSwipeEnabled()) {
                     removeCallbacks(longPress)
                     mode = Mode.SPACE_SWIPE; swipeSent = 0; pressedIndex = downIndex
@@ -624,8 +984,13 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
                     movePointer(x, y)
                     return
                 }
-                if (abs(dx) > slop || abs(y - downY) > slop) {
-                    val idx = g.find(x, max(y, stripH + padTop))
+                // Deslize: o dedo andou quase uma tecla a partir de uma letra.
+                if (layoutDef.letters && isGlideKey(k) && dx * dx + dy * dy > glideStartDist * glideStartDist && host.glideEnabled()) {
+                    beginGlide(x, y)
+                    return
+                }
+                if (abs(dx) > slop || abs(dy) > slop) {
+                    val idx = g.find(x, max(y, keysTop()))
                     if (idx != keyIndex && g.keys[idx].def.code == KeyCode.CHAR && k.code == KeyCode.CHAR) {
                         removeCallbacks(longPress)
                         keyIndex = idx; pressedIndex = idx
@@ -634,6 +999,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
                     }
                 }
             }
+            Mode.GLIDE -> addGlidePoint(x, y)
             Mode.POPUP -> {
                 if (popupOptions.isEmpty()) return
                 val i = ((x - popupRect.left) / popupCell).toInt().coerceIn(0, popupOptions.size - 1)
@@ -648,15 +1014,69 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
                 val n = if (dist < 0) 0 else 1 + (dist / deleteStep).toInt()
                 if (n != deleteWords) { deleteWords = n; host.onDeleteSwipe(n, false) }
             }
+            Mode.EDIT -> {
+                // Arrastar para outra seta muda a acção repetida.
+                val i = editHit(x, y)
+                if (i != editIndex && i >= 0 && editIndex >= 0 && EDIT_CELLS[i].repeat && EDIT_CELLS[editIndex].repeat) {
+                    editIndex = i
+                    invalidate()
+                }
+            }
             else -> {}
         }
     }
 
+    private fun beginGlide(x: Float, y: Float) {
+        val g = grid ?: return
+        removeCallbacks(longPress)
+        mode = Mode.GLIDE
+        pressedIndex = -1
+        glidePath.reset()
+        glidePath.add(g.canonX(downX), g.canonY(downY))
+        trailHead = 0; trailCount = 0
+        pushTrail(downX, downY)
+        addGlidePoint(x, y)
+        host.onGlideStart()
+    }
+
+    private fun addGlidePoint(x: Float, y: Float) {
+        val g = grid ?: return
+        if (mode != Mode.GLIDE) return
+        glidePath.add(g.canonX(x), g.canonY(max(y, keysTop())))
+        pushTrail(x, y)
+        lineX = x
+        invalidate()
+    }
+
+    private fun pushTrail(x: Float, y: Float) {
+        if (trailCount > 0) {
+            val last = (trailHead - 1 + TRAIL) % TRAIL
+            val dx = trailX[last] - x; val dy = trailY[last] - y
+            if (dx * dx + dy * dy < TRAIL_STEP2) return
+        }
+        trailX[trailHead] = x; trailY[trailHead] = y
+        trailHead = (trailHead + 1) % TRAIL
+        if (trailCount < TRAIL) trailCount++
+    }
+
+    private val TRAIL_STEP2 = dp(3f) * dp(3f)
+
     private fun endPointer(x: Float, y: Float) {
         removeCallbacks(longPress)
+        removeCallbacks(editRepeat)
         val g = grid
         when (mode) {
             Mode.KEY -> finishKey(commit = true)
+            Mode.GLIDE -> {
+                addGlidePoint(x, y)
+                val down = g?.keys?.getOrNull(downIndex)?.def
+                val end = g?.let { it.keys.getOrNull(it.find(x, max(y, keysTop()))) }?.def
+                trailFadeStart = AnimationUtils.currentAnimationTimeMillis()
+                resetTouch()
+                val ok = host.onGlide(glidePath)
+                if (!ok && end != null && end.code == KeyCode.CHAR) host.onKey(end, null)
+                if (down != null) host.onRelease(down)
+            }
             Mode.POPUP -> {
                 val k = g?.keys?.getOrNull(downIndex)?.def
                 val choice = popupOptions.getOrNull(popupIndex)
@@ -666,14 +1086,24 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
             }
             Mode.SPACE_SWIPE -> { val k = g?.keys?.getOrNull(downIndex)?.def; resetTouch(); if (k != null) host.onRelease(k) }
             Mode.DELETE_SWIPE -> { val n = deleteWords; resetTouch(); host.onDeleteSwipe(n, true) }
+            Mode.BAR -> {
+                val hit = if (y < toolbarH + dp(12f)) barHit(x) else -1
+                val same = hit == stripIndex
+                resetTouch()
+                if (same) {
+                    if (hit == tools.size) host.onToolbarCollapsed(true) else tools.getOrNull(hit)?.let { host.onTool(it) }
+                }
+            }
             Mode.STRIP -> {
-                val hit = if (y < stripH + dp(12f)) stripHit(x) else -1
+                val hit = if (y < stripBottom() + dp(12f) && y > stripTop() - dp(12f)) stripHit(x) else -1
                 val same = hit == stripIndex
                 resetTouch()
                 if (same) when {
                     hit == 100 -> { toggleTools(); host.onToolsToggled() }
                     hit == 101 -> host.onMessageTap()
+                    hit == 200 -> host.onClipSuggestion()
                     hit in 10..19 -> tools.getOrNull(hit - 10)?.let { host.onTool(it) }
+                    hit == 2 && emojiSlot != null -> host.onEmojiSuggestion()
                     hit in 0..2 -> {
                         // Faixa: posição 1 é a sugestão principal (índice 0).
                         val idx = when (hit) { 1 -> 0; 0 -> 1; else -> 2 }
@@ -701,6 +1131,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         val k = g.keys.getOrNull(idx)?.def
         val down = g.keys.getOrNull(downIndex)?.def
         resetTouch()
+        if (idx >= 0) { fadeIndex = idx; fadeStart = AnimationUtils.currentAnimationTimeMillis() }
         if (commit && k != null) host.onKey(k, null)
         if (down != null) host.onRelease(down)
     }
@@ -719,6 +1150,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
 
     private fun openPopup(p: PlacedKey) {
         popupOptions = p.def.popup
+        popupUpper = p.def.popupUpper
         popupIndex = 0
         popupCell = max(p.width, dp(36f)).coerceAtMost((width - dp(8f)) / popupOptions.size)
         val total = popupCell * popupOptions.size
@@ -737,16 +1169,18 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     private fun resetTouch() {
         mode = Mode.NONE
         pointerId = -1
-        keyIndex = -1; downIndex = -1; pressedIndex = -1; stripIndex = -1
-        popupOptions = emptyList()
+        keyIndex = -1; downIndex = -1; pressedIndex = -1; stripIndex = -1; editIndex = -1
+        popupOptions = emptyList(); popupUpper = emptyList()
         invalidate()
     }
 
     fun cancelTouch() {
         removeCallbacks(longPress)
+        removeCallbacks(editRepeat)
         val g = grid
         val k = if (downIndex >= 0) g?.keys?.getOrNull(downIndex)?.def else null
         val wasDeleteSwipe = mode == Mode.DELETE_SWIPE
+        if (mode == Mode.GLIDE) trailCount = 0
         resetTouch()
         if (wasDeleteSwipe) host.onDeleteSwipe(0, true)
         if (k != null) host.onRelease(k)
@@ -766,8 +1200,10 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
             if (virtualViewId == HOST_VIEW_ID) {
                 val info = AccessibilityNodeInfo.obtain(this@KeyboardView)
                 onInitializeAccessibilityNodeInfo(info)
-                if (g != null) for (i in g.keys.indices) info.addChild(this@KeyboardView, i)
-                for (i in 0..2) if (!showTools && slots[i] != null) info.addChild(this@KeyboardView, 1000 + i)
+                if (barOn) for (i in 0..tools.size) info.addChild(this@KeyboardView, A11Y_BAR + i)
+                for (i in 0..2) if ((!showTools || barOn) && (slots[i] != null || (i == 2 && emojiSlot != null))) info.addChild(this@KeyboardView, A11Y_STRIP + i)
+                if (editMode) for (i in EDIT_CELLS.indices) info.addChild(this@KeyboardView, A11Y_EDIT + i)
+                else if (g != null) for (i in g.keys.indices) info.addChild(this@KeyboardView, i)
                 return info
             }
             val info = AccessibilityNodeInfo.obtain(this@KeyboardView, virtualViewId)
@@ -784,16 +1220,8 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
             } else {
                 info.addAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS)
             }
-            if (virtualViewId >= 1000) {
-                val i = virtualViewId - 1000
-                val cw = cellWidth()
-                boundsTmp.set((stripH + cw * i).toInt(), 0, (stripH + cw * (i + 1)).toInt(), stripH.toInt())
-                info.contentDescription = "Sugestão: " + (slots.getOrNull(i) ?: "")
-            } else {
-                val p = g?.keys?.getOrNull(virtualViewId) ?: return null
-                boundsTmp.set(p.left.toInt(), p.top.toInt(), p.right.toInt(), p.bottom.toInt())
-                info.contentDescription = describe(p.def)
-            }
+            if (!boundsOf(virtualViewId, boundsTmp)) return null
+            info.contentDescription = describeVirtual(virtualViewId)
             info.setBoundsInParent(boundsTmp)
             val loc = IntArray(2)
             getLocationOnScreen(loc)
@@ -819,15 +1247,62 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
                 }
             }
             if (action != AccessibilityNodeInfo.ACTION_CLICK) return false
-            if (virtualViewId >= 1000) {
-                val i = virtualViewId - 1000
-                host.onSuggestion(when (i) { 1 -> 0; 0 -> 1; else -> 2 })
-                return true
-            }
-            val k = grid?.keys?.getOrNull(virtualViewId)?.def ?: return false
-            host.onPress(k); host.onKey(k, null); host.onRelease(k)
-            return true
+            return clickVirtual(virtualViewId)
         }
+    }
+
+    private fun boundsOf(id: Int, out: Rect): Boolean {
+        when {
+            id >= A11Y_EDIT -> {
+                val i = id - A11Y_EDIT
+                if (i !in EDIT_CELLS.indices) return false
+                out.set(editRects[i * 4].toInt(), editRects[i * 4 + 1].toInt(), editRects[i * 4 + 2].toInt(), editRects[i * 4 + 3].toInt())
+            }
+            id >= A11Y_BAR -> {
+                val i = id - A11Y_BAR
+                val cw = width / (tools.size + 1f)
+                out.set((cw * i).toInt(), 0, (cw * (i + 1)).toInt(), toolbarH.toInt())
+            }
+            id >= A11Y_STRIP -> {
+                val i = id - A11Y_STRIP
+                val cw = cellWidth(); val left = stripLeft()
+                out.set((left + cw * i).toInt(), stripTop().toInt(), (left + cw * (i + 1)).toInt(), stripBottom().toInt())
+            }
+            else -> {
+                val p = grid?.keys?.getOrNull(id) ?: return false
+                out.set(p.left.toInt(), p.top.toInt(), p.right.toInt(), p.bottom.toInt())
+            }
+        }
+        return true
+    }
+
+    private fun describeVirtual(id: Int): String = when {
+        id >= A11Y_EDIT -> EDIT_CELLS.getOrNull(id - A11Y_EDIT)?.let { if (it == EditAction.SELECT && editSelect) "Seleccionar, ligado" else it.label } ?: ""
+        id >= A11Y_BAR -> tools.getOrNull(id - A11Y_BAR)?.label ?: "Fechar a barra de ferramentas"
+        id >= A11Y_STRIP -> {
+            val i = id - A11Y_STRIP
+            if (i == 2 && emojiSlot != null) "Emoji sugerido" else "Sugestão: " + (slots.getOrNull(i) ?: "")
+        }
+        else -> grid?.keys?.getOrNull(id)?.def?.let { describe(it) } ?: ""
+    }
+
+    private fun clickVirtual(id: Int): Boolean {
+        when {
+            id >= A11Y_EDIT -> EDIT_CELLS.getOrNull(id - A11Y_EDIT)?.let { host.onEdit(it) } ?: return false
+            id >= A11Y_BAR -> {
+                val i = id - A11Y_BAR
+                if (i == tools.size) host.onToolbarCollapsed(true) else tools.getOrNull(i)?.let { host.onTool(it) } ?: return false
+            }
+            id >= A11Y_STRIP -> {
+                val i = id - A11Y_STRIP
+                if (i == 2 && emojiSlot != null) host.onEmojiSuggestion() else host.onSuggestion(when (i) { 1 -> 0; 0 -> 1; else -> 2 })
+            }
+            else -> {
+                val k = grid?.keys?.getOrNull(id)?.def ?: return false
+                host.onPress(k); host.onKey(k, null); host.onRelease(k)
+            }
+        }
+        return true
     }
 
     private var a11yFocus = Int.MIN_VALUE
@@ -842,7 +1317,11 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         val g = grid ?: return true
         when (event.actionMasked) {
             MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
-                val idx = if (event.y < stripH) -1 else g.find(event.x, event.y)
+                val idx = when {
+                    event.y < stripBottom() -> -1
+                    editMode -> A11Y_EDIT + editHit(event.x, event.y)
+                    else -> g.find(event.x, event.y)
+                }
                 if (idx != hoverIndex) {
                     if (hoverIndex >= 0) sendA11y(hoverIndex, AccessibilityEvent.TYPE_VIEW_HOVER_EXIT)
                     hoverIndex = idx
@@ -854,8 +1333,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
                 hoverIndex = -1
                 if (idx >= 0) {
                     sendA11y(idx, AccessibilityEvent.TYPE_VIEW_HOVER_EXIT)
-                    val k = g.keys.getOrNull(idx)?.def
-                    if (k != null) { host.onPress(k); host.onKey(k, null); host.onRelease(k) }
+                    clickVirtual(idx)
                 }
             }
         }
@@ -864,8 +1342,8 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
 
     @Suppress("DEPRECATION")
     private fun sendA11y(virtualId: Int, type: Int) {
-        val text = if (virtualId >= 1000) "Sugestão: " + (slots.getOrNull(virtualId - 1000) ?: "")
-        else describe(grid?.keys?.getOrNull(virtualId)?.def ?: return)
+        val text = describeVirtual(virtualId)
+        if (text.isEmpty()) return
         val ev = AccessibilityEvent.obtain(type)
         ev.packageName = context.packageName
         ev.className = "android.widget.Button"
@@ -887,5 +1365,25 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         KeyCode.TO_MORE -> "Mais símbolos"
         KeyCode.EMOJI -> "Emojis"
         KeyCode.SWITCH_IME -> "Mudar de teclado"
+    }
+
+    companion object {
+        private const val TRAIL = 64
+        private const val TRAIL_FADE_MS = 220f
+        private const val FADE_MS = 110f
+        private const val A11Y_STRIP = 1000
+        private const val A11Y_BAR = 2000
+        private const val A11Y_EDIT = 3000
+
+        /** Teclas de cursor: 4 colunas por 4 filas. */
+        val EDIT_CELLS = arrayOf(
+            EditAction.HOME, EditAction.UP, EditAction.END, EditAction.SELECT_ALL,
+            EditAction.LEFT, EditAction.SELECT, EditAction.RIGHT, EditAction.COPY,
+            EditAction.WORD_LEFT, EditAction.DOWN, EditAction.WORD_RIGHT, EditAction.PASTE,
+            EditAction.BACK, EditAction.CUT, EditAction.DELETE,
+        )
+        private val EDIT_COL = intArrayOf(0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 2, 3)
+        private val EDIT_ROW = intArrayOf(0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3)
+        private val EDIT_SPAN = intArrayOf(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1)
     }
 }

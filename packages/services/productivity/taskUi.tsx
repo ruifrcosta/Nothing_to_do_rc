@@ -68,7 +68,7 @@ export function Fab({ label, onPress, bottom = 24 }: { label: string; onPress: (
   return (
     <Pressable onPress={() => { tap('light'); onPress(); }} accessibilityRole="button" accessibilityLabel={label}
       style={({ pressed }) => ({ position: 'absolute', right: 20, bottom: bottom + insets.bottom, width: 60, height: 60, borderRadius: 30, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-      <Glyph name="plus" size={26} color="#FFFFFF" />
+      <Glyph name="plus" size={26} color={theme.accentInk} />
     </Pressable>
   );
 }
@@ -187,7 +187,7 @@ export function TimeSheet({ visible, value, onPick, onClose, title = 'Escolher h
       </View>
       <Pressable onPress={() => pick(`${pad(h)}:${pad(m)}`)} accessibilityRole="button" accessibilityLabel={`Usar ${pad(h)}:${pad(m)}`}
         style={({ pressed }) => ({ minHeight: 50, borderRadius: 999, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center', marginTop: 6, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-        <T size={15} weight="700" style={{ color: '#FFFFFF' }}>{`Usar ${pad(h)}:${pad(m)}`}</T>
+        <T size={15} weight="700" style={{ color: theme.accentInk }}>{`Usar ${pad(h)}:${pad(m)}`}</T>
       </Pressable>
     </Sheet>
   );

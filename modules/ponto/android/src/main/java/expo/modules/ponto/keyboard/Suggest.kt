@@ -9,6 +9,8 @@ class SuggestResult(
     val autoCorrect: String?,
     /** A palavra escrita existe na lista ou foi aprendida. */
     val typedValid: Boolean,
+    /** Emoji sugerido para a palavra (vai para a direita da faixa), ou null. */
+    val emoji: String? = null,
 ) {
     companion object { val EMPTY = SuggestResult(emptyList(), null, false) }
 }
@@ -23,10 +25,26 @@ class SuggestionEngine(
     val user: UserWords,
     @Volatile var proximity: Map<Char, String> = Proximity.forLang("pt"),
 ) {
+    /** Índice para a escrita por deslize, feito numa linha de fundo depois de a lista ser lida. */
+    @Volatile var glideIndex: GlideIndex? = null
+    /** Língua das tabelas de abreviaturas e contracções ("pt" ou "en"). */
+    @Volatile var lang: String = "pt"
+    /** Sugerir emojis para algumas palavras. */
+    @Volatile var emojiSuggestions: Boolean = true
+
     private class Cand(val word: String, val score: Double, val cost: Double, val completion: Boolean)
 
     private fun freq(rank: Int): Double = -ln(rank + 20.0)
     private fun userFreq(count: Int): Double = -ln(maxOf(20.0, 3000.0 / count.coerceAtLeast(1)))
+
+    /** Pontuação de frequência de uma palavra da lista (para o deslize). */
+    fun prior(rank: Int): Double = freq(rank)
+
+    /** Pontuação de frequência de uma palavra aprendida (para o deslize). */
+    fun userPrior(count: Int): Double = userFreq(count)
+
+    /** Bónus por 'word' costumar vir a seguir a 'prev' (tabela do NOTHING e pares aprendidos). */
+    fun contextBonus(prev: String?, word: String): Double = context(prev, word)
 
     private fun near(a: Char, b: Char): Boolean = proximity[a]?.indexOf(b)?.let { it >= 0 } ?: false
 
@@ -99,10 +117,14 @@ class SuggestionEngine(
                 add(w, userFreq(c) + context(prev, w) - 2.2 * cost, cost)
             }
         }
+        // 3. Contracções: ligote fica ligo-te, dont fica don't. Contam como correcção segura.
+        val contraction = if (valid) Phrases.CONTRACTIONS_PT[f]?.takeIf { lang != "en" } else contraction(f)
+        if (contraction != null) add(contraction, 10.0, 0.2)
         val sorted = cands.values.sortedByDescending { it.score }
         val typedLower = typed.lowercase()
         var auto: String? = null
-        if (allowCorrection && !valid && f.length >= 2) {
+        if (contraction != null && allowCorrection) auto = contraction
+        else if (allowCorrection && !valid && f.length >= 2 && expansion(f) == null) {
             val best = sorted.firstOrNull { it.word.lowercase() != typedLower && it.cost <= 1.0 && !it.completion }
             if (best != null) {
                 // Acentos em falta ou consoante da grafia anterior ao Acordo: corrige sem pedir margem.
@@ -119,8 +141,12 @@ class SuggestionEngine(
             val shaped = shape(w, typed)
             if (out.none { it.equals(shaped, ignoreCase = true) } && out.size < limit) out += shaped
         }
+        val exp = expansion(f)
         if (auto != null) {
             push(auto); out += typed
+        } else if (exp != null) {
+            // Abreviatura: a forma inteira fica no meio, mas não é aplicada sozinha.
+            out += TextRules.matchCase(exp, typed); out += typed
         } else if (valid) {
             out += typed
         } else {
@@ -129,7 +155,21 @@ class SuggestionEngine(
             if (out.none { it.equals(typed, ignoreCase = true) }) out += typed
         }
         for (c in sorted) { if (out.size >= limit) break; push(c.word) }
-        return SuggestResult(out, auto?.let { shape(it, typed) }, valid)
+        val emoji = if (emojiSuggestions) Phrases.emojiFor(auto ?: typed) ?: Phrases.emojiFor(out.firstOrNull()) else null
+        return SuggestResult(out, auto?.let { if (contraction != null) TextRules.matchCase(it, typed) else shape(it, typed) }, valid, emoji)
+    }
+
+    /** Forma inteira de uma abreviatura de mensagens (vc fica você), ou null. */
+    fun expansion(folded: String): String? = (if (lang == "en") Phrases.ABBREVIATIONS_EN else Phrases.ABBREVIATIONS_PT)[folded]
+
+    /** Forma com hífen ou apóstrofo (contracção) para a palavra escrita sem eles, ou null. */
+    fun contraction(folded: String): String? {
+        if (lang == "en") return Phrases.CONTRACTIONS_EN[folded]
+        val d = dict ?: return Phrases.CONTRACTIONS_PT[folded]
+        return Phrases.clitic(folded) { stem ->
+            val r = d.rankOf(stem)
+            if (r in 0 until 15000) stem else null
+        }
     }
 
     /** Forma final: maiúsculas da palavra escrita, ou a forma aprendida (nomes). */
@@ -142,19 +182,27 @@ class SuggestionEngine(
     }
 
     /** Palavras prováveis a seguir a 'prev'. */
-    fun predict(prev: String?, sentenceStart: Boolean, limit: Int = 3): List<String> {
+    fun predict(prev: String?, sentenceStart: Boolean, limit: Int = 3, allCaps: Boolean = false): List<String> {
         if (prev == null) return emptyList()
         val scores = HashMap<String, Double>()
         dict?.next?.get(prev.lowercase())?.forEachIndexed { i, w -> scores[w] = (scores[w] ?: 0.0) + 1.0 - i * 0.1 }
+        // Pares aprendidos: crescem com o uso e passam à frente da tabela depois de umas vezes.
         for ((w, c) in user.nextAfter(prev, 6)) {
             val k = w.lowercase()
             scores[k] = (scores[k] ?: 0.0) + ln(1.0 + c) * 1.5 + 0.3
         }
-        return scores.entries.sortedByDescending { it.value }.take(limit).map {
+        return scores.entries.sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key }).take(limit).map {
             val w = user.shape(it.key)
-            if (sentenceStart) TextRules.capitalize(w) else w
+            when {
+                allCaps -> w.uppercase()
+                sentenceStart -> TextRules.capitalize(w)
+                else -> w
+            }
         }
     }
+
+    /** Emoji para pôr na faixa depois de uma palavra completa, ou null. */
+    fun predictEmoji(prev: String?): String? = if (emojiSuggestions) Phrases.emojiFor(prev) else null
 
     /** Custo de uma edição entre a (escrito) e b (palavra), ou null se for mais do que uma. */
     fun oneEditCost(a: String, b: String): Double? {

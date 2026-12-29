@@ -12,7 +12,10 @@ import { usePrefs, type InkPref } from '@nothing/core/launcher';
 import { INK_DARK, INK_LIGHT, contrast, parseColor, surfaceFor, underColor, useWall } from '@nothing/core/wallpaper';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DOCK_SPACE } from '../launcherUi';
+import { AgentActions, DOCK_SPACE } from '../launcherUi';
+import { WIDGET_APPS, appActions } from '../agentico/pesquisa';
+import { openAgentPanel } from '../agentico/store';
+import { listTools } from '@nothing/services/agente/tools';
 import { Ponto } from '@nothing/native';
 import { Chip, Chips, Dot, Row, Sheet, T, blurTarget, tap } from '@nothing/ui/kit';
 import { SPRING, animateValue, isReduced, motionReduced } from '@nothing/ui/motion';
@@ -211,7 +214,7 @@ export function useTick(step: 1000 | 60000 | 3600000) {
 }
 
 /** Leitura periódica partilhada (bateria, lanterna, música de outras apps): um intervalo para todos os widgets. */
-type Poller<T> = { subs: Set<(v: T) => void>; value: T; timer: ReturnType<typeof setInterval> | null; sync: () => void; read: () => void };
+export type Poller<T> = { subs: Set<(v: T) => void>; value: T; timer: ReturnType<typeof setInterval> | null; sync: () => void; read: () => void };
 const pollers: Poller<any>[] = [];
 function makePoller<T>(ms: number, read: () => T, initial: T): Poller<T> {
   const p: Poller<T> = {
@@ -226,7 +229,8 @@ function makePoller<T>(ms: number, read: () => T, initial: T): Poller<T> {
   pollers.push(p);
   return p;
 }
-function usePoller<T>(p: Poller<T>, enabled = true) {
+/** Lê um valor do telefone a intervalos, só com a app à frente e com alguém a ouvir (partilhado com o início agêntico). */
+export function usePoller<T>(p: Poller<T>, enabled = true) {
   const [v, setV] = useState<T>(p.value);
   useEffect(() => {
     if (!enabled) return;
@@ -238,9 +242,9 @@ function usePoller<T>(p: Poller<T>, enabled = true) {
   return v;
 }
 type Control = ReturnType<NonNullable<typeof Ponto>['controlState']> | null;
-const controlPoll = makePoller<Control>(15000, () => (Ponto ? Ponto.controlState() : null), null);
+export const controlPoll = makePoller<Control>(15000, () => (Ponto ? Ponto.controlState() : null), null);
 type Media = ReturnType<NonNullable<typeof Ponto>['media']> | null;
-const mediaPoll = makePoller<Media>(5000, () => { if (!Ponto) return null; const v = Ponto.media(); return v.title ? v : null; }, null);
+export const mediaPoll = makePoller<Media>(5000, () => { if (!Ponto) return null; const v = Ponto.media(); return v.title ? v : null; }, null);
 
 AppState.addEventListener('change', (s) => {
   const a = s === 'active';
@@ -559,7 +563,6 @@ const QuoteW = memo(function QuoteW({ w, h }: WProps) {
 const LearnW = memo(function LearnW({ height }: WProps) { return <LearnWidget height={height} />; });
 
 const FdaieW = memo(function FdaieW({ w, theme }: WProps) {
-  const { go } = useNav();
   const press = usePress();
   const pulse = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -576,9 +579,9 @@ const FdaieW = memo(function FdaieW({ w, theme }: WProps) {
     return () => { alive = false; loop?.stop(); };
   }, [pulse]);
   return (
-    <Pressable onPress={() => go('assistant')} onLongPress={() => go('assistant', 'voice')} {...press} accessibilityRole="button" accessibilityLabel="Abrir o FDAIE" accessibilityHint="Toque sem largar para falar" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: w < 2 ? 'center' : 'flex-start', paddingHorizontal: 16, gap: 12 }}>
+    <Pressable onPress={() => openAgentPanel({ kind: 'escrever' })} onLongPress={() => openAgentPanel({ kind: 'escrever', voice: true })} {...press} accessibilityRole="button" accessibilityLabel="Abrir a barra FDAIE" accessibilityHint="Toque sem largar para falar" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: w < 2 ? 'center' : 'flex-start', paddingHorizontal: 16, gap: 12 }}>
       <Animated.View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: theme.accent, transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.25] }) }] }} />
-      {w >= 2 && <View style={{ flex: 1 }}><Dot size={20}>FDAIE</Dot><T size={12} muted numberOfLines={1}>Toque para escrever, sem largar para falar</T></View>}
+      {w >= 2 && <View style={{ flex: 1 }}><Dot size={20}>FDAIE</Dot><T size={12} muted numberOfLines={1}>Peça ou descreva um objectivo</T></View>}
     </Pressable>
   );
 });
@@ -722,6 +725,7 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
   const [preview, setPreviewState] = useState<Box[] | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [settings, setSettings] = useState<string | null>(null);
+  const [agentFor, setAgentFor] = useState<string | null>(null);
   const [menuW, setMenuW] = useState(280);
   const gap = 12;
   const usable = Math.min(width, 720) - 2 * (prefs.margin ?? 20);
@@ -918,6 +922,7 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
                 { label: 'Remover', on: () => remove(selBox.item.id) },
                 { label: 'Definições do widget', on: () => setSettings(selBox.item.id) },
                 { label: 'Redimensionar', on: () => cycleSize(selBox.item.id) },
+                ...(appActions(WIDGET_APPS[selBox.item.type] ?? [], listTools(), {}, 1).length ? [{ label: 'Acções FDAIE', on: () => setAgentFor(selBox.item.type) }] : []),
               ].map((a, i) => (
                 <Pressable key={a.label} onPress={a.on} accessibilityRole="button" accessibilityLabel={a.label}
                   style={({ pressed }) => ({ minHeight: 44, flexShrink: 1, paddingHorizontal: 12, paddingVertical: 6, justifyContent: 'center', borderLeftWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: theme.muted, opacity: pressed ? 0.6 : 1 })}>
@@ -928,6 +933,11 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
           )}
         </>
       )}
+      <Sheet visible={!!agentFor} onClose={() => setAgentFor(null)} style={{ paddingHorizontal: 24, gap: 8 }}>
+        <Dot size={22}>{agentFor ? WIDGETS[agentFor as WidgetType]?.label ?? 'Widget' : 'Widget'}</Dot>
+        <T size={14} muted>O que o FDAIE pode fazer a partir deste widget. O que é externo pede sempre confirmação.</T>
+        {!!agentFor && <AgentActions apps={WIDGET_APPS[agentFor] ?? []} onClose={() => setAgentFor(null)} max={6} />}
+      </Sheet>
       <WidgetSettings item={settingsItem} cols={cols} onClose={() => setSettings(null)}
         onSize={(w, h) => { if (settingsItem) resizeTo(settingsItem.id, w, h); }}
         onOpts={(o) => { if (settingsItem) setOpts(settingsItem.id, o); }}

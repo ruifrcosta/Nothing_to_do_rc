@@ -6,11 +6,13 @@ import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Row, Screen, Section
 import { HairIcon } from '@nothing/ui/icons';
 import {
   DEFAULT_KEYBOARD, KEYBOARD_THEMES, Keyboard, THEME_NOTHING, THEME_SYSTEM, applyKeyboard, keyboardState, normalizeKeyboardPrefs,
-  type KeyHeight, type KeyboardPrefs, type KeyboardState, type KeyboardTheme,
+  type HapticStrength, type KeyHeight, type KeyboardPrefs, type KeyboardState, type KeyboardTheme, type SoundVolume,
 } from '@nothing/native/keyboard';
 
 const PREFS_KEY = 'keyboard:prefs';
-const HEIGHTS: [KeyHeight, string][] = [['compacto', 'Compacto'], ['normal', 'Normal'], ['alto', 'Alto']];
+const HEIGHTS: [KeyHeight, string][] = [['minimo', 'Mínimo'], ['compacto', 'Compacto'], ['normal', 'Normal'], ['alto', 'Alto'], ['maximo', 'Máximo']];
+const HAPTICS: [HapticStrength, string][] = [['leve', 'Leve'], ['media', 'Média'], ['forte', 'Forte']];
+const VOLUMES: [SoundVolume, string][] = [['baixo', 'Baixo'], ['medio', 'Médio'], ['alto', 'Alto']];
 
 /** Linha com um interruptor em forma de etiqueta (Ligado ou Desligado). */
 function Toggle({ title, subtitle, value, onChange }: { title: string; subtitle?: string; value: boolean; onChange: (v: boolean) => void }) {
@@ -128,9 +130,19 @@ export function KeyboardSettings() {
       </Chips>
       <Card>
         <Toggle title="Fila de números" subtitle="Números por cima das letras; sem ela, toque longo na primeira fila" value={prefs.numberRow} onChange={(v) => update({ numberRow: v })} />
+        <Toggle title="Barra de ferramentas" subtitle="Por cima das sugestões: área de transferência, emojis, teclas de cursor, voz, uma mão e definições. A seta fecha-a; os três pontos voltam a abri-la" value={prefs.toolbar} onChange={(v) => update({ toolbar: v })} />
+        <Toggle title="Letra matricial" subtitle="Letra de pontos no espaço e na faixa de sugestões" value={prefs.dotMatrix} onChange={(v) => update({ dotMatrix: v })} />
         <Toggle title="Balão ao tocar" subtitle="Mostra a letra por cima do dedo" value={prefs.preview} onChange={(v) => update({ preview: v })} />
         <Toggle title="Vibração" subtitle="Segue também a definição de vibração ao tocar do Android" value={prefs.haptic} onChange={(v) => update({ haptic: v })} />
+        {prefs.haptic && <Chips>{HAPTICS.map(([k, label]) => <Chip key={k} label={label} active={prefs.hapticStrength === k} onPress={() => update({ hapticStrength: k })} />)}</Chips>}
         <Toggle title="Som das teclas" subtitle="Só com o telefone em modo normal, nunca em silêncio" value={prefs.sound} onChange={(v) => update({ sound: v })} />
+        {prefs.sound && <Chips>{VOLUMES.map(([k, label]) => <Chip key={k} label={label} active={prefs.soundVolume === k} onPress={() => update({ soundVolume: k })} />)}</Chips>}
+      </Card>
+
+      <SectionTitle>Deslize</SectionTitle>
+      <Card>
+        <Toggle title="Escrever a deslizar" subtitle="Passe o dedo pelas letras sem levantar; o espaço entre palavras é posto sozinho e o apagar tira a palavra inteira" value={prefs.glide} onChange={(v) => update({ glide: v })} />
+        {prefs.glide && <Toggle title="Rasto do dedo" subtitle="Linha fina que segue o dedo enquanto desliza" value={prefs.glideTrail} onChange={(v) => update({ glideTrail: v })} />}
       </Card>
 
       <SectionTitle>Escrita</SectionTitle>
@@ -139,15 +151,19 @@ export function KeyboardSettings() {
         <Toggle title="Correcção automática" subtitle="Corrige ao escrever espaço; toque no apagar logo a seguir para desfazer" value={prefs.autoCorrect} onChange={(v) => update({ autoCorrect: v })} />
         <Toggle title="Maiúscula no início da frase" subtitle="Quando o campo o pede" value={prefs.autoCaps} onChange={(v) => update({ autoCaps: v })} />
         <Toggle title="Ponto com dois espaços" value={prefs.doubleSpace} onChange={(v) => update({ doubleSpace: v })} />
+        <Toggle title="Pontuação inteligente" subtitle="Sem espaço antes de vírgula, ponto, ponto de exclamação e de interrogação; espaço depois" value={prefs.smartPunct} onChange={(v) => update({ smartPunct: v })} />
+        <Toggle title="Fechar aspas e parênteses" subtitle="Escreve o par e deixa o cursor no meio" value={prefs.autoPairs} onChange={(v) => update({ autoPairs: v })} />
+        <Toggle title="Emojis nas sugestões" subtitle="Para algumas palavras, como obrigado, parabéns ou café" value={prefs.emojiSuggest} onChange={(v) => update({ emojiSuggest: v })} />
         <Toggle title="Deslizar no espaço move o cursor" value={prefs.spaceCursor} onChange={(v) => update({ spaceCursor: v })} />
         <Toggle title="Deslizar no apagar apaga palavras" subtitle="Para a esquerda marca palavras; largue para apagar" value={prefs.deleteSwipe} onChange={(v) => update({ deleteSwipe: v })} />
       </Card>
-      <T size={13} muted>Acentos: toque sem largar em a, e, i, o, u, c, n ou s e deslize até ao acento. Maiúsculas: um toque na seta; dois toques seguidos fixam. Toque sem largar na vírgula abre os emojis. Toque sem largar no espaço muda de teclado.</T>
+      <T size={13} muted>Acentos: toque sem largar em a, e, i, o, u, c, n ou s e deslize até ao acento. Maiúsculas: um toque na seta; dois toques seguidos fixam. Toque sem largar na vírgula abre os emojis. Toque sem largar no espaço muda de teclado. Abreviaturas como vc, tb ou obg mostram a palavra inteira na faixa.</T>
 
       <SectionTitle>Privacidade</SectionTitle>
       <Card>
         <Toggle title="Aprender palavras novas" subtitle={`Só no telefone, nunca em palavras-passe nem quando a app pede para não aprender. ${state.learnedWords} palavras aprendidas.`} value={prefs.learn} onChange={(v) => update({ learn: v })} />
-        <Row title="Apagar palavras aprendidas" subtitle="Esquece o que o teclado aprendeu consigo" onPress={clearWords} />
+        <Toggle title="Aprender a palavra seguinte" subtitle={`Lembra as palavras que costuma escrever juntas, para as sugerir a seguir. ${state.learnedPairs ?? 0} pares aprendidos.`} value={prefs.learnPairs} onChange={(v) => update({ learnPairs: v })} />
+        <Row title="Apagar palavras aprendidas" subtitle="Esquece o que o teclado aprendeu consigo, palavras e pares" onPress={clearWords} />
         <Toggle title="Histórico da área de transferência" subtitle="Guarda os textos copiados na última hora, só em memória; nunca palavras-passe" value={prefs.clipboard} onChange={(v) => update({ clipboard: v })} />
         {prefs.clipboard && <Row title="Limpar o histórico" subtitle={`${state.clips} textos guardados`} onPress={clearClips} />}
       </Card>

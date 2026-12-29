@@ -17,7 +17,6 @@ import android.graphics.Shader
 import android.os.BatteryManager
 import android.os.Bundle
 import android.os.SystemClock
-import android.provider.AlarmClock
 import android.provider.Settings
 import android.view.KeyEvent
 import android.widget.RemoteViews
@@ -56,8 +55,8 @@ class ClockWidget : PontoWidget() {
         v.setTextColor(R.id.hh, Ponto.ink(ctx))
         v.setTextColor(R.id.mm, Ponto.ink(ctx))
         v.setTextColor(R.id.date, Ponto.sub(ctx))
-        val clock = launch(ctx, "com.sec.android.app.clockpackage", "com.google.android.deskclock")
-            ?: Intent(AlarmClock.ACTION_SHOW_ALARMS)
+        // Abre o Relógio do próprio NOTHING (alarmes, temporizador, cronómetro), não a app de relógio do telefone.
+        val clock = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("nothingapp://m/clock")).setPackage(ctx.packageName)
         openActivity(ctx, 10, clock)?.let { v.setOnClickPendingIntent(R.id.root, it) }
         return v
     }

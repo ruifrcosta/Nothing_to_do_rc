@@ -1,0 +1,25 @@
+import type { SettingsSection } from './agentico/organizar';
+
+/*
+ * Secções das Definições do NOTHING, por grupos, com palavras-chave para a pesquisa nas Definições e para a
+ * barra FDAIE. A ordem dos grupos é a ordem no ecrã.
+ */
+
+export const SETTINGS_GROUPS = ['Começar', 'Aspecto', 'Ecrã inicial', 'FDAIE e agentes', 'Sistema', 'Privacidade e segurança', 'Sobre'];
+
+export const SETTINGS_SECTIONS: SettingsSection[] = [
+  { id: 'autorizacoes', group: 'Começar', title: 'Estado das autorizações', desc: 'O que o NOTHING precisa do Android, o que está pronto e o que falta', keywords: 'permissoes autorizar acessibilidade notificacoes bateria localizacao configurar' },
+  { id: 'aparencia', group: 'Aspecto', title: 'Aparência', desc: 'Ambientes, tema, cor de destaque e temas prontos', keywords: 'tema escuro claro cor destaque estilo aplicar telefone' },
+  { id: 'fundo', group: 'Aspecto', title: 'Fundo e widgets', desc: 'Imagem de fundo do início e do bloqueio, cores e contraste dos widgets', keywords: 'imagem fundo papel parede vidro opacidade contraste' },
+  { id: 'inicio', group: 'Ecrã inicial', title: 'Ecrã inicial', desc: 'Estilo, barra FDAIE, sugestões, grelha, ícones, barra inferior e apps ocultas', keywords: 'estilo grelha colunas icones gaveta pastas escondidas barra sugestoes predefinido iniciador' },
+  { id: 'bloqueio', group: 'Ecrã inicial', title: 'Bloqueio e fundos', desc: 'Fundo dinâmico do bloqueio e fundo animado', keywords: 'bloqueio fundo animado relogio' },
+  { id: 'notificacoes', group: 'Ecrã inicial', title: 'Notificações e atalhos', desc: 'Painel do telefone, Central, acesso às notificações e Definições rápidas', keywords: 'notificacoes central painel puxar atalhos recentes nao incomodar' },
+  { id: 'assistente', group: 'FDAIE e agentes', title: 'Assistente FDAIE', desc: 'Modelo no telefone, voz, memória', keywords: 'modelo voz memoria ia inteligencia falar' },
+  { id: 'agentes', group: 'FDAIE e agentes', title: 'Agentes', desc: 'Agente pode agir, agentes automáticos, registo e o que aprendeu', keywords: 'agente agir automaticos registo aprendizagem confirmacao' },
+  { id: 'teclado', group: 'Sistema', title: 'Teclado', desc: 'Teclado NOTHING: activar, tema, sugestões, correcção, emojis e privacidade', keywords: 'teclado escrever correccao emojis' },
+  { id: 'desempenho', group: 'Sistema', title: 'Desempenho', desc: 'Qualidade das animações, segundo plano, armazenamento', keywords: 'animacoes movimento vibracao desfocagem cache bateria memoria lento' },
+  { id: 'copia', group: 'Sistema', title: 'Cópia de segurança', desc: 'Exportar e importar a configuração num ficheiro', keywords: 'copia exportar importar ficheiro sincronizar' },
+  { id: 'privacidade', group: 'Privacidade e segurança', title: 'Privacidade', desc: 'Bloqueio das apps com PIN ou impressão digital, dados e permissões', keywords: 'pin impressao digital bloqueio apps dados' },
+  { id: 'anuncios', group: 'Privacidade e segurança', title: 'Bloqueio de anúncios', desc: 'Anúncios e rastreadores, listas de bloqueio e permitidos', keywords: 'anuncios publicidade rastreadores dns vpn' },
+  { id: 'sobre', group: 'Sobre', title: 'Sobre', desc: 'Versão, actualizações e avisos legais', keywords: 'versao actualizacao licencas fontes' },
+];

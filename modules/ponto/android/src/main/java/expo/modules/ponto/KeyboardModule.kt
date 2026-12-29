@@ -74,6 +74,8 @@ class KeyboardModule : Module() {
                 "clips" to KeyboardStore.clips().size,
                 "oneHanded" to KbSettings.read(ctx).oneHanded,
                 "materialYou" to (Build.VERSION.SDK_INT >= 31),
+                "learnedPairs" to KeyboardStore.user.pairTotal,
+                "glideReady" to (KeyboardStore.engine.glideIndex != null),
             )
         }
 

@@ -8,6 +8,7 @@ import { applyImage, setWall, type Analysis, type Surface } from '@nothing/core/
 import { getLockLook, lockEnabled, setLockLook, type LockStyle } from './system';
 import { ACCENTS } from '@nothing/core/theme';
 import { load, save } from '@nothing/core/storage';
+import type { Tema } from '@nothing/core/temas/modelo';
 
 /*
  * Temas prontos do NOTHING. Cada tema muda, num toque e sem apps de terceiros:
@@ -229,4 +230,22 @@ export async function undoReadyTheme(): Promise<boolean> {
   await save('theme:ready', prev['theme:ready'] ?? null);
   await save('theme:previous', null);
   return true;
+}
+
+/**
+ * "Aplicar tudo" de um tema do catálogo: além das cores e das letras (que o ThemeProvider já mudou), muda o
+ * estilo do ecrã inicial e o desenho do bloqueio sugeridos pelo tema. Devolve o que não foi possível mudar.
+ */
+export async function applyStyleFull(t: Tema): Promise<string[]> {
+  const skipped: string[] = [];
+  await snapshot();
+  try { await setPrefs({ style: t.inicio }); } catch { skipped.push('ecrã inicial'); }
+  try {
+    const dark = t.modo === 'claro' ? false : t.modo === 'escuro' ? true : (await load<string>('theme', 'system')) !== 'light';
+    const accent = (dark ? t.escuro : t.claro).accent;
+    const look = { ...(await getLockLook()), style: t.bloqueio, dark, accent };
+    if (await lockEnabled()) await setLockLook(look); else await save('lock:look', look);
+    if (Platform.OS === 'android' && Ponto) Ponto.setWidgetTheme(dark);
+  } catch { skipped.push('bloqueio'); }
+  return skipped;
 }

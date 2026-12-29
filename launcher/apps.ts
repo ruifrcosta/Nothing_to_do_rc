@@ -28,6 +28,8 @@ import '@nothing/app-anime';
 import '@nothing/app-store';
 import '@nothing/app-saude';
 import '@nothing/app-estudo';
+import '@nothing/app-relogio';
+import '@nothing/app-ficheiros';
 
 // Na versão da Play Store a NOTHING Store fica escondida: a Google não permite instalar apps de outras fontes.
 import { CANAL } from '@nothing/core/solo';

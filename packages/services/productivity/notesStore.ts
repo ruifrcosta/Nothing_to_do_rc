@@ -6,7 +6,11 @@ import { startAutoSync } from '../sync';
 import { uid } from './shared';
 
 export type NoteColor = 'none' | 'accent' | 'ink' | 'muted';
-export type Note = { id: string; title: string; body: string; pinned: boolean; color: NoteColor; folderId: string | null; tags: string[]; createdAt: number; updatedAt: number };
+export type Note = {
+  id: string; title: string; body: string; pinned: boolean; color: NoteColor; folderId: string | null; tags: string[]; createdAt: number; updatedAt: number;
+  /** Fotografias tiradas com a câmara do NOTHING, guardadas na pasta da app (file://). */
+  photos?: string[];
+};
 export type Folder = { id: string; name: string };
 export const COLOR_LABEL: Record<NoteColor, string> = { none: 'Sem cor', accent: 'Destaque', ink: 'Tinta', muted: 'Cinza' };
 

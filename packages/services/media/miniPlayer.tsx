@@ -69,7 +69,7 @@ export function MiniPlayer({ homeOffset = 0 }: { homeOffset?: number }) {
             </View>
           </Pressable>
           <Pressable onPress={() => { tap(); p.toggle(); }} accessibilityRole="button" accessibilityLabel={p.playing ? 'Pausa' : 'Continuar'} style={({ pressed }) => ({ minWidth: 72, height: 40, borderRadius: 20, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-            <T size={14} weight="700" style={{ color: '#FFFFFF' }}>{p.playing ? 'Pausa' : 'Tocar'}</T>
+            <T size={14} weight="700" style={{ color: theme.accentInk }}>{p.playing ? 'Pausa' : 'Tocar'}</T>
           </Pressable>
           <MpIconButton label="Fechar o leitor" onPress={p.clear} size={40}>
             <View style={{ width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }}>

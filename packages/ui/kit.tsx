@@ -6,7 +6,9 @@ import {
 import * as Haptics from 'expo-haptics';
 import { usePlayer } from '@nothing/core/player';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '@nothing/core/theme';
+import { useTheme, type Theme } from '@nothing/core/theme';
+import { estiloLetra } from '@nothing/core/temas/tokens';
+import { withAlpha } from '@nothing/core/temas/cor';
 import { runBackInterceptors, useNav } from '@nothing/core/nav';
 import type { Source } from '@nothing/core/useResource';
 import { DUR, EASE_OUT, SPRING, isReduced, rubberband, useCountUp, useFadeIn, useHeroFade, usePressScale, useStagger } from './motion';
@@ -124,7 +126,7 @@ export function Sheet({ visible, onClose, children, style, maxWidth = 560 }: { v
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Fechar" />
       </Animated.View>
       <Animated.View accessibilityViewIsModal style={{ position: 'absolute', left: 0, right: 0, bottom: 0, alignSelf: 'center', width: '100%', maxWidth, maxHeight: '88%', transform: [{ translateY: y }] }}>
-        <View style={[{ backgroundColor: theme.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 24, paddingBottom: 24 + insets.bottom, gap: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }, style]}>
+        <View style={[{ backgroundColor: theme.bg, borderTopLeftRadius: theme.r.xl, borderTopRightRadius: theme.r.xl, paddingHorizontal: 24, paddingBottom: 24 + insets.bottom, gap: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }, style]}>
           <View {...pan.panHandlers} style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 8, marginHorizontal: -24 }} accessibilityLabel="Arrastar para fechar">
             <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line }} />
           </View>
@@ -141,15 +143,29 @@ export function usePlayerInset() {
   return p.track ? 76 : 0;
 }
 
+/**
+ * Letra do tema para um texto: com uma letra incluída, usa o ficheiro negrito em vez de engrossar a letra.
+ * Um estilo com fontFamily próprio (serifada, monoespaçada) fica como está.
+ */
+export function useLetra(weight?: TextStyle['fontWeight'], style?: StyleProp<TextStyle>): TextStyle | null {
+  const { theme } = useTheme();
+  if (!theme.font) return null;
+  const flat = (style ? StyleSheet.flatten(style) : null) as TextStyle | null;
+  if (flat?.fontFamily) return null;
+  return estiloLetra(theme, (weight ?? flat?.fontWeight) as string | undefined) as TextStyle;
+}
+
 export function T({ style, muted, size = 16, weight, ...p }: TextProps & { muted?: boolean; size?: number; weight?: TextStyle['fontWeight'] }) {
   const { theme } = useTheme();
-  return <Text {...p} style={[{ color: muted ? theme.muted : theme.ink, fontSize: size, lineHeight: Math.round(size * 1.45), fontWeight: weight }, style]} />;
+  const letra = useLetra(weight, style);
+  return <Text {...p} style={[{ color: muted ? theme.muted : theme.ink, fontSize: size, lineHeight: Math.round(size * 1.45), fontWeight: weight }, style, letra]} />;
 }
 
 /** Títulos na fonte de pontos. */
 export function Dot({ style, size = 34, color, ...p }: TextProps & { size?: number; color?: string }) {
   const { theme } = useTheme();
-  return <Text {...p} style={[{ fontFamily: theme.dot, color: color ?? theme.ink, fontSize: size, lineHeight: Math.round(size * 1.08), letterSpacing: 0.5 }, style]} />;
+  // Títulos em pontos, em letra grotesca ou na do sistema (em negrito), conforme o tema.
+  return <Text {...p} style={[{ fontFamily: theme.dot, fontWeight: theme.dot ? undefined : '700', color: color ?? theme.ink, fontSize: size, lineHeight: Math.round(size * (theme.dotIsMatrix ? 1.08 : 1.18)), letterSpacing: theme.dotSpacing }, style]} />;
 }
 
 const InCard = React.createContext(false);
@@ -157,9 +173,19 @@ const InCard = React.createContext(false);
 /** Ícone da app em pontos, pintado com as cores do tema. */
 export function AppMark({ id, size = 28 }: { id?: string | null; size?: number }) {
   const { theme } = useTheme();
-  // Ícone de traço fino animado quando existe; senão, o ícone antigo em pontos.
-  if (id && hasHairline(id)) return <HairIcon id={id} size={size} color={theme.ink} accent={theme.accent} />;
   const icon = id ? MODULE_ICONS[id] : undefined;
+  // Estilo dos ícones do tema: traço fino (com a espessura do tema), cheios (traço sobre um disco) ou em pontos.
+  const traco = theme.stroke >= 2 ? 2.2 : theme.stroke < 1 ? 1 : undefined;
+  if (id && hasHairline(id) && !(theme.icons === 'pontos' && icon)) {
+    if (theme.icons === 'cheio') {
+      return (
+        <View style={{ width: size, height: size, borderRadius: theme.rad(size / 2), backgroundColor: theme.invert, alignItems: 'center', justifyContent: 'center' }}>
+          <HairIcon id={id} size={size * 0.68} color={theme.onInvert} accent={theme.accent} stroke={traco} />
+        </View>
+      );
+    }
+    return <HairIcon id={id} size={size} color={theme.ink} accent={theme.accent} stroke={traco} />;
+  }
   if (!icon) return null;
   return (
     <View style={{ width: size, height: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -238,7 +264,7 @@ export function Screen({ title, children, right, scroll = true, padded = true, s
       {!!(subtitle ?? getModule(route.moduleId ?? '')?.tagline) && <T muted size={14}>{subtitle ?? getModule(route.moduleId ?? '')?.tagline}</T>}
     </Animated.View>
   );
-  const body = <View style={{ paddingHorizontal: padded ? 20 : 0, paddingBottom: 48 + insets.bottom + inset, gap: 14 }}>{children}</View>;
+  const body = <View style={{ paddingHorizontal: padded ? 20 : 0, paddingBottom: 48 + insets.bottom + inset, gap: theme.sp(14) }}>{children}</View>;
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg, paddingTop: insets.top }}>
       {bar}
@@ -254,13 +280,25 @@ export function Screen({ title, children, right, scroll = true, padded = true, s
   );
 }
 
+/**
+ * Superfície de um cartão ou widget segundo o tema: cartão (cor própria e linha fina), plano (cor própria, sem
+ * linha), contorno (só a linha) ou vidro (cor translúcida e linha). Também serve aos widgets do ecrã inicial.
+ */
+export function surfaceStyle(theme: Theme, kind: Theme['surface'] = theme.surface): ViewStyle {
+  const line = Math.max(StyleSheet.hairlineWidth, Math.min(theme.stroke, 2));
+  if (kind === 'plano') return { backgroundColor: theme.card, borderWidth: 0 };
+  if (kind === 'contorno') return { backgroundColor: 'transparent', borderWidth: Math.max(1, line), borderColor: theme.line };
+  if (kind === 'vidro') return { backgroundColor: withAlpha(theme.card, theme.mode === 'dark' ? 0.78 : 0.72), borderWidth: line, borderColor: withAlpha(theme.ink, 0.12) };
+  return { backgroundColor: theme.card, borderWidth: line, borderColor: theme.line };
+}
+
 export function Card({ children, onPress, style, delay = 0, tone = 'card', accessibilityLabel }: { children: React.ReactNode; onPress?: () => void; style?: StyleProp<ViewStyle>; delay?: number; tone?: 'card' | 'invert' | 'accent'; accessibilityLabel?: string }) {
   const { theme } = useTheme();
   const fade = useFadeIn(delay);
   const scale = useRef(new Animated.Value(1)).current;
-  const bg = tone === 'invert' ? theme.invert : tone === 'accent' ? theme.accent : theme.card;
+  const surface: ViewStyle = tone === 'invert' ? { backgroundColor: theme.invert } : tone === 'accent' ? { backgroundColor: theme.accent } : surfaceStyle(theme);
   const to = (v: number) => Animated.timing(scale, { toValue: v, duration: DUR.press, easing: EASE_OUT, useNativeDriver: true }).start();
-  const inner = <InCard.Provider value><View style={[{ backgroundColor: bg, borderRadius: 28, padding: 20, borderWidth: tone === 'card' ? StyleSheet.hairlineWidth : 0, borderColor: theme.line }, style]}>{children}</View></InCard.Provider>;
+  const inner = <InCard.Provider value><View style={[surface, { borderRadius: theme.r.l, padding: theme.sp(20) }, style]}>{children}</View></InCard.Provider>;
   return (
     <Animated.View style={[fade, { transform: [...fade.transform, { scale }] }]}>
       {onPress ? (
@@ -273,19 +311,21 @@ export function Card({ children, onPress, style, delay = 0, tone = 'card', acces
 export function Button({ label, onPress, kind = 'solid', disabled, style }: { label: string; onPress?: () => void; kind?: 'solid' | 'ghost' | 'accent'; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
   const { theme } = useTheme();
   const bg = kind === 'solid' ? theme.invert : kind === 'accent' ? theme.accent : 'transparent';
-  const fg = kind === 'solid' ? theme.onInvert : kind === 'accent' ? '#FFFFFF' : theme.ink;
+  const fg = kind === 'solid' ? theme.onInvert : kind === 'accent' ? theme.accentInk : theme.ink;
+  const letra = useLetra('600');
   return (
-    <Pressable onPress={withTap(onPress)} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} style={({ pressed }) => [{ minHeight: 46, paddingHorizontal: 18, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: theme.line, opacity: disabled ? 0.4 : 1, transform: [{ scale: pressed && !disabled ? 0.97 : 1 }] }, style]}>
-      <Text style={{ color: fg, fontSize: 15, fontWeight: '600' }}>{label}</Text>
+    <Pressable onPress={withTap(onPress)} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} style={({ pressed }) => [{ minHeight: theme.touch(46), paddingHorizontal: theme.sp(18), borderRadius: theme.r.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: bg, borderWidth: kind === 'ghost' ? Math.max(1, theme.stroke) : 0, borderColor: theme.line, opacity: disabled ? 0.4 : 1, transform: [{ scale: pressed && !disabled ? 0.97 : 1 }] }, style]}>
+      <Text style={[{ color: fg, fontSize: 15, fontWeight: '600' }, letra]}>{label}</Text>
     </Pressable>
   );
 }
 
 export function Chip({ label, active, onPress }: { label: string; active?: boolean; onPress?: () => void }) {
   const { theme } = useTheme();
+  const letra = useLetra();
   return (
-    <Pressable onPress={withTap(onPress, 'select')} hitSlop={4} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={{ paddingHorizontal: 14, minHeight: 36, justifyContent: 'center', borderRadius: 999, backgroundColor: active ? theme.invert : 'transparent', borderWidth: 1, borderColor: active ? theme.invert : theme.line }}>
-      <Text style={{ color: active ? theme.onInvert : theme.ink, fontSize: 14 }}>{label}</Text>
+    <Pressable onPress={withTap(onPress, 'select')} hitSlop={6} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={{ paddingHorizontal: theme.sp(14), minHeight: Math.max(32, theme.sp(36)), justifyContent: 'center', borderRadius: theme.r.pill, backgroundColor: active ? theme.invert : 'transparent', borderWidth: Math.max(1, theme.stroke), borderColor: active ? theme.invert : theme.line }}>
+      <Text style={[{ color: active ? theme.onInvert : theme.ink, fontSize: 14 }, letra]}>{label}</Text>
     </Pressable>
   );
 }
@@ -371,7 +411,7 @@ export function Field({ label, helper, error, clearable, counter, maxHeight = 20
           onBlur={(e) => { setFocused(false); p.onBlur?.(e); }}
           onContentSizeChange={(e) => { if (multi) setContentH(e.nativeEvent.contentSize.height); p.onContentSizeChange?.(e); }}
           style={[
-            { minHeight: 50, borderRadius: 16, paddingHorizontal: 16, fontSize: 16, color: theme.ink, backgroundColor: theme.card, borderWidth: focused || error ? 1 : StyleSheet.hairlineWidth, borderColor: lineColor, opacity: editable ? 1 : 0.6 },
+            { minHeight: theme.touch(50), borderRadius: theme.r.m, paddingHorizontal: 16, fontSize: 16, fontFamily: theme.font, color: theme.ink, backgroundColor: theme.card, borderWidth: focused || error ? Math.max(1, theme.stroke) : Math.max(StyleSheet.hairlineWidth, theme.stroke), borderColor: lineColor, opacity: editable ? 1 : 0.6 },
             multi && { paddingTop: 12, paddingBottom: 12, textAlignVertical: 'top' as const },
             rest as TextStyle,
             padRight > 0 && { paddingRight: Math.max(Number(rest.paddingRight ?? 16), padRight + 8) },
@@ -411,7 +451,7 @@ export function Row({ title, subtitle, right, onPress, left, onLongPress }: { ti
   const { theme } = useTheme();
   const flat = React.useContext(InCard);
   // Lista, não cartões: linhas com separador fino, como nas definições do Android.
-  const box: ViewStyle = { paddingVertical: flat ? 12 : 16, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line };
+  const box: ViewStyle = { paddingVertical: theme.sp(flat ? 12 : 16), minHeight: theme.touch(56), borderBottomWidth: Math.max(StyleSheet.hairlineWidth, Math.min(theme.stroke, 1.5)), borderColor: theme.line };
   return (
     <Pressable onPress={withTap(onPress)} onLongPress={onLongPress ? () => { tap('warn'); onLongPress(); } : undefined} disabled={!onPress && !onLongPress} accessibilityRole={onPress ? 'button' : undefined} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, transform: [{ scale: pressed ? 0.985 : 1 }] }, box]}>
       {left}
@@ -484,7 +524,7 @@ export function SearchField({ value, onChangeText, onSubmit, placeholder = 'Pesq
 export function Bubble({ mine, text, meta }: { mine: boolean; text: string; meta?: string }) {
   const { theme } = useTheme();
   return (
-    <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', backgroundColor: mine ? theme.invert : theme.card, borderRadius: 20, borderBottomRightRadius: mine ? 6 : 20, borderBottomLeftRadius: mine ? 20 : 6, paddingVertical: 10, paddingHorizontal: 14, borderWidth: mine ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line }}>
+    <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', backgroundColor: mine ? theme.invert : theme.card, borderRadius: theme.rad(20), borderBottomRightRadius: theme.rad(mine ? 6 : 20), borderBottomLeftRadius: theme.rad(mine ? 20 : 6), paddingVertical: 10, paddingHorizontal: 14, borderWidth: mine ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line }}>
       <T style={{ color: mine ? theme.onInvert : theme.ink }} selectable>{text}</T>
       {!!meta && <T size={11} style={{ color: mine ? theme.onInvert : theme.muted, opacity: 0.7, marginTop: 2, textAlign: 'right' }}>{meta}</T>}
     </View>
@@ -532,7 +572,7 @@ export function SourceNote({ source, error, onRetry }: { source: Source | null; 
   const { theme } = useTheme();
   if (!source || source === 'live') return null;
   return (
-    <Pressable onPress={onRetry} accessibilityRole="button" style={{ flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12, borderRadius: 14, borderWidth: 1, borderColor: theme.line }}>
+    <Pressable onPress={onRetry} accessibilityRole="button" style={{ flexDirection: 'row', gap: 10, alignItems: 'center', padding: theme.sp(12), borderRadius: theme.rad(14), borderWidth: Math.max(1, theme.stroke), borderColor: theme.line }}>
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
       <T size={13} style={{ flex: 1 }}>{SOURCE_LABEL[source]}{error ? `. ${error}` : ''}</T>
       {onRetry && <T size={13} weight="600">Repetir</T>}
@@ -552,7 +592,7 @@ export function DotArt({ seed, size = 56, dots = 6 }: { seed: string; size?: num
   const accentAt = (h >>> 0) % (dots * dots);
   const d = size / dots;
   return (
-    <View style={{ width: size, height: size, borderRadius: 14, backgroundColor: theme.invert, flexDirection: 'row', flexWrap: 'wrap', padding: d * 0.15 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={{ width: size, height: size, borderRadius: theme.rad(14), backgroundColor: theme.invert, flexDirection: 'row', flexWrap: 'wrap', padding: d * 0.15 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {cells.map((v, i) => (
         <View key={i} style={{ width: (size - d * 0.3) / dots, height: (size - d * 0.3) / dots, alignItems: 'center', justifyContent: 'center' }}>
           <View style={{ width: d * 0.5, height: d * 0.5, borderRadius: d, backgroundColor: i === accentAt ? theme.accent : theme.onInvert, opacity: i === accentAt ? 1 : v < 3 ? 0.12 : v < 5 ? 0.45 : 0.9 }} />
