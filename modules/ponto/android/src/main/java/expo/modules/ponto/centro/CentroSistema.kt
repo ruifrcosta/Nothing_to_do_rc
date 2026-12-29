@@ -79,7 +79,7 @@ object CentroSistema {
             if (ranking != null && ranking.getRanking(s.key, r)) {
                 silenciosa = r.isAmbient || r.importance in 1..NotificationManager.IMPORTANCE_LOW
                 if (Build.VERSION.SDK_INT >= 30) conversa = conversa || r.isConversation
-                override = r.lockscreenVisibilityOverride.let { if (it == NotificationManager.VISIBILITY_NO_OVERRIDE) Bloqueio.SEM_ALTERACAO else it }
+                override = r.lockscreenVisibilityOverride.let { if (it == android.service.notification.NotificationListenerService.Ranking.VISIBILITY_NO_OVERRIDE) Bloqueio.SEM_ALTERACAO else it }
             }
             val ver = Bloqueio.mostrar(n.visibility, override, bloqueado, seguro, conteudo)
             if (ver == Mostrar.NADA) { escondidas++; continue }
