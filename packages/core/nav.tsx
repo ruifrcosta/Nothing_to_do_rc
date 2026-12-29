@@ -27,7 +27,7 @@ export { HOME_KEY, activeKey, aliveApps, depthOf, stackOf } from './navState';
 export const MAX_ALIVE = 2;
 /** Apps que não ficam montadas em segundo plano (o vídeo continuaria a tocar escondido). */
 // Apps pesadas (WebView, mapa, vídeo, leitores) não ficam montadas em segundo plano: retomam pelos parâmetros guardados.
-export const NO_KEEP_ALIVE: readonly string[] = ['streaming', 'maps', 'browser', 'news', 'pdf', 'anime', 'mail', 'store'];
+export const NO_KEEP_ALIVE: readonly string[] = ['streaming', 'maps', 'browser', 'web', 'news', 'pdf', 'anime', 'mail', 'store'];
 
 export type CentralTab = 'notificacoes' | 'controlo';
 type CentralState = { tab: CentralTab; via: 'toque' | 'arrasto'; seq: number } | null;
@@ -229,6 +229,13 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
     const sub = AppState.addEventListener('change', (st) => { if (st === 'active') show(); });
     return () => sub.remove();
   }, []);
+  // Sem ecrã inicial, nenhuma acção pode deixar a app autónoma sem app à frente (fechar a app no ecrã de erro,
+  // ir ao início, voltar da última app): a primeira app reabre logo, em vez de um ecrã vazio.
+  useEffect(() => {
+    const root = soloRoot();
+    if (!root || state.active != null || !getModule(root)) return;
+    dispatch({ type: 'go', moduleId: root, screen: 'index', params: {}, external: true });
+  }, [state.active]);
 
   // Voltar do Android: as folhas (Modal) fecham primeiro sozinhas; depois a Central, os Recentes e os ecrãs que
   // tratam o voltar; depois o ecrã anterior da app; na raiz, a app que a abriu ou o ecrã inicial. Sendo o NOTHING

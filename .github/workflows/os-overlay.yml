@@ -1,0 +1,62 @@
+name: FDAIE OS overlays
+# Compila os dois overlays de tema do sistema (SystemUI e framework) com o aapt2 do
+# Android SDK, sem árvore AOSP. Só leitura, sem segredos, sem lançamentos: os APK
+# ficam como artefactos da execução. Estes overlays só têm efeito numa ROM própria
+# ou num aparelho com root; num telefone de origem (Samsung, Huawei) não fazem nada.
+on:
+  push:
+    paths:
+      - "os/overlay/**"
+      - ".github/workflows/os-overlay.yml"
+  pull_request:
+    paths:
+      - "os/overlay/**"
+      - ".github/workflows/os-overlay.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: os-overlay-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  overlays:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FDAIE_BUILD_TOOLS: "36.0.0"
+      FDAIE_PLATFORM: "36"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Validar XML dos overlays
+        run: |
+          python3 - <<'PY'
+          import glob, xml.dom.minidom as m
+          ficheiros = glob.glob('os/**/*.xml', recursive=True)
+          for f in ficheiros:
+              m.parse(f)
+          print(f'{len(ficheiros)} ficheiros XML válidos')
+          PY
+      - name: Instalar build-tools e plataforma com o sdkmanager oficial
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKM" ]; then
+            echo "::error::sdkmanager não encontrado em $SDKM"
+            exit 1
+          fi
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --install "build-tools;${FDAIE_BUILD_TOOLS}" "platforms;android-${FDAIE_PLATFORM}"
+      - name: Compilar overlays
+        run: bash os/overlay/build.sh "$RUNNER_TEMP/overlays"
+      - name: Guardar APK dos overlays
+        uses: actions/upload-artifact@v4
+        with:
+          name: fdaie-os-overlays
+          path: ${{ runner.temp }}/overlays/*.apk
+          if-no-files-found: error
+          retention-days: 14

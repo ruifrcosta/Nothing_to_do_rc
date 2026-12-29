@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FDAIE OS: estado inicial dos overlays na partição product.
+  Instalado em /product/overlay/config/fdaie.xml por os/product/fdaie.mk.
+  Os overlays ficam activos de origem e mutáveis, para o NOTHING (com
+  CHANGE_OVERLAY_PACKAGES) os poder trocar ou desligar quando o tema muda.
+  Requer árvore AOSP ou LineageOS completa.
+-->
+<config>
+    <overlay package="com.osam.fdaie.overlay.android" enabled="true" mutable="true" />
+    <overlay package="com.osam.fdaie.overlay.systemui" enabled="true" mutable="true" />
+</config>

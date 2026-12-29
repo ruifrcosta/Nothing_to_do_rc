@@ -241,6 +241,7 @@ class PlayerWidget : PontoWidget() {
             p.shader = BitmapShader(scaled, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
             p.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
             c.drawRoundRect(rect, rad, rad, p)
+            if (scaled !== art) scaled.recycle()
         } else {
             val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Ponto.track(ctx) }
             c.drawRoundRect(rect, rad, rad, bg)

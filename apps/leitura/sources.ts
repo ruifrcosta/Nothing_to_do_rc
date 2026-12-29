@@ -145,7 +145,7 @@ export function loadText(src: TextSource, id: string): Promise<LoadedText> {
 
 // ---- LibriVox: audiolivros em português
 
-export type LvBook = { id: string; title: string; authors?: { first_name: string; last_name: string }[]; totaltime?: string; language?: string };
+export type LvBook = { id: string; title: string; authors?: { first_name: string; last_name: string }[]; totaltime?: string; language?: string; url_librivox?: string };
 export const librivoxUrl = (term: string, pt: boolean) => `https://librivox.org/api/feed/audiobooks/?${qs({ format: 'json', limit: 30, language: pt ? 'Portuguese' : undefined, title: term ? `^${term}` : undefined })}`;
 export async function librivox(term: string, pt = true): Promise<LvBook[]> {
   const r = await getJson<{ books?: LvBook[] }>(librivoxUrl(term, pt), { ttlMs: 24 * 3600000, timeoutMs: 25000 });

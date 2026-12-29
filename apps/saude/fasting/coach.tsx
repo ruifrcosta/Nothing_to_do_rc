@@ -12,6 +12,7 @@ import {
 } from './logic';
 import { addCoach, clearCoach, setInsight, setPlan, startFast, useFasting } from './store';
 import { CareScreen } from './screens';
+import { ModelLink } from '@nothing/services/solo/launcherOnly';
 
 const QUICK = ['Em que fase estou e o que significa?', 'O que posso beber durante o jejum?', 'Como termino o jejum sem exageros?', 'Tenho fome, o que faço?'];
 
@@ -136,7 +137,7 @@ export function CoachScreen() {
           <Card style={{ gap: 10 }}>
             <Dot size={22}>Modelo local em falta</Dot>
             <T size={15} muted style={{ lineHeight: 22 }}>As respostas usam o modelo do FDAIE no próprio telefone, sem internet e sem enviar nada. Descarregue um modelo para fazer perguntas sobre o jejum em curso.</T>
-            <Button label="Descarregar modelo" onPress={() => go('assistant', 'models')} />
+            <ModelLink kind="solid" label="Descarregar modelo" />
           </Card>
         ) : (
           <>

@@ -17,6 +17,8 @@ import {
 import {
   clearHistory, fetchText, getNews, initNews, isSaved, markRead, markVisit, pageImage, refreshNews, setMuted, toggleSaved, useItemImage, useNews,
 } from './store';
+import { viewerModule } from '@nothing/services/web/viewer';
+import { ModelLink } from '@nothing/services/solo/launcherOnly';
 
 /*
  * Notícias em português, a partir dos RSS oficiais de cada jornal (lista em feeds.ts).
@@ -317,7 +319,7 @@ function AiNote() {
       <T size={13} muted>Ordenado por relevância: peso da fonte, importância do assunto, número de fontes com a mesma notícia, actualidade e os temas que costuma ler. As fontes dos laboratórios (OpenAI, Google DeepMind, Hugging Face) e a MIT Technology Review publicam em inglês.</T>
       {ai.ready
         ? <T size={13} muted>Os títulos são traduzidos no telefone pelo modelo do FDAIE, e o resumo de cada artigo sai em português.</T>
-        : <Button kind="ghost" label="Descarregar o modelo para traduzir" onPress={() => go('assistant', 'models')} style={{ alignSelf: 'flex-start' }} />}
+        : <ModelLink label="Descarregar o modelo para traduzir" style={{ alignSelf: 'flex-start' }} />}
     </View>
   );
 }
@@ -397,7 +399,7 @@ function ArticleScreen({ params }: ScreenProps) {
     if (!item || fellBack.current) return;
     if (r.status === 'ready' && r.data && r.data.paragraphs.length < 2) {
       fellBack.current = true;
-      replace('browser', 'pagina', { url: item.url, title: item.title, reader: true });
+      replace(viewerModule(), 'pagina', { url: item.url, title: item.title, reader: true });
     }
   }, [r.status, r.data, item, replace]);
 
@@ -422,7 +424,7 @@ function ArticleScreen({ params }: ScreenProps) {
     );
   }
 
-  const browse = () => go('browser', 'pagina', { url: item.url, title: item.title });
+  const browse = () => go(viewerModule(), 'pagina', { url: item.url, title: item.title });
   const paragraphs = r.data?.paragraphs ?? [];
   const meta = [item.source, fullDate(item.at)].filter(Boolean).join(', ');
   const image = item.image ?? r.data?.image;

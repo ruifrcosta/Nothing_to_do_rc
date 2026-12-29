@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FDAIE OS: overlay de recursos em tempo de execução (RRO) para a SystemUI.
+  Muda cores e raios da barra de estado, das notificações e das Definições rápidas.
+
+  Só tem efeito quando está instalado como overlay de sistema (partição product,
+  vendor ou system_ext de uma ROM própria, ou módulo de root). Num Samsung, Huawei
+  ou outro telefone de origem não faz nada: a SystemUI não aceita overlays
+  instalados como apps normais.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.osam.fdaie.overlay.systemui">
+
+    <overlay
+        android:targetPackage="com.android.systemui"
+        android:isStatic="false" />
+
+    <application
+        android:label="FDAIE SystemUI"
+        android:hasCode="false" />
+</manifest>

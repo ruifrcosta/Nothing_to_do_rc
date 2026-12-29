@@ -343,3 +343,29 @@ export type StoreNative = {
   setPanelHandle?(on: boolean): boolean;
 };
 export const PontoStore = Ponto as unknown as StoreNative | null;
+
+// ---- Painel do sistema, cores dinâmicas e tema aplicado ao telefone (SystemTheme.kt, módulo PontoSystem).
+// Módulo à parte e opcional: numa versão instalada sem ele, PontoSystem é null e o NOTHING usa as alternativas.
+export type ThemeWallpaperResult = { ok: boolean; backedUp: boolean; reason: 'memoria' | 'permissao' | 'falha' | null };
+export type WallpaperBackupInfo = { live: boolean; readable: boolean; hasBackup: boolean };
+export type SystemDynamicColors = { a1_200: string; a1_500: string; a1_600: string; a2_500: string; a3_500: string; n1_50: string; n1_900: string };
+export type SamsungThemeApps = { samsung: boolean; themes: boolean; goodLock: boolean; quickStar: boolean };
+export type PontoSystemNative = {
+  /** Abre o painel de notificações do telefone; false se o sistema recusou. */
+  expandNotificationsPanel?(): boolean;
+  /** Abre as definições rápidas do telefone; false se o sistema recusou. */
+  expandQuickSettingsPanel?(): boolean;
+  /** Cores Material You do Android 12 ou superior; null antes disso. */
+  systemDynamicColors?(): SystemDynamicColors | null;
+  wallpaperBackupInfo?(): WallpaperBackupInfo;
+  /** Gera e aplica o fundo com as cores do tema; com backup true guarda antes o fundo actual, se o Android deixar. */
+  applyThemeWallpaper?(bg: string, accent: string, ink: string, target: 'home' | 'lock' | 'both', backup: boolean): Promise<ThemeWallpaperResult>;
+  /** Repõe a cópia guardada ou, sem cópia, o fundo de origem do telefone. */
+  restoreWallpaper?(): Promise<{ ok: boolean; how: 'copia' | 'origem' | null }>;
+  /** Cores do tema para o fundo animado do NOTHING (o Android volta a ler as cores do fundo). */
+  setLiveWallpaperColors?(bg: string, accent: string): boolean;
+  openDarkModeSettings?(): boolean;
+  samsungThemeApps?(): SamsungThemeApps;
+  openSamsungThemeApp?(which: 'themes' | 'goodLock' | 'quickStar'): 'aberta' | 'indisponivel';
+};
+export const PontoSystem: PontoSystemNative | null = Platform.OS === 'android' ? requireOptionalNativeModule<PontoSystemNative>('PontoSystem') : null;

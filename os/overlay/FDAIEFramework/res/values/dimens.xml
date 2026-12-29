@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Raios dos componentes do framework, iguais ao raio base do NOTHING (22).
+  Confirmar os nomes com os/overlay/verificar-recursos.sh contra framework-res.apk.
+-->
+<resources>
+    <dimen name="config_dialogCornerRadius">22dp</dimen>
+    <dimen name="config_bottomDialogCornerRadius">28dp</dimen>
+    <dimen name="config_buttonCornerRadius">22dp</dimen>
+    <dimen name="config_progressBarCornerRadius">22dp</dimen>
+</resources>

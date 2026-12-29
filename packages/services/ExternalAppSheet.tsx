@@ -4,6 +4,8 @@ import { useTheme } from '@nothing/core/theme';
 import { useNav } from '@nothing/core/nav';
 import { EXTERNAL_APPS, checkApp, openUrl, storeUrl, type Availability, type ExternalApp } from '@nothing/core/externalApps';
 import { routeUrl, setInsideOpener, type InsideTarget, type OpenOpts } from '@nothing/core/openInside';
+import { hasModule } from '@nothing/core/registry';
+import { viewerModule } from './web/viewer';
 import { fromIntent } from './web/engine';
 import { Button, Dot, T } from '@nothing/ui/kit';
 import { Ponto } from '@nothing/native';
@@ -65,17 +67,21 @@ export function ExternalAppProvider({ children }: { children: React.ReactNode })
     switch (t.kind) {
       case 'page':
         if (Platform.OS === 'web') { Linking.openURL(t.url).catch(() => {}); return; }
-        nav('browser', 'pagina', { url: t.url, title: opts?.title ?? '', reader: t.reader });
+        nav(viewerModule(), 'pagina', { url: t.url, title: opts?.title ?? '', reader: t.reader });
         return;
       case 'youtube':
         if (Platform.OS === 'web') { Linking.openURL(t.watch).catch(() => {}); return; }
-        nav('browser', 'video', { embed: t.embed, watch: t.watch, title: opts?.title ?? '', videoId: t.videoId, channelId: t.channelId, live: t.live });
+        nav(viewerModule(), 'video', { embed: t.embed, watch: t.watch, title: opts?.title ?? '', videoId: t.videoId, channelId: t.channelId, live: t.live });
         return;
       case 'mail':
-        nav('mail', 'compose', { to: t.to, subject: t.subject });
+        // Numa app autónoma sem o Correio, o endereço segue para a app de correio do telefone.
+        if (hasModule('mail')) nav('mail', 'compose', { to: t.to, subject: t.subject });
+        else Linking.openURL(`mailto:${encodeURIComponent(t.to)}${t.subject ? `?subject=${encodeURIComponent(t.subject)}` : ''}`).catch(() => Alert.alert('Não foi possível abrir', 'O telefone não tem uma app de correio.'));
         return;
       case 'map':
-        nav('maps', 'index', { hit: { place_id: 0, display_name: t.label, name: t.label, lat: String(t.lat), lon: String(t.lon), type: 'ponto' } });
+        // Sem os Mapas no pacote, o local abre no OpenStreetMap, no visualizador da app.
+        if (hasModule('maps')) nav('maps', 'index', { hit: { place_id: 0, display_name: t.label, name: t.label, lat: String(t.lat), lon: String(t.lon), type: 'ponto' } });
+        else nav(viewerModule(), 'pagina', { url: `https://www.openstreetmap.org/?mlat=${t.lat}&mlon=${t.lon}#map=16/${t.lat}/${t.lon}`, title: t.label });
         return;
       case 'system':
         Linking.openURL(t.url).catch(() => Alert.alert('Não foi possível abrir', 'O telefone não tem uma app para esta acção.'));
@@ -83,7 +89,7 @@ export function ExternalAppProvider({ children }: { children: React.ReactNode })
       case 'app':
         // Com versão web, abre dentro do NOTHING; só pergunta quando não há alternativa interna.
         if (t.fallback && /^https:\/\//i.test(t.fallback) && Platform.OS !== 'web') {
-          nav('browser', 'pagina', { url: t.fallback, title: opts?.title ?? '' });
+          nav(viewerModule(), 'pagina', { url: t.fallback, title: opts?.title ?? '' });
           return;
         }
         setAsk({ url: t.url, scheme: t.scheme, fallback: t.fallback });

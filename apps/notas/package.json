@@ -1,6 +1,6 @@
 {
   "name": "@nothing/app-notas",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Notas com pastas, etiquetas e anexos.",
   "main": "index.tsx",

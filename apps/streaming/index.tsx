@@ -23,6 +23,7 @@ import {
 import { FILM_CHANNELS, ANIME_CHANNELS, channelVideos, getYoutubeKey, manyChannels, setYoutubeKey, testYoutubeKey, uploadsList, type YtChannel, type YtVideo } from '@nothing/services/media/youtube';
 import { forgetProgress, progressOf, recordProgress, resumeOf, toggleWatch, useLibrary, type LibItem, type LibRoute } from '@nothing/services/media/library';
 import { Backdrop, BigPlay, CastRow, HeroCarousel, PosterRow, ProgressLine, type Slide, type Tile } from './ui';
+import { viewerModule } from '@nothing/services/web/viewer';
 
 export { FloatingVideo };
 
@@ -222,7 +223,7 @@ async function featured(): Promise<Feature[]> {
   })) : [];
   const b: Feature[] = yt.status === 'fulfilled' ? yt.value.slice(0, 5).map((v) => ({
     key: `yt:${v.videoId}`, title: v.title, label: `Novo em ${v.channel}`, meta: 'Canal oficial, leitor do YouTube', image: v.thumb,
-    date: v.published, route: ytRoute(v), play: { module: 'browser', screen: 'video', params: { videoId: v.videoId, title: v.title, channel: v.channel } },
+    date: v.published, route: ytRoute(v), play: { module: viewerModule(), screen: 'video', params: { videoId: v.videoId, title: v.title, channel: v.channel } },
   })) : [];
   if (!a.length && !b.length) throw new Error('As fontes de destaques não responderam.');
   return [...a, ...b].sort((x, y) => y.date.localeCompare(x.date)).slice(0, 8);
@@ -496,7 +497,7 @@ function TvLive() {
   const [group, setGroup] = useRouteState<string>('tvGroup', '');
   const groups = TV_GROUPS.filter((g) => !group || g === group);
   const open = (c: TvChannel) => {
-    if (c.youtubeId) go('browser', 'video', { channelId: c.youtubeId, title: c.name });
+    if (c.youtubeId) go(viewerModule(), 'video', { channelId: c.youtubeId, title: c.name });
     else inside(c.youtube ? `https://www.youtube.com/${c.youtube}/live` : c.web, { title: c.name });
   };
   return (
@@ -876,7 +877,7 @@ function YtScreen({ params }: ScreenProps) {
     channelId: String(params.channelId ?? ''), published: String(params.published ?? ''), description: String(params.description ?? ''),
   };
   const ch = [...FILM_CHANNELS, ...ANIME_CHANNELS].find((c) => c.id === v.channelId);
-  const play = (start: number) => go('browser', 'video', { videoId, title: v.title, channel: v.channel, start });
+  const play = (start: number) => go(viewerModule(), 'video', { videoId, title: v.title, channel: v.channel, start });
   const desc = v.description.replace(/https?:\/\/\S+/g, '').trim();
   return (
     <Screen title={v.channel || 'Vídeo'}>
@@ -911,7 +912,7 @@ function ChannelScreen({ params }: ScreenProps) {
     <Screen title={ch.name} onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
       <T size={14} muted>{ch.note}</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {!!list && <Button kind="accent" label="Tocar tudo" onPress={() => go('browser', 'video', { list, title: ch.name })} />}
+        {!!list && <Button kind="accent" label="Tocar tudo" onPress={() => go(viewerModule(), 'video', { list, title: ch.name })} />}
         <Button kind="ghost" label="Ver o canal completo" onPress={() => inside(`https://m.youtube.com/channel/${ch.id}/videos`, { title: ch.name })} />
       </View>
       <SectionTitle>Envios recentes</SectionTitle>

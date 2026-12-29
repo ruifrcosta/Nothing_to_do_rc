@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FDAIE OS: permissões de execução concedidas de origem ao launcher NOTHING no
+  primeiro arranque. Instalado em /product/etc/default-permissions.
+  Só se aplica a apps de sistema. fixed="false" deixa o utilizador retirar cada
+  permissão em Definições, Apps, como em qualquer outra app.
+  Requer árvore AOSP ou LineageOS completa.
+-->
+<exceptions>
+    <exception package="com.osam.nothingapp">
+        <!-- Avisos do Jejum, da Agenda e das Tarefas. -->
+        <permission name="android.permission.POST_NOTIFICATIONS" fixed="false" />
+        <!-- Passos e actividade para Saúde e Treino. -->
+        <permission name="android.permission.ACTIVITY_RECOGNITION" fixed="false" />
+        <!-- Cartão do tempo com localização aproximada (sem ela, Luanda como referência). -->
+        <permission name="android.permission.ACCESS_COARSE_LOCATION" fixed="false" />
+    </exception>
+</exceptions>

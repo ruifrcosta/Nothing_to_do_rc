@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import { getJson, getText } from '@nothing/core/http';
 import { openInside } from '@nothing/core/openInside';
-import { getModule } from '@nothing/core/registry';
+import { hasModule } from '@nothing/core/registry';
 import {
   SOURCE_LABEL, addDaysIso, arxivUrl, europePmcUrl, mergePapers, openAlexUrl, parseArxiv, parseEuropePmc, parseOpenAlex,
   parseWikiSearch, parseWikiSummary, wikiSearchUrl, wikiSummaryUrl, type Paper, type SortMode, type SourceId, type WikiSummary,
@@ -90,7 +90,7 @@ export type OpenResult = 'pdf' | 'page' | 'none';
  */
 export async function openFullText(p: Paper, go: (m: string, s?: string, params?: Record<string, unknown>) => void): Promise<OpenResult> {
   const dir = PDF_DIR();
-  if (p.pdfUrl && dir && Platform.OS !== 'web' && getModule('pdf')) {
+  if (p.pdfUrl && dir && Platform.OS !== 'web' && hasModule('pdf')) {
     try {
       await FileSystem.makeDirectoryAsync(dir, { intermediates: true }).catch(() => {});
       const file = `${dir}${hash(p.key)}.pdf`;
@@ -106,7 +106,7 @@ export async function openFullText(p: Paper, go: (m: string, s?: string, params?
           throw new Error('sem pdf');
         }
       }
-      go('pdf', 'ver', { uri: file, title: p.title, id: `estudo-${hash(p.key)}` });
+      if (hasModule('pdf')) go('pdf', 'ver', { uri: file, title: p.title, id: `estudo-${hash(p.key)}` });
       return 'pdf';
     } catch {
       // Continua para a página do artigo.

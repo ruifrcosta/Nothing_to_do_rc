@@ -2,7 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, AppState, Modal, PanResponder, Pressable, ScrollView, Share, View, useWindowDimensions } from 'react-native';
 import { openInside } from '@nothing/core/openInside';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { CentralScreen, beginCentralPull, centralDrag, systemShadeAvailable, useCentralPrefs, setCentralPrefs } from '@nothing/services/central';
+import { CentralScreen, beginCentralPull, centralDrag, useCentralPrefs, setCentralPrefs } from '@nothing/services/central';
+import { migrateToSystemShade, openNotificationShade, openQuickSettings, pullOpensSystem, shadeFor, systemShadeSupported } from './shade';
+import { SystemThemeSettings, usePhoneAccentSync } from './systemTheme';
+import { SafeModeNote, startSafeModeWatch } from './safeMode';
+import { markSubScreen } from '@nothing/core/perf';
 import { canPinShortcuts } from '@nothing/core/appShortcuts';
 import { pinToPhone } from './recents';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -42,10 +46,7 @@ import { ModelManager } from './apps/assistant/ModelsScreen';
 import { useDeviceSpecs } from '@nothing/core/device';
 import { SecuritySettings } from '@nothing/services/lock';
 import { ModuleIconSettings, PanelHandleSettings } from '@nothing/app-store/moduleIcons';
-// Leitor flutuante (MiniPlayer): nomes próprios para não colidir com outras importações deste ficheiro.
-import { usePlayerProgress, usePlayerState } from '@nothing/core/player';
-import { IconButton as MpIconButton } from '@nothing/ui/kit';
-import { DUR as mpDur, EASE_OUT as mpEase, SPRING as mpSpring, isReduced as mpReduced } from '@nothing/ui/motion';
+import { MiniPlayer as SharedMiniPlayer } from '@nothing/services/media/miniPlayer';
 
 function greeting() {
   const h = new Date().getHours();
@@ -194,12 +195,16 @@ function HomeInner() {
 
   // Dois gestos verticais no ecrã inicial, um para cada lado:
   // - para cima, em qualquer ponto, abre a gaveta a seguir o dedo (numa página com scroll, só no fim da página);
-  // - para baixo, a partir da metade de cima, abre a Central a seguir o dedo (lado direito com os mosaicos abertos);
-  //   numa página com scroll, só com a página no topo. Nenhum deles corre durante a edição ou a mexer num widget.
+  // - para baixo, em qualquer ponto, abre o painel de notificações do telefone, e com dois dedos as definições
+  //   rápidas, como nos ecrãs iniciais da Samsung e do Pixel. Numa página com scroll, só com a página no topo.
+  //   Quem escolheu a Central do NOTHING em Definições (ou num telefone que recusa abrir o painel) vê a Central
+  //   a seguir o dedo. Nenhum dos gestos corre durante a edição ou a mexer num widget.
+  useEffect(() => { migrateToSystemShade().catch(() => {}); return startSafeModeWatch(); }, []);
+  usePhoneAccentSync();
   const metrics = useRef<Record<number, { h: number; ch: number; y: number }>>({});
   const endAtBegin = useRef(false);
   const topAtBegin = useRef(false);
-  const gesture = useRef<'gaveta' | 'central' | 'sistema' | null>(null);
+  const gesture = useRef<'gaveta' | 'central' | 'sistema' | 'sistema-rapidas' | null>(null);
   // A Central desce proporcionalmente: chega ao fundo quando o dedo chega ao fundo, mesmo começando a meio.
   const pullScale = useRef(1);
   const live = useRef<{ canOpen: () => boolean; atEnd: () => boolean; atTop: () => boolean; motion: typeof motion; openCentral: typeof openCentral; width: number; height: number }>({ canOpen: () => false, atEnd: () => false, atTop: () => false, motion, openCentral, width, height });
@@ -221,16 +226,23 @@ function HomeInner() {
     height,
   };
   const up = (g: { dx: number; dy: number }) => g.dy < -14 && Math.abs(g.dy) > Math.abs(g.dx) * 1.6;
-  const down = (g: { dx: number; dy: number; y0: number }) => g.dy > 14 && Math.abs(g.dy) > Math.abs(g.dx) * 1.6 && g.y0 < live.current.height / 2;
+  const down = (g: { dx: number; dy: number }) => g.dy > 14 && Math.abs(g.dy) > Math.abs(g.dx) * 1.6;
   const swipe = useRef(PanResponder.create({
     onMoveShouldSetPanResponderCapture: (_, g) => live.current.canOpen() && ((up(g) && live.current.atEnd()) || (down(g) && live.current.atTop())),
     onMoveShouldSetPanResponder: (_, g) => live.current.canOpen() && (up(g) || down(g)),
     onPanResponderGrant: (_, g) => {
       if (g.dy > 0) {
-        const tab = g.x0 > live.current.width / 2 ? 'controlo' : 'notificacoes';
-        gesture.current = beginCentralPull(live.current.openCentral, tab) === 'sistema' ? 'sistema' : 'central';
+        const what = shadeFor(g.numberActiveTouches);
+        if (pullOpensSystem() && (what === 'definicoes' ? openQuickSettings() : openNotificationShade())) {
+          gesture.current = what === 'definicoes' ? 'sistema-rapidas' : 'sistema';
+          return;
+        }
+        const tab = what === 'definicoes' ? 'controlo' : 'notificacoes';
+        gesture.current = 'central';
+        beginCentralPull(live.current.openCentral, tab);
         pullScale.current = live.current.height / Math.max(200, live.current.height - g.y0);
-        if (gesture.current === 'central') { tap('light'); centralDrag.move(g.dy * pullScale.current); }
+        tap('light');
+        centralDrag.move(g.dy * pullScale.current);
       } else {
         gesture.current = 'gaveta';
         live.current.motion.drag.begin();
@@ -239,6 +251,8 @@ function HomeInner() {
     onPanResponderMove: (_, g) => {
       if (gesture.current === 'gaveta') live.current.motion.drag.move(-g.dy);
       else if (gesture.current === 'central') centralDrag.move(g.dy * pullScale.current);
+      // O segundo dedo chegou depois do primeiro: passa das notificações às definições rápidas.
+      else if (gesture.current === 'sistema' && g.numberActiveTouches >= 2) { gesture.current = 'sistema-rapidas'; openQuickSettings(); }
     },
     onPanResponderRelease: (_, g) => {
       if (gesture.current === 'gaveta') live.current.motion.drag.end(-g.dy, -g.vy);
@@ -269,7 +283,7 @@ function HomeInner() {
       metrics.current[i] = { ...(metrics.current[i] ?? { h: 0, ch: 0 }), y: e.nativeEvent.contentOffset.y };
       if (endAtBegin.current && live.current.atEnd() && live.current.canOpen()) live.current.motion.open();
       else if (topAtBegin.current && live.current.atTop() && live.current.canOpen() && gesture.current === null) {
-        if (beginCentralPull(live.current.openCentral, 'notificacoes') === 'painel') centralDrag.end(live.current.height * 0.5, 1);
+        if (!(pullOpensSystem() && openNotificationShade()) && beginCentralPull(live.current.openCentral, 'notificacoes') === 'painel') centralDrag.end(live.current.height * 0.5, 1);
       }
       endAtBegin.current = false;
       topAtBegin.current = false;
@@ -285,9 +299,6 @@ function HomeInner() {
           <Dot size={20} style={{ letterSpacing: 4 }}>NOTHING</Dot>
         </Pressable>
         <View style={{ flexDirection: 'row' }}>
-          <Pressable onPress={() => go(null, 'central')} accessibilityRole="button" accessibilityLabel="Central de notificações e controlo" hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ width: 18, gap: 4 }}>{[0, 1].map((i) => <View key={i} style={{ height: 3, borderRadius: 1.5, width: i ? 12 : 18, backgroundColor: theme.ink }} />)}</View>
-          </Pressable>
           <Pressable onPress={() => go(null, 'settings')} accessibilityRole="button" accessibilityLabel="Definições" hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === 2 ? theme.accent : theme.ink }} />)}</View>
           </Pressable>
@@ -318,9 +329,6 @@ function HomeInner() {
         <View style={{ flexDirection: 'row' }}>
           <Pressable onPress={() => go(null, 'search')} accessibilityRole="search" accessibilityLabel="Pesquisar" hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 15, height: 15, borderRadius: 8, borderWidth: 2, borderColor: theme.ink }} />
-          </Pressable>
-          <Pressable onPress={() => go(null, 'central')} accessibilityRole="button" accessibilityLabel="Central de notificações e controlo" hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ width: 18, gap: 4 }}>{[0, 1].map((i) => <View key={i} style={{ height: 3, borderRadius: 1.5, width: i ? 12 : 18, backgroundColor: theme.ink }} />)}</View>
           </Pressable>
           <Pressable onPress={() => go(null, 'settings')} accessibilityRole="button" accessibilityLabel="Definições" hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === 2 ? theme.accent : theme.ink }} />)}</View>
@@ -597,7 +605,7 @@ function updateErrorText(e: string | null) {
 
 function UpdateBanner() {
   const u = useUpdate();
-  const { progress, install } = useInstaller();
+  const { progress, install } = useInstaller(!!u);
   const [note, setNote] = useState<string | null>(null);
   if (!u) return null;
   const st = progress.state;
@@ -866,7 +874,8 @@ function AppearanceSettings() {
           </Pressable>
         ))}
       </View>
-      <T size={13} muted>A cor muda em todo o NOTHING. Os widgets do Android mantêm o vermelho do tema Ponto. O fundo do bloqueio segue esta cor ao escolher um tema de bloqueio.</T>
+      <T size={13} muted>A cor muda em todo o NOTHING. Os widgets do Android mantêm o vermelho do tema Ponto. O fundo do bloqueio segue esta cor ao escolher um tema de bloqueio. Para usar as cores do telefone, veja Aplicar ao telefone, abaixo.</T>
+      <SystemThemeSettings />
       <SectionTitle>Fundos, ícones e widgets do Android</SectionTitle>
       <Row title="Tema Ponto" subtitle="Fundos em pontos, ícones e widgets nativos" onPress={() => go('ponto')} />
     </>
@@ -885,23 +894,24 @@ function NotificationSettings() {
     return () => sub.remove();
   }, []);
   if (!Ponto) return <T muted>Disponível na app instalada no Android.</T>;
-  const shade = systemShadeAvailable();
+  const shade = systemShadeSupported();
   const canPin = canPinShortcuts();
   const tile = (k: 'fdaie' | 'music') => { const ok = Ponto!.requestTile(k); setMsg(ok ? 'O Android vai perguntar se quer juntar o atalho.' : 'Junte o atalho ao editar as Definições rápidas, no lápis do painel do Android.'); };
   return (
     <>
-      <SectionTitle>Central do NOTHING</SectionTitle>
-      <T size={14} muted>Puxe para baixo na metade de cima do ecrã inicial: o painel desce com o dedo, com os mosaicos em cima e as notificações por baixo. A partir do lado direito, ou puxando mais, abre os mosaicos todos. Dentro das apps do NOTHING, puxe logo abaixo da barra de estado.</T>
-      <Row title="Abrir a Central" onPress={() => go(null, 'central')} />
+      <SectionTitle>Painel do telefone</SectionTitle>
+      <T size={14} muted>{shade
+        ? 'Puxe para baixo em qualquer ponto do ecrã inicial para abrir o painel de notificações do telefone. Com dois dedos, abre as definições rápidas. O aspecto do painel segue o tema do telefone: para o pôr com as cores do NOTHING, use Aparência, Aplicar ao telefone.'
+        : 'Este telefone não deixa outras apps abrir o painel de notificações. O puxar para baixo abre a Central do NOTHING.'}</T>
       <T size={13} muted weight="600">Ao puxar para baixo no ecrã inicial</T>
       <Chips>
-        <Chip label="Central do NOTHING" active={cp.pull === 'nothing'} onPress={() => setCentralPrefs({ pull: 'nothing' })} />
-        {shade && <Chip label="Painel do Android" active={cp.pull === 'sistema'} onPress={() => setCentralPrefs({ pull: 'sistema' })} />}
+        {shade && <Chip label="Painel do telefone" active={cp.pull === 'sistema'} onPress={() => setCentralPrefs({ pull: 'sistema' })} />}
+        <Chip label="Central do NOTHING" active={cp.pull === 'nothing' || !shade} onPress={() => setCentralPrefs({ pull: 'nothing' })} />
       </Chips>
-      {shade && cp.pull === 'sistema' && (
-        <T size={13} muted>O NOTHING abre o painel de notificações do próprio Android. Funciona melhor com o controlo do telefone ligado em Acessibilidade; se o sistema recusar, abre a Central do NOTHING.</T>
-      )}
-      <Row title={cp.edge ? 'Puxar do topo nas apps: ligado' : 'Puxar do topo nas apps: desligado'} subtitle="Abre a Central a partir da faixa logo abaixo da barra de estado" onPress={() => setCentralPrefs({ edge: !cp.edge })} />
+      <SectionTitle>Central do NOTHING</SectionTitle>
+      <T size={14} muted>Fica disponível aqui para o que o painel do telefone não tem: histórico das notificações, adiar uma notificação e o FDAIE junto da música. Já não tem botão no ecrã inicial.</T>
+      <Row title="Abrir a Central" onPress={() => go(null, 'central')} />
+      <Row title={cp.edge ? 'Puxar do topo nas apps: ligado' : 'Puxar do topo nas apps: desligado'} subtitle="Abre a Central a partir da faixa logo abaixo da barra de estado, dentro das apps do NOTHING" onPress={() => setCentralPrefs({ edge: !cp.edge })} />
       <Row title={st?.notificationAccess ? 'Acesso às notificações: ligado' : 'Acesso às notificações: desligado'} subtitle="Necessário para ver e limpar notificações e controlar a música de outras apps" onPress={() => Ponto?.openNotificationAccess()} />
       <Row title={st?.dndAccess ? 'Não incomodar: autorizado' : 'Não incomodar: por autorizar'} subtitle="Permite ligar o Não incomodar a partir da Central" onPress={() => Ponto?.openDndAccess()} />
       <Row title="Notificações do NOTHING" subtitle="Leitor de música e avisos da app, nas definições do Android" onPress={() => Ponto?.openAppNotifications()} />
@@ -954,6 +964,7 @@ function PerformanceSettings() {
         <Chip label="Ligada" active={haptic} onPress={() => { setHaptic(true); setHaptics(true); save('haptics', true); }} />
         <Chip label="Desligada" active={!haptic} onPress={() => { setHaptic(false); setHaptics(false); save('haptics', false); }} />
       </Chips>
+      <SafeModeNote onBlurChange={setBlurS} />
       <SectionTitle>Desfocagem</SectionTitle>
       <Chips>
         <Chip label="Ligada" active={blur} onPress={() => { setBlurS(true); setBlur(true); save('blur', true); }} />
@@ -1081,6 +1092,8 @@ function AssistantSettings() {
 
 export function SettingsScreen({ params }: { params?: { section?: string } }) {
   const { go } = useNav();
+  // O diagnóstico guarda a secção aberta: um fecho nas Definições diz em que secção estava a pessoa.
+  useEffect(() => { if (params?.section) markSubScreen(null, 'settings', params.section); }, [params?.section]);
   const section = SECTIONS.find((x) => x.id === params?.section);
   if (!section) {
     return (
@@ -1107,80 +1120,8 @@ export function SettingsScreen({ params }: { params?: { section?: string } }) {
 }
 
 /** Barra fina de progresso do leitor flutuante: só ela volta a desenhar a cada segundo. */
-function MiniProgress({ color }: { color: string }) {
-  const { position, duration } = usePlayerProgress();
-  if (!(duration > 0)) return null;
-  const f = Math.min(1, Math.max(0, position / duration));
-  return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 28, right: 28, bottom: 0, height: 2, borderRadius: 1, overflow: 'hidden' }}>
-      <View style={{ width: `${f * 100}%`, height: 2, backgroundColor: color }} />
-    </View>
-  );
-}
-
-/**
- * Leitor flutuante: abre o leitor completo ao tocar; fecha com o botão de fechar ou arrastando
- * para baixo ou para o lado (pára e liberta o áudio). Desaparece quando a reprodução termina sem fila
- * e enquanto o leitor completo está aberto.
- */
-export function MiniPlayer() {
-  const p = usePlayerState();
-  const { theme } = useTheme();
-  const { go, route } = useNav();
-  const insets = useSafeAreaInsets();
-  const pan = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
-  const clearRef = useRef(p.clear);
-  clearRef.current = p.clear;
-  const trackId = p.track?.id;
-  useEffect(() => { pan.setValue({ x: 0, y: 0 }); }, [trackId, pan]);
-  const responder = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 12 || g.dy > 12,
-    onPanResponderMove: (_, g) => pan.setValue({ x: g.dx, y: g.dy > 0 ? g.dy : g.dy * 0.2 }),
-    onPanResponderRelease: (_, g) => {
-      const side = Math.abs(g.dx) > 110 || Math.abs(g.vx) > 0.8;
-      const down = g.dy > 60 || g.vy > 0.6;
-      if (side || down) {
-        tap('select');
-        const to = side ? { x: (g.dx + g.vx >= 0 ? 1 : -1) * 600, y: 0 } : { x: 0, y: 220 };
-        Animated.timing(pan, { toValue: to, duration: mpReduced() ? 0 : mpDur.exit, easing: mpEase, useNativeDriver: true }).start(() => clearRef.current());
-      } else {
-        Animated.spring(pan, { toValue: { x: 0, y: 0 }, ...mpSpring.flick, useNativeDriver: true }).start();
-      }
-    },
-    onPanResponderTerminate: () => { Animated.spring(pan, { toValue: { x: 0, y: 0 }, ...mpSpring.ui, useNativeDriver: true }).start(); },
-  }), [pan]);
-  const fullOpen = route.moduleId === 'audio' && route.screen === 'player';
-  if (!p.track || fullOpen) return null;
-  const onHome = route.moduleId === null && route.screen === 'home';
-  const opacity = Animated.add(pan.x.interpolate({ inputRange: [-320, 0, 320], outputRange: [-1, 0, -1], extrapolate: 'clamp' }), pan.y.interpolate({ inputRange: [0, 160], outputRange: [1, 0], extrapolate: 'clamp' }));
-  return (
-    <Animated.View {...responder.panHandlers} accessibilityActions={[{ name: 'dismiss', label: 'Fechar o leitor' }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'dismiss') p.clear(); }}
-      style={{ position: 'absolute', left: 12, right: 12, bottom: (onHome ? DOCK_SPACE : 16) + insets.bottom, maxWidth: 560, alignSelf: 'center', opacity, transform: [{ translateX: pan.x }, { translateY: pan.y }] }}>
-      <Glass invert strong style={{ borderRadius: 999 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingLeft: 6, paddingRight: 8 }}>
-          <Pressable onPress={() => { tap(); go('audio', 'player'); }} accessibilityRole="button" accessibilityLabel={`Abrir o leitor: ${p.track.title}`} accessibilityHint="Arraste para baixo ou para o lado para fechar"
-            style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingLeft: 12, borderRadius: 999, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: p.playing ? theme.accent : theme.muted }} />
-            <View style={{ flex: 1 }}>
-              <T size={14} weight="600" numberOfLines={1} style={{ color: theme.onInvert }}>{p.track.title}</T>
-              <T size={12} numberOfLines={1} style={{ color: theme.onInvert, opacity: 0.6 }}>{p.buffering ? 'A carregar' : p.error ?? p.track.subtitle}</T>
-            </View>
-          </Pressable>
-          <Pressable onPress={() => { tap(); p.toggle(); }} accessibilityRole="button" accessibilityLabel={p.playing ? 'Pausa' : 'Continuar'} style={({ pressed }) => ({ minWidth: 72, height: 40, borderRadius: 20, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-            <T size={14} weight="700" style={{ color: '#FFFFFF' }}>{p.playing ? 'Pausa' : 'Tocar'}</T>
-          </Pressable>
-          <MpIconButton label="Fechar o leitor" onPress={p.clear} size={40}>
-            <View style={{ width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{ position: 'absolute', width: 14, height: 1.5, borderRadius: 1, backgroundColor: theme.ink, transform: [{ rotate: '45deg' }] }} />
-              <View style={{ position: 'absolute', width: 14, height: 1.5, borderRadius: 1, backgroundColor: theme.ink, transform: [{ rotate: '-45deg' }] }} />
-            </View>
-          </MpIconButton>
-        </View>
-        <MiniProgress color={theme.accent} />
-      </Glass>
-    </Animated.View>
-  );
-}
+/** Leitor flutuante partilhado (@nothing/services/media/miniPlayer), acima da barra no ecrã inicial. */
+export const MiniPlayer = () => <SharedMiniPlayer homeOffset={DOCK_SPACE} />;
 
 export function NotFound() {
   return <Screen title="NOTHING"><T>Este ecrã não existe.</T></Screen>;

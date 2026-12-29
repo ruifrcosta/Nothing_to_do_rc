@@ -9,6 +9,8 @@ import { Cover } from '@nothing/services/media/audioUi';
 import { ANIME_CHANNELS, channelSearchPage, episodesFor, getYoutubeKey, manyChannels, matchesTitle, searchChannel, type YtHit, type YtVideo } from '@nothing/services/media/youtube';
 import type { Media } from './api';
 import { setList, setProgress, setWatchedVideo, useEntries, useWatchedVideos } from './lists';
+import { viewerModule } from '@nothing/services/web/viewer';
+import { hasModule } from '@nothing/core/registry';
 
 /*
  * Episódios de anime grátis e legais, dentro do NOTHING: só canais oficiais de licenciadores no YouTube
@@ -85,7 +87,7 @@ export function OfficialEpisodes({ m }: { m: Media }) {
       const cur = entries[m.id]?.progress ?? 0;
       if (episode > cur) setProgress(m, episode);
     }
-    go('browser', 'video', { videoId, title, channel });
+    go(viewerModule(), 'video', { videoId, title, channel });
   };
 
   const loading = recent.status === 'loading' && !recent.data;
@@ -97,7 +99,7 @@ export function OfficialEpisodes({ m }: { m: Media }) {
       {recent.status === 'error' && !recent.data && <ErrorState message="Os canais oficiais não responderam. Verifique a ligação e tente de novo." onRetry={recent.reload} />}
       {lists.map((h, i) => (
         <EpisodeLine key={h.id} v={{ title: h.title, thumb: h.thumb, channel: `Lista completa, ${h.channel}` }} seen={false} last={i === lists.length - 1 && !eps.length && !extra.length}
-          onPlay={() => go('browser', 'video', { list: h.id, title: h.title })} />
+          onPlay={() => go(viewerModule(), 'video', { list: h.id, title: h.title })} />
       ))}
       {eps.map((v, i) => (
         <EpisodeLine key={v.videoId} v={v} seen={!!watched[v.videoId]} last={i === eps.length - 1 && !extra.length}
@@ -123,6 +125,12 @@ export function OfficialEpisodes({ m }: { m: Media }) {
 /** Separador da página inicial: os envios mais recentes dos canais oficiais de anime. */
 export function FreeTab() {
   const { go } = useNav();
+  const inside = useOpenInside();
+  // No NOTHING o canal abre na app Filmes; na app autónoma Anime, abre a página do canal no visualizador da app.
+  const openChannel = (c: { id: string; name: string }) => {
+    if (hasModule('streaming')) go('streaming', 'canal', { id: c.id, title: c.name });
+    else inside(`https://m.youtube.com/channel/${c.id}/videos`, { title: c.name });
+  };
   const watched = useWatchedVideos();
   const r = useResource({ load: () => manyChannels(ANIME_CHANNELS), deps: [] });
   return (
@@ -134,11 +142,11 @@ export function FreeTab() {
       {r.data && !r.data.length && <EmptyState title="Sem envios recentes" hint="Os canais oficiais não publicaram episódios recentemente." action={{ label: 'Tentar de novo', onPress: r.reload }} />}
       {(r.data ?? []).map((v, i, arr) => (
         <EpisodeLine key={v.videoId} v={v} seen={!!watched[v.videoId]} last={i === arr.length - 1}
-          onPlay={() => { setWatchedVideo(v.videoId, true).catch(() => {}); go('browser', 'video', { videoId: v.videoId, title: v.title, channel: v.channel }); }}
+          onPlay={() => { setWatchedVideo(v.videoId, true).catch(() => {}); go(viewerModule(), 'video', { videoId: v.videoId, title: v.title, channel: v.channel }); }}
           onToggle={() => setWatchedVideo(v.videoId, !watched[v.videoId]).catch(() => {})} />
       ))}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {ANIME_CHANNELS.map((c) => <Button key={c.id} kind="ghost" label={c.name} onPress={() => go('streaming', 'canal', { id: c.id, title: c.name })} />)}
+        {ANIME_CHANNELS.map((c) => <Button key={c.id} kind="ghost" label={c.name} onPress={() => openChannel(c)} />)}
       </View>
     </>
   );

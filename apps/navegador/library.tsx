@@ -3,7 +3,6 @@ import { Alert, Pressable, Share, StyleSheet, View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
 import { useNav } from '@nothing/core/nav';
 import { Button, Card, Chip, EmptyState, Row, Screen, SearchField, SectionTitle, T, tap } from '@nothing/ui/kit';
-import { ReaderView } from '@nothing/ui/reader';
 import { ENGINES, hostOf } from '@nothing/services/web/engine';
 import { ZOOMS, dayLabel, favourites, history, prefs, type Visit } from './store';
 
@@ -84,27 +83,7 @@ export function FavouritesPanel({ open }: { open: OpenFn }) {
   );
 }
 
-export type Article = { title: string; byline: string; paras: string[]; site: string; url: string };
-
-/** Modo de leitura com o leitor partilhado do NOTHING (temas, tamanho e tipo de letra). */
-export function ReaderPanel({ article, open }: { article: Article; open: OpenFn }) {
-  const params = article;
-  const paras = article.paras;
-  const url = article.url;
-  return (
-    <ReaderView
-      title={String(params.title || 'Artigo')}
-      subtitle={[params.byline, params.site].filter(Boolean).join(', ')}
-      paragraphs={paras.length ? paras : ['Esta página não tem texto para ler em modo de leitura.']}
-      footer={url ? (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button kind="ghost" label="Ver página original" onPress={() => open(url)} style={{ flex: 1 }} />
-          <Button kind="ghost" label="Partilhar" onPress={() => Share.share({ message: url }).catch(() => {})} style={{ flex: 1 }} />
-        </View>
-      ) : undefined}
-    />
-  );
-}
+export { ReaderPanel, type Article } from '@nothing/services/web/reader';
 
 export function SettingsPanel() {
   const { theme } = useTheme();

@@ -5,6 +5,7 @@ import {
 import { WebView as RNWebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { registerModule } from '@nothing/core/registry';
+import { SOLO } from '@nothing/core/solo';
 import { useBackIntercept, useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { Button, Card, Chip, Chips, Dot, Field, SectionTitle, Sheet, T, tap, usePlayerInset } from '@nothing/ui/kit';
@@ -20,6 +21,7 @@ import { VideoScreen } from './video';
 import { rememberStay, routeUrl, shouldAskLeave } from '@nothing/core/openInside';
 import { useAskApp, useOpenInside } from '@nothing/services/ExternalAppSheet';
 import { adblockPageScript, webBlocked } from '@nothing/services/adblock/web';
+import { registerAdblock } from '@nothing/services/adblock/module';
 
 // As definições de tipos da WebView ainda não acompanham o React 19; o componente funciona igual.
 const WebView = RNWebView as unknown as React.ComponentType<any>;
@@ -181,7 +183,7 @@ function StartPage({ priv, engine, onSearch, onOpen, onPanel }: { priv: boolean;
 
 function Navegador({ params }: { params: Record<string, any> }) {
   const { theme } = useTheme();
-  const { back, depth } = useNav();
+  const { back, depth, go } = useNav();
   const inside = useOpenInside();
   const askApp = useAskApp();
   const insets = useSafeAreaInsets();
@@ -671,6 +673,7 @@ function Navegador({ params }: { params: Record<string, any> }) {
             </Pressable>
           </View>
           <MenuRow label="Definições do navegador" onPress={() => { setMenu(false); setPanel('settings'); }} />
+          {!!SOLO && <MenuRow label="Definições da app" onPress={() => { setMenu(false); go(null, 'settings'); }} />}
         </View>
       </Sheet>
 
@@ -713,3 +716,6 @@ registerModule({
     { name: 'Google, Bing, Startpage e Ecosia', url: 'https://www.startpage.com', licence: 'Motores de pesquisa à escolha; cada um tem os seus termos' },
   ],
 });
+
+// O ecrã do bloqueio de anúncios vem com o Navegador: a app autónoma mantém o DNS local (plugins/withSolo.js).
+registerAdblock();

@@ -52,32 +52,55 @@ object Launcher {
 
     private fun safeName(s: String) = s.replace(Regex("[^A-Za-z0-9._-]"), "_")
 
-    /** Apps que aparecem na gaveta, com o ícone guardado em cache como PNG. */
+    /**
+     * Apps que aparecem na gaveta, com o ícone guardado em cache como PNG de 144 px.
+     * Uma app com ícone ou nome estragado (ou um ícone enorme que esgota a memória) não estraga a lista:
+     * fica sem ícone. Os PNG de versões antigas das apps são apagados no fim.
+     */
     fun listApps(ctx: Context, mono: Boolean): List<Map<String, Any?>> {
         val pm = ctx.packageManager
         val dir = File(ctx.cacheDir, "icones").apply { mkdirs() }
-        return queryActivities(pm, launcherIntent())
+        val keep = HashSet<String>()
+        val out = queryActivities(pm, launcherIntent())
             .filter { it.activityInfo.packageName != ctx.packageName }
-            .map { ri ->
-                val pkg = ri.activityInfo.packageName
-                val act = ri.activityInfo.name
-                val updated = try {
-                    @Suppress("DEPRECATION") pm.getPackageInfo(pkg, 0).lastUpdateTime
-                } catch (e: PackageManager.NameNotFoundException) { 0L }
-                val file = File(dir, safeName("$pkg-$act-${if (mono) "m" else "c"}-$updated.png"))
-                if (!file.exists()) {
-                    try {
-                        FileOutputStream(file).use { toBitmap(ri.loadIcon(pm), mono).compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    } catch (e: Exception) { file.delete() }
+            .mapNotNull { ri ->
+                try {
+                    val pkg = ri.activityInfo.packageName
+                    val act = ri.activityInfo.name
+                    val updated = try {
+                        @Suppress("DEPRECATION") pm.getPackageInfo(pkg, 0).lastUpdateTime
+                    } catch (e: PackageManager.NameNotFoundException) { 0L }
+                    val file = File(dir, safeName("$pkg-$act-${if (mono) "m" else "c"}-$updated.png"))
+                    if (!file.exists()) {
+                        var bmp: Bitmap? = null
+                        try {
+                            bmp = toBitmap(ri.loadIcon(pm), mono)
+                            FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                        } catch (e: Throwable) {
+                            file.delete()
+                        } finally {
+                            try { bmp?.recycle() } catch (e: Throwable) {}
+                        }
+                    }
+                    if (file.exists()) keep.add(file.name)
+                    mapOf(
+                        "label" to (try { ri.loadLabel(pm).toString() } catch (e: Throwable) { pkg }),
+                        "package" to pkg,
+                        "activity" to act,
+                        "icon" to if (file.exists()) Uri.fromFile(file).toString() else null
+                    )
+                } catch (e: Throwable) {
+                    null
                 }
-                mapOf(
-                    "label" to ri.loadLabel(pm).toString(),
-                    "package" to pkg,
-                    "activity" to act,
-                    "icon" to if (file.exists()) Uri.fromFile(file).toString() else null
-                )
             }
             .sortedBy { (it["label"] as String).lowercase() }
+        // Limpeza: ícones de versões anteriores (o nome leva a data da actualização) e de apps removidas,
+        // só do mesmo estilo (cor ou cinzento), para não apagar os do outro estilo ainda em uso.
+        try {
+            val tag = if (mono) "-m-" else "-c-"
+            dir.listFiles()?.forEach { f -> if (f.isFile && f.name.endsWith(".png") && f.name.contains(tag) && f.name !in keep) f.delete() }
+        } catch (e: Throwable) {}
+        return out
     }
 
     fun launch(ctx: Context, pkg: String, activity: String?): Intent? {

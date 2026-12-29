@@ -32,6 +32,19 @@ import { LOCK_STYLES, getLockLook, setLockLook } from '../../system';
 import { readEvents } from '@nothing/app-agenda';
 import * as Calendar from 'expo-calendar/legacy';
 import { Bubble, Button, Card, Chip, Chips, Dot, Field, IconButton, Screen, T } from '@nothing/ui/kit';
+import { readDeviceSpecs, type DeviceSpecs } from '@nothing/core/device';
+import { safeModeActive } from '../../safeMode';
+
+/** Espera depois de o ecrã aparecer antes de pré-carregar o modelo. */
+export const WARM_DELAY_MS = 1500;
+/**
+ * Só pré-carrega o modelo com memória livre para ele e mais metade, sem aviso de pouca memória do Android.
+ * Sem números do aparelho (versão antiga da app), não pré-carrega: o modelo carrega no primeiro pedido.
+ */
+export function canWarm(modelBytes: number, d: Pick<DeviceSpecs, 'availRam' | 'lowMemory' | 'lowRamDevice'> | null): boolean {
+  if (!d || d.lowMemory || d.lowRamDevice || d.availRam == null || modelBytes <= 0) return false;
+  return d.availRam > modelBytes * 1.5 + 300 * 1048576;
+}
 
 type Msg = {
   role: 'user' | 'assistant'; content: string;
@@ -501,16 +514,28 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
   useEffect(() => { taskState.subs.add(setTaskRunningState); return () => { taskState.subs.delete(setTaskRunningState); }; }, []);
   const waiting = useRef(new Map<string, (yes: boolean) => void>());
   useEffect(() => {
-    loadTasks().then((t) => { tasksRef.current = t; setTasks(t); });
+    let alive = true;
+    loadTasks().then((t) => { if (!alive) return; tasksRef.current = t; setTasks(t); });
     load<Msg[]>('fdaie:history', []).then((h) => {
+      if (!alive) return;
       const clean = (Array.isArray(h) ? h : []).filter((m) => m && typeof m.content === 'string' && m.content !== WELCOME.content && !m.content.startsWith('Olá, sou o FDAIE') && !m.confirm);
       if (clean.length && msgsRef.current.length <= 1) { msgsRef.current = [WELCOME, ...clean]; setMsgsState(msgsRef.current); }
-    }).catch(() => {}).finally(() => { if (!startVoice) proposeLearned().catch(() => {}); });
-    load<boolean>('fdaie:voice', false).then(setVoiceOut);
+    }).catch(() => {}).finally(() => { if (alive && !startVoice) proposeLearned().catch(() => {}); });
+    load<boolean>('fdaie:voice', false).then((v) => { if (alive) setVoiceOut(v); });
     // Ao sair do ecrã, confirmações por responder contam como não; a tarefa em si continua até Parar.
-    return () => { waiting.current.forEach((r) => r(false)); waiting.current.clear(); };
+    return () => { alive = false; waiting.current.forEach((r) => r(false)); waiting.current.clear(); };
   }, []);
-  useEffect(() => { if (llm.status === 'ready') warmUp(); }, [llm.status]);
+  // Pré-carregar o modelo (centenas de MB) ao abrir chegou a deixar o ecrã 23 s sem aparecer: agora só depois
+  // de o ecrã aparecer, com a app à frente, memória livre suficiente e fora do modo seguro.
+  useEffect(() => {
+    if (llm.status !== 'ready') return;
+    const id = llm.id;
+    const t = setTimeout(() => {
+      if (AppState.currentState !== 'active' || safeModeActive()) return;
+      readDeviceSpecs().then((d) => { if (canWarm(MODELS.find((m) => m.id === id)?.bytes ?? 0, d)) warmUp(); }).catch(() => {});
+    }, WARM_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [llm.status]); // eslint-disable-line react-hooks/exhaustive-deps
   // Histórico guardado no telefone (últimas 40 mensagens). Perguntas de confirmação não ficam guardadas.
   const setMsgs = (m: Msg[]) => {
     msgsRef.current = m;

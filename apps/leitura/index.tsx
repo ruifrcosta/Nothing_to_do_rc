@@ -12,6 +12,7 @@ import { ReaderView } from '@nothing/ui/reader';
 import { IaTextsPanel, LibrivoxPanel, loadRecentTexts, OpenLibraryPanel, StandardEbooksPanel, TextScreen, WikisourcePanel, type RecentText } from './texts';
 import { wikisourceSearch } from './sources';
 import { GoogleBookScreen, GoogleBooksPanel, GoogleKeyScreen } from './googleBooksUi';
+import { viewerModule } from '@nothing/services/web/viewer';
 
 // Gutendex: catálogo do Project Gutenberg (livros de domínio público), sem chave.
 type Book = { id: number; title: string; authors: { name: string }[]; subjects: string[]; languages: string[]; formats: Record<string, string>; download_count: number };
@@ -303,7 +304,7 @@ function BookScreen({ params }: ScreenProps) {
   }, [r.data, posReady, total]);
 
   const turnTo = (p: number) => { setPage(p); rememberPage(entry(p)); };
-  const site = () => go('browser', 'pagina', { url: `https://www.gutenberg.org/ebooks/${id}` });
+  const site = () => go(viewerModule(), 'pagina', { url: `https://www.gutenberg.org/ebooks/${id}` });
 
   if (r.status === 'loading' && !r.data) return <Screen title={title}><Loading label="A abrir o livro" /></Screen>;
   if (!r.data) {
@@ -368,7 +369,7 @@ function ArticleScreen({ params }: ScreenProps) {
     deps: [title],
   });
   const url = `${WIKI}/wiki/${encodeURIComponent((r.data?.title ?? title).replace(/ /g, '_'))}`;
-  const openSite = () => go('browser', 'pagina', { url });
+  const openSite = () => go(viewerModule(), 'pagina', { url });
 
   if (r.status === 'loading' && !r.data) return <Screen title={title}><Loading label="A abrir o artigo" /></Screen>;
   if (!r.data || !r.data.paras.length) {

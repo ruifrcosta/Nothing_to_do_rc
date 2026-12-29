@@ -48,3 +48,8 @@ export const getModules = () => [...modules.values()].filter((m) => !m.hidden).s
 /** Todos os módulos, incluindo os internos. */
 export const getAllModules = () => [...modules.values()].sort(byOrder);
 export const getModule = (id: string) => modules.get(id);
+/**
+ * O módulo está neste pacote? Numa app autónoma só existem os módulos dela: antes de abrir um módulo de outra
+ * app, confirmar com hasModule (scripts/verificar-autonomas.mjs aceita a navegação protegida assim).
+ */
+export const hasModule = (id: string) => modules.has(id);

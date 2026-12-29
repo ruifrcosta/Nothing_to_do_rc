@@ -41,6 +41,53 @@ function withAgent(headers: Record<string, string> = {}) {
   return { 'User-Agent': APP_AGENT, 'Api-User-Agent': APP_AGENT, ...headers };
 }
 
+// ---------------------------------------------------------------- novas tentativas e limites das fontes
+
+/** Espera máxima entre tentativas: acima disto o pedido falha logo e o servidor fica em pausa. */
+export const MAX_WAIT_MS = 8000;
+/** Pausa mínima de um servidor que respondeu 429 sem dizer quanto esperar. */
+export const COOLDOWN_MS = 60_000;
+
+/** Só o servidor de um endereço, em minúsculas ("api.exemplo.com"), ou null. */
+export function hostFromUrl(url: string): string | null {
+  const m = /^[a-z][a-z0-9+.-]*:\/\/(?:[^@/?#]*@)?([^/?#:]+)/i.exec(url.trim());
+  return m ? m[1].toLowerCase() : null;
+}
+
+/** Cabeçalho Retry-After em ms: segundos ("120") ou data HTTP. null se ausente ou inválido. */
+export function parseRetryAfter(value: string | null | undefined, now = Date.now()): number | null {
+  if (!value) return null;
+  const v = value.trim();
+  if (/^\d+(\.\d+)?$/.test(v)) return Math.round(Number(v) * 1000);
+  const t = Date.parse(v);
+  if (!Number.isFinite(t)) return null;
+  return Math.max(0, t - now);
+}
+
+/** Espera antes da tentativa seguinte: o Retry-After do servidor, se veio, senão 600 ms a dobrar, com variação. */
+export function backoffMs(attempt: number, retryAfterMs: number | null = null, rand: () => number = Math.random): number {
+  if (retryAfterMs != null) return Math.min(MAX_WAIT_MS, Math.max(0, retryAfterMs));
+  const base = 600 * 2 ** Math.max(0, attempt);
+  return Math.min(MAX_WAIT_MS, Math.round(base + rand() * 250));
+}
+
+/** Servidores em pausa depois de um 429: até quando não se lhes pede nada. */
+const cooldown = new Map<string, number>();
+export function hostCoolingDown(host: string | null, now = Date.now()): boolean {
+  if (!host) return false;
+  const until = cooldown.get(host);
+  if (!until) return false;
+  if (until <= now) { cooldown.delete(host); return false; }
+  return true;
+}
+function coolDown(host: string | null, ms: number) {
+  if (!host) return;
+  cooldown.set(host, Date.now() + Math.max(COOLDOWN_MS, ms));
+  if (cooldown.size > 100) { const first = cooldown.keys().next().value; if (first) cooldown.delete(first); }
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 async function once(url: string, o: Options): Promise<Response> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), o.timeoutMs ?? 20000);
@@ -59,23 +106,55 @@ async function once(url: string, o: Options): Promise<Response> {
   }
 }
 
-/** Pedido JSON com tempo limite, uma nova tentativa em falhas de rede ou 5xx/429, e cache. */
+const RATE_LIMITED = 'Limite de pedidos da fonte atingido. Tente daqui a pouco.';
+
+/**
+ * Um pedido com novas tentativas: rede, tempo limite, 5xx e 429. Espera cada vez mais entre tentativas e
+ * respeita o Retry-After. Um 429 com espera longa põe o servidor em pausa e falha logo, sem insistir.
+ * Um tempo limite só é repetido uma vez, para não deixar a pessoa à espera minutos.
+ */
+async function withRetries(url: string, o: Options, retries: number): Promise<Response> {
+  const host = hostFromUrl(url);
+  if (hostCoolingDown(host)) throw new HttpError(RATE_LIMITED, 429, 'http');
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    let res: Response;
+    try {
+      res = await once(url, o);
+    } catch (e) {
+      lastError = e;
+      if (e instanceof HttpError && e.kind === 'timeout' && attempt >= 1) break;
+      if (attempt < retries) await sleep(backoffMs(attempt));
+      continue;
+    }
+    if (res.status === 429 || res.status >= 500) {
+      const wait = parseRetryAfter(res.headers?.get?.('retry-after'));
+      lastError = new HttpError(res.status === 429 ? RATE_LIMITED : 'A fonte está com problemas.', res.status);
+      if (res.status === 429 && (wait == null ? attempt >= retries : wait > MAX_WAIT_MS)) { coolDown(host, wait ?? 0); break; }
+      if (attempt < retries) await sleep(backoffMs(attempt, wait));
+      continue;
+    }
+    return res;
+  }
+  throw lastError instanceof Error ? lastError : new HttpError('Erro desconhecido.');
+}
+
+/** Pedidos GET iguais em curso partilham a mesma resposta (vários widgets a pedir o mesmo tempo). */
+const inflight = new Map<string, Promise<unknown>>();
+
+/** Pedido JSON com tempo limite, novas tentativas com espera crescente (rede, 5xx, 429 com Retry-After) e cache. */
 export async function getJson<T>(url: string, o: Options = {}): Promise<T> {
   const ttl = o.ttlMs ?? 5 * 60 * 1000;
   const key = `http:${o.method ?? 'GET'}:${url}`;
   const hit = memory.get(key);
   if (ttl > 0 && hit && Date.now() - hit.at < ttl) return hit.data as T;
+  const shared = (o.method ?? 'GET') === 'GET' && !o.body;
+  if (shared) { const p = inflight.get(key); if (p) return p as Promise<T>; }
 
-  let lastError: unknown;
-  const retries = o.retries ?? 1;
-  for (let attempt = 0; attempt <= retries; attempt++) {
+  const run = (async () => {
+    const cooling = hostCoolingDown(hostFromUrl(url));
     try {
-      const res = await once(url, o);
-      if (res.status === 429 || res.status >= 500) {
-        lastError = new HttpError(res.status === 429 ? 'Limite de pedidos da fonte atingido.' : 'A fonte está com problemas.', res.status);
-        await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
-        continue;
-      }
+      const res = await withRetries(url, o, o.retries ?? 2);
       if (!res.ok) throw new HttpError(`A fonte respondeu com erro ${res.status}.`, res.status);
       let data: T;
       try {
@@ -85,16 +164,18 @@ export async function getJson<T>(url: string, o: Options = {}): Promise<T> {
       }
       if (ttl > 0) {
         memory.set(key, { at: Date.now(), data });
+        if (memory.size > 300) { const first = memory.keys().next().value; if (first) memory.delete(first); }
         save(key, { at: Date.now(), data });
       }
       return data;
     } catch (e) {
-      lastError = e;
-      if (e instanceof HttpError && e.kind === 'http') break;
+      // Um servidor já em pausa não conta outra vez no diagnóstico.
+      if (!cooling) reportFailure(url, e);
+      throw e;
     }
-  }
-  reportFailure(url, lastError);
-  throw lastError instanceof Error ? lastError : new HttpError('Erro desconhecido.');
+  })();
+  if (shared) { inflight.set(key, run); run.finally(() => inflight.delete(key)).catch(() => {}); }
+  return run;
 }
 
 /** Última resposta guardada em disco, para mostrar algo quando a fonte falha. */
@@ -104,12 +185,13 @@ export async function getCached<T>(url: string): Promise<T | null> {
 }
 
 export async function getText(url: string, timeoutMs = 15000): Promise<string> {
+  const cooling = hostCoolingDown(hostFromUrl(url));
   try {
-    const res = await once(url, { timeoutMs, headers: { Accept: 'text/plain' } });
+    const res = await withRetries(url, { timeoutMs, headers: { Accept: 'text/plain' } }, 1);
     if (!res.ok) throw new HttpError(`A fonte respondeu com erro ${res.status}.`, res.status);
     return await res.text();
   } catch (e) {
-    reportFailure(url, e);
+    if (!cooling) reportFailure(url, e);
     throw e;
   }
 }

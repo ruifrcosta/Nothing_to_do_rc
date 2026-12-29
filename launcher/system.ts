@@ -143,13 +143,33 @@ export function useUpdate() {
 
 export type UpdateProgress = { state: string; progress: number; error: string | null };
 /** Descarrega e entrega ao instalador do Android; devolve o progresso enquanto decorre. */
-export function useInstaller() {
+const BUSY_STATES = new Set(['downloading', 'verifying', 'installing']);
+/** Intervalo de leitura do estado da actualização: rápido durante a descarga, lento em espera. Função pura. */
+export function installerPollMs(state: string) { return BUSY_STATES.has(state) ? 700 : 5000; }
+
+export function useInstaller(enabled = true) {
   const [p, setP] = useState<UpdateProgress>({ state: 'idle', progress: -1, error: null });
   useEffect(() => {
-    if (!Ponto) return;
-    const t = setInterval(() => { try { setP(Ponto!.updateState()); } catch {} }, 700);
-    return () => clearInterval(t);
-  }, []);
+    if (!Ponto || !enabled) return;
+    // Antes lia de 700 em 700 ms para sempre, mesmo sem actualização e com o ecrã inicial em segundo plano.
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let alive = true;
+    let last = '';
+    const read = () => {
+      timer = null;
+      if (!alive || AppState.currentState !== 'active') return;
+      let next: UpdateProgress | null = null;
+      try { next = Ponto!.updateState(); } catch {}
+      if (next) {
+        const sig = `${next.state}|${next.progress}|${next.error ?? ''}`;
+        if (sig !== last) { last = sig; setP(next); }
+      }
+      timer = setTimeout(read, installerPollMs(next?.state ?? 'idle'));
+    };
+    read();
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active' && !timer) read(); });
+    return () => { alive = false; if (timer) clearTimeout(timer); sub.remove(); };
+  }, [enabled]);
   const install = (u: Update) => {
     if (!Ponto) return 'unsupported' as const;
     if (!Ponto.canInstallUpdates()) { Ponto.openInstallPermission(); return 'permission' as const; }

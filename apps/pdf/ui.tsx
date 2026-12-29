@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Image, StyleSheet, View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
-import { getModule } from '@nothing/core/registry';
+import { hasModule } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { Button, Card, Dot, Field, Sheet, T } from '@nothing/ui/kit';
 import { Group } from '@nothing/services/productivity/shared';
@@ -77,7 +77,7 @@ export function PdfError({ title = 'Não foi possível abrir', message, onRetry,
 /** Aviso quando falta o modelo FDAIE, com ligação ao gestor de modelos (se existir nesta versão). */
 export function ModelHint({ what }: { what: string }) {
   const { go } = useNav();
-  const hasManager = !!getModule('assistant');
+  const hasManager = hasModule('assistant');
   return (
     <View style={{ gap: 10, paddingTop: 4 }}>
       <T size={13} muted style={{ lineHeight: 20 }}>
@@ -85,7 +85,7 @@ export function ModelHint({ what }: { what: string }) {
           ? `${what} com o modelo FDAIE, que corre no telefone: o documento não sai do aparelho.`
           : `${what} precisa do modelo FDAIE, que vem com o NOTHING completo. Esta versão autónoma mostra as frases e as partes mais importantes do documento.`}
       </T>
-      {hasManager && <Button kind="ghost" label="Descarregar o modelo" onPress={() => go('assistant', 'models')} style={{ alignSelf: 'flex-start' }} />}
+      {hasModule('assistant') && <Button kind="ghost" label="Descarregar o modelo" onPress={() => go('assistant', 'models')} style={{ alignSelf: 'flex-start' }} />}
     </View>
   );
 }

@@ -272,20 +272,92 @@ function memory(): Record<string, unknown> {
 
 // ======================================================================= agregados (erros de API e bloqueios)
 
-const apiAgg = new Map<string, { host: string; status: number | null; kind: string; count: number }>();
+/** Erros de rede contam por servidor e vão no máximo uma vez por hora (sem repetir o mesmo aviso a cada envio). */
+export const API_WINDOW_MS = 60 * 60_000;
+export type ApiAgg = { host: string; count: number; since: number; byStatus: Record<string, number>; kind: string };
+
+/** Junta uma falha ao agregado do servidor (função pura, testada). */
+export function addApiFailure(agg: Map<string, ApiAgg>, host: string, status: number | null, kind: string, now = Date.now()): ApiAgg {
+  const k = String(status ?? kind);
+  const a = agg.get(host) ?? { host, count: 0, since: now, byStatus: {}, kind };
+  a.count += 1;
+  a.byStatus[k] = (a.byStatus[k] ?? 0) + 1;
+  a.kind = kind;
+  agg.set(host, a);
+  if (agg.size > 60) { const first = agg.keys().next().value; if (first && first !== host) agg.delete(first); }
+  return a;
+}
+
+/** Agregados com a hora completa, prontos a sair (os outros continuam a contar). */
+export function dueApi(agg: Map<string, ApiAgg>, now = Date.now(), windowMs = API_WINDOW_MS): ApiAgg[] {
+  return [...agg.values()].filter((a) => now - a.since >= windowMs);
+}
+
+/** Estado mais frequente do agregado ("429", "502", "network"). */
+export function topStatus(a: ApiAgg): string {
+  let best = a.kind; let n = -1;
+  for (const [k, v] of Object.entries(a.byStatus)) if (v > n) { best = k; n = v; }
+  return best;
+}
+
+const apiAgg = new Map<string, ApiAgg>();
 const stallAgg = { count: 0, worstMs: 0, worstScreen: '', since: Date.now() };
 
 function flushAggregates(force = false) {
-  for (const a of apiAgg.values()) {
-    track({ kind: 'api_error', module: 'http', message: `${a.host} ${a.status ?? a.kind}`, data: { host: a.host, status: a.status ?? 0, kind: a.kind, count: a.count } });
+  const now = Date.now();
+  for (const a of dueApi(apiAgg, now)) {
+    const top = topStatus(a);
+    const status = /^\d+$/.test(top) ? Number(top) : 0;
+    track({ kind: 'api_error', module: 'http', message: `${a.host} ${top}`, data: { host: a.host, status, kind: status ? 'http' : top, count: a.count, windowMin: Math.round((now - a.since) / 60_000) } });
+    apiAgg.delete(a.host);
   }
-  apiAgg.clear();
-  const minutes = (Date.now() - stallAgg.since) / 60_000;
+  const minutes = (now - stallAgg.since) / 60_000;
   if (stallAgg.count > 0 && (force || minutes >= 10)) {
     const mod = stallAgg.worstScreen.split(':')[0] || null;
     track({ kind: 'perf', module: mod, message: `Bloqueios do JavaScript: ${stallAgg.count}`, data: { stalls: stallAgg.count, worstMs: stallAgg.worstMs, worstScreen: stallAgg.worstScreen, windowMin: Math.round(minutes), ...memory() } });
-    stallAgg.count = 0; stallAgg.worstMs = 0; stallAgg.worstScreen = ''; stallAgg.since = Date.now();
+    stallAgg.count = 0; stallAgg.worstMs = 0; stallAgg.worstScreen = ''; stallAgg.since = now;
   }
+  // A contagem da hora em curso fica guardada: se o Android fechar a app em segundo plano, não se perde.
+  if (force) save('diag:apiAgg', [...apiAgg.values()]).catch(() => {});
+}
+
+async function restoreApiAgg() {
+  const list = await load<ApiAgg[]>('diag:apiAgg', []);
+  if (!Array.isArray(list)) return;
+  for (const a of list) {
+    if (!a || typeof a.host !== 'string' || typeof a.count !== 'number' || typeof a.since !== 'number') continue;
+    const cur = apiAgg.get(a.host);
+    if (cur) { cur.count += a.count; cur.since = Math.min(cur.since, a.since); for (const [k, v] of Object.entries(a.byStatus ?? {})) cur.byStatus[k] = (cur.byStatus[k] ?? 0) + Number(v || 0); }
+    else apiAgg.set(a.host, { host: a.host, count: a.count, since: a.since, byStatus: { ...(a.byStatus ?? {}) }, kind: a.kind || 'network' });
+  }
+  if (list.length) await save('diag:apiAgg', []);
+}
+
+// ======================================================================= fechos nativos recentes (modo seguro)
+
+export type NativeCrashMark = { at: number; screen: string | null; source: 'java' | 'nativo' };
+const CRASHES_KEY = 'diag:nativeCrashes';
+
+/** Junta um fecho à lista (no máximo os 12 mais recentes, sem repetir o mesmo momento). Função pura. */
+export function pushCrash(list: NativeCrashMark[], c: NativeCrashMark, max = 12): NativeCrashMark[] {
+  if (list.some((x) => x.at === c.at)) return list;
+  return [...list, c].sort((a, b) => a.at - b.at).slice(-max);
+}
+
+/** Quantos fechos nativos houve na janela dada (por omissão, 24 horas). */
+export function crashesWithin(list: NativeCrashMark[], now = Date.now(), windowMs = 86_400_000): NativeCrashMark[] {
+  return list.filter((x) => now - x.at <= windowMs && x.at <= now + 60_000);
+}
+
+async function rememberCrash(c: NativeCrashMark) {
+  const list = await load<NativeCrashMark[]>(CRASHES_KEY, []);
+  await save(CRASHES_KEY, pushCrash(Array.isArray(list) ? list : [], c));
+}
+
+/** Fechos nativos das últimas 24 horas, para o modo seguro do NOTHING (launcher/safeMode.ts). */
+export async function recentNativeCrashes(windowMs = 86_400_000): Promise<NativeCrashMark[]> {
+  const list = await load<NativeCrashMark[]>(CRASHES_KEY, []);
+  return crashesWithin(Array.isArray(list) ? list : [], Date.now(), windowMs);
 }
 
 // ======================================================================= envio
@@ -370,7 +442,10 @@ async function catchUpNative() {
     if (c && c.at > nativeAt) {
       const { message, stack } = nativeCrashParts(c.text);
       // Um erro de JavaScript que fecha a app também chega aqui como excepção Java; esse já foi contado.
-      if (!/JavascriptException/.test(stack)) await track({ kind: 'native_crash', module: 'nativo', message, stack, at: c.at, data: { source: 'java' } });
+      if (!/JavascriptException/.test(stack)) {
+        await track({ kind: 'native_crash', module: 'nativo', message, stack, at: c.at, data: { source: 'java' } });
+        await rememberCrash({ at: c.at, screen: null, source: 'java' });
+      }
       await save('diag:nativeAt', c.at);
     }
   } catch {}
@@ -385,8 +460,10 @@ async function catchUpNative() {
       const screen = last && last.at <= x.at ? last.key : null;
       const base = { importance: x.importance, pssKb: x.pssKb, rssKb: x.rssKb, reason: x.reason, description: x.description, screen };
       if (x.reason === 'anr') await track({ kind: 'anr', module: 'nativo', message: x.description || 'A app deixou de responder (ANR).', stack: x.trace, at: x.at, data: base });
-      else if (x.reason === 'crash_native') await track({ kind: 'native_crash', module: screen ? screen.split(':')[0] : 'nativo', message: `Erro nativo${screen ? ` em ${screen}` : ''}: ${x.description || 'C/C++'}`, stack: x.trace ?? null, at: x.at, data: { ...base, source: 'nativo' } });
-      else if (x.reason === 'low_memory' || x.reason === 'excessive_resource_usage' || x.reason === 'initialization_failure') {
+      else if (x.reason === 'crash_native') {
+        await rememberCrash({ at: x.at, screen, source: 'nativo' });
+        await track({ kind: 'native_crash', module: screen ? screen.split(':')[0] : 'nativo', message: `Erro nativo${screen ? ` em ${screen}` : ''}: ${x.description || 'C/C++'}`, stack: x.trace ?? null, at: x.at, data: { ...base, source: 'nativo' } });
+      } else if (x.reason === 'low_memory' || x.reason === 'excessive_resource_usage' || x.reason === 'initialization_failure') {
         await track({ kind: 'perf', module: 'nativo', message: `Processo terminado pelo sistema: ${x.reason}`, at: x.at, data: { ...base, exit: x.reason, ...memory() } });
       }
     }
@@ -396,6 +473,9 @@ async function catchUpNative() {
 }
 
 let started = false;
+const catchUpListeners = new Set<() => void>();
+/** Avisa depois de lidos os fechos da sessão anterior (o modo seguro decide a seguir). */
+export function onNativeCatchUp(fn: () => void) { catchUpListeners.add(fn); return () => { catchUpListeners.delete(fn); }; }
 
 /** Liga a recolha (chamado uma vez pelo App). Nada é enviado sem autorização. */
 export function startTelemetry() {
@@ -406,11 +486,9 @@ export function startTelemetry() {
   onHttpFailure((f) => {
     const host = hostOf(f.url);
     if (!host || DIAG_URL.includes(host)) return;
-    const key = `${host}|${f.status ?? ''}|${f.kind}`;
-    const a = apiAgg.get(key);
-    if (a) a.count += 1;
-    else apiAgg.set(key, { host, status: f.status ?? null, kind: f.kind, count: 1 });
+    addApiFailure(apiAgg, host, f.status ?? null, f.kind);
   });
+  restoreApiAgg().catch(() => {});
   setPerfSink({
     startup: (ms, source) => { track({ kind: 'startup', module: 'inicio', message: `Arranque em ${ms} ms`, data: { ms, source, ...memory() } }); },
     slowScreen: (screen, ms) => { track({ kind: 'screen_slow', module: screen.split(':')[0], message: `Ecrã lento: ${screen} em ${ms} ms`, data: { screen, ms } }); },
@@ -425,6 +503,7 @@ export function startTelemetry() {
     (async () => {
       await catchUpErrorLog();
       await catchUpNative();
+      catchUpListeners.forEach((f) => { try { f(); } catch {} });
       await flush();
     })().catch(() => {});
   }, 8000);

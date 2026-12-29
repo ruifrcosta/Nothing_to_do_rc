@@ -1,6 +1,6 @@
 {
   "name": "@nothing/app-biblia",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Leitura da Bíblia em traduções de domínio público.",
   "main": "index.tsx",

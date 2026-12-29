@@ -3,8 +3,6 @@ import { recordError } from '@nothing/core/errors';
 // Diagnóstico: fila local de erros e desempenho; só envia com autorização (Definições > Sobre > Registo de erros).
 import { startTelemetry } from '@nothing/core/telemetry';
 import { markStartup, screenRendered } from '@nothing/core/perf';
-import { DiagLayer } from './launcher/diagUi';
-import './launcher/apps';
 import React, { Suspense, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Ponto } from '@nothing/native';
 import { Animated, Keyboard, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -14,22 +12,18 @@ import { useFonts } from 'expo-font';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '@nothing/core/theme';
 import { HOME_KEY, MAX_ALIVE, NO_KEEP_ALIVE, NavProvider, ScreenScope, activeKey, aliveApps, depthOf, stackOf, useNav, useNavState, type Motion, type Route } from '@nothing/core/nav';
-import { CentralEdge, CentralHost } from '@nothing/services/central';
-import { Recents } from './launcher/recents';
 import { AppSkeleton } from '@nothing/ui/skeleton';
 import { PlayerProvider } from '@nothing/core/player';
 import { ExternalAppProvider } from '@nothing/services/ExternalAppSheet';
-import { MiniPlayer, resolveScreen } from './launcher/screens';
+// Launcher ou app autónoma: o metro.config.js troca ./launcher/shell por ./solo/shell quando NOTHING_APP está definido.
+import { ApiBridge, CentralEdge, CentralHost, DiagLayer, MiniPlayer, ProfileVeil, Recents, resolveScreen, setLockDark, watchSystem } from './launcher/shell';
 import { FloatingVideo } from '@nothing/services/media/float';
 import { Intro } from '@nothing/ui/intro';
-import { setLockDark, watchSystem } from './launcher/system';
 import { useWall } from '@nothing/core/wallpaper';
 import { BlurTargetView } from 'expo-blur';
 import { Button, Dot, T, blurTarget } from '@nothing/ui/kit';
 import { getModule } from '@nothing/core/registry';
-import { ApiBridge } from './launcher/apps/assistant';
 import { startAutoSync } from '@nothing/services/sync';
-import { ProfileVeil } from './launcher/home/profiles';
 import { LockGate, LockLayer } from '@nothing/services/lock';
 import { SOLO } from '@nothing/core/solo';
 
@@ -91,7 +85,7 @@ function ScreenFallback({ message, title, onRetry }: { message: string; title?: 
       </View>
       <View style={{ gap: 10, marginTop: 8 }}>
         <Button kind="accent" label="Tentar de novo" onPress={onRetry} />
-        <Button kind="ghost" label={closesApp ? 'Fechar a app' : depth > 1 ? 'Voltar' : 'Voltar ao início'} onPress={leave} />
+        <Button kind="ghost" label={closesApp ? (SOLO ? 'Voltar ao início' : 'Fechar a app') : depth > 1 ? 'Voltar' : 'Voltar ao início'} onPress={leave} />
       </View>
     </ScrollView>
   );
@@ -284,7 +278,7 @@ function RootFallback({ onRetry }: { onRetry: () => void }) {
   return (
     <View style={{ flex: 1, backgroundColor: '#0A0A0A', justifyContent: 'center', padding: 24, gap: 16 }}>
       <T size={24} weight="700" style={{ color: '#FFFFFF' }}>Esta app teve um erro</T>
-      <T size={15} style={{ color: '#9A9A9A' }}>O erro ficou registado. Toque em Tentar de novo para voltar ao NOTHING.</T>
+      <T size={15} style={{ color: '#9A9A9A' }}>O erro ficou registado. Toque em Tentar de novo para voltar à app.</T>
       <Button kind="accent" label="Tentar de novo" onPress={onRetry} />
     </View>
   );

@@ -1,6 +1,6 @@
 {
   "name": "@nothing/app-agenda",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Calendário do telefone e eventos locais.",
   "main": "index.tsx",

@@ -15,6 +15,7 @@ import { Modal, PanResponder } from 'react-native';
 import { MODULE_ICONS, HairIcon, hasHairline } from './icons';
 import { getModule } from '@nothing/core/registry';
 import { load } from '@nothing/core/storage';
+import { SOLO, soloRoot } from '@nothing/core/solo';
 
 /** Vibração curta ao tocar, como nos sistemas Android recentes. Pode ser desligada nas Definições. */
 let hapticsOn = true;
@@ -48,11 +49,21 @@ function alpha(hex: string, a: number) {
  * e um fio claro no topo, como a luz a bater no material. Superfícies maiores ficam mais espessas.
  * Sem desfocagem (Android antigo, menos movimento ou desligada), fica uma cor sólida quase opaca.
  */
-export function Glass({ children, style, strong = false, invert = false }: { children?: React.ReactNode; style?: StyleProp<ViewStyle>; strong?: boolean; invert?: boolean }) {
+/**
+ * No Android, uma desfocagem só pode ficar fora do alvo que desfoca (BlurTargetView do App.tsx): uma
+ * desfocagem dentro do próprio alvo faz o Android desenhar o alvo dentro de si mesmo, sem fim, e a app fecha
+ * com um erro nativo no desenho (SIGSEGV em RenderNode::prepareTreeImpl). Por isso o vidro só desfoca quando
+ * se sabe que está fora do alvo: prop outside ou este contexto. Dentro das apps e do ecrã inicial fica uma cor
+ * quase opaca, igual à de quem desliga a desfocagem.
+ */
+export const BlurOutside = React.createContext(false);
+
+export function Glass({ children, style, strong = false, invert = false, outside = false }: { children?: React.ReactNode; style?: StyleProp<ViewStyle>; strong?: boolean; invert?: boolean; outside?: boolean }) {
   const { theme } = useTheme();
   const base = invert ? theme.invert : theme.bg;
   const dark = invert ? theme.mode === 'light' : theme.mode === 'dark';
-  const use = blurOn && !isReduced() && Platform.OS !== 'web';
+  const outsideCtx = React.useContext(BlurOutside);
+  const use = blurOn && !isReduced() && Platform.OS !== 'web' && (Platform.OS !== 'android' || outside || outsideCtx);
   return (
     <View style={[{ overflow: 'hidden' }, style]}>
       {use && (
@@ -162,6 +173,41 @@ export function AppMark({ id, size = 28 }: { id?: string | null; size?: number }
  * Ecrã das apps do NOTHING: barra com voltar e acções, título grande em pontos com o ícone da app
  * (como nas apps de sistema do Android), e conteúdo com margens e espaçamento iguais em todo o lado.
  */
+/** Três linhas com um ponto cada (comandos de ajuste): símbolo das Definições. */
+function SettingsGlyph({ color }: { color: string }) {
+  return (
+    <View style={{ width: 16, gap: 3.5 }}>
+      {[10, 4, 8].map((x, i) => (
+        <View key={i} style={{ height: 1.5, borderRadius: 1, backgroundColor: color, justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', left: x - 2, width: 5, height: 5, borderRadius: 2.5, backgroundColor: color }} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** true no ecrã principal de uma app autónoma (a primeira app do pacote, na raiz da pilha). */
+export function useSoloHome() {
+  const { depth, route } = useNav();
+  return !!SOLO && route.moduleId !== null && route.screen === 'index' && route.moduleId === soloRoot() && depth <= 2;
+}
+
+/**
+ * Botão das Definições de uma app autónoma, que não tem as Definições do launcher. Só aparece no ecrã principal
+ * da app autónoma; no launcher não desenha nada. Os ecrãs com cabeçalho próprio põem-no no cabeçalho.
+ */
+export function SoloSettingsButton() {
+  const { theme } = useTheme();
+  const { go } = useNav();
+  if (!useSoloHome()) return null;
+  return (
+    <Pressable onPress={() => { tap('select'); go(null, 'settings'); }} accessibilityRole="button" accessibilityLabel="Definições da app" hitSlop={12}
+      style={({ pressed }) => [s.round, { backgroundColor: theme.card, borderColor: theme.line, transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
+      <SettingsGlyph color={theme.ink} />
+    </Pressable>
+  );
+}
+
 export function Screen({ title, children, right, scroll = true, padded = true, subtitle, onRefresh, refreshing = false, scrollRef }: { title?: string; children: React.ReactNode; right?: React.ReactNode; scroll?: boolean; padded?: boolean; subtitle?: string; onRefresh?: () => void; refreshing?: boolean; scrollRef?: React.Ref<any> }) {
   const { theme } = useTheme();
   const { depth, back, route } = useNav();
@@ -170,9 +216,11 @@ export function Screen({ title, children, right, scroll = true, padded = true, s
   const inset = usePlayerInset();
   const isAppHome = route.moduleId !== null && route.screen === 'index';
   const big = title !== undefined && scroll && isAppHome;
+  // App autónoma, no ecrã principal: em vez de voltar (que só mandaria a app para trás), as Definições da app.
+  const soloHome = useSoloHome();
   const bar = title !== undefined && (
     <View style={s.header}>
-      {depth > 1 ? (
+      {soloHome ? <SoloSettingsButton /> : depth > 1 ? (
         <Pressable onPress={() => { tap('select'); if (!runBackInterceptors()) back(); }} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={12} style={({ pressed }) => [s.round, { backgroundColor: theme.card, borderColor: theme.line, transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
           <View style={{ width: 10, height: 10, borderLeftWidth: 2.5, borderBottomWidth: 2.5, borderColor: theme.ink, transform: [{ rotate: '45deg' }], marginLeft: 4 }} />
         </Pressable>

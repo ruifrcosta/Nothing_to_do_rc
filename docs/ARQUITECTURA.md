@@ -77,6 +77,27 @@ A família Saúde é um só pacote porque as cinco apps partilham dados e ecrãs
 
 `NOTHING_APP=<nome>` muda a compilação (app.config.js): nome, pacote Android, versão e ícone da app; sem ecrã inicial, sem widgets, mosaicos, teclado, acessibilidade nem modelo local (plugins/withSolo.js, react-native.config.js). Em JavaScript, `SOLO` (`@nothing/core/solo`) abre a app directamente e esconde as camadas do launcher.
 
+## Apps autónomas: o que cada uma leva
+
+O metro.config.js faz duas trocas quando `NOTHING_APP` está definido: `./launcher/shell` (importado por App.tsx) passa a `./solo/shell.tsx`, e `nothing-solo-app` passa a `apps/<nome>`. O pacote JavaScript fica com:
+
+| Leva | De onde |
+|---|---|
+| A moldura: pilhas de ecrãs, transições, fronteira de erro por ecrã com Tentar de novo e Voltar ao início | App.tsx, `@nothing/core/nav` |
+| Os módulos da app, e só esses (`nothing.modulos` no package.json) | `apps/<nome>` |
+| Visualizador de páginas e vídeos (módulo interno `web`), para artigos, ligações e vídeos abrirem dentro da app | `@nothing/services/web/register` (o Navegador usa o seu próprio) |
+| Definições próprias: tema, cor de destaque, actualizações da app pelos lançamentos do GitHub com SHA-256, privacidade e registo de erros, fontes e licenças | `@nothing/services/solo/settings` |
+| Leitor flutuante, mini janela de vídeo, bloqueio por PIN ou impressão digital | `@nothing/services` |
+| Aviso para qualquer destino que a app não tem, em vez de ecrã em branco | `@nothing/services/solo/missing` |
+
+Não leva: ecrã inicial, gaveta, Recentes, central de notificações, FDAIE e modelo local, Ponto, temas do launcher. O pacote de uma app fica entre 2,5 e 5 MB, contra cerca de 9,5 MB do launcher.
+
+Regras:
+
+- Uma app nunca depende de módulos do launcher (`assistant`, `ponto`, `dados`, ecrãs `go(null, ...)` do início além de `settings`).
+- O que é de outra app abre-se só com `hasModule('<id>')` (`@nothing/core/registry`) e tem alternativa dentro da app: páginas com `viewerModule()` (`@nothing/services/web/viewer`), correio pela app do telefone, locais no OpenStreetMap, PDF na app de PDF do telefone, o modelo com `ModelLink` (`@nothing/services/solo/launcherOnly`).
+- `node scripts/verificar-autonomas.mjs` lista os módulos de cada app e falha se uma app levar ficheiros do launcher ou de outra app, ou puder abrir um módulo que não tem. `__tests__/autonomas.test.ts` corre-o em cada compilação.
+
 ## Acrescentar uma app
 
 1. Criar `apps/<nome>/` com `index.tsx` (registerModule) e `package.json` igual aos outros (nome `@nothing/app-<nome>`, versão, bloco `nothing`).

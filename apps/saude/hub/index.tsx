@@ -21,6 +21,7 @@ import {
   weekReview, weekSeries, type Advice, type HubCtx, type ScorePartId, type TimelineItem,
 } from './logic';
 import { registerHealthMetrics } from './metrics';
+import { ModelLink } from '@nothing/services/solo/launcherOnly';
 
 /*
  * Saúde Hoje: a entrada da família Saúde. Junta o Jejum, o Treino, o Bem-estar e as Calorias num só dia:
@@ -181,7 +182,7 @@ function HubHome() {
         ) : (
           <>
             <T size={13} muted style={{ lineHeight: 19 }}>Com o modelo local, o FDAIE escreve um plano à medida e responde a perguntas sobre o seu dia, sem internet.</T>
-            <Button label="Descarregar modelo" onPress={() => go('assistant', 'models')} style={{ alignSelf: 'flex-start' }} />
+            <ModelLink kind="solid" label="Descarregar modelo" style={{ alignSelf: 'flex-start' }} />
           </>
         )}
         {!!plan.error && <T size={13} style={{ color: theme.accent }}>{plan.error}</T>}
@@ -387,7 +388,7 @@ function AskScreen(_: ScreenProps) {
           <Card style={{ gap: 10 }}>
             <Dot size={22}>Modelo local em falta</Dot>
             <T size={15} muted style={{ lineHeight: 22 }}>As respostas usam o modelo do FDAIE no próprio telefone, sem internet e sem enviar nada. Descarregue um modelo para perguntar sobre o seu dia.</T>
-            <Button label="Descarregar modelo" onPress={() => go('assistant', 'models')} />
+            <ModelLink kind="solid" label="Descarregar modelo" />
           </Card>
         ) : (
           <>

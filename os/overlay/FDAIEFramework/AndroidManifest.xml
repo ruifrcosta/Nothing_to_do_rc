@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FDAIE OS: overlay de recursos (RRO) para o framework Android (pacote "android").
+  Muda a cor de acento por omissão, a forma dos ícones adaptáveis e os raios de
+  diálogos, botões e barras de progresso em todo o sistema.
+
+  Tal como o overlay da SystemUI, só tem efeito como overlay de sistema numa ROM
+  própria ou com root. Num telefone de origem não faz nada.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.osam.fdaie.overlay.android">
+
+    <overlay
+        android:targetPackage="android"
+        android:isStatic="false" />
+
+    <application
+        android:label="FDAIE Framework"
+        android:hasCode="false" />
+</manifest>

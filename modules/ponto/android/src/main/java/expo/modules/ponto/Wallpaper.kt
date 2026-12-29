@@ -25,21 +25,31 @@ object Wallpaper {
     /** Para o bloqueio com fotografia. */
     fun decodeFor(ctx: Context, uri: Uri, maxSide: Int): Bitmap? = decode(ctx, uri, maxSide)
 
-    private fun decode(ctx: Context, uri: Uri, maxSide: Int): Bitmap? {
+    /**
+     * Descodifica reduzida: o lado maior fica perto de maxSide e o total nunca passa de maxSide x maxSide
+     * píxeis (uma fotografia de 200 MP não chega inteira à memória). Falta de memória devolve null.
+     */
+    private fun decode(ctx: Context, uri: Uri, maxSide: Int): Bitmap? = try {
         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
-        if (opts.outWidth <= 0) return null
-        var sample = 1
-        while (max(opts.outWidth, opts.outHeight) / (sample * 2) >= maxSide) sample *= 2
-        val o2 = BitmapFactory.Options().apply { inSampleSize = sample }
-        return ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o2) }
+        if (opts.outWidth <= 0 || opts.outHeight <= 0) null else {
+            var sample = ThemePalette.sampleSize(opts.outWidth, opts.outHeight, maxSide)
+            val limit = maxSide.toLong() * maxSide
+            while ((opts.outWidth.toLong() / sample) * (opts.outHeight.toLong() / sample) > limit) sample *= 2
+            val o2 = BitmapFactory.Options().apply { inSampleSize = sample }
+            ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o2) }
+        }
+    } catch (e: Throwable) {
+        null
     }
 
     private fun lum(c: Int): Double = (0.2126 * Color.red(c) + 0.7152 * Color.green(c) + 0.0722 * Color.blue(c)) / 255.0
     private fun hex(c: Int) = String.format("#%02X%02X%02X", Color.red(c), Color.green(c), Color.blue(c))
 
     /** Cores dominantes (histograma quantizado), luminosidade e ocupação de cinco faixas horizontais. */
-    fun analyze(ctx: Context, uri: Uri): Map<String, Any?> {
+    fun analyze(ctx: Context, uri: Uri): Map<String, Any?> = try { analyzeOrFail(ctx, uri) } catch (e: Throwable) { mapOf("ok" to false) }
+
+    private fun analyzeOrFail(ctx: Context, uri: Uri): Map<String, Any?> {
         val src = decode(ctx, uri, 256) ?: return mapOf("ok" to false)
         val w = 48
         val h = max(1, (src.height * w) / max(1, src.width))
@@ -119,10 +129,9 @@ object Wallpaper {
         if (dim > 0.01) Canvas(out).drawColor(Color.argb((dim.coerceIn(0.0, 0.8) * 255).toInt(), 0, 0, 0))
         val wm = WallpaperManager.getInstance(ctx)
         val flags = when (target) { "lock" -> WallpaperManager.FLAG_LOCK; "home" -> WallpaperManager.FLAG_SYSTEM; else -> WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK }
-        wm.setBitmap(out, null, true, flags)
-        out.recycle()
+        try { wm.setBitmap(out, null, true, flags) } finally { out.recycle() }
         true
-    } catch (e: Exception) { false }
+    } catch (e: Throwable) { false }
 
     /** Cores que o próprio Android extraiu do fundo actual (Android 8.1 ou superior). */
     fun systemColors(ctx: Context): Map<String, Any?>? {

@@ -2,6 +2,7 @@ import { Ponto } from '@nothing/native';
 import { getModule, getModules } from './registry';
 import { getUsage } from './usage';
 import { load, save } from './storage';
+import { SOLO } from './solo';
 
 /**
  * Atalhos das apps do NOTHING no Android (AppShortcuts.kt): toque sem largar no ícone do NOTHING mostra as
@@ -56,7 +57,8 @@ let lastRun = 0;
  * Android quando a lista muda (o Android limita as alterações feitas em segundo plano).
  */
 export async function refreshAppShortcuts(accent?: string, force = false) {
-  if (!hasShortcutSupport()) return;
+  // Uma app autónoma não tem outras apps para mostrar: os atalhos são só do launcher.
+  if (SOLO || !hasShortcutSupport()) return;
   if (!force && Date.now() - lastRun < 6 * 3600 * 1000) return;
   lastRun = Date.now();
   try {

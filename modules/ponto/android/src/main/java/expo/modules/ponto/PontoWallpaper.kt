@@ -1,5 +1,6 @@
 package expo.modules.ponto
 
+import android.app.WallpaperColors
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -7,6 +8,7 @@ import android.content.IntentFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.os.BatteryManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.service.wallpaper.WallpaperService
@@ -20,6 +22,11 @@ import java.util.Calendar
  */
 class PontoWallpaper : WallpaperService() {
     override fun onCreateEngine(): Engine = PontoEngine()
+
+    companion object {
+        /** Aviso interno: as cores do tema mudaram (SystemTheme.setLiveColors). */
+        const val ACTION_COLORS = "expo.modules.ponto.CORES_DO_TEMA"
+    }
 
     inner class PontoEngine : Engine() {
         private val handler = Handler(Looper.getMainLooper())
@@ -37,14 +44,45 @@ class PontoWallpaper : WallpaperService() {
             }
         }
 
+        private val colors = object : BroadcastReceiver() {
+            override fun onReceive(c: Context?, i: Intent?) {
+                if (Build.VERSION.SDK_INT >= 27) try { notifyColorsChanged() } catch (e: Throwable) {}
+                draw()
+            }
+        }
+
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
             val f = IntentFilter().apply { addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_TIMEZONE_CHANGED) }
             applicationContext.registerReceiver(tick, f)
+            try {
+                val cf = IntentFilter(ACTION_COLORS)
+                if (Build.VERSION.SDK_INT >= 33) applicationContext.registerReceiver(colors, cf, Context.RECEIVER_NOT_EXPORTED)
+                else applicationContext.registerReceiver(colors, cf)
+            } catch (e: Throwable) {}
         }
+
+        /**
+         * Cores do fundo animado para o Android: a cor de destaque do NOTHING passa a ser a cor de partida
+         * das cores do sistema (Material You, Paleta de cores da One UI). Sem tema escolhido, o vermelho Ponto.
+         */
+        override fun onComputeColors(): WallpaperColors? {
+            if (Build.VERSION.SDK_INT < 27) return null
+            return try {
+                val p = Ponto.prefs(applicationContext)
+                val dark = Ponto.dark(applicationContext)
+                val accent = android.graphics.Color.valueOf(parse(p.getString("sistema_destaque", null), Color.rgb(229, 50, 45)))
+                val bg = android.graphics.Color.valueOf(parse(p.getString("sistema_fundo", null), if (dark) Color.rgb(10, 10, 10) else Color.rgb(238, 238, 235)))
+                if (Build.VERSION.SDK_INT >= 31) WallpaperColors(accent, bg, null, if (dark) 0 else WallpaperColors.HINT_SUPPORTS_DARK_TEXT)
+                else WallpaperColors(accent, bg, null)
+            } catch (e: Throwable) { null }
+        }
+
+        private fun parse(c: String?, fallback: Int): Int = try { if (c == null) fallback else Color.parseColor(c) } catch (e: Throwable) { fallback }
 
         override fun onDestroy() {
             try { applicationContext.unregisterReceiver(tick) } catch (e: Exception) {}
+            try { applicationContext.unregisterReceiver(colors) } catch (e: Exception) {}
             handler.removeCallbacksAndMessages(null)
             super.onDestroy()
         }
@@ -72,7 +110,7 @@ class PontoWallpaper : WallpaperService() {
                 val bg = if (dark) Color.rgb(10, 10, 10) else Color.rgb(238, 238, 235)
                 val ink = Matrix.paint(if (dark) Color.rgb(242, 242, 239) else Color.rgb(17, 17, 17))
                 val off = Matrix.paint(if (dark) Color.rgb(34, 34, 34) else Color.rgb(220, 220, 216))
-                val red = Matrix.paint(Color.rgb(229, 50, 45))
+                val red = Matrix.paint(parse(Ponto.prefs(applicationContext).getString("sistema_destaque", null), Color.rgb(229, 50, 45)))
                 c.drawColor(bg)
                 Matrix.texture(c, w, h, w / 26f, Matrix.paint(if (dark) Color.rgb(26, 26, 26) else Color.rgb(226, 226, 222)))
 

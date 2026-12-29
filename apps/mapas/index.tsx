@@ -8,7 +8,7 @@ import { useResource } from '@nothing/core/useResource';
 import { runBackInterceptors, useBackIntercept, useNav, useRouteState } from '@nothing/core/nav';
 import { load, save } from '@nothing/core/storage';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Dot, EmptyState, ErrorState, Glass, IconButton, Loading, Row, SectionTitle, T, tap, usePlayerInset } from '@nothing/ui/kit';
+import { Button, Card, Dot, EmptyState, ErrorState, Glass, IconButton, Loading, Row, SectionTitle, T, tap, usePlayerInset, SoloSettingsButton, useSoloHome } from '@nothing/ui/kit';
 import { SPRING, isReduced, rubberband } from '@nothing/ui/motion';
 import { useExternalApp } from '@nothing/services/ExternalAppSheet';
 import { getPlace, LUANDA, resetPlace, type Place } from '@nothing/services/geo/location';
@@ -248,6 +248,7 @@ function PlaceDetails({ hit, me, onRoute, onUseMine }: { hit: Hit; me: Place | n
 function MapsHome({ params }: { params?: Record<string, unknown> }) {
   const { theme } = useTheme();
   const { depth, back } = useNav();
+  const soloHome = useSoloHome();
   const insets = useSafeAreaInsets();
   const { height: H } = useWindowDimensions();
   const playerInset = usePlayerInset();
@@ -449,7 +450,8 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
 
       <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 8, gap: 10 }}>
         <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, width: '100%', maxWidth: 680, alignSelf: 'center' }}>
-          {depth > 1 && (
+          <SoloSettingsButton />
+          {depth > 1 && !soloHome && (
             <Pressable onPress={() => { tap('select'); if (!runBackInterceptors()) back(); }} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={6}
               style={({ pressed }) => ({ width: 50, height: 50, borderRadius: 25, overflow: 'hidden', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
               <Glass strong style={{ flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 25, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>

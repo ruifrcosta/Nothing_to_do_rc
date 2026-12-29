@@ -16,6 +16,19 @@ const TICK_MS = 250;
 
 /** Momento em que este ficheiro carregou (o App importa-o logo no início). */
 export const JS_START = Date.now();
+/** Arranques acima disto não são arranques (o processo já existia, por exemplo para um serviço): não se reportam. */
+export const STARTUP_MAX_MS = 60_000;
+
+/**
+ * Tempo de arranque a partir do tempo de vida do processo e do tempo desde que o JavaScript carregou.
+ * Se o processo já existia muito antes do JavaScript (serviço de teclado, VPN ou acessibilidade), o tempo
+ * do processo não é um arranque: conta só o do JavaScript. Função pura, testada.
+ */
+export function startupFrom(processUpMs: number | null | undefined, jsUpMs: number): { ms: number; source: 'processo' | 'javascript' } {
+  const up = typeof processUpMs === 'number' && processUpMs > 0 ? processUpMs : null;
+  if (up != null && up < 10 * 60_000 && up - jsUpMs < 5000) return { ms: Math.round(up), source: 'processo' };
+  return { ms: Math.max(0, Math.round(jsUpMs)), source: 'javascript' };
+}
 
 export type PerfSink = {
   startup?: (ms: number, source: 'processo' | 'javascript') => void;
@@ -64,16 +77,13 @@ export function markStartup() {
   if (startupDone) return;
   startupDone = true;
   requestAnimationFrame(() => {
-    let ms: number | null = null;
-    let source: 'processo' | 'javascript' = 'javascript';
-    try {
-      const up = (Ponto as any)?.processUptimeMs?.();
-      if (typeof up === 'number' && up > 0 && up < 10 * 60_000) { ms = Math.round(up); source = 'processo'; }
-    } catch {}
-    if (ms == null) ms = Date.now() - JS_START;
+    let up: number | null = null;
+    try { up = (Ponto as any)?.processUptimeMs?.() ?? null; } catch {}
+    const { ms, source } = startupFrom(up, Date.now() - JS_START);
     snap.startupMs = ms;
     emit();
-    try { sink.startup?.(ms, source); } catch {}
+    // Um ecrã inicial que voltou depois de horas em segundo plano não é um arranque lento.
+    if (ms <= STARTUP_MAX_MS) { try { sink.startup?.(ms, source); } catch {} }
   });
 }
 
@@ -88,6 +98,15 @@ export function markNav(moduleId: string | null | undefined, screen?: string | n
 /** O diagnóstico guarda o último ecrã aberto, para saber onde estava a pessoa quando a app fechou. */
 let lastScreenListener: ((key: string) => void) | null = null;
 export function onScreenOpened(f: ((key: string) => void) | null) { lastScreenListener = f; }
+/**
+ * Parte de um ecrã aberta sem navegação própria (uma secção das Definições). Fica como último ecrã do
+ * diagnóstico ("inicio:settings/assistente"), para um fecho dizer onde a pessoa estava de facto.
+ */
+export function markSubScreen(moduleId: string | null | undefined, screen: string, part: string) {
+  const clean = part.replace(/[^a-z0-9_-]/gi, '').slice(0, 24);
+  if (!clean) return;
+  lastScreenListener?.(`${screenKey(moduleId, screen)}/${clean}`);
+}
 
 /** O ecrã montou (App.tsx): mede depois do fotograma seguinte. */
 export function screenRendered(moduleId: string | null | undefined, screen?: string | null) {

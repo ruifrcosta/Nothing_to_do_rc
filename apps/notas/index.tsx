@@ -4,7 +4,7 @@ import { registerModule, type ScreenProps } from '@nothing/core/registry';
 import { useBackIntercept, useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { load, save } from '@nothing/core/storage';
-import { AppMark, Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Screen, SearchField, Sheet, T, tap } from '@nothing/ui/kit';
+import { AppMark, Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Screen, SearchField, Sheet, T, tap, SoloSettingsButton } from '@nothing/ui/kit';
 import { exportAndOffer, textToHtml } from '@nothing/services/pdf/native';
 import { usePdfViewerLink } from '@nothing/services/pdf/useViewer';
 import { Check, Group, Line, SwipeRow, fmtDateTime, uid } from '@nothing/services/productivity/shared';
@@ -257,6 +257,7 @@ function NotesHome() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 8 }}>
             <AppMark id="notes" size={30} />
             <Dot size={38} style={{ flex: 1 }} accessibilityRole="header" numberOfLines={1}>Notas</Dot>
+            <SoloSettingsButton />
             <GlyphButton name={grid ? 'list' : 'grid'} label={grid ? 'Ver em lista' : 'Ver em grelha'} onPress={toggleView} />
             <GlyphButton name="folder" label="Gerir pastas" onPress={() => go('notes', 'pastas')} />
           </View>

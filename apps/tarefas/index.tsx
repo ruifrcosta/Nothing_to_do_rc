@@ -3,7 +3,7 @@ import { Alert, Animated, Pressable, ScrollView, StyleSheet, TextInput, View } f
 import { registerModule, type ScreenProps } from '@nothing/core/registry';
 import { useBackIntercept, useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { AppMark, Button, Card, Dot, EmptyState, Field, Loading, Screen, SearchField, Sheet, T, tap } from '@nothing/ui/kit';
+import { AppMark, Button, Card, Dot, EmptyState, Field, Loading, Screen, SearchField, Sheet, T, tap, SoloSettingsButton } from '@nothing/ui/kit';
 import { EASE_OUT, isReduced } from '@nothing/ui/motion';
 import { exportAndOffer, textToHtml } from '@nothing/services/pdf/native';
 import { usePdfViewerLink } from '@nothing/services/pdf/useViewer';
@@ -246,6 +246,7 @@ function TasksHome() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 8 }}>
             <AppMark id="tasks" size={30} />
             <Dot size={38} style={{ flex: 1 }} accessibilityRole="header" numberOfLines={1}>Tarefas</Dot>
+            <SoloSettingsButton />
             <GlyphButton name="search" label={searchOn ? 'Fechar a pesquisa' : 'Procurar tarefas'} active={searchOn} onPress={() => { if (searchOn) setQ(''); setSearchOn((v) => !v); }} />
             <GlyphButton name="more" label="Mais opções" onPress={() => setMenu(true)} />
           </View>

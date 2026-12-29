@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
-import { getModule } from '@nothing/core/registry';
+import { hasModule } from '@nothing/core/registry';
 import { stopGenerating } from '@nothing/core/llm';
 import { useTheme } from '@nothing/core/theme';
 import { Button, Card, Dot, T, tap } from '@nothing/ui/kit';
@@ -56,7 +56,7 @@ export function PaperList({ papers, onOpen, note }: { papers: Paper[]; onOpen: (
 /** Aviso claro quando o modelo FDAIE não está descarregado, com ligação ao gestor de modelos. */
 export function ModelNotice({ what }: { what: string }) {
   const { go } = useNav();
-  const hasManager = !!getModule('assistant');
+  const hasManager = hasModule('assistant');
   return (
     <Card>
       <T weight="700">{what} precisa do modelo FDAIE</T>
@@ -65,7 +65,7 @@ export function ModelNotice({ what }: { what: string }) {
           ? 'Descarregue o modelo em Definições, Modelos. Corre no próprio telefone: o que estuda não sai do aparelho.'
           : 'O modelo FDAIE corre no telefone e é gerido no NOTHING, em Definições, Modelos. Esta versão autónoma do Estudo funciona sem ele, com pesquisa, biblioteca e cartões.'}
       </T>
-      {hasManager && <Button kind="ghost" label="Abrir Modelos" onPress={() => go('assistant', 'models')} style={{ marginTop: 12, alignSelf: 'flex-start' }} />}
+      {hasModule('assistant') && <Button kind="ghost" label="Abrir Modelos" onPress={() => go('assistant', 'models')} style={{ marginTop: 12, alignSelf: 'flex-start' }} />}
     </Card>
   );
 }

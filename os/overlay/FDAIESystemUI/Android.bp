@@ -1,0 +1,10 @@
+// FDAIE OS: overlay da SystemUI como módulo Soong.
+// Requer árvore AOSP ou LineageOS completa (este ficheiro é ignorado fora dela).
+// Fora da árvore, compilar com os/overlay/build.sh.
+runtime_resource_overlay {
+    name: "FDAIESystemUIOverlay",
+    manifest: "AndroidManifest.xml",
+    resource_dirs: ["res"],
+    product_specific: true,
+    sdk_version: "current",
+}

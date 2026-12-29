@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
-import { getModule, registerModule } from '@nothing/core/registry';
+import { hasModule, registerModule } from '@nothing/core/registry';
 import { load, save } from '@nothing/core/storage';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
@@ -204,7 +204,7 @@ function WordCard({ day, intent }: { day: string; intent: Intent | null }) {
   useEffect(() => () => { alive.current = false; }, []);
   const curated = wordOfDay(dayIndex(1000, 11));
   const shown: StoredWord = stored ?? { ...curated, byModel: false };
-  const hasManager = !!getModule('assistant');
+  const hasManager = hasModule('assistant');
 
   const generate = async () => {
     if (busy) return;
@@ -241,7 +241,7 @@ function WordCard({ day, intent }: { day: string; intent: Intent | null }) {
           <T size={13} muted>
             {hasManager ? 'Com o modelo FDAIE, a palavra parte da sua intenção e do que tem lido. Corre no telefone e nada sai do aparelho.' : 'Nesta versão autónoma, a palavra é escrita para o NOTHING. Com o NOTHING completo, o FDAIE escreve-a a partir da sua intenção.'}
           </T>
-          {hasManager && <Button kind="ghost" label="Descarregar o modelo" onPress={() => go('assistant', 'models')} style={{ alignSelf: 'flex-start' }} />}
+          {hasModule('assistant') && <Button kind="ghost" label="Descarregar o modelo" onPress={() => go('assistant', 'models')} style={{ alignSelf: 'flex-start' }} />}
         </View>
       )}
     </Card>

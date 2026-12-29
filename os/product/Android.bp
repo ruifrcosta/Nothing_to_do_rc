@@ -1,0 +1,39 @@
+// FDAIE OS: o launcher NOTHING como app privilegiada de ecrã inicial, mais as
+// listas de permissões. Requer árvore AOSP ou LineageOS completa.
+// O APK entra em prebuilt/nothing.apk com os/product/obter-apk.sh (não vai para o Git).
+
+android_app_import {
+    name: "FDAIENothing",
+    apk: "prebuilt/nothing.apk",
+    // Mantém a assinatura do Rui: as actualizações pela NOTHING Store, pelo GitHub
+    // ou pelas lojas continuam a instalar por cima da versão do sistema.
+    presigned: true,
+    privileged: true,
+    product_specific: true,
+    // O APK é React Native; a pré-compilação da árvore não traz ganho medido.
+    // Medir com e sem antes de mudar (docs/os/FDAIE-OS.md, metas de desempenho).
+    dex_preopt: {
+        enabled: false,
+    },
+    required: [
+        "privapp-permissions-fdaie.xml",
+        "default-permissions-fdaie.xml",
+    ],
+    // Não substituir o Launcher3QuickStep: no AOSP é ele que fornece os Recentes e a
+    // navegação por gestos. O NOTHING ganha a prioridade da categoria HOME como
+    // app privilegiada (ver docs/os/FDAIE-OS.md, secção Launcher como ecrã inicial).
+}
+
+prebuilt_etc {
+    name: "privapp-permissions-fdaie.xml",
+    src: "privapp-permissions-fdaie.xml",
+    sub_dir: "permissions",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "default-permissions-fdaie.xml",
+    src: "default-permissions-fdaie.xml",
+    sub_dir: "default-permissions",
+    product_specific: true,
+}

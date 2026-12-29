@@ -642,7 +642,10 @@ const WidgetBox = memo(function WidgetBox(p: BoxProps) {
     const lightText = surf.ink === INK_LIGHT;
     return { card: surf.card, ink: surf.ink, muted: surf.muted, soft: surf.soft, line: surf.line, invert: surf.ink, onInvert: lightText ? INK_DARK : INK_LIGHT };
   }, [bg, theme, surf]);
-  const blur = look.blur && bg === 'cartao' && !isReduced() && Platform.OS === 'android';
+  // Os widgets estão dentro do alvo da desfocagem (BlurTargetView do App.tsx): uma desfocagem aqui faria o Android
+  // desenhar o alvo dentro de si mesmo e fechar a app (ver Glass em packages/ui/kit.tsx). Com o fundo do Android
+  // visível, por trás do widget só há esse fundo, que fica fora do alvo: a desfocagem nem se via.
+  const blur = false;
   const wTheme = useMemo(() => (patch ? { ...theme, ...patch } : theme), [patch, theme]);
   const id = p.item.id;
   const press = useMemo(() => ({ onLongPress: () => p.onLongPress(id), onPressOut: () => p.onPressOut(id), delayLongPress: 350 }), [id]); // eslint-disable-line react-hooks/exhaustive-deps

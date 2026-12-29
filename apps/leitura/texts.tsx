@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Image, View } from 'react-native';
-import type { ScreenProps } from '@nothing/core/registry';
+import { hasModule, type ScreenProps } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { load, save } from '@nothing/core/storage';
 import { useResource, type ResourceState } from '@nothing/core/useResource';
 import { useTheme } from '@nothing/core/theme';
 import { Attribution, Button, Card, Chip, Chips, DotArt, EmptyState, ErrorState, Loading, Row, Screen, SectionTitle, SourceNote, T } from '@nothing/ui/kit';
 import { ReaderView } from '@nothing/ui/reader';
-import { useExternalApp } from '@nothing/services/ExternalAppSheet';
+import { useExternalApp, useOpenInside } from '@nothing/services/ExternalAppSheet';
 import {
   iaTexts, iaTextsUrl, librivox, librivoxUrl, loadText, openLibrary, openLibraryUrl, seKey, standardEbooks, wikisourceSearch, wikisourceSearchUrl, WS_AUTHORS,
   type BookItem, type TextSource,
 } from './sources';
+import type { LvBook } from './sources';
 
 /*
  * Listas das outras bibliotecas (Wikisource, Open Library, Internet Archive, Standard Ebooks, LibriVox)
@@ -113,6 +114,12 @@ const lvAuthor = (b: { authors?: { first_name: string; last_name: string }[] }) 
 
 export function LibrivoxPanel({ term, pt }: { term: string; pt: boolean }) {
   const { go } = useNav();
+  const inside = useOpenInside();
+  // No NOTHING o audiolivro toca na Música; a app autónoma Leitura abre a página do livro na LibriVox, dentro da app.
+  const listen = (b: LvBook) => {
+    if (hasModule('audio')) go('audio', 'livro', { id: b.id, kind: 'book' });
+    else inside(b.url_librivox && /^https:\/\/librivox\.org\//.test(b.url_librivox) ? b.url_librivox : 'https://librivox.org/', { title: b.title });
+  };
   const r = useResource({ load: () => librivox(term, pt), cacheUrl: librivoxUrl(term, pt), deps: [term, pt] });
   return (
     <>
@@ -120,7 +127,7 @@ export function LibrivoxPanel({ term, pt }: { term: string; pt: boolean }) {
       <Status r={r} label="A procurar na LibriVox" />
       {!!r.data?.length && (
         <List>
-          {r.data.map((b) => <Row key={b.id} left={<DotArt seed={b.title} size={40} dots={5} />} title={b.title} subtitle={[lvAuthor(b), b.totaltime].filter(Boolean).join(', ')} onPress={() => go('audio', 'livro', { id: b.id, kind: 'book' })} />)}
+          {r.data.map((b) => <Row key={b.id} left={<DotArt seed={b.title} size={40} dots={5} />} title={b.title} subtitle={[lvAuthor(b), b.totaltime].filter(Boolean).join(', ')} onPress={() => listen(b)} />)}
         </List>
       )}
       {r.data && !r.data.length && <EmptyState title="Sem audiolivros" hint={term ? `Nenhum título começa por "${term}".` : 'A LibriVox não devolveu títulos.'} />}

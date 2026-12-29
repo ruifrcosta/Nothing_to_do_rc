@@ -9,6 +9,8 @@ import { useTheme } from '@nothing/core/theme';
 import { T, tap } from '@nothing/ui/kit';
 import { isReduced, SPRING } from '@nothing/ui/motion';
 import { PauseGlyph, PlayGlyph } from './audioUi';
+import { viewerModule } from '../web/viewer';
+import { hasModule } from '@nothing/core/registry';
 
 /*
  * Janela de vídeo flutuante dentro do NOTHING: ao sair do filme a tocar, o vídeo continua
@@ -61,11 +63,14 @@ function FloatWindow({ item }: { item: FloatItem }) {
     return () => { sub.remove(); err.remove(); };
   }, [player]);
 
+  // Sem a app Filmes no pacote (app autónoma), a mini janela não tem ecrã grande para onde voltar: fica aberta.
+  const canExpand = hasModule('streaming');
   const expand = () => {
+    if (!canExpand) return;
     let at = item.position;
     try { at = player.currentTime; } catch {}
     closeFloat();
-    go('streaming', 'film', { src: item.src, id: item.id, startAt: at });
+    if (hasModule('streaming')) go('streaming', 'film', { src: item.src, id: item.id, startAt: at });
   };
   const toggle = () => { try { if (player.playing) player.pause(); else player.play(); } catch {} };
 
@@ -98,7 +103,7 @@ function FloatYouTube({ item, yt }: { item: FloatItem; yt: NonNullable<FloatItem
   };
   const expand = () => {
     closeFloat();
-    go('browser', 'video', { videoId: yt.videoId, channelId: yt.channelId, embed: yt.embed, title: item.title, start: Math.floor(time.current) });
+    go(viewerModule(), 'video', { videoId: yt.videoId, channelId: yt.channelId, embed: yt.embed, title: item.title, start: Math.floor(time.current) });
   };
   const toggle = () => {
     web.current?.injectJavaScript(`window.nothingCmd&&window.nothingCmd('${playing ? 'pauseVideo' : 'playVideo'}');true;`);
