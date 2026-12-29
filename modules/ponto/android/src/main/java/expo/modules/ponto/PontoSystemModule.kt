@@ -47,5 +47,12 @@ class PontoSystemModule : Module() {
             val i = SystemTheme.samsungIntent(ctx, which)
             if (i == null) "indisponivel" else if (start(i)) "aberta" else "indisponivel"
         }
+
+        // Capacidades do aparelho (Capabilities.kt): serviços Google, HMS, HarmonyOS, Bluetooth, sensores.
+        Function("deviceCapabilities") { Capabilities.info(ctx) }
+        // Posição pelo LocationManager do Android, sem serviços Google (PlatformLocation.kt).
+        AsyncFunction("platformLocation") { timeoutMs: Int, promise: expo.modules.kotlin.Promise ->
+            PlatformLocation.current(ctx, timeoutMs, promise)
+        }
     }
 }

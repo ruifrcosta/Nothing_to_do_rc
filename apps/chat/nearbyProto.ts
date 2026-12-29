@@ -92,10 +92,12 @@ export function readMessageFrame(f: MessageFrame, peerKey: string, me: KeyPair, 
  * Autorizações do Android pedidas antes de procurar ou anunciar, por versão (SDK):
  * Android 13 ou superior: Bluetooth (procurar, anunciar, ligar) e dispositivos Wi-Fi próximos;
  * Android 12: Bluetooth e localização exacta; Android 11 ou inferior: localização exacta.
+ * No modo Bluetooth (telefones sem serviços Google, NearbyFallback.kt), a pesquisa Bluetooth do Android
+ * só devolve aparelhos com a localização exacta autorizada, também no Android 13 ou superior.
  */
-export function nearbyPermissions(sdk: number): string[] {
+export function nearbyPermissions(sdk: number, bluetooth = false): string[] {
   const BT = ['android.permission.BLUETOOTH_SCAN', 'android.permission.BLUETOOTH_ADVERTISE', 'android.permission.BLUETOOTH_CONNECT'];
-  if (sdk >= 33) return [...BT, 'android.permission.NEARBY_WIFI_DEVICES'];
+  if (sdk >= 33) return bluetooth ? [...BT, 'android.permission.ACCESS_FINE_LOCATION'] : [...BT, 'android.permission.NEARBY_WIFI_DEVICES'];
   if (sdk >= 31) return [...BT, 'android.permission.ACCESS_FINE_LOCATION'];
   return ['android.permission.ACCESS_FINE_LOCATION'];
 }

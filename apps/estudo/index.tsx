@@ -23,6 +23,7 @@ import {
   storeFeed, today, updateCard, useCards, useLibrary, useReviewedToday, useTopics,
 } from './store';
 import { AiOutput, ModelNotice, PaperBadges, PaperList, QuizView, useAiTask } from './ui';
+import './tools';
 
 /*
  * Estudo: literatura científica aberta (OpenAlex, arXiv, Europe PMC) com o modelo FDAIE do próprio telefone

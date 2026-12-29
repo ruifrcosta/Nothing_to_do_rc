@@ -64,6 +64,9 @@ export function ensureMeals(force = false) {
   return loading;
 }
 
+/** O diário sem React (para as ferramentas do FDAIE): espera pela primeira leitura. */
+export const getMeals = async () => { await ensureMeals(); return state; };
+
 export function useMeals() {
   const [s, setS] = useState(state);
   useEffect(() => { subs.add(setS); ensureMeals(); setS(state); return () => { subs.delete(setS); }; }, []);

@@ -33,6 +33,10 @@ import java.util.concurrent.ConcurrentHashMap
  * O módulo só transporta bytes: o JavaScript cifra cada mensagem ponta a ponta antes de a entregar aqui.
  * Cada ligação precisa da confirmação das duas pessoas, que comparam os algarismos de autenticação
  * mostrados nos dois telefones. Também dá bytes aleatórios do SecureRandom para as chaves e os nonces.
+ *
+ * Sem serviços Google Play (Huawei P40 Pro, Mate 30 e seguintes), ou quando a pessoa escolhe o modo
+ * Bluetooth para falar com esses telefones, cada função passa para NearbyFallback.kt, com os mesmos
+ * acontecimentos: o JavaScript (apps/chat/perto.tsx) não muda.
  */
 class NearbyModule : Module() {
 
@@ -44,6 +48,27 @@ class NearbyModule : Module() {
     private val pending: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     private fun client(): ConnectionsClient = Nearby.getConnectionsClient(ctx)
+
+    /** true: usar sempre o Bluetooth do Android, mesmo com serviços Google (para falar com telefones Huawei). */
+    @Volatile private var forceBluetooth = false
+    @Volatile private var fallbackInstance: NearbyFallback? = null
+
+    private fun gms(): Boolean = Capabilities.hasGms(ctx)
+
+    /** O transporte alternativo, quando é ele que serve; null quando serve o Nearby da Google. */
+    private fun fallback(): NearbyFallback? {
+        if (!forceBluetooth && gms()) return null
+        if (!NearbyFallback.supported(ctx)) return null
+        return fallbackInstance ?: synchronized(this) {
+            fallbackInstance ?: NearbyFallback(ctx, { name, body -> sendEvent(name, body) }, { appContext.currentActivity }).also { fallbackInstance = it }
+        }
+    }
+
+    private fun transport(): String = when {
+        !forceBluetooth && gms() -> "google"
+        NearbyFallback.supported(ctx) -> "bluetooth"
+        else -> "none"
+    }
 
     private fun strategy(): Strategy = Strategy.P2P_CLUSTER
 
@@ -115,7 +140,12 @@ class NearbyModule : Module() {
         }
     }
 
-    private fun stopAll(): Boolean = try {
+    private fun stopAll(): Boolean {
+        try { fallbackInstance?.stopAll() } catch (e: Throwable) {}
+        return try { if (gms()) stopGoogle() else true } catch (e: Throwable) { false }
+    }
+
+    private fun stopGoogle(): Boolean = try {
         val c = client()
         c.stopAdvertising()
         c.stopDiscovery()
@@ -135,11 +165,22 @@ class NearbyModule : Module() {
         Events("onFound", "onLost", "onConnectionRequest", "onConnectionResult", "onDisconnected", "onMessage")
 
         Function("available") {
-            try {
+            val google = try {
                 GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(ctx) == ConnectionResult.SUCCESS
             } catch (e: Throwable) {
                 false
             }
+            google || NearbyFallback.supported(ctx)
+        }
+
+        /** "google" (Nearby Connections), "bluetooth" (NearbyFallback.kt) ou "none". */
+        Function("transport") { transport() }
+
+        /** "auto" usa o Nearby da Google quando existe; "bluetooth" usa sempre o Bluetooth do Android. Fecha tudo antes. */
+        Function("setTransport") { mode: String ->
+            stopAll()
+            forceBluetooth = mode == "bluetooth"
+            transport()
         }
 
         Function("sdk") { Build.VERSION.SDK_INT }
@@ -152,6 +193,7 @@ class NearbyModule : Module() {
         }
 
         AsyncFunction("startAdvertising") { name: String, promise: Promise ->
+            fallback()?.let { it.startAdvertising(name, promise); return@AsyncFunction }
             val options = AdvertisingOptions.Builder().setStrategy(strategy()).build()
             client().startAdvertising(cleanName(name), SERVICE_ID, lifecycle, options)
                 .addOnSuccessListener { promise.resolve(true) }
@@ -162,6 +204,7 @@ class NearbyModule : Module() {
         }
 
         AsyncFunction("startDiscovery") { promise: Promise ->
+            fallback()?.let { it.startDiscovery(promise); return@AsyncFunction }
             val options = DiscoveryOptions.Builder().setStrategy(strategy()).build()
             client().startDiscovery(SERVICE_ID, discovery, options)
                 .addOnSuccessListener { promise.resolve(true) }
@@ -174,6 +217,7 @@ class NearbyModule : Module() {
         Function("stopAll") { stopAll() }
 
         AsyncFunction("requestConnection") { name: String, endpointId: String, promise: Promise ->
+            fallback()?.let { it.requestConnection(name, endpointId, promise); return@AsyncFunction }
             client().requestConnection(cleanName(name), endpointId, lifecycle)
                 .addOnSuccessListener { promise.resolve(true) }
                 .addOnFailureListener { e ->
@@ -183,12 +227,14 @@ class NearbyModule : Module() {
         }
 
         AsyncFunction("acceptConnection") { endpointId: String, promise: Promise ->
+            fallback()?.let { it.acceptConnection(endpointId, promise); return@AsyncFunction }
             client().acceptConnection(endpointId, payloads)
                 .addOnSuccessListener { promise.resolve(true) }
                 .addOnFailureListener { e -> promise.reject("PERTO", message(e), null) }
         }
 
         AsyncFunction("rejectConnection") { endpointId: String, promise: Promise ->
+            fallback()?.let { it.rejectConnection(endpointId, promise); return@AsyncFunction }
             pending.remove(endpointId)
             client().rejectConnection(endpointId)
                 .addOnSuccessListener { promise.resolve(true) }
@@ -196,6 +242,7 @@ class NearbyModule : Module() {
         }
 
         AsyncFunction("send") { endpointId: String, data: String, promise: Promise ->
+            fallback()?.let { it.send(endpointId, data, promise); return@AsyncFunction }
             val bytes = try { Base64.decode(data, Base64.NO_WRAP) } catch (e: IllegalArgumentException) { null }
             if (bytes == null || bytes.isEmpty() || bytes.size > MAX_BYTES) {
                 promise.reject("PERTO", "A mensagem é grande demais para enviar por perto.", null)
@@ -209,6 +256,7 @@ class NearbyModule : Module() {
         }
 
         Function("disconnect") { endpointId: String ->
+            fallback()?.let { return@Function it.disconnect(endpointId) }
             try {
                 client().disconnectFromEndpoint(endpointId)
                 connected.remove(endpointId)

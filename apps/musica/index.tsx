@@ -14,6 +14,7 @@ import { BooksScreen, GenreScreen, HomeTab, plays, PodcastsScreen, SearchTab, St
 import { withLocal } from './downloads';
 import { albumArt, albums, albumTracks, author, bookTracks, books, episodes, lang, podsUrl, type Pod } from './feeds';
 import { playlistTracks, playlistTracksKey, searchTracks, userTracks, userTracksKey } from './audius';
+import { usePlayerBridge } from './tools';
 
 /*
  * NOTHING Música: estrutura de app de música (Início, Pesquisa, Biblioteca) com o leitor único do NOTHING.
@@ -171,6 +172,7 @@ function SettingsGlyph() {
 }
 
 function AudioHome({ params }: ScreenProps) {
+  usePlayerBridge();
   const { go } = useNav();
   // Compatibilidade: outros ecrãs abrem a Música com { tab: 'musica', musicaTerm } para procurar.
   const initial: View_ = params.view === 'biblioteca' ? 'biblioteca' : params.view === 'pesquisa' || params.musicaTerm ? 'pesquisa' : 'inicio';
@@ -187,6 +189,7 @@ function AudioHome({ params }: ScreenProps) {
 }
 
 function AudioCard() {
+  usePlayerBridge();
   const { go } = useNav();
   const player = usePlayerState();
   const t = player.track && player.track.kind !== 'radio' ? player.track : null;

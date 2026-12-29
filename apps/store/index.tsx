@@ -19,6 +19,7 @@ import {
 } from './data';
 import { NothingAppsSection } from './nothingAppsUi';
 import { ModuleIconSettings, PanelHandleSettings } from './moduleIcons';
+import './tools';
 
 const PAGE = 40;
 

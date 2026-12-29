@@ -18,6 +18,7 @@ import { downloadPdf, importFromPhone, listLocal, prepareFeed, type Download, ty
 import { MAX_THUMB_BYTES, cleanPdfUrl, fmtBytes } from './logic';
 import { PdfViewer, BASE_URL, allowLoad, lastKey } from './viewerScreen';
 import { PdfError, PdfThumb, Progress, RenameSheet, SkeletonRows, confirmDelete, docLabel, localToFile, type Doc } from './ui';
+import './tools';
 
 /*
  * PDF: ver, criar e partilhar documentos sem sair do NOTHING. Os PDF abrem no visualizador interno

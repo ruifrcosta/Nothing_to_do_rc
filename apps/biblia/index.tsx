@@ -11,6 +11,7 @@ import { ReaderView } from '@nothing/ui/reader';
 import { useExternalApp } from '@nothing/services/ExternalAppSheet';
 import { BOOKS, parseRef } from './books';
 import { chapterUrl, getChapter, getRandomVerse } from './api';
+import './tools';
 
 const PLANS = [
   { id: 'joao21', name: 'Evangelho de João', days: 21, book: 'JHN' },

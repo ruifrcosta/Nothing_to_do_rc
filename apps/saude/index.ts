@@ -7,6 +7,7 @@ import './workout';
 import './calorias';
 import { HUB_SCREENS, HubCard } from './hub';
 import './watchSync';
+import './tools';
 
 // Saúde Hoje é a entrada da Saúde no launcher: o ecrã inicial da Saúde passa a ser o do Saúde Hoje e o resumo
 // anterior (passos, relógio, visão 360) fica em 'resumo'. Na app autónoma, 'health-today' é o primeiro módulo.

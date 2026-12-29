@@ -23,6 +23,7 @@ import {
 } from './ui';
 import { PhoneScreen, ReportScreen, SafetyScreen, SecurityScreen, setReportEvidence } from './seguranca';
 import { NearbyScreen } from './perto';
+import './tools';
 
 // ---------------------------------------------------------------------------
 // Entrar, criar conta, código por email

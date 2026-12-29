@@ -15,6 +15,7 @@ import {
 import { parseQuick, type QuickToken } from './parse';
 import { Glyph, GlyphButton, Meter, Tabs, TimeSheet, useSnack, type GlyphName } from '@nothing/services/productivity/taskUi';
 import { byDue, dayProgress, listName, listProgress, listSections, searchTasks, todaySections, upcomingSections, type Section } from './views';
+import './tools';
 
 type Tab = 'hoje' | 'proximos' | 'listas';
 const isTab = (v: unknown): v is Tab => v === 'hoje' || v === 'proximos' || v === 'listas';

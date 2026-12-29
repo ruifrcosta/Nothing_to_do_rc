@@ -350,6 +350,16 @@ export type ThemeWallpaperResult = { ok: boolean; backedUp: boolean; reason: 'me
 export type WallpaperBackupInfo = { live: boolean; readable: boolean; hasBackup: boolean };
 export type SystemDynamicColors = { a1_200: string; a1_500: string; a1_600: string; a2_500: string; a3_500: string; n1_50: string; n1_900: string };
 export type SamsungThemeApps = { samsung: boolean; themes: boolean; goodLock: boolean; quickStar: boolean };
+/** Capabilities.kt: o que o aparelho tem (serviços Google, HMS, HarmonyOS, Bluetooth, sensores). */
+export type DeviceCapabilitiesNative = {
+  sdk: number; release: string; manufacturer: string; brand: string; model: string;
+  hasGms: boolean; gmsInstalled: boolean; hasPlayStore: boolean; hasHms: boolean; hasAppGallery: boolean;
+  harmonyOs: boolean; emui: string | null;
+  bluetooth: boolean; bluetoothLe: boolean; wifiDirect: boolean; gps: boolean;
+  stepCounter: boolean; stepDetector: boolean; healthConnect: boolean;
+};
+/** PlatformLocation.kt: posição pelo LocationManager do Android. fresh false: última posição conhecida. */
+export type PlatformLocationNative = { lat: number; lon: number; accuracy: number | null; provider: string | null; at: number; fresh: boolean };
 export type PontoSystemNative = {
   /** Abre o painel de notificações do telefone; false se o sistema recusou. */
   expandNotificationsPanel?(): boolean;
@@ -367,5 +377,9 @@ export type PontoSystemNative = {
   openDarkModeSettings?(): boolean;
   samsungThemeApps?(): SamsungThemeApps;
   openSamsungThemeApp?(which: 'themes' | 'goodLock' | 'quickStar'): 'aberta' | 'indisponivel';
+  /** Falta em versões instaladas antes do suporte ao Huawei P40 Pro. */
+  deviceCapabilities?(): DeviceCapabilitiesNative;
+  /** Posição sem serviços Google; null sem autorização, com a localização desligada ou sem resposta. */
+  platformLocation?(timeoutMs: number): Promise<PlatformLocationNative | null>;
 };
 export const PontoSystem: PontoSystemNative | null = Platform.OS === 'android' ? requireOptionalNativeModule<PontoSystemNative>('PontoSystem') : null;

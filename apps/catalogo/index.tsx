@@ -10,6 +10,7 @@ import { useTheme } from '@nothing/core/theme';
 import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, Loading, Row, Screen, SearchField, SectionTitle, SourceNote, T } from '@nothing/ui/kit';
 import { useExternalApp } from '@nothing/services/ExternalAppSheet';
 import snapshot from './snapshot.json';
+import './tools';
 
 // Catálogo completo do repositório public-apis/public-apis (licença MIT).
 // A app traz um instantâneo para funcionar sem rede e actualiza-o a partir do GitHub uma vez por dia.

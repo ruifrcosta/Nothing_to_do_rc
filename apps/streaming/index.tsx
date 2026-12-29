@@ -24,6 +24,7 @@ import { FILM_CHANNELS, ANIME_CHANNELS, channelVideos, getYoutubeKey, manyChanne
 import { forgetProgress, progressOf, recordProgress, resumeOf, toggleWatch, useLibrary, type LibItem, type LibRoute } from '@nothing/services/media/library';
 import { Backdrop, BigPlay, CastRow, HeroCarousel, PosterRow, ProgressLine, type Slide, type Tile } from './ui';
 import { viewerModule } from '@nothing/services/web/viewer';
+import './tools';
 
 export { FloatingVideo };
 

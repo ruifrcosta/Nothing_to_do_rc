@@ -14,6 +14,7 @@ import {
   type Folder, type Note, type NoteColor,
 } from '@nothing/services/productivity/notesStore';
 import { applyFormat, continueList, highlightParts, masonry, matches, noteWeight, snippet, wordCount, type Format, type Sel } from './logic';
+import './tools';
 
 function useColor() {
   const { theme } = useTheme();

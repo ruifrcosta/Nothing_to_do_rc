@@ -1,0 +1,275 @@
+// Ferramentas do FDAIE na família Saúde: Saúde Hoje, Jejum, água, humor e treino.
+// Usam os armazenamentos de cada app directamente. Regras de segurança do Jejum, iguais às da app:
+// nunca começa um jejum sem as perguntas de segurança respondidas, nem quando a pessoa marcou gravidez,
+// diabetes, menos de 18 anos ou perturbação do comportamento alimentar (mayOfferPlans). Com a perturbação
+// alimentar marcada não há pontuação, sequências, calorias nem metas de alimentação.
+import { loadRows } from '@nothing/core/db';
+import { load } from '@nothing/core/storage';
+import { registerTool, type ToolResult } from '@nothing/services/agente/tools';
+import { todayISO } from '@nothing/services/productivity/shared';
+import { getMeals } from './calorias/store';
+import { mealTotals } from './calorias/logic';
+import { fmtHours, fmtTime, mayOfferPlans, planOf, snapshot } from './fasting/logic';
+import { cancelFast, endFast, getFasting, removeFast, startFast } from './fasting/store';
+import { getHealth } from './health/connect';
+import { dayKey, dayPlan, dayScore, fmtMl, hubFacts, moodName, safetyOf, type HcDayLite, type HubCtx, type MealLite, type RoutineLite } from './hub/logic';
+import { DEFAULT_SETTINGS, KEYS, read, uid, waterGoalOf, waterOn, write, type Entry, type Night, type Settings, type WaterLog } from './wellbeing/store';
+import { displayName, getWorkout, plannedFor } from './workout/store';
+
+const ok = (text: string, data?: unknown, undo?: ToolResult['undo']): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}), ...(undo ? { undo } : {}) });
+const fail = (text: string, data?: unknown): ToolResult => ({ ok: false, text, ...(data !== undefined ? { data } : {}) });
+const NOTE = 'Informação geral, não substitui aconselhamento médico.';
+
+async function guard<T>(f: () => Promise<T>, fallback: T): Promise<T> {
+  try { return await f(); } catch { return fallback; }
+}
+
+async function settingsOf(): Promise<Settings> {
+  const s = await guard(() => read<Settings>(KEYS.settings, DEFAULT_SETTINGS), DEFAULT_SETTINGS);
+  return { ...DEFAULT_SETTINGS, ...(s && typeof s === 'object' ? s : {}) };
+}
+
+/** O mesmo contexto que o Saúde Hoje monta com hooks (hub/data.ts), lido sem React. */
+export async function loadHubCtx(now = Date.now()): Promise<HubCtx> {
+  const [fast, w, settings, water, nights, journal, cal, hc, phone] = await Promise.all([
+    getFasting(),
+    guard(getWorkout, null),
+    settingsOf(),
+    guard(() => read<WaterLog>(KEYS.water, {}), {} as WaterLog),
+    guard(() => read<Night[]>(KEYS.sleep, []), [] as Night[]),
+    guard(() => read<Entry[]>(KEYS.journal, []), [] as Entry[]),
+    guard(() => load<{ hideNumbers?: boolean; reference?: number | null } | null>('calorias:settings', null), null),
+    guard(async () => (await getHealth()).days ?? {}, {} as Record<string, HcDayLite>),
+    guard(async () => {
+      const out: Record<string, number> = {};
+      for (const r of await loadRows<{ day: string; steps: number }>('wellbeing_steps')) if (r && typeof r.day === 'string') out[r.day] = Number(r.steps) || 0;
+      return out;
+    }, {} as Record<string, number>),
+  ]);
+  const today = todayISO();
+  const ed = !!fast.flags?.eatingDisorder;
+  const hideKcal = ed || !!cal?.hideNumbers;
+  // As refeições só se lêem quando as calorias podem aparecer.
+  const meals = hideKcal ? null : await guard(async () => {
+    const m = await getMeals();
+    return m.error ? null : m.meals.map((x): MealLite => ({ at: x.at, day: x.day, kind: x.kind, kcal: Math.round(mealTotals(x.items).kcal) }));
+  }, null);
+  const reference = typeof cal?.reference === 'number' && cal.reference > 0 ? cal.reference : null;
+  const planned = w ? plannedFor(today, w) : null;
+  const routine: RoutineLite | null = planned
+    ? { name: planned.name, items: planned.items.map((it) => ({ sets: it.sets, reps: it.reps, seconds: it.seconds, rest: it.rest, kind: it.ex.kind })) }
+    : null;
+  const hcToday = hc[today] ?? {};
+  const phoneSteps = phone[today];
+  const steps = Math.max(Number(phoneSteps) || 0, Number(hcToday.steps) || 0);
+  const source = steps <= 0 ? null : (Number(phoneSteps) || 0) >= (Number(hcToday.steps) || 0) ? 'telefone' as const : 'relógio' as const;
+  return {
+    now,
+    safety: safetyOf({ flags: fast.flags, checked: fast.checked, hideKcal, kcalReference: reference }),
+    fasting: { active: fast.active, history: fast.history, plan: planOf(fast.plan, fast.customH) },
+    water: { log: water && typeof water === 'object' ? water : {}, goal: waterGoalOf(settings) },
+    steps: { today: source ? steps : null, goal: settings.stepGoal, source },
+    workout: {
+      sessions: (w?.sessions ?? []).map((s) => ({ startedAt: s.startedAt, endedAt: s.endedAt, name: s.name })),
+      circuits: (w?.circuits ?? []).map((c) => ({ at: c.at, minutes: c.minutes })),
+      active: w?.active ? { startedAt: w.active.startedAt, name: w.active.name } : null,
+      planned: routine,
+    },
+    sleep: { nights: (Array.isArray(nights) ? nights : []).map((n) => ({ day: n.day, bed: n.bed, wake: n.wake, quality: n.quality })), goal: settings.sleepGoal, bedtime: settings.bedtime },
+    moods: (Array.isArray(journal) ? journal : []).map((e) => ({ day: e.day, at: e.at, mood: e.mood })),
+    meals,
+    kcalReference: reference,
+    hcDays: hc,
+    body: ed ? [] : (w?.body ?? []),
+  };
+}
+
+/* ---------- Saúde Hoje ---------- */
+
+registerTool({
+  name: 'saude.hoje.resumir',
+  app: 'health-today',
+  description: 'Resumo de hoje da Saúde: pontuação do dia, jejum, água, movimento, sono, humor e o plano para o resto do dia.',
+  params: {},
+  risk: 'read',
+  run: async () => {
+    let ctx: HubCtx;
+    try { ctx = await loadHubCtx(); } catch { return fail('Não consegui ler os dados da Saúde neste telefone.'); }
+    const score = dayScore(ctx);
+    const plan = dayPlan(ctx).map((l) => l.text);
+    const facts = hubFacts(ctx, score);
+    const head = score && score.score !== null ? `Saúde Hoje: ${score.score} de 100.` : 'Saúde Hoje.';
+    const parts = score ? score.parts.map((p) => `${p.label} ${Math.round(p.value * 100)}%`).join(', ') : '';
+    return ok(`${head}${parts ? ` ${parts}.` : ''} ${plan.join(' ')} ${NOTE}`.replace(/\s+/g, ' ').trim(), {
+      pontuacao: score?.score ?? null,
+      partes: score?.parts.map((p) => ({ id: p.id, nome: p.label, valor: p.value, pontos: p.points, detalhe: p.detail })) ?? [],
+      emFalta: score?.missing ?? [],
+      plano: plan,
+      factos: facts,
+    });
+  },
+});
+
+/* ---------- Jejum ---------- */
+
+registerTool({
+  name: 'saude.jejum.ver',
+  app: 'fasting',
+  description: 'Estado do jejum: se há um em curso, há quanto tempo, a meta, a fase e o último jejum terminado.',
+  params: {},
+  risk: 'read',
+  run: async () => {
+    const f = await guard(getFasting, null);
+    if (!f) return fail('O Jejum não abriu neste telefone.');
+    if (f.flags?.eatingDisorder) return ok('O Jejum está desligado para si, por escolha própria. Se precisar de apoio, fale com um profissional de saúde.', { activo: false, disponivel: false });
+    if (!f.checked) return ok('O Jejum ainda não tem as perguntas de segurança respondidas. Abra o Jejum para as responder.', { activo: false, disponivel: false, open: { module: 'fasting', screen: 'index', params: {} } });
+    if (!mayOfferPlans(f.flags)) return ok('O Jejum não propõe planos para si, pelas respostas de segurança. Fale com um médico antes de jejuar.', { activo: false, disponivel: false });
+    const plan = planOf(f.plan, f.customH);
+    const last = f.history.length ? f.history[f.history.length - 1] : null;
+    const lastText = last ? ` Último jejum: ${fmtHours((last.end - last.start) / 3600000)}, terminado às ${fmtTime(last.end)}.` : '';
+    if (!f.active) return ok(`Sem jejum em curso. Plano ${plan.name}.${lastText}`, { activo: false, disponivel: true, plano: plan.name, ultimo: last });
+    const sn = snapshot(f.active, Date.now());
+    const text = sn.reached
+      ? `Jejum em curso há ${fmtHours(sn.elapsedH)}: meta de ${f.active.targetH} h cumprida. Fase: ${sn.stage.title}. Termine quando quiser.`
+      : `Jejum em curso há ${fmtHours(sn.elapsedH)}, meta de ${f.active.targetH} h às ${fmtTime(sn.goalAt)}. Fase: ${sn.stage.title}. Terminar antes é sempre válido.`;
+    return ok(`${text} ${NOTE}`, { activo: true, disponivel: true, inicio: f.active.start, metaHoras: f.active.targetH, horas: sn.elapsedH, fase: sn.stage.title, metaCumprida: sn.reached, plano: plan.name });
+  },
+});
+
+registerTool({
+  name: 'saude.jejum.comecar',
+  app: 'fasting',
+  description: 'Começa um jejum com o plano escolhido na app Jejum. Só funciona com as perguntas de segurança respondidas.',
+  params: {
+    haMinutos: { type: 'number', description: 'Começou há quantos minutos (0 a 720, por omissão agora).' },
+  },
+  risk: 'write',
+  run: async (a) => {
+    const f = await guard(getFasting, null);
+    if (!f) return fail('O Jejum não abriu neste telefone.');
+    // Sem as perguntas de segurança respondidas, nunca: a pessoa responde na app.
+    if (!f.checked) return fail('Antes do primeiro jejum é preciso responder às perguntas de segurança na app Jejum. Não comecei nenhum jejum.', { open: { module: 'fasting', screen: 'index', params: {} } });
+    if (f.flags?.eatingDisorder) return fail('O Jejum está desligado para si, por escolha própria. Não comecei nenhum jejum.');
+    if (!mayOfferPlans(f.flags)) return fail('Pelas respostas de segurança, o Jejum não começa jejuns para si. Fale com um médico antes de jejuar.');
+    if (f.active) return fail(`Já há um jejum em curso desde as ${fmtTime(f.active.start)}.`);
+    const mins = Math.max(0, Math.min(720, Math.round(Number(a.haMinutos) || 0)));
+    const active = startFast(Date.now() - mins * 60000);
+    const plan = planOf(active.plan, active.targetH);
+    return ok(`Jejum começado às ${fmtTime(active.start)}, plano ${plan.name}, meta de ${active.targetH} h. Terminar antes é sempre válido. ${NOTE}`,
+      { inicio: active.start, metaHoras: active.targetH }, async () => { cancelFast(); });
+  },
+});
+
+registerTool({
+  name: 'saude.jejum.terminar',
+  app: 'fasting',
+  description: 'Termina o jejum em curso e guarda-o no histórico.',
+  params: {},
+  risk: 'write',
+  run: async () => {
+    const f = await guard(getFasting, null);
+    if (!f) return fail('O Jejum não abriu neste telefone.');
+    if (!f.active) return fail('Não há nenhum jejum em curso.');
+    const done = endFast();
+    if (!done) return fail('Não consegui terminar o jejum. Tente na app Jejum.');
+    const h = (done.end - done.start) / 3600000;
+    return ok(`Jejum terminado: ${fmtHours(h)} de ${done.targetH} h.`, { inicio: done.start, fim: done.end, horas: h }, async () => {
+      removeFast(done.id);
+      startFast(done.start);
+    });
+  },
+});
+
+/* ---------- Água e humor (Bem-estar) ---------- */
+
+registerTool({
+  name: 'saude.agua.adicionar',
+  app: 'wellbeing',
+  description: 'Regista água bebida hoje, em mililitros.',
+  params: {
+    ml: { type: 'number', description: 'Mililitros (1 a 3000, por omissão 250, um copo).' },
+  },
+  risk: 'write',
+  run: async (a) => {
+    const ml = a.ml === undefined ? 250 : Math.round(Number(a.ml));
+    if (!(ml > 0 && ml <= 3000)) return fail('A quantidade tem de estar entre 1 e 3000 ml.');
+    const k = dayKey(Date.now());
+    let log: WaterLog;
+    try { log = await read<WaterLog>(KEYS.water, {}); } catch { return fail('O registo de água não abriu neste telefone.'); }
+    const prev = Array.isArray(log[k]) ? log[k] : [];
+    write<WaterLog>(KEYS.water, { ...log, [k]: [...prev, ml] });
+    const total = prev.reduce((s, x) => s + (Number(x) || 0), 0) + ml;
+    const goal = waterGoalOf(await settingsOf());
+    return ok(`${fmtMl(ml)} registados. Hoje: ${fmtMl(total)} de ${fmtMl(goal)}.`, { ml, hoje: total, meta: goal }, async () => {
+      const cur = await read<WaterLog>(KEYS.water, {});
+      const list = Array.isArray(cur[k]) ? [...cur[k]] : [];
+      const i = list.lastIndexOf(ml);
+      if (i >= 0) list.splice(i, 1);
+      write<WaterLog>(KEYS.water, { ...cur, [k]: list });
+    });
+  },
+});
+
+registerTool({
+  name: 'saude.agua.ver',
+  app: 'wellbeing',
+  description: 'Água bebida hoje e a meta diária.',
+  params: {},
+  risk: 'read',
+  run: async () => {
+    let log: WaterLog;
+    try { log = await read<WaterLog>(KEYS.water, {}); } catch { return fail('O registo de água não abriu neste telefone.'); }
+    const total = waterOn(log && typeof log === 'object' ? log : {}, dayKey(Date.now()));
+    const goal = waterGoalOf(await settingsOf());
+    return ok(`Água hoje: ${fmtMl(total)} de ${fmtMl(goal)}.`, { hoje: total, meta: goal });
+  },
+});
+
+registerTool({
+  name: 'saude.humor.registar',
+  app: 'wellbeing',
+  description: 'Regista como a pessoa se sente agora, de 1 (muito mal) a 5 (muito bem).',
+  params: {
+    humor: { type: 'number', description: 'De 1 (muito mal) a 5 (muito bem).', required: true },
+  },
+  risk: 'write',
+  run: async (a) => {
+    const mood = Math.round(Number(a.humor));
+    if (!(mood >= 1 && mood <= 5)) return fail('O humor tem de ser um número de 1 a 5.');
+    let entries: Entry[];
+    try { entries = await read<Entry[]>(KEYS.journal, []); } catch { return fail('O diário não abriu neste telefone.'); }
+    const now = Date.now();
+    const e: Entry = { id: uid(), day: dayKey(now), at: now, mood, text: '', tags: [] };
+    write<Entry[]>(KEYS.journal, [e, ...(Array.isArray(entries) ? entries : [])]);
+    return ok(`Humor registado: ${moodName(mood).toLowerCase()}.`, { id: e.id, humor: mood }, async () => {
+      const cur = await read<Entry[]>(KEYS.journal, []);
+      write<Entry[]>(KEYS.journal, (Array.isArray(cur) ? cur : []).filter((x) => x.id !== e.id));
+    });
+  },
+});
+
+/* ---------- Treino ---------- */
+
+registerTool({
+  name: 'saude.treino.ver',
+  app: 'workout',
+  description: 'Treino previsto para hoje no plano semanal, treino em curso e o último treino feito.',
+  params: {},
+  risk: 'read',
+  run: async () => {
+    const w = await guard(getWorkout, null);
+    if (!w) return fail('O Treino não abriu neste telefone.');
+    const planned = plannedFor(todayISO(), w);
+    const last = w.sessions.length ? [...w.sessions].sort((x, y) => y.startedAt - x.startedAt)[0] : null;
+    const parts: string[] = [];
+    if (w.active) parts.push(`Treino em curso: ${w.active.name}.`);
+    parts.push(planned ? `Previsto para hoje: ${planned.name}, ${planned.items.length} exercício${planned.items.length === 1 ? '' : 's'}.` : 'Nada previsto para hoje no plano semanal.');
+    if (last) parts.push(`Último treino: ${last.name}, ${new Date(last.startedAt).toLocaleDateString('pt-PT')}.`);
+    return ok(parts.join(' '), {
+      emCurso: w.active ? { nome: w.active.name, inicio: w.active.startedAt } : null,
+      previsto: planned ? { id: planned.id, nome: planned.name, exercicios: planned.items.map((it) => displayName(it.ex)) } : null,
+      ultimo: last ? { nome: last.name, inicio: last.startedAt } : null,
+      open: { module: 'workout', screen: 'index', params: {} },
+    });
+  },
+});

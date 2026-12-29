@@ -3,7 +3,8 @@ import { requireOptionalNativeModule } from 'expo';
 
 /*
  * Perto de mim (Conversas): mensagens entre telefones próximos, sem internet, pelo Nearby Connections
- * dos serviços Google Play (NearbyModule.kt, estratégia P2P_CLUSTER, Bluetooth e Wi-Fi). O conteúdo
+ * dos serviços Google Play (NearbyModule.kt, estratégia P2P_CLUSTER, Bluetooth e Wi-Fi) ou, sem esses
+ * serviços (Huawei), pelo Bluetooth do próprio Android (NearbyFallback.kt), com os mesmos acontecimentos. O conteúdo
  * chega aqui já cifrado: o módulo só transporta bytes (em Base64). Também dá bytes aleatórios do
  * SecureRandom do Android, usados para gerar chaves e nonces.
  */
@@ -23,9 +24,16 @@ export type NearbyEvents = {
   onMessage: (e: NearbyMessageEvent) => void;
 };
 
+/** google: Nearby Connections. bluetooth: Bluetooth do Android, para telefones sem serviços Google. */
+export type NearbyTransport = 'google' | 'bluetooth' | 'none';
+
 export type NearbyNative = {
-  /** Os serviços Google Play estão presentes e actualizados (o Nearby precisa deles). */
+  /** Há forma de falar com telefones próximos: Nearby da Google ou, sem ele, Bluetooth do Android. */
   available(): boolean;
+  /** Transporte em uso. Falta em versões instaladas antes do modo Bluetooth. */
+  transport?(): NearbyTransport;
+  /** auto: Nearby da Google quando existe. bluetooth: sempre Bluetooth (para falar com Huawei). Fecha tudo antes. */
+  setTransport?(mode: 'auto' | 'bluetooth'): NearbyTransport;
   /** Versão do Android (SDK), para saber que autorizações pedir. */
   sdk(): number;
   /** n bytes aleatórios do SecureRandom, em Base64 (1 a 4096). */
@@ -50,4 +58,15 @@ export function nearbyErrorMessage(e: unknown): string {
   const last = raw.split('\n').map((l) => l.replace(/^.*Caused by:\s*/, '').trim()).filter(Boolean).pop() ?? '';
   if (/[ãõçáéíóúâêô]/i.test(last) || /^(O |A |Não |Sem |Esta |Este |Ligue |Active )/.test(last)) return last;
   return 'O Perto de mim não respondeu. Confirme que o Bluetooth está ligado e tente de novo.';
+}
+
+/** Transporte em uso, com segurança para versões antigas da app (sem a função, era sempre o da Google). */
+export function nearbyTransport(n: NearbyNative | null = PontoNearby): NearbyTransport {
+  if (!n) return 'none';
+  try {
+    if (typeof n.transport === 'function') return n.transport();
+    return n.available() ? 'google' : 'none';
+  } catch {
+    return 'none';
+  }
 }

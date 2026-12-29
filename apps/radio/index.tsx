@@ -10,6 +10,7 @@ import { useTheme } from '@nothing/core/theme';
 import { Attribution, Button, Card, Chip, Chips, EmptyState, ErrorState, IconButton, Loading, Screen, SearchField, SectionTitle, SourceNote, T } from '@nothing/ui/kit';
 import { Cover, GenreTile, Grid, MediaRow, NowDot, Shelf, Tile } from '@nothing/services/media/audioUi';
 import { distinctRecent, maxRetries, orderCountries } from '@nothing/core/playerLogic';
+import { usePlayerBridge } from './tools';
 
 // Radio Browser: sem chave, dados das estações em domínio público, pede User-Agent próprio.
 // Cada estação publica o seu próprio stream; o NOTHING só o reproduz.
@@ -157,6 +158,7 @@ function StationShelf({ stations, onLong, big }: { stations: Station[]; onLong?:
 const NEAR = orderCountries(Object.keys(COUNTRY), (c) => COUNTRY[c] ?? c);
 
 function MusicHome({ params }: ScreenProps) {
+  usePlayerBridge();
   const { go, setParams } = useNav();
   const player = usePlayerState();
   const { favs, toggle, isFav } = useFavourites();
@@ -270,6 +272,7 @@ function MusicHome({ params }: ScreenProps) {
 
 /** Lista completa: país, género ou as mais ouvidas no mundo. */
 function StationListScreen({ params }: ScreenProps) {
+  usePlayerBridge();
   const { toggle, isFav } = useFavourites();
   const kind = String(params.kind ?? 'top');
   const id = String(params.id ?? '');
@@ -287,6 +290,7 @@ function StationListScreen({ params }: ScreenProps) {
 }
 
 function NowPlayingCard() {
+  usePlayerBridge();
   const { go } = useNav();
   const player = usePlayer();
   const top = useResource({ load: () => searchStations({ countrycode: 'AO' }, 3), cacheUrl: stationsUrl({ countrycode: 'AO' }, 3) });

@@ -14,17 +14,18 @@ import { useExternalApp } from '@nothing/services/ExternalAppSheet';
 import { getPlace, LUANDA, resetPlace, type Place } from '@nothing/services/geo/location';
 import { describe, getWeather } from '@nothing/services/geo/weather';
 import { MapView, type LatLon, type MapHandle } from './MapView';
+import './tools';
 
 /*
  * Nominatim (OpenStreetMap): sem chave; no servidor público, no máximo 1 pedido por segundo,
  * sem pesquisa a cada letra, identificação da app e atribuição. Os pedidos passam por uma fila
  * para nunca saírem dois no mesmo segundo, mesmo com a pesquisa global a correr ao mesmo tempo.
  */
-type Hit = { place_id: number; display_name: string; lat: string; lon: string; type: string; name?: string };
+export type Hit = { place_id: number; display_name: string; lat: string; lon: string; type: string; name?: string };
 const AGENT = { 'User-Agent': 'NOTHING-launcher/1.0 (Android)' };
 let nomChain: Promise<unknown> = Promise.resolve();
 let lastCall = 0;
-function nominatim(q: string, near?: LatLon, bounded = false): Promise<Hit[]> {
+export function nominatim(q: string, near?: LatLon, bounded = false): Promise<Hit[]> {
   const run = nomChain.then(async () => {
     const wait = 1100 - (Date.now() - lastCall);
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
@@ -61,7 +62,7 @@ async function overpass(tag: string, near: LatLon, radius = 3000): Promise<Hit[]
 }
 
 /** Rota de carro pelo servidor público de demonstração do OSRM. */
-async function osrm(from: LatLon, to: LatLon) {
+export async function osrm(from: LatLon, to: LatLon) {
   const r = await getJson<{ routes?: { distance: number; duration: number; geometry: { coordinates: [number, number][] } }[] }>(
     `https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=simplified&geometries=geojson`, { ttlMs: 10 * 60000, timeoutMs: 15000, headers: AGENT });
   const best = r.routes?.[0];

@@ -13,6 +13,7 @@ import { IaTextsPanel, LibrivoxPanel, loadRecentTexts, OpenLibraryPanel, Standar
 import { wikisourceSearch } from './sources';
 import { GoogleBookScreen, GoogleBooksPanel, GoogleKeyScreen } from './googleBooksUi';
 import { viewerModule } from '@nothing/services/web/viewer';
+import './tools';
 
 // Gutendex: catálogo do Project Gutenberg (livros de domínio público), sem chave.
 type Book = { id: number; title: string; authors: { name: string }[]; subjects: string[]; languages: string[]; formats: Record<string, string>; download_count: number };

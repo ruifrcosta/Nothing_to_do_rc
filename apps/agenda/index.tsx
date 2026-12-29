@@ -5,6 +5,7 @@ import { registerModule } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, Field, IconButton, Loading, Row, Screen, SectionTitle, Sheet, T } from '@nothing/ui/kit';
+import './tools';
 
 /*
  * Calendário do NOTHING: lê e escreve no calendário do próprio aparelho (expo-calendar).

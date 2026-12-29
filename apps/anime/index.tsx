@@ -13,6 +13,7 @@ import { addReminder, cancelReminder, LIST_IDS, listLabel, refreshEntry, removeE
 import { cached, hhmm, weekday } from '@nothing/services/net/net';
 import { openOfficial, OriginalText } from '@nothing/services/net/translateUi';
 import { FreeTab, MangaOfficial, OfficialEpisodes } from './official';
+import './tools';
 
 /*
  * Anime e manga: temporada, em alta, calendário de estreias, tops, pesquisa e fichas.

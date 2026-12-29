@@ -13,6 +13,7 @@ import {
   type Account, type AccountType, type Bill, type Rates, type Tx, type TxType,
 } from './store';
 import { CryptoScreen } from './cryptoUi';
+import './tools';
 
 const TRACKING = 'Registo pessoal. A Carteira não liga a bancos, não faz pagamentos nem investimentos.';
 const TYPE_LABEL: Record<TxType, string> = { despesa: 'Despesa', receita: 'Receita', transferencia: 'Transferência' };

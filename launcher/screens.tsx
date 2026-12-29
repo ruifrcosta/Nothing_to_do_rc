@@ -23,6 +23,7 @@ import { IconSettings } from './home/iconSettings';
 import { AmbientesSection, ConfigSection, ContrastSection, GridSection, MotionSection, WallImageSection } from './home/personalise';
 import { DataSyncSettings } from './syncSettings';
 import { AdBlockPanel } from './adblock';
+import { limitations, useCapabilities } from '@nothing/core/capabilities';
 import { WidgetGrid, WidgetPicker, addPage, removePage, useTick, usePages } from './home/widgets';
 import { DrawerOverlay, DrawerPanel, homeStyleFor, useDrawerEntries, useDrawerMotion } from './home/drawer';
 import { deleteFolder, moduleKey, removeDuplicate, useDrawer, type SortMode } from '@nothing/core/launcher';
@@ -773,8 +774,22 @@ function LauncherSettings() {
         </>
       )}
       {msg && <T size={13} muted>{msg}</T>}
+      <DeviceLimits />
       {d && <T size={12} muted>{`${d.manufacturer} ${d.model}, ${d.isTablet ? 'tablet' : 'telefone'}. Loja usada para instalar apps: ${storeName()}.`}</T>}
     </>
+  );
+}
+
+/** Funções que funcionam de outra forma ou não existem neste telefone (por exemplo Huawei sem serviços Google). */
+function DeviceLimits() {
+  const caps = useCapabilities();
+  const list = limitations(caps).filter((x) => x.feature !== 'defaultLauncher');
+  if (!caps.android || list.length === 0) return null;
+  return (
+    <Card>
+      <T weight="600">{caps.hasGms ? 'Neste telefone' : 'Neste telefone, sem serviços Google'}</T>
+      {list.map((x) => <T key={x.feature} size={14} muted style={{ marginTop: 6 }}>{x.support.reason}</T>)}
+    </Card>
   );
 }
 

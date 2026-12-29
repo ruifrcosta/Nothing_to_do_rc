@@ -1,6 +1,6 @@
 {
   "name": "@nothing/app-correio",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Correio com contas IMAP e SMTP reais.",
   "main": "index.tsx",

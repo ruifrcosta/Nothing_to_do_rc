@@ -1,6 +1,6 @@
 {
   "name": "@nothing/app-catalogo",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Catálogo de APIs públicas usadas pelo NOTHING.",
   "main": "index.tsx",

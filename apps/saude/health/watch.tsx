@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Switch, View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
+import { featureSupport, useCapabilities } from '@nothing/core/capabilities';
 import { Button, Card, Dot, Loading, Screen, SectionTitle, T, tap } from '@nothing/ui/kit';
 import { Group, Line } from '@nothing/services/productivity/shared';
 import { fmtDuration, fmtInt } from '../wellbeing/store';
@@ -29,6 +30,7 @@ export function WatchScreen() {
   const { theme } = useTheme();
   const { go } = useNav();
   const h = useHealth();
+  const watchSupport = featureSupport(useCapabilities(), 'watch');
   const [msg, setMsg] = useState<string | null>(null);
   const connected = isConnected(h);
   const readCount = h.granted.filter((k) => k.startsWith('read:')).length;
@@ -64,6 +66,12 @@ export function WatchScreen() {
         <Dot size={26}>Health Connect em falta</Dot>
         <T muted size={15} style={{ marginTop: 8, lineHeight: 22 }}>{statusText('unavailable', h.manufacturer)}</T>
         {!/huawei|honor/i.test(h.manufacturer) && <Button kind="accent" label="Instalar o Health Connect" onPress={() => { if (!openHealthInstall()) setMsg('A loja do telefone não abriu. Procure "Health Connect" na loja de apps.'); }} style={{ marginTop: 16 }} />}
+        {/huawei|honor/i.test(h.manufacturer) && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
+            <Button kind="accent" label="Passos do telefone" onPress={() => go('wellbeing', 'passos')} />
+            <Button kind="ghost" label="Registar o sono" onPress={() => go('wellbeing', 'sono')} />
+          </View>
+        )}
       </>
     );
   } else if (h.status === 'update') {
@@ -146,6 +154,7 @@ export function WatchScreen() {
 
       <SectionTitle>Que relógios funcionam</SectionTitle>
       <T size={14} muted style={{ lineHeight: 21 }}>Funcionam os relógios cujas apps escrevem no Health Connect: Samsung Galaxy Watch (Samsung Health), Wear OS e Pixel Watch, Fitbit, Garmin, Withings, Polar, Oura e Mi Fitness, entre outros. A Huawei Health e os relógios Huawei, em geral, não escrevem no Health Connect. Nesse caso, use o sensor de passos do telefone e os registos manuais do NOTHING.</T>
+      {!watchSupport.ok && <T size={14} muted style={{ lineHeight: 21, marginTop: 8 }}>{watchSupport.reason}</T>}
     </Screen>
   );
 }

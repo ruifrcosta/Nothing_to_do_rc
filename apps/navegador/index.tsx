@@ -22,6 +22,7 @@ import { rememberStay, routeUrl, shouldAskLeave } from '@nothing/core/openInside
 import { useAskApp, useOpenInside } from '@nothing/services/ExternalAppSheet';
 import { adblockPageScript, webBlocked } from '@nothing/services/adblock/web';
 import { registerAdblock } from '@nothing/services/adblock/module';
+import './tools';
 
 // As definições de tipos da WebView ainda não acompanham o React 19; o componente funciona igual.
 const WebView = RNWebView as unknown as React.ComponentType<any>;

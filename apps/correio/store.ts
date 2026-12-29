@@ -177,6 +177,24 @@ export function useInboxes(): { items: Item[]; unread: number; errors: { account
   return { items, unread, errors, synced };
 }
 
+/** Caixa unificada sem React (para as ferramentas do FDAIE): a cópia do telefone, actualizada se tiver mais de maxAge. */
+export async function readInboxes(maxAge?: number): Promise<{ items: Item[]; unread: number; errors: string[] }> {
+  await accountsReady;
+  if (maxAge !== undefined) await refreshInboxes({ maxAge }).catch(() => {});
+  const items: Item[] = [];
+  const errors: string[] = [];
+  let unread = 0;
+  for (const a of accounts) {
+    const b = await cachedInbox(a.id);
+    if (!b) continue;
+    items.push(...b.items);
+    unread += b.unread;
+    if (b.error) errors.push(`${a.email}: ${b.error}`);
+  }
+  items.sort((x, y) => y.date - x.date);
+  return { items, unread, errors };
+}
+
 // ---------- rascunhos ----------
 
 let drafts: Draft[] = [];

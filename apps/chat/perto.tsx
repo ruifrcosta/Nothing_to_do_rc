@@ -1,12 +1,14 @@
 // Conversas, Perto de mim: mensagens cifradas entre telefones próximos, sem internet e sem custo.
-// Transporte: Nearby Connections (NearbyModule.kt). Protocolo e cifra: nearbyProto.ts e crypto.ts.
+// Transporte: Nearby Connections (NearbyModule.kt) ou, sem serviços Google (Huawei), Bluetooth do Android
+// (NearbyFallback.kt), com os mesmos acontecimentos. Protocolo e cifra: nearbyProto.ts e crypto.ts.
 // As mensagens ficam só em memória: desaparecem ao sair deste ecrã.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, PermissionsAndroid, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { openInside } from '@nothing/core/openInside';
-import { PontoNearby, nearbyErrorMessage } from '@nothing/native/nearby';
+import { PontoNearby, nearbyErrorMessage, nearbyTransport, type NearbyTransport } from '@nothing/native/nearby';
+import { featureSupport, useCapabilities } from '@nothing/core/capabilities';
 import { Attribution, Bubble, Button, Card, Dot, EmptyState, Field, IconButton, Row, Screen, SectionTitle, T } from '@nothing/ui/kit';
 import { checkKey, formatSafetyNumber, safetyNumber, toBase64, type KeyPair, type Pins } from './crypto';
 import { ensureIdentity, initRandom, loadIdentity, loadPins } from './keys';
@@ -21,7 +23,7 @@ type Line = { id: string; mine: boolean; text: string; at: number; state: 'sendi
 
 async function askPermissions(): Promise<boolean> {
   if (Platform.OS !== 'android' || !PontoNearby) return false;
-  const list = nearbyPermissions(PontoNearby.sdk());
+  const list = nearbyPermissions(PontoNearby.sdk(), nearbyTransport() === 'bluetooth');
   const res = await PermissionsAndroid.requestMultiple(list as any);
   return list.every((p) => (res as Record<string, string>)[p] === PermissionsAndroid.RESULTS.GRANTED);
 }
@@ -33,6 +35,10 @@ export function NearbyScreen() {
   const myId = s?.user.id ?? '';
   const native = PontoNearby;
   const available = useMemo(() => { try { return !!native && native.available(); } catch { return false; } }, [native]);
+  const caps = useCapabilities();
+  const [transport, setTransportState] = useState<NearbyTransport>(() => nearbyTransport(native));
+  /** Telefone com serviços Google: pode passar ao modo Bluetooth para falar com telefones Huawei. */
+  const canSwitch = caps.hasGms && typeof native?.setTransport === 'function';
   const [name, setName] = useState(s?.profile?.display_name ?? '');
   const [me, setMe] = useState<KeyPair | null>(null);
   const [running, setRunning] = useState(false);
@@ -173,10 +179,15 @@ export function NearbyScreen() {
   if (!available) {
     return (
       <Screen title="Perto de mim">
-        <EmptyState title="Precisa dos serviços Google Play" hint="O Perto de mim usa o Nearby Connections da Google, que não existe em telefones sem os serviços Google Play, como os Huawei mais recentes." />
+        <EmptyState title="Indisponível neste telefone" hint={featureSupport(caps, 'nearby').reason ?? 'Este telefone não tem Bluetooth nem serviços Google, por isso o Perto de mim não funciona.'} />
       </Screen>
     );
   }
+  const switchTransport = () => {
+    if (!native?.setTransport) return;
+    stop();
+    try { setTransportState(native.setTransport(transport === 'bluetooth' ? 'auto' : 'bluetooth')); } catch {}
+  };
 
   // Conversa aberta com uma pessoa ligada.
   if (current && current.phase === 'connected') {
@@ -229,6 +240,8 @@ export function NearbyScreen() {
       {!running ? (
         <>
           <Field label="Nome que os outros vêem" placeholder="Pessoa NOTHING" value={name} onChangeText={setName} maxLength={40} helper="Qualquer telefone próximo com o NOTHING vê este nome enquanto procura." />
+          {transport === 'bluetooth' && <T size={13} muted style={{ lineHeight: 20 }}>Modo Bluetooth: encontra só telefones com o Perto de mim também em modo Bluetooth (por exemplo, Huawei sem serviços Google). O Android pede para tornar o telefone visível durante 5 minutos. Mostra o nome Bluetooth do telefone até a ligação ser aceite.</T>}
+          {canSwitch && <Button kind="ghost" label={transport === 'bluetooth' ? 'Voltar ao modo normal' : 'Falar com telefones Huawei (modo Bluetooth)'} onPress={switchTransport} />}
           <T size={13} muted style={{ lineHeight: 20 }}>Ao começar, o Android pede autorização para usar o Bluetooth e encontrar dispositivos próximos (em versões antigas, a localização). O NOTHING não guarda a sua localização.</T>
           {!!error && <T size={14} accessibilityLiveRegion="polite">{error}</T>}
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -279,7 +292,7 @@ export function NearbyScreen() {
           ]);
         }} />
       </Card>
-      <Attribution>Usa o Nearby Connections dos serviços Google Play. Não funciona em telefones sem esses serviços.</Attribution>
+      <Attribution>{transport === 'bluetooth' ? 'Usa o Bluetooth do próprio Android, sem serviços Google.' : 'Usa o Nearby Connections dos serviços Google Play.'}</Attribution>
     </Screen>
   );
 }

@@ -19,6 +19,7 @@ import {
 } from './store';
 import { viewerModule } from '@nothing/services/web/viewer';
 import { ModelLink } from '@nothing/services/solo/launcherOnly';
+import './tools';
 
 /*
  * Notícias em português, a partir dos RSS oficiais de cada jornal (lista em feeds.ts).

@@ -20,6 +20,7 @@ import {
   longDate, parseWord, pickAnother, quoteSize, rememberSeen, rhythmText, shortDay, streak, toggleFav, wordOfDay, wordPrompt,
   INTENT_MAX, type DayCell, type Intent, type Seen, type Word,
 } from './logic';
+import './tools';
 
 export { getQuoteOfDay } from './quotes';
 

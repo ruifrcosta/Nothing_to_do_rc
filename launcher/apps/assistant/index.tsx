@@ -8,7 +8,7 @@ import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { getModules } from '@nothing/core/registry';
 import { usePlayer } from '@nothing/core/player';
-import { fold, openInstalled, setPrefs, useInstalledApps, type HomeStyle } from '@nothing/core/launcher';
+import { fold, openInstalled, prefsNow, setPrefs, useInstalledApps, type HomeStyle } from '@nothing/core/launcher';
 import { WIDGETS, addWidget, type WidgetType } from '../../home/widgets';
 import type { InstalledApp } from '@nothing/native';
 import { Ponto } from '@nothing/native';
@@ -34,6 +34,18 @@ import * as Calendar from 'expo-calendar/legacy';
 import { Bubble, Button, Card, Chip, Chips, Dot, Field, IconButton, Screen, T } from '@nothing/ui/kit';
 import { readDeviceSpecs, type DeviceSpecs } from '@nothing/core/device';
 import { safeModeActive } from '../../safeMode';
+import { getSafeMode } from '@nothing/services/dados/saude-app';
+import { getTool, listTools, type ToolContext } from '@nothing/services/agente/tools';
+import { okText, registerApiTools, setApiExecutor, type ApiOutcome } from '@nothing/services/agente/apiTools';
+import { runAgent, runSteps, traceSummary, type ConfirmRequest, type RunTrace, type Suggestion } from '@nothing/services/agente/runtime';
+import { loadToolWeights, recordToolFeedback } from '@nothing/services/agente/feedback';
+import { getCanAct } from '@nothing/services/agente/settings';
+import { onProactiveChange, saveTrace, takeNewCards, type AgentCard, type CardSuggestion } from '@nothing/services/agente/proactivos';
+import { useProactiveAgents } from '../../agentes/scheduler';
+import { routeFor } from './agentRoute';
+import { AgentCardView, AgentRunView, emptyTrace, undoKey, undos } from './agentChat';
+
+registerApiTools();
 
 /** Espera depois de o ecrã aparecer antes de pré-carregar o modelo. */
 export const WARM_DELAY_MS = 1500;
@@ -56,6 +68,12 @@ type Msg = {
   proposal?: { id: string; state: 'ask' | 'yes' | 'no' };
   /** Avaliação da resposta (útil 1, não útil -1) e a chave que ela ajusta (categoria ou sugestão). */
   fb?: 1 | -1; key?: string;
+  /** Aviso no cartão de confirmação do agente (passo surgido depois de ler conteúdo de fora). */
+  warn?: string | null;
+  /** Execução do agente (passos ao vivo, Desfazer, sugestões, registo). */
+  agent?: { trace: RunTrace; running: boolean };
+  /** Cartão de um agente automático. */
+  card?: Pick<AgentCard, 'agent' | 'title' | 'text' | 'suggestions' | 'outside' | 'at'>;
 };
 type Action = { type: string; id?: string; query?: string; on?: boolean; value?: number };
 
@@ -264,6 +282,43 @@ async function runAction(a: Action, d: Device): Promise<string | null> {
   return null;
 }
 
+/** Dispositivo do chat do FDAIE (com confirmação e tarefas no telefone), enquanto o ecrã está aberto. */
+const chatDevice: { current: Device | null } = { current: null };
+/** Avisa o chat quando a lista de tarefas muda fora dele (agente, Desfazer). */
+const taskSubs = new Set<() => void>();
+
+/**
+ * Executor das ferramentas telefone.* do agente: corre a acção como o FDAIE e, quando o Android deixa ler o
+ * estado anterior, devolve como a desfazer. Um passo já confirmado no cartão do agente não volta a perguntar.
+ */
+async function execApi(a: Action, ctx: ToolContext, fallback: Device): Promise<ApiOutcome> {
+  const base = (ctx.origin === 'agent' || ctx.origin === 'chat') && chatDevice.current ? chatDevice.current : fallback;
+  const d: Device = ctx.confirmed ? { ...base, confirm: async () => true } : ctx.origin === 'proactive' ? { ...base, confirm: undefined, task: undefined } : base;
+  let st: ReturnType<NonNullable<typeof Ponto>['controlState']> | null = null;
+  try { st = Ponto?.controlState() ?? null; } catch { st = null; }
+  const styleBefore = a.type === 'set_style' ? prefsNow().style : null;
+  const tasksBefore = a.type === 'add_task' ? (await loadTasks()).map((t) => t.id) : null;
+  const text = await runAction(a, d);
+  let undo: (() => Promise<void>) | undefined;
+  if (text && okText(text)) {
+    const P = Ponto;
+    if (P && st) {
+      const was = st;
+      if (a.type === 'torch') undo = async () => { P.setTorch(was.torch); };
+      else if (a.type === 'volume') undo = async () => { P.setVolume(was.volume); };
+      else if (a.type === 'dnd') undo = async () => { P.setDnd(was.dnd); };
+      else if (a.type === 'ringer') undo = async () => { P.setRinger(was.ringer); };
+      else if (a.type === 'brightness' && !was.autoBrightness) undo = async () => { P.setBrightness(was.brightness); };
+    }
+    if (a.type === 'set_style' && styleBefore) undo = async () => { await setPrefs({ style: styleBefore }); };
+    if (a.type === 'add_task' && tasksBefore) {
+      taskSubs.forEach((f) => f());
+      undo = async () => { await saveTasks((await loadTasks()).filter((t) => tasksBefore.includes(t.id))); taskSubs.forEach((f) => f()); };
+    }
+  }
+  return { text, undo };
+}
+
 /** Liga a API do NOTHING (ligações nothingapp://api/...) às acções do FDAIE, com a app aberta em qualquer ecrã. */
 export function ApiBridge() {
   const { go } = useNav();
@@ -275,8 +330,11 @@ export function ApiBridge() {
     go, apps,
     play: async (q) => { try { const l = await searchStations({ name: q }, 5); if (!l.length) return false; player.play(toTrack(l[0])); return true; } catch { return false; } },
   };
+  // Agentes automáticos (desligados por omissão; ecrã Agentes).
+  useProactiveAgents();
   useEffect(() => {
     setApiHandler((a) => runAction(a, ref.current));
+    setApiExecutor((a, ctx) => execApi(a, ctx, ref.current));
     loadVoicePrefs().catch(() => {});
     // Atalho "Falar com o FDAIE" ao manter premido o ícone do NOTHING (Android 7.1 ou superior).
     if (voiceSupported()) { try { Ponto?.publishVoiceShortcut(); } catch {} }
@@ -454,7 +512,8 @@ const SCHEMA = {
  */
 async function onDevice(history: Msg[], tasks: Task[], nowPlaying: string | null, onText: (s: string) => void, voice = false): Promise<{ reply: string; action?: Action }> {
   // Conversa recente, com cada mensagem cortada, para caber no contexto do modelo.
-  const past = history.filter((m) => !m.steps && !m.confirm && !m.proposal && m.content !== '...').slice(-6).map((m) => ({ role: m.role, content: m.content.slice(0, 700) }) as ChatMsg);
+  // Execuções do agente e cartões automáticos ficam fora: podem trazer texto de fora (notícias, páginas).
+  const past = history.filter((m) => !m.steps && !m.confirm && !m.proposal && !m.agent && !m.card && m.content !== '...').slice(-6).map((m) => ({ role: m.role, content: m.content.slice(0, 700) }) as ChatMsg);
   const last = past[past.length - 1];
   if (!last) return { reply: 'Diga-me o que precisa.' };
   const question = last.content;
@@ -516,6 +575,18 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
   useEffect(() => {
     let alive = true;
     loadTasks().then((t) => { if (!alive) return; tasksRef.current = t; setTasks(t); });
+    const reloadTasks = () => { loadTasks().then((t) => { if (alive) { tasksRef.current = t; setTasks(t); } }).catch(() => {}); };
+    taskSubs.add(reloadTasks);
+    // Cartões dos agentes automáticos: aparecem no chat quando chegam.
+    const pullCards = () => {
+      if (startVoice) return;
+      takeNewCards().then((cards) => {
+        if (!alive || !cards.length) return;
+        setMsgs([...msgsRef.current, ...cards.map((c): Msg => ({ role: 'assistant', content: `${c.title}: ${c.text}`, card: { agent: c.agent, title: c.title, text: c.text, suggestions: c.suggestions, outside: c.outside, at: c.at } }))]);
+      }).catch(() => {});
+    };
+    const offCards = onProactiveChange(pullCards);
+    setTimeout(pullCards, 600);
     load<Msg[]>('fdaie:history', []).then((h) => {
       if (!alive) return;
       const clean = (Array.isArray(h) ? h : []).filter((m) => m && typeof m.content === 'string' && m.content !== WELCOME.content && !m.content.startsWith('Olá, sou o FDAIE') && !m.confirm);
@@ -523,7 +594,7 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
     }).catch(() => {}).finally(() => { if (alive && !startVoice) proposeLearned().catch(() => {}); });
     load<boolean>('fdaie:voice', false).then((v) => { if (alive) setVoiceOut(v); });
     // Ao sair do ecrã, confirmações por responder contam como não; a tarefa em si continua até Parar.
-    return () => { alive = false; waiting.current.forEach((r) => r(false)); waiting.current.clear(); };
+    return () => { alive = false; taskSubs.delete(reloadTasks); offCards(); chatDevice.current = null; waiting.current.forEach((r) => r(false)); waiting.current.clear(); };
   }, []);
   // Pré-carregar o modelo (centenas de MB) ao abrir chegou a deixar o ecrã 23 s sem aparecer: agora só depois
   // de o ecrã aparecer, com a app à frente, memória livre suficiente e fora do modo seguro.
@@ -540,7 +611,7 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
   const setMsgs = (m: Msg[]) => {
     msgsRef.current = m;
     setMsgsState(m);
-    save('fdaie:history', m.filter((x) => x.content !== WELCOME.content && x.content !== '...' && !x.confirm && !x.proposal).map((x) => (x.running ? { ...x, running: false } : x)).slice(-40));
+    save('fdaie:history', m.filter((x) => x.content !== WELCOME.content && x.content !== '...' && !x.confirm && !x.proposal).map((x) => (x.running ? { ...x, running: false } : x.agent?.running ? { ...x, agent: { ...x.agent, running: false } } : x)).slice(-40));
   };
   /** Chave da resposta em curso (categoria do pedido ou sugestão tocada), para os botões útil e não útil. */
   const keyRef = useRef('cat:conversa');
@@ -588,11 +659,11 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
   const say = (reply: string) => { if (voiceOut && !voiceOpenRef.current && Ponto) try { Ponto.speak(reply, getVoicePrefs().lang); } catch {} };
 
   /** Pergunta no chat com Confirmar e Cancelar; a tarefa espera pela resposta. */
-  const confirm = (question: string) => new Promise<boolean>((resolve) => {
+  const confirm = (question: string, extra: { warn?: string | null } = {}) => new Promise<boolean>((resolve) => {
     if (stopRef.current) return resolve(false);
     const id = `c${Date.now()}`;
     waiting.current.set(id, resolve);
-    append({ role: 'assistant', content: question, confirm: { id, state: 'ask' } });
+    append({ role: 'assistant', content: question, confirm: { id, state: 'ask' }, warn: extra.warn ?? null });
     // No modo de voz, a confirmação também se faz por voz; os botões do chat continuam a valer.
     const v = voiceApi.current;
     if (v) v.confirm(question).then((yes) => { if (yes !== null && waiting.current.has(id)) answer(id, yes); }).catch(() => {});
@@ -651,7 +722,7 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
   };
 
   const dev: Device = {
-    go, apps, confirm, task: runTask,
+    go, apps, confirm: (q: string) => confirm(q), task: runTask,
     play: async (q) => {
       try {
         const list = await searchStations({ name: q }, 5);
@@ -662,8 +733,111 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
     },
   };
 
+  chatDevice.current = dev;
+
   const tasksRef = useRef<Task[]>([]);
   const updateTasks = (t: Task[]) => { tasksRef.current = t; setTasks(t); saveTasks(t); };
+
+  /** Actualiza a execução do agente na mensagem idx (passos ao vivo). */
+  const patchAgent = (idx: number, trace: RunTrace, running = true) => {
+    msgsRef.current = msgsRef.current.map((x, i) => (i === idx ? { ...x, agent: { trace, running } } : x));
+    setMsgsState(msgsRef.current);
+  };
+  const agentHooks = (idx: number) => ({
+    onUpdate: (t: RunTrace) => patchAgent(idx, t),
+    confirm: (c: ConfirmRequest) => confirm(`Confirma este passo? ${c.text}`, { warn: c.warn }),
+    shouldStop: () => stopRef.current || taskState.stop,
+    onUndo: (n: number, fn: () => Promise<void>, runId: string) => { undos.set(undoKey(runId, n), fn); },
+  });
+
+  /**
+   * Objectivo em vários passos: corre o agente com os passos à vista no chat. Devolve a resposta final,
+   * ou null quando nenhuma ferramenta serve o pedido (segue para a conversa normal).
+   */
+  const runGoal = async (goal: string): Promise<string | null> => {
+    if (taskState.running) return 'Já há uma tarefa a correr no telefone. Toque em Parar antes de pedir outra.';
+    stopRef.current = false;
+    taskState.stop = false;
+    setTaskRunning(true);
+    const idx = append({ role: 'assistant', content: goal, agent: { trace: emptyTrace(goal), running: true } });
+    try {
+      const [weights, canAct, c] = await Promise.all([loadToolWeights().catch(() => ({})), getCanAct().catch(() => true), contextFor(goal).catch(() => null)]);
+      const safeAll = safeModeActive() || getSafeMode('assistant');
+      const modelReady = llm.status === 'ready' && !safeAll;
+      const context = c ? `Bateria ${c.battery ?? '?'}%. ${c.nextEvent ? `Próximo evento: ${c.nextEvent}. ` : ''}${c.facts.length ? `Sobre a pessoa: ${c.facts.slice(0, 5).join('; ')}.` : ''}`.trim() : undefined;
+      const trace = await runAgent(goal, agentHooks(idx), {
+        origin: 'agent',
+        model: modelReady ? (msgs, schema, max) => structured(msgs as ChatMsg[], schema, max) : null,
+        cancelModel: () => { stopGenerating(); },
+        canAct,
+        isSafe: (app) => getSafeMode(app),
+        weights,
+        context,
+        feedback: (tool, kind) => { recordToolFeedback(tool, kind).catch(() => {}); },
+      });
+      if (trace.noTools && !trace.steps.length) {
+        setMsgs(msgsRef.current.filter((_, i) => i !== idx));
+        return modelReady ? null : trace.final ?? null;
+      }
+      patchAgent(idx, trace, false);
+      setMsgs(msgsRef.current);
+      saveTrace(traceSummary(trace)).catch(() => {});
+      return trace.final ?? 'Terminei.';
+    } catch (e) {
+      return llmErrorText(e);
+    } finally {
+      const m = msgsRef.current[idx];
+      if (m?.agent?.running) patchAgent(idx, m.agent.trace, false);
+      setTaskRunning(false);
+    }
+  };
+
+  /** Desfazer um passo do agente. */
+  const undoStep = async (runId: string, n: number) => {
+    const fn = undos.get(undoKey(runId, n));
+    if (!fn) return;
+    undos.delete(undoKey(runId, n));
+    let tool: string | null = null;
+    try {
+      await fn();
+      setMsgs(msgsRef.current.map((m) => (m.agent?.trace.id === runId
+        ? { ...m, agent: { ...m.agent, trace: { ...m.agent.trace, steps: m.agent.trace.steps.map((s) => { if (s.n !== n) return s; tool = s.tool; return { ...s, status: 'undone' as const, undo: false }; }) } } }
+        : m)));
+      if (tool) recordToolFeedback(tool, 'desfeito').catch(() => {});
+    } catch {
+      append({ role: 'assistant', content: 'Não consegui desfazer este passo.' });
+    }
+  };
+
+  /** Sugestão tocada pela pessoa (do agente ou de um agente automático): corre esse passo, com confirmação se for externo. */
+  const runSuggestion = async (s: Suggestion | CardSuggestion) => {
+    const tool = getTool(s.tool);
+    if (!tool) { append({ role: 'assistant', content: 'Esta sugestão já não está disponível.' }); return; }
+    if (busyRef.current || taskState.running) return;
+    busyRef.current = true;
+    setBusy(true);
+    stopRef.current = false;
+    taskState.stop = false;
+    setTaskRunning(true);
+    const label = 'label' in s ? s.label : tool.description;
+    const idx = append({ role: 'assistant', content: label, agent: { trace: emptyTrace(label), running: true } });
+    try {
+      const trace = await runSteps(label, [{ tool, args: s.args }], agentHooks(idx), {
+        origin: 'agent', canAct: true, isSafe: (app) => getSafeMode(app),
+        feedback: (t, kind) => { recordToolFeedback(t, kind).catch(() => {}); },
+      });
+      patchAgent(idx, trace, false);
+      setMsgs(msgsRef.current);
+      saveTrace(traceSummary(trace)).catch(() => {});
+      if (trace.final) { append({ role: 'assistant', content: trace.final }); say(trace.final); }
+    } finally {
+      const m = msgsRef.current[idx];
+      if (m?.agent?.running) patchAgent(idx, m.agent.trace, false);
+      setTaskRunning(false);
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
 
   /** Resolve um pedido no telefone: memória, rotinas, contexto, tarefas e acções. */
   const handleLocal = async (q: string, depth = 0): Promise<string | null> => {
@@ -728,6 +902,15 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
     if (!io) setText('');
     append({ role: 'user', content: q });
     try {
+      // Objectivos em vários passos vão ao agente (passos à vista, Desfazer, confirmação no que é externo).
+      if (routeFor(q, { tools: listTools(), modelReady: llm.status === 'ready' && !safeModeActive() && !getSafeMode('assistant') }) === 'agent') {
+        const out = await runGoal(q);
+        if (out !== null) {
+          append({ role: 'assistant', content: out });
+          say(out);
+          return out;
+        }
+      }
       // Vários pedidos numa frase: cada um é resolvido no telefone; se algum não for, vai tudo ao modelo.
       const parts = splitCommands(q);
       const answers: string[] = [];
@@ -799,7 +982,7 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
     ...smart.map((x) => ({ id: x.id, label: x.label, run: () => (x.map ? openMapFor(x.map, go) : send(x.say ?? x.label, undefined, `chip:${x.id}`)) })),
     ...suggestions().map((x) => ({ id: fold(x), label: x, run: () => send(x, undefined, `chip:${fold(x)}`) })),
   ].filter((x, i, all) => all.findIndex((y) => fold(y.label) === fold(x.label)) === i);
-  const lastAssistant = (() => { for (let i = msgs.length - 1; i > 0; i--) if (msgs[i].role === 'assistant' && !msgs[i].steps && !msgs[i].confirm && !msgs[i].proposal) return i; return -1; })();
+  const lastAssistant = (() => { for (let i = msgs.length - 1; i > 0; i--) if (msgs[i].role === 'assistant' && !msgs[i].steps && !msgs[i].confirm && !msgs[i].proposal && !msgs[i].agent && !msgs[i].card) return i; return -1; })();
   const empty = msgs.length <= 1;
   const voiceToggle = (
     <IconButton label={voiceOut ? 'Desligar respostas em voz' : 'Ligar respostas em voz'} active={voiceOut} size={40}
@@ -865,11 +1048,16 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
             ? <Bubble key={`${i}-u-${m.content.length}`} mine text={m.content} />
             : m.steps
               ? <StepsView key={`${i}-s`} title={m.content} steps={m.steps} running={!!m.running} onStop={stopAll} />
+              : m.agent
+              ? <AgentRunView key={`${i}-g`} trace={m.agent.trace} running={m.agent.running} onStop={stopAll} onUndo={(id, n) => { undoStep(id, n).catch(() => {}); }} onSuggest={(s) => { runSuggestion(s).catch(() => {}); }} />
+              : m.card
+              ? <AgentCardView key={`${i}-k`} card={m.card} onSuggest={(s) => { runSuggestion(s).catch(() => {}); }} />
               : (
                 <View key={`${i}-a`} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', maxWidth: '92%' }}>
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent, marginTop: 9 }} />
                   <View style={{ flex: 1, gap: 10 }}>
                     {m.content === '...' ? <Thinking /> : <T style={{ lineHeight: 24 }} selectable>{m.content}</T>}
+                    {m.confirm && !!m.warn && <T size={13} style={{ color: theme.accent }}>{m.warn}</T>}
                     {m.proposal && (m.proposal.state === 'ask' ? (
                       <View style={{ flexDirection: 'row', gap: 8 }}>
                         <Button kind="accent" label="Sim, faça sozinho" onPress={() => { answerProposal(m.proposal!.id, true).catch(() => {}); }} />
@@ -905,6 +1093,7 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
             {picks.slice(0, 4).map((sug) => <Chip key={sug.id} label={sug.label} onPress={() => { sug.run(); }} />)}
             <Chip label="O que aprendi" onPress={() => go('assistant', 'aprendeu')} />
             <Chip label="Controlo do telefone" onPress={() => go('assistant', 'control')} />
+            <Chip label="Agentes" onPress={() => go('agentes')} />
             <Chip label="Voz" onPress={() => go('assistant', 'voz')} />
             <Chip label="Limpar conversa" onPress={clearHistory} />
           </Chips>

@@ -16,6 +16,7 @@ import { ActionsSheet, MailRow, PlusGlyph, confirmForever } from './ui';
 import { MessageScreen } from './message';
 import { ComposeScreen } from './compose';
 import { SetupScreen } from './setup';
+import './tools';
 
 // ---------- notificações das apps de email (comportamento anterior, mantido) ----------
 
