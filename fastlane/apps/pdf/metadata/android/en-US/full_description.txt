@@ -1,0 +1,5 @@
+Open the PDFs on your phone in a fast reader, with page thumbnails, search in the document and jump to any page.
+
+Merge documents and share the result.
+
+Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

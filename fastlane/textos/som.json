@@ -1,0 +1,21 @@
+{
+  "categorias": [
+    "System",
+    "Multimedia"
+  ],
+  "pt-PT": {
+    "curta": "Volumes, modos e equalização do telefone.",
+    "completa": "Ajuste os volumes de multimédia, chamadas, toque e alarmes num só ecrã e mude de modo: som, vibração ou silêncio.\n\nEqualizador com predefinições, reforço de graves, virtualizador e realce de volume."
+  },
+  "en-US": {
+    "titulo": "NOTHING Sound Centre",
+    "curta": "Phone volumes, sound modes and equaliser.",
+    "completa": "Adjust media, call, ringtone and alarm volumes on one screen and switch modes: sound, vibrate or silent.\n\nEqualiser with presets, bass boost, virtualiser and loudness enhancer."
+  },
+  "novidades": {
+    "1.0.2": {
+      "pt-PT": "Primeira versão publicada nas lojas de apps.",
+      "en-US": "First version published in app stores."
+    }
+  }
+}

@@ -1,0 +1,7 @@
+Calendar shows the calendars on your phone and events kept only on the device, by day, week or month.
+
+Create, edit and delete events with reminders. Calendars from the accounts already on your Android phone appear with no extra setup.
+
+Events never leave the phone.
+
+Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

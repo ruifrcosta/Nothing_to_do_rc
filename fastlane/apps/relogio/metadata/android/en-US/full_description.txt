@@ -1,0 +1,5 @@
+A complete clock that does not depend on another app: repeating alarms, timer, stopwatch and world clock.
+
+Alarms use Android exact scheduling and ring while the phone is idle.
+
+Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

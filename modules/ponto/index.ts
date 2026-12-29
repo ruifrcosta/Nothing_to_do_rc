@@ -414,3 +414,7 @@ export type SetupStatusNative = {
   vpnComponent: boolean; vpn: boolean;
 };
 export const PontoSystem: PontoSystemNative | null = Platform.OS === 'android' ? requireOptionalNativeModule<PontoSystemNative>('PontoSystem') : null;
+
+// ---- Centro próprio: centro de notificações e controlo por cima das apps, com o tema do NOTHING (centro.ts).
+export { shade, PontoCentro } from './centro';
+export type { CentroTemaPayload, CentroOpcoes, CentroZona, CentroModo, CentroCapacidade, CentroEstadoNative } from './centro';

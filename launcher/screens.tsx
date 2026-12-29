@@ -5,6 +5,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CentralScreen, beginCentralPull, centralDrag, useCentralPrefs, setCentralPrefs } from '@nothing/services/central';
 import { migrateToSystemShade, openNotificationShade, openQuickSettings, pullOpensSystem, shadeFor, systemShadeSupported } from './shade';
 import { SystemThemeSettings, usePhoneAccentSync } from './systemTheme';
+import { CentroProprioSettings } from './centroProprio';
+import { shade } from '@nothing/native/centro';
 import { SafeModeNote, startSafeModeWatch } from './safeMode';
 import { markSubScreen } from '@nothing/core/perf';
 import { canPinShortcuts } from '@nothing/core/appShortcuts';
@@ -28,6 +30,8 @@ import { limitations, useCapabilities } from '@nothing/core/capabilities';
 import { WidgetGrid, WidgetPicker, addPage, redoPages, removePage, undoPages, useHistoryState, useTick, usePages } from './home/widgets';
 import { BAR_POSITIONS, CLOCK_POSITIONS, DOCK_POSITIONS, LAYOUTS, isNewLayout, positionsOf } from './home/ecra/disposicoes';
 import { ClockBlock, DockRail, FloatingBar, HiddenDock, NewLayoutHome } from './home/ecra/disposicoesUi';
+import { FundoNoInicio, FundosGerados, useFundoSegueTema } from './home/fundosUi';
+import { Etiqueta, Marca, Numeral } from '@nothing/ui/assinatura';
 import { HomeGallery } from './home/ecra/galeria';
 import { WidgetFeeders } from './home/ecra/dados';
 import { DrawerOverlay, DrawerPanel, homeStyleFor, useDrawerEntries, useDrawerMotion } from './home/drawer';
@@ -72,11 +76,8 @@ function Clock({ big }: { big?: boolean }) {
   // Relógio partilhado: um só temporizador alinhado ao minuto, parado com a app em segundo plano.
   const now = useTick(60000);
   const hh = String(now.getHours()).padStart(2, '0'), mm = String(now.getMinutes()).padStart(2, '0');
-  return (
-    <Dot size={size} accessibilityLabel={`São ${hh} e ${mm}`}>
-      {hh}<Dot size={size} color={theme.accent}>:</Dot>{mm}
-    </Dot>
-  );
+  // Relógio da identidade: números leves e o Cursor do FDAIE entre horas e minutos (ou os dois pontos do tema).
+  return <Numeral hh={hh} mm={mm} size={size} blink />;
 }
 
 const STYLES: { id: HomeStyle; label: string; desc: string }[] = LAYOUTS.map((l) => ({ id: l.id, label: l.label, desc: l.novo ? `${l.desc} ${l.umaMao}` : l.desc }));
@@ -142,7 +143,13 @@ export function HomeScreen() {
   const { theme } = useTheme();
   const wall = useWall();
   const patch = useMemo(() => wallTheme(theme, wall), [theme, wall]);
-  return <ThemeOverride patch={patch}><HomeInner /></ThemeOverride>;
+  useFundoSegueTema();
+  return (
+    <View style={{ flex: 1 }}>
+      <FundoNoInicio />
+      <ThemeOverride patch={patch}><HomeInner /></ThemeOverride>
+    </View>
+  );
 }
 
 function HomeInner() {
@@ -294,8 +301,8 @@ function HomeInner() {
     <Stagger index={0} style={{ paddingTop: 8, gap: 2 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Pressable onPress={() => go('assistant')} onLongPress={() => { tap('select'); showRecents(); }} delayLongPress={400} accessibilityRole="button" accessibilityLabel="Falar com o FDAIE" accessibilityHint="Toque sem largar para ver as apps recentes" hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
-          <Dot size={16} style={{ letterSpacing: 5 }}>NOTHING</Dot>
+          <Marca size={14} />
+          <Etiqueta size={12} color={theme.ink} style={{ letterSpacing: 3 }}>FDAIE</Etiqueta>
         </Pressable>
         <View style={{ flexDirection: 'row' }}>
           {iconBtn('Pesquisar em tudo', () => go(null, 'search'), searchGlyph, 'search')}
@@ -309,7 +316,7 @@ function HomeInner() {
           <Pressable onLongPress={() => setPicker(true)} delayLongPress={400} accessibilityRole="button" accessibilityLabel="Relógio. Toque sem largar para mudar o estilo do ecrã inicial" style={{ paddingTop: style === 'minimal' ? 24 : 8 }}>
             {style === 'minimal' || pos.clock === 'centro' ? <Clock big /> : <Clock />}
           </Pressable>
-          <T muted size={14} style={{ letterSpacing: 0.2 }}>{greeting()}, {date}</T>
+          <Etiqueta size={12} upper={false} style={{ marginTop: 4 }}>{`${greeting()}, ${date}`}</Etiqueta>
         </View>
       )}
     </Stagger>
@@ -335,7 +342,10 @@ function HomeInner() {
       : null;
     const head = (
       <Stagger index={0} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', maxWidth: 720, width: '100%', alignSelf: 'center' }}>
-        <T muted size={13}>{pos.clock === 'escondido' || pos.clock === 'lado' ? '' : dateLabel}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Marca size={12} />
+          <Etiqueta size={12} upper={false}>{pos.clock === 'escondido' || pos.clock === 'lado' ? 'FDAIE' : dateLabel}</Etiqueta>
+        </View>
         <View style={{ flexDirection: 'row' }}>
           <Pressable onPress={() => go(null, 'search')} accessibilityRole="search" accessibilityLabel="Pesquisar" hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 15, height: 15, borderRadius: 8, borderWidth: 2, borderColor: theme.ink }} />
@@ -862,10 +872,11 @@ function WallpaperSettings() {
   const wall = useWall();
   const [msg, setMsg] = useState<string | null>(null);
   const patch = wallTheme(theme, { ...wall, enabled: true });
-  if (!Ponto) return <T muted>Disponível na app instalada no Android.</T>;
+  if (!Ponto) return <><FundosGerados />{wall.enabled && <Button kind="ghost" label="Tirar o fundo" onPress={() => setWall({ enabled: false, local: false })} />}</>;
   const a = wall.analysis;
   return (
     <>
+      <FundosGerados />
       <WallImageSection />
       <Button kind="ghost" label="Usar o fundo actual do Android" onPress={async () => { const ok = await applySystemWallpaper(); setMsg(ok ? 'A usar o fundo actual, com as cores que o Android extrai dele.' : 'A usar o fundo actual. Este Android não dá as cores do fundo, por isso use o modo Manual.'); }} />
       <Chips>
@@ -1167,7 +1178,7 @@ export function SettingsScreen({ params }: { params?: { section?: string } }) {
       {section.id === 'fundo' && <WallpaperSettings />}
       {section.id === 'inicio' && <><LauncherSettings /><AgentHomeSettings /><IconSettings /><HomeSettings /><ModuleIconSettings /></>}
       {section.id === 'bloqueio' && <LockSettings />}
-      {section.id === 'notificacoes' && <><NotificationSettings /><PanelHandleSettings /></>}
+      {section.id === 'notificacoes' && <><CentroProprioSettings /><NotificationSettings />{!shade.available() && <PanelHandleSettings />}</>}
       {section.id === 'desempenho' && <PerformanceSettings />}
       {section.id === 'privacidade' && <PrivacySettings />}
       {section.id === 'teclado' && <KeyboardSettings />}

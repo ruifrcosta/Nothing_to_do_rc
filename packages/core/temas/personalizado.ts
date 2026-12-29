@@ -38,7 +38,7 @@ export function resolverEspec(e: EspecPersonalizado, id = 'personalizado', nome 
     base = temaPorId(e.base) ?? temaPorId(TEMA_ORIGEM)!;
   }
   const estilo: Partial<Estilo> = {};
-  for (const [k, list] of Object.entries({ fonte: OPCOES.fonte, titulos: OPCOES.titulos, raio: OPCOES.raio, traco: OPCOES.traco, densidade: OPCOES.densidade, icones: OPCOES.icones, superficie: OPCOES.superficie, movimento: OPCOES.movimento })) {
+  for (const [k, list] of Object.entries({ fonte: OPCOES.fonte, titulos: OPCOES.titulos, raio: OPCOES.raio, traco: OPCOES.traco, densidade: OPCOES.densidade, icones: OPCOES.icones, superficie: OPCOES.superficie, movimento: OPCOES.movimento, assinatura: OPCOES.assinatura, etiquetas: OPCOES.etiquetas })) {
     const v = (e.estilo as any)?.[k];
     if (v && (list as readonly (readonly [string, string])[]).some(([x]) => x === v)) (estilo as any)[k] = v;
   }
@@ -49,11 +49,14 @@ export function resolverEspec(e: EspecPersonalizado, id = 'personalizado', nome 
 
 /* ---------------------------------------------------------------- código de partilha */
 
-const ORDEM: (keyof Estilo)[] = ['fonte', 'titulos', 'raio', 'traco', 'densidade', 'icones', 'superficie', 'movimento'];
+const ORDEM: (keyof Estilo)[] = ['fonte', 'titulos', 'raio', 'traco', 'densidade', 'icones', 'superficie', 'movimento', 'assinatura', 'etiquetas'];
+/** Códigos antigos tinham só as oito primeiras escolhas; continuam a ser aceites. */
+const ORDEM_ANTIGA = 8;
 const LETRAS: Record<keyof Estilo | 'modo', string[]> = {
   fonte: OPCOES.fonte.map(([v]) => v), titulos: OPCOES.titulos.map(([v]) => v), raio: OPCOES.raio.map(([v]) => v),
   traco: OPCOES.traco.map(([v]) => v), densidade: OPCOES.densidade.map(([v]) => v), icones: OPCOES.icones.map(([v]) => v),
   superficie: OPCOES.superficie.map(([v]) => v), movimento: OPCOES.movimento.map(([v]) => v), modo: OPCOES.modo.map(([v]) => v),
+  assinatura: OPCOES.assinatura.map(([v]) => v), etiquetas: OPCOES.etiquetas.map(([v]) => v),
 };
 
 function soma(s: string): string {
@@ -64,7 +67,7 @@ function soma(s: string): string {
 
 /**
  * Código curto de um tema, por exemplo NT1-NOTHING.D71921.0213.1101.0-4K. Leva o tema de base, a cor de
- * destaque, oito escolhas de estilo (um algarismo cada), o modo e, nos temas gerados, os neutros.
+ * destaque, dez escolhas de estilo (um algarismo cada; os códigos antigos têm oito), o modo e, nos temas gerados, os neutros.
  */
 export function exportarCodigo(e: EspecPersonalizado, estiloEfectivo: Estilo): string {
   const destaque = (normHex(e.destaque ?? '') ?? '').replace('#', '');
@@ -85,7 +88,7 @@ export function importarCodigo(texto: string): ResultadoImportar {
   const [, corpo, cs] = m;
   if (soma(corpo) !== cs) return { ok: false, motivo: 'O código está incompleto ou tem um erro.' };
   const [baseRaw, destaque, estilo, modo, n] = corpo.split('.');
-  if (!baseRaw || !estilo || estilo.length !== ORDEM.length || !/^\d+$/.test(estilo)) return { ok: false, motivo: 'O código tem um formato desconhecido.' };
+  if (!baseRaw || !estilo || (estilo.length !== ORDEM.length && estilo.length !== ORDEM_ANTIGA) || !/^\d+$/.test(estilo)) return { ok: false, motivo: 'O código tem um formato desconhecido.' };
   const base = baseRaw.toLowerCase();
   if (base !== 'g' && !temaPorId(base)) return { ok: false, motivo: 'O código refere um tema que esta versão não tem.' };
   const out: EspecPersonalizado = { base, estilo: {} };
@@ -94,7 +97,7 @@ export function importarCodigo(texto: string): ResultadoImportar {
     if (!h) return { ok: false, motivo: 'A cor de destaque do código não é válida.' };
     out.destaque = h;
   }
-  ORDEM.forEach((k, i) => {
+  ORDEM.slice(0, estilo.length).forEach((k, i) => {
     const v = LETRAS[k][Number(estilo[i])];
     if (v) (out.estilo as any)[k] = v;
   });

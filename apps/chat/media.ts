@@ -15,7 +15,6 @@ import { env } from '@nothing/core/env';
 import { load, save } from '@nothing/core/storage';
 import { fromBase64, toBase64 } from './crypto';
 import { MEDIA_CHUNK, MEDIA_HEADER, cipherChunks, createDecryptor, createEncryptor } from './mediaCripto';
-import { serverCaps } from './backend';
 import type { Attachment } from './conteudo';
 import type { Job } from './anexos';
 
@@ -37,18 +36,6 @@ async function call<T>(path: string, body: unknown): Promise<T> {
   return (await res.json()) as T;
 }
 
-let available: boolean | null = null;
-/** Há migração 009 e a função chatmedia responde? */
-export async function mediaAvailable(force = false): Promise<boolean> {
-  if (available !== null && !force) return available;
-  const caps = await serverCaps(force).catch(() => ({ media: false }));
-  if (!caps.media) return (available = false);
-  try {
-    const r = await fetch(`${BASE}/saude`, { method: 'GET' });
-    available = r.ok;
-  } catch { available = false; }
-  return available;
-}
 
 async function ensureDir() {
   const info = await FS.getInfoAsync(DIR());
@@ -104,22 +91,6 @@ export function uploadAttachment(input: { uri: string; size: number; conversatio
     }
   })();
   return { promise, cancel: () => { cancelled = true; task?.cancelAsync().catch(() => {}); } };
-}
-
-/** Sobe bytes já cifrados (miniaturas, autocolantes grandes, estados). */
-export async function uploadSmall(cipher: Uint8Array, conversationId: string): Promise<string> {
-  await ensureDir();
-  const tmp = `${DIR()}up-${Date.now().toString(36)}.bin`;
-  await FS.writeAsStringAsync(tmp, toBase64(cipher), { encoding: FS.EncodingType.Base64 });
-  try {
-    const up = await call<{ key: string; url: string; headers?: Record<string, string> }>('/enviar', { conversation_id: conversationId || null, size: cipher.length });
-    const res = await FS.uploadAsync(up.url, tmp, { httpMethod: 'PUT', uploadType: FS.FileSystemUploadType.BINARY_CONTENT, headers: { 'Content-Type': 'application/octet-stream', ...(up.headers ?? {}) } });
-    if (res.status < 200 || res.status >= 300) throw new ChatError('O envio falhou.', 'server', String(res.status));
-    await call('/confirmar', { key: up.key });
-    return up.key;
-  } finally {
-    FS.deleteAsync(tmp, { idempotent: true }).catch(() => {});
-  }
 }
 
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'audio/mp4': 'm4a', 'audio/aac': 'aac', 'audio/mpeg': 'mp3', 'application/pdf': 'pdf' };
@@ -204,13 +175,3 @@ export async function forgetLocalCopy(a: Pick<Attachment, 'id' | 'mime' | 'nome'
 
 export const loadJobs = () => load<Job[]>('chat:media:jobs', []);
 export const saveJobs = (jobs: Job[]) => save('chat:media:jobs', jobs.filter((j) => j.estado !== 'cancelado').slice(-100));
-
-/** Miniatura feita pelo módulo nativo, se a versão instalada o tiver (ver docs/CONVERSAS.md). */
-export async function nativeThumbnail(uri: string): Promise<string | undefined> {
-  try {
-    const mod = (await import('@nothing/native')).Ponto as unknown as { imageThumbnail?: (uri: string, maxSide: number, quality: number) => Promise<string | null> } | null;
-    if (!mod || typeof mod.imageThumbnail !== 'function') return undefined;
-    const b64 = await mod.imageThumbnail(uri, 96, 60);
-    return b64 && b64.length < 12000 ? b64 : undefined;
-  } catch { return undefined; }
-}

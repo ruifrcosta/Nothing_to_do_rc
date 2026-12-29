@@ -35,9 +35,6 @@ export const isWeb = (url: string) => /^https?:/i.test(url);
 /** Esquemas que a WebView abre. Os restantes (tel:, mailto:, geo:, whatsapp:, intent:) vão para a app certa. */
 export const INTERNO = /^(https?|about|data|blob|javascript):/i;
 
-/** Ficheiros que se descarregam em vez de abrir: seguem para o sistema. */
-export const DOWNLOAD = /\.(pdf|zip|rar|7z|apk|mp3|m4a|mp4|mkv|docx?|xlsx?|pptx?|odt|ods|epub|csv|exe|dmg|iso|tar|gz)(\?|#|$)/i;
-
 /** Converte intent://...#Intent;scheme=x;...;end no endereço que a app conhece, com a alternativa web se houver. */
 export function fromIntent(url: string): { app: string | null; fallback: string | null } {
   const m = /^intent:\/\/([^#]*)#Intent;(.*)end;?$/i.exec(url);

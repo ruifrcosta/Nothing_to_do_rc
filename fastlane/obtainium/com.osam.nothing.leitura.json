@@ -1,0 +1,9 @@
+{
+  "id": "com.osam.nothing.leitura",
+  "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+  "author": "ruifrcosta",
+  "name": "NOTHING Leitura",
+  "preferredApkIndex": 0,
+  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Leitura \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-leitura\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Leitura\"}",
+  "overrideSource": "GitHub"
+}

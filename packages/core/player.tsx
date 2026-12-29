@@ -51,11 +51,12 @@ type Progress = { position: number; duration: number };
 type Ctx = State & Progress;
 
 const noop = () => {};
-const PlayerCtx = createContext<State>({
+const DEFAULT_STATE: State = {
   track: null, queue: [], index: 0, playing: false, buffering: false, error: null, sleepAt: null, sleepEndOfTrack: false, reconnecting: 0, fade: 0,
   play: noop, playQueue: noop, toggle: noop, next: noop, previous: noop, seekBy: noop, seekTo: noop, stop: noop, clear: noop, setSleep: noop,
   setSleepEndOfTrack: noop, setFade: noop, jumpTo: noop, moveInQueue: noop, removeFromQueue: noop, playNext: noop, addToQueue: noop,
-});
+};
+const PlayerCtx = createContext<State>(DEFAULT_STATE);
 
 /*
  * Avanço da reprodução num armazenamento à parte: muda a cada segundo, por isso só os componentes
@@ -131,8 +132,43 @@ const lockOptions = (t: Track) => (t.kind === 'radio'
   ? { isLiveStream: true, showSeekForward: false, showSeekBackward: false }
   : { showSeekForward: true, showSeekBackward: true, seekForwardIntervalSeconds: 30, seekBackwardIntervalSeconds: 15 });
 
+/*
+ * Um só leitor para todas as superfícies React (o launcher e as apps nas suas tarefas próprias, docs/APPS-REAIS.md).
+ * O primeiro PlayerProvider montado é o dono do áudio; os outros espelham o estado dele e mandam-lhe as ordens.
+ * Assim a Música aberta na sua tarefa e o leitor flutuante do launcher mostram e controlam a mesma faixa.
+ */
+let ownerTaken = false;
+let sharedValue: State | null = null;
+const sharedListeners = new Set<() => void>();
+const subscribeShared = (l: () => void) => { sharedListeners.add(l); return () => { sharedListeners.delete(l); }; };
+const getShared = () => sharedValue;
+function publish(v: State | null) {
+  sharedValue = v;
+  sharedListeners.forEach((l) => l());
+}
+
 /** Leitor único do NOTHING: rádio, música, podcasts e audiolivros continuam ao mudar de ecrã, com fila e temporizador. */
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
+  const [owner] = useState(() => { if (ownerTaken) return false; ownerTaken = true; return true; });
+  useEffect(() => (owner ? () => { ownerTaken = false; } : undefined), [owner]);
+  return (
+    <OwnerCtx.Provider value={owner}>
+      {owner ? <PlayerOwner>{children}</PlayerOwner> : <PlayerMirror>{children}</PlayerMirror>}
+    </OwnerCtx.Provider>
+  );
+}
+
+const OwnerCtx = createContext(true);
+/** Esta superfície é a dona do áudio (se fechar, o som pára). */
+export const usePlayerOwner = () => useContext(OwnerCtx);
+
+/** Superfície que não é dona do áudio: mostra o estado do dono e encaminha as ordens para ele. */
+function PlayerMirror({ children }: { children: React.ReactNode }) {
+  const v = useSyncExternalStore(subscribeShared, getShared, getShared);
+  return <PlayerCtx.Provider value={v ?? DEFAULT_STATE}>{children}</PlayerCtx.Provider>;
+}
+
+function PlayerOwner({ children }: { children: React.ReactNode }) {
   const player = useAudioPlayer(null, { updateInterval: 1000 } as any);
   const [st, setSt] = useState<Coarse>(() => { try { return coarse(player.currentStatus); } catch { return coarse(null); } });
   const [queue, setQueue] = useState<Track[]>([]);
@@ -451,5 +487,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     jumpTo, moveInQueue, removeFromQueue, playNext, addToQueue,
   }), [track, queue, index, st.playing, st.buffering, error, sleepAt, sleepEndOfTrack, reconnecting, fade, play, playQueue, toggle, next, previous, seekBy, seekTo, clear, setSleep, setSleepEndOfTrack, setFade, jumpTo, moveInQueue, removeFromQueue, playNext, addToQueue]);
 
+  // As outras superfícies seguem este leitor; ao desmontar, deixam de ver uma faixa que já não toca.
+  useEffect(() => { publish(value); }, [value]);
+  useEffect(() => () => publish(null), []);
   return <PlayerCtx.Provider value={value}>{children}</PlayerCtx.Provider>;
 }

@@ -3,6 +3,7 @@ import { registerTool } from '@nothing/services/agente/tools';
 import { fromPerson } from '@nothing/services/agente/memoria';
 import { fold } from '@nothing/services/agente/texto';
 import { getInsights } from '@nothing/services/dados/insights';
+import { registerDataTools } from '@nothing/services/agente/dadosTools';
 import { contextAnswer, memory, setMemory } from '../apps/assistant/agent';
 
 /*
@@ -17,6 +18,8 @@ let done = false;
 export function registerFdaieTools() {
   if (done) return;
   done = true;
+  // Números de todas as apps (métricas da camada de dados): "quanto treinei esta semana".
+  registerDataTools();
 
   registerTool({
     name: 'fdaie.tempo', app: 'assistant', risk: 'read', params: {},

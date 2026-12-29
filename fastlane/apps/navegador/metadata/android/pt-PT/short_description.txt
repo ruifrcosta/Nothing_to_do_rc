@@ -1,0 +1,1 @@
+Navegador leve com leitor de vídeo e bloqueio de anúncios opcional.

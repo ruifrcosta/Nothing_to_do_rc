@@ -1,0 +1,5 @@
+Escreva notas e organize-as em pastas e etiquetas. Junte anexos, crie listas de verificação, fixe as notas importantes e pesquise em todas.
+
+As notas ficam guardadas no telefone.
+
+Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

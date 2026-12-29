@@ -1,0 +1,7 @@
+OpenStreetMap maps, search for places and addresses, points of interest near you and the weather forecast.
+
+Save favourite places and open directions in the navigation app you prefer.
+
+Your location is only used with your permission, for the weather and nearby places.
+
+Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

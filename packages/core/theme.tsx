@@ -111,6 +111,14 @@ export function resolveStyle(id: string, custom: TemaPersonalizado[]): Tema {
   return temaPorId(id) ?? origem;
 }
 
+/*
+ * Várias superfícies React partilham o mesmo JavaScript (o launcher e as apps nas suas tarefas próprias,
+ * docs/APPS-REAIS.md), cada uma com o seu ThemeProvider. Uma mudança de tema numa passa logo às outras.
+ */
+type ThemeSync = Partial<{ pref: ThemePref; styleId: string; accentHex: string | null; custom: TemaPersonalizado[]; favourites: string[] }>;
+const themePeers = new Set<(patch: ThemeSync, from: object) => void>();
+const shareTheme = (from: object, patch: ThemeSync) => themePeers.forEach((fn) => fn(patch, from));
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const system = useColorScheme();
   const [pref, setPrefState] = useState<ThemePref>('system');
@@ -120,6 +128,23 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [favourites, setFavourites] = useState<string[]>([]);
   const customRef = React.useRef(custom);
   customRef.current = custom;
+  const styleRef = React.useRef(styleId);
+  styleRef.current = styleId;
+  const favRef = React.useRef(favourites);
+  favRef.current = favourites;
+  const me = React.useRef({}).current;
+  useEffect(() => {
+    const fn = (p: ThemeSync, from: object) => {
+      if (from === me) return;
+      if (p.pref !== undefined) setPrefState(p.pref);
+      if (p.styleId !== undefined) setStyleId(p.styleId);
+      if (p.accentHex !== undefined) setAccentHexState(p.accentHex);
+      if (p.custom !== undefined) { customRef.current = p.custom; setCustom(p.custom); }
+      if (p.favourites !== undefined) setFavourites(p.favourites);
+    };
+    themePeers.add(fn);
+    return () => { themePeers.delete(fn); };
+  }, [me]);
 
   useEffect(() => {
     (async () => {
@@ -137,23 +162,25 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     })().catch(() => {});
   }, []);
 
-  const setPref = useCallback((p: ThemePref) => { setPrefState(p); save('theme', p); }, []);
+  const setPref = useCallback((p: ThemePref) => { setPrefState(p); save('theme', p); shareTheme(me, { pref: p }); }, [me]);
   const setAccentHex = useCallback((hex: string | null) => {
     const h = hex ? normHex(hex) : null;
     setAccentHexState(h);
     save('tema:destaque', h);
     save('accent', h ? nearestNamedAccent(h) : 'vermelho');
-  }, []);
-  const setAccent = useCallback((a: AccentName) => { setAccentHexState(ACCENTS[a]); save('tema:destaque', ACCENTS[a]); save('accent', a); }, []);
+    shareTheme(me, { accentHex: h });
+  }, [me]);
+  const setAccent = useCallback((a: AccentName) => { setAccentHexState(ACCENTS[a]); save('tema:destaque', ACCENTS[a]); save('accent', a); shareTheme(me, { accentHex: ACCENTS[a] }); }, [me]);
   const setStyle = useCallback((id: string) => {
     setStyleId(id);
     save('tema:estilo', id);
     setAccentHexState(null);
     save('tema:destaque', null);
+    shareTheme(me, { styleId: id, accentHex: null });
     const t = resolveStyle(id, customRef.current);
     if (t.modo === 'claro') setPref('light');
     else if (t.modo === 'escuro') setPref('dark');
-  }, [setPref]);
+  }, [setPref, me]);
 
   const saveCustom = useCallback((nome: string, espec: EspecPersonalizado, id?: string) => {
     const item: TemaPersonalizado = { id: id ?? `${PREFIXO_PERSONALIZADO}${Date.now().toString(36)}`, nome: nome.trim() || 'O meu tema', espec, criado: Date.now() };
@@ -161,18 +188,25 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     customRef.current = next;
     setCustom(next);
     save('tema:meus', next);
+    shareTheme(me, { custom: next });
     return item;
-  }, []);
+  }, [me]);
   const removeCustom = useCallback((id: string) => {
     const next = customRef.current.filter((x) => x.id !== id);
     customRef.current = next;
     setCustom(next);
     save('tema:meus', next);
-    setStyleId((cur) => { if (cur === id) { save('tema:estilo', TEMA_ORIGEM); return TEMA_ORIGEM; } return cur; });
-  }, []);
+    shareTheme(me, { custom: next });
+    if (styleRef.current === id) { setStyleId(TEMA_ORIGEM); save('tema:estilo', TEMA_ORIGEM); shareTheme(me, { styleId: TEMA_ORIGEM }); }
+  }, [me]);
   const toggleFavourite = useCallback((id: string) => {
-    setFavourites((list) => { const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id]; save('tema:favoritos', next); return next; });
-  }, []);
+    const list = favRef.current;
+    const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+    favRef.current = next;
+    setFavourites(next);
+    save('tema:favoritos', next);
+    shareTheme(me, { favourites: next });
+  }, [me]);
 
   themeControl.setPref = setPref;
   themeControl.setAccent = setAccent;

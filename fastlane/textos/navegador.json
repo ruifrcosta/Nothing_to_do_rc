@@ -1,0 +1,20 @@
+{
+  "categorias": [
+    "Internet"
+  ],
+  "pt-PT": {
+    "curta": "Navegador leve com leitor de vídeo e bloqueio de anúncios opcional.",
+    "completa": "Navegador leve com favoritos e histórico.\n\nLeitor de vídeo próprio, com janela flutuante.\n\nBloqueio de anúncios e rastreadores opcional, com uma VPN local: os pedidos são filtrados no próprio telefone e não passam por nenhum servidor externo."
+  },
+  "en-US": {
+    "titulo": "NOTHING Browser",
+    "curta": "Lightweight browser with a video player and optional ad blocking.",
+    "completa": "Lightweight browser with bookmarks and history.\n\nIts own video player, with a floating window.\n\nOptional ad and tracker blocking through a local VPN: requests are filtered on the phone itself and never pass through an external server."
+  },
+  "novidades": {
+    "1.1.3": {
+      "pt-PT": "Primeira versão publicada nas lojas de apps.",
+      "en-US": "First version published in app stores."
+    }
+  }
+}

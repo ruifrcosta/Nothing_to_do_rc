@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing } from 'react-native';
 
 import { load, save } from '@nothing/core/storage';
+import { noteTaskOrigin } from '@nothing/core/tasks';
 import { Ponto } from '@nothing/native';
 
 /*
@@ -127,7 +128,7 @@ export function animateValue(v: Animated.Value | Animated.ValueXY, toValue: numb
 
 /* Origem do último toque num ícone, para a app abrir a crescer a partir dele. */
 let origin: { x: number; y: number; at: number } | null = null;
-export function setLaunchOrigin(x: number, y: number) { origin = { x, y, at: Date.now() }; }
+export function setLaunchOrigin(x: number, y: number) { origin = { x, y, at: Date.now() }; noteTaskOrigin(x, y); }
 /** Devolve a origem se o toque foi há menos de 1,2 segundos (e esquece-a). */
 export function takeLaunchOrigin() {
   const o = origin;

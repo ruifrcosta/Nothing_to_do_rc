@@ -213,9 +213,6 @@ export async function peekQueue(limit = 20): Promise<WireEvent[]> {
   return (await readQueue(limit, true)).map((r) => toWire(r.event, ctx));
 }
 
-/** Esvazia a fila (não apaga o registo de erros local). */
-export async function clearQueue() { await safeRun('delete from telemetry_events'); }
-
 // ======================================================================= autorização e contexto
 
 export type Consent = 'sim' | 'nao' | null;

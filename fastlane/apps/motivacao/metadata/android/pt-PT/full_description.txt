@@ -1,0 +1,5 @@
+Uma frase para cada dia e uma lista curta de objectivos para manter o foco.
+
+Os objectivos ficam guardados no telefone.
+
+Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

@@ -1,0 +1,7 @@
+Leia e envie correio com qualquer conta que tenha IMAP e SMTP: correio da empresa, do fornecedor de internet ou de serviços que dão palavra-passe de app.
+
+Caixas, pastas, pesquisa, anexos e aviso de correio novo.
+
+As contas ficam configuradas só no telefone.
+
+Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

@@ -1,0 +1,20 @@
+{
+  "categorias": [
+    "Navigation"
+  ],
+  "pt-PT": {
+    "curta": "Mapas abertos, pesquisa de lugares e tempo.",
+    "completa": "Mapas do OpenStreetMap, pesquisa de lugares e moradas, pontos de interesse perto de si e previsão do tempo.\n\nGuarde lugares favoritos e abra o percurso na app de navegação que preferir.\n\nA localização só é usada com a sua autorização, para o tempo e para os lugares perto de si."
+  },
+  "en-US": {
+    "titulo": "NOTHING Maps",
+    "curta": "Open maps, place search and weather.",
+    "completa": "OpenStreetMap maps, search for places and addresses, points of interest near you and the weather forecast.\n\nSave favourite places and open directions in the navigation app you prefer.\n\nYour location is only used with your permission, for the weather and nearby places."
+  },
+  "novidades": {
+    "1.0.4": {
+      "pt-PT": "Primeira versão publicada nas lojas de apps.",
+      "en-US": "First version published in app stores."
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { fold } from '@nothing/core/texto';
 // Relógio do NOTHING, lógica pura dos ecrãs: cronómetro com voltas, relógio mundial e atalhos do temporizador.
 // As regras dos alarmes e do temporizador estão em @nothing/services/relogio/logic (partilhadas com o FDAIE).
 
@@ -118,7 +119,6 @@ export const CITIES: City[] = [
 ];
 export const DEFAULT_CITIES = ['lisboa', 'saopaulo', 'maputo', 'londres'];
 
-const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export const findCities = (q: string) => { const f = fold(q.trim()); return f ? CITIES.filter((c) => fold(`${c.name} ${c.country}`).includes(f)) : CITIES; };
 
 /** Hora de parede no fuso (ano, mês, dia, hora, minuto); null se o motor de JavaScript não conhecer o fuso. */

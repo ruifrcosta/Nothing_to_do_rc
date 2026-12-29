@@ -1,3 +1,4 @@
+import { fold } from '@nothing/core/texto';
 // PDF nativo do NOTHING: contas puras do leitor que usa o PdfRenderer do Android (PdfNativoModule.kt).
 // Disposição das páginas, página visível, largura a pedir ao Android (arredondada, como em PdfMath.kt),
 // janela de páginas desenhadas, pesquisa no texto e mensagens de erro. Sem React nem módulos nativos.
@@ -108,7 +109,6 @@ export const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Ma
 /** Desloca a vista para manter o mesmo ponto do documento depois de mudar a ampliação. */
 export const keepAnchor = (offset: number, viewport: number, oldZoom: number, newZoom: number) => Math.max(0, (offset + viewport / 2) * (newZoom / oldZoom) - viewport / 2);
 
-const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export type TextHit = { page: number; at: number; excerpt: string };
 

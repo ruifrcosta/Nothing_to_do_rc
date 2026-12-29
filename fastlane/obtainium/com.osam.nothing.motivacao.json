@@ -1,0 +1,9 @@
+{
+  "id": "com.osam.nothing.motivacao",
+  "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+  "author": "ruifrcosta",
+  "name": "NOTHING Motivação",
+  "preferredApkIndex": 0,
+  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Motivação \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-motivacao\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Motivação\"}",
+  "overrideSource": "GitHub"
+}

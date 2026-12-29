@@ -4,6 +4,7 @@ import type { SetupScreen } from '@nothing/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@nothing/core/theme';
 import { useNav } from '@nothing/core/nav';
+import { isFrontRoot } from '@nothing/core/tasks';
 import { Button, Card, Dot, Row, SectionTitle, T } from '@nothing/ui/kit';
 import {
   ITEMS, bannerVisible, deviceHints, finishMemory, importanceOf, markConfirmed, markSkipped, markTried, restrictedGuide,
@@ -99,7 +100,8 @@ export function SetupWizard({ start, auto, onClose }: WizardProps) {
 
   // Botão voltar do telefone: passo anterior, ou fechar no primeiro.
   useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (index > 0 && !done) prev(); else onClose(); return true; });
+    // Só quando o launcher está à frente: com uma app na sua tarefa própria, o voltar é dela (docs/APPS-REAIS.md).
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (!isFrontRoot(null)) return false; if (index > 0 && !done) prev(); else onClose(); return true; });
     return () => sub.remove();
   }, [index, done, prev, onClose]);
 

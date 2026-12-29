@@ -1,0 +1,5 @@
+Play the music stored on your phone and discover freely licensed music from sources such as the Internet Archive and ccMixter.
+
+Player with a queue, background playback and lock screen controls.
+
+Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

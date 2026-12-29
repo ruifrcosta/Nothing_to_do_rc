@@ -1,0 +1,5 @@
+Consulte as APIs públicas que o NOTHING usa: o que cada uma faz, a licença, se precisa de chave e o estado do serviço.
+
+Útil para saber de onde vêm os dados das apps ou para criar integrações próprias.
+
+Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

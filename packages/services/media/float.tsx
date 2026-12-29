@@ -4,7 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { WebView as RNWebView } from 'react-native-webview';
 import { EMBED_ORIGIN, parseYouTube, youtubeEmbed, youtubeHtml } from '@nothing/core/openInside';
-import { useNav } from '@nothing/core/nav';
+import { useNav, useRootApp } from '@nothing/core/nav';
+import { frontRoot } from '@nothing/core/tasks';
 import { useTheme } from '@nothing/core/theme';
 import { T, tap } from '@nothing/ui/kit';
 import { isReduced, SPRING } from '@nothing/ui/motion';
@@ -27,6 +28,8 @@ export type FloatItem = {
 const WebView = RNWebView as unknown as React.ComponentType<any>;
 
 let current: FloatItem | null = null;
+/** Superfície onde a janela foi aberta (launcher ou app na sua tarefa própria): só ela a mostra, nunca duas a tocar. */
+let currentRoot: string | null = null;
 let hosts = 0;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
@@ -34,7 +37,7 @@ const subscribe = (l: () => void) => { listeners.add(l); return () => { listener
 
 /** Há uma janela flutuante montada na app? Sem ela, o botão de mini janela não aparece. */
 export const floatAvailable = () => hosts > 0;
-export function openFloat(item: FloatItem) { if (hosts > 0) { current = item; emit(); } }
+export function openFloat(item: FloatItem) { if (hosts > 0) { current = item; currentRoot = frontRoot(); emit(); } }
 export function closeFloat() { if (current) { current = null; emit(); } }
 export const useFloatItem = () => useSyncExternalStore(subscribe, () => current, () => current);
 
@@ -45,7 +48,8 @@ const M = 12;
 export function FloatingVideo() {
   useEffect(() => { hosts += 1; emit(); return () => { hosts -= 1; emit(); }; }, []);
   const item = useFloatItem();
-  if (!item) return null;
+  const root = useRootApp();
+  if (!item || root !== currentRoot) return null;
   if (item.youtube) return <FloatYouTube key={`${item.src}:${item.id}`} item={item} yt={item.youtube} />;
   return <FloatWindow key={`${item.src}:${item.id}`} item={item} />;
 }

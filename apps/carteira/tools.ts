@@ -3,13 +3,13 @@
 import { registerTool, type ToolResult } from '@nothing/services/agente/tools';
 import { monthKey, monthLabel, todayISO } from '@nothing/services/productivity/shared';
 import { EXPENSE_CATS, balanceOf, convert, getRates, getWallet, money, newTx, removeTx, saveTx, txInBase, type Account, type Rates } from './store';
+import { foldTrim as fold } from '@nothing/core/texto';
 
 const APP = 'wallet';
 const ok = (text: string, data?: unknown, undo?: ToolResult['undo']): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}), ...(undo ? { undo } : {}) });
 const fail = (text: string): ToolResult => ({ ok: false, text });
 const UNAVAILABLE = 'A Carteira não abriu neste telefone. Tente de novo.';
 const NOTE = 'Registo pessoal; a Carteira não faz pagamentos.';
-const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 /** Espera pela promessa no máximo ms milissegundos (devolve null se o tempo acabar) e limpa o temporizador. */
 async function within<T>(p: Promise<T>, ms: number): Promise<T | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;

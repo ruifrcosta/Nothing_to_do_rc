@@ -72,7 +72,6 @@ export async function dismissCard(id: string) { await save(GONE, [...(await getD
 let busy = false;
 const busySubs = new Set<(b: boolean) => void>();
 export function setAgentBusy(b: boolean) { if (busy === b) return; busy = b; busySubs.forEach((f) => f(b)); }
-export const agentBusyNow = () => busy;
 export function useAgentBusy(): boolean {
   const [v, setV] = useState(busy);
   useEffect(() => { busySubs.add(setV); setV(busy); return () => { busySubs.delete(setV); }; }, []);

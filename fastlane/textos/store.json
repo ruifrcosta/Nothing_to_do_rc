@@ -1,0 +1,20 @@
+{
+  "categorias": [
+    "System"
+  ],
+  "pt-PT": {
+    "curta": "Loja de apps livres e das apps NOTHING.",
+    "completa": "Descubra e instale apps de código aberto e as apps NOTHING.\n\nAntes de instalar, a Store confirma o SHA-256 de cada ficheiro. Mostra também as actualizações disponíveis para as apps instaladas."
+  },
+  "en-US": {
+    "titulo": "NOTHING Store",
+    "curta": "Store for free apps and the NOTHING apps.",
+    "completa": "Discover and install open source apps and the NOTHING apps.\n\nBefore installing, the Store checks the SHA-256 of every file. It also shows available updates for installed apps."
+  },
+  "novidades": {
+    "1.0.3": {
+      "pt-PT": "Primeira versão publicada nas lojas de apps.",
+      "en-US": "First version published in app stores."
+    }
+  }
+}

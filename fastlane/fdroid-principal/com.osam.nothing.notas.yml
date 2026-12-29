@@ -1,0 +1,44 @@
+# Rascunho da receita para o repositório principal do F-Droid (fdroiddata, metadata/com.osam.nothing.notas.yml).
+# Não enviar antes de cumprir os requisitos de docs/DISTRIBUICAO-LOJAS.md, "F-Droid (repositório principal)":
+#   1. compilação sem bibliotecas proprietárias (sabor livre, NOTHING_SABOR=livre);
+#   2. versionCode e versão escritos no código da etiqueta (as apps já cumprem: apps/<nome>/package.json);
+#   3. validar com `fdroid build -v -l com.osam.nothing.notas` num servidor de compilação do F-Droid.
+# A mesma receita serve as outras apps trocando o nome (notas) e o pacote.
+Categories:
+  - Writing
+License: MIT
+AuthorName: FDAIE
+SourceCode: https://github.com/ruifrcosta/Nothing_to_do_rc
+IssueTracker: https://github.com/ruifrcosta/Nothing_to_do_rc/issues
+Changelog: https://github.com/ruifrcosta/Nothing_to_do_rc/releases
+
+AutoName: Notas
+
+RepoType: git
+Repo: https://github.com/ruifrcosta/Nothing_to_do_rc.git
+
+Builds:
+  - versionName: 1.0.2
+    versionCode: 1000002
+    commit: notas-v1.0.2
+    sudo:
+      - apt-get update
+      - apt-get install -y npm
+      - npm install -g n
+      - n 22
+    output: android/app/build/outputs/apk/release/app-release-unsigned.apk
+    build:
+      - export NOTHING_APP=notas NOTHING_SABOR=livre
+      - npm ci
+      - npx expo prebuild --platform android --no-install
+      - cd android
+      - gradle assembleRelease
+    ndk: r27c
+
+# Actualização automática: o F-Droid só a detecta se o versionCode estiver escrito num ficheiro que consiga ler.
+# Hoje é calculado em app.config.js (1.2.3 dá 1002003). Para ligar, juntar "versionCode" ao apps/<nome>/package.json
+# e trocar por: UpdateCheckMode: Tags ^notas-v.*$ e UpdateCheckData apontando para esse campo.
+AutoUpdateMode: None
+UpdateCheckMode: None
+CurrentVersion: 1.0.2
+CurrentVersionCode: 1000002

@@ -1,0 +1,7 @@
+As Conversas trocam mensagens cifradas ponta a ponta, com sigilo futuro: as chaves mudam a cada mensagem e uma chave comprometida não abre as mensagens anteriores.
+
+Envie texto, voz, fotografias, vídeos e documentos. Publique estados que desaparecem ao fim de 24 horas, crie autocolantes e guarde o que é privado no Cofre.
+
+Perto de mim: troque mensagens com telefones próximos, sem internet.
+
+Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

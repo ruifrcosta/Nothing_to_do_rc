@@ -102,36 +102,13 @@ object Wallpaper {
         )
     }
 
-    /** Aplica a imagem como fundo do Android (início, bloqueio ou ambos), ajustada ao ecrã. */
-    fun apply(ctx: Context, uri: Uri, target: String, dim: Double, blur: Boolean): Boolean = try {
-        val dm = ctx.resources.displayMetrics
-        val sw = max(dm.widthPixels, 720); val sh = max(dm.heightPixels, 1280)
-        val src = decode(ctx, uri, max(sw, sh)) ?: throw Exception("imagem")
-        // Recorte ao centro com a proporção do ecrã.
-        val ratio = sw.toFloat() / sh
-        val srcRatio = src.width.toFloat() / src.height
-        val crop = if (srcRatio > ratio) {
-            val cw = (src.height * ratio).toInt(); Rect((src.width - cw) / 2, 0, (src.width + cw) / 2, src.height)
-        } else {
-            val ch = (src.width / ratio).toInt(); Rect(0, (src.height - ch) / 2, src.width, (src.height + ch) / 2)
-        }
-        var out = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888)
-        val c = Canvas(out)
-        c.drawBitmap(src, crop, Rect(0, 0, sw, sh), Paint(Paint.FILTER_BITMAP_FLAG))
-        src.recycle()
-        if (blur) {
-            // Desfocagem leve: reduzir e voltar a ampliar, sem bibliotecas.
-            val small = Bitmap.createScaledBitmap(out, sw / 16, sh / 16, true)
-            out.recycle()
-            out = Bitmap.createScaledBitmap(small, sw, sh, true)
-            small.recycle()
-        }
-        if (dim > 0.01) Canvas(out).drawColor(Color.argb((dim.coerceIn(0.0, 0.8) * 255).toInt(), 0, 0, 0))
-        val wm = WallpaperManager.getInstance(ctx)
-        val flags = when (target) { "lock" -> WallpaperManager.FLAG_LOCK; "home" -> WallpaperManager.FLAG_SYSTEM; else -> WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK }
-        try { wm.setBitmap(out, null, true, flags) } finally { out.recycle() }
-        true
-    } catch (e: Throwable) { false }
+    /**
+     * Aplica a imagem como fundo do Android (início, bloqueio ou ambos). Usa o caminho de Fundos.applyImage:
+     * tamanho real do ecrã, tamanho desejado comunicado ao Android e início e bloqueio pedidos em separado.
+     * true quando pelo menos um dos dois aceitou (o resultado detalhado está em PontoFundos.applyImage).
+     */
+    fun apply(ctx: Context, uri: Uri, target: String, dim: Double, blur: Boolean): Boolean =
+        try { Fundos.applyImage(ctx, uri, target, dim, blur)["ok"] == true } catch (e: Throwable) { false }
 
     /** Cores que o próprio Android extraiu do fundo actual (Android 8.1 ou superior). */
     fun systemColors(ctx: Context): Map<String, Any?>? {

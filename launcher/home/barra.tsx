@@ -189,6 +189,8 @@ function AgentPanel({ runner, q, setQ, focusSeq, voiceSeq }: { runner: Runner; q
 
   useEffect(() => {
     if (!focusSeq) return;
+    // Aquece o modelo local e lê de antemão o início fixo do prompt enquanto a pessoa escreve.
+    try { runner.prepare(); } catch {}
     const t = setTimeout(() => input.current?.focus(), Platform.OS === 'android' ? 260 : 80);
     return () => clearTimeout(t);
   }, [focusSeq]);

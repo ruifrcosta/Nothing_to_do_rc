@@ -45,8 +45,6 @@ export function registerModule(def: ModuleDefinition) {
 const byOrder = (a: ModuleDefinition, b: ModuleDefinition) => (a.order ?? 99) - (b.order ?? 99);
 /** Apps visíveis para o utilizador. */
 export const getModules = () => [...modules.values()].filter((m) => !m.hidden).sort(byOrder);
-/** Todos os módulos, incluindo os internos. */
-export const getAllModules = () => [...modules.values()].sort(byOrder);
 export const getModule = (id: string) => modules.get(id);
 /**
  * O módulo está neste pacote? Numa app autónoma só existem os módulos dela: antes de abrir um módulo de outra

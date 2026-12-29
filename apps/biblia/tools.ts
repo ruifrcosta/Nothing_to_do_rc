@@ -2,12 +2,12 @@
 import { registerTool, type ToolResult } from '@nothing/services/agente/tools';
 import { getChapter } from './api';
 import { BOOKS, parseRef } from './books';
+import { foldTrim as fold } from '@nothing/core/texto';
 
 const APP = 'bible';
 const ok = (text: string, data?: unknown): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}) });
 const fail = (text: string): ToolResult => ({ ok: false, text });
 const MAX_TEXT = 4000;
-const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 registerTool({
   name: 'biblia.passagem.ler',

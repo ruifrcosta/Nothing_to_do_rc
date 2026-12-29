@@ -1,0 +1,9 @@
+{
+  "id": "com.osam.nothing.relogio",
+  "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+  "author": "ruifrcosta",
+  "name": "NOTHING Relógio",
+  "preferredApkIndex": 0,
+  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Relógio \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-relogio\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Relógio\"}",
+  "overrideSource": "GitHub"
+}

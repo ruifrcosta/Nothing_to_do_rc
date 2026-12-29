@@ -6,6 +6,8 @@ import { useTheme } from '@nothing/core/theme';
 import { getModule } from '@nothing/core/registry';
 import { moduleKey, openInstalled, useDock, useInstalledApps, usePrefs, type HomeStyle } from '@nothing/core/launcher';
 import { Dot, T, tap } from '@nothing/ui/kit';
+import { Etiqueta, Numeral } from '@nothing/ui/assinatura';
+import { ListaHome } from './listaUi';
 import { capitalise } from '@nothing/services/dados/format';
 import { useTasks } from '@nothing/app-tarefas/store';
 import { todayISO } from '@nothing/services/productivity/shared';
@@ -49,14 +51,14 @@ export function ClockBlock({ pos, big, onLongPress }: { pos: 'topo' | 'centro' |
       <Pressable onLongPress={onLongPress} delayLongPress={400} accessibilityRole="button" accessibilityLabel={`São ${now.getHours()} e ${now.getMinutes()}. Toque sem largar para mudar a disposição`} style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         <View><Dot size={size * 0.8} style={{ lineHeight: size * 0.8 }}>{hh(now)}</Dot><Dot size={size * 0.8} color={theme.accent} style={{ lineHeight: size * 0.8 }}>{mm(now)}</Dot></View>
         <View style={{ width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: theme.line }} />
-        <T muted size={14} style={{ flexShrink: 1 }}>{longDate(now)}</T>
+        <Etiqueta size={12} upper={false} style={{ flexShrink: 1 }}>{longDate(now)}</Etiqueta>
       </Pressable>
     );
   }
   return (
     <Pressable onLongPress={onLongPress} delayLongPress={400} accessibilityRole="button" accessibilityLabel={`São ${now.getHours()} e ${now.getMinutes()}. Toque sem largar para mudar a disposição`} style={{ alignItems: pos === 'centro' ? 'center' : 'flex-start' }}>
-      <Dot size={size}>{hh(now)}<Dot size={size} color={theme.accent}>:</Dot>{mm(now)}</Dot>
-      <T muted size={14}>{longDate(now)}</T>
+      <Numeral hh={hh(now)} mm={mm(now)} size={size} />
+      <Etiqueta size={12} upper={false} style={{ marginTop: 4 }}>{longDate(now)}</Etiqueta>
     </Pressable>
   );
 }
@@ -395,8 +397,13 @@ function Mosaico({ onEdit, onAddWidget }: LayoutProps) {
   );
 }
 
+/** Lista: favoritas em letra grande e índice alfabético (listaUi.tsx). */
+function Lista(p: LayoutProps) {
+  return <ListaHome items={p.items} suggested={p.suggested} onMenu={p.onMenu} onEdit={p.onEdit} openDrawer={p.openDrawer} />;
+}
+
 const LAYOUT_VIEWS: Partial<Record<HomeStyle, (p: LayoutProps) => React.ReactElement>> = {
-  editorial: Editorial, colunas: Colunas, foco: Foco, matriz: Matriz, periferico: Periferico, laterais: Laterais, linha: Linha, mosaico: Mosaico,
+  editorial: Editorial, colunas: Colunas, foco: Foco, matriz: Matriz, periferico: Periferico, laterais: Laterais, linha: Linha, mosaico: Mosaico, lista: Lista,
 };
 
 /**
@@ -422,6 +429,8 @@ export function NewLayoutHome(props: LayoutProps & { style: HomeStyle; header: R
     );
   }
   const content = <View_ {...props} />;
+  // A Lista trata das margens, do relógio e do índice: ocupa o ecrã inteiro.
+  if (props.style === 'lista') return content;
   if (fills) return <View style={{ flex: 1, paddingTop: insets.top + 8 }}>{content}</View>;
   return (
     <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: (pos.dock === 'fundo' ? DOCK_SPACE : 40) + insets.bottom + (pos.bar === 'flutuante' ? 70 : 24) + (props.edit ? 120 : 0), paddingRight: pos.dock === 'lado' ? 76 : 20 }} showsVerticalScrollIndicator={false}>

@@ -1,0 +1,7 @@
+O resumo do dia num só ecrã: passos, sono, frequência cardíaca, água e peso.
+
+Jejum intermitente com planos e temporizador, registo de bem-estar e diário de calorias, com análise da fotografia da refeição no próprio telefone.
+
+Lê dados de relógios e pulseiras através do Health Connect. Os dados de saúde ficam no telefone.
+
+Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

@@ -1,0 +1,1 @@
+Lightweight browser with a video player and optional ad blocking.

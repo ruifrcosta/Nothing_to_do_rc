@@ -10,6 +10,7 @@ import { exportarCodigo, gerarEspec, importarCodigo, resolverEspec, todosTemas, 
 import { FONTES } from '@nothing/core/temas/tokens';
 import { setMotionQuality } from '@nothing/ui/motion';
 import { AppMark, Button, Card, Chip, Chips, Dot, EmptyState, Field, Row, SearchField, SectionTitle, Sheet, T, surfaceStyle, tap } from '@nothing/ui/kit';
+import { Etiqueta, Marca, Numeral } from '@nothing/ui/assinatura';
 
 /*
  * Galeria e editor de temas, partilhados pelo launcher (app Temas e Definições, Aparência) e pelas apps autónomas
@@ -135,6 +136,40 @@ function AoVivo() {
   );
 }
 
+/* ------------------------------------------------------------------ pré-visualização compacta (fixa no editor) */
+
+/** Ecrã inicial em pequeno, com o relógio, a assinatura, as etiquetas, um cartão e os ícones: muda a cada toque. */
+export function TemaRelance({ tema, modo }: { tema: Tema; modo: Modo }) {
+  return (
+    <ThemePreview tema={tema} mode={modo}>
+      <Relance />
+    </ThemePreview>
+  );
+}
+
+function Relance() {
+  const { theme } = useTheme();
+  return (
+    <View style={{ backgroundColor: theme.bg, borderRadius: theme.r.l, padding: theme.sp(14), gap: theme.sp(10), borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Marca size={12} /><Etiqueta size={11} color={theme.ink} style={{ letterSpacing: 3 }}>FDAIE</Etiqueta></View>
+        <Etiqueta size={11} upper={false}>Terça-feira, 29</Etiqueta>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+        <Numeral hh="09" mm="41" size={52} />
+        <View style={{ flexDirection: 'row', gap: 8, paddingBottom: 6 }}>{['notas', 'musica', 'agenda'].map((id) => <AppMark key={id} id={id} size={26} />)}</View>
+      </View>
+      <View style={[surfaceStyle(theme), { borderRadius: theme.r.l * 0.6, padding: theme.sp(12), flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <T size={14} weight="700" numberOfLines={1}>Reunião às 10:30</T>
+          <T size={12} muted numberOfLines={1}>Sala 2, daqui a 49 minutos</T>
+        </View>
+        <View style={{ paddingHorizontal: 12, height: 30, borderRadius: theme.r.pill, backgroundColor: theme.accent, justifyContent: 'center' }}><T size={12} weight="700" style={{ color: theme.accentInk }}>Abrir</T></View>
+      </View>
+    </View>
+  );
+}
+
 /* ------------------------------------------------------------------ galeria */
 
 /**
@@ -253,6 +288,7 @@ export function descreverEstilo(t: Tema): string {
     `cantos ${nome(OPCOES.raio, t.raio).toLowerCase()}`,
     `ícones ${nome(OPCOES.icones, t.icones).toLowerCase()}`,
     `superfícies ${nome(OPCOES.superficie, t.superficie).toLowerCase()}`,
+    `assinatura ${nome(OPCOES.assinatura, t.assinatura).toLowerCase()}`,
     t.modo === 'livre' ? 'claro ou escuro, como o sistema' : t.modo === 'claro' ? 'sempre claro' : 'sempre escuro',
   ].join(', ') + '.';
 }
@@ -294,8 +330,12 @@ export function TemaEditor({ inicial, nomeInicial = '', idExistente, onFechar }:
   };
 
   return (
-    <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 12, paddingBottom: 8 }} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 12, paddingBottom: 8 }} keyboardShouldPersistTaps="handled" stickyHeaderIndices={[1]}>
       <Dot size={22}>Editor de temas</Dot>
+      {/* Pré-visualização fixa no topo: cada escolha vê-se logo, sem voltar a subir. */}
+      <View style={{ backgroundColor: theme.bg, paddingBottom: 6 }}>
+        <TemaRelance tema={tema} modo={modo} />
+      </View>
       <TemaAoVivo tema={tema} modo={modo} />
 
       <SectionTitle>Cor de destaque</SectionTitle>
@@ -334,6 +374,10 @@ export function TemaEditor({ inicial, nomeInicial = '', idExistente, onFechar }:
       {grupo('Ícones', 'icones', OPCOES.icones)}
       {grupo('Cartões e widgets', 'superficie', OPCOES.superficie)}
       {grupo('Movimento', 'movimento', OPCOES.movimento)}
+      <SectionTitle>Assinatura</SectionTitle>
+      {grupo('Elemento de assinatura', 'assinatura', OPCOES.assinatura)}
+      {grupo('Etiquetas e datas', 'etiquetas', OPCOES.etiquetas)}
+      <T size={12} muted>Matriz de pontos: escolha Pontos em Títulos. O Cursor marca o agora, o foco e a selecção.</T>
       <View style={{ gap: 6 }}>
         <T size={13} weight="600" muted>Modo</T>
         <Chips>{OPCOES.modo.map(([v, label]) => <Chip key={v} label={label} active={tema.modo === v} onPress={() => setEspec((e) => ({ ...e, modo: v as ModoPreferido }))} />)}</Chips>

@@ -1,5 +1,7 @@
 import type { Tool, ToolRisk } from '@nothing/services/agente/tools';
-import { explicitGoal, looksLikeGoal, matchPart, planGoal } from '@nothing/services/agente/planner';
+import { explicitGoal, looksLikeGoal } from '@nothing/services/agente/planner';
+import { rotaPronta as matchPart } from '@nothing/services/agente/intencao';
+import { planFast } from '@nothing/services/agente/runtime';
 import { rankTools } from '@nothing/services/agente/rank';
 import { fold } from '@nothing/services/agente/texto';
 import { actionTitle, riskText, toolLabel } from './pesquisa';
@@ -57,7 +59,7 @@ export function intentOf(q: string, tools: Tool[], modelReady: boolean, weights:
   const usable = barTools(tools);
   if (explicitGoal(t)) return 'objectivo';
   if (looksLikeGoal(t)) {
-    const plan = planGoal(t, usable, { weights });
+    const plan = planFast(t, usable, { weights });
     if (plan.steps.length >= 2 && !plan.unmatched.length) return 'objectivo';
     if (modelReady) return 'objectivo';
   }
@@ -86,7 +88,7 @@ export function barSuggestions(q: string, src: BarSources, limit = 8): BarItem[]
   const intent = intentOf(text, src.tools, src.modelReady, weights);
 
   if (intent === 'objectivo') {
-    const plan = planGoal(text, usable, { weights });
+    const plan = planFast(text, usable, { weights });
     const byRules = plan.steps.length >= 2 && !plan.unmatched.length;
     items.push({
       id: 'objectivo', kind: 'objectivo', score: 95, query: text,

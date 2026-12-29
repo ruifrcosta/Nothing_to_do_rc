@@ -1,0 +1,9 @@
+{
+  "id": "com.osam.nothing.estudo",
+  "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+  "author": "ruifrcosta",
+  "name": "NOTHING Estudo",
+  "preferredApkIndex": 0,
+  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Estudo \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-estudo\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Estudo\"}",
+  "overrideSource": "GitHub"
+}

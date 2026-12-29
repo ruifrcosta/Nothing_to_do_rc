@@ -99,7 +99,6 @@ export function areaOf(table: string, id: string): Area | null {
   if (table === 'app_settings') { const a = id.split(':')[0] as Area; return AREAS.includes(a) ? a : null; }
   return TABLE[table]?.area ?? null;
 }
-export const areaTables = (a: Area) => TABLES.filter((t) => t.area === a && t.name !== 'app_settings').map((t) => t.name);
 
 /** DDL de uma tabela (SQLite; os tipos e nomes também servem em Postgres). */
 export function tableDdl(t: TableSpec): string {

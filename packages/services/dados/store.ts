@@ -21,5 +21,3 @@ defineMigrations('dados', [
      undo text, undone_at integer);
    create index if not exists dados_remediacao_at on dados_remediacao(at);`,
 ]);
-
-export const AREA = 'dados';

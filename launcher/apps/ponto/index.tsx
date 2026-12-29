@@ -12,6 +12,7 @@ import { Ponto } from '@nothing/native';
 import { isDefaultLauncher, setMono, openHomeSettings } from '@nothing/core/launcher';
 import { Button, Card, Chip, Chips, Dot, EmptyState, Loading, Row, Screen, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
 import { KeyboardScreen, KeyboardSettings } from './keyboardSettings';
+import { CentroScreen } from '../../centroProprio';
 
 const WIDGETS = [
   { id: 'clock', name: 'relógio' },
@@ -384,7 +385,7 @@ registerModule({
   glyph: 'P',
   tagline: `${TEMAS.length} estilos, ${READY_THEMES.length} fundos, editor e teclado, sem outras apps`,
   order: 11,
-  screens: { index: PontoHome, teclado: KeyboardScreen },
+  screens: { index: PontoHome, teclado: KeyboardScreen, centro: CentroScreen },
   HomeCard: PontoCard,
   sources: [
     { name: 'Doto', url: 'https://fonts.google.com/specimen/Doto', licence: 'SIL Open Font License 1.1' },

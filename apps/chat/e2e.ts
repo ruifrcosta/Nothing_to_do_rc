@@ -21,8 +21,6 @@ let published = false;
 let lastRun = 0;
 const RETRY_MS = 60_000;
 
-export const e2eState = () => state;
-
 /**
  * Prepara a cifra para a conta: confirma o servidor, cria ou lê a chave e publica-a.
  * Um resultado definitivo (activa e publicada, ou sem gerador) fica guardado; os outros voltam a ser

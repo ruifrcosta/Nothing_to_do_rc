@@ -4,6 +4,7 @@
  * agrupamento da mesma notícia em várias fontes, ordenação "Para si" e modo de leitura.
  */
 import { interestScore } from '@nothing/services/aiText';
+import { fold } from '@nothing/core/texto';
 
 export type SectionId = 'para-si' | 'angola' | 'portugal' | 'lusofonia' | 'mundo' | 'desporto' | 'economia' | 'tecnologia' | 'ia' | 'cultura';
 export type Topic = Exclude<SectionId, 'para-si'>;
@@ -147,7 +148,7 @@ export type Source = {
 };
 
 /** Normaliza para comparar palavras: minúsculas, sem acentos. */
-export const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+export { fold };
 
 const TOPIC_WORDS: Record<'desporto' | 'economia' | 'tecnologia' | 'cultura' | 'mundo', string[]> = {
   desporto: ['desporto', 'desportos', 'futebol', 'modalidades', 'basquetebol', 'andebol', 'hoquei', 'atletismo', 'tenis', 'ciclismo', 'formula 1', 'girabola', 'liga dos campeoes', 'i liga', 'mundial', 'can', 'benfica', 'sporting', 'fc porto', 'petro de luanda', '1o de agosto', 'selecao nacional', 'palancas negras', 'jogos olimpicos', 'judo', 'motores'],
@@ -397,7 +398,6 @@ const AI_IMPORTANT = ['lanca', 'lancou', 'lancamento', 'apresenta', 'novo modelo
   'introducing', 'announces', 'unveils', 'new model', 'open source', 'codigo aberto', 'open weights', 'gpt', 'claude', 'gemini', 'llama', 'qwen',
   'deepseek', 'mistral', 'grok', 'regulacao', 'regulamento', 'ai act', 'lei', 'regulation', 'safety', 'seguranca', 'investimento', 'investment',
   'funding', 'aquisicao', 'acquisition', 'benchmark', 'research', 'investigacao', 'paper', 'agentes', 'agents', 'reasoning', 'raciocinio'];
-const AI_IMPORTANT_RE = wordRe(AI_IMPORTANT);
 
 /**
  * Pontuação das notícias de IA: peso da fonte (laboratórios e revistas de referência), importância do assunto,
@@ -423,7 +423,6 @@ export function aiRelevance(c: Cluster, weights: Record<string, number>, now = D
 export function rankAi(clusters: Cluster[], weights: Record<string, number>, now = Date.now(), interests: Record<string, number> = {}, read: Set<string> = new Set()): Cluster[] {
   return clusters.map((c) => [c, aiRelevance(c, weights, now, interests, read)] as const).sort((x, y) => y[1] - x[1]).map(([c]) => c);
 }
-export const isImportantAi = (title: string) => AI_IMPORTANT_RE.test(fold(title));
 
 /** Notícias relacionadas: títulos parecidos (mas não a mesma notícia), ou da mesma secção. */
 export function related(target: Pick<Item, 'title' | 'url' | 'sections'>, pool: Item[], n = 4): Item[] {

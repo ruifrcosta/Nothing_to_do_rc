@@ -1,0 +1,5 @@
+Abra os PDF do telefone num leitor rápido, com miniaturas das páginas, procura no documento e salto para qualquer página.
+
+Junte documentos e partilhe o resultado.
+
+Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

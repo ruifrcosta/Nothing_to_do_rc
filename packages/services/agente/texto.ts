@@ -1,7 +1,8 @@
+import { fold } from '@nothing/core/texto';
 // Texto para o agente: sem acentos, palavras com significado e raízes curtas, para comparar pedidos com
 // ferramentas sem modelo nem vectores (cabe em qualquer telefone).
 
-export const fold = (s: string) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export { fold };
 
 const STOP = new Set(('a o os as um uma uns umas de do da dos das em no na nos nas por para pra com sem que se e ou mas nao sim me te lhe '
   + 'meu minha meus minhas teu tua seu sua eu tu ele ela nos vos eles elas isto isso aquilo este esta esse essa como quando onde qual quais '
@@ -32,7 +33,8 @@ export const SYNONYMS: Record<string, string[]> = {
   copo: ['agua'], beber: ['agua'], bebi: ['agua'], jejuar: ['jejum'], comer: ['refeicao', 'calorias'], comi: ['refeicao', 'calorias'],
   treinar: ['treino'], exercicio: ['treino'], correr: ['treino'], dormir: ['sono'], dormi: ['sono'], calendario: ['agenda'],
   reuniao: ['agenda', 'evento'], compromisso: ['agenda'], lembrete: ['lembrar'], chover: ['tempo'], chuva: ['tempo'], clima: ['tempo'],
-  telefona: ['ligar'], telefonar: ['ligar'], chama: ['ligar'], noticia: ['noticias'], novidades: ['noticias'], silencio: ['toque'],
+  treinei: ['treino'], treinos: ['treino'], corri: ['treino'], caminhei: ['passos'], andei: ['passos'], gastei: ['despesas'], gastos: ['despesas'],
+  pesei: ['peso'], fiz: ['feitas'], telefona: ['ligar'], telefonar: ['ligar'], chama: ['ligar'], noticia: ['noticias'], novidades: ['noticias'], silencio: ['toque'],
 };
 
 /** Palavras do pedido mais os sinónimos. */

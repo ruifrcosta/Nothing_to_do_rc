@@ -11,6 +11,8 @@ import { useTheme } from './theme';
 import { canConsumeLaunchLink, consumeLaunchLink, moveToBack, refreshAppShortcuts, reportShortcutUsed } from './appShortcuts';
 import { consumeAliasLink } from './launchAlias';
 import { soloRoot } from './solo';
+import { buildHomeLink, buildTaskLink, parseHomeLink, parseTaskLink, rootModuleOf } from './appTasks';
+import { consumeTaskLink, describeTask, frontRoot, isFrontRoot, moveTaskToBack, onTaskLink, openLauncher, openTarget, openTask, taskApp } from './tasks';
 import { HOME_KEY, activeKey, backOutcome, depthOf, initialNavState, navReducer, serializeTasks, topRoute, type NavState, type Route } from './navState';
 
 export type { Motion, NavState, Route } from './navState';
@@ -73,33 +75,54 @@ const StateCtx = createContext<NavState>(initialNavState());
 export type ScreenScopeValue = { ctx: string; route: Route; depth: number; active: boolean };
 const ScopeCtx = createContext<ScreenScopeValue | null>(null);
 export const ScreenScope = ScopeCtx.Provider;
-/** true enquanto o ecrã está à frente; false quando a app está em segundo plano (escondida). */
-export function useScreenActive() {
-  const s = useContext(ScopeCtx);
-  return s ? s.active : true;
-}
+
+/**
+ * Superfície React a que o ecrã pertence: null no launcher, o nome da app numa tarefa própria do Android
+ * (docs/APPS-REAIS.md). O JavaScript é partilhado entre superfícies; o voltar e as ligações não.
+ */
+const RootCtx = createContext<string | null>(null);
+export const useRootApp = () => useContext(RootCtx);
 
 // ---------- botão de voltar
 
-/** Contexto à frente, lido pelos tratamentos do voltar (actualizado depois de cada mudança). */
-let frontCtx: string = HOME_KEY;
+/** Contexto à frente em cada superfície ('' é o launcher), lido pelos tratamentos do voltar. */
+const frontCtx = new Map<string, string>();
+const rootKey = (app: string | null) => app ?? '';
 /** Ecrãs que querem tratar o botão de voltar primeiro (por exemplo, o navegador volta à página anterior). */
-const backInterceptors: { fn: () => boolean; ctx?: string }[] = [];
-/** Dá a vez aos ecrãs que tratam o voltar (só os da app à frente e as camadas globais); devolve true se algum tratou. */
-export function runBackInterceptors() {
+const backInterceptors: { fn: () => boolean; ctx?: string; root: string }[] = [];
+/**
+ * Dá a vez aos ecrãs que tratam o voltar (só os da app à frente na superfície indicada, ou na que está à frente,
+ * e as camadas globais dessa superfície); devolve true se algum tratou.
+ */
+export function runBackInterceptors(root?: string | null) {
+  const key = rootKey(root === undefined ? frontRoot() : root);
+  const front = frontCtx.get(key) ?? HOME_KEY;
   for (let i = backInterceptors.length - 1; i >= 0; i--) {
     const h = backInterceptors[i];
-    if (h.ctx !== undefined && h.ctx !== frontCtx) continue;
+    if (h.root !== key) continue;
+    if (h.ctx !== undefined && h.ctx !== front) continue;
     if (h.fn()) return true;
   }
   return false;
 }
 
 const TASKS_KEY = 'nav:tasks';
-const LINK = /^nothingapp:\/\/m\/([a-z]+)(?:\/([a-z]+))?/i;
+/** Pilhas de uma app na sua tarefa própria, para retomar onde estava se o Android fechar o processo. */
+const taskKey = (app: string) => `nav:tarefa:${app}`;
+const isModule = (id: string) => !!getModule(id);
+/** Resultado do voltar na raiz de uma app numa tarefa própria: sai da app (a tarefa vai para trás). */
+const LEAVES: readonly string[] = ['external', 'home', 'none'];
 
-/** Navegação em pilhas por app, sem dependência de URL, igual em Android, iOS e Web. */
-export function NavProvider({ children }: { children: React.ReactNode }) {
+export type NavTask = { app: string; link?: string | null };
+
+/**
+ * Navegação em pilhas por app, sem dependência de URL, igual em Android, iOS e Web.
+ * Com `task`, é a navegação de uma app na sua tarefa própria do Android: abre directamente na app, o voltar na raiz
+ * manda a tarefa para trás, e o que é de outra app ou do launcher abre lá (docs/APPS-REAIS.md).
+ */
+export function NavProvider({ children, task }: { children: React.ReactNode; task?: NavTask }) {
+  const rootApp = task?.app ?? null;
+  const taskRoot = task ? rootModuleOf(taskApp(task.app), isModule) : null;
   const [state, dispatch] = useReducer(navReducer, undefined, initialNavState);
   const [central, setCentral] = useState<CentralState>(null);
   const [recents, setRecents] = useState(false);
@@ -111,7 +134,7 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
   /** Central aberta de fora (pega do painel por cima de outra app): ao fechar, o telefone volta a essa app. */
   const centralExternal = useRef(false);
 
-  frontCtx = activeKey(state);
+  frontCtx.set(rootKey(rootApp), activeKey(state));
 
   const openCentral = useCallback((tab: CentralTab = 'notificacoes', via: 'toque' | 'arrasto' = 'toque') => {
     setRecents(false);
@@ -124,13 +147,22 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const go = useCallback((moduleId: string | null, screen = 'index', params: Record<string, unknown> = {}) => {
+    // Apps com tarefa própria abrem na tarefa delas; numa tarefa, o que é do launcher abre no launcher.
+    const target = openTarget(rootApp, moduleId);
+    if (target.kind === 'task' && moduleId) {
+      if (openTask(target.app, buildTaskLink(moduleId, screen, params))) { track(moduleId, screen); setRecents(false); return; }
+    } else if (target.kind === 'launcher') {
+      const link = moduleId ? buildTaskLink(moduleId, screen, params)
+        : screen === 'central' ? `nothingapp://central` : buildHomeLink(screen, params);
+      if (openLauncher(link)) return;
+    }
     // A Central abre por cima do ecrã actual, em vez de ser um ecrã da pilha.
     if (moduleId === null && screen === 'central') { openCentral(params.tab === 'controlo' ? 'controlo' : 'notificacoes'); return; }
     if (moduleId) track(moduleId, screen);
     markNav(moduleId, screen);
     setRecents(false);
     dispatch({ type: 'go', moduleId, screen, params });
-  }, [openCentral]);
+  }, [openCentral, rootApp]);
   /** Troca o ecrã actual sem empilhar (por exemplo, capítulo seguinte). */
   const replace = useCallback((moduleId: string | null, screen = 'index', params: Record<string, unknown> = {}) => {
     markNav(moduleId, screen);
@@ -139,7 +171,11 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
   /** Guarda estado no ecrã actual (separador, pesquisa, filtro) para não se perder ao voltar. */
   const setParams = useCallback((patch: Record<string, unknown>) => dispatch({ type: 'setParams', patch }), []);
   const setParamsAt = useCallback((ctx: string, key: number | undefined, patch: Record<string, unknown>) => dispatch({ type: 'setParams', ctx, key, patch }), []);
-  const back = useCallback(() => dispatch({ type: 'back' }), []);
+  const back = useCallback(() => {
+    // Na raiz de uma app com tarefa própria, voltar sai da app sem perder onde estava.
+    if (rootApp && LEAVES.includes(backOutcome(live.current))) { moveTaskToBack(rootApp); return; }
+    dispatch({ type: 'back' });
+  }, [rootApp]);
   const reset = useCallback(() => { setRecents(false); dispatch({ type: 'home' }); }, []);
   const closeApp = useCallback((moduleId: string) => dispatch({ type: 'close', moduleId }), []);
   const closeAllApps = useCallback(() => dispatch({ type: 'closeAll' }), []);
@@ -149,7 +185,7 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
 
   // Botão de início do telefone: volta à página inicial do NOTHING; as apps continuam nos Recentes.
   useEffect(() => {
-    if (!Ponto?.addListener) return;
+    if (rootApp || !Ponto?.addListener) return;
     let sub: { remove: () => void } | null = null;
     try {
       sub = Ponto.addListener('onHome', () => {
@@ -164,27 +200,33 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
 
   // Ligações nothingapp://m/<app>/<ecrã>: atalhos das Definições rápidas, atalhos fixos noutros launchers e
   // atalhos do toque sem largar no ícone. Abertas de fora, voltar na raiz devolve o telefone a quem as abriu.
+  // Numa tarefa própria, as ligações chegam pela própria tarefa (AppTaskActivity), nunca pelas do launcher.
   useEffect(() => {
+    if (rootApp) return;
     const open = (url?: string | null) => {
       if (!url) return;
       const api = parseApiUrl(url);
       if (api) { runApi(api).catch(() => {}); return; }
       // nothingapp://central: a pega do painel (Overlay.kt) abre o centro de controlo por cima da app em uso.
       if (/^nothingapp:\/\/central\b/i.test(url)) { openCentral('controlo', 'arrasto'); centralExternal.current = true; return; }
-      const m = url.match(LINK);
-      if (!m) return;
-      const id = m[1].toLowerCase();
-      if (!getModule(id)) return;
-      const screen = m[2] ?? 'index';
+      const home = parseHomeLink(url);
+      if (home) { setCentral(null); setRecents(false); dispatch({ type: 'go', moduleId: null, screen: home.screen, params: home.params }); return; }
+      const link = parseTaskLink(url, isModule);
+      if (!link) return;
+      const { moduleId: id, screen, params } = link;
       track(id, screen);
       reportShortcutUsed(id);
       setCentral(null);
       setRecents(false);
-      dispatch({ type: 'go', moduleId: id, screen, params: {}, external: !isDefaultLauncher() });
+      // Módulo de uma app com tarefa própria: abre lá (o Android já o faz sozinho na maior parte dos casos).
+      const target = openTarget(null, id);
+      if (target.kind === 'task' && openTask(target.app, buildTaskLink(id, screen, params))) return;
+      dispatch({ type: 'go', moduleId: id, screen, params, external: !isDefaultLauncher() });
     };
     // No Android, a ligação lê-se e limpa-se na própria actividade: não reabre a app quando o NOTHING volta à frente.
+    // As ligações são lidas da actividade da frente: só quando é o launcher.
     const native = canConsumeLaunchLink();
-    const consume = () => { open(consumeLaunchLink()); open(consumeAliasLink()); };
+    const consume = () => { if (!isFrontRoot(null)) return; open(consumeLaunchLink()); open(consumeAliasLink()); };
     if (native) consume();
     else Linking.getInitialURL().then(open).catch(() => {});
     const sub = Linking.addEventListener('url', (e) => { if (native) consume(); else open(e.url); });
@@ -194,15 +236,18 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
 
   // Atalhos do ícone do NOTHING com as apps mais usadas (no máximo de 6 em 6 horas, e só se mudarem).
   useEffect(() => {
+    if (rootApp) return;
     const t = setTimeout(() => { refreshAppShortcuts(theme.accent).catch(() => {}); }, 5000);
     const sub = AppState.addEventListener('change', (st) => { if (st === 'active') refreshAppShortcuts(theme.accent).catch(() => {}); });
     return () => { clearTimeout(t); sub.remove(); };
   }, [theme.accent]);
 
   // Repor as apps que estavam abertas quando o Android fechou o NOTHING (ficam nos Recentes, sem abrir).
+  // Numa tarefa própria, repõe só as pilhas dessa tarefa.
+  const storeKey = rootApp ? taskKey(rootApp) : TASKS_KEY;
   const [restored, setRestored] = useState(false);
   useEffect(() => {
-    load<{ apps?: Record<string, Route[]>; order?: string[] } | null>(TASKS_KEY, null).then((saved) => {
+    load<{ apps?: Record<string, Route[]>; order?: string[] } | null>(storeKey, null).then((saved) => {
       if (!saved || !Array.isArray(saved.order) || !saved.apps || typeof saved.apps !== 'object') return;
       const order = saved.order.filter((id) => typeof id === 'string' && !!getModule(id));
       const apps: Record<string, Route[]> = {};
@@ -215,13 +260,14 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
   }, []);
   useEffect(() => {
     if (!restored) return;
-    const t = setTimeout(() => { try { save(TASKS_KEY, serializeTasks(live.current)); } catch {} }, 1200);
+    const t = setTimeout(() => { try { save(storeKey, serializeTasks(live.current)); } catch {} }, 1200);
     return () => clearTimeout(t);
   }, [restored, state.apps, state.order]);
 
   // App autónoma: abre directamente na sua app, como raiz; voltar na raiz manda a app para trás
   // e, ao regressar, a app volta a abrir (nunca mostra um ecrã inicial).
   useEffect(() => {
+    if (task) return;
     const root = soloRoot();
     if (!root || !getModule(root)) return;
     const show = () => { if (live.current.active == null) dispatch({ type: 'go', moduleId: root, screen: 'index', params: {}, external: true }); };
@@ -229,21 +275,50 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
     const sub = AppState.addEventListener('change', (st) => { if (st === 'active') show(); });
     return () => sub.remove();
   }, []);
-  // Sem ecrã inicial, nenhuma acção pode deixar a app autónoma sem app à frente (fechar a app no ecrã de erro,
-  // ir ao início, voltar da última app): a primeira app reabre logo, em vez de um ecrã vazio.
+  // Sem ecrã inicial, nenhuma acção pode deixar a app autónoma (ou a tarefa própria) sem app à frente (fechar a app
+  // no ecrã de erro, ir ao início, voltar da última app): a primeira app reabre logo, em vez de um ecrã vazio.
   useEffect(() => {
-    const root = soloRoot();
-    if (!root || state.active != null || !getModule(root)) return;
+    const root = task ? taskRoot : soloRoot();
+    if (!root || state.active != null || !getModule(root) || (task && !restored)) return;
     dispatch({ type: 'go', moduleId: root, screen: 'index', params: {}, external: true });
-  }, [state.active]);
+  }, [state.active, restored]);
+
+  // Tarefa própria: depois de repor as pilhas, abre a ligação com que a tarefa foi aberta e as que chegarem depois
+  // (ícone, atalho, outra app). Uma ligação para a própria app retoma onde estava; com ecrã, empilha-o.
+  useEffect(() => {
+    if (!task || !restored) return;
+    const open = (url: string | null | undefined) => {
+      const link = parseTaskLink(url, isModule);
+      if (!link) return;
+      track(link.moduleId, link.screen);
+      dispatch({ type: 'go', moduleId: link.moduleId, screen: link.screen, params: link.params, external: true });
+    };
+    open(task.link);
+    open(consumeTaskLink(task.app));
+    return onTaskLink(task.app, open);
+  }, [restored]);
+
+  // Nome e cor da tarefa nos Recentes: a app à frente dentro da tarefa e o fundo do tema.
+  const activeTitle = state.active ? getModule(state.active)?.title ?? null : null;
+  useEffect(() => {
+    if (!rootApp) return;
+    describeTask(rootApp, activeTitle ?? taskApp(rootApp)?.nome ?? null, theme.bg);
+  }, [rootApp, activeTitle, theme.bg]);
 
   // Voltar do Android: as folhas (Modal) fecham primeiro sozinhas; depois a Central, os Recentes e os ecrãs que
   // tratam o voltar; depois o ecrã anterior da app; na raiz, a app que a abriu ou o ecrã inicial. Sendo o NOTHING
   // o ecrã inicial, o voltar no início não faz nada; não sendo, manda o NOTHING para trás sem o fechar.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (runBackInterceptors()) return true;
+      // O voltar é global no JavaScript: só a superfície que está à frente o trata.
+      if (!isFrontRoot(rootApp)) return false;
+      if (runBackInterceptors(rootApp)) return true;
       const out = backOutcome(live.current);
+      if (rootApp) {
+        if (LEAVES.includes(out)) { moveTaskToBack(rootApp); return true; }
+        dispatch({ type: 'back' });
+        return true;
+      }
       if (out === 'none') return isDefaultLauncher() ? true : moveToBack();
       dispatch({ type: 'back' });
       if (out === 'external') moveToBack();
@@ -257,11 +332,13 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
   }), [go, back, reset, replace, setParams, closeApp, closeAllApps, switchTo, openCentral, closeCentral, showRecents, hideRecents, setParamsAt]);
   const shared = useMemo<Shared>(() => ({ central, recents, homeTick }), [central, recents, homeTick]);
   return (
-    <ActionsCtx.Provider value={actions}>
-      <SharedCtx.Provider value={shared}>
-        <StateCtx.Provider value={state}>{children}</StateCtx.Provider>
-      </SharedCtx.Provider>
-    </ActionsCtx.Provider>
+    <RootCtx.Provider value={rootApp}>
+      <ActionsCtx.Provider value={actions}>
+        <SharedCtx.Provider value={shared}>
+          <StateCtx.Provider value={state}>{children}</StateCtx.Provider>
+        </SharedCtx.Provider>
+      </ActionsCtx.Provider>
+    </RootCtx.Provider>
   );
 }
 
@@ -296,11 +373,12 @@ export function useBackIntercept(fn: () => boolean) {
   const ref = React.useRef(fn);
   ref.current = fn;
   const ctx = useContext(ScopeCtx)?.ctx;
+  const root = rootKey(useContext(RootCtx));
   useEffect(() => {
-    const h = { fn: () => ref.current(), ctx };
+    const h = { fn: () => ref.current(), ctx, root };
     backInterceptors.push(h);
     return () => { const i = backInterceptors.indexOf(h); if (i >= 0) backInterceptors.splice(i, 1); };
-  }, [ctx]);
+  }, [ctx, root]);
 }
 
 /** Estado guardado nos parâmetros do ecrã: sobrevive a ir a outro ecrã e voltar. */

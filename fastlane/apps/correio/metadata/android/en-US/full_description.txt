@@ -1,0 +1,7 @@
+Read and send email with any account that offers IMAP and SMTP: work mail, your internet provider or services that issue app passwords.
+
+Inboxes, folders, search, attachments and new mail alerts.
+
+Accounts are set up on the phone only.
+
+Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

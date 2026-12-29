@@ -1,0 +1,21 @@
+{
+  "categorias": [
+    "Multimedia",
+    "Reading"
+  ],
+  "pt-PT": {
+    "curta": "Anime e manga de fontes oficiais e licenciadas.",
+    "completa": "Pesquise anime e manga, veja fichas, temporadas e capítulos, e acompanhe o que está a ver ou a ler.\n\nAs fichas vêm de bases de dados públicas. Para ver ou ler, a app abre os serviços oficiais e licenciados. A app não aloja nem distribui episódios ou capítulos."
+  },
+  "en-US": {
+    "titulo": "NOTHING Anime and Manga",
+    "curta": "Anime and manga from official and licensed sources.",
+    "completa": "Search anime and manga, browse details, seasons and chapters, and keep track of what you are watching or reading.\n\nDetails come from public databases. To watch or read, the app opens the official, licensed services. The app does not host or distribute episodes or chapters."
+  },
+  "novidades": {
+    "1.0.2": {
+      "pt-PT": "Primeira versão publicada nas lojas de apps.",
+      "en-US": "First version published in app stores."
+    }
+  }
+}

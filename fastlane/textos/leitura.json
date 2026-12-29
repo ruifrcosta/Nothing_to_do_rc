@@ -1,0 +1,20 @@
+{
+  "categorias": [
+    "Reading"
+  ],
+  "pt-PT": {
+    "curta": "Livros e textos de domínio público.",
+    "completa": "Livros de domínio público de bibliotecas abertas como Project Gutenberg, Standard Ebooks, Wikisource e Internet Archive, e audiolivros do LibriVox.\n\nLeitor com tamanho de letra, tema e marcadores. O progresso fica guardado no telefone."
+  },
+  "en-US": {
+    "titulo": "NOTHING Reading",
+    "curta": "Public domain books and texts.",
+    "completa": "Public domain books from open libraries such as Project Gutenberg, Standard Ebooks, Wikisource and the Internet Archive, plus LibriVox audiobooks.\n\nReader with font size, theme and bookmarks. Your progress is saved on the phone."
+  },
+  "novidades": {
+    "1.0.2": {
+      "pt-PT": "Primeira versão publicada nas lojas de apps.",
+      "en-US": "First version published in app stores."
+    }
+  }
+}

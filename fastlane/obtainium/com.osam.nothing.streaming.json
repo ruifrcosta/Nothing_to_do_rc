@@ -1,0 +1,9 @@
+{
+  "id": "com.osam.nothing.streaming",
+  "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+  "author": "ruifrcosta",
+  "name": "NOTHING Filmes e séries",
+  "preferredApkIndex": 0,
+  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Filmes e séries \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-streaming\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Filmes e séries\"}",
+  "overrideSource": "GitHub"
+}

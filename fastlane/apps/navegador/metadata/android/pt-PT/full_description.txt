@@ -1,0 +1,7 @@
+Navegador leve com favoritos e histórico.
+
+Leitor de vídeo próprio, com janela flutuante.
+
+Bloqueio de anúncios e rastreadores opcional, com uma VPN local: os pedidos são filtrados no próprio telefone e não passam por nenhum servidor externo.
+
+Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

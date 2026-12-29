@@ -8,8 +8,26 @@ import type { Placed } from '../widgetRegistry';
 
 export type LayoutInfo = { id: HomeStyle; label: string; desc: string; novo?: boolean; umaMao: string };
 
+/** Grupos da galeria: cada disposição e cada predefinição pertence a um. */
+export type Grupo = 'minimo' | 'lista' | 'mosaico' | 'widgets' | 'tipografico';
+export const GRUPOS: { id: Grupo; nome: string; nota: string }[] = [
+  { id: 'minimo', nome: 'Mínimo', nota: 'Pouco no ecrã, relógio e o essencial.' },
+  { id: 'lista', nome: 'Lista', nota: 'Nomes das apps em letra grande e índice alfabético.' },
+  { id: 'mosaico', nome: 'Mosaico', nota: 'Blocos e colunas de widgets com dados reais.' },
+  { id: 'widgets', nome: 'Widgets', nota: 'Páginas livres de widgets e apps.' },
+  { id: 'tipografico', nome: 'Tipográfico', nota: 'Revista, matriz de pontos e linha do tempo.' },
+];
+/** Grupo de cada disposição. */
+export const GRUPO_DA_DISPOSICAO: Record<HomeStyle, Grupo> = {
+  lista: 'lista', minimal: 'minimo', foco: 'minimo', periferico: 'minimo', laterais: 'minimo',
+  mosaico: 'mosaico', colunas: 'mosaico', painel: 'mosaico',
+  widgets: 'widgets', grelha: 'widgets', inteligente: 'widgets', paginas: 'widgets',
+  editorial: 'tipografico', matriz: 'tipografico', linha: 'tipografico',
+};
+
 export const LAYOUTS: LayoutInfo[] = [
   { id: 'widgets', label: 'Widgets', desc: 'Grelha livre de widgets com dados reais, várias páginas.', umaMao: 'Deslize para baixo em qualquer ponto para as notificações.' },
+  { id: 'lista', label: 'Lista', desc: 'Favoritas em letra grande, índice alfabético na beira e notificações na linha.', novo: true, umaMao: 'O índice fica na beira, onde o polegar chega sem esticar.' },
   { id: 'mosaico', label: 'Mosaico', desc: 'Widgets em blocos de tamanhos diferentes, encaixados como um mosaico.', novo: true, umaMao: 'O bloco grande fica ao alcance do polegar.' },
   { id: 'colunas', label: 'Colunas', desc: 'Duas colunas de widgets que descem lado a lado.', novo: true, umaMao: 'Cada coluna lê-se de cima para baixo com uma só mão.' },
   { id: 'foco', label: 'Foco', desc: 'Um só widget grande, o que mais interessa agora, e a barra FDAIE.', novo: true, umaMao: 'Tudo cabe num ecrã, sem rolar.' },
@@ -61,9 +79,37 @@ export type Preset = {
   pages: W[][];
   /** Tema do catálogo (tema:estilo) e cor de destaque livre (tema:destaque); null mantém a cor do tema. */
   theme: { estilo: string; destaque: string | null } | null;
+  /** Grupo na galeria; por omissão, o da disposição. */
+  grupo?: Grupo;
 };
 
+/** Grupo de uma predefinição na galeria. */
+export const grupoDe = (p: Pick<Preset, 'style' | 'grupo'>): Grupo => p.grupo ?? GRUPO_DA_DISPOSICAO[p.style] ?? 'widgets';
+
+/** Predefinições agrupadas pela ordem de GRUPOS, sem grupos vazios. */
+export function presetsPorGrupo(lista: Preset[] = PRESETS): { grupo: (typeof GRUPOS)[number]; presets: Preset[] }[] {
+  return GRUPOS.map((g) => ({ grupo: g, presets: lista.filter((p) => grupoDe(p) === g.id) })).filter((x) => x.presets.length > 0);
+}
+
 export const PRESETS: Preset[] = [
+  {
+    id: 'fdaie', name: 'FDAIE', desc: 'A identidade de origem: relógio com o Cursor, agenda, saúde e música, em grafite e brasa.', style: 'widgets',
+    prefs: { clockPos: 'topo', barPos: 'topo', dockPos: 'fundo', homeCols: 0, homeRows: 0, labels: true },
+    pages: [[['agenda-contagem', 4, 1], ['saude-hoje', 2, 2], ['musica-agora', 2, 2], ['tarefas-hoje', 4, 2]], [['citacao', 4, 2], ['nota-fixada', 2, 2], ['jejum', 2, 2]]],
+    theme: { estilo: 'fdaie', destaque: null },
+  },
+  {
+    id: 'lista', name: 'Lista', desc: 'Só nomes, em letra grande, e um índice alfabético. Sem ícones nem cartões.', style: 'lista',
+    prefs: { clockPos: 'topo', barPos: 'flutuante', dockPos: 'escondida', labels: true },
+    pages: [[['agenda-contagem', 4, 1]]],
+    theme: { estilo: 'lista', destaque: null },
+  },
+  {
+    id: 'lista-papel', name: 'Lista clara', desc: 'A Lista em papel quente, com o cobalto como destaque.', style: 'lista',
+    prefs: { clockPos: 'topo', barPos: 'flutuante', dockPos: 'escondida', labels: true },
+    pages: [[['agenda-contagem', 4, 1]]],
+    theme: { estilo: 'fdaie-papel', destaque: null },
+  },
   {
     id: 'classico', name: 'NOTHING', desc: 'Relógio em pontos, saúde do dia e música, no tema de origem.', style: 'widgets',
     prefs: { clockPos: 'topo', barPos: 'topo', dockPos: 'fundo', homeCols: 0, homeRows: 0, labels: true },

@@ -1,0 +1,1 @@
+Correio com contas IMAP e SMTP reais.

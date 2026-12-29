@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, AppState, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { registerModule, type ScreenProps } from '@nothing/core/registry';
-import { MODELS, cancelDownload, chat, llmErrorText, stopGenerating, structured, useLlm, useModelManager, warmUp, type ChatMsg, type LlmState } from '@nothing/core/llm';
+import { MODELS, cancelDownload, chat, llmErrorText, stopGenerating, structured, useLlm, useModelManager, type ChatMsg, type LlmState } from '@nothing/core/llm';
 import { ModelsScreen } from './ModelsScreen';
 import { load, save } from '@nothing/core/storage';
 import { useNav } from '@nothing/core/nav';
@@ -33,7 +33,7 @@ import { LOCK_STYLES, getLockLook, setLockLook } from '../../system';
 import { readEvents } from '@nothing/app-agenda';
 import * as Calendar from 'expo-calendar/legacy';
 import { Bubble, Button, Card, Chip, Chips, Dot, Field, IconButton, Screen, T } from '@nothing/ui/kit';
-import { readDeviceSpecs, type DeviceSpecs } from '@nothing/core/device';
+import { type DeviceSpecs } from '@nothing/core/device';
 import { safeModeActive } from '../../safeMode';
 import { getSafeMode } from '@nothing/services/dados/saude-app';
 import { getTool, listTools, type ToolContext } from '@nothing/services/agente/tools';
@@ -43,7 +43,9 @@ import { loadToolWeights, recordToolFeedback } from '@nothing/services/agente/fe
 import { getCanAct } from '@nothing/services/agente/settings';
 import { onProactiveChange, saveTrace, takeNewCards, type AgentCard, type CardSuggestion } from '@nothing/services/agente/proactivos';
 import { useProactiveAgents } from '../../agentes/scheduler';
-import { routeFor } from './agentRoute';
+import { routeFor, rotaRapida } from './agentRoute';
+import { completar, normalizar, pronta, type Rota } from '@nothing/services/agente/intencao';
+import { canWarm as canWarmBase, prepararAgente } from '@nothing/services/agente/aquecer';
 import { openSetup } from '@nothing/services/setup/store';
 import { AgentCardView, AgentRunView, emptyTrace, undoKey, undos } from './agentChat';
 
@@ -56,8 +58,7 @@ export const WARM_DELAY_MS = 1500;
  * Sem números do aparelho (versão antiga da app), não pré-carrega: o modelo carrega no primeiro pedido.
  */
 export function canWarm(modelBytes: number, d: Pick<DeviceSpecs, 'availRam' | 'lowMemory' | 'lowRamDevice'> | null): boolean {
-  if (!d || d.lowMemory || d.lowRamDevice || d.availRam == null || modelBytes <= 0) return false;
-  return d.availRam > modelBytes * 1.5 + 300 * 1048576;
+  return canWarmBase(modelBytes, d);
 }
 
 type Msg = {
@@ -415,7 +416,8 @@ async function device(input: string, d: Device): Promise<string | null> {
   if (/^(musica |radio )?(anterior|musica anterior)$/.test(t) && Ponto?.media().active) return runAction({ type: 'media', id: 'previous' }, d);
   const torch = t.match(/^(ligar|ligue|liga|acender|acende|desligar|desligue|desliga|apagar|apaga) (a )?lanterna$/);
   if (torch) return Ponto ? runAction({ type: 'torch', on: !/^(des|apag)/.test(torch[1]) }, d) : 'A lanterna só funciona na app instalada no Android.';
-  const play = t.match(/^(?:tocar|toca|toque|ouvir|por|poe) (?:a )?(?:radio )?(.+)$/);
+  // "põe/mete" só toca com "rádio" ou "música": "põe um alarme às 7" não é música.
+  const play = t.match(/^(?:tocar|toca|toque|ouvir|(?:por|poe|mete) (?:a )?(?=radio|musica)) ?(?:a )?(?:radio |musica )?(.+)$/);
   if (play) return runAction({ type: 'play', query: play[1] }, d);
   if (/^(bateria|quanta bateria tenho|nivel da bateria)$/.test(t)) return runAction({ type: 'battery' }, d);
   const vol = t.match(/^(?:volume|por o volume|poe o volume)(?: a| em| no)? (\d{1,3})\s*%?$/);
@@ -597,13 +599,10 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
   }, []);
   // Pré-carregar o modelo (centenas de MB) ao abrir chegou a deixar o ecrã 23 s sem aparecer: agora só depois
   // de o ecrã aparecer, com a app à frente, memória livre suficiente e fora do modo seguro.
+  // Além de carregar, lê já o início fixo do prompt do agente: o primeiro pedido não espera por essa leitura.
   useEffect(() => {
     if (llm.status !== 'ready') return;
-    const id = llm.id;
-    const t = setTimeout(() => {
-      if (AppState.currentState !== 'active' || safeModeActive()) return;
-      readDeviceSpecs().then((d) => { if (canWarm(MODELS.find((m) => m.id === id)?.bytes ?? 0, d)) warmUp(); }).catch(() => {});
-    }, WARM_DELAY_MS);
+    const t = setTimeout(() => { prepararAgente(llm, { safe: safeModeActive() }).catch(() => {}); }, WARM_DELAY_MS);
     return () => clearTimeout(t);
   }, [llm.status]); // eslint-disable-line react-hooks/exhaustive-deps
   // Histórico guardado no telefone (últimas 40 mensagens). Perguntas de confirmação não ficam guardadas.
@@ -766,7 +765,7 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
       const context = c ? `Bateria ${c.battery ?? '?'}%. ${c.nextEvent ? `Próximo evento: ${c.nextEvent}. ` : ''}${c.facts.length ? `Sobre a pessoa: ${c.facts.slice(0, 5).join('; ')}.` : ''}`.trim() : undefined;
       const trace = await runAgent(goal, agentHooks(idx), {
         origin: 'agent',
-        model: modelReady ? (msgs, schema, max) => structured(msgs as ChatMsg[], schema, max) : null,
+        model: modelReady ? (msgs, schema, max, onText) => structured(msgs as ChatMsg[], schema, max, onText) : null,
         cancelModel: () => { stopGenerating(); },
         canAct,
         isSafe: (app) => getSafeMode(app),
@@ -781,6 +780,9 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
       patchAgent(idx, trace, false);
       setMsgs(msgsRef.current);
       saveTrace(traceSummary(trace)).catch(() => {});
+      // Falta um valor (por exemplo o texto da mensagem): a resposta seguinte completa o passo.
+      const p = trace.pending ? getTool(trace.pending.tool) : undefined;
+      pendingRef.current = p && trace.pending ? { tool: p, args: trace.pending.args, falta: trace.pending.falta, pergunta: trace.pending.pergunta, confianca: 0.95, origem: 'intencao' } : null;
       return trace.final ?? 'Terminei.';
     } catch (e) {
       return llmErrorText(e);
@@ -862,7 +864,8 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
     }
     const l = await local(q, tasksRef.current);
     if (l) { updateTasks(l.tasks); return l.reply; }
-    return device(q, dev);
+    // Sem cortesias ("podes pôr o volume a 30, por favor" passa a "pôr o volume a 30").
+    return device(normalizar(q).orig || q, dev);
   };
 
   /** Abre o modo de voz em ecrã inteiro. */
@@ -877,6 +880,28 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
   }, [route.params]);
 
   const busyRef = useRef(false);
+  /** Passo à espera de um valor da pessoa (pergunta feita pelo caminho rápido). */
+  const pendingRef = useRef<Rota | null>(null);
+  /** Corre um passo já decidido pelo caminho rápido, com os passos à vista e as regras de sempre. */
+  const runRoute = async (q: string, r: Rota): Promise<string> => {
+    const idx = append({ role: 'assistant', content: q, agent: { trace: emptyTrace(q), running: true } });
+    setTaskRunning(true);
+    try {
+      const canAct = await getCanAct().catch(() => true);
+      const trace = await runSteps(q, [{ tool: r.tool, args: r.args }], agentHooks(idx), {
+        origin: 'agent', canAct, isSafe: (app) => getSafeMode(app),
+        feedback: (t, kind) => { recordToolFeedback(t, kind).catch(() => {}); },
+      });
+      patchAgent(idx, trace, false);
+      setMsgs(msgsRef.current);
+      saveTrace(traceSummary(trace)).catch(() => {});
+      return trace.final ?? 'Terminei.';
+    } finally {
+      const m = msgsRef.current[idx];
+      if (m?.agent?.running) patchAgent(idx, m.agent.trace, false);
+      setTaskRunning(false);
+    }
+  };
   /**
    * Resolve um pedido escrito ou falado. Devolve a resposta final (para o modo de voz a dizer), ou null.
    * Ordem: comandos no telefone primeiro, escolha de acção só para pedidos com cara de comando,
@@ -901,6 +926,28 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
     if (!io) setText('');
     append({ role: 'user', content: q });
     try {
+      // Resposta a uma pergunta do caminho rápido ("O que quer dizer à Ana?"): completa o passo pendente.
+      const pend = pendingRef.current;
+      pendingRef.current = null;
+      if (pend) {
+        const c = completar(pend, q, listTools());
+        if (c?.falta) { pendingRef.current = c; append({ role: 'assistant', content: c.pergunta ?? 'Pode dizer mais?' }); say(c.pergunta ?? ''); return c.pergunta ?? null; }
+        if (c && pronta(c)) { const out = await runRoute(q, c); append({ role: 'assistant', content: out }); say(out); return out; }
+      }
+      // Caminho rápido sem modelo: intenções em português (alarmes, mensagens, dados, notícias, notas...).
+      const weights = await loadToolWeights().catch(() => ({}));
+      const fast = rotaRapida(q, { tools: listTools(), weights, routines: (await routines()).map((r) => r.name) });
+      if (fast?.kind === 'perguntar') {
+        pendingRef.current = fast.rota;
+        const ask = fast.rota.pergunta ?? 'Pode dizer mais?';
+        append({ role: 'assistant', content: ask });
+        say(ask);
+        return ask;
+      }
+      if (fast?.kind === 'correr') {
+        const out = await runGoal(q);
+        if (out !== null) { append({ role: 'assistant', content: out }); say(out); return out; }
+      }
       // Objectivos em vários passos vão ao agente (passos à vista, Desfazer, confirmação no que é externo).
       if (routeFor(q, { tools: listTools(), modelReady: llm.status === 'ready' && !safeModeActive() && !getSafeMode('assistant') }) === 'agent') {
         const out = await runGoal(q);

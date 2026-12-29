@@ -36,5 +36,3 @@ export const SOURCES: Source[] = [
 
 /** Peso de cada fonte na relevância da secção IA. */
 export const SOURCE_WEIGHTS: Record<string, number> = Object.fromEntries(SOURCES.map((s) => [s.id, s.weight ?? 0.5]));
-
-export const sourceById = (id: string) => SOURCES.find((s) => s.id === id);

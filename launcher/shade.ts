@@ -1,4 +1,5 @@
 import { Ponto, PontoStore, PontoSystem } from '@nothing/native';
+import { shade } from '@nothing/native/centro';
 import { expandStatusBar } from '@nothing/core/appShortcuts';
 import { load, save } from '@nothing/core/storage';
 import { centralPrefsNow, setCentralPrefs } from '@nothing/services/central';
@@ -8,6 +9,7 @@ import { centralPrefsNow, setCentralPrefs } from '@nothing/services/central';
  * puxar para baixo abre o painel de notificações do Android; com dois dedos, as definições rápidas.
  *
  * Ordem das tentativas:
+ * 0. com o centro do NOTHING ligado (modules/ponto/centro.ts), abre esse centro, com o tema do NOTHING;
  * 1. StatusBarManager do Android (PontoSystem, SystemTheme.kt), com a permissão normal EXPAND_STATUS_BAR;
  * 2. a mesma chamada na versão anterior da ponte (PontoExtra.expandStatusBar), só para as notificações;
  * 3. a acção do controlo do telefone (Acessibilidade), se a pessoa o ligou.
@@ -21,13 +23,15 @@ const accessibility = (name: 'notifications' | 'quick_settings') =>
 
 /** Há alguma forma de abrir o painel do telefone nesta instalação. */
 export function systemShadeSupported(): boolean {
-  return typeof PontoSystem?.expandNotificationsPanel === 'function'
+  return shade.available()
+    || typeof PontoSystem?.expandNotificationsPanel === 'function'
     || typeof (Ponto as any)?.expandStatusBar === 'function'
     || typeof Ponto?.globalAction === 'function';
 }
 
 /** Abre o painel de notificações do telefone. false se o sistema não deixou. */
 export function openNotificationShade(): boolean {
+  if (safe(() => shade.open(), false)) return true;
   if (safe(() => !!PontoSystem?.expandNotificationsPanel?.(), false)) return true;
   if (expandStatusBar()) return true;
   return accessibility('notifications');
@@ -35,6 +39,7 @@ export function openNotificationShade(): boolean {
 
 /** Abre as definições rápidas do telefone; sem forma directa, abre as notificações (um segundo gesto abre o resto). */
 export function openQuickSettings(): boolean {
+  if (safe(() => shade.open(), false)) return true;
   if (safe(() => !!PontoSystem?.expandQuickSettingsPanel?.(), false)) return true;
   if (accessibility('quick_settings')) return true;
   return openNotificationShade();

@@ -457,7 +457,6 @@ export async function isLearning(): Promise<boolean> {
 /** Chamado por usage.setLearning: um só interruptor para tudo. */
 export function setPausedFlag(p: boolean) { paused = p; if (p) { buffer = []; } }
 
-export async function getKeepQueryText() { keepQueryText = await load<boolean>('learn:queryText', false); return keepQueryText; }
 export async function setKeepQueryText(v: boolean) { keepQueryText = v; await save('learn:queryText', v); }
 
 /** Carrega o que já foi aprendido (uma vez) e resume o que passou dos 90 dias. */
@@ -653,9 +652,6 @@ export function habitsNow(now = Date.now()): Record<string, number> {
 
 export function feedbackList(): Feedback[] { return feedbackRows; }
 
-/** Peso de um botão de sugestão (útil e não útil). */
-export function chipWeight(id: string) { return feedbackWeight(feedbackRows, `chip:${id}`); }
-
 /** Tom das respostas aprendido com os botões útil e não útil. */
 export function learnedStyle(): string | null { return styleHint(feedbackRows); }
 
@@ -680,8 +676,6 @@ export async function setPatternStatus(id: string, status: Pattern['status']) {
   await safeRun('update learn_patterns set status = ? where id = ?', [status, id]);
   emit();
 }
-
-export async function deletePattern(id: string) { await safeRun('delete from learn_patterns where id = ?', [id]); emit(); }
 
 /** Preferências inferidas (actualizadas com o uso) e as que a pessoa confirmou ou editou. */
 export async function learnedFacts(names: (id: string) => string | null): Promise<LearnedFact[]> {

@@ -24,7 +24,7 @@
 // a que decifra com sucesso passa para a frente e é a usada para enviar.
 import nacl from 'tweetnacl';
 import { fromBase64, toBase64, utf8Decode, utf8Encode, type KeyPair } from './crypto';
-import { concatBytes, equalBytes, hkdf, hmacSha512, isAllZero, sha512, u32 } from './kdf';
+import { concatBytes, hkdf, hmacSha512, isAllZero, sha512, u32 } from './kdf';
 
 export const RATCHET_PREFIX = 'e2e2:';
 export const MAX_SKIP = 1000;
@@ -405,13 +405,6 @@ export function decryptFrom(book: SessionBook, prekeys: PrekeyStore, peerId: str
   }
 }
 
-/** Esquece as sessões de um contacto (por exemplo quando a chave dele muda e a pessoa aceita a nova). */
-export function dropSessions(book: SessionBook, peerId: string): SessionBook {
-  const next = { ...book };
-  delete next[peerId];
-  return next;
-}
-
 /** Limpa o que veio do armazenamento. */
 export function cleanBook(v: unknown): SessionBook {
   const out: SessionBook = {};
@@ -423,5 +416,3 @@ export function cleanBook(v: unknown): SessionBook {
   }
   return out;
 }
-
-export const sameKey = (a: Uint8Array, bb: Uint8Array) => equalBytes(a, bb);

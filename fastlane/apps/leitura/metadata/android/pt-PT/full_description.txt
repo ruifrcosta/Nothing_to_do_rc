@@ -1,0 +1,5 @@
+Livros de domínio público de bibliotecas abertas como Project Gutenberg, Standard Ebooks, Wikisource e Internet Archive, e audiolivros do LibriVox.
+
+Leitor com tamanho de letra, tema e marcadores. O progresso fica guardado no telefone.
+
+Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

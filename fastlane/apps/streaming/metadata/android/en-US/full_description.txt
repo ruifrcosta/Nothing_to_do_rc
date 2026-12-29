@@ -1,0 +1,5 @@
+Public domain and openly licensed films, Blender Studio films, the NASA image archive and TV channels with free official streams.
+
+Series details with seasons and episodes. For paid content, the app opens the official service.
+
+Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

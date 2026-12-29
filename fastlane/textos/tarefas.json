@@ -1,0 +1,21 @@
+{
+  "categorias": [
+    "Time",
+    "Writing"
+  ],
+  "pt-PT": {
+    "curta": "Tarefas com prazos, listas e lembretes.",
+    "completa": "Organize tarefas em listas, com prazos, prioridades, repetição e lembretes. Veja o que é para hoje e o que está atrasado.\n\nAs tarefas ficam guardadas no telefone."
+  },
+  "en-US": {
+    "titulo": "NOTHING Tasks",
+    "curta": "Tasks with due dates, lists and reminders.",
+    "completa": "Organise tasks in lists, with due dates, priorities, repeats and reminders. See what is due today and what is overdue.\n\nTasks are stored on the phone."
+  },
+  "novidades": {
+    "1.0.3": {
+      "pt-PT": "Primeira versão publicada nas lojas de apps.",
+      "en-US": "First version published in app stores."
+    }
+  }
+}

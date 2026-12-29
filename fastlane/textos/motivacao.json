@@ -1,0 +1,20 @@
+{
+  "categorias": [
+    "Writing"
+  ],
+  "pt-PT": {
+    "curta": "Frases e objectivos do dia.",
+    "completa": "Uma frase para cada dia e uma lista curta de objectivos para manter o foco.\n\nOs objectivos ficam guardados no telefone."
+  },
+  "en-US": {
+    "titulo": "NOTHING Motivation",
+    "curta": "Daily quotes and goals.",
+    "completa": "A quote for each day and a short list of goals to keep you focused.\n\nYour goals are stored on the phone."
+  },
+  "novidades": {
+    "1.1.2": {
+      "pt-PT": "Primeira versão publicada nas lojas de apps.",
+      "en-US": "First version published in app stores."
+    }
+  }
+}

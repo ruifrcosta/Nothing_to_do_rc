@@ -1,0 +1,20 @@
+{
+  "categorias": [
+    "Time"
+  ],
+  "pt-PT": {
+    "curta": "Calendário do telefone e eventos locais, simples e rápido.",
+    "completa": "A Agenda mostra os calendários do telefone e os eventos guardados só no aparelho, por dia, semana ou mês.\n\nCrie, altere e apague eventos com lembretes. Os calendários das contas que já tem no Android aparecem sem configuração adicional.\n\nOs eventos não saem do telefone."
+  },
+  "en-US": {
+    "titulo": "NOTHING Calendar",
+    "curta": "Your phone calendars and local events, simple and fast.",
+    "completa": "Calendar shows the calendars on your phone and events kept only on the device, by day, week or month.\n\nCreate, edit and delete events with reminders. Calendars from the accounts already on your Android phone appear with no extra setup.\n\nEvents never leave the phone."
+  },
+  "novidades": {
+    "1.0.3": {
+      "pt-PT": "Primeira versão publicada nas lojas de apps.",
+      "en-US": "First version published in app stores."
+    }
+  }
+}

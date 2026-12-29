@@ -40,6 +40,8 @@ Fontes: https://developer.android.com/developer-verification/guides/faq e https:
 
 ## Lojas
 
+Guia completo, com requisitos de cada loja, contas, custos e listas de verificação: docs/DISTRIBUICAO-LOJAS.md. iPhone: docs/IPHONE.md.
+
 | Loja | Conta | Notas |
 |---|---|---|
 | APKPure | Conta de programador APKPure | Envio do APK assinado; aceita apps fora da Play Store |
@@ -47,7 +49,8 @@ Fontes: https://developer.android.com/developer-verification/guides/faq e https:
 | Huawei AppGallery | Conta de programador Huawei, com verificação de identidade | Útil para telefones Huawei com EMUI e HarmonyOS 4 fora da China. A AppGallery da China exige empresa chinesa e certificado de software |
 | Samsung Galaxy Store | Conta Samsung Seller Portal | Revisão manual; participa na verificação de programadores |
 | Play Store | Conta Play Console, 25 USD | Contas pessoais criadas depois de 13 de Novembro de 2023: teste fechado com pelo menos 12 testadores durante 14 dias seguidos antes da produção. Usar a compilação `NOTHING_CANAL=play` |
-| F-Droid e IzzyOnDroid | Pedido de inclusão | Pouco provável: o IzzyOnDroid recusa apps feitas com IA generativa e reserva cerca de 30 MB por app; o F-Droid compila a partir do código e assinala serviços de rede e relatórios de erros |
+| F-Droid e IzzyOnDroid | Pedido de inclusão | Pouco provável: o IzzyOnDroid recusa apps feitas com IA generativa e reserva cerca de 30 MB por app; o F-Droid compila a partir do código e exige uma compilação sem serviços Google. Alternativa pronta: repositório F-Droid próprio (docs/DISTRIBUICAO-LOJAS.md) |
+| Obtainium | Nenhuma | Instala e actualiza a partir dos lançamentos do GitHub; ligações em fastlane/obtainium/ligacoes.txt |
 
 Fontes: https://support.google.com/googleplay/android-developer/answer/14151465 e https://izzyondroid.org/docs/general/AppInclusionPolicy/
 
@@ -66,4 +69,4 @@ Para compilar à mão: Actions, Compilar apps NOTHING, Run workflow, com os nome
 
 ## Ficha para as lojas
 
-Textos e capturas em `fastlane/metadata/android/pt-PT/` (formato usado pela Play Store, F-Droid e IzzyOnDroid).
+Gerada por `node scripts/lojas/gerar-metadados.mjs` a partir de `apps/*/package.json` e dos textos em `fastlane/textos/` (pt-PT e en-US). Launcher em `fastlane/metadata/android/`, cada app em `fastlane/apps/<app>/metadata/android/` (formato usado pela Play Store, F-Droid e IzzyOnDroid). Ao subir a versão de uma app, escrever as novidades em `fastlane/textos/<app>.json` e voltar a correr o gerador; o workflow Ficha das lojas confirma. Detalhes em docs/DISTRIBUICAO-LOJAS.md.

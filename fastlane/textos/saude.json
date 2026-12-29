@@ -1,0 +1,20 @@
+{
+  "categorias": [
+    "Sports & Health"
+  ],
+  "pt-PT": {
+    "curta": "Saúde, jejum, bem-estar e calorias, com ligação ao relógio.",
+    "completa": "O resumo do dia num só ecrã: passos, sono, frequência cardíaca, água e peso.\n\nJejum intermitente com planos e temporizador, registo de bem-estar e diário de calorias, com análise da fotografia da refeição no próprio telefone.\n\nLê dados de relógios e pulseiras através do Health Connect. Os dados de saúde ficam no telefone."
+  },
+  "en-US": {
+    "titulo": "NOTHING Health",
+    "curta": "Health, fasting, wellbeing and calories, connected to your watch.",
+    "completa": "Your day at a glance: steps, sleep, heart rate, water and weight.\n\nIntermittent fasting with plans and a timer, a wellbeing log and a calorie diary, with meal photos analysed on the phone itself.\n\nReads data from watches and bands through Health Connect. Health data stays on the phone."
+  },
+  "novidades": {
+    "1.4.0": {
+      "pt-PT": "Primeira versão publicada nas lojas de apps.",
+      "en-US": "First version published in app stores."
+    }
+  }
+}

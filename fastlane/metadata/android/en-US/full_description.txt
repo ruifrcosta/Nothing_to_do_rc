@@ -1,0 +1,9 @@
+NOTHING is an Android home screen with its own apps: notes, tasks, PDF, calendar, mail, maps, news, radio, music, films and series, reading, health, fasting, workouts, wellbeing, wallet and a store of free apps.
+
+The FDAIE assistant runs on the phone itself, with local language models. Your data stays on the phone; sync and crash reports only work if you turn them on in Settings.
+
+Themes, widgets, home screen layouts, an app drawer and its own notification centre.
+
+Works on Android 8 or later phones and tablets, including Huawei devices with EMUI and HarmonyOS up to version 4.
+
+Every NOTHING app is also available as a standalone app.

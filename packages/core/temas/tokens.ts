@@ -1,4 +1,4 @@
-import type { Densidade, Estilo, FonteId, Modo, Paleta, Raio, Tema, Titulos, Traco } from './modelo';
+import type { Assinatura, Densidade, Estilo, FonteId, Modo, Paleta, Raio, Tema, Titulos, Traco } from './modelo';
 
 /*
  * Tradução de um tema em valores para os ecrãs: cores do modo activo, cantos, traço, espaços, letras,
@@ -14,6 +14,8 @@ export const FONTES: Record<FonteId, { nome: string; regular?: string; negrito?:
   mono: { nome: 'JetBrains Mono', regular: 'JetBrainsMono', negrito: 'JetBrainsMono-Bold' },
 };
 export const FONTE_PONTOS = 'DotoRedondo';
+/** Letra das etiquetas em mono (identidade FDAIE). */
+export const FONTE_ETIQUETA = 'JetBrainsMono';
 
 /** Factor dos cantos: os componentes multiplicam os seus raios de origem por este valor. */
 export const RAIO_FACTOR: Record<Raio, number> = { recto: 0.25, suave: 0.6, redondo: 1, amplo: 1.2 };
@@ -37,6 +39,12 @@ export type Tokens = {
   dotSpacing: number;
   /** Os títulos usam a letra de pontos (que já é grossa). */
   dotIsMatrix: boolean;
+  /** Elemento de assinatura (Cursor do FDAIE, ponto ou nenhum). */
+  signature: Assinatura;
+  /** Letra das etiquetas pequenas (mono) ou undefined para a letra do texto. */
+  label?: string;
+  /** Letra dos números grandes (relógio): a dos títulos em peso normal, para ficar leve e calma. */
+  numeral?: string;
 };
 
 export function tokensDe(e: Estilo, hairline = 0.5): Tokens {
@@ -55,7 +63,18 @@ export function tokensDe(e: Estilo, hairline = 0.5): Tokens {
     dot: titulo,
     dotSpacing: e.titulos === 'pontos' ? 0.5 : e.titulos === 'grotesca' ? -0.4 : 0,
     dotIsMatrix: e.titulos === 'pontos',
+    signature: e.assinatura ?? 'ponto',
+    label: e.etiquetas === 'mono' ? FONTE_ETIQUETA : undefined,
+    numeral: familiaNumeros(e.titulos, e.fonte),
   };
+}
+
+/** Letra dos números grandes: pontos nos temas de pontos; nos outros, a família dos títulos em peso normal. */
+export function familiaNumeros(t: Titulos, corpo: FonteId): string | undefined {
+  if (t === 'pontos') return FONTE_PONTOS;
+  if (t === 'grotesca') return FONTES.grotesca.regular;
+  if (t === 'corpo') return FONTES[corpo]?.regular;
+  return undefined;
 }
 
 export function familiaTitulos(t: Titulos, corpo: FonteId): string | undefined {

@@ -9,7 +9,7 @@ export type SetupId =
   | 'ecra_inicial' | 'notificacoes' | 'definicoes_restritas' | 'acesso_notificacoes' | 'acessibilidade'
   | 'bateria' | 'arranque' | 'utilizacao' | 'alarmes' | 'localizacao' | 'calendario' | 'actividade'
   | 'bluetooth' | 'saude_connect' | 'instalar_apps' | 'vpn' | 'modelo'
-  | 'multimedia' | 'camara' | 'ecra_completo';
+  | 'multimedia' | 'camara' | 'ecra_completo' | 'centro_proprio';
 
 /**
  * Ordem do assistente, da mais importante para a opcional. As definições restritas vêm antes do acesso às
@@ -18,7 +18,7 @@ export type SetupId =
 export const ORDER: SetupId[] = [
   'ecra_inicial', 'notificacoes', 'definicoes_restritas', 'acesso_notificacoes', 'acessibilidade',
   'bateria', 'arranque', 'utilizacao', 'alarmes', 'ecra_completo', 'localizacao', 'calendario', 'multimedia', 'camara', 'actividade',
-  'bluetooth', 'saude_connect', 'instalar_apps', 'vpn', 'modelo',
+  'bluetooth', 'saude_connect', 'instalar_apps', 'vpn', 'centro_proprio', 'modelo',
 ];
 
 export type Importance = 'essencial' | 'recomendado' | 'opcional';
@@ -47,6 +47,7 @@ export const ITEMS: Record<SetupId, ItemDef> = {
   ecra_completo: { id: 'ecra_completo', title: 'Alarme em ecrã completo', reason: 'Para o alarme do Relógio aparecer por cima do ecrã de bloqueio, com Adiar e Parar.', importance: 'recomendado', action: 'Permitir ecrã completo' },
   multimedia: { id: 'multimedia', title: 'Fotografias, vídeos e áudio', reason: 'Para os Ficheiros e a Galeria mostrarem o que está guardado no telefone.', importance: 'recomendado', action: 'Permitir acesso' },
   camara: { id: 'camara', title: 'Câmara', reason: 'Para fotografar refeições nas Calorias e juntar fotografias às Notas, com a câmara do próprio NOTHING.', importance: 'opcional', action: 'Permitir a câmara' },
+  centro_proprio: { id: 'centro_proprio', title: 'Centro do NOTHING', reason: 'Puxar do topo do ecrã, em qualquer app, abre o centro de notificações e controlo com as cores do seu tema, em vez do painel do telefone.', importance: 'opcional', action: 'Ligar o centro' },
   modelo: { id: 'modelo', title: 'Modelo do FDAIE', reason: 'Descarregue um modelo para o FDAIE responder sem Internet.', importance: 'opcional', action: 'Escolher o modelo' },
 };
 
@@ -112,6 +113,8 @@ export function supported(id: SetupId, f: Facts): boolean {
     case 'ecra_completo': return f.sdk >= 34 && f.providers.includes('ecra_completo');
     case 'multimedia': return f.providers.includes('multimedia');
     case 'camara': return f.providers.includes('camara');
+    // Centro próprio: só no launcher fora da Play Store (o serviço sai do manifesto nas outras versões).
+    case 'centro_proprio': return !f.soloApp && f.providers.includes('centro_proprio');
     default: return false;
   }
 }
@@ -156,7 +159,7 @@ export type Scope = 'launcher' | SetupId[];
  */
 export function itemsFor(scope: Scope, f: Facts): SetupId[] {
   const wanted = new Set<SetupId>(scope === 'launcher' ? ORDER : scope);
-  if (wanted.has('acessibilidade') || wanted.has('acesso_notificacoes')) wanted.add('definicoes_restritas');
+  if (wanted.has('acessibilidade') || wanted.has('acesso_notificacoes') || wanted.has('centro_proprio')) wanted.add('definicoes_restritas');
   if (f.sdk > 0 && f.sdk < 31 && wanted.has('localizacao')) wanted.delete('bluetooth');
   return ORDER.filter((id) => wanted.has(id) && supported(id, f));
 }
@@ -169,6 +172,8 @@ export type StatusInput = {
   bluetooth: boolean; health: boolean; install: boolean; vpn: boolean; model: boolean;
   /** Passos trazidos pelas apps (lidos pelos seus fornecedores); em falta contam como por fazer. */
   fullScreen?: boolean; media?: boolean; camera?: boolean;
+  /** Centro próprio ligado no NOTHING e na acessibilidade. */
+  shade?: boolean;
 };
 
 /** O que o NOTHING se lembra da configuração (guardado no telefone). */
@@ -242,6 +247,7 @@ export function stateOf(id: SetupId, s: StatusInput, f: Facts, m: Memory): ItemS
     case 'ecra_completo': return b(!!s.fullScreen);
     case 'multimedia': return b(!!s.media);
     case 'camara': return b(!!s.camera);
+    case 'centro_proprio': return b(!!s.shade);
     default: return 'falta';
   }
 }
@@ -354,6 +360,10 @@ export function deviceHints(id: SetupId, f: Facts): string[] {
     case 'acessibilidade':
       if (f.samsung) out.push('Na Samsung: Acessibilidade, Aplicações instaladas, NOTHING, controlo do telefone pelo FDAIE, e ligue o interruptor.');
       else if (f.huawei) out.push('Na Huawei, procure NOTHING na lista de serviços instalados e ligue o interruptor.');
+      break;
+    case 'centro_proprio':
+      if (f.samsung) out.push('Na Samsung: Acessibilidade, Aplicações instaladas, NOTHING, centro de notificações e controlo, e ligue o interruptor.');
+      else if (f.huawei) out.push('Na Huawei: Acessibilidade, NOTHING, centro de notificações e controlo, e ligue o interruptor.');
       break;
     case 'bateria':
       if (f.samsung) out.push('Na Samsung: Aplicações, NOTHING, Bateria, e escolha Sem restrições.');

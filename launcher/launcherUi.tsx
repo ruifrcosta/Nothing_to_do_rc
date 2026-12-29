@@ -390,9 +390,21 @@ export function Dock({ onOpenDrawer }: { onOpenDrawer?: () => void }) {
       ))}
       <Pressable onPress={() => { tap('light'); openDrawer(); }} accessibilityRole="button" accessibilityLabel="Todas as apps" style={({ pressed }) => ({ width: size + 12, alignItems: 'center', paddingVertical: 8, opacity: pressed ? 0.6 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
         <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: theme.invert, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ width: 22, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
-            {Array.from({ length: 9 }).map((_, i) => <View key={i} style={{ width: 4.6, height: 4.6, borderRadius: 2.3, backgroundColor: i === 4 ? theme.accent : theme.onInvert }} />)}
-          </View>
+          {theme.signature === 'cursor' ? (
+            // Identidade FDAIE: três linhas de texto e o Cursor no fim da última (a lista de todas as apps).
+            <View style={{ width: 22, gap: 4 }}>
+              <View style={{ width: 22, height: 2.4, borderRadius: 1.2, backgroundColor: theme.onInvert }} />
+              <View style={{ width: 16, height: 2.4, borderRadius: 1.2, backgroundColor: theme.onInvert }} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                <View style={{ width: 10, height: 2.4, borderRadius: 1.2, backgroundColor: theme.onInvert }} />
+                <View style={{ width: 2.6, height: 9, borderRadius: 1.3, backgroundColor: theme.accent, marginTop: -6 }} />
+              </View>
+            </View>
+          ) : (
+            <View style={{ width: 22, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+              {Array.from({ length: 9 }).map((_, i) => <View key={i} style={{ width: 4.6, height: 4.6, borderRadius: 2.3, backgroundColor: i === 4 ? theme.accent : theme.onInvert }} />)}
+            </View>
+          )}
         </View>
       </Pressable>
     </View>

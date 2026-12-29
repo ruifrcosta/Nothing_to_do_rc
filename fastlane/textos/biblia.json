@@ -1,0 +1,20 @@
+{
+  "categorias": [
+    "Reading"
+  ],
+  "pt-PT": {
+    "curta": "Leitura da Bíblia em traduções de domínio público.",
+    "completa": "Leia a Bíblia por livro e capítulo, pesquise versículos e guarde marcadores.\n\nUsa traduções de domínio público, obtidas de serviços abertos. Os marcadores ficam no telefone."
+  },
+  "en-US": {
+    "titulo": "NOTHING Bible",
+    "curta": "Read the Bible in public domain translations.",
+    "completa": "Read the Bible by book and chapter, search verses and save bookmarks.\n\nIt uses public domain translations from open services. Bookmarks stay on the phone."
+  },
+  "novidades": {
+    "1.0.2": {
+      "pt-PT": "Primeira versão publicada nas lojas de apps.",
+      "en-US": "First version published in app stores."
+    }
+  }
+}

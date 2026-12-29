@@ -1,0 +1,20 @@
+{
+  "categorias": [
+    "Multimedia"
+  ],
+  "pt-PT": {
+    "curta": "Filmes, séries e televisão de fontes abertas e oficiais.",
+    "completa": "Filmes de domínio público e com licenças abertas, filmes da Blender Studio, o arquivo de imagens da NASA e canais de televisão com emissão oficial gratuita.\n\nFichas de séries com temporadas e episódios. Para conteúdos pagos, a app abre o serviço oficial."
+  },
+  "en-US": {
+    "titulo": "NOTHING Films and Series",
+    "curta": "Films, series and TV from open and official sources.",
+    "completa": "Public domain and openly licensed films, Blender Studio films, the NASA image archive and TV channels with free official streams.\n\nSeries details with seasons and episodes. For paid content, the app opens the official service."
+  },
+  "novidades": {
+    "1.0.2": {
+      "pt-PT": "Primeira versão publicada nas lojas de apps.",
+      "en-US": "First version published in app stores."
+    }
+  }
+}

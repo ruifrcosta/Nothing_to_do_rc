@@ -13,11 +13,11 @@ import { plainFor } from './sessoes';
 import { fallbackText, parseContent } from './conteudo';
 import { makeScheduled } from './agenda';
 import { saveScheduled } from './loja';
+import { foldTrim as fold } from '@nothing/core/texto';
 
 const APP = 'chat';
 const ok = (text: string, data?: unknown): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}) });
 const fail = (text: string, data?: unknown): ToolResult => ({ ok: false, text, ...(data !== undefined ? { data } : {}) });
-const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const nameOf = (c: InboxItem) => (c.is_group ? c.title || 'Grupo' : c.other_name || 'Conversa');
 const msgOf = (e: unknown, fallback: string) => (e instanceof ChatError ? e.message : fallback);
 const SIGNED_OUT = 'Ainda não entrou nas Conversas neste telefone. Abra as Conversas para entrar.';

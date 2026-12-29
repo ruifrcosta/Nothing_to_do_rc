@@ -248,21 +248,6 @@ export function FavGlyph({ on, color, fill }: { on: boolean; color: string; fill
   return <View style={{ width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, borderColor: on ? fill : color, backgroundColor: on ? fill : 'transparent' }} />;
 }
 
-/** Transferir: seta para baixo sobre uma linha. */
-export function DownGlyph({ color, done }: { color: string; done?: boolean }) {
-  return (
-    <View style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'flex-end' }}>
-      {done ? <View style={{ width: 10, height: 6, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: color, transform: [{ rotate: '-45deg' }], marginBottom: 5 }} /> : (
-        <>
-          <View style={{ position: 'absolute', top: 0, width: 2, height: 10, backgroundColor: color, borderRadius: 1 }} />
-          <View style={{ position: 'absolute', top: 4, width: 7, height: 7, borderRightWidth: 2, borderBottomWidth: 2, borderColor: color, transform: [{ rotate: '45deg' }] }} />
-        </>
-      )}
-      <View style={{ width: 14, height: 2, backgroundColor: color, borderRadius: 1 }} />
-    </View>
-  );
-}
-
 /** Transição suave: duas ondas que se cruzam, desenhadas com pontos. */
 export function FadeGlyph({ color }: { color: string }) {
   return (

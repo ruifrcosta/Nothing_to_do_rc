@@ -190,6 +190,8 @@ class MediaListener : NotificationListenerService() {
     private fun changed() {
         MediaState.readFrom(MediaState.controller)
         PlayerWidget.refresh(this)
+        // Centro próprio aberto: actualiza o cartão da música (nada faz com o centro fechado).
+        try { expo.modules.ponto.centro.CentroJanela.aoMudarMedia() } catch (e: Throwable) {}
     }
 
     // Notificações: cada chegada ou saída muda a versão, para a central só reler quando há novidades,
@@ -197,9 +199,11 @@ class MediaListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         Central.version++
         if (sbn != null) try { Central.record(this, sbn) } catch (e: Throwable) {}
+        try { expo.modules.ponto.centro.CentroJanela.aoMudarNotificacoes() } catch (e: Throwable) {}
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         Central.version++
+        try { expo.modules.ponto.centro.CentroJanela.aoMudarNotificacoes() } catch (e: Throwable) {}
     }
 }

@@ -1,3 +1,4 @@
+import { fold } from '@nothing/core/texto';
 /*
  * Inteligência do NOTHING: funções puras (sem modelo, sem React Native), testadas em __tests__/ia.test.ts.
  * Servem de reserva quando o modelo local ainda não foi descarregado, e para pontuar interesse.
@@ -7,7 +8,7 @@ const STOP = new Set(('a o os as um uma uns umas de do da dos das em no na nos n
   'é são foi ser ter tem há como mais menos muito pouco já não sim seu sua seus suas este esta isto esse essa isso ele ela eles elas ' +
   'the a an of to in on for with and or but is are was were be been has have had it its this that these those by from at as not').split(' '));
 
-export const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+export { fold };
 
 /** Palavras com significado (sem acentos, sem palavras vazias, 3 letras ou mais). */
 export function terms(text: string): string[] {

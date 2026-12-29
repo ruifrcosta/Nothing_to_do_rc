@@ -1,0 +1,20 @@
+{
+  "categorias": [
+    "Development"
+  ],
+  "pt-PT": {
+    "curta": "Catálogo das APIs públicas usadas pelo NOTHING.",
+    "completa": "Consulte as APIs públicas que o NOTHING usa: o que cada uma faz, a licença, se precisa de chave e o estado do serviço.\n\nÚtil para saber de onde vêm os dados das apps ou para criar integrações próprias."
+  },
+  "en-US": {
+    "titulo": "NOTHING APIs",
+    "curta": "Catalogue of the public APIs used by NOTHING.",
+    "completa": "Browse the public APIs that NOTHING uses: what each one does, its licence, whether it needs a key and the service status.\n\nUseful to see where the apps get their data or to build your own integrations."
+  },
+  "novidades": {
+    "1.0.2": {
+      "pt-PT": "Primeira versão publicada nas lojas de apps.",
+      "en-US": "First version published in app stores."
+    }
+  }
+}

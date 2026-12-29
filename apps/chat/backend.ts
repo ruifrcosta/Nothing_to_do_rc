@@ -72,7 +72,6 @@ export function serverCaps(force = false): Promise<Caps> {
   })();
   return capsLoading;
 }
-export const knownCaps = () => caps;
 
 // ---------------------------------------------------------------------------
 // Sessão e perfil

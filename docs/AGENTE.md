@@ -4,38 +4,54 @@ O FDAIE passa a ser um agente: recebe um objectivo, decide os passos, usa as fer
 
 ## Como funciona
 
-1. A pessoa escreve ou diz um pedido no FDAIE.
-2. Comandos simples ("volume 30", "abre a rádio") seguem o caminho rápido de sempre.
-3. Objectivos em vários passos vão ao agente:
-   - com o prefixo `agente:` ou `objectivo:`, ou começados por "prepara", "organiza", "planeia", "trata de";
-   - dois ou mais pedidos ligados ("volume 30 e depois diz a bateria", "abre o mapa e procura farmácias") que as ferramentas percebem todos sem modelo;
-   - dois ou mais pedidos ligados, com o modelo pronto.
-   Ficam fora os comandos com caminho próprio: `faz:` (tarefa no telefone), memória ("lembra-te que"), rotinas e PDF.
-4. O agente escolhe como planear:
-   - **Por regras**, quando cada parte do pedido é reconhecida por uma ferramenta (campo `match`), ou quando não há modelo. É rápido e não gasta o modelo.
-   - **Com o modelo**, nos restantes casos: ciclo de pensar e agir (ReAct), um passo de cada vez.
-5. Cada passo passa pelas regras de segurança e aparece no chat com o estado ao vivo: a fazer, feito, falhou, à espera da sua confirmação, sugestão, não permitido, desfeito.
-6. No fim, o FDAIE responde com o resultado. O registo completo fica em "Ver registo" e no ecrã Agentes.
+1. A pessoa escreve ou diz um pedido no FDAIE (chat, barra do ecrã inicial ou voz).
+2. **Caminho rápido, sem modelo** (`packages/services/agente/intencao.ts`). O pedido é dividido em partes e cada parte passa pelo encaminhador de intenções, que devolve a ferramenta, os argumentos e a confiança:
+   - o catálogo central de intenções em português (alarmes, temporizadores, mensagens, notícias, agenda, tarefas, notas, água, jejum, humor, treino, despesas, saldo, rotas, lugares, música, rádio, Bíblia, termos, Store, filmes, livros, Web, PDF e os números de todas as apps);
+   - a leitura determinística de cada ferramenta (campo `match`);
+   - a pontuação por palavras, só para ferramentas de leitura sem parâmetros obrigatórios e com vantagem clara.
+   Os valores lêem-se sem modelo (`slots.ts`): horas ("às 7", "7 e meia", "7 da tarde"), durações ("meia hora", "1h30"), números ("5 mil"), períodos ("esta semana") e nomes ("à Ana"). As cortesias saem antes ("podes", "por favor").
+   Com confiança de 0,75 ou mais e todos os valores, o passo corre já. Falta um valor obrigatório? O FDAIE pergunta ("O que quer dizer a Ana?") e a resposta seguinte completa o passo.
+   Uma lista sem verbos ("prepara a manhã: agenda de hoje, tarefas e as notícias") divide-se em partes só quando cada parte tem rota segura.
+3. Comandos com caminho próprio ficam como estavam: memória ("lembra-te que"), rotinas, `faz:` (tarefa no telefone), PDF e os comandos do telefone que o caminho de sempre já percebe (volume, brilho, lanterna, abrir apps).
+4. **Com o modelo**, só quando o caminho rápido não percebe tudo:
+   - as ferramentas oferecidas (até 8) são escolhidas **uma vez por execução**, a partir dos candidatos de cada parte e da pontuação no pedido inteiro com o peso aprendido. O início do pedido fica igual entre chamadas e o llama.rn reaproveita a leitura já feita;
+   - pedidos em várias partes pedem primeiro **o plano completo numa só chamada** (`{"passos":[...]}`); se o plano falhar ou vier um só passo, segue o ciclo de pensar e agir (ReAct), um passo de cada vez;
+   - um pedido de uma só parte termina com o resultado da ferramenta, **sem chamada extra** para escrever o fim (um resumo longo fica nas três frases mais importantes, sem modelo);
+   - um pedido livre de uma parte que alguma ferramenta serve vai ao agente e não à conversa livre, que não age e inventaria os dados. Pedidos de escrita ou de opinião (poema, carta, conselho) ficam na conversa.
+5. Cada passo passa pelas regras de segurança e aparece no chat com o estado ao vivo: a fazer, feito, falhou, à espera da sua confirmação, sugestão, não permitido, desfeito. Enquanto o modelo pensa, o chat mostra "A pensar" e o porquê à medida que é escrito.
+6. Leituras seguidas correm em paralelo; o resto corre pela ordem.
+7. No fim, o FDAIE responde com o resultado. O registo completo fica em "Ver registo" (com o número de chamadas ao modelo e o tempo) e no ecrã Agentes.
 
 ### Ciclo com o modelo
 
-Em cada passo o modelo recebe:
+Em cada chamada o modelo recebe, por esta ordem (o que muda fica no fim):
 
-- o objectivo;
-- uma linha curta de contexto (bateria, próximo evento, factos que a pessoa guardou e que tocam no pedido);
-- no máximo 8 ferramentas, escolhidas pelas palavras do pedido (nome vale 3, descrição 2, parâmetros e exemplos 1, frase reconhecida pela ferramenta 6), multiplicadas pelo peso aprendido de cada ferramenta;
+- o sistema fixo (`prompt.ts`), lido de antemão quando o chat ou a barra abrem (`aquecer.ts`);
+- o objectivo e uma linha curta de contexto (bateria, próximo evento, factos que a pessoa guardou e que tocam no pedido);
+- as ferramentas, uma linha curta cada (`- nome [risco] descrição. parametro* (tipo): descrição`, `*` obrigatório);
 - os passos já feitos, com os resultados cortados.
 
-E devolve um JSON com esquema fixo, que só aceita as ferramentas oferecidas:
+E devolve um JSON com esquema fixo (gramática do llama.rn), que só aceita as ferramentas oferecidas:
 
 ```json
+{"passos": [{"tool": "agenda.eventos.listar", "args": {"periodo": "amanha"}}, {"tool": "agenda.lembrete.criar", "args": {"titulo": "Reunião", "hora": "09:00"}}]}
 {"thought": "porquê, curto", "tool": "telefone.volume", "args": {"value": 30}}
 {"thought": "acabei", "tool": "final", "final": "Volume a 30% e bateria a 80%."}
 ```
 
 Limites: 6 passos, 45 segundos por decisão do modelo, 20 segundos por ferramenta. O agente pára quando a pessoa toca em Parar, quando repete o mesmo passo, quando dois passos seguidos falham, quando o modelo dá duas respostas inválidas, ou quando a pessoa não confirma um passo.
 
-Ficheiros: `packages/services/agente/runtime.ts` (motor), `rank.ts` (escolha das ferramentas), `step.ts` (esquema e validação de cada passo), `planner.ts` (planeador por regras), `prompt.ts` (prompt curto e fixo).
+Ficheiros: `packages/services/agente/runtime.ts` (motor), `intencao.ts` (caminho rápido), `slots.ts` (horas, durações, números, nomes), `dadosTools.ts` (números de todas as apps), `rank.ts` (pontuação), `step.ts` (esquema e validação), `planner.ts` (divisão do pedido), `prompt.ts` (prompt curto e fixo), `aquecer.ts` (modelo pronto antes do pedido).
+
+### Números de todas as apps
+
+`dados.metrica.ler` responde a "quanto treinei esta semana", "quanta água bebi hoje", "quantos passos dei ontem", "quanto gastei este mês" e "quantas tarefas fiz esta semana" com qualquer métrica registada na camada de dados (`registerMetric`): escolhe a métrica pelas palavras, soma ou faz a média por dia conforme a métrica, e responde com uma frase com os números, sem modelo. Hoje registam métricas a Saúde, o Treino, a Carteira (despesas) e as Tarefas (feitas). Uma app nova que registe uma métrica passa a responder sem mais código.
+
+### Modelo em memória
+
+- Ao abrir o chat do FDAIE (1,5 s depois de o ecrã aparecer) e ao abrir a barra (`useAgentRunner().prepare()`), o modelo carrega e lê o sistema do agente sem gerar (`prefill`, `n_predict: 0`). Só com a app à frente, fora do modo seguro e com memória livre para o modelo e mais metade.
+- Fica carregado 4 minutos sem uso, ou 20 minutos a carregar a bateria; depois sai da memória. Sai também quando o Android avisa que falta memória e quando o modelo de visão precisa do lugar. Nunca a meio de uma geração (fila única).
+- O ecrã Modelos marca o modelo mais rápido para o agente neste telefone (Qwen2.5 1.5B com 6 GB ou mais; Qwen2.5 0.5B abaixo) e avisa quando o escolhido é pesado para o agente.
 
 ## Registo de ferramentas: contrato para as apps
 
@@ -153,7 +169,34 @@ O launcher também é agêntico. Tudo usa o mesmo motor e as mesmas regras do ch
 
 Lógica pura em `launcher/agentico/` (`contexto.ts`, `barra.ts`, `pesquisa.ts`, `organizar.ts`), testada em `__tests__/launcher-agentico.test.ts`. Cada parte desliga-se em Definições, Ecrã inicial, FDAIE no ecrã inicial.
 
+## Desempenho
+
+Medido com `__tests__/agente-desempenho.test.ts`: as ferramentas reais das apps, um modelo oráculo que devolve sempre o passo certo (o melhor caso para o modelo) e um medidor com tempos de um telefone com Qwen2.5 1.5B Q4 em CPU (`__tests__/desempenho/medidor.ts`): leitura do pedido a 60 tokens por segundo, geração a 10 tokens por segundo e 0,25 s por chamada, com a cache do llama.rn a reaproveitar o início igual ao pedido anterior. As ferramentas devolvem um resultado fixo de 200 caracteres. Os números de antes foram medidos com o mesmo medidor sobre a versão anterior (commit 9ba3cd2).
+
+| Pedido | Antes | Depois |
+|---|---|---|
+| põe um alarme às 7 | 0 chamadas; acção errada: tocava a rádio "um alarme às 7" | 0 chamadas; alarme das 07:00 no Relógio |
+| abre o treino | 0 chamadas | 0 chamadas (sem mudança) |
+| quanto treinei esta semana | 1 chamada, 324 tokens lidos, 9,1 s; resposta inventada, sem dados | 0 chamadas; números da camada de dados |
+| resume as notícias | 1 chamada, 321 tokens, 9,0 s; resposta inventada | 0 chamadas; notícias reais |
+| manda mensagem à Ana a dizer que chego às 8 | 7 chamadas, 4684 tokens, 88,9 s (escolha de acção e cerca de 6 passos a tocar no ecrã) | 0 chamadas; cartão de confirmação com a conversa e o texto |
+| manda mensagem à Ana | o mesmo caminho pelo ecrã | 0 chamadas; pergunta "O que quer dizer a Ana?" |
+| prepara a manhã: agenda de hoje, tarefas de hoje e as notícias | 2 chamadas, 1380 tokens, 30,8 s; só fez 1 de 3 partes | 0 chamadas; as 3 partes, leituras em paralelo |
+| vê o que tenho amanhã e depois marca um lembrete uma hora antes da primeira reunião | 3 chamadas, 1499 tokens, 36,8 s | 1 chamada (plano completo), 682 tokens, 16,5 s |
+| apetece-me ouvir qualquer coisa calma para relaxar | 2 chamadas, 972 tokens, 24,2 s (ferramenta e uma chamada só para o fim); no chat ia à conversa livre e não agia | 1 chamada, 357 tokens, 9,3 s |
+
+O que mudou e quanto pesa:
+
+- Caminho rápido sem modelo: os pedidos típicos passam de 9 a 89 segundos para o tempo da própria ferramenta, e deixam de inventar respostas.
+- Ferramentas fixas por execução e prompt curto: o início do pedido fica em cache entre chamadas; as linhas das ferramentas encolheram 16% (18 644 para 15 623 caracteres com as 112 ferramentas).
+- Plano numa só chamada e fim sem chamada extra: de 3 para 1 e de 2 para 1 chamadas.
+- Antes, as ferramentas eram escolhidas de novo em cada passo com o porquê do passo anterior; a lista mudava e a parte seguinte do pedido podia nem ser oferecida (a manhã fazia 1 de 3 partes). Agora as ferramentas de cada parte entram sempre.
+
+Para medir de novo: `MEDIR=/tmp/depois.json npx jest __tests__/agente-desempenho`. O teste falha se algum pedido ficar mais lento ou com mais chamadas do que antes. Os tempos reais dependem do telefone; os do medidor servem para comparar versões.
+
 ## Testes
 
 - `__tests__/agente.test.ts`: texto, registo, escolha das ferramentas, esquema e validação dos passos, marca de conteúdo de fora, regras de segurança, planeador, API como ferramentas, aprendizagem, memória, prompt, interruptor e caminho no chat.
+- `__tests__/agente-intencao.test.ts`: horas, durações, números e períodos; normalização; catálogo de intenções; perguntas por valores em falta; métricas; leituras em paralelo; plano do modelo; tempo em memória e modelo rápido.
+- `__tests__/agente-desempenho.test.ts`: chamadas, tokens e tempo estimado por pedido típico, comparados com a versão anterior.
 - `__tests__/agente-runtime.test.ts`: motor com um modelo falso (confirmações, conteúdo de fora, repetições, falhas, limites de passos e de tempo, Parar, modo seguro, interruptor, regras, sugestões) e agentes automáticos (horários, configuração, cartões, registo).

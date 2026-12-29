@@ -1,0 +1,20 @@
+{
+  "categorias": [
+    "Writing"
+  ],
+  "pt-PT": {
+    "curta": "Notas com pastas, etiquetas e anexos.",
+    "completa": "Escreva notas e organize-as em pastas e etiquetas. Junte anexos, crie listas de verificação, fixe as notas importantes e pesquise em todas.\n\nAs notas ficam guardadas no telefone."
+  },
+  "en-US": {
+    "titulo": "NOTHING Notes",
+    "curta": "Notes with folders, tags and attachments.",
+    "completa": "Write notes and organise them in folders and tags. Add attachments, create checklists, pin important notes and search across all of them.\n\nNotes are stored on the phone."
+  },
+  "novidades": {
+    "1.0.2": {
+      "pt-PT": "Primeira versão publicada nas lojas de apps.",
+      "en-US": "First version published in app stores."
+    }
+  }
+}

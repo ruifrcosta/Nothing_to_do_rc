@@ -21,7 +21,7 @@ function registeredTypes(): Set<string> {
 
 describe('disposições e posições', () => {
   it('há oito disposições novas, todas distintas e descritas', () => {
-    expect(NEW_LAYOUTS).toEqual(['mosaico', 'colunas', 'foco', 'periferico', 'editorial', 'matriz', 'linha', 'laterais']);
+    expect(NEW_LAYOUTS).toEqual(['lista', 'mosaico', 'colunas', 'foco', 'periferico', 'editorial', 'matriz', 'linha', 'laterais']);
     expect(new Set(LAYOUTS.map((l) => l.id)).size).toBe(LAYOUTS.length);
     for (const l of LAYOUTS) { expect(l.desc.length).toBeGreaterThan(10); expect(l.umaMao.length).toBeGreaterThan(10); }
     expect(isNewLayout('foco')).toBe(true);

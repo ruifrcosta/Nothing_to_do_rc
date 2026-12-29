@@ -6,6 +6,8 @@ import { useTheme } from '@nothing/core/theme';
 import { HairIcon } from '@nothing/ui/icons';
 import { Button, SectionTitle, T } from '@nothing/ui/kit';
 import { Group, Line } from '@nothing/services/productivity/shared';
+import { loadIconPrefs, setTaskIcon, setTaskIconsGlobal, taskIconsAvailable } from '@nothing/services/appsReais';
+import { standaloneInstalled, taskOwner } from '@nothing/core/tasks';
 
 /**
  * Apps do NOTHING com ícone próprio no telefone (activity-alias de plugins/withModuleIcons.js, ModuleIcons.kt)
@@ -39,8 +41,21 @@ function useIconStates() {
 /** Lista das apps do NOTHING com o interruptor do ícone próprio. Usada na Store e em Definições, Ecrã inicial. */
 export function ModuleIconSettings({ compact }: { compact?: boolean }) {
   const { theme } = useTheme();
-  const { states, setStates } = useIconStates();
+  const { states, setStates, refresh } = useIconStates();
   const mods = getModules().filter((m) => m.id in states);
+  // Apps com tarefa própria (docs/APPS-REAIS.md): interruptor geral e versões autónomas instaladas.
+  const tasks = taskIconsAvailable();
+  const [global, setGlobal] = useState(true);
+  const [standalone, setStandalone] = useState<string[]>([]);
+  useEffect(() => {
+    if (!tasks) return;
+    loadIconPrefs().then((p) => setGlobal(p.global)).catch(() => {});
+    setStandalone(standaloneInstalled());
+  }, [tasks]);
+  const toggleGlobal = (on: boolean) => {
+    setGlobal(on);
+    setTaskIconsGlobal(on).then(refresh).catch(() => {});
+  };
   if (!moduleIconsAvailable()) {
     return (
       <>
@@ -50,7 +65,14 @@ export function ModuleIconSettings({ compact }: { compact?: boolean }) {
     );
   }
   const toggle = (id: string, on: boolean) => {
+    // Módulos com tarefa própria: a escolha fica guardada e as regras (geral, versão autónoma) decidem o resto.
+    if (tasks && taskOwner(id)) { setStates((s) => ({ ...s, [id]: on })); setTaskIcon(id, on).then(refresh).catch(() => {}); return; }
     if (setModuleIcon(id, on)) setStates((s) => ({ ...s, [id]: on }));
+  };
+  const subtitleOf = (id: string, tagline: string) => {
+    const owner = taskOwner(id);
+    if (tasks && owner && standalone.includes(owner)) return 'Instalada como app autónoma: abre essa';
+    return states[id] ? 'Com ícone próprio' : tagline;
   };
   const count = Object.values(states).filter(Boolean).length;
   return (
@@ -61,10 +83,17 @@ export function ModuleIconSettings({ compact }: { compact?: boolean }) {
           Cada app ligada ganha o seu próprio ícone no ecrã inicial do telefone, em qualquer launcher, e abre directamente essa app. O ícone pode demorar alguns segundos a aparecer. Desligar retira só o ícone: os dados ficam.
         </T>
       )}
+      {tasks && (
+        <Group>
+          <Line last title="Apps do NOTHING na gaveta do telefone" subtitle={global ? 'Cada app aparece como app própria, com entrada própria nos Recentes' : 'Escondidas: abrem só pelo NOTHING'}
+            onPress={() => toggleGlobal(!global)}
+            right={<Switch value={global} onValueChange={toggleGlobal} trackColor={{ true: theme.accent, false: theme.line }} thumbColor={theme.card} accessibilityLabel="Apps do NOTHING na gaveta do telefone" />} />
+        </Group>
+      )}
       {mods.length === 0 ? <T size={13} muted>Esta versão da app ainda não tem ícones próprios. Actualize o NOTHING.</T> : (
         <Group>
           {mods.map((m, i) => (
-            <Line key={m.id} last={i === mods.length - 1} title={m.title} subtitle={states[m.id] ? 'Com ícone próprio' : m.tagline}
+            <Line key={m.id} last={i === mods.length - 1} title={m.title} subtitle={subtitleOf(m.id, m.tagline)}
               left={<HairIcon id={m.id} size={26} color={theme.ink} accent={theme.accent} autoPlay={false} />}
               onPress={() => toggle(m.id, !states[m.id])}
               right={<Switch value={!!states[m.id]} onValueChange={(v) => toggle(m.id, v)} trackColor={{ true: theme.accent, false: theme.line }} thumbColor={theme.card} accessibilityLabel={`Ícone próprio de ${m.title}`} />} />

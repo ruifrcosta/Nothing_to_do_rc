@@ -1,7 +1,7 @@
 /// <reference types="jest" />
 import { contrast } from '@nothing/core/temas/cor';
 import { comDestaque, REQUISITOS, validarTema } from '@nothing/core/temas/modelo';
-import { TEMAS, temaPorId } from '@nothing/core/temas/catalogo';
+import { TEMAS, TEMA_ORIGEM, temaPorId } from '@nothing/core/temas/catalogo';
 import { aleatorio, exportarCodigo, gerarEspec, importarCodigo, resolverEspec, todosTemas, type EspecPersonalizado } from '@nothing/core/temas/personalizado';
 
 describe('temas personalizados', () => {
@@ -24,8 +24,8 @@ describe('temas personalizados', () => {
     expect(validarTema(t)).toEqual([]);
   });
 
-  test('base desconhecida volta ao tema NOTHING', () => {
-    expect(resolverEspec({ base: 'nao-existe' }).claro.bg).toBe(temaPorId('nothing')!.claro.bg);
+  test('base desconhecida volta ao tema de origem', () => {
+    expect(resolverEspec({ base: 'nao-existe' }).claro.bg).toBe(temaPorId(TEMA_ORIGEM)!.claro.bg);
   });
 
   test('todosTemas junta o catálogo e os temas da pessoa', () => {

@@ -135,7 +135,9 @@ describe('ciclo com o modelo', () => {
     const t = await runAgent('lê as notícias', h, { ...opts, model });
     expect(confirms).toEqual([]);
     expect(calls).toEqual(['noticias']);
-    expect(t.final).toMatch(/Não consegui decidir/);
+    // Pedido de uma só parte: o resultado lido é a resposta (mostrado como dado, sem chamada extra ao modelo).
+    expect(t.final).toContain('Notícia');
+    expect(t.tainted).toBe(true);
   });
 
   test('escrita com palavras vindas de fora também pede confirmação', async () => {
@@ -149,7 +151,7 @@ describe('ciclo com o modelo', () => {
 
   test('pára ao repetir o mesmo passo', async () => {
     const { model } = fakeModel([{ tool: 'r.bateria', args: {} }, { tool: 'r.bateria', args: {} }, { tool: 'r.bateria', args: {} }]);
-    const t = await runAgent('bateria da bateria', hooks().h, { ...opts, model });
+    const t = await runAgent('diz a bateria e depois faz outra coisa qualquer', hooks().h, { ...opts, model });
     expect(calls).toEqual(['bateria']);
     expect(t.final).toBe('Parei: estava a repetir o mesmo passo.');
   });
@@ -164,7 +166,7 @@ describe('ciclo com o modelo', () => {
 
   test('limite de 6 passos', async () => {
     const steps = Array.from({ length: 10 }, (_, i) => ({ tool: 'r.volume', args: { value: i } }));
-    const t = await runAgent('volume a subir', hooks().h, { ...opts, model: fakeModel(steps).model });
+    const t = await runAgent('volume a subir e depois volume a descer', hooks().h, { ...opts, model: fakeModel(steps).model });
     expect(calls).toHaveLength(MAX_STEPS);
     expect(t.final).toMatch(/Cheguei ao limite de 6 passos\.$/);
   });
@@ -219,7 +221,8 @@ describe('ciclo com o modelo', () => {
     const { model, seen } = fakeModel([{ tool: 'final', final: 'ok' }]);
     await runAgent('volume e bateria do telefone', hooks().h, { ...opts, model, context: 'Bateria 50%.', weights: { 'r.bateria': 2 } });
     expect(seen[0].user).toContain('Contexto: Bateria 50%.');
-    expect(seen[0].schema.properties.tool.enum[0]).toBe('r.bateria');
+    // Pedido em duas partes: a primeira chamada pede o plano completo.
+    expect(seen[0].schema.properties.passos.items.properties.tool.enum[0]).toBe('r.bateria');
   });
 });
 

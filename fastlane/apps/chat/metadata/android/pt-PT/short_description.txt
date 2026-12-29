@@ -1,0 +1,1 @@
+Mensagens cifradas ponta a ponta, com anexos, estados e autocolantes.

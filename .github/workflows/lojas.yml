@@ -1,0 +1,38 @@
+name: Ficha das lojas
+# Confirma que a ficha das lojas (fastlane/) está de acordo com apps/*/package.json e fastlane/textos/,
+# e lista as bibliotecas proprietárias que impedem a entrada no F-Droid e no IzzyOnDroid.
+# Se falhar: correr `node scripts/lojas/gerar-metadados.mjs` e juntar os ficheiros alterados.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "apps/*/package.json"
+      - "fastlane/**"
+      - "scripts/lojas/**"
+      - "assets/module-icons/**"
+  push:
+    branches: [main]
+    paths:
+      - "apps/*/package.json"
+      - "fastlane/**"
+      - "scripts/lojas/**"
+      - "assets/module-icons/**"
+permissions:
+  contents: read
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Ficha das lojas em dia
+        run: node scripts/lojas/gerar-metadados.mjs --verificar
+      - name: Bibliotecas proprietárias (relatório)
+        run: |
+          npm ci --ignore-scripts
+          node scripts/lojas/verificar-livre.mjs | tee -a "$GITHUB_STEP_SUMMARY"

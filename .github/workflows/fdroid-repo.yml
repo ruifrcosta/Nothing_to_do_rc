@@ -1,0 +1,86 @@
+name: Repositório F-Droid
+# Repositório F-Droid próprio com o launcher e as apps NOTHING (docs/DISTRIBUICAO-LOJAS.md, "Repositório F-Droid próprio").
+# Desligado por omissão: só corre à mão (Actions, Repositório F-Droid, Run workflow) e só depois de o responsável criar
+# os segredos FDROID_KEYSTORE_BASE64, FDROID_KEYSTORE_PASS e FDROID_KEY_PASS.
+# Publica os ficheiros do repositório como anexos do lançamento com a etiqueta "repo" (pré-lançamento, para não
+# aparecer como versão do NOTHING). Endereço para o telefone:
+#   https://github.com/ruifrcosta/Nothing_to_do_rc/releases/download/repo
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: "Escreva publicar para actualizar o repositório F-Droid"
+        required: true
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: fdroid-repo
+  cancel-in-progress: false
+jobs:
+  publicar:
+    if: inputs.confirmar == 'publicar'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      TEM_CHAVE: ${{ secrets.FDROID_KEYSTORE_BASE64 != '' }}
+      FDROID_DIR: ${{ github.workspace }}/../fdroid
+      FDROID_REPO_URL: https://github.com/${{ github.repository }}/releases/download/repo
+    steps:
+      - name: Confirmar segredos
+        if: env.TEM_CHAVE != 'true'
+        run: |
+          echo "Falta o segredo FDROID_KEYSTORE_BASE64 (ver docs/DISTRIBUICAO-LOJAS.md)." >&2
+          exit 1
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar fdroidserver
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "fdroidserver>=2.3,<3"
+      - name: Ficha das lojas
+        run: node scripts/lojas/gerar-metadados.mjs
+      - name: Descarregar lançamentos e montar o repositório
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/lojas/preparar-fdroid.mjs
+      - name: Chave do índice
+        # Chave só para assinar o índice do repositório. Não é a chave das APKs (NOTHING_KEYSTORE_*).
+        env:
+          KS: ${{ secrets.FDROID_KEYSTORE_BASE64 }}
+        run: echo "$KS" | base64 -d > "$FDROID_DIR/keystore.p12"
+      - name: Gerar o índice
+        env:
+          FDROID_KEYSTORE_PASS: ${{ secrets.FDROID_KEYSTORE_PASS }}
+          FDROID_KEY_PASS: ${{ secrets.FDROID_KEY_PASS }}
+        run: |
+          cd "$FDROID_DIR"
+          export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          fdroid update --pretty
+          rm -f keystore.p12
+          ls -la repo
+      - name: Publicar no lançamento "repo"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view repo --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create repo --repo "$GITHUB_REPOSITORY" --prerelease --latest=false \
+              --title "Repositório F-Droid NOTHING" \
+              --notes "Ficheiros do repositório F-Droid. No F-Droid, Neo Store ou Droid-ify, adicione o repositório https://github.com/${GITHUB_REPOSITORY}/releases/download/repo"
+          fi
+          # Retira os anexos anteriores e envia os novos (só ficheiros soltos: um lançamento não tem pastas).
+          gh release view repo --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | while read -r nome; do
+            gh release delete-asset repo "$nome" --repo "$GITHUB_REPOSITORY" -y
+          done
+          cd "$FDROID_DIR/repo"
+          find . -maxdepth 1 -type f \( -name '*.apk' -o -name 'index*' -o -name 'entry*' -o -name 'diff*' \) -print0 \
+            | xargs -0 gh release upload repo --repo "$GITHUB_REPOSITORY" --clobber

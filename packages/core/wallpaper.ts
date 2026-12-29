@@ -3,8 +3,10 @@ import { Dimensions, Platform } from 'react-native';
 import { Asset } from 'expo-asset';
 import * as ImagePicker from 'expo-image-picker';
 import { Ponto } from '@nothing/native';
+import { PontoFundos, type FundoNativo } from '@nothing/native/fundos';
 import { load, save } from './storage';
 import type { Theme } from './theme';
+import type { Receita } from './fundos/modelo';
 
 /* Fundo inteligente: a pessoa escolhe uma imagem, o NOTHING analisa-a no telefone, aplica-a como fundo
    do Android e adapta as cores e a posição dos widgets. Em modo Manual, as escolhas da pessoa mandam. */
@@ -29,12 +31,22 @@ export type WallPrefs = {
   /** Recorte: ao centro com a proporção do ecrã, ou escolhido à mão no editor do Android. */
   crop: 'centro' | 'manual';
   analysis: Analysis | null;
-  source: 'imagem' | 'sistema' | null;
+  /** imagem: fotografia ou fundo de tema; sistema: o fundo que o Android já tinha; gerado: fundo do FDAIE. */
+  source: 'imagem' | 'sistema' | 'gerado' | null;
+  /** Receita do fundo gerado (packages/core/fundos). */
+  receita?: Receita | null;
+  /** O fundo é desenhado pelo próprio ecrã inicial (o Android recusou, a pessoa escolheu ou é a web). */
+  local?: boolean;
+  /** Imagem que o ecrã inicial desenha em modo local (file:// no Android). */
+  localUri?: string | null;
+  /** A cor de destaque do tema segue a cor viva do fundo. */
+  temaSegueFundo?: boolean;
 };
 
 const DEFAULT: WallPrefs = {
   enabled: false, mode: 'auto', surface: 'vidro-escuro', opacity: 0.72, placement: 'auto', tintAccent: false, dim: 0, blur: false,
   lockDim: 0, lockBlur: false, lockOwn: false, crop: 'centro', analysis: null, source: null,
+  receita: null, local: false, localUri: null, temaSegueFundo: false,
 };
 let prefs: WallPrefs | null = null;
 const listeners = new Set<(p: WallPrefs) => void>();
@@ -71,15 +83,29 @@ async function chooseImage(crop: WallPrefs['crop']): Promise<string | null> {
   return r.assets[0].uri;
 }
 
+/** Último resultado detalhado do Android (para a mensagem de sucesso ou de falha). */
+let lastResult: FundoNativo | null = null;
+export const lastWallResult = () => lastResult;
+
+async function applyOne(uri: string, target: WallTarget, dim: number, blur: boolean): Promise<boolean> {
+  // Caminho novo: tamanho real do ecrã, início e bloqueio em separado e motivo da falha.
+  if (PontoFundos && typeof PontoFundos.applyImage === 'function') {
+    try { lastResult = await PontoFundos.applyImage(uri, target, dim, blur); return !!lastResult?.ok; } catch { lastResult = null; return false; }
+  }
+  if (!Ponto) return false;
+  lastResult = null;
+  return Ponto.applyWallpaperImage(uri, target, dim, blur);
+}
+
 /** Aplica uma imagem ao alvo pedido, com os ajustes do início e do bloqueio de cada um. */
 export async function applyImage(uri: string, target: WallTarget): Promise<boolean> {
-  if (!Ponto) return false;
+  if (!Ponto && !PontoFundos) return false;
   const p = await get();
   let ok = true;
   // Mesmos ajustes nos dois: uma só passagem.
-  if (target === 'both' && p.dim === p.lockDim && p.blur === p.lockBlur) return Ponto.applyWallpaperImage(uri, 'both', p.dim, p.blur);
-  if (target === 'home' || target === 'both') ok = (await Ponto.applyWallpaperImage(uri, 'home', p.dim, p.blur)) && ok;
-  if (target === 'lock' || target === 'both') ok = (await Ponto.applyWallpaperImage(uri, 'lock', p.lockDim, p.lockBlur)) && ok;
+  if (target === 'both' && p.dim === p.lockDim && p.blur === p.lockBlur) return applyOne(uri, 'both', p.dim, p.blur);
+  if (target === 'home' || target === 'both') ok = (await applyOne(uri, 'home', p.dim, p.blur)) && ok;
+  if (target === 'lock' || target === 'both') ok = (await applyOne(uri, 'lock', p.lockDim, p.lockBlur)) && ok;
   return ok;
 }
 
@@ -106,7 +132,7 @@ export async function applyPicked(uri: string, target: WallTarget): Promise<Pick
   try { const a = (await Ponto.analyzeImage(uri)) as Analysis; analysis = a?.ok ? a : null; } catch {}
   await save('wallpaper:uri', uri);
   if (target === 'both') { await save('wallpaper:lockUri', null); await setWall({ lockOwn: false }); }
-  await setWall({ enabled: true, analysis, source: 'imagem' });
+  await setWall({ enabled: true, analysis, source: 'imagem', receita: null, local: false, localUri: lastResult?.uri ?? null });
   return 'ok';
 }
 
@@ -124,9 +150,9 @@ export async function applyAssetImage(module: number, target: WallTarget): Promi
 export async function reapply(patch: { dim?: number; blur?: boolean }) {
   await setWall(patch);
   const uri = await load<string | null>('wallpaper:uri', null);
-  if (!uri || !Ponto) return false;
+  if (!uri || (!Ponto && !PontoFundos)) return false;
   const p = await get();
-  return Ponto.applyWallpaperImage(uri, 'home', p.dim, p.blur);
+  return applyOne(uri, 'home', p.dim, p.blur);
 }
 
 /** Volta a aplicar a imagem do bloqueio (a própria ou a do início) com os ajustes do bloqueio. */
@@ -134,14 +160,14 @@ export async function reapplyLock(patch: { lockDim?: number; lockBlur?: boolean 
   await setWall(patch);
   const p = await get();
   const uri = (p.lockOwn ? await load<string | null>('wallpaper:lockUri', null) : null) ?? (await load<string | null>('wallpaper:uri', null));
-  if (!uri || !Ponto) return false;
-  return Ponto.applyWallpaperImage(uri, 'lock', p.lockDim, p.lockBlur);
+  if (!uri || (!Ponto && !PontoFundos)) return false;
+  return applyOne(uri, 'lock', p.lockDim, p.lockBlur);
 }
 
 /** Usar o fundo que o Android já tem, com as cores que o sistema extrai dele. */
 export async function applySystemWallpaper() {
   const c = Ponto?.systemWallpaperColors() as Analysis | null | undefined;
-  await setWall({ enabled: true, source: 'sistema', analysis: c ? { ...c, ok: true } : null });
+  await setWall({ enabled: true, source: 'sistema', analysis: c ? { ...c, ok: true } : null, receita: null, local: false });
   return !!c;
 }
 

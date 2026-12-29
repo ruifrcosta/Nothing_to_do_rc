@@ -103,6 +103,10 @@ Regras:
 - O que é de outra app abre-se só com `hasModule('<id>')` (`@nothing/core/registry`) e tem alternativa dentro da app: páginas com `viewerModule()` (`@nothing/services/web/viewer`), correio pela app do telefone, locais no OpenStreetMap, PDF no leitor nativo do NOTHING (módulo interno `pdfnativo`, `@nothing/services/pdf/register`), o modelo com `ModelLink` (`@nothing/services/solo/launcherOnly`).
 - `node scripts/verificar-autonomas.mjs` lista os módulos de cada app e falha se uma app levar ficheiros do launcher ou de outra app, ou puder abrir um módulo que não tem. `__tests__/autonomas.test.ts` corre-o em cada compilação.
 
+## Apps do NOTHING como apps do Android (no launcher)
+
+No APK do launcher, cada app com `"autonoma": true` abre numa tarefa própria do Android: cartão próprio nos Recentes, ícone próprio na gaveta do telefone, voltar que sai da app e fechar nos Recentes sem fechar o launcher. É uma actividade por app gerada por `plugins/withAppTasks.js` a partir dos package.json, todas com o mesmo JavaScript (uma superfície React `NothingApp` por app no mesmo `ReactHost`). `go()` decide sozinho onde abre cada destino (`packages/core/appTasks.ts`); com a versão autónoma instalada, abre essa. `"tarefa": false` deixa uma app dentro do launcher. Desenho, ficheiros e testes no telefone: `docs/APPS-REAIS.md`.
+
 ## Configuração inicial e Estado das autorizações
 
 `packages/services/setup` trata do que o Android só dá fora da app: ecrã inicial, notificações, definições restritas, acesso às notificações, acessibilidade, bateria, Arranque de apps (Huawei), alarmes exactos, localização, calendário, actividade física, dispositivos próximos, Health Connect, instalar apps, VPN do bloqueio e modelo do FDAIE.

@@ -1,0 +1,21 @@
+{
+  "categorias": [
+    "Internet",
+    "Phone & SMS"
+  ],
+  "pt-PT": {
+    "curta": "Mensagens cifradas ponta a ponta, com anexos, estados e autocolantes.",
+    "completa": "As Conversas trocam mensagens cifradas ponta a ponta, com sigilo futuro: as chaves mudam a cada mensagem e uma chave comprometida não abre as mensagens anteriores.\n\nEnvie texto, voz, fotografias, vídeos e documentos. Publique estados que desaparecem ao fim de 24 horas, crie autocolantes e guarde o que é privado no Cofre.\n\nPerto de mim: troque mensagens com telefones próximos, sem internet."
+  },
+  "en-US": {
+    "titulo": "NOTHING Chats",
+    "curta": "End-to-end encrypted messages with attachments, status and stickers.",
+    "completa": "Chats sends end-to-end encrypted messages with forward secrecy: keys change with every message, and a compromised key does not unlock earlier messages.\n\nSend text, voice, photos, videos and documents. Post status updates that disappear after 24 hours, create stickers and keep private items in the Vault.\n\nNearby: exchange messages with phones close to you, without internet."
+  },
+  "novidades": {
+    "1.2.0": {
+      "pt-PT": "Sigilo futuro nas mensagens, estados de 24 horas e estúdio de autocolantes.",
+      "en-US": "Forward secrecy for messages, 24-hour status updates and a sticker studio."
+    }
+  }
+}

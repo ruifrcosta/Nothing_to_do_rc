@@ -1,7 +1,7 @@
 import { construirTema, type EspecPaleta, type EspecTema, type Familia, type Tema } from './modelo';
 
 /*
- * Catálogo de temas do NOTHING: 42 estilos completos, em 12 famílias. As paletas são originais.
+ * Catálogo de temas do NOTHING: 46 estilos completos, em 13 famílias (a primeira é a identidade FDAIE). As paletas são originais.
  * As de inspiração angolana usam cores de paisagens (mar, quedas de água, dunas, pedra), sem bandeiras nem
  * símbolos protegidos. O contraste de cada paleta é verificado em __tests__/temas-catalogo.test.ts.
  */
@@ -10,6 +10,36 @@ import { construirTema, type EspecPaleta, type EspecTema, type Familia, type Tem
 const p = (matiz: number, croma: number, destaque: string, extra: Partial<EspecPaleta> = {}): EspecPaleta => ({ matiz, croma, destaque, ...extra });
 
 const ESPECS: EspecTema[] = [
+  /* FDAIE (identidade própria, docs/os/IDENTIDADE-FDAIE.md) ----------------------------------- */
+  {
+    id: 'fdaie', nome: 'FDAIE', nota: 'Grafite calmo, uma brasa de destaque e o Cursor como assinatura. O tema de origem.', familia: 'fdaie',
+    claro: p(40, 0.06, '#D9481A', { fixo: { bg: '#F3F2EE', card: '#FFFFFF', ink: '#141414', soft: '#34332F', muted: '#66645E', line: '#DEDCD5' } }),
+    escuro: p(240, 0.03, '#F25C2A', { fixo: { bg: '#0E0E0F', card: '#18181A', ink: '#F3F1EC', soft: '#D4D1CA', muted: '#8E8B85', line: '#2A2A2D' } }),
+    fonte: 'plex', titulos: 'grotesca', raio: 'redondo', traco: 'fino', assinatura: 'cursor', etiquetas: 'mono',
+    inicio: 'widgets', bloqueio: 'data',
+  },
+  {
+    id: 'lista', nome: 'Lista', nota: 'Só nomes, em letra grande. Sem ícones nem cartões. Para quem quer silêncio no ecrã.', familia: 'fdaie',
+    claro: p(40, 0.03, '#D9481A', { fixo: { bg: '#FAFAF8', card: '#F1F0EC', ink: '#111111', line: '#E4E2DC' } }),
+    escuro: p(0, 0, '#F25C2A', { fixo: { bg: '#0B0B0C', card: '#141415', ink: '#F5F4F0', line: '#232325' } }),
+    fonte: 'outfit', titulos: 'corpo', raio: 'amplo', traco: 'fino', densidade: 'espacosa', superficie: 'plano', assinatura: 'cursor', etiquetas: 'texto',
+    inicio: 'lista', bloqueio: 'minimo',
+  },
+  {
+    id: 'fdaie-papel', nome: 'Papel FDAIE', nota: 'Papel quente, tinta preta e azul cobalto, com contornos finos.', familia: 'fdaie', modo: 'claro',
+    claro: p(42, 0.12, '#2F55D4', { fixo: { bg: '#F6F4EF', card: '#FBFAF7', ink: '#121212', line: '#DAD6CC' } }),
+    escuro: p(220, 0.06, '#7F9BFF', { luz: 0.06 }),
+    fonte: 'plex', titulos: 'grotesca', raio: 'suave', traco: 'fino', superficie: 'contorno', assinatura: 'cursor', etiquetas: 'mono',
+    inicio: 'editorial', bloqueio: 'papel',
+  },
+  {
+    id: 'fdaie-carvao', nome: 'Carvão', nota: 'Preto puro para ecrãs AMOLED, superfícies sem contorno e brasa de destaque.', familia: 'fdaie', modo: 'escuro',
+    claro: p(0, 0, '#D9481A', { luz: 0.95 }),
+    escuro: p(0, 0, '#F25C2A', { fixo: { bg: '#000000', card: '#0F0F10', ink: '#F2F1ED', line: '#1F1F21' } }),
+    fonte: 'grotesca', titulos: 'grotesca', raio: 'redondo', superficie: 'plano', assinatura: 'cursor', etiquetas: 'mono',
+    inicio: 'foco', bloqueio: 'minimo',
+  },
+
   /* NOTHING ------------------------------------------------------------------------------- */
   {
     id: 'nothing', nome: 'NOTHING', nota: 'Monocromático com um único vermelho. O tema de origem.', familia: 'nothing',
@@ -289,7 +319,7 @@ const ESPECS: EspecTema[] = [
 ];
 
 export const TEMAS: Tema[] = ESPECS.map(construirTema);
-export const TEMA_ORIGEM = 'nothing';
+export const TEMA_ORIGEM = 'fdaie';
 
 export const temaPorId = (id: string | null | undefined): Tema | undefined => TEMAS.find((t) => t.id === id);
 

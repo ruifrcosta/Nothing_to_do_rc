@@ -78,15 +78,6 @@ export async function removerInstancia(id: string) {
   }
   emitir();
 }
-export function useEspecDaInstancia(id: string): Espec | null | undefined {
-  const [e, setE] = useState<Espec | null | undefined>(inst ? inst[id]?.espec ?? null : undefined);
-  useEffect(() => {
-    const ler = () => { especDaInstancia(id).then(setE).catch(() => setE(null)); };
-    ler();
-    return aoMudar(ler);
-  }, [id]);
-  return e;
-}
 
 // ------------------------------------------------------------------ aprendizagem
 

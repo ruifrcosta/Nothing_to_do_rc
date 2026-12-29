@@ -1,0 +1,5 @@
+Relógio completo, sem depender de outra app: alarmes com repetição, temporizador, cronómetro e relógio mundial.
+
+Os alarmes usam o agendamento exacto do Android e tocam com o telefone em repouso.
+
+Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

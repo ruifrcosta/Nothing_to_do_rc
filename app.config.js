@@ -2,6 +2,7 @@
 // com NOTHING_APP=<nome> compila a app NOTHING autónoma de apps/<nome> (nome, pacote Android, versão e ícone próprios).
 const fs = require('fs');
 const path = require('path');
+const { readTaskTable } = require('./plugins/appTasks');
 
 const LAUNCHER_ONLY_PLUGINS = ['./plugins/withLauncher', './plugins/withModuleIcons', 'llama.rn'];
 
@@ -25,7 +26,8 @@ module.exports = ({ config }) => withCanal(build(config));
 
 function build(config) {
   const app = process.env.NOTHING_APP;
-  if (!app) return config;
+  // Launcher: as apps com tarefa própria (plugins/appTasks.js, docs/APPS-REAIS.md) vão também para o JavaScript.
+  if (!app) return { ...config, extra: { ...(config.extra || {}), nothingTasks: readTaskTable() } };
   if (!/^[a-z]{2,20}$/.test(app)) throw new Error(`NOTHING_APP inválido: ${app}`);
   const pj = JSON.parse(fs.readFileSync(path.join(__dirname, 'apps', app, 'package.json'), 'utf8'));
   const meta = pj.nothing || {};
@@ -40,6 +42,12 @@ function build(config) {
     slug: `nothing-${app}`,
     version: pj.version,
     scheme: `nothing${app}`,
+    // iOS: identificador próprio por app (igual ao pacote Android) e número de compilação pela versão (docs/IPHONE.md).
+    ios: {
+      ...config.ios,
+      bundleIdentifier: meta.ios || meta.android,
+      buildNumber: String(codeOf(pj.version)),
+    },
     android: {
       ...config.android,
       package: meta.android,

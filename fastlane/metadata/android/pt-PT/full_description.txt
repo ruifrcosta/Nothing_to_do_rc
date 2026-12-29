@@ -2,6 +2,8 @@ O NOTHING é um ecrã inicial para Android com apps próprias: notas, tarefas, P
 
 O assistente FDAIE corre no próprio telefone, com modelos de linguagem locais. Os dados ficam no telefone; a sincronização e os relatórios de erros só funcionam se os ligar nas Definições.
 
+Temas, widgets, disposições do ecrã inicial, gaveta de apps e central de notificações próprias.
+
 Funciona em telefones e tablets Android 8 ou superior, incluindo Huawei com EMUI e HarmonyOS até à versão 4.
 
-Cada app NOTHING também existe como app própria, instalada e actualizada pela NOTHING Store.
+Cada app NOTHING também existe como app própria.

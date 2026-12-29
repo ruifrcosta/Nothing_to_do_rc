@@ -25,17 +25,23 @@ export type Densidade = 'compacta' | 'normal' | 'espacosa';
 export type Icones = 'traco' | 'cheio' | 'pontos';
 export type Superficie = 'plano' | 'cartao' | 'contorno' | 'vidro';
 export type Movimento = 'completo' | 'reduzido' | 'nenhum';
+/** Elemento de assinatura: o Cursor do FDAIE (traço vertical na cor de destaque), o ponto, ou nenhum. */
+export type Assinatura = 'cursor' | 'ponto' | 'nenhuma';
+/** Etiquetas pequenas (títulos de secção, datas, metadados): letra mono ou a letra do texto. */
+export type Etiquetas = 'mono' | 'texto';
 /** Mesmos valores de HomeStyle (packages/core/launcher.ts). */
-export type EstiloInicio = 'widgets' | 'grelha' | 'inteligente' | 'minimal' | 'paginas' | 'painel';
+export type EstiloInicio = 'widgets' | 'grelha' | 'inteligente' | 'minimal' | 'paginas' | 'painel' | 'lista'
+  | 'editorial' | 'colunas' | 'foco' | 'matriz' | 'periferico' | 'laterais' | 'linha' | 'mosaico';
 /** Mesmos valores de LOCK_STYLES (launcher/system.ts); o teste confirma. */
 export type EstiloBloqueio = 'semana' | 'data' | 'grelha' | 'anel' | 'linha' | 'minimo' | 'papel' | 'foto';
 export type ModoPreferido = 'claro' | 'escuro' | 'livre';
 
 export type Familia =
-  | 'nothing' | 'pontos' | 'tonal' | 'clareza' | 'contraste' | 'amoled' | 'papel'
+  | 'fdaie' | 'nothing' | 'pontos' | 'tonal' | 'clareza' | 'contraste' | 'amoled' | 'papel'
   | 'natureza' | 'angola' | 'terminal' | 'pastel' | 'mono';
 
 export const FAMILIAS: { id: Familia; nome: string }[] = [
+  { id: 'fdaie', nome: 'FDAIE' },
   { id: 'nothing', nome: 'NOTHING' },
   { id: 'pontos', nome: 'Matriz de pontos' },
   { id: 'tonal', nome: 'Tonais' },
@@ -60,6 +66,8 @@ export const OPCOES = {
   superficie: [['cartao', 'Cartão'], ['plano', 'Plano'], ['contorno', 'Contorno'], ['vidro', 'Vidro']] as [Superficie, string][],
   movimento: [['completo', 'Completo'], ['reduzido', 'Reduzido'], ['nenhum', 'Sem animações']] as [Movimento, string][],
   modo: [['livre', 'Segue o sistema'], ['claro', 'Claro'], ['escuro', 'Escuro']] as [ModoPreferido, string][],
+  assinatura: [['cursor', 'Cursor'], ['ponto', 'Ponto'], ['nenhuma', 'Nenhuma']] as [Assinatura, string][],
+  etiquetas: [['mono', 'Mono'], ['texto', 'Como o texto']] as [Etiquetas, string][],
 } as const;
 
 /** Receita do fundo gerado para "Aplicar ao telefone": base e cor de partida viva para o Material You. */
@@ -68,6 +76,7 @@ export type ReceitaFundo = { base: Modo; semente: string };
 export type Estilo = {
   fonte: FonteId; titulos: Titulos; raio: Raio; traco: Traco; densidade: Densidade;
   icones: Icones; superficie: Superficie; movimento: Movimento;
+  assinatura: Assinatura; etiquetas: Etiquetas;
 };
 
 export type Tema = Estilo & {
@@ -81,6 +90,7 @@ export type Tema = Estilo & {
 export const ESTILO_BASE: Estilo = {
   fonte: 'sistema', titulos: 'pontos', raio: 'redondo', traco: 'normal', densidade: 'normal',
   icones: 'traco', superficie: 'cartao', movimento: 'completo',
+  assinatura: 'ponto', etiquetas: 'texto',
 };
 
 /* ---------------------------------------------------------------- construção de paletas */
@@ -178,7 +188,7 @@ export function validarTema(t: Tema): string[] {
   if (!t.nome?.trim()) out.push('sem nome');
   if (!t.nota?.trim()) out.push('sem descrição');
   if (!FAMILIAS.some((f) => f.id === t.familia)) out.push('família desconhecida');
-  for (const [k, list] of [['fonte', OPCOES.fonte], ['titulos', OPCOES.titulos], ['raio', OPCOES.raio], ['traco', OPCOES.traco], ['densidade', OPCOES.densidade], ['icones', OPCOES.icones], ['superficie', OPCOES.superficie], ['movimento', OPCOES.movimento], ['modo', OPCOES.modo]] as const) {
+  for (const [k, list] of [['fonte', OPCOES.fonte], ['titulos', OPCOES.titulos], ['raio', OPCOES.raio], ['traco', OPCOES.traco], ['densidade', OPCOES.densidade], ['icones', OPCOES.icones], ['superficie', OPCOES.superficie], ['movimento', OPCOES.movimento], ['modo', OPCOES.modo], ['assinatura', OPCOES.assinatura], ['etiquetas', OPCOES.etiquetas]] as const) {
     if (!(list as readonly (readonly [string, string])[]).some(([v]) => v === (t as any)[k])) out.push(`${k} desconhecido`);
   }
   for (const m of ['claro', 'escuro'] as const) {
@@ -217,6 +227,7 @@ export function construirTema(e: EspecTema): Tema {
     fonte: e.fonte ?? ESTILO_BASE.fonte, titulos: e.titulos ?? ESTILO_BASE.titulos, raio: e.raio ?? ESTILO_BASE.raio,
     traco: e.traco ?? ESTILO_BASE.traco, densidade: e.densidade ?? ESTILO_BASE.densidade, icones: e.icones ?? ESTILO_BASE.icones,
     superficie: e.superficie ?? ESTILO_BASE.superficie, movimento: e.movimento ?? ESTILO_BASE.movimento,
+    assinatura: e.assinatura ?? ESTILO_BASE.assinatura, etiquetas: e.etiquetas ?? ESTILO_BASE.etiquetas,
     id: e.id, nome: e.nome, nota: e.nota, familia: e.familia, modo,
     claro, escuro,
     inicio: e.inicio ?? 'widgets', bloqueio: e.bloqueio ?? 'semana',

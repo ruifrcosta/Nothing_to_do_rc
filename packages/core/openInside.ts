@@ -207,13 +207,28 @@ export function rememberStay(host: string, scheme: string) { declined.add(`${hos
 // ---------- abridor global ----------
 
 type Opener = (url: string, opts?: OpenOpts) => void;
-let opener: Opener | null = null;
+/**
+ * Um abridor por superfície React ('' é o launcher; as outras são apps nas suas tarefas próprias, docs/APPS-REAIS.md).
+ * O endereço abre na superfície que está à frente, que é onde a pessoa tocou.
+ */
+const openers = new Map<string, Opener>();
+let frontOf: () => string | null = () => null;
 
-/** Liga o abridor (feito pelo ExternalAppProvider, que conhece a navegação). */
-export function setInsideOpener(fn: Opener | null) { opener = fn; }
+/** Liga o abridor de uma superfície (feito pelo ExternalAppProvider, que conhece a navegação dela). */
+export function setInsideOpener(fn: Opener | null, root: string | null = null) {
+  const key = root ?? '';
+  if (fn) openers.set(key, fn); else openers.delete(key);
+}
+
+/** Diz qual superfície está à frente (ligado por packages/core/tasks.ts). */
+export function setInsideFront(fn: () => string | null) { frontOf = fn; }
 
 /** Abre um endereço dentro do NOTHING a partir de qualquer código. Devolve false se ainda não há abridor. */
 export function openInside(url?: string | null, opts?: OpenOpts): boolean {
-  if (!url || !opener) return false;
+  if (!url) return false;
+  let front: string | null = null;
+  try { front = frontOf(); } catch {}
+  const opener = openers.get(front ?? '') ?? openers.get('') ?? [...openers.values()].pop();
+  if (!opener) return false;
   try { opener(url, opts); return true; } catch { return false; }
 }

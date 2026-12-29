@@ -7,6 +7,8 @@
     <!-- App Bem-estar: ler o contador de passos (Android 10 ou superior pede autorização quando a pessoa abre os passos). -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- Fundos: o ecrã inicial diz ao Android o tamanho do fundo (permissão normal); sem ela, o fundo aparece ampliado. -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER_HINTS" />
     <!-- Centro de controlo: ler o estado da rede, do Wi-Fi e do Bluetooth (permissões normais). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -251,6 +253,21 @@
             </intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/ponto_control" />
         </service>
+        <!-- ===== Centro próprio do NOTHING (início do bloco) =====
+             Serviço de acessibilidade só para desenhar a margem de toque e o painel do centro por cima das apps
+             (TYPE_ACCESSIBILITY_OVERLAY). Não lê o ecrã. Retirado na versão para a Play Store (plugins/withPlayPolicy.js)
+             e nas apps autónomas (plugins/withSolo.js). Ver docs/TEMA-SISTEMA.md, Centro próprio. -->
+        <service
+            android:name="expo.modules.ponto.centro.CentroService"
+            android:exported="true"
+            android:label="@string/ponto_centro_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/ponto_centro" />
+        </service>
+        <!-- ===== Centro próprio do NOTHING (fim do bloco) ===== -->
         <!-- Teclado do NOTHING: o Android só o usa depois de a pessoa o activar em Definições, Teclados. -->
         <service
             android:name="expo.modules.ponto.KeyboardService"

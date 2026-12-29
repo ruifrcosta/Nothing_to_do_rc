@@ -1,0 +1,7 @@
+Pick a goal (strength, hypertrophy, endurance, weight loss, mobility, martial arts or running) and get a plan.
+
+Guided sessions with rest timers, set and load logging, personal records and progress charts.
+
+The coach runs on the phone and suggests adjustments without sending your data to the internet.
+
+Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

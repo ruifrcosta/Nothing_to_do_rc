@@ -1,0 +1,20 @@
+{
+  "categorias": [
+    "Sports & Health"
+  ],
+  "pt-PT": {
+    "curta": "Planos por objectivo, sessão guiada, recordes e progressão.",
+    "completa": "Escolha um objectivo (força, hipertrofia, resistência, perda de peso, mobilidade, artes marciais ou corrida) e receba um plano.\n\nSessão guiada com tempos de descanso, registo de séries e cargas, recordes pessoais e gráficos de progressão.\n\nO treinador corre no telefone e sugere ajustes sem enviar os seus dados para a internet."
+  },
+  "en-US": {
+    "titulo": "NOTHING Workout",
+    "curta": "Goal based plans, guided sessions, records and progress.",
+    "completa": "Pick a goal (strength, hypertrophy, endurance, weight loss, mobility, martial arts or running) and get a plan.\n\nGuided sessions with rest timers, set and load logging, personal records and progress charts.\n\nThe coach runs on the phone and suggests adjustments without sending your data to the internet."
+  },
+  "novidades": {
+    "2.0.0": {
+      "pt-PT": "O Treino passa a app própria: planos por objectivo, sessão guiada, recordes, progressão e treinador no telefone.",
+      "en-US": "Workout becomes its own app: goal based plans, guided sessions, records, progress and an on-device coach."
+    }
+  }
+}

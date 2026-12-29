@@ -1,0 +1,5 @@
+Notícias de jornais e fontes abertas, organizadas por tema: actualidade, tecnologia, desporto, economia e ciência.
+
+Leia o artigo dentro da app ou no site do jornal.
+
+Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

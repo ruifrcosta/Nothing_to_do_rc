@@ -1,0 +1,21 @@
+{
+  "categorias": [
+    "System",
+    "Multimedia"
+  ],
+  "pt-PT": {
+    "curta": "Ficheiros e Galeria: fotografias, vídeos, áudio, documentos e transferências.",
+    "completa": "Explore o armazenamento do telefone por tipo ou por pasta: fotografias, vídeos, áudio, documentos e transferências.\n\nA Galeria agrupa fotografias e vídeos por data e álbum, com visualizador e leitor de vídeo.\n\nCopie, mova, partilhe, mude o nome e apague ficheiros."
+  },
+  "en-US": {
+    "titulo": "NOTHING Files",
+    "curta": "Files and Gallery: photos, videos, audio, documents and downloads.",
+    "completa": "Browse your phone storage by type or by folder: photos, videos, audio, documents and downloads.\n\nThe Gallery groups photos and videos by date and album, with a viewer and a video player.\n\nCopy, move, share, rename and delete files."
+  },
+  "novidades": {
+    "1.0.0": {
+      "pt-PT": "Primeira versão publicada nas lojas de apps.",
+      "en-US": "First version published in app stores."
+    }
+  }
+}

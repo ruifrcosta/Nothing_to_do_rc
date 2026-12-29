@@ -1,0 +1,7 @@
+Your day at a glance: steps, sleep, heart rate, water and weight.
+
+Intermittent fasting with plans and a timer, a wellbeing log and a calorie diary, with meal photos analysed on the phone itself.
+
+Reads data from watches and bands through Health Connect. Health data stays on the phone.
+
+Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

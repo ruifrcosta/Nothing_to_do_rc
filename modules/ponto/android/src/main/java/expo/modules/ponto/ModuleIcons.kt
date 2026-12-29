@@ -8,9 +8,9 @@ import android.content.pm.PackageManager
 
 /**
  * Apps do NOTHING com ícone próprio no telefone. O plugin plugins/withModuleIcons.js junta ao manifesto da app
- * uma <activity-alias> por app do NOTHING (nome <pacote>.m.<id>, alvo MainActivity, categoria LAUNCHER),
- * todas desligadas. Ligar uma faz aparecer esse ícone em qualquer ecrã inicial (Samsung, Huawei, Pixel).
- * Ao abrir pelo ícone, a actividade recebe o nome do alias e o JavaScript abre logo essa app.
+ * uma <activity-alias> por app do NOTHING (nome <pacote>.m.<id>, categoria LAUNCHER). As das apps com tarefa
+ * própria (docs/APPS-REAIS.md) apontam para a actividade da app e vêm ligadas; as outras apontam para a MainActivity
+ * e vêm desligadas. Ligar uma faz aparecer esse ícone em qualquer ecrã inicial (Samsung, Huawei, Pixel).
  */
 object ModuleIcons {
     private const val SEGMENT = ".m."
@@ -23,7 +23,8 @@ object ModuleIcons {
     fun set(ctx: Context, id: String, on: Boolean): Boolean {
         if (clean(id).isEmpty()) return false
         return try {
-            val state = if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+            // Desligar é explícito: os alias das apps com tarefa própria vêm ligados no manifesto.
+            val state = if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             ctx.packageManager.setComponentEnabledSetting(component(ctx, id), state, PackageManager.DONT_KILL_APP)
             true
         } catch (e: IllegalArgumentException) {
@@ -42,9 +43,13 @@ object ModuleIcons {
             try {
                 val c = component(ctx, id)
                 val st = pm.getComponentEnabledSetting(c)
-                // DEFAULT segue o manifesto, onde todos os alias estão desligados.
-                out[id] = st == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                pm.getActivityInfo(c, PackageManager.MATCH_DISABLED_COMPONENTS)
+                val info = pm.getActivityInfo(c, PackageManager.MATCH_DISABLED_COMPONENTS)
+                // DEFAULT segue o manifesto (ligado nas apps com tarefa própria, desligado nas outras).
+                out[id] = when (st) {
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+                    PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> info.enabled
+                    else -> false
+                }
             } catch (e: PackageManager.NameNotFoundException) {
                 out.remove(id)
             } catch (e: Exception) {

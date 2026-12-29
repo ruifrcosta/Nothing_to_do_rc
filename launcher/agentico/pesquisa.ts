@@ -1,5 +1,5 @@
 import type { Tool, ToolRisk } from '@nothing/services/agente/tools';
-import { matchPart } from '@nothing/services/agente/planner';
+import { rotaPronta as matchPart } from '@nothing/services/agente/intencao';
 import { rankTools } from '@nothing/services/agente/rank';
 import { cut } from '@nothing/services/agente/texto';
 

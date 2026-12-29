@@ -8,6 +8,8 @@ const LAUNCHER_ONLY = [
   ['receiver', 'SearchWidget'], ['receiver', 'UpdateReceiver'], ['receiver', 'StoreReceiver'],
   ['service', 'FdaieTile'], ['service', 'VoiceTile'], ['service', 'MusicTile'], ['activity', 'AssistActivity'],
   ['service', 'PontoWallpaper'], ['service', 'MediaListener'], ['service', 'PontoAccessibility'], ['service', 'KeyboardService'],
+  // Centro próprio do NOTHING: só o launcher.
+  ['service', 'centro.CentroService'],
 ];
 const HEALTH = [['activity', 'HealthPrivacyActivity'], ['activity', 'HealthPermissionUsage']];
 // Bloqueio de anúncios por DNS (VPN local e mosaico): só o launcher e a app autónoma Navegador o mantêm.
@@ -17,7 +19,7 @@ const PERMS_ADBLOCK = ['android.permission.FOREGROUND_SERVICE_SPECIAL_USE'];
 // Permissões que só o launcher usa (instalar e remover apps, fundo, painel, definições do sistema, voz).
 const PERMS_LAUNCHER = [
   'android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.REQUEST_DELETE_PACKAGES',
-  'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION', 'android.permission.SET_WALLPAPER',
+  'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION', 'android.permission.SET_WALLPAPER', 'android.permission.SET_WALLPAPER_HINTS',
   'android.permission.EXPAND_STATUS_BAR', 'android.permission.WRITE_SETTINGS', 'android.permission.RECORD_AUDIO',
   'android.permission.ACCESS_NOTIFICATION_POLICY', 'com.android.alarm.permission.SET_ALARM',
   'android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.QUERY_ALL_PACKAGES', 'android.permission.BIND_ACCESSIBILITY_SERVICE',

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as FS from 'expo-file-system/legacy';
 import { load, save } from './storage';
 import { THERMAL_SEVERE, formatBytes, memoryNow, readDeviceSpecs, thermalNow, type DeviceSpecs } from './device';
@@ -157,6 +157,22 @@ export function recommend(d: DeviceSpecs | null, installed: ModelId[] = []): Mod
   const score = (m: ModelInfo) => m.tier * 100 + (m.terms ? 0 : 20) + (m.pt.startsWith('Bom') || m.pt.includes('oficial') ? 10 : 0) - m.bytes / 1e9;
   return pool.slice().sort((a, b) => score(b) - score(a))[0]?.id ?? null;
 }
+
+/**
+ * Modelo mais rápido que serve o agente neste telefone: o FDAIE escolhe ferramentas e responde em JSON curto,
+ * o que um modelo de 1,5B faz bem. Com 6 GB ou mais e instruções de produto escalar, Qwen2.5 1.5B; abaixo,
+ * Qwen2.5 0.5B. Serve para sugerir a troca quando o escolhido é pesado para o agente.
+ */
+export function fastModel(d: DeviceSpecs | null): ModelId | null {
+  if (Platform.OS !== 'android') return null;
+  if (!d || d.totalRam == null) return 'qwen-0.5b';
+  const big = modelOf('qwen-1.5b');
+  if (usable(d.totalRam) >= comfyRam(big) && (d.dotprod || !d.native)) return 'qwen-1.5b';
+  return assess(modelOf('qwen-0.5b'), d, true).verdict === 'pesado' ? null : 'qwen-0.5b';
+}
+
+/** O modelo é pesado para o agente (mais de 1,5 GB): as respostas demoram vários segundos por passo. */
+export const slowForAgent = (id: ModelId) => modelOf(id).bytes > 1.5 * GB;
 
 /** Fios de cálculo: um por núcleo grande, entre 2 e 6. */
 export function threadsFor(d: DeviceSpecs | null): number {
@@ -334,6 +350,7 @@ export async function selectModel(id: ModelId): Promise<string | null> {
 
 /** Liberta já, sem esperar: só para usar dentro de uma tarefa da fila (nenhuma geração a correr). */
 async function releaseNow() {
+  clearIdle();
   const c = ctx;
   ctx = null; ctxId = null; loading = null;
   if (mgr.loaded) patch({ loaded: null });
@@ -423,11 +440,40 @@ async function context() {
 
 /** Uma geração de cada vez: o motor do modelo não aceita dois pedidos em paralelo. */
 let queue: Promise<unknown> = Promise.resolve();
+let busy = 0;
 function serial<T>(fn: () => Promise<T>): Promise<T> {
-  const run = queue.then(fn, fn);
+  const wrapped = async () => { busy++; clearIdle(); try { return await fn(); } finally { busy--; scheduleIdle(); } };
+  const run = queue.then(wrapped, wrapped);
   queue = run.catch(() => {});
   return run;
 }
+
+/* ---------- tempo em memória ----------
+ * O modelo fica carregado entre pedidos para a resposta seguinte não esperar pela leitura do ficheiro.
+ * Sai da memória depois de IDLE_MS sem uso (IDLE_CHARGING_MS a carregar), quando o Android avisa que falta
+ * memória, e sempre que outro modelo precisa do lugar (onMemoryNeeded).
+ */
+export const IDLE_MS = 4 * 60_000;
+export const IDLE_CHARGING_MS = 20 * 60_000;
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+function clearIdle() { if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; } }
+function scheduleIdle() {
+  clearIdle();
+  if (!ctx || busy > 0) return;
+  readDeviceSpecs().then((d) => d.charging).catch(() => false).then((charging) => {
+    if (!ctx || busy > 0) return;
+    clearIdle();
+    idleTimer = setTimeout(() => { idleTimer = null; if (busy === 0) releaseLlm().catch(() => {}); }, charging ? IDLE_CHARGING_MS : IDLE_MS);
+  });
+}
+/** Tempo sem uso até libertar o modelo, conforme o telefone está ou não a carregar (lógica pura, testada). */
+export const idleDelay = (charging: boolean) => (charging ? IDLE_CHARGING_MS : IDLE_MS);
+
+/** O Android avisou que falta memória: liberta o modelo se não estiver a gerar. */
+export async function onMemoryPressure() {
+  if (busy === 0 && ctx) await releaseLlm();
+}
+try { AppState.addEventListener?.('memoryWarning', () => { onMemoryPressure().catch(() => {}); }); } catch {}
 
 /** Mensagem clara para cada falha do modelo, com sugestão de um modelo mais leve quando faz sentido. */
 export function llmErrorText(e: unknown): string {
@@ -448,6 +494,25 @@ export function llmErrorText(e: unknown): string {
 /** Carrega o modelo em memória antes de ser preciso (ao abrir o FDAIE), para a primeira resposta não esperar. */
 export async function warmUp() {
   try { if (state.status === 'ready') await serial(() => context()); } catch {}
+}
+
+let prefilled = '';
+/**
+ * Carrega o modelo e lê já o início fixo de um pedido (n_predict 0: lê sem gerar). O llama.rn reaproveita
+ * essa leitura no pedido seguinte que comece igual, e a primeira resposta do agente não espera por ela.
+ * Só lê uma vez por texto; não faz nada sem modelo pronto.
+ */
+export async function prefill(messages: ChatMsg[]) {
+  if (state.status !== 'ready') return;
+  const key = `${state.id}|${messages.map((m) => m.content).join('\u0000')}`;
+  if (key === prefilled && ctx) return;
+  try {
+    await serial(async () => {
+      const c = await context();
+      await c.completion({ messages, n_predict: 0, stop: STOP });
+    });
+    prefilled = key;
+  } catch {}
 }
 
 export type ChatMsg = { role: 'system' | 'user' | 'assistant'; content: string };
@@ -475,15 +540,20 @@ function parseJson<T>(text: string): T | null {
   return null;
 }
 
-/** Resposta com estrutura fixa (JSON), para o modelo escolher uma acção do NOTHING sem inventar formatos. */
-export async function structured<T>(messages: ChatMsg[], schema: object, maxTokens = 128): Promise<T | null> {
+/**
+ * Resposta com estrutura fixa (JSON), para o modelo escolher uma acção do NOTHING sem inventar formatos.
+ * A gramática do esquema impede respostas fora do formato. onText recebe o texto parcial (para mostrar o porquê
+ * enquanto o modelo escreve).
+ */
+export async function structured<T>(messages: ChatMsg[], schema: object, maxTokens = 128, onText?: (s: string) => void): Promise<T | null> {
   return serial(async () => {
     const c = await context();
+    let acc = '';
     const r = await c.completion({
-      messages, n_predict: maxTokens, temperature: 0.1, stop: STOP,
+      messages, n_predict: maxTokens, temperature: 0.1, stop: STOP, enable_thinking: false,
       response_format: { type: 'json_schema', json_schema: { strict: true, schema } },
-    });
-    return parseJson<T>(String(r?.text ?? ''));
+    }, onText ? (d: { token: string }) => { acc += d.token; onText(acc); } : undefined);
+    return parseJson<T>(String(r?.text ?? acc));
   });
 }
 

@@ -15,7 +15,10 @@
       "expo.modules.ponto.RelogioModule",
       "expo.modules.ponto.FicheirosModule",
       "expo.modules.ponto.PdfNativoModule",
-      "expo.modules.ponto.CamaraModule"
+      "expo.modules.ponto.CamaraModule",
+      "expo.modules.ponto.centro.CentroModule",
+      "expo.modules.ponto.PontoFundosModule",
+      "expo.modules.ponto.AppTasksModule"
     ]
   }
 }

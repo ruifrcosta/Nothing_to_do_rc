@@ -1,12 +1,14 @@
-// Apps do NOTHING como apps do telefone: uma <activity-alias> por app do NOTHING, com nome e ícone próprios,
-// que abre a MainActivity. Todas começam desligadas (android:enabled="false"); a pessoa liga as que quer na
-// NOTHING Store ou em Definições, Ecrã inicial (ModuleIcons.kt usa o PackageManager). Assim cada app aparece
-// como app separada em qualquer ecrã inicial, incluindo o da Huawei.
+// Apps do NOTHING como apps do telefone: uma <activity-alias> por app do NOTHING, com nome e ícone próprios.
+// Os módulos das apps com tarefa própria (plugins/appTasks.js, docs/APPS-REAIS.md) apontam para a actividade da
+// app e vêm ligados: a app aparece na gaveta do telefone e abre na sua tarefa. Os outros (FDAIE, Ponto) apontam
+// para a MainActivity e vêm desligados. A pessoa liga ou desliga cada um na NOTHING Store ou em Definições,
+// Ecrã inicial (ModuleIcons.kt usa o PackageManager), em qualquer ecrã inicial, incluindo o da Huawei.
 //
 // Lista e ícones: assets/module-icons (gerados por scripts/icones-modulos.py).
 const fs = require('fs');
 const path = require('path');
 const { withAndroidManifest, withDangerousMod, AndroidConfig } = require('expo/config-plugins');
+const { readTaskTable, ownersOf, activityName } = require('./appTasks');
 
 const ICONS = path.join(__dirname, '..', 'assets', 'module-icons');
 const BG_COLOR = '#111111';
@@ -25,19 +27,22 @@ function readModules(dir = ICONS) {
 }
 
 const resName = (id) => `ic_m_${id}`;
-const hasIcons = (dir, id) => ['', '-mono', '-legacy'].every((s) => fs.existsSync(path.join(dir, `${id}${s}.png`)));
+const hasIcons = (dir = ICONS, id) => ['', '-mono', '-legacy'].every((s) => fs.existsSync(path.join(dir, `${id}${s}.png`)));
 
-/** Entrada <activity-alias> para o manifesto (formato xml2js do Expo). */
-function aliasEntry(m, withIcon) {
+/**
+ * Entrada <activity-alias> para o manifesto (formato xml2js do Expo). owner: app com tarefa própria dona do módulo
+ * (o alias abre a tarefa dela e vem ligado), ou nada (abre a MainActivity e vem desligado).
+ */
+function aliasEntry(m, withIcon, owner = null) {
   const icon = withIcon ? `@mipmap/${resName(m.id)}` : '@mipmap/ic_launcher';
   return {
     $: {
       'android:name': `.m.${m.id}`,
-      'android:targetActivity': '.MainActivity',
+      'android:targetActivity': owner ? activityName(owner) : '.MainActivity',
       'android:label': m.label.trim().slice(0, 40),
       'android:icon': icon,
       'android:roundIcon': icon,
-      'android:enabled': 'false',
+      'android:enabled': owner ? 'true' : 'false',
       'android:exported': 'true',
     },
     'intent-filter': [{
@@ -48,10 +53,10 @@ function aliasEntry(m, withIcon) {
 }
 
 /** Junta (ou substitui) os alias das apps do NOTHING, sem mexer noutros alias que existam. */
-function applyAliases(manifest, modules, iconIds) {
+function applyAliases(manifest, modules, iconIds, owners = {}) {
   const app = AndroidConfig.Manifest.getMainApplicationOrThrow(manifest);
   const others = (app['activity-alias'] ?? []).filter((a) => !String(a?.$?.['android:name'] ?? '').startsWith('.m.'));
-  app['activity-alias'] = [...others, ...modules.map((m) => aliasEntry(m, iconIds.has(m.id)))];
+  app['activity-alias'] = [...others, ...modules.map((m) => aliasEntry(m, iconIds.has(m.id), owners[m.id] || null))];
   return manifest;
 }
 
@@ -93,7 +98,12 @@ function writeResources(resDir, modules, dir = ICONS) {
   return done;
 }
 
-function withModuleIcons(config) {
+function withModuleIcons(config, props = {}) {
+  // Os alias das apps com tarefa própria apontam para as actividades geradas por withAppTasks: os dois vão juntos.
+  // Com { tasks: false }, tudo abre na MainActivity, como antes.
+  const tasks = props.tasks !== false;
+  if (tasks) config = require('./withAppTasks')(config);
+  const owners = tasks ? ownersOf(readTaskTable()) : {};
   const modules = readModules();
   if (!modules.length) return config;
   const iconIds = new Set(modules.filter((m) => hasIcons(ICONS, m.id)).map((m) => m.id));
@@ -103,7 +113,7 @@ function withModuleIcons(config) {
     return cfg;
   }]);
   return withAndroidManifest(config, (cfg) => {
-    applyAliases(cfg.modResults, modules, iconIds);
+    applyAliases(cfg.modResults, modules, iconIds, owners);
     return cfg;
   });
 }
@@ -113,3 +123,4 @@ module.exports.readModules = readModules;
 module.exports.aliasEntry = aliasEntry;
 module.exports.applyAliases = applyAliases;
 module.exports.adaptiveXml = adaptiveXml;
+module.exports.hasIcons = hasIcons;

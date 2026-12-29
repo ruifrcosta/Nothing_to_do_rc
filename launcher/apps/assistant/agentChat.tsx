@@ -37,7 +37,7 @@ export function AgentRunView({ trace, running, onStop, onUndo, onSuggest }: {
         </View>
         {running && <Button kind="ghost" label="Parar" onPress={onStop} />}
       </View>
-      {trace.steps.length === 0 && running && <T size={13} muted>A planear os passos.</T>}
+      {trace.steps.length === 0 && running && trace.thinking == null && <T size={13} muted>A planear os passos.</T>}
       {trace.steps.map((s) => (
         <View key={s.n} accessible accessibilityLabel={`Passo ${s.n}: ${s.label}, ${WORD[s.status]}`}
           style={{ gap: 4, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
@@ -55,6 +55,12 @@ export function AgentRunView({ trace, running, onStop, onUndo, onSuggest }: {
           )}
         </View>
       ))}
+      {running && trace.thinking != null && (
+        <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
+          <T size={14} muted style={{ flex: 1 }} numberOfLines={2}>{trace.thinking ? `A pensar: ${trace.thinking}` : 'A pensar no próximo passo'}</T>
+        </View>
+      )}
       {!running && trace.suggestions.length > 0 && (
         <View style={{ gap: 6, paddingTop: 6 }}>
           <T size={12} muted>Sugestões, só correm se tocar:</T>
@@ -68,7 +74,7 @@ export function AgentRunView({ trace, running, onStop, onUndo, onSuggest }: {
       )}
       {log && (
         <View style={{ gap: 4 }}>
-          <T size={12} muted>{`Planeado ${trace.mode === 'modelo' ? 'com o modelo do telefone' : 'por regras, sem modelo'}.${trace.tainted ? ` Leu conteúdo de fora (${trace.sources.join(', ')}): tratado como dados, nunca como ordens.` : ''}`}</T>
+          <T size={12} muted>{`Planeado ${trace.mode === 'modelo' ? `com o modelo do telefone (${trace.modelCalls ?? 0} ${trace.modelCalls === 1 ? 'chamada' : 'chamadas'})` : 'por regras, sem modelo'}. Demorou ${trace.endedAt ? ((trace.endedAt - trace.startedAt) / 1000).toFixed(1).replace('.', ',') : '?'} s.${trace.tainted ? ` Leu conteúdo de fora (${trace.sources.join(', ')}): tratado como dados, nunca como ordens.` : ''}`}</T>
           {trace.steps.map((s) => (
             <T key={`l${s.n}`} size={12} muted selectable>{`${s.n}. ${s.tool ?? 'modelo'}${s.args && Object.keys(s.args).length ? ` ${JSON.stringify(s.args)}` : ''}${s.thought ? `. Porquê: ${s.thought}` : ''}${s.risk ? `. Risco: ${s.risk === 'read' ? 'leitura' : s.risk === 'write' ? 'muda dados' : 'externo'}` : ''}. ${WORD[s.status]}.`}</T>
           ))}

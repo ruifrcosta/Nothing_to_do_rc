@@ -1,3 +1,4 @@
+import { fold } from '@nothing/core/texto';
 // Ficheiros e Galeria do NOTHING: lógica pura (sem React nem módulos nativos), testada em __tests__/ficheiros*.test.ts.
 // Ordenação natural igual a ficheiros/FileRules.kt, nomes válidos, grupos por dia na galeria, tamanhos e durações,
 // para onde abre cada ficheiro (PDF do NOTHING, Música do NOTHING, leitor de vídeo interno) e limites da ampliação.
@@ -22,7 +23,6 @@ export function mediaSort(key: SortKey, ascending: boolean): string {
   return ascending ? 'data-asc' : 'data';
 }
 
-const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /** Comparação natural: "foto 2" antes de "foto 10", sem distinguir acentos nem maiúsculas (igual a FileRules.naturalCompare). */
 export function naturalCompare(a: string, b: string): number {

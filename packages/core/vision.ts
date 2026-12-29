@@ -138,7 +138,6 @@ function patch(p: Partial<VisionManagerState>) {
   mgr = { ...mgr, ...p };
   subs.forEach((f) => f(mgr));
 }
-export const visionState = () => mgr;
 
 let ctx: any = null;
 let ctxId: VisionId | null = null;

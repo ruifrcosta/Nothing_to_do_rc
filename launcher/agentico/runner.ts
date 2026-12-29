@@ -6,6 +6,7 @@ import { getCanAct } from '@nothing/services/agente/settings';
 import { saveTrace } from '@nothing/services/agente/proactivos';
 import { getSafeMode } from '@nothing/services/dados/saude-app';
 import { refreshLlm, stopGenerating, structured, type ChatMsg } from '@nothing/core/llm';
+import { prepararAgente } from '@nothing/services/agente/aquecer';
 import { safeModeActive } from '../safeMode';
 import { emptyTrace, undoKey, undos } from '../apps/assistant/agentChat';
 import { barTools } from './barra';
@@ -99,7 +100,7 @@ export function useAgentRunner() {
       t = await runAgent(goal, hooks, {
         ...(await baseOptions()),
         tools: barTools(listTools()),
-        model: modelReady ? (msgs, schema, max) => structured(msgs as ChatMsg[], schema, max) : null,
+        model: modelReady ? (msgs, schema, max, onText) => structured(msgs as ChatMsg[], schema, max, onText) : null,
         cancelModel: () => { try { stopGenerating(); } catch {} },
       });
       return t;
@@ -130,11 +131,20 @@ export function useAgentRunner() {
 
   const reset = useCallback(() => { if (!running) setTrace(null); }, [running]);
 
+  /**
+   * Preparar o modelo ao abrir a barra: carrega e lê o início fixo do prompt do agente, para o primeiro pedido
+   * com modelo não esperar. Não faz nada sem modelo, no modo seguro ou com pouca memória livre.
+   */
+  const prepare = useCallback(() => {
+    if (safeModeActive() || getSafeMode('assistant')) return;
+    refreshLlm().then((llm) => prepararAgente(llm)).catch(() => {});
+  }, []);
+
   // Ao fechar o painel: uma confirmação por responder conta como não, e a execução pára.
   useEffect(() => {
     alive.current = true;
     return () => { alive.current = false; stopRef.current = true; answerPending(false); setAgentBusy(false); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { trace, running, ask, runStep, runGoal, stop, undo, reset, answer: answerPending };
+  return { trace, running, ask, runStep, runGoal, stop, undo, reset, prepare, answer: answerPending };
 }

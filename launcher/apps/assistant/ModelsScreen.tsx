@@ -4,7 +4,7 @@ import { openInside } from '@nothing/core/openInside';
 import { useTheme } from '@nothing/core/theme';
 import { formatBytes, thermalLabel, useDeviceSpecs, type DeviceSpecs } from '@nothing/core/device';
 import {
-  MODELS, assess, cancelDownload, clearModelError, downloadModel, recommend, removeModel, selectModel, useModelManager,
+  MODELS, assess, cancelDownload, clearModelError, downloadModel, fastModel, recommend, removeModel, selectModel, slowForAgent, useModelManager,
   type Assessment, type ManagerState, type ModelInfo,
 } from '@nothing/core/llm';
 import { Button, Card, Dot, EmptyState, Screen, SectionTitle, T } from '@nothing/ui/kit';
@@ -65,7 +65,7 @@ function Badge({ verdict }: { verdict: Assessment['verdict'] }) {
   );
 }
 
-function ModelLine({ m, a, st }: { m: ModelInfo; a: Assessment; st: ManagerState }) {
+function ModelLine({ m, a, st, fast }: { m: ModelInfo; a: Assessment; st: ManagerState; fast?: boolean }) {
   const { theme } = useTheme();
   const installed = st.installed.includes(m.id);
   const active = st.active === m.id;
@@ -99,6 +99,7 @@ function ModelLine({ m, a, st }: { m: ModelInfo; a: Assessment; st: ManagerState
         <Badge verdict={a.verdict} />
       </View>
       <T size={14} muted>{m.detail}</T>
+      {fast && <T size={13} weight="600">O mais rápido para o agente neste telefone.</T>}
       <T size={13} muted>{meta}</T>
       <T size={13} muted>{`Português: ${m.pt}`}</T>
       <T size={13} muted>{`Licença: ${m.licence}${m.terms ? '. Exige aceitar os termos do autor.' : ''}`}</T>
@@ -134,6 +135,7 @@ export function ModelManager({ specs, refresh }: { specs: DeviceSpecs | null; re
   useEffect(() => { refresh(); }, [st.installed.length, st.download?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const i = setInterval(refresh, 15000); return () => clearInterval(i); }, [refresh]);
   const rec = useMemo(() => recommend(specs, st.installed), [specs, st.installed]);
+  const fast = useMemo(() => fastModel(specs), [specs]);
   const rows = useMemo(() => MODELS
     .map((m) => ({ m, a: assess(m, specs, st.installed.includes(m.id), rec) }))
     .sort((x, y) => (ORDER[x.a.verdict] - ORDER[y.a.verdict]) || (x.m.bytes - y.m.bytes)), [specs, st.installed, rec]);
@@ -152,9 +154,12 @@ export function ModelManager({ specs, refresh }: { specs: DeviceSpecs | null; re
           <Button kind="ghost" label="Fechar" onPress={clearModelError} />
         </View>
       )}
+      {active && slowForAgent(active.id) && fast && fast !== active.id && (
+        <T size={13} muted>{`${active.label} responde melhor, mas cada passo do agente demora vários segundos. Para o agente responder mais depressa, use ${MODELS.find((x) => x.id === fast)?.label}. Os pedidos simples (alarmes, mensagens, notícias, números das apps) já correm sem modelo.`}</T>
+      )}
       <SectionTitle>Modelos</SectionTitle>
       <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
-        {rows.map(({ m, a }) => <ModelLine key={m.id} m={m} a={a} st={st} />)}
+        {rows.map(({ m, a }) => <ModelLine key={m.id} m={m} a={a} st={st} fast={fast === m.id && a.verdict !== 'pesado'} />)}
       </View>
       <T size={12} muted>Regra usada: memória total de pelo menos o tamanho do modelo vezes 1,6 mais 1 GB. Antes de carregar, o FDAIE confirma a memória livre e a temperatura. Um só modelo fica em memória de cada vez.</T>
     </>

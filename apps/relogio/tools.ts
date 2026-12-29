@@ -6,6 +6,7 @@ import {
   NO_NATIVE, cancelTimer, clockNative, createAlarm, getTimer, listAlarms, nextAlarmText, removeAlarm, saveAlarm, setAlarmEnabled,
   startTimer, startTimerWithText,
 } from '@nothing/services/relogio/clock';
+import { foldTrim as fold } from '@nothing/core/texto';
 import {
   byTime, daysLabel, fmtLeft, hhmm, nextTrigger, parseDays, parseDuration, parseTime, timeOf, timerLeft, timerPaused, timerRunning,
   untilText, type Alarm,
@@ -14,7 +15,6 @@ import {
 const APP = 'clock';
 const ok = (text: string, data?: unknown, undo?: ToolResult['undo']): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}), ...(undo ? { undo } : {}) });
 const fail = (text: string): ToolResult => ({ ok: false, text });
-const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const brief = (a: Alarm, now: number) => ({ id: a.id, hora: hhmm(a.hour, a.minute), dias: daysLabel(a.days), nome: a.label || null, ligado: a.enabled, toca: nextTrigger(a, now) });
 
 async function alarmsOrNull(): Promise<Alarm[] | null> { try { return await listAlarms(); } catch { return null; } }

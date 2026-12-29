@@ -4,6 +4,10 @@ import { Ponto, PontoSystem } from '@nothing/native';
 import { load, save } from '@nothing/core/storage';
 import { ACCENTS, useTheme, type AccentName, type Theme } from '@nothing/core/theme';
 import { applyImage } from '@nothing/core/wallpaper';
+import { PontoFundos } from '@nothing/native/fundos';
+import { paletaDe } from '@nothing/core/temas/tokens';
+import { receitaDoTema } from '@nothing/core/fundos/modelo';
+import { aplicarReceita } from '@nothing/core/fundos/aplicar';
 import { Button, Chip, Chips, Row, SectionTitle, T, tap } from '@nothing/ui/kit';
 import { isMuted, nearestAccent, phoneSeed } from './systemColors';
 
@@ -72,7 +76,7 @@ function WallPreview({ theme, seed, width = 96 }: { theme: Theme; seed: string; 
 type Target = 'both' | 'home';
 
 export function SystemThemeSettings() {
-  const { theme, accent, setAccent, pref } = useTheme();
+  const { theme, tema, accent, setAccent, pref } = useTheme();
   const scheme = useColorScheme();
   const [target, setTarget] = useState<Target>('both');
   const [busy, setBusy] = useState(false);
@@ -82,7 +86,7 @@ export function SystemThemeSettings() {
 
   if (Platform.OS !== 'android' || !Ponto) return null;
   const sys = PontoSystem;
-  const canApply = typeof sys?.applyThemeWallpaper === 'function';
+  const canApply = typeof sys?.applyThemeWallpaper === 'function' || typeof PontoFundos?.apply === 'function';
   const sdk = typeof Platform.Version === 'number' ? Platform.Version : 0;
   const samsung = safe(() => sys?.samsungThemeApps?.() ?? null, null);
   const seed = readPhoneSeed();
@@ -98,6 +102,20 @@ export function SystemThemeSettings() {
       if (live && typeof sys?.setLiveWallpaperColors === 'function') {
         const ok = sys.setLiveWallpaperColors(theme.bg, wallSeed);
         setMsg(ok ? 'O fundo animado do NOTHING passou a dar a cor de destaque ao telefone. O painel e as definições mudam de cor em poucos segundos.' : 'O Android não aceitou as cores do fundo animado.');
+        return;
+      }
+      // Caminho novo: o mesmo desenho (disco na cor de destaque) pintado ao tamanho real, com resultado detalhado,
+      // e o ecrã inicial passa a mostrar o fundo (antes ficava tapado pela cor do tema).
+      if (PontoFundos && typeof PontoFundos.apply === 'function') {
+        // A cópia do fundo anterior só existe no caminho antigo: corre-o uma vez antes, se ainda não houver cópia.
+        const info = safe(() => sys?.wallpaperBackupInfo?.() ?? null, null);
+        if (backup && info?.readable && !info.hasBackup && typeof sys?.applyThemeWallpaper === 'function') {
+          await sys.applyThemeWallpaper(theme.bg, wallSeed, theme.ink, target, true).catch(() => null);
+        }
+        const pal = { ...paletaDe(tema, theme.mode), accent: wallSeed };
+        const res = await aplicarReceita(receitaDoTema(pal, theme.mode, 'disco'), target);
+        if (res.ok) { tap('success'); await save('sistema:aplicado', { at: Date.now(), accent, backedUp: false }); }
+        setMsg(res.ok ? `${res.texto}${sdk >= 31 ? ' O painel, as definições e o teclado mudam de cor em poucos segundos.' : ''}${samsung?.samsung ? ' Na Samsung, confirme em Definições, Fundo e estilo, Paleta de cores, a primeira paleta.' : ''}` : res.texto);
         return;
       }
       const r = await sys!.applyThemeWallpaper!(theme.bg, wallSeed, theme.ink, target, backup);

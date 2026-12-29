@@ -1,0 +1,21 @@
+{
+  "categorias": [
+    "Reading",
+    "Writing"
+  ],
+  "pt-PT": {
+    "curta": "Leitor e ferramentas de PDF.",
+    "completa": "Abra os PDF do telefone num leitor rápido, com miniaturas das páginas, procura no documento e salto para qualquer página.\n\nJunte documentos e partilhe o resultado."
+  },
+  "en-US": {
+    "titulo": "NOTHING PDF",
+    "curta": "PDF reader and tools.",
+    "completa": "Open the PDFs on your phone in a fast reader, with page thumbnails, search in the document and jump to any page.\n\nMerge documents and share the result."
+  },
+  "novidades": {
+    "1.1.2": {
+      "pt-PT": "Primeira versão publicada nas lojas de apps.",
+      "en-US": "First version published in app stores."
+    }
+  }
+}

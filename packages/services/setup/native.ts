@@ -69,7 +69,7 @@ export async function readSnapshot(): Promise<Snapshot> {
     autoBlockerHint: n?.autoBlockerHint ?? false,
     providers: providerIds(),
   };
-  const [notifications, location, calendar, activity, bluetooth, health, model, fullScreen, media, camera] = await Promise.all([
+  const [notifications, location, calendar, activity, bluetooth, health, model, fullScreen, media, camera, shade] = await Promise.all([
     n ? Promise.resolve(!!n.notifications) : check(runtimePermissions('notificacoes', facts)),
     n ? Promise.resolve(!!n.location) : check(['android.permission.ACCESS_COARSE_LOCATION']),
     n ? Promise.resolve(!!n.calendar) : check(runtimePermissions('calendario', facts)),
@@ -81,6 +81,7 @@ export async function readSnapshot(): Promise<Snapshot> {
     readProvider('ecra_completo'),
     readProvider('multimedia'),
     readProvider('camara'),
+    readProvider('centro_proprio'),
   ]);
   const status: StatusInput = {
     home: n?.home ?? safe(() => !!Ponto?.isDefaultLauncher(), false),
@@ -102,6 +103,7 @@ export async function readSnapshot(): Promise<Snapshot> {
     fullScreen,
     media,
     camera,
+    shade,
   };
   return { facts, status, native: n };
 }
@@ -200,7 +202,8 @@ export async function performStep(id: SetupId, f: Facts, ctx: SetupContext | nul
       if (!PontoAdBlock) return 'unavailable';
       try { return (await PontoAdBlock.prepare()) ? 'granted' : 'denied'; } catch { return 'unavailable'; }
     }
-    case 'ecra_completo': {
+    case 'ecra_completo':
+    case 'centro_proprio': {
       const p = providers.get(id);
       if (!p) return 'unavailable';
       try { p.open(ctx ?? { go: () => {} }); return 'opened'; } catch { return 'unavailable'; }

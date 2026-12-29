@@ -1,3 +1,4 @@
+import { fold } from '@nothing/core/texto';
 // Conversas: pesquisa no que está decifrado neste telefone (lógica pura, testável).
 //
 // O servidor não pode pesquisar mensagens cifradas. A pesquisa corre sobre a cópia local decifrada (guardada
@@ -9,7 +10,7 @@ export type Doc = { id: string; conversationId: string; from: string; at: number
 export type Hit = { doc: Doc; score: number; ranges: [number, number][] };
 export type Filter = { conversationId?: string; from?: string; kind?: Doc['kind']; since?: number };
 
-export const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-PT');
+export { fold };
 
 /** Separa a pesquisa em frases (entre aspas) e palavras. */
 export function parseQuery(q: string): { phrases: string[]; words: string[] } {

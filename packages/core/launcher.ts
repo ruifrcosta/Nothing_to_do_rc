@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { Ponto, type DeviceInfo, type InstalledApp, type Role } from '@nothing/native';
 import { load, save } from './storage';
 import { track } from './usage';
+import { fold } from './texto';
 
 /**
  * O NOTHING como ecrã inicial: apps instaladas, barra inferior e preferências.
@@ -183,7 +184,7 @@ export function openInstalled(a: Pick<InstalledApp, 'package'> & { activity?: st
 // ---- preferências do ecrã inicial
 
 export type HomeStyle = 'widgets' | 'grelha' | 'inteligente' | 'minimal' | 'paginas' | 'painel'
-  | 'editorial' | 'colunas' | 'foco' | 'matriz' | 'periferico' | 'laterais' | 'linha' | 'mosaico';
+  | 'editorial' | 'colunas' | 'foco' | 'matriz' | 'periferico' | 'laterais' | 'linha' | 'mosaico' | 'lista';
 /** Posição do relógio no ecrã inicial. */
 export type ClockPos = 'topo' | 'centro' | 'fundo' | 'escondido' | 'lado';
 /** Posição da barra FDAIE: no topo, em baixo, ou a flutuar sobre o conteúdo. */
@@ -423,4 +424,4 @@ export function currentHome() {
 }
 
 /** Remove acentos para a pesquisa encontrar "musica" e "Música". */
-export const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export { fold };

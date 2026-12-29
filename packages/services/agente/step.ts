@@ -15,8 +15,8 @@ export type Step =
   | { kind: 'final'; thought: string; text: string }
   | { kind: 'invalid'; error: string };
 
-/** Esquema JSON de um passo, com os nomes e os parâmetros das ferramentas oferecidas. */
-export function stepSchema(tools: Tool[]) {
+/** Esquema dos argumentos: a união dos parâmetros das ferramentas oferecidas. */
+export function argsSchema(tools: Tool[]) {
   const args: Record<string, object> = {};
   for (const t of tools) {
     for (const [k, p] of Object.entries(t.params)) {
@@ -24,6 +24,12 @@ export function stepSchema(tools: Tool[]) {
       args[k] = p.type === 'number' ? { type: 'number' } : p.type === 'boolean' ? { type: 'boolean' } : { type: 'string', maxLength: 300 };
     }
   }
+  return { type: 'object', additionalProperties: false, properties: args };
+}
+
+/** Esquema JSON de um passo, com os nomes e os parâmetros das ferramentas oferecidas. */
+export function stepSchema(tools: Tool[]) {
+  const args = argsSchema(tools).properties;
   return {
     type: 'object', additionalProperties: false, required: ['thought', 'tool'],
     properties: {

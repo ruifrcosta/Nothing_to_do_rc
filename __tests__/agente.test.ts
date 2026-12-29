@@ -349,7 +349,7 @@ describe('prompt e interruptor', () => {
     expect(AGENT_SYSTEM.length).toBeLessThan(1200);
     expect(AGENT_SYSTEM).not.toMatch(/[\u2013\u2014\u00b7\u00ab\u00bb]/);
     const t = tool({ name: 'x.y', risk: 'external', description: 'Fazer', params: { a: { type: 'number', description: 'valor', required: true }, b: { type: 'string', description: 'modo', enum: ['um', 'dois'] } } });
-    expect(toolLines([t])).toBe('- x.y [externa, pede confirmação]: Fazer. a (número, obrigatório): valor; b (texto: um|dois): modo');
+    expect(toolLines([t])).toBe('- x.y [externa] Fazer. a* (n): valor; b (um|dois): modo');
     const u = stepUser('objectivo', [t], ['1. feito'], 'Bateria 50%');
     expect(u).toContain('Objectivo: objectivo');
     expect(u).toContain('Contexto: Bateria 50%');

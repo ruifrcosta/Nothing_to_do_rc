@@ -186,9 +186,6 @@ export function loadPolicy(): Promise<LockPolicy> {
   return policyLoading;
 }
 
-export const getPolicy = () => policy;
-export const isPolicyReady = () => policyReady;
-
 export function setPolicy(patch: Partial<LockPolicy>) {
   policy = cleanPolicy({ ...policy, ...patch });
   save(POLICY_KEY, policy);

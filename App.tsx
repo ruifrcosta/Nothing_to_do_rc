@@ -5,15 +5,17 @@ import { startTelemetry } from '@nothing/core/telemetry';
 import { markStartup, screenRendered } from '@nothing/core/perf';
 import React, { Suspense, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Ponto } from '@nothing/native';
-import { Animated, Keyboard, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, AppState, Keyboard, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { DUR, EASE_OUT, isReduced, motionQuality, takeLaunchOrigin } from '@nothing/ui/motion';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '@nothing/core/theme';
-import { HOME_KEY, MAX_ALIVE, NO_KEEP_ALIVE, NavProvider, ScreenScope, activeKey, aliveApps, depthOf, stackOf, useNav, useNavState, type Motion, type Route } from '@nothing/core/nav';
+import { HOME_KEY, MAX_ALIVE, NO_KEEP_ALIVE, NavProvider, ScreenScope, activeKey, aliveApps, depthOf, stackOf, useNav, useNavState, useRootApp, type Motion, type Route } from '@nothing/core/nav';
+import { keepTask, taskApp } from '@nothing/core/tasks';
+import { syncTaskIcons } from '@nothing/services/appsReais';
 import { AppSkeleton } from '@nothing/ui/skeleton';
-import { PlayerProvider } from '@nothing/core/player';
+import { PlayerProvider, usePlayerOwner, usePlayerState } from '@nothing/core/player';
 import { ExternalAppProvider } from '@nothing/services/ExternalAppSheet';
 // Launcher ou app autónoma: o metro.config.js troca ./launcher/shell por ./solo/shell quando NOTHING_APP está definido.
 import { AgentHost, ApiBridge, CentralEdge, CentralHost, DiagLayer, MiniPlayer, ProfileVeil, Recents, resolveScreen, setLockDark, watchSystem } from './launcher/shell';
@@ -211,10 +213,17 @@ const Layer = memo(function Layer({ ctx, route, depth, active, enter, inner }: {
   );
 });
 
+/** Serviços de fundo que arrancam uma só vez por processo, seja qual for a superfície que abre primeiro. */
+let backgroundStarted = false;
+
 function Shell() {
   const { theme } = useTheme();
   const { route } = useNav();
   const nav = useNavState();
+  // App numa tarefa própria do Android (docs/APPS-REAIS.md): como uma app autónoma, sem ecrã inicial nem camadas do
+  // launcher, mas com todos os módulos e serviços do launcher no mesmo JavaScript.
+  const rootApp = useRootApp();
+  const bare = !!SOLO || rootApp !== null;
   const front = activeKey(nav);
   // A camada que acabou de vir para a frente anima; dentro da mesma app, o ecrã novo anima ao empilhar ou voltar.
   const activation = useRef<Enter>({ ctx: HOME_KEY, motion: 'none', tick: 0 });
@@ -225,13 +234,26 @@ function Shell() {
   useEffect(() => { Keyboard.dismiss(); }, [front]);
   // Telefones na vertical; tablets rodam com o aparelho.
   useEffect(() => { try { Ponto?.fitOrientation(); } catch {} }, []);
-  // Sincronização com o Neon: só corre se a pessoa a tiver ligado nas Definições.
-  useEffect(() => { try { startAutoSync(); } catch {} }, []);
-  // Diagnóstico: recolha local desde o arranque; o envio depende da resposta à pergunta dos relatórios.
-  useEffect(() => { try { startTelemetry(); markStartup(); } catch {} }, []);
+  // Sincronização com o Neon (só corre se a pessoa a tiver ligado nas Definições) e diagnóstico (recolha local desde
+  // o arranque; o envio depende da resposta à pergunta dos relatórios). Uma vez por processo.
+  useEffect(() => {
+    if (backgroundStarted) return;
+    backgroundStarted = true;
+    try { startAutoSync(); } catch {}
+    try { startTelemetry(); markStartup(); } catch {}
+  }, []);
   // O bloqueio segue o tema do NOTHING; a verificação de actualizações corre ao abrir e ao voltar.
   // Numa app autónoma não há bloqueio nem actualizações próprias: o launcher e a NOTHING Store tratam delas.
-  useEffect(() => { if (SOLO) return; try { setLockDark(theme.mode === 'dark'); watchSystem(); } catch (e) { recordError(e, { module: 'inicio' }); } }, [theme.mode]);
+  useEffect(() => { if (bare) return; try { setLockDark(theme.mode === 'dark'); watchSystem(); } catch (e) { recordError(e, { module: 'inicio' }); } }, [theme.mode, bare]);
+  // Ícones das apps na gaveta do telefone: segue as Definições e esconde os das apps com versão autónoma instalada.
+  // Corre no launcher, ao abrir e ao voltar à frente (por exemplo, depois de instalar uma app autónoma).
+  useEffect(() => {
+    if (bare) return;
+    const run = () => { syncTaskIcons().catch(() => {}); };
+    const t = setTimeout(run, 3000);
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') run(); });
+    return () => { clearTimeout(t); sub.remove(); };
+  }, [bare]);
   const wall = useWall();
   const onHome = route.moduleId === null && route.screen === 'home';
   // No ecrã inicial com imagem de fundo, a janela fica transparente e vê-se o fundo do Android.
@@ -240,8 +262,8 @@ function Shell() {
   const visited = useRef(new Set<string>());
   if (nav.active) visited.current.add(nav.active);
   const seen = { ...nav, order: nav.order.filter((id) => visited.current.has(id)) };
-  // A app autónoma não tem ecrã inicial: só as camadas das suas apps.
-  const ctxs = [...(SOLO ? [] : [HOME_KEY]), ...aliveApps(seen, MAX_ALIVE, NO_KEEP_ALIVE)];
+  // A app autónoma e a tarefa própria não têm ecrã inicial: só as camadas das suas apps.
+  const ctxs = [...(bare ? [] : [HOME_KEY]), ...aliveApps(seen, MAX_ALIVE, NO_KEEP_ALIVE)];
   return (
     <View style={{ flex: 1, backgroundColor: showWall ? 'transparent' : theme.bg, ...(Platform.OS === 'web' ? { height: '100%' as any } : {}) }}>
       <StatusBar style={showWall ? (wall.analysis && wall.analysis.luminance > 0.6 ? 'dark' : 'light') : theme.mode === 'dark' ? 'light' : 'dark'} />
@@ -259,7 +281,7 @@ function Shell() {
       </BlurTargetView>
       <Boundary moduleId="leitor"><MiniPlayer /></Boundary>
       <Boundary moduleId="video"><FloatingVideo /></Boundary>
-      {!SOLO && (
+      {!bare && (
         <>
           <Boundary moduleId="assistant"><ApiBridge /></Boundary>
           {!onHome && <Boundary moduleId="central"><CentralEdge /></Boundary>}
@@ -270,8 +292,8 @@ function Shell() {
         </>
       )}
       {/* Por cima das apps e por baixo da abertura animada: o assistente aparece quando a abertura acaba. */}
-      <Boundary moduleId="configuracao"><SetupHost /></Boundary>
-      {!SOLO && <Boundary moduleId="intro"><Intro /></Boundary>}
+      {rootApp === null && <Boundary moduleId="configuracao"><SetupHost /></Boundary>}
+      {!bare && <Boundary moduleId="intro"><Intro /></Boundary>}
       <Boundary moduleId="diagnostico"><DiagLayer /></Boundary>
       <Boundary moduleId="seguranca"><LockLayer /></Boundary>
     </View>
@@ -297,35 +319,62 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
   document.head.appendChild(css);
 }
 
-export default function App() {
-  // Letras dos temas (SIL Open Font License 1.1, ficheiros e licenças em assets/fonts). Os nomes são os de
-  // FONTES em packages/core/temas/tokens.ts.
-  const [fontsLoaded, fontsError] = useFonts({
-    DotoRedondo: require('./assets/fonts/DotoRedondo-Bold.ttf'),
-    SpaceGrotesk: require('./assets/fonts/SpaceGrotesk-Regular.ttf'),
-    'SpaceGrotesk-Bold': require('./assets/fonts/SpaceGrotesk-Bold.ttf'),
-    Outfit: require('./assets/fonts/Outfit-Regular.ttf'),
-    'Outfit-Bold': require('./assets/fonts/Outfit-Bold.ttf'),
-    IBMPlexSans: require('./assets/fonts/IBMPlexSans-Regular.ttf'),
-    'IBMPlexSans-Bold': require('./assets/fonts/IBMPlexSans-Bold.ttf'),
-    JetBrainsMono: require('./assets/fonts/JetBrainsMono-Regular.ttf'),
-    'JetBrainsMono-Bold': require('./assets/fonts/JetBrainsMono-Bold.ttf'),
-  });
+/** Letras dos temas (SIL Open Font License 1.1, ficheiros e licenças em assets/fonts). Os nomes são os de
+ * FONTES em packages/core/temas/tokens.ts. */
+const FONTS = {
+  DotoRedondo: require('./assets/fonts/DotoRedondo-Bold.ttf'),
+  SpaceGrotesk: require('./assets/fonts/SpaceGrotesk-Regular.ttf'),
+  'SpaceGrotesk-Bold': require('./assets/fonts/SpaceGrotesk-Bold.ttf'),
+  Outfit: require('./assets/fonts/Outfit-Regular.ttf'),
+  'Outfit-Bold': require('./assets/fonts/Outfit-Bold.ttf'),
+  IBMPlexSans: require('./assets/fonts/IBMPlexSans-Regular.ttf'),
+  'IBMPlexSans-Bold': require('./assets/fonts/IBMPlexSans-Bold.ttf'),
+  JetBrainsMono: require('./assets/fonts/JetBrainsMono-Regular.ttf'),
+  'JetBrainsMono-Bold': require('./assets/fonts/JetBrainsMono-Bold.ttf'),
+};
+
+/** Numa tarefa própria dona do áudio: enquanto toca, o Android não a fecha por haver apps a mais abertas. */
+function TaskKeeper({ app }: { app: string }) {
+  const owner = usePlayerOwner();
+  const { playing } = usePlayerState();
+  const keep = owner && playing;
+  useEffect(() => { keepTask(app, keep); }, [app, keep]);
+  useEffect(() => () => { keepTask(app, false); }, [app]);
+  return null;
+}
+
+/** Moldura comum ao launcher e às tarefas próprias das apps. */
+function Root({ task }: { task?: { app: string; link?: string | null } }) {
+  const [fontsLoaded, fontsError] = useFonts(FONTS);
   // Se uma letra falhar, a app abre na mesma com a letra do sistema.
   if (!fontsLoaded && !fontsError) return <View style={{ flex: 1, backgroundColor: '#0A0A0A' }} />;
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <Boundary moduleId="nothing" fallback={(_e, retry) => <RootFallback onRetry={retry} />}>
+        <Boundary moduleId={task ? `tarefa:${task.app}` : 'nothing'} fallback={(_e, retry) => <RootFallback onRetry={retry} />}>
           <PlayerProvider>
-            <NavProvider>
+            <NavProvider task={task}>
               <ExternalAppProvider>
                 <Shell />
               </ExternalAppProvider>
             </NavProvider>
+            {task && <TaskKeeper app={task.app} />}
           </PlayerProvider>
         </Boundary>
       </ThemeProvider>
     </SafeAreaProvider>
   );
+}
+
+export default function App() {
+  return <Root />;
+}
+
+/**
+ * Superfície de uma app do NOTHING na sua tarefa própria do Android (AppTaskActivity, docs/APPS-REAIS.md),
+ * registada em index.ts como NothingApp. Recebe do Android o nome da app e a ligação com que foi aberta.
+ */
+export function TaskApp({ app, link }: { app?: string; link?: string }) {
+  if (typeof app !== 'string' || !taskApp(app)) return <RootFallback onRetry={() => {}} />;
+  return <Root task={{ app, link: typeof link === 'string' ? link : null }} />;
 }

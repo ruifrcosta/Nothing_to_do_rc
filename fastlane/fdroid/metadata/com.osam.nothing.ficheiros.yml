@@ -1,0 +1,13 @@
+# Gerado por scripts/lojas/gerar-metadados.mjs. Não editar à mão.
+Categories:
+  - "System"
+  - "Multimedia"
+License: MIT
+AuthorName: FDAIE
+WebSite: https://github.com/ruifrcosta/Nothing_to_do_rc
+SourceCode: https://github.com/ruifrcosta/Nothing_to_do_rc
+IssueTracker: https://github.com/ruifrcosta/Nothing_to_do_rc/issues
+Changelog: https://github.com/ruifrcosta/Nothing_to_do_rc/releases
+Name: "NOTHING Ficheiros"
+AutoUpdateMode: None
+UpdateCheckMode: None

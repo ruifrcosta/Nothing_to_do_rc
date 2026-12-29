@@ -1,0 +1,20 @@
+{
+  "categorias": [
+    "Internet"
+  ],
+  "pt-PT": {
+    "curta": "Correio com contas IMAP e SMTP reais.",
+    "completa": "Leia e envie correio com qualquer conta que tenha IMAP e SMTP: correio da empresa, do fornecedor de internet ou de serviços que dão palavra-passe de app.\n\nCaixas, pastas, pesquisa, anexos e aviso de correio novo.\n\nAs contas ficam configuradas só no telefone."
+  },
+  "en-US": {
+    "titulo": "NOTHING Mail",
+    "curta": "Email with real IMAP and SMTP accounts.",
+    "completa": "Read and send email with any account that offers IMAP and SMTP: work mail, your internet provider or services that issue app passwords.\n\nInboxes, folders, search, attachments and new mail alerts.\n\nAccounts are set up on the phone only."
+  },
+  "novidades": {
+    "1.0.2": {
+      "pt-PT": "Primeira versão publicada nas lojas de apps.",
+      "en-US": "First version published in app stores."
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "categorias": [
+    "Science & Education"
+  ],
+  "pt-PT": {
+    "curta": "Artigos científicos abertos, cartões de revisão e assistente no telefone.",
+    "completa": "Pesquise artigos científicos de acesso aberto em fontes como arXiv, Europe PMC e OpenAlex, e guarde as leituras.\n\nCrie baralhos de cartões e estude com repetição espaçada.\n\nCom o modelo FDAIE do NOTHING instalado, peça explicações e perguntas de revisão sem enviar os textos para a internet."
+  },
+  "en-US": {
+    "titulo": "NOTHING Study",
+    "curta": "Open science papers, spaced repetition cards and an on-device assistant.",
+    "completa": "Search open access papers from sources such as arXiv, Europe PMC and OpenAlex, and save what you read.\n\nCreate card decks and study with spaced repetition.\n\nWith the NOTHING FDAIE model installed, ask for explanations and review questions without sending your texts to the internet."
+  },
+  "novidades": {
+    "1.0.2": {
+      "pt-PT": "Primeira versão publicada nas lojas de apps.",
+      "en-US": "First version published in app stores."
+    }
+  }
+}

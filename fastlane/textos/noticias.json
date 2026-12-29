@@ -1,0 +1,21 @@
+{
+  "categorias": [
+    "Reading",
+    "Internet"
+  ],
+  "pt-PT": {
+    "curta": "Notícias de fontes abertas, por tema.",
+    "completa": "Notícias de jornais e fontes abertas, organizadas por tema: actualidade, tecnologia, desporto, economia e ciência.\n\nLeia o artigo dentro da app ou no site do jornal."
+  },
+  "en-US": {
+    "titulo": "NOTHING News",
+    "curta": "News from open sources, by topic.",
+    "completa": "News from newspapers and open feeds, organised by topic: current affairs, technology, sport, business and science.\n\nRead the article in the app or on the publisher website."
+  },
+  "novidades": {
+    "1.1.2": {
+      "pt-PT": "Primeira versão publicada nas lojas de apps.",
+      "en-US": "First version published in app stores."
+    }
+  }
+}

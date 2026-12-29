@@ -1,0 +1,22 @@
+{
+  "categorias": [
+    "Theming",
+    "System"
+  ],
+  "pt-PT": {
+    "titulo": "NOTHING",
+    "curta": "Ecrã inicial com apps próprias, assistente local e privacidade no telefone.",
+    "completa": "O NOTHING é um ecrã inicial para Android com apps próprias: notas, tarefas, PDF, agenda, correio, mapas, notícias, rádio, música, filmes e séries, leitura, saúde, jejum, treino, bem-estar, carteira e uma loja de apps livres.\n\nO assistente FDAIE corre no próprio telefone, com modelos de linguagem locais. Os dados ficam no telefone; a sincronização e os relatórios de erros só funcionam se os ligar nas Definições.\n\nTemas, widgets, disposições do ecrã inicial, gaveta de apps e central de notificações próprias.\n\nFunciona em telefones e tablets Android 8 ou superior, incluindo Huawei com EMUI e HarmonyOS até à versão 4.\n\nCada app NOTHING também existe como app própria."
+  },
+  "en-US": {
+    "titulo": "NOTHING",
+    "curta": "Home screen with its own apps, an on-device assistant and privacy first.",
+    "completa": "NOTHING is an Android home screen with its own apps: notes, tasks, PDF, calendar, mail, maps, news, radio, music, films and series, reading, health, fasting, workouts, wellbeing, wallet and a store of free apps.\n\nThe FDAIE assistant runs on the phone itself, with local language models. Your data stays on the phone; sync and crash reports only work if you turn them on in Settings.\n\nThemes, widgets, home screen layouts, an app drawer and its own notification centre.\n\nWorks on Android 8 or later phones and tablets, including Huawei devices with EMUI and HarmonyOS up to version 4.\n\nEvery NOTHING app is also available as a standalone app."
+  },
+  "novidades": {
+    "default": {
+      "pt-PT": "Correcções e melhorias. A lista completa de alterações está nos lançamentos do GitHub.",
+      "en-US": "Fixes and improvements. The full list of changes is in the GitHub releases."
+    }
+  }
+}

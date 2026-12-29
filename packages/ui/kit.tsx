@@ -550,8 +550,13 @@ export function SectionTitle({ children, action }: { children: string; action?: 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }} accessibilityRole="header">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />
-        <T size={12} muted weight="700" style={{ textTransform: 'uppercase', letterSpacing: 1.4 }}>{children}</T>
+        {/* Assinatura do tema: o Cursor do FDAIE, o ponto, ou nada. */}
+        {theme.signature === 'cursor'
+          ? <View style={{ width: 3, height: 11, borderRadius: 1.5, backgroundColor: theme.accent }} />
+          : theme.signature === 'nenhuma' ? null : <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />}
+        {theme.label
+          ? <Text style={{ fontFamily: theme.label, fontSize: 11.5, letterSpacing: 1.4, textTransform: 'uppercase', color: theme.muted }}>{children}</Text>
+          : <T size={12} muted weight="700" style={{ textTransform: 'uppercase', letterSpacing: 1.4 }}>{children}</T>}
       </View>
       {action}
     </View>

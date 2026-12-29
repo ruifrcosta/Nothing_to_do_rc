@@ -1,0 +1,5 @@
+News from newspapers and open feeds, organised by topic: current affairs, technology, sport, business and science.
+
+Read the article in the app or on the publisher website.
+
+Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

@@ -1,0 +1,7 @@
+Mapas do OpenStreetMap, pesquisa de lugares e moradas, pontos de interesse perto de si e previsão do tempo.
+
+Guarde lugares favoritos e abra o percurso na app de navegação que preferir.
+
+A localização só é usada com a sua autorização, para o tempo e para os lugares perto de si.
+
+Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

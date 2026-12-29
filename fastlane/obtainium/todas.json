@@ -1,0 +1,238 @@
+{
+  "apps": [
+    {
+      "id": "com.osam.nothingapp",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.agenda",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Agenda",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Agenda \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-agenda\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Agenda\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.anime",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Anime e manga",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Anime e manga \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-anime\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Anime e manga\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.biblia",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Bíblia",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Bíblia \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-biblia\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Bíblia\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.carteira",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Carteira",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Carteira \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-carteira\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Carteira\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.catalogo",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING APIs",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING APIs \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-catalogo\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING APIs\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.chat",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Conversas",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Conversas \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-chat\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Conversas\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.correio",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Correio",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Correio \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-correio\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Correio\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.estudo",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Estudo",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Estudo \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-estudo\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Estudo\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.ficheiros",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Ficheiros",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Ficheiros \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-ficheiros\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Ficheiros\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.leitura",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Leitura",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Leitura \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-leitura\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Leitura\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.mapas",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Mapas",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Mapas \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-mapas\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Mapas\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.motivacao",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Motivação",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Motivação \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-motivacao\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Motivação\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.musica",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Música",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Música \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-musica\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Música\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.navegador",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Navegador",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Navegador \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-navegador\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Navegador\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.notas",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Notas",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Notas \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-notas\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Notas\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.noticias",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Notícias",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Notícias \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-noticias\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Notícias\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.pdf",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING PDF",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING PDF \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-pdf\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING PDF\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.radio",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Rádio",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Rádio \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-radio\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Rádio\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.relogio",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Relógio",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Relógio \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-relogio\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Relógio\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.saude",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Saúde",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Saúde \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-saude\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Saúde\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.som",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Centro de som",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Centro de som \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-som\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Centro de som\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.store",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Store",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING NOTHING Store \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-store\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Store\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.streaming",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Filmes e séries",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Filmes e séries \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-streaming\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Filmes e séries\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.tarefas",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Tarefas",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Tarefas \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-tarefas\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Tarefas\"}",
+      "overrideSource": "GitHub"
+    },
+    {
+      "id": "com.osam.nothing.treino",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "NOTHING Treino",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Treino \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-treino\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Treino\"}",
+      "overrideSource": "GitHub"
+    }
+  ]
+}

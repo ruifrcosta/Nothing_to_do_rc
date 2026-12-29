@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Linking, Modal, Platform, Pressable, View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
-import { useNav } from '@nothing/core/nav';
+import { useNav, useRootApp } from '@nothing/core/nav';
 import { EXTERNAL_APPS, checkApp, openUrl, storeUrl, type Availability, type ExternalApp } from '@nothing/core/externalApps';
 import { routeUrl, setInsideOpener, type InsideTarget, type OpenOpts } from '@nothing/core/openInside';
 import { hasModule } from '@nothing/core/registry';
@@ -101,10 +101,12 @@ export function ExternalAppProvider({ children }: { children: React.ReactNode })
 
   const inside = useCallback((url: string, opts?: OpenOpts) => run(routeUrl(url, opts), opts), [run]);
 
+  // Cada superfície (launcher ou app na sua tarefa própria) tem o seu abridor.
+  const rootApp = useRootApp();
   useEffect(() => {
-    setInsideOpener(inside);
-    return () => setInsideOpener(null);
-  }, [inside]);
+    setInsideOpener(inside, rootApp);
+    return () => setInsideOpener(null, rootApp);
+  }, [inside, rootApp]);
 
   const open = useCallback(async (req: Request) => {
     // Tudo abre dentro do NOTHING: nenhuma app NOTHING passa a pessoa para outra app ou para o navegador do telefone.

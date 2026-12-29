@@ -111,11 +111,6 @@ export async function deletePdf(f: PdfFile): Promise<boolean> {
   changed();
   return ok;
 }
-/** Compatibilidade: versões anteriores só retiravam da lista. */
-export async function forgetPdf(id: string) {
-  const f = (await listPdfs()).find((x) => x.id === id);
-  if (f) await deletePdf(f);
-}
 
 const safeName = (s: string) => (s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'documento').slice(0, 48);
 
@@ -268,18 +263,6 @@ export async function exportAndOffer(title: string, html: string, source: PdfSou
 
 /** Limite para ler um PDF inteiro em memória (o visualizador recebe o ficheiro em base64). */
 export const MAX_VIEW_BYTES = 40 * 1024 * 1024;
-
-export async function readPdfBase64(uri: string): Promise<{ data: string } | { error: string }> {
-  try {
-    const info = await FileSystem.getInfoAsync(uri);
-    if (!info.exists) return { error: 'O ficheiro já não está no telefone. Pode ter sido apagado.' };
-    if ('size' in info && typeof info.size === 'number' && info.size > MAX_VIEW_BYTES) return { error: 'Este PDF é grande demais para abrir aqui (mais de 40 MB). Use Abrir noutra app.' };
-    const data = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
-    return data ? { data } : { error: 'O ficheiro está vazio.' };
-  } catch {
-    return { error: 'Não foi possível ler o ficheiro. Tente de novo.' };
-  }
-}
 
 /** Código curto e estável para nomes de ficheiros de cache. */
 export function hashKey(s: string) {

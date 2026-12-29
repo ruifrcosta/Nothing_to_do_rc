@@ -1,0 +1,5 @@
+Leia a Bíblia por livro e capítulo, pesquise versículos e guarde marcadores.
+
+Usa traduções de domínio público, obtidas de serviços abertos. Os marcadores ficam no telefone.
+
+Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

@@ -1,0 +1,20 @@
+{
+  "categorias": [
+    "Multimedia"
+  ],
+  "pt-PT": {
+    "curta": "Rádios abertas de todo o mundo.",
+    "completa": "Milhares de estações de rádio de todo o mundo, do directório aberto Radio Browser.\n\nPesquise por país, língua ou género, guarde favoritas e ouça em segundo plano."
+  },
+  "en-US": {
+    "titulo": "NOTHING Radio",
+    "curta": "Open radio stations from around the world.",
+    "completa": "Thousands of radio stations from around the world, from the open Radio Browser directory.\n\nSearch by country, language or genre, save favourites and listen in the background."
+  },
+  "novidades": {
+    "1.0.3": {
+      "pt-PT": "Primeira versão publicada nas lojas de apps.",
+      "en-US": "First version published in app stores."
+    }
+  }
+}

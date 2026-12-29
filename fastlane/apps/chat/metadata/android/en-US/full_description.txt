@@ -1,0 +1,7 @@
+Chats sends end-to-end encrypted messages with forward secrecy: keys change with every message, and a compromised key does not unlock earlier messages.
+
+Send text, voice, photos, videos and documents. Post status updates that disappear after 24 hours, create stickers and keep private items in the Vault.
+
+Nearby: exchange messages with phones close to you, without internet.
+
+Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

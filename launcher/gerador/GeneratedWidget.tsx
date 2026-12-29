@@ -357,9 +357,3 @@ export const GeneratedWidget = memo(function GeneratedWidget({ spec, size, modo 
     </View>
   );
 });
-
-/** Altura de um painel para uma largura: cada bloco da coluna principal recebe 96 px por linha mínima. */
-export function alturaDoPainel(spec: Espec): number {
-  const linhas = tamanhoMinimo(spec.raiz).h;
-  return Math.max(240, linhas * 96 + 80);
-}

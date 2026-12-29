@@ -9,8 +9,10 @@ import { applySetup, captureSetup, createProfile, type Setup } from '../profiles
 import { getWidgetDef } from '../widgetRegistry';
 import { resolve, GRIDS, gridOf, type GridId } from './grelha';
 import {
-  BAR_POSITIONS, CLOCK_POSITIONS, DENSITIES, DOCK_POSITIONS, ICON_SIZES, LAYOUTS, PRESETS, positionsOf, presetPages, presetSetup, type Preset,
+  BAR_POSITIONS, CLOCK_POSITIONS, DENSITIES, DOCK_POSITIONS, GRUPOS, GRUPO_DA_DISPOSICAO, ICON_SIZES, LAYOUTS, PRESETS, positionsOf, presetPages, presetSetup, presetsPorGrupo, type Preset,
 } from './disposicoes';
+import { ListaPreview, nomesParaPreview } from './listaUi';
+import { Etiqueta } from '@nothing/ui/assinatura';
 import { PreviewScope } from './base';
 
 /*
@@ -42,6 +44,7 @@ function Schematic({ style, width, pages }: { style: HomeStyle; width: number; p
     case 'linha': body = <><View style={{ position: 'absolute', left: 22 * k, top: 30 * k, width: 1.5, height: 130 * k, backgroundColor: theme.line }} />{[0, 1, 2, 3, 4, 5].map((i) => <React.Fragment key={`l${i}`}><View style={{ position: 'absolute', left: 19 * k, top: (34 + i * 22) * k, width: 7 * k, height: 7 * k, borderRadius: 4 * k, backgroundColor: i === 2 ? theme.accent : theme.ink }} />{box(32, 32 + i * 22, i === 2 ? 30 : 58, 8)}</React.Fragment>)}</>; break;
     case 'mosaico': body = <>{box(8, 10, 84, 40)}{box(8, 54, 40, 40, true)}{box(52, 54, 40, 40)}{box(8, 98, 40, 18)}{box(52, 98, 40, 18)}{box(8, 120, 84, 18)}</>; break;
     case 'grelha': case 'inteligente': case 'paginas': body = <>{box(8, 10, 50, 16)}{dots(40, 4)}{dots(62, 4)}{dots(84, 4)}{box(8, 108, 84, 30)}</>; break;
+    case 'lista': body = <>{box(8, 12, 46, 16)}{[0, 1, 2, 3, 4, 5].map((i) => <View key={`li${i}`} style={{ position: 'absolute', left: 8 * k, top: (44 + i * 17) * k, width: (66 - (i % 3) * 12) * k, height: 9 * k, borderRadius: 3 * k, backgroundColor: theme.ink, opacity: 0.85 }} />)}<View style={{ position: 'absolute', left: 8 * k, top: 150 * k, width: 2.5 * k, height: 10 * k, borderRadius: 2 * k, backgroundColor: theme.accent }} />{Array.from({ length: 14 }).map((_, i) => <View key={`ab${i}`} style={{ position: 'absolute', right: 5 * k, top: (40 + i * 9) * k, width: 3 * k, height: 3 * k, borderRadius: 2 * k, backgroundColor: i === 5 ? theme.accent : theme.muted }} />)}</>; break;
     case 'minimal': body = <>{box(8, 16, 60, 22)}{[0, 1, 2, 3, 4].map((i) => box(8, 52 + i * 14, 50 - i * 4, 8, false, `n${i}`))}</>; break;
     case 'painel': body = <>{box(8, 10, 50, 16)}{box(8, 34, 84, 30)}{box(8, 70, 84, 30)}{box(8, 106, 84, 30)}</>; break;
     default: body = page.length ? grid() : <>{box(8, 10, 84, 40)}{box(8, 54, 40, 40)}{box(52, 54, 40, 40)}</>;
@@ -66,6 +69,8 @@ function InTheme({ preset, children }: { preset: Preset; children: React.ReactNo
 /** Pré-visualização ao vivo: os widgets reais da predefinição, com os seus dados, no tema dela. */
 function LivePreview({ preset, width }: { preset: Preset; width: number }) {
   const { theme } = useTheme();
+  // A Lista não usa a grelha de widgets: mostra-se com os nomes reais das apps.
+  if (preset.style === 'lista') return <ListaPreview items={nomesParaPreview(['assistant', 'chat', 'calendar', 'music', 'notes', 'tasks', 'browser'])} width={width} />;
   const pages = useMemo(() => presetPages(preset, 'vista'), [preset]);
   const gap = 8;
   const cell = (width - 24 - gap * 3) / 4;
@@ -110,6 +115,14 @@ export function HomeGallery({ open, onClose, page = 0, initial = 'predefinicoes'
     setNote(`Predefinição ${p.name} aplicada.`);
   };
   const patch = (pp: Partial<LauncherPrefs>) => { tap('select'); setPrefs(pp); };
+  // Mudar de disposição num toque, com Desfazer (guarda o ecrã inteiro antes).
+  const applyLayout = async (style: HomeStyle) => {
+    tap('select');
+    const before = await captureSetup();
+    await setPrefs({ style });
+    setUndo(before);
+    setNote(`Disposição ${LAYOUTS.find((l) => l.id === style)?.label ?? style} aplicada.`);
+  };
   return (
     <Sheet visible onClose={onClose} style={{ paddingHorizontal: 20 }} maxWidth={680}>
       <Dot size={22}>Ecrã inicial</Dot>
@@ -122,16 +135,24 @@ export function HomeGallery({ open, onClose, page = 0, initial = 'predefinicoes'
         {tab === 'predefinicoes' && (
           <>
             <T size={13} muted>Cada predefinição junta uma disposição, as posições, os widgets e um tema. Pode desfazer.</T>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 4 }}>
-              {PRESETS.map((p) => (
-                <Pressable key={p.id} onPress={() => { tap('light'); setSel(p.id); }} accessibilityRole="button" accessibilityState={{ selected: p.id === sel }} accessibilityLabel={`${p.name}. ${p.desc}`} style={{ gap: 6, alignItems: 'center' }}>
-                  <View style={{ padding: 3, borderRadius: 18, borderWidth: 2, borderColor: p.id === sel ? theme.accent : 'transparent' }}>
-                    <InTheme preset={p}><Schematic style={p.style} width={thumb} pages={p.pages} /></InTheme>
-                  </View>
-                  <T size={12} weight={p.id === sel ? '700' : '500'} numberOfLines={1} style={{ maxWidth: thumb }}>{p.name}</T>
-                </Pressable>
-              ))}
-            </ScrollView>
+            {presetsPorGrupo().map(({ grupo, presets }) => (
+              <View key={grupo.id} style={{ gap: 6 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+                  <Etiqueta size={11} color={theme.ink}>{grupo.nome}</Etiqueta>
+                  <T size={12} muted numberOfLines={1} style={{ flexShrink: 1 }}>{grupo.nota}</T>
+                </View>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 4 }}>
+                  {presets.map((p) => (
+                    <Pressable key={p.id} onPress={() => { tap('light'); setSel(p.id); }} accessibilityRole="button" accessibilityState={{ selected: p.id === sel }} accessibilityLabel={`${p.name}. ${p.desc}`} style={{ gap: 6, alignItems: 'center' }}>
+                      <View style={{ padding: 3, borderRadius: 18, borderWidth: 2, borderColor: p.id === sel ? theme.accent : 'transparent' }}>
+                        <InTheme preset={p}><Schematic style={p.style} width={thumb} pages={p.pages} /></InTheme>
+                      </View>
+                      <T size={12} weight={p.id === sel ? '700' : '500'} numberOfLines={1} style={{ maxWidth: thumb }}>{p.name}</T>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              </View>
+            ))}
             <T size={14}>{preset.desc}</T>
             <InTheme preset={preset}><PreviewScope><LivePreview preset={preset} width={Math.min(width, 680) - 40} /></PreviewScope></InTheme>
             <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -142,21 +163,30 @@ export function HomeGallery({ open, onClose, page = 0, initial = 'predefinicoes'
             {note && <T size={12} muted accessibilityLiveRegion="polite">{note}</T>}
           </>
         )}
-        {tab === 'disposicao' && (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-            {LAYOUTS.map((l) => (
-              <Pressable key={l.id} onPress={() => patch({ style: l.id })} accessibilityRole="button" accessibilityState={{ selected: prefs.style === l.id }} accessibilityLabel={`${l.label}. ${l.desc} ${l.umaMao}`}
-                style={({ pressed }) => ({ width: thumb, gap: 6, opacity: pressed ? 0.7 : 1 })}>
-                <View style={{ padding: 3, borderRadius: 18, borderWidth: 2, borderColor: prefs.style === l.id ? theme.accent : 'transparent' }}><Schematic style={l.id} width={thumb - 10} /></View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <T size={12} weight="700" numberOfLines={1} style={{ flexShrink: 1 }}>{l.label}</T>
-                  {l.novo && <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: theme.accent }} />}
-                </View>
-                <T size={11} muted numberOfLines={3}>{l.desc}</T>
-              </Pressable>
-            ))}
-          </View>
-        )}
+        {tab === 'disposicao' && GRUPOS.map((g) => {
+          const ls = LAYOUTS.filter((l) => GRUPO_DA_DISPOSICAO[l.id] === g.id);
+          if (!ls.length) return null;
+          return (
+            <View key={g.id} style={{ gap: 8 }}>
+              <Etiqueta size={11} color={theme.ink}>{g.nome}</Etiqueta>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+                {ls.map((l) => (
+                  <Pressable key={l.id} onPress={() => applyLayout(l.id)} accessibilityRole="button" accessibilityState={{ selected: prefs.style === l.id }} accessibilityLabel={`${l.label}. ${l.desc} ${l.umaMao}`}
+                    style={({ pressed }) => ({ width: thumb, gap: 6, opacity: pressed ? 0.7 : 1 })}>
+                    <View style={{ padding: 3, borderRadius: 18, borderWidth: 2, borderColor: prefs.style === l.id ? theme.accent : 'transparent' }}><Schematic style={l.id} width={thumb - 10} /></View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      <T size={12} weight="700" numberOfLines={1} style={{ flexShrink: 1 }}>{l.label}</T>
+                      {l.novo && <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: theme.accent }} />}
+                    </View>
+                    <T size={11} muted numberOfLines={3}>{l.desc}</T>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          );
+        })}
+        {tab === 'disposicao' && undo && <Button kind="ghost" label="Desfazer" onPress={async () => { tap('light'); await applySetup(undo); setUndo(null); setNote('Voltou ao ecrã anterior.'); }} />}
+        {tab === 'disposicao' && note && <T size={12} muted accessibilityLiveRegion="polite">{note}</T>}
         {tab === 'posicoes' && (
           <>
             <T size={14} muted>Relógio</T>

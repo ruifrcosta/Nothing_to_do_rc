@@ -1,0 +1,20 @@
+{
+  "categorias": [
+    "Multimedia"
+  ],
+  "pt-PT": {
+    "curta": "Música de fontes abertas, biblioteca local e leitor.",
+    "completa": "Ouça a música guardada no telefone e descubra música com licenças livres em fontes como Internet Archive e ccMixter.\n\nLeitor com fila, reprodução em segundo plano e controlos no ecrã de bloqueio."
+  },
+  "en-US": {
+    "titulo": "NOTHING Music",
+    "curta": "Music from open sources, your local library and a player.",
+    "completa": "Play the music stored on your phone and discover freely licensed music from sources such as the Internet Archive and ccMixter.\n\nPlayer with a queue, background playback and lock screen controls."
+  },
+  "novidades": {
+    "1.0.3": {
+      "pt-PT": "Primeira versão publicada nas lojas de apps.",
+      "en-US": "First version published in app stores."
+    }
+  }
+}

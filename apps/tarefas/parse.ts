@@ -3,6 +3,7 @@
 // Lógica pura (sem React nem módulos nativos) para poder ser testada.
 import { addDays, addMonths, isoOf, parseISO } from '@nothing/services/productivity/shared';
 import type { Priority, Remind, Repeat, TaskList } from './store';
+import { foldTrim as fold } from '@nothing/core/texto';
 
 export type QuickToken = { kind: 'date' | 'time' | 'repeat' | 'priority' | 'tag' | 'list'; label: string };
 export type QuickParse = {
@@ -20,7 +21,7 @@ export type QuickParse = {
 const END = '(?=\\s|[,.;!?]|$)';
 const pad = (n: number) => String(n).padStart(2, '0');
 /** Minúsculas e sem acentos, para comparar nomes. */
-export const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+export { fold };
 
 const WEEKDAY: Record<string, number> = { domingo: 0, segunda: 1, terca: 2, quarta: 3, quinta: 4, sexta: 5, sabado: 6 };
 const WD = '(segunda|ter[cç]a|quarta|quinta|sexta|s[áa]bado|domingo)';
