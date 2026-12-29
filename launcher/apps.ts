@@ -13,6 +13,8 @@ import '@nothing/app-motivacao';
 import '@nothing/app-chat';
 import '@nothing/app-catalogo';
 import './apps/ponto';
+import './adblock';
+import './dados';
 import '@nothing/app-navegador';
 import '@nothing/app-agenda';
 import '@nothing/app-correio';

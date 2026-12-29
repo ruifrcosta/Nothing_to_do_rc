@@ -9,7 +9,8 @@
       "expo.modules.ponto.MailModule",
       "expo.modules.ponto.KeyboardModule",
       "expo.modules.ponto.WatchModule",
-      "expo.modules.ponto.NearbyModule"
+      "expo.modules.ponto.NearbyModule",
+      "expo.modules.ponto.AdBlockModule"
     ]
   }
 }

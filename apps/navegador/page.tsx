@@ -10,6 +10,7 @@ import { useAskApp, useOpenInside } from '@nothing/services/ExternalAppSheet';
 import { Button, Card, Dot, EmptyState, Screen, Sheet, T, tap, usePlayerInset } from '@nothing/ui/kit';
 import { copyText } from '@nothing/native/mail';
 import { READER, hostOf, isSecure, isWeb } from '@nothing/services/web/engine';
+import { adblockPageScript, webBlocked } from '@nothing/services/adblock/web';
 import { ReaderPanel, type Article } from './library';
 
 /*
@@ -118,6 +119,7 @@ export function PageScreen({ params }: ScreenProps) {
     if (req.isTopFrame === false) return true;
     if (/^(about|data|blob):/i.test(u)) return true;
     if (isWeb(u)) {
+      if (webBlocked(u)) return false;
       // Vídeo do YouTube a partir de outro site: leitor incorporado do NOTHING.
       if (!/youtube\.com$|youtu\.be$/i.test(hostOf(url)) && parseYouTube(u)?.type === 'video') { inside(u); return false; }
       return true;
@@ -180,11 +182,12 @@ export function PageScreen({ params }: ScreenProps) {
             source={{ uri: src }}
             originWhitelist={['*']}
             onShouldStartLoadWithRequest={onShouldStart}
+            injectedJavaScriptBeforeContentLoaded={adblockPageScript()}
             onNavigationStateChange={onNav}
             onLoadProgress={(e: { nativeEvent: { progress: number } }) => setProgress(e.nativeEvent.progress)}
             onLoadEnd={() => { if (wantReader.current) { wantReader.current = false; web.current?.injectJavaScript(READER); } }}
             onMessage={(e: { nativeEvent: { data: string } }) => onMessage(e.nativeEvent.data)}
-            onOpenWindow={(e: { nativeEvent: { targetUrl: string } }) => { const u = e.nativeEvent.targetUrl; if (isWeb(u)) load(u); else onShouldStart({ url: u }); }}
+            onOpenWindow={(e: { nativeEvent: { targetUrl: string } }) => { const u = e.nativeEvent.targetUrl; if (isWeb(u)) { if (!webBlocked(u)) load(u); } else onShouldStart({ url: u }); }}
             onError={(e: { nativeEvent: { url?: string } }) => { setFailed(e.nativeEvent.url || url); setLoading(false); }}
             onRenderProcessGone={() => load(url)}
             renderError={() => <View style={{ flex: 1, backgroundColor: theme.bg }} />}

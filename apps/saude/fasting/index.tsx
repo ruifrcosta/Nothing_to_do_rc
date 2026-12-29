@@ -143,7 +143,7 @@ function FastingHome() {
         <Line title="Água" subtitle={`${fmtMl(water.today)} de ${fmtMl(water.goal)}. Água não quebra o jejum.`} onPress={() => go('wellbeing', 'agua')}
           right={<Chip label="+ 250 ml" onPress={addWater} />} />
         {kcal.today !== null && (
-          <Line title="Calorias" subtitle={`Cerca de ${kcal.today} kcal em ${kcal.mealsToday} ${kcal.mealsToday === 1 ? 'refeição' : 'refeições'}, no diário das Calorias`} onPress={() => go('calorias')} />
+          <Line title="Calorias" subtitle={`Cerca de ${kcal.today} kcal em ${kcal.mealsToday} ${kcal.mealsToday === 1 ? 'refeição' : 'refeições'}, no diário das Calorias`} onPress={() => go('calories')} />
         )}
         <Line last title="Peso" subtitle="Registo partilhado com o Treino e o Health Connect" onPress={() => go('workout', 'progresso', { tab: 'corpo' })} />
       </Group>

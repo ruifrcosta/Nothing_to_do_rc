@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, Pressable, Share, StyleSheet, View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
+import { useNav } from '@nothing/core/nav';
 import { Button, Card, Chip, EmptyState, Row, Screen, SearchField, SectionTitle, T, tap } from '@nothing/ui/kit';
 import { ReaderView } from '@nothing/ui/reader';
 import { ENGINES, hostOf } from '@nothing/services/web/engine';
@@ -111,6 +112,7 @@ export function SettingsPanel() {
   const hist = history.use();
   const set = (patch: Partial<typeof p>) => prefs.set({ ...p, ...patch });
   const zi = ZOOMS.indexOf(p.zoom);
+  const { go } = useNav();
   return (
     <Screen title="Definições do navegador" subtitle="Pesquisa, texto e privacidade">
       <SectionTitle>Motor de pesquisa</SectionTitle>
@@ -139,6 +141,7 @@ export function SettingsPanel() {
             { text: 'Cancelar', style: 'cancel' },
             { text: 'Limpar', style: 'destructive', onPress: () => history.set([]) },
           ])} />
+        <Row title="Bloqueio de anúncios" subtitle="Listas, permitidos e bloqueio nas páginas" onPress={() => go('adblock')} />
       </Card>
       <T size={12} muted>As janelas que os sites tentam abrir sozinhos ficam bloqueadas. As que abre com um toque seguem para um separador novo. Os separadores privados não guardam histórico, cache nem dados de formulários.</T>
       <View style={{ height: StyleSheet.hairlineWidth }} />

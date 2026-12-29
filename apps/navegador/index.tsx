@@ -19,6 +19,7 @@ import { PageScreen } from './page';
 import { VideoScreen } from './video';
 import { rememberStay, routeUrl, shouldAskLeave } from '@nothing/core/openInside';
 import { useAskApp, useOpenInside } from '@nothing/services/ExternalAppSheet';
+import { adblockPageScript, webBlocked } from '@nothing/services/adblock/web';
 
 // As definições de tipos da WebView ainda não acompanham o React 19; o componente funciona igual.
 const WebView = RNWebView as unknown as React.ComponentType<any>;
@@ -333,6 +334,8 @@ function Navegador({ params }: { params: Record<string, any> }) {
   const onShouldStart = (req: { url: string; isTopFrame?: boolean }) => {
     const u = req.url;
     if (req.isTopFrame === false) return true;
+    // Redireccionamentos para domínios de anúncios (Definições, Bloqueio de anúncios).
+    if (webBlocked(u)) return false;
     // Ficheiros (PDF, ZIP, ...) ficam a cargo do gestor de transferências do Android, sem sair do NOTHING.
     if (INTERNO.test(u)) return true;
     openOutside(u);
@@ -428,7 +431,7 @@ function Navegador({ params }: { params: Record<string, any> }) {
                     onNavigationStateChange={(e: any) => onNav(t, e)}
                     onLoadProgress={(e: { nativeEvent: { progress: number } }) => updateTab(t.id, { progress: e.nativeEvent.progress })}
                     onMessage={(e: { nativeEvent: { data: string } }) => onMessage(t, e.nativeEvent.data)}
-                    onOpenWindow={(e: { nativeEvent: { targetUrl: string } }) => { if (isWeb(e.nativeEvent.targetUrl)) openTab(e.nativeEvent.targetUrl, t.private); }}
+                    onOpenWindow={(e: { nativeEvent: { targetUrl: string } }) => { if (isWeb(e.nativeEvent.targetUrl) && !webBlocked(e.nativeEvent.targetUrl)) openTab(e.nativeEvent.targetUrl, t.private); }}
                     onScroll={(e: { nativeEvent: { contentOffset: { y: number } } }) => {
                       const top = e.nativeEvent.contentOffset.y <= 1;
                       if ((atTop[t.id] !== false) !== top) setAtTop((m) => ({ ...m, [t.id]: top }));
@@ -437,6 +440,7 @@ function Navegador({ params }: { params: Record<string, any> }) {
                     onRenderProcessGone={() => updateTab(t.id, { key: t.key + 1, src: t.url })}
                     renderError={() => <View style={{ flex: 1, backgroundColor: theme.bg }} />}
                     injectedJavaScript={LONG_PRESS}
+                    injectedJavaScriptBeforeContentLoaded={adblockPageScript()}
                     javaScriptCanOpenWindowsAutomatically={false}
                     setSupportMultipleWindows
                     incognito={t.private}

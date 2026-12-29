@@ -18,6 +18,7 @@ import { DiagSettings } from './diagUi';
 import { IconSettings } from './home/iconSettings';
 import { AmbientesSection, ConfigSection, ContrastSection, GridSection, MotionSection, WallImageSection } from './home/personalise';
 import { DataSyncSettings } from './syncSettings';
+import { AdBlockPanel } from './adblock';
 import { WidgetGrid, WidgetPicker, addPage, removePage, useTick, usePages } from './home/widgets';
 import { DrawerOverlay, DrawerPanel, homeStyleFor, useDrawerEntries, useDrawerMotion } from './home/drawer';
 import { deleteFolder, moduleKey, removeDuplicate, useDrawer, type SortMode } from '@nothing/core/launcher';
@@ -787,6 +788,7 @@ const SECTIONS: { id: string; title: string; desc: string }[] = [
   { id: 'notificacoes', title: 'Notificações e atalhos', desc: 'Central, acesso às notificações e Definições rápidas' },
   { id: 'desempenho', title: 'Desempenho', desc: 'Qualidade das animações, segundo plano, armazenamento' },
   { id: 'privacidade', title: 'Privacidade', desc: 'Bloqueio das apps com PIN ou impressão digital, dados e permissões' },
+  { id: 'anuncios', title: 'Bloqueio de anúncios', desc: 'Anúncios e rastreadores, listas de bloqueio e permitidos' },
   { id: 'copia', title: 'Cópia de segurança', desc: 'Exportar e importar a configuração num ficheiro' },
   { id: 'assistente', title: 'Assistente FDAIE', desc: 'Modelo no telefone, voz, memória' },
   { id: 'sobre', title: 'Sobre', desc: 'Versão, actualizações e avisos legais' },
@@ -1096,6 +1098,7 @@ export function SettingsScreen({ params }: { params?: { section?: string } }) {
       {section.id === 'notificacoes' && <><NotificationSettings /><PanelHandleSettings /></>}
       {section.id === 'desempenho' && <PerformanceSettings />}
       {section.id === 'privacidade' && <PrivacySettings />}
+      {section.id === 'anuncios' && <AdBlockPanel />}
       {section.id === 'copia' && <BackupSettings />}
       {section.id === 'assistente' && <AssistantSettings />}
       {section.id === 'sobre' && <AboutSettings />}

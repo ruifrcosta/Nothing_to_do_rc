@@ -1,0 +1,47 @@
+name: Diagnóstico
+# Relatório diário dos erros e do desempenho da app, a partir das vistas de db/neon/007_diag_analise.sql.
+# Só corre a consulta se o segredo NEON_DIAG_URL existir (utilizador só de leitura, ver docs/DADOS.md).
+# Escreve o relatório no resumo da execução e numa issue com a etiqueta "diagnóstico" (actualiza a aberta).
+# Nunca altera código: as correcções propostas passam por pull request e revisão.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 6 * * *"
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: diagnostico
+  cancel-in-progress: false
+jobs:
+  relatorio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NEON_DIAG_URL: ${{ secrets.NEON_DIAG_URL }}
+    steps:
+      - name: Sem segredo, não há relatório
+        if: env.NEON_DIAG_URL == ''
+        run: |
+          echo "## Diagnóstico" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "O segredo NEON_DIAG_URL não está configurado: o relatório não correu. Ver docs/DADOS.md." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v4
+        if: env.NEON_DIAG_URL != ''
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: env.NEON_DIAG_URL != ''
+        with:
+          node-version: "22"
+      - name: Instalar o cliente psql
+        if: env.NEON_DIAG_URL != ''
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client >/dev/null
+          psql --version
+      - name: Gerar o relatório
+        if: env.NEON_DIAG_URL != ''
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/diagnostico.mjs

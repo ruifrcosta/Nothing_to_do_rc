@@ -13,6 +13,7 @@ import { floatAvailable, openFloat } from '@nothing/services/media/float';
 import { forgetProgress, recordProgress, resumeOf } from '@nothing/services/media/library';
 import { ytThumb } from '@nothing/services/media/youtube';
 import { CompactHeader } from './page';
+import { webBlocked } from '@nothing/services/adblock/web';
 
 /*
  * Vídeos e emissões em directo do YouTube dentro do NOTHING, com o leitor incorporado
@@ -199,6 +200,7 @@ function VideoBody({ params, start }: { params: Record<string, any>; start: numb
     if (req.isTopFrame === false) return true;
     const u = req.url;
     if (/^about:/i.test(u) || u.startsWith(EMBED_ORIGIN)) return true;
+    if (webBlocked(u)) return false;
     const ref = parseYouTube(u);
     if (ref) go('browser', 'pagina', { url: youtubePage(ref), title });
     else inside(u);

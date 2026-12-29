@@ -10,6 +10,9 @@ const LAUNCHER_ONLY = [
   ['service', 'PontoWallpaper'], ['service', 'MediaListener'], ['service', 'PontoAccessibility'], ['service', 'KeyboardService'],
 ];
 const HEALTH = [['activity', 'HealthPrivacyActivity'], ['activity', 'HealthPermissionUsage']];
+// Bloqueio de anúncios por DNS (VPN local e mosaico): só o launcher e a app autónoma Navegador o mantêm.
+const ADBLOCK = [['service', 'AdBlockVpnService'], ['service', 'AdBlockTile']];
+const PERMS_ADBLOCK = ['android.permission.FOREGROUND_SERVICE_SPECIAL_USE'];
 
 // Permissões que só o launcher usa (instalar e remover apps, fundo, painel, definições do sistema, voz).
 const PERMS_LAUNCHER = [
@@ -21,19 +24,20 @@ const PERMS_LAUNCHER = [
 ];
 const PERMS_HEALTH_PREFIX = 'android.permission.health.';
 
-function soloManifest(manifest, { usesHealth }) {
+function soloManifest(manifest, { usesHealth, adBlock = false }) {
   manifest.manifest.$['xmlns:tools'] = manifest.manifest.$['xmlns:tools'] || 'http://schemas.android.com/tools';
   const app = manifest.manifest.application[0];
-  const remove = usesHealth ? LAUNCHER_ONLY : [...LAUNCHER_ONLY, ...HEALTH];
+  const remove = [...LAUNCHER_ONLY, ...(usesHealth ? [] : HEALTH), ...(adBlock ? [] : ADBLOCK)];
   for (const [tag, cls] of remove) {
     const name = `expo.modules.ponto.${cls}`;
     app[tag] = (app[tag] || []).filter((e) => e.$['android:name'] !== name);
     app[tag].push({ $: { 'android:name': name, 'tools:node': 'remove' } });
   }
   const perms = manifest.manifest['uses-permission'] || [];
-  const drop = new Set(PERMS_LAUNCHER);
+  const dropList = adBlock ? PERMS_LAUNCHER : [...PERMS_LAUNCHER, ...PERMS_ADBLOCK];
+  const drop = new Set(dropList);
   const kept = perms.filter((p) => !drop.has(p.$['android:name']) && (usesHealth || !p.$['android:name'].startsWith(PERMS_HEALTH_PREFIX)));
-  for (const name of PERMS_LAUNCHER) kept.push({ $: { 'android:name': name, 'tools:node': 'remove' } });
+  for (const name of dropList) kept.push({ $: { 'android:name': name, 'tools:node': 'remove' } });
   manifest.manifest['uses-permission'] = kept;
   // Sem HOME: a app autónoma nunca se oferece como ecrã inicial.
   for (const act of app.activity || []) {
@@ -46,7 +50,9 @@ function soloManifest(manifest, { usesHealth }) {
 
 module.exports = function withSolo(config, props = {}) {
   return withAndroidManifest(config, (c) => {
-    c.modResults = soloManifest(c.modResults, { usesHealth: !!props.usesHealth });
+    // adBlock: por defeito só na app autónoma Navegador (app.config.js pode passar o valor explicitamente).
+    const adBlock = props.adBlock !== undefined ? !!props.adBlock : process.env.NOTHING_APP === 'navegador';
+    c.modResults = soloManifest(c.modResults, { usesHealth: !!props.usesHealth, adBlock });
     return c;
   });
 };
