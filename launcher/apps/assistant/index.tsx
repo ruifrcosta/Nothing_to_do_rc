@@ -23,7 +23,7 @@ import { ACTION_PREFIX, LOOKS_LIKE_ACTION, SYSTEM, VOICE_SYSTEM, contextLine } f
 import { VoiceMode, WakeListener, type VoiceApi, type VoiceIO } from './VoiceMode';
 import { VoiceSettings } from './VoiceSettings';
 import { getVoicePrefs, loadVoicePrefs, voiceSupported } from './voice';
-import { CONTROL_OFF_TEXT, controlStatus, isRisky, resultText, runPhoneTask, screenSummary, toTargetApp, type Step } from './control';
+import { controlOff, controlStatus, isRisky, resultText, runPhoneTask, screenSummary, toTargetApp, type Step } from './control';
 import { ControlScreen } from './ControlScreen';
 import { applySoundPreset } from '@nothing/app-som';
 import { globalSearch } from '@nothing/core/search';
@@ -43,6 +43,7 @@ import { getCanAct } from '@nothing/services/agente/settings';
 import { onProactiveChange, saveTrace, takeNewCards, type AgentCard, type CardSuggestion } from '@nothing/services/agente/proactivos';
 import { useProactiveAgents } from '../../agentes/scheduler';
 import { routeFor } from './agentRoute';
+import { openSetup } from '@nothing/services/setup/store';
 import { AgentCardView, AgentRunView, emptyTrace, undoKey, undos } from './agentChat';
 
 registerApiTools();
@@ -100,7 +101,7 @@ const SYSTEM_DONE: Record<string, string> = {
 function needControl(): string | null {
   const st = controlStatus();
   if (st === 'unsupported') return 'O controlo do telefone só funciona na app instalada no Android.';
-  if (st === 'off') return CONTROL_OFF_TEXT;
+  if (st === 'off') return controlOff();
   return null;
 }
 
@@ -205,7 +206,10 @@ async function runAction(a: Action, d: Device): Promise<string | null> {
   }
   if (a.type === 'media' && Ponto) {
     const act = a.id === 'next' || a.id === 'previous' ? a.id : 'toggle';
-    if (!Ponto.hasMediaAccess()) { Ponto.openMediaAccess(); return 'Para controlar a música de outras apps, autorize o NOTHING no acesso às notificações e peça de novo.'; }
+    if (!Ponto.hasMediaAccess()) {
+      if (!openSetup('acesso_notificacoes')) Ponto.openMediaAccess();
+      return 'Para controlar a música de outras apps, falta o acesso às notificações. Abri a configuração nesse passo: siga-a e peça de novo.';
+    }
     Ponto.mediaAction(act);
     return act === 'next' ? 'Seguinte.' : act === 'previous' ? 'Anterior.' : 'Feito.';
   }

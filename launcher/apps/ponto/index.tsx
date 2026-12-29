@@ -8,9 +8,8 @@ import { READY_THEMES, applyReadyTheme, currentReadyTheme, filterThemes, undoRea
 import { load, save } from '@nothing/core/storage';
 import { Ponto } from '@nothing/native';
 import { isDefaultLauncher, setMono, openHomeSettings } from '@nothing/core/launcher';
-import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Row, Screen, SectionTitle, Sheet, Stagger, T, tap } from '@nothing/ui/kit';
-import { HairIcon } from '@nothing/ui/icons';
-import { DEFAULT_KEYBOARD, KEYBOARD_THEMES, Keyboard, applyKeyboardTheme, type KeyHeight, type KeyboardPrefs, type KeyboardTheme } from '@nothing/native/keyboard';
+import { Button, Card, Chip, Chips, Dot, EmptyState, Loading, Row, Screen, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
+import { KeyboardScreen, KeyboardSettings } from './keyboardSettings';
 
 const WIDGETS = [
   { id: 'clock', name: 'relógio' },
@@ -154,7 +153,7 @@ function PontoHome() {
           <Row title="Desfazer o último tema" subtitle="Volta às cores, ao ecrã inicial e aos widgets de antes" onPress={async () => flash((await undoReadyTheme()) ? 'Voltei ao que tinha antes.' : 'Não há tema para desfazer.')} />
         </>
       )}
-      {tab === 'teclado' && <KeyboardSection />}
+      {tab === 'teclado' && <KeyboardSettings />}
       {tab === 'bloqueio' && (Ponto ? <><LockThemes onDone={flash} />{!!status && <T size={14} muted>{status}</T>}</> : <EmptyState title="Só no Android" hint="Os temas do bloqueio são desenhados pela app instalada no telefone." />)}
 
       {tab !== 'classico' || !Ponto ? null : <>
@@ -361,124 +360,6 @@ function LockThemes({ onDone }: { onDone: (m: string) => void }) {
   );
 }
 
-const HEIGHTS: [KeyHeight, string][] = [['compacto', 'Compacto'], ['normal', 'Normal'], ['alto', 'Alto']];
-
-/** Teclado do NOTHING: activar no Android, escolher o tema das teclas e experimentar. */
-function KeyboardSection() {
-  const { theme } = useTheme();
-  const [prefs, setPrefs] = useState<KeyboardPrefs>(DEFAULT_KEYBOARD);
-  const [ready, setReady] = useState(false);
-  const [enabled, setEnabled] = useState(false);
-  const [selected, setSelected] = useState(false);
-  const [note, setNote] = useState('');
-  const [trial, setTrial] = useState('');
-  const check = useCallback(() => {
-    try { setEnabled(!!Keyboard?.isKeyboardEnabled()); setSelected(!!Keyboard?.isKeyboardSelected()); } catch { setEnabled(false); setSelected(false); }
-  }, []);
-  useEffect(() => {
-    load<KeyboardPrefs>('keyboard:prefs', DEFAULT_KEYBOARD).then((p) => { setPrefs({ ...DEFAULT_KEYBOARD, ...p }); setReady(true); });
-    check();
-    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') check(); });
-    return () => sub.remove();
-  }, [check]);
-  // O tema segue a cor de destaque do NOTHING: volta a enviá-lo quando a cor ou as opções mudam.
-  useEffect(() => {
-    if (!ready) return;
-    const t = KEYBOARD_THEMES.find((x) => x.id === prefs.theme) ?? KEYBOARD_THEMES[0];
-    applyKeyboardTheme(t, prefs, theme.accent);
-  }, [ready, prefs, theme.accent]);
-  const update = (patch: Partial<KeyboardPrefs>) => {
-    const next = { ...prefs, ...patch };
-    setPrefs(next); save('keyboard:prefs', next);
-    if (patch.theme) setNote(`Tema ${KEYBOARD_THEMES.find((x) => x.id === patch.theme)?.name ?? ''} escolhido. Abra um campo de texto para o ver.`);
-  };
-  const kb = Keyboard;
-  if (!kb) return <EmptyState title="Só no Android" hint="O teclado do NOTHING funciona na app instalada num telefone Android." />;
-  const state = selected ? 'Activo e escolhido' : enabled ? 'Activo, falta escolhê-lo' : 'Ainda não está activo';
-  return (
-    <>
-      <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <HairIcon id="keyboard" size={32} color={theme.ink} accent={theme.accent} play={state} />
-          <View style={{ flex: 1 }}>
-            <Dot size={22}>Teclado NOTHING</Dot>
-            <T size={14} muted>{state}</T>
-          </View>
-        </View>
-        {!selected && (
-          <T size={14} style={{ marginTop: 12 }}>{enabled
-            ? 'Toque em Escolher e seleccione NOTHING na lista de teclados.'
-            : 'Definições do Android, Teclados, activar NOTHING. O Android mostra um aviso igual para todos os teclados: o NOTHING não guarda nem envia o que escreve.'}</T>
-        )}
-        <View style={{ gap: 8, marginTop: 14 }}>
-          {!enabled && <Button kind="accent" label="Abrir definições de teclados" onPress={() => { if (!kb.openKeyboardSettings()) setNote('Não consegui abrir as definições. Abra Definições, Sistema, Teclados.'); }} />}
-          {enabled && !selected && <Button kind="accent" label="Escolher o teclado" onPress={() => kb.showKeyboardPicker()} />}
-          {enabled && selected && <Button kind="ghost" label="Mudar de teclado" onPress={() => kb.showKeyboardPicker()} />}
-        </View>
-      </Card>
-
-      <SectionTitle>Tema das teclas</SectionTitle>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 4 }}>
-        {KEYBOARD_THEMES.map((t, i) => {
-          const on = prefs.theme === t.id;
-          return (
-            <Stagger key={t.id} index={i}>
-              <Pressable onPress={() => { tap('select'); update({ theme: t.id }); }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Teclado ${t.name}${on ? ', escolhido' : ''}`}
-                style={({ pressed }) => ({ width: 176, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-                <View style={{ borderRadius: 20, overflow: 'hidden', borderWidth: on ? 2 : StyleSheet.hairlineWidth, borderColor: on ? theme.accent : theme.line }}>
-                  <KeyboardPreview t={t} accent={t.accent ?? theme.accent} width={176} numberRow={prefs.numberRow} />
-                </View>
-                <T size={14} weight="700" style={{ marginTop: 6 }}>{t.name}</T>
-                <T size={12} muted numberOfLines={2}>{t.note}</T>
-              </Pressable>
-            </Stagger>
-          );
-        })}
-      </ScrollView>
-      {!!note && <T size={14} muted>{note}</T>}
-
-      <SectionTitle>Opções</SectionTitle>
-      <T size={13} muted>Altura das teclas</T>
-      <Chips>{HEIGHTS.map(([k, label]) => <Chip key={k} label={label} active={prefs.height === k} onPress={() => update({ height: k })} />)}</Chips>
-      <Card>
-        <Row title="Vibração ao tocar" subtitle="Segue também a definição de vibração do Android" right={<Chip label={prefs.haptic ? 'Ligada' : 'Desligada'} active={prefs.haptic} onPress={() => update({ haptic: !prefs.haptic })} />} />
-        <Row title="Fila de números" subtitle="Números por cima das letras; sem ela, toque longo na primeira fila" right={<Chip label={prefs.numberRow ? 'Ligada' : 'Desligada'} active={prefs.numberRow} onPress={() => update({ numberRow: !prefs.numberRow })} />} />
-      </Card>
-      <T size={13} muted>Acentos: toque longo em a, e, i, o, u, c ou n. Maiúsculas: um toque na seta; dois toques seguidos fixam. Dois espaços seguidos escrevem um ponto. Toque longo no espaço muda de teclado.</T>
-
-      <SectionTitle>Experimentar</SectionTitle>
-      <Field label="Escreva aqui" value={trial} onChangeText={setTrial} placeholder="Olá, tudo bem?" helper={selected ? 'Está a usar o teclado NOTHING.' : 'Com o teclado NOTHING escolhido, aparece aqui com o tema.'} counter maxLength={140} multiline />
-    </>
-  );
-}
-
-/** Desenho do teclado com as cores e a forma do tema: quatro filas, Enter na cor de destaque. */
-function KeyboardPreview({ t, accent, width, numberRow }: { t: KeyboardTheme; accent: string; width: number; numberRow: boolean }) {
-  const pad = 6, gap = 3;
-  const unit = (width - pad * 2 - gap * 9) / 10;
-  const h = unit * 1.3;
-  const radius = t.shape === 'quadrado' ? 2 : t.shape === 'pilula' ? h / 2 : 5;
-  const outline = t.shape === 'contorno';
-  const key = (k: string, w = 1, kind: 'key' | 'special' | 'enter' = 'key') => (
-    <View key={k} style={{ width: unit * w + gap * (w - 1), height: h, borderRadius: radius, alignItems: 'center', justifyContent: 'center',
-      backgroundColor: kind === 'enter' ? accent : outline ? 'transparent' : kind === 'special' ? t.special : t.key,
-      borderWidth: outline || t.border ? StyleSheet.hairlineWidth * 2 : 0, borderColor: t.border || t.special }}>
-      {kind === 'key' && w === 1 && <View style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: t.keyText, opacity: 0.7 }} />}
-    </View>
-  );
-  const row = (items: React.ReactNode[], indent = 0) => <View style={{ flexDirection: 'row', gap, paddingHorizontal: indent }}>{items}</View>;
-  const ten = (p: string) => Array.from({ length: 10 }, (_, i) => key(`${p}${i}`));
-  return (
-    <View style={{ backgroundColor: t.bg, padding: pad, gap }}>
-      {numberRow && row(ten('n'))}
-      {row(ten('q'))}
-      {row(ten('a'))}
-      {row([key('s', 1.5, 'special'), ...Array.from({ length: 7 }, (_, i) => key(`z${i}`)), key('b', 1.5, 'special')])}
-      {row([key('p', 1.5, 'special'), key('c'), key('sp', 4.5), key('d'), key('e', 2, 'enter')])}
-    </View>
-  );
-}
-
 function PontoCard() {
   const { go } = useNav();
   return (
@@ -495,10 +376,11 @@ registerModule({
   glyph: 'P',
   tagline: `${READY_THEMES.length} temas prontos, teclado e o tema Ponto, sem outras apps`,
   order: 11,
-  screens: { index: PontoHome },
+  screens: { index: PontoHome, teclado: KeyboardScreen },
   HomeCard: PontoCard,
   sources: [
     { name: 'Doto', url: 'https://fonts.google.com/specimen/Doto', licence: 'SIL Open Font License 1.1' },
+    { name: 'Lista de palavras do teclado (FrequencyWords, Hermit Dave)', url: 'https://github.com/hermitdave/FrequencyWords', licence: 'CC BY-SA 4.0' },
     { name: 'Fundos dos temas', url: 'https://github.com/ruifrcosta/Nothing_to_do_rc/blob/main/scripts/temas-fundos.py', licence: 'Originais do NOTHING, gerados por código' },
   ],
 });

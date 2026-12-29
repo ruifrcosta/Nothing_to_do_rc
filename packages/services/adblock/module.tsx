@@ -5,6 +5,7 @@ import { openInside } from '@nothing/core/openInside';
 import { Button, Card, Chip, Chips, Dot, Field, Row, Screen, SectionTitle, T } from '@nothing/ui/kit';
 import { PontoAdBlock, type AdBlockStats, type AdBlockStatus, type AdBlockUpstream } from '@nothing/native/adblock';
 import { BASE_ID, BUILTIN, LISTS } from './lists';
+import { openSetup } from '../setup/store';
 import {
   addAllowed, ensureBase, isRefreshing, maybeAutoRefresh, refreshLists, removeAllowed, setPrefs, systemWideAvailable, useAdBlockPrefs,
   type RefreshResult,
@@ -87,7 +88,7 @@ export function AdBlockPanel() {
         if (!ok) { setMsg('Sem a autorização do Android o bloqueio não liga. Toque em Ligar e escolha OK no aviso de ligação VPN.'); return; }
       }
       const r = PontoAdBlock.start();
-      if (r === 'consent') setMsg('O Android ainda não autorizou a VPN do NOTHING. Toque em Ligar de novo.');
+      if (r === 'consent') { setMsg('O Android ainda não autorizou a VPN do NOTHING. Autorize no passo que abriu e toque em Ligar de novo.'); openSetup('vpn'); }
       else if (r === 'unsupported') setMsg('Esta versão do NOTHING não tem o bloqueio de todo o telefone.');
       else if (r === 'error') setMsg(readStatus()?.error ?? 'Não foi possível ligar o bloqueio. Tente de novo.');
       // Primeira vez: descarrega as listas escolhidas (até lá vale a lista mínima incluída na app).

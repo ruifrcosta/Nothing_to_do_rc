@@ -10,6 +10,7 @@ import { load, save } from '@nothing/core/storage';
 import { Button, Card, Chip, Dot, DotArt, EmptyState, Field, Glass, HeroFade, IconButton, SectionTitle, T, tap } from '@nothing/ui/kit';
 import { DUR, EASE_OUT, SPRING, isReduced, rubberband, useFadeIn, usePressScale } from '@nothing/ui/motion';
 import { HAIRLINE, HairIcon, type HairDef } from '@nothing/ui/hairline';
+import { openSetup } from './setup/store';
 
 /*
  * Central do NOTHING: painel que desce do topo, com a central de controlo (mosaicos, brilho, volume,
@@ -67,6 +68,8 @@ const readVersion = (): number | null => {
   try { return typeof Ponto?.notificationsVersion === 'function' ? Ponto.notificationsVersion() : null; } catch { return null; }
 };
 const hasAccess = () => { try { return !!Ponto?.hasMediaAccess(); } catch { return false; } };
+/** Acesso às notificações pelo assistente de configuração (mostra antes as definições restritas, se o Android as pedir). */
+const setupAccess = () => { if (!openSetup('acesso_notificacoes')) safe(() => Ponto?.openMediaAccess(), false); };
 const controlOn = () => { try { return typeof Ponto?.isControlEnabled === 'function' && Ponto.isControlEnabled(); } catch { return false; } };
 const canGlobal = () => typeof Ponto?.globalAction === 'function';
 const safe = <R,>(fn: () => R, fallback: R): R => { try { return fn(); } catch { return fallback; } };
@@ -188,7 +191,7 @@ export function NotificationAccessCard({ why }: { why: string }) {
     <Card>
       <Dot size={20}>Acesso às notificações</Dot>
       <T size={14} muted style={{ marginTop: 6 }}>{why} O Android pede que active o NOTHING em Acesso às notificações. Pode retirar o acesso quando quiser.</T>
-      <Button kind="accent" label="Dar acesso às notificações" onPress={() => safe(() => Ponto?.openMediaAccess(), false)} style={{ marginTop: 12 }} />
+      <Button kind="accent" label="Configurar" onPress={setupAccess} style={{ marginTop: 12 }} />
     </Card>
   );
 }
@@ -198,7 +201,7 @@ function AccessRow() {
   const { theme } = useTheme();
   // Relê o acesso enquanto a linha está visível e ao voltar das definições do Android.
   const [granted] = usePoll(hasAccess, 1500);
-  const openAccess = () => { tap('select'); safe(() => Ponto?.openMediaAccess(), false); };
+  const openAccess = () => { tap('select'); if (granted) safe(() => Ponto?.openMediaAccess(), false); else setupAccess(); };
   return (
     <View style={{ borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, padding: 16, gap: 10 }}>
       <Pressable onPress={openAccess} accessibilityRole="button" accessibilityLabel={granted ? 'A ligar às notificações. Abrir a definição' : 'Dar acesso às notificações'}
@@ -646,7 +649,7 @@ function pressTile(id: TileId, s: ControlState, ctl: boolean, h: { refresh: () =
       case 'rotation': if (s.canWriteSettings) { P.setAutoRotate(!s.autoRotate); later(); } else P.openWriteSettings(); break;
       case 'autobright': if (s.canWriteSettings) { P.setAutoBrightness(!s.autoBrightness); later(); } else P.openWriteSettings(); break;
       case 'screenshot': case 'lock': case 'power': {
-        if (!ctl) { P.openControlSettings(); break; }
+        if (!ctl) { h.closeThen(() => { if (!openSetup('acessibilidade')) P.openControlSettings(); }); break; }
         const name = id === 'screenshot' ? 'screenshot' : id === 'lock' ? 'lock_screen' : 'power_dialog';
         // O painel fecha primeiro, para a captura mostrar o ecrã por trás e não a central.
         h.closeThen(() => { setTimeout(() => { try { P.globalAction(name); } catch {} }, id === 'screenshot' ? 450 : 150); });

@@ -1,6 +1,7 @@
 import { Ponto, type ScreenNode, type ScreenRead } from '@nothing/native';
 import { fold } from '@nothing/core/launcher';
 import { structured, type ChatMsg } from '@nothing/core/llm';
+import { openSetup } from '@nothing/services/setup/store';
 
 /*
  * Controlo do telefone pelo FDAIE, em vários passos.
@@ -18,7 +19,13 @@ export function controlStatus(): ControlStatus {
   try { return Ponto.isControlEnabled() ? 'on' : 'off'; } catch { return 'unsupported'; }
 }
 
-export const CONTROL_OFF_TEXT = 'Para eu controlar o telefone, ligue o serviço "NOTHING, controlo do telefone pelo FDAIE" em Definições do Android, Acessibilidade. Abra o FDAIE, toque em Controlo do telefone e siga os passos. Pode desligá-lo no mesmo sítio quando quiser.';
+export const CONTROL_OFF_TEXT = 'Para eu controlar o telefone, falta ligar o serviço "NOTHING, controlo do telefone pelo FDAIE". Abri a configuração no passo certo: siga-a e peça de novo. Pode desligá-lo em Definições do Android, Acessibilidade, quando quiser.';
+
+/** Serviço desligado: abre o assistente de configuração no passo da acessibilidade e devolve a explicação para o chat. */
+export function controlOff(): string {
+  try { openSetup('acessibilidade'); } catch {}
+  return CONTROL_OFF_TEXT;
+}
 
 /** Palavras de botões que enviam, apagam, ligam, pagam ou aceitam: pedem confirmação antes do toque. */
 const RISKY = /\b(enviar|envia|send|apagar|apaga|eliminar|elimina|excluir|delete|remover|remove|desinstalar|uninstall|chamada|chamar|call|telefonar|ligar para|videochamada|pagar|paga|pay|pagamento|payment|comprar|compra|buy|purchase|encomendar|order|checkout|transferir|transferencia|transfer|confirmar|confirm|publicar|publish|post|partilhar|share|aceitar|accept|agree|concordo|subscrever|subscribe|assinar|repor|reset|formatar|terminar sessao|sair da conta|logout|sign out|bloquear contacto|denunciar|report)\b/;
@@ -110,10 +117,10 @@ function describe(a: StepAction, nodes: ScreenNode[]): string {
  */
 export async function toTargetApp(): Promise<string | null> {
   if (!Ponto) return 'O controlo do telefone só funciona na app instalada no Android.';
-  if (controlStatus() !== 'on') return CONTROL_OFF_TEXT;
+  if (controlStatus() !== 'on') return controlOff();
   let read: ScreenRead;
   try { read = await Ponto.readScreen(); } catch { return 'Não consegui ler o ecrã agora.'; }
-  if (!read.ok) return read.reason === 'blocked' ? resultText('blocked') : CONTROL_OFF_TEXT;
+  if (!read.ok) return read.reason === 'blocked' ? resultText('blocked') : controlOff();
   if (!read.own) return null;
   const prev = Ponto.controlPreviousApp();
   if (!prev) return 'Não sei em que app agir. Abra a app e peça de novo, ou diga, por exemplo, "faz: no WhatsApp toca em Conversas".';
@@ -126,7 +133,7 @@ export async function toTargetApp(): Promise<string | null> {
 export function resultText(r: string): string {
   switch (r) {
     case 'ok': return 'Feito.';
-    case 'off': return CONTROL_OFF_TEXT;
+    case 'off': return controlOff();
     case 'blocked': return 'Não ajo nesta app: está na lista de bloqueio (bancos, carteiras, palavras-passe ou escolhida por si).';
     case 'self': return 'Não toco nem escrevo no próprio NOTHING. Diga-me que app abrir, ou abra-a e peça de novo.';
     case 'not_found': return 'Não encontrei esse texto no ecrã.';
@@ -143,7 +150,7 @@ export function resultText(r: string): string {
  */
 export async function runPhoneTask(goal: string, hooks: TaskHooks): Promise<string> {
   if (!Ponto) return 'O controlo do telefone só funciona na app instalada no Android.';
-  if (controlStatus() !== 'on') return CONTROL_OFF_TEXT;
+  if (controlStatus() !== 'on') return controlOff();
   const steps: Step[] = [];
   const history: string[] = [];
   const push = (text: string, status: Step['status']) => { steps.push({ n: steps.length + 1, text, status }); hooks.onStep([...steps]); };
@@ -155,7 +162,7 @@ export async function runPhoneTask(goal: string, hooks: TaskHooks): Promise<stri
     if (hooks.shouldStop()) { push('Parado por si', 'stop'); return 'Parei a tarefa, como pediu.'; }
     let read: ScreenRead;
     try { read = await Ponto.readScreen(); } catch { return 'Não consegui ler o ecrã agora.'; }
-    if (!read.ok) return read.reason === 'blocked' ? resultText('blocked') : CONTROL_OFF_TEXT;
+    if (!read.ok) return read.reason === 'blocked' ? resultText('blocked') : controlOff();
     const { lines, nodes } = screenSummary(read);
     const user = `Objectivo: ${goal}\nPassos feitos: ${history.length ? history.join('; ') : 'nenhum'}\nApp aberta: ${read.package || 'desconhecida'}\nEcrã:\n${lines || '(sem texto)'}`;
     const msgs: ChatMsg[] = [{ role: 'system', content: AGENT_SYSTEM }, { role: 'user', content: user }];

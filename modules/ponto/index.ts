@@ -381,5 +381,34 @@ export type PontoSystemNative = {
   deviceCapabilities?(): DeviceCapabilitiesNative;
   /** Posição sem serviços Google; null sem autorização, com a localização desligada ou sem resposta. */
   platformLocation?(timeoutMs: number): Promise<PlatformLocationNative | null>;
+  /** Estado real das autorizações (SetupStatus.kt). Falta em versões instaladas antes da configuração inicial. */
+  setupStatus?(): SetupStatusNative;
+  /** Abre o ecrã exacto das definições para um passo; false se nenhum dos ecrãs tentados abriu. */
+  openSetupScreen?(item: SetupScreen): boolean;
+};
+/** Ecrãs das definições que SetupStatus.kt sabe abrir. */
+export type SetupScreen =
+  | 'app' | 'notificacoes' | 'definicoes_restritas' | 'acesso_notificacoes' | 'acessibilidade' | 'bateria' | 'arranque'
+  | 'utilizacao' | 'sobreposicao' | 'alarmes' | 'instalar_apps' | 'bloqueio_automatico' | 'localizacao_sistema' | 'bluetooth_sistema' | 'ecra_inicial';
+/** SetupStatus.kt: leitura de todas as autorizações de uma vez. */
+export type SetupStatusNative = {
+  sdk: number; release: string; manufacturer: string; brand: string; model: string;
+  samsung: boolean; huawei: boolean; oneUi: string | null; emui: string | null; autoBlockerHint: boolean;
+  /** Quem pediu a instalação (gestor de ficheiros, navegador, loja); null quando o Android não diz. */
+  installer: string | null; installerLabel: string | null; sideloaded: boolean;
+  home: boolean;
+  listenerComponent: boolean; listener: boolean;
+  accessibilityComponent: boolean; accessibility: boolean; accessibilityRunning: boolean;
+  /** Definições restritas (Android 13 ou superior, apps instaladas fora da loja). */
+  restricted: 'allowed' | 'restricted' | 'unknown';
+  battery: boolean; batteryRequestDeclared: boolean;
+  usageDeclared: boolean; usage: boolean;
+  overlayDeclared: boolean; overlay: boolean;
+  exactDeclared: boolean; exact: boolean;
+  notifications: boolean;
+  installDeclared: boolean; install: boolean;
+  location: boolean; locationService: boolean; calendar: boolean; activity: boolean; bluetooth: boolean;
+  bluetoothFeature: boolean; gps: boolean;
+  vpnComponent: boolean; vpn: boolean;
 };
 export const PontoSystem: PontoSystemNative | null = Platform.OS === 'android' ? requireOptionalNativeModule<PontoSystemNative>('PontoSystem') : null;

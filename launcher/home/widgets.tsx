@@ -3,6 +3,7 @@ import { LearnWidget } from '../learnUi';
 import React, { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, Easing, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import * as Calendar from 'expo-calendar/legacy';
+import { openSetup } from '@nothing/services/setup/store';
 import { ThemeOverride, useTheme, type Theme } from '@nothing/core/theme';
 import { useBackIntercept, useNav } from '@nothing/core/nav';
 import { usePlayer } from '@nothing/core/player';
@@ -472,6 +473,13 @@ const EventW = memo(function EventW({ h, theme }: WProps) {
   const { go } = useNav();
   const press = usePress();
   const [st, setSt] = useState<{ kind: 'loading' | 'denied' | 'none' | 'ok'; list?: Ev[]; total?: number }>({ kind: 'loading' });
+  // Relê ao voltar ao NOTHING: depois de autorizar o calendário na configuração, o widget mostra logo os eventos.
+  const [again, setAgain] = useState(0);
+  useEffect(() => {
+    if (st.kind !== 'denied') return;
+    const sub = AppState.addEventListener('change', (a) => { if (a === 'active') setAgain((n) => n + 1); });
+    return () => sub.remove();
+  }, [st.kind]);
   useEffect(() => {
     if (Platform.OS === 'web') { setSt({ kind: 'none' }); return; }
     let alive = true;
@@ -489,12 +497,12 @@ const EventW = memo(function EventW({ h, theme }: WProps) {
       setSt({ kind: 'ok', list, total: next.length });
     }).catch(() => { if (alive) setSt({ kind: 'none' }); });
     return () => { alive = false; };
-  }, []);
+  }, [again]);
   const show = Math.max(1, h * 2 - 1);
   const first = st.list?.[0];
   const many = st.kind === 'ok' && h >= 2;
   return (
-    <Pressable onPress={() => go('calendar')} {...press} accessibilityRole="button" style={{ flex: 1, padding: 16, justifyContent: many ? 'flex-start' : 'space-between', gap: many ? 8 : 0 }}>
+    <Pressable onPress={() => { if (st.kind === 'denied' && openSetup('calendario')) return; go('calendar'); }} {...press} accessibilityRole="button" style={{ flex: 1, padding: 16, justifyContent: many ? 'flex-start' : 'space-between', gap: many ? 8 : 0 }}>
       <T size={12} muted style={caps}>{st.kind === 'ok' && !many ? first!.when : 'Agenda'}</T>
       {many ? (
         st.list!.slice(0, show).map((e, i, arr) => (
@@ -505,7 +513,7 @@ const EventW = memo(function EventW({ h, theme }: WProps) {
         ))
       ) : (
         <T size={15} weight="600" numberOfLines={2}>
-          {st.kind === 'ok' ? first!.title : st.kind === 'denied' ? 'Toque para ligar o calendário' : st.kind === 'loading' ? 'A ler a agenda' : 'Sem eventos nos próximos dias'}
+          {st.kind === 'ok' ? first!.title : st.kind === 'denied' ? 'Configurar o calendário' : st.kind === 'loading' ? 'A ler a agenda' : 'Sem eventos nos próximos dias'}
         </T>
       )}
       {many && st.total! > show && <T size={12} muted>Mais {st.total! - show} esta semana</T>}

@@ -26,6 +26,8 @@ import { getModule } from '@nothing/core/registry';
 import { startAutoSync } from '@nothing/services/sync';
 import { LockGate, LockLayer } from '@nothing/services/lock';
 import { SOLO } from '@nothing/core/solo';
+// Configuração inicial (launcher e apps autónomas): abre sozinha na primeira vez e a pedido dos botões Configurar.
+import { SetupHost } from '@nothing/services/setup/ui';
 
 /**
  * Transição entre ecrãs: ao avançar, o novo ecrã entra 24 px da direita; ao voltar, da esquerda;
@@ -263,10 +265,12 @@ function Shell() {
           {!onHome && <Boundary moduleId="central"><CentralEdge /></Boundary>}
           <Boundary moduleId="central"><CentralHost /></Boundary>
           <Boundary moduleId="recentes"><Recents /></Boundary>
-          <Boundary moduleId="intro"><Intro /></Boundary>
           <Boundary moduleId="ambientes"><ProfileVeil /></Boundary>
         </>
       )}
+      {/* Por cima das apps e por baixo da abertura animada: o assistente aparece quando a abertura acaba. */}
+      <Boundary moduleId="configuracao"><SetupHost /></Boundary>
+      {!SOLO && <Boundary moduleId="intro"><Intro /></Boundary>}
       <Boundary moduleId="diagnostico"><DiagLayer /></Boundary>
       <Boundary moduleId="seguranca"><LockLayer /></Boundary>
     </View>

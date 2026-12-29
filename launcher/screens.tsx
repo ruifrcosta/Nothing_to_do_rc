@@ -48,6 +48,8 @@ import { useDeviceSpecs } from '@nothing/core/device';
 import { SecuritySettings } from '@nothing/services/lock';
 import { ModuleIconSettings, PanelHandleSettings } from '@nothing/app-store/moduleIcons';
 import { MiniPlayer as SharedMiniPlayer } from '@nothing/services/media/miniPlayer';
+import { KeyboardSettings } from './apps/ponto/keyboardSettings';
+import { SetupBanner, SetupStatusSection, openSetup } from '@nothing/services/setup';
 
 function greeting() {
   const h = new Date().getHours();
@@ -64,25 +66,6 @@ function Clock({ big }: { big?: boolean }) {
     <Dot size={size} accessibilityLabel={`São ${hh} e ${mm}`}>
       {hh}<Dot size={size} color={theme.accent}>:</Dot>{mm}
     </Dot>
-  );
-}
-
-/** Cartão que pede para escolher o NOTHING como ecrã inicial, até ser escolhido ou dispensado. */
-function LauncherPrompt() {
-  const { go } = useNav();
-  const isDefault = useIsDefaultLauncher();
-  const [dismissed, setDismissed] = useState(true);
-  useEffect(() => { load('launcher:promptDismissed', false).then(setDismissed); }, []);
-  if (!launcherAvailable() || isDefault || dismissed || isHuaweiChina()) return null;
-  return (
-    <Card>
-      <Dot size={20}>Ecrã inicial</Dot>
-      <T size={14} muted style={{ marginTop: 6 }}>Use o NOTHING como ecrã inicial: o botão de início do telefone passa a abrir esta página, com as suas apps e as do NOTHING. O Android pede que o escolha na lista.</T>
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-        <View style={{ flex: 1 }}><Button kind="accent" label="Escolher" onPress={() => { const r = openHomeSettings(); if (r === 'none') go(null, 'settings', { section: 'inicio' }); }} /></View>
-        <View style={{ flex: 1 }}><Button kind="ghost" label="Agora não" onPress={() => { setDismissed(true); save('launcher:promptDismissed', true); }} /></View>
-      </View>
-    </Card>
   );
 }
 
@@ -347,7 +330,7 @@ function HomeInner() {
                 <Pressable onLongPress={enterEdit} onPress={() => { if (busy) setClearSel((n) => n + 1); }} delayLongPress={450} accessible={false}
                   style={{ flexGrow: 1, gap: 16, justifyContent: where === 'baixo' && !edit ? 'flex-end' : 'flex-start' }}>
                   {i === 0 && where !== 'baixo' && !edit && head}
-                  {i === 0 && !edit && <LauncherPrompt />}
+                  {i === 0 && !edit && <SetupBanner />}
                   {i === 0 && !edit && <UpdateBanner />}
                   {Math.abs(i - page) <= 1
                     ? <WidgetGrid page={i} editing={edit} scale={edit ? 0.9 : 1} clearSignal={clearSel} onBusyChange={setBusy} onAddWidget={() => setWidgetPicker(true)} />
@@ -377,7 +360,7 @@ function HomeInner() {
             <View style={{ width: pw, paddingHorizontal: 20, gap: 14 }}>
               {header}
               {search}
-              <LauncherPrompt />
+              <SetupBanner />
               <UpdateBanner />
               <ScrollView contentContainerStyle={{ gap: 14, paddingBottom: DOCK_SPACE }} showsVerticalScrollIndicator={false}><Cards /></ScrollView>
             </View>
@@ -404,7 +387,7 @@ function HomeInner() {
             </Card>
           )}
           {style !== 'minimal' && search}
-          <LauncherPrompt />
+          <SetupBanner />
           <UpdateBanner />
           {style === 'inteligente' && (
             <>
@@ -804,6 +787,7 @@ function InternalAccess() {
 }
 
 const SECTIONS: { id: string; title: string; desc: string }[] = [
+  { id: 'autorizacoes', title: 'Estado das autorizações', desc: 'O que o NOTHING precisa do Android, o que está pronto e o que falta' },
   { id: 'aparencia', title: 'Aparência', desc: 'Ambientes, tema, cor de destaque e temas prontos' },
   { id: 'fundo', title: 'Fundo e widgets', desc: 'Imagem de fundo do início e do bloqueio, cores e contraste dos widgets' },
   { id: 'inicio', title: 'Ecrã inicial', desc: 'Estilo, grelha e espaçamento, ícones, barra inferior e apps ocultas' },
@@ -811,6 +795,7 @@ const SECTIONS: { id: string; title: string; desc: string }[] = [
   { id: 'notificacoes', title: 'Notificações e atalhos', desc: 'Central, acesso às notificações e Definições rápidas' },
   { id: 'desempenho', title: 'Desempenho', desc: 'Qualidade das animações, segundo plano, armazenamento' },
   { id: 'privacidade', title: 'Privacidade', desc: 'Bloqueio das apps com PIN ou impressão digital, dados e permissões' },
+  { id: 'teclado', title: 'Teclado', desc: 'Teclado NOTHING: activar, tema, sugestões, correcção, emojis e privacidade' },
   { id: 'anuncios', title: 'Bloqueio de anúncios', desc: 'Anúncios e rastreadores, listas de bloqueio e permitidos' },
   { id: 'copia', title: 'Cópia de segurança', desc: 'Exportar e importar a configuração num ficheiro' },
   { id: 'assistente', title: 'Assistente FDAIE', desc: 'Modelo no telefone, voz, memória' },
@@ -927,7 +912,7 @@ function NotificationSettings() {
       <T size={14} muted>Fica disponível aqui para o que o painel do telefone não tem: histórico das notificações, adiar uma notificação e o FDAIE junto da música. Já não tem botão no ecrã inicial.</T>
       <Row title="Abrir a Central" onPress={() => go(null, 'central')} />
       <Row title={cp.edge ? 'Puxar do topo nas apps: ligado' : 'Puxar do topo nas apps: desligado'} subtitle="Abre a Central a partir da faixa logo abaixo da barra de estado, dentro das apps do NOTHING" onPress={() => setCentralPrefs({ edge: !cp.edge })} />
-      <Row title={st?.notificationAccess ? 'Acesso às notificações: ligado' : 'Acesso às notificações: desligado'} subtitle="Necessário para ver e limpar notificações e controlar a música de outras apps" onPress={() => Ponto?.openNotificationAccess()} />
+      <Row title={st?.notificationAccess ? 'Acesso às notificações: ligado' : 'Acesso às notificações: desligado'} subtitle="Necessário para ver e limpar notificações e controlar a música de outras apps" onPress={() => { if (!openSetup('acesso_notificacoes')) Ponto?.openNotificationAccess(); }} />
       <Row title={st?.dndAccess ? 'Não incomodar: autorizado' : 'Não incomodar: por autorizar'} subtitle="Permite ligar o Não incomodar a partir da Central" onPress={() => Ponto?.openDndAccess()} />
       <Row title="Notificações do NOTHING" subtitle="Leitor de música e avisos da app, nas definições do Android" onPress={() => Ponto?.openAppNotifications()} />
       <SectionTitle>Definições rápidas do Android</SectionTitle>
@@ -1010,6 +995,7 @@ function PerformanceSettings() {
 }
 
 function PrivacySettings() {
+  const { go } = useNav();
   const [learn, setLearn] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { learningEnabled().then(setLearn); }, []);
@@ -1028,6 +1014,7 @@ function PrivacySettings() {
       {!!Ponto && (
         <>
           <SectionTitle>Permissões</SectionTitle>
+          <Row title="Estado das autorizações" subtitle="O que está pronto e o que falta, com o ecrã certo para cada uma" onPress={() => go(null, 'settings', { section: 'autorizacoes' })} />
           <Row title="Permissões do NOTHING" subtitle="Localização, calendário, notificações e outras, nas definições do Android" onPress={() => Ponto?.openOwnAppInfo()} />
         </>
       )}
@@ -1119,6 +1106,7 @@ export function SettingsScreen({ params }: { params?: { section?: string } }) {
   }
   return (
     <Screen title={section.title}>
+      {section.id === 'autorizacoes' && <SetupStatusSection title={null} />}
       {section.id === 'aparencia' && <AppearanceSettings />}
       {section.id === 'fundo' && <WallpaperSettings />}
       {section.id === 'inicio' && <><LauncherSettings /><IconSettings /><HomeSettings /><ModuleIconSettings /></>}
@@ -1126,6 +1114,7 @@ export function SettingsScreen({ params }: { params?: { section?: string } }) {
       {section.id === 'notificacoes' && <><NotificationSettings /><PanelHandleSettings /></>}
       {section.id === 'desempenho' && <PerformanceSettings />}
       {section.id === 'privacidade' && <PrivacySettings />}
+      {section.id === 'teclado' && <KeyboardSettings />}
       {section.id === 'anuncios' && <AdBlockPanel />}
       {section.id === 'copia' && <BackupSettings />}
       {section.id === 'assistente' && <AssistantSettings />}

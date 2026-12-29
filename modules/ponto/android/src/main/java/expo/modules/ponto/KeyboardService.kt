@@ -1,117 +1,117 @@
 package expo.modules.ponto
 
+import android.Manifest
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.content.Context
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
+import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.text.InputType
-import android.util.TypedValue
-import android.view.Gravity
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.widget.LinearLayout
-import android.widget.PopupWindow
-import android.widget.TextView
-import org.json.JSONObject
+import android.widget.FrameLayout
+import expo.modules.ponto.keyboard.ClipPanel
+import expo.modules.ponto.keyboard.EditorProfile
+import expo.modules.ponto.keyboard.EmojiPanel
+import expo.modules.ponto.keyboard.FieldKind
+import expo.modules.ponto.keyboard.Ime
+import expo.modules.ponto.keyboard.KbSettings
+import expo.modules.ponto.keyboard.KeyCode
+import expo.modules.ponto.keyboard.KeyDef
+import expo.modules.ponto.keyboard.KeyboardStore
+import expo.modules.ponto.keyboard.KeyboardView
+import expo.modules.ponto.keyboard.LayoutOptions
+import expo.modules.ponto.keyboard.Layouts
+import expo.modules.ponto.keyboard.POPUP_EMOJI
+import expo.modules.ponto.keyboard.Page
+import expo.modules.ponto.keyboard.Palette
+import expo.modules.ponto.keyboard.PanelHost
+import expo.modules.ponto.keyboard.TextRules
+import java.text.BreakIterator
 
 /**
- * Teclado do NOTHING: QWERTY português com acentos por toque longo, maiúsculas e bloqueio,
- * números e símbolos, apagar com repetição, Enter conforme o campo e temas escolhidos na app.
- * O tema chega da app como JSON nas preferências "ponto", chave "teclado" (ver KeyboardModule).
+ * Teclado do NOTHING, nativo: uma só vista desenhada em Canvas (KeyboardView), sem React Native, para abrir logo
+ * e gastar pouca memória. Português (Portugal e Angola) com acentos por toque longo, símbolos, teclado numérico
+ * e de telefone, variantes para email e endereços, sugestões, correcção com desfazer, aprendizagem local,
+ * emojis, área de transferência opcional, voz e modo de uma mão. Não usa a rede e não regista o que se escreve.
  */
-class KeyboardService : InputMethodService() {
-
-    private data class Look(
-        val bg: Int, val key: Int, val keyText: Int, val special: Int, val specialText: Int,
-        val accent: Int, val accentText: Int, val border: Int, val radius: Float, val outline: Boolean,
-        val dotFont: Boolean, val haptic: Boolean, val numberRow: Boolean, val height: Float
-    )
-
-    private enum class Page { LETTERS, SYMBOLS, MORE }
+class KeyboardService : InputMethodService(), KeyboardView.Host, PanelHost {
 
     private val handler = Handler(Looper.getMainLooper())
-    private var look: Look = parseLook(null)
-    private var lookJson: String? = null
+    private lateinit var settings: KbSettings
+    private lateinit var palette: Palette
+    private var profile: EditorProfile = EditorProfile.from(Ime.TYPE_CLASS_TEXT, 0)
+    private var root: FrameLayout? = null
+    private var kb: KeyboardView? = null
+    private var panel: View? = null
+
     private var page = Page.LETTERS
-    private var shift = false
-    private var caps = false
     private var lastShiftTap = 0L
+    private var manualShift = false
+    private val composing = StringBuilder()
+    private var items: List<String> = emptyList()
+    private var selStart = -1
+    private var selEnd = -1
+    private var lastEdit = 0L
     private var lastSpace = 0L
-    private var root: LinearLayout? = null
-    private var popup: PopupWindow? = null
-    private var enterLabel = "\u21B5"
+    /** Espaço posto pelo teclado depois de uma sugestão: some se a seguir vier pontuação. */
+    private var autoSpace = false
+    /** Última correcção automática (escrita, corrigida, separador), para a desfazer com um toque no apagar. */
+    private var undo: Triple<String, String, String>? = null
+    /** Palavras que a pessoa já recusou corrigir neste campo. */
+    private val keepAsTyped = HashSet<String>()
+    private var repeatCount = 0
+    private var swipeActive = false
+    private var swipeBase = -1
+    private var swipeText: CharSequence = ""
+    private var swipeChars = 0
+    private var recognizer: SpeechRecognizer? = null
 
-    private val accents: Map<Char, String> = mapOf(
-        'a' to "áàâãä", 'e' to "éêèë", 'i' to "íìî", 'o' to "óôõò", 'u' to "úüù",
-        'c' to "ç", 'n' to "ñ", 'y' to "ý", 's' to "ß", 'z' to "ž"
-    )
-    private val topDigits = "1234567890"
+    // ---------- ciclo de vida ----------
 
-    private fun dp(v: Float): Float = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics)
-
-    private fun color(o: JSONObject?, key: String, fallback: Int): Int {
-        val s = o?.optString(key, "") ?: ""
-        if (s.isEmpty()) return fallback
-        return try { Color.parseColor(s) } catch (e: IllegalArgumentException) { fallback }
+    override fun onCreate() {
+        super.onCreate()
+        settings = KbSettings.read(this)
+        palette = Palette.resolve(this, settings)
+        KeyboardStore.warmUp(this, settings.lang)
+        try { (getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)?.addPrimaryClipChangedListener(clipListener) } catch (e: Exception) {}
     }
 
-    private fun parseLook(json: String?): Look {
-        val o: JSONObject? = try { if (json.isNullOrEmpty()) null else JSONObject(json) } catch (e: Exception) { null }
-        val shape = o?.optString("shape", "arredondado") ?: "arredondado"
-        val radius = when (shape) {
-            "quadrado" -> 4f
-            "pilula" -> 100f
-            "contorno" -> 12f
-            else -> 10f
-        }
-        val heightName = o?.optString("height", "normal") ?: "normal"
-        return Look(
-            bg = color(o, "bg", 0xFF0A0A0A.toInt()),
-            key = color(o, "key", 0xFF1E1E1E.toInt()),
-            keyText = color(o, "keyText", 0xFFF2F2EF.toInt()),
-            special = color(o, "special", 0xFF2C2C2C.toInt()),
-            specialText = color(o, "specialText", 0xFFF2F2EF.toInt()),
-            accent = color(o, "accent", Ponto.RED),
-            accentText = color(o, "accentText", 0xFFFFFFFF.toInt()),
-            border = color(o, "border", 0x00000000),
-            radius = radius,
-            outline = shape == "contorno",
-            dotFont = o?.optString("font", "sistema") == "ponto",
-            haptic = o?.optBoolean("haptic", true) ?: true,
-            numberRow = o?.optBoolean("numberRow", false) ?: false,
-            height = when (heightName) { "compacto" -> 40f; "alto" -> 54f; else -> 46f }
-        )
+    override fun onDestroy() {
+        try { (getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)?.removePrimaryClipChangedListener(clipListener) } catch (e: Exception) {}
+        stopVoice()
+        KeyboardStore.saveSoon(this)
+        handler.removeCallbacksAndMessages(null)
+        super.onDestroy()
     }
 
-    private fun readJson(): String? = try {
-        Ponto.prefs(this).getString("teclado", null)
-    } catch (e: Exception) { null }
+    override fun onEvaluateFullscreenMode(): Boolean = false
 
     override fun onCreateInputView(): View {
-        lookJson = readJson()
-        look = parseLook(lookJson)
-        val r = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setOnApplyWindowInsetsListener { v, insets ->
-                val bottom = navBottom(insets)
-                v.setPadding(v.paddingLeft, v.paddingTop, v.paddingRight, dp(6f).toInt() + bottom)
-                insets
-            }
+        val r = FrameLayout(this)
+        r.setOnApplyWindowInsetsListener { v, insets ->
+            v.setPadding(0, 0, 0, navBottom(insets))
+            insets
         }
-        root = r
-        render()
+        val view = KeyboardView(this, this)
+        r.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root = r; kb = view; panel = null
+        r.setBackgroundColor(palette.bg)
         return r
     }
 
@@ -121,370 +121,676 @@ class KeyboardService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        val json = readJson()
-        if (json != lookJson) { lookJson = json; look = parseLook(json) }
-        val cls = (info?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
-        page = if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME) Page.SYMBOLS else Page.LETTERS
-        caps = false
-        enterLabel = labelFor(info)
-        updateShiftFromCursor()
-        render()
+        settings = KbSettings.read(this)
+        palette = Palette.resolve(this, settings)
+        KeyboardStore.warmUp(this, settings.lang)
+        profile = EditorProfile.from(info?.inputType ?: 0, info?.imeOptions ?: 0, info?.actionLabel?.toString())
+        if (!restarting) keepAsTyped.clear()
+        page = Page.LETTERS
+        composing.setLength(0)
+        items = emptyList(); undo = null; autoSpace = false; manualShift = false; swipeActive = false
+        selStart = info?.initialSelStart ?: -1
+        selEnd = info?.initialSelEnd ?: -1
+        stopVoice()
+        closePanel()
+        root?.setBackgroundColor(palette.bg)
+        kb?.setShift(KeyboardView.Shift.OFF)
+        applyLayout()
+        updateShift()
+        updateSuggestions()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        kb?.cancelTouch()
+        stopRepeat()
+        stopVoice()
+        if (composing.isNotEmpty()) {
+            currentInputConnection?.finishComposingText()
+            composing.setLength(0)
+        }
+        KeyboardStore.saveSoon(this)
         super.onFinishInputView(finishingInput)
-        dismissPopup()
-        handler.removeCallbacksAndMessages(null)
     }
 
-    private fun labelFor(info: EditorInfo?): String {
-        if (info == null) return "\u21B5"
-        if (info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) return "\u21B5"
-        return when (info.imeOptions and EditorInfo.IME_MASK_ACTION) {
-            EditorInfo.IME_ACTION_GO -> "Ir"
-            EditorInfo.IME_ACTION_SEARCH -> "Pesquisar"
-            EditorInfo.IME_ACTION_SEND -> "Enviar"
-            EditorInfo.IME_ACTION_NEXT -> "Seguinte"
-            EditorInfo.IME_ACTION_DONE -> "Concluir"
-            EditorInfo.IME_ACTION_PREVIOUS -> "Anterior"
-            else -> "\u21B5"
+    override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        selStart = newSelStart; selEnd = newSelEnd
+        if (swipeActive) return
+        if (composing.isNotEmpty() && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
+            // A pessoa mudou o cursor de sítio: a palavra em composição fica como está.
+            composing.setLength(0)
+            currentInputConnection?.finishComposingText()
+            external()
+            return
+        }
+        if (SystemClock.uptimeMillis() - lastEdit > 250) external()
+    }
+
+    /** O texto ou o cursor mudaram fora do teclado: esquece o desfazer e refaz maiúsculas e sugestões. */
+    private fun external() {
+        undo = null; autoSpace = false
+        updateShift()
+        updateSuggestions()
+    }
+
+    // ---------- disposição ----------
+
+    private fun showSwitchKey(): Boolean = try {
+        if (Build.VERSION.SDK_INT >= 28) shouldOfferSwitchingToNextInputMethod() else false
+    } catch (e: Exception) { false }
+
+    private fun applyLayout() {
+        val layout = Layouts.build(LayoutOptions(
+            lang = settings.lang, numberRow = settings.numberRow, field = profile.kind, page = page,
+            showSwitch = showSwitchKey(), signed = profile.signed, decimal = profile.decimal,
+        ))
+        kb?.configure(layout, palette, settings, profile.actionLabel)
+        kb?.setTools(tools())
+    }
+
+    private fun tools(): List<KeyboardView.Tool> {
+        val t = ArrayList<KeyboardView.Tool>()
+        if (!profile.password && profile.kind != FieldKind.NUMBER && profile.kind != FieldKind.PHONE) t += KeyboardView.Tool.EMOJI
+        if (settings.clipboard && !profile.password) t += KeyboardView.Tool.CLIPBOARD
+        if (!profile.password) t += KeyboardView.Tool.VOICE
+        t += KeyboardView.Tool.ONE_HANDED
+        t += KeyboardView.Tool.SETTINGS
+        return t
+    }
+
+    private fun composeAllowed(): Boolean = profile.suggest && settings.suggestions && !profile.password && !profile.raw
+
+    // ---------- Host: teclas ----------
+
+    override fun onPress(key: KeyDef) {
+        feedback(key)
+        if (key.code == KeyCode.DELETE) {
+            deletePressed()
+            repeatCount = 0
+            handler.removeCallbacks(repeat)
+            handler.postDelayed(repeat, TextRules.repeatDelay(0))
         }
     }
 
-    // ---------- desenho ----------
-
-    private fun background(fill: Int, pressed: Boolean): GradientDrawable = GradientDrawable().apply {
-        cornerRadius = dp(look.radius)
-        if (look.outline) {
-            setColor(if (pressed) look.special else Color.TRANSPARENT)
-            setStroke(dp(1f).toInt().coerceAtLeast(1), if (look.border != 0) look.border else look.special)
-        } else {
-            setColor(if (pressed) blend(fill, look.keyText, 0.18f) else fill)
-            if (look.border != 0) setStroke(dp(0.8f).toInt().coerceAtLeast(1), look.border)
-        }
+    override fun onRelease(key: KeyDef) {
+        if (key.code == KeyCode.DELETE) stopRepeat()
     }
 
-    private fun blend(a: Int, b: Int, t: Float): Int {
-        val r = (Color.red(a) + (Color.red(b) - Color.red(a)) * t).toInt()
-        val g = (Color.green(a) + (Color.green(b) - Color.green(a)) * t).toInt()
-        val bl = (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t).toInt()
-        return Color.argb(255, r, g, bl)
-    }
-
-    private enum class Kind { CHAR, SHIFT, BACK, PAGE, MORE, SPACE, ENTER }
-
-    private class KeySpec(val label: String, val kind: Kind, val weight: Float = 1f, val value: String = label)
-
-    private fun rows(): List<List<KeySpec>> {
-        val ch = { s: String -> s.map { KeySpec(it.toString(), Kind.CHAR) } }
-        val bottom = listOf(
-            KeySpec(if (page == Page.LETTERS) "?123" else "ABC", Kind.PAGE, 1.5f),
-            KeySpec(",", Kind.CHAR),
-            KeySpec("NOTHING", Kind.SPACE, 4.6f, " "),
-            KeySpec(".", Kind.CHAR),
-            KeySpec(enterLabel, Kind.ENTER, 1.9f)
-        )
-        return when (page) {
-            Page.LETTERS -> {
-                val list = mutableListOf<List<KeySpec>>()
-                if (look.numberRow) list.add(ch("1234567890"))
-                list.add(ch("qwertyuiop"))
-                list.add(ch("asdfghjklç"))
-                list.add(listOf(KeySpec("\u21E7", Kind.SHIFT, 1.5f)) + ch("zxcvbnm") + listOf(KeySpec("\u232B", Kind.BACK, 1.5f)))
-                list.add(bottom)
-                list
+    override fun onKey(key: KeyDef, choice: String?) {
+        when (key.code) {
+            KeyCode.CHAR, KeyCode.TEXT -> {
+                if (choice == POPUP_EMOJI) { openEmoji(); return }
+                var t = choice ?: key.text
+                if (key.code == KeyCode.CHAR && kb?.shift != KeyboardView.Shift.OFF && page == Page.LETTERS && profile.kind != FieldKind.NUMBER) t = t.uppercase()
+                typeText(t)
             }
-            Page.SYMBOLS -> listOf(
-                ch("1234567890"),
-                ch("@#€%&-+()/"),
-                listOf(KeySpec("=\\<", Kind.MORE, 1.5f)) + ch("*\"':;!?") + listOf(KeySpec("\u232B", Kind.BACK, 1.5f)),
-                bottom
-            )
-            Page.MORE -> listOf(
-                ch("~`|^_{}[]\\"),
-                ch("\$£¥¢°©®§¶="),
-                listOf(KeySpec("?123", Kind.MORE, 1.5f)) + ch("<>≤≥¿¡%") + listOf(KeySpec("\u232B", Kind.BACK, 1.5f)),
-                bottom
-            )
+            KeyCode.SPACE -> typeText(" ")
+            KeyCode.ENTER -> enter()
+            KeyCode.SHIFT -> shiftTap()
+            KeyCode.DELETE -> {}
+            KeyCode.TO_SYMBOLS -> { page = Page.SYMBOLS; applyLayout(); updateShift() }
+            KeyCode.TO_LETTERS -> { page = Page.LETTERS; applyLayout(); updateShift() }
+            KeyCode.TO_MORE -> { page = Page.MORE; applyLayout() }
+            KeyCode.EMOJI -> openEmoji()
+            KeyCode.SWITCH_IME -> switchNext()
         }
     }
 
-    private fun render() {
-        val r = root ?: return
-        r.removeAllViews()
-        r.setBackgroundColor(look.bg)
-        val pad = dp(4f).toInt()
-        r.setPadding(pad, dp(8f).toInt(), pad, r.paddingBottom.coerceAtLeast(dp(6f).toInt()))
-        val typeface: Typeface = if (look.dotFont) Ponto.font(this) else Typeface.DEFAULT
-        for (row in rows()) {
-            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-            val full = row.size >= 10 || row.any { it.kind != Kind.CHAR }
-            if (!full) {
-                // Fila mais curta (por exemplo, sem ç): centra com meio espaço de cada lado.
-                line.setPadding(dp(14f).toInt(), 0, dp(14f).toInt(), 0)
+    override fun onLongPress(key: KeyDef): Boolean = when (key.code) {
+        KeyCode.SPACE -> { showPicker(); true }
+        KeyCode.SHIFT -> { kb?.setShift(KeyboardView.Shift.LOCKED); manualShift = false; true }
+        else -> false
+    }
+
+    override fun spaceSwipeEnabled(): Boolean = settings.spaceCursor
+    override fun deleteSwipeEnabled(): Boolean = settings.deleteSwipe
+
+    /** Vibração (segue a definição de toque do Android) e som de tecla (só com o telefone em modo normal). */
+    private fun feedback(key: KeyDef) {
+        val v = kb ?: return
+        if (settings.haptic) try { v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) } catch (e: Exception) {}
+        if (settings.sound) try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            if (am.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
+                val fx = when (key.code) {
+                    KeyCode.DELETE -> AudioManager.FX_KEYPRESS_DELETE
+                    KeyCode.ENTER -> AudioManager.FX_KEYPRESS_RETURN
+                    KeyCode.SPACE -> AudioManager.FX_KEYPRESS_SPACEBAR
+                    else -> AudioManager.FX_KEYPRESS_STANDARD
+                }
+                am.playSoundEffect(fx, -1f)
             }
-            for (k in row) line.addView(makeKey(k, typeface))
-            r.addView(line, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(look.height + 8f).toInt()))
-        }
+        } catch (e: Exception) {}
     }
 
-    private fun upper(s: String): String = if (shift || caps) s.uppercase() else s
+    private fun edited() { lastEdit = SystemClock.uptimeMillis() }
 
-    private fun makeKey(k: KeySpec, typeface: Typeface): View {
-        val tv = TextView(this)
-        val special = k.kind != Kind.CHAR && k.kind != Kind.SPACE
-        val fill = when (k.kind) {
-            Kind.ENTER -> look.accent
-            Kind.SHIFT -> if (caps || shift) look.keyText else look.special
-            Kind.CHAR, Kind.SPACE -> look.key
-            else -> look.special
-        }
-        val textColor = when (k.kind) {
-            Kind.ENTER -> look.accentText
-            Kind.SHIFT -> if (caps || shift) look.key else look.specialText
-            Kind.CHAR -> look.keyText
-            Kind.SPACE -> blend(look.key, look.keyText, 0.45f)
-            else -> look.specialText
-        }
-        tv.text = when (k.kind) {
-            Kind.CHAR -> upper(k.label)
-            Kind.SHIFT -> if (caps) "\u21EA" else k.label
-            else -> k.label
-        }
-        tv.gravity = Gravity.CENTER
-        tv.setTextColor(textColor)
-        tv.typeface = typeface
-        tv.setAllCaps(false)
-        val size = when {
-            k.kind == Kind.SPACE -> 12f
-            k.kind == Kind.ENTER && k.label.length > 6 -> 12f
-            k.kind == Kind.ENTER && k.label.length > 2 -> 14f
-            special && k.label.length > 2 -> 14f
-            else -> 20f
-        }
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
-        tv.background = background(fill, false)
-        tv.isHapticFeedbackEnabled = true
-        tv.contentDescription = when (k.kind) {
-            Kind.SHIFT -> if (caps) "Maiúsculas fixas" else "Maiúsculas"
-            Kind.BACK -> "Apagar"
-            Kind.SPACE -> "Espaço"
-            Kind.ENTER -> if (k.label == "\u21B5") "Mudar de linha" else k.label
-            Kind.PAGE -> if (page == Page.LETTERS) "Números e símbolos" else "Letras"
-            Kind.MORE -> "Mais símbolos"
-            Kind.CHAR -> upper(k.label)
-        }
-        val m = dp(3f).toInt()
-        tv.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, k.weight).apply { setMargins(m, m + 1, m, m + 1) }
-        tv.setOnTouchListener(KeyTouch(k, fill))
-        return tv
-    }
+    private fun before(n: Int = 64): CharSequence = try { currentInputConnection?.getTextBeforeCursor(n, 0) ?: "" } catch (e: Exception) { "" }
 
-    // ---------- toque ----------
+    private fun isWordChar(t: String): Boolean = t.length == 1 && (t[0].isLetter() ||
+        (composing.isNotEmpty() && (t[0] == '\'' || t[0] == '-' || t[0] == '’' || t[0].isDigit())))
 
-    private inner class KeyTouch(val k: KeySpec, val fill: Int) : View.OnTouchListener {
-        private var longFired = false
-        private var longTask: Runnable? = null
+    private fun isSeparator(t: String): Boolean = t.length == 1 && SEPARATORS.indexOf(t[0]) >= 0
 
-        override fun onTouch(v: View, e: MotionEvent): Boolean {
-            when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    longFired = false
-                    v.background = background(fill, true)
-                    tick(v)
-                    when (k.kind) {
-                        Kind.BACK -> { deleteOne(); startRepeat() }
-                        Kind.CHAR -> {
-                            val base = k.label.lowercase().firstOrNull()
-                            val alts = longPressOptions(base)
-                            if (alts.isNotEmpty()) {
-                                val t = Runnable { longFired = true; showPopup(v, alts) }
-                                longTask = t
-                                handler.postDelayed(t, 380)
-                            }
-                        }
-                        Kind.SPACE -> {
-                            val t = Runnable { longFired = true; showPicker() }
-                            longTask = t
-                            handler.postDelayed(t, 600)
-                        }
-                        else -> {}
-                    }
-                    return true
-                }
-                MotionEvent.ACTION_UP -> {
-                    v.background = background(fill, false)
-                    longTask?.let { handler.removeCallbacks(it) }
-                    stopRepeat()
-                    if (!longFired) onKey(k)
-                    return true
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    v.background = background(fill, false)
-                    longTask?.let { handler.removeCallbacks(it) }
-                    stopRepeat()
-                    return true
-                }
-            }
-            return true
-        }
-    }
-
-    private fun longPressOptions(base: Char?): String {
-        if (base == null || page != Page.LETTERS) return ""
-        val acc = accents[base] ?: ""
-        val idx = "qwertyuiop".indexOf(base)
-        val digit = if (idx >= 0 && !look.numberRow) topDigits[idx].toString() else ""
-        return acc + digit
-    }
-
-    private fun tick(v: View) {
-        if (!look.haptic) return
-        try { v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) } catch (e: Exception) {}
-    }
-
-    private val repeat = object : Runnable {
-        override fun run() {
-            deleteOne()
-            handler.postDelayed(this, 55)
-        }
-    }
-
-    private fun startRepeat() { handler.postDelayed(repeat, 420) }
-    private fun stopRepeat() { handler.removeCallbacks(repeat) }
-
-    private fun deleteOne() {
+    private fun typeText(t: String) {
         val ic = currentInputConnection ?: return
-        val selected = ic.getSelectedText(0)
-        if (!selected.isNullOrEmpty()) ic.commitText("", 1)
-        else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
-        updateShiftFromCursor(rerender = true)
-    }
-
-    private fun onKey(k: KeySpec) {
-        val ic = currentInputConnection
-        when (k.kind) {
-            Kind.CHAR -> commit(upper(k.value))
-            Kind.SPACE -> {
+        edited()
+        undo = null
+        if (profile.raw && t.length == 1) {
+            sendKeyChar(t[0])
+            afterChar(); return
+        }
+        if (page == Page.LETTERS && composeAllowed() && isWordChar(t)) {
+            autoSpace = false
+            composing.append(t)
+            ic.setComposingText(composing, 1)
+            afterChar(); updateSuggestions()
+            return
+        }
+        val separator = isSeparator(t)
+        ic.beginBatchEdit()
+        try {
+            if (composing.isNotEmpty()) finishWord(if (separator) t else null)
+            val correctedNow = undo != null
+            if (t == " " && autoSpace) {
+                // Já há um espaço posto pelo teclado depois da sugestão: este não se repete, mas conta para o ponto com dois espaços.
+                autoSpace = false
+                lastSpace = SystemClock.uptimeMillis()
+            } else if (t == " ") {
                 val now = SystemClock.uptimeMillis()
-                val before = ic?.getTextBeforeCursor(2, 0)?.toString() ?: ""
-                if (page == Page.LETTERS && now - lastSpace < 450 && before.length == 2 && before[1] == ' ' && before[0].isLetterOrDigit()) {
-                    ic?.deleteSurroundingText(1, 0)
-                    commit(". ")
+                if (!correctedNow && settings.doubleSpace && profile.kind == FieldKind.TEXT && !profile.password &&
+                    now - lastSpace < 650 && TextRules.doubleSpaceToPeriod(before(3))) {
+                    ic.deleteSurroundingText(1, 0)
+                    ic.commitText(". ", 1)
                     lastSpace = 0L
                 } else {
-                    commit(" ")
+                    ic.commitText(" ", 1)
                     lastSpace = now
                 }
+                autoSpace = false
+            } else if (autoSpace && t.length == 1 && ".,!?;:)…".indexOf(t[0]) >= 0) {
+                // "palavra " seguida de "." fica "palavra. "
+                val b = before(1)
+                if (b.isNotEmpty() && b[b.length - 1] == ' ') ic.deleteSurroundingText(1, 0)
+                ic.commitText(t, 1)
+                if (t != ")") ic.commitText(" ", 1)
+                autoSpace = t != ")"
+            } else {
+                ic.commitText(t, 1)
+                autoSpace = false
             }
-            Kind.ENTER -> enter()
-            Kind.SHIFT -> {
-                val now = SystemClock.uptimeMillis()
-                if (caps) { caps = false; shift = false }
-                else if (shift && now - lastShiftTap < 320) { caps = true }
-                else shift = !shift
-                lastShiftTap = now
-                render()
-            }
-            Kind.PAGE -> { page = if (page == Page.LETTERS) Page.SYMBOLS else Page.LETTERS; render() }
-            Kind.MORE -> { page = if (page == Page.MORE) Page.SYMBOLS else Page.MORE; render() }
-            Kind.BACK -> {}
-        }
+        } finally { ic.endBatchEdit() }
+        afterChar()
+        updateSuggestions()
     }
 
-    private fun commit(s: String) {
+    /**
+     * Fecha a palavra em composição. Com 'separator' (espaço ou pontuação) pode corrigir sozinho;
+     * guarda o que é preciso para desfazer e aprende a palavra, se o campo e as definições o permitirem.
+     */
+    private fun finishWord(separator: String?) {
         val ic = currentInputConnection ?: return
-        ic.commitText(s, 1)
-        if (shift && !caps) shift = false
-        updateShiftFromCursor(rerender = true)
+        val typed = composing.toString()
+        composing.setLength(0)
+        var final = typed
+        val b = before(64)
+        val prev = TextRules.previousWord(b, true)
+        if (separator != null && settings.autoCorrect && profile.autoCorrect && typed !in keepAsTyped) {
+            val corr = KeyboardStore.engine.suggest(typed, prev).autoCorrect
+            if (corr != null && corr != typed) {
+                ic.setComposingText(corr, 1)
+                final = corr
+            }
+        }
+        ic.finishComposingText()
+        undo = if (final != typed && separator != null) Triple(typed, final, separator) else null
+        val start = b.length >= typed.length && TextRules.capsMode(b.subSequence(0, b.length - typed.length), Ime.TEXT_FLAG_CAP_SENTENCES) != TextRules.CAPS_NONE
+        learn(final, prev, start, false)
+    }
+
+    private fun learn(word: String, prev: String?, sentenceStart: Boolean, accepted: Boolean) {
+        if (!profile.learn || !settings.learn || profile.password) return
+        val u = KeyboardStore.user
+        u.learn(word, accepted, sentenceStart)
+        if (prev != null) u.learnPair(prev, word)
+        KeyboardStore.saveSoon(this)
+    }
+
+    private fun afterChar() {
+        if (kb?.shift == KeyboardView.Shift.ON) kb?.setShift(KeyboardView.Shift.OFF)
+        manualShift = false
+        updateShift()
+    }
+
+    /** Um toque liga a maiúscula para uma letra; dois toques seguidos fixam; mais um desliga. */
+    private fun shiftTap() {
+        val now = SystemClock.uptimeMillis()
+        val v = kb ?: return
+        when (v.shift) {
+            KeyboardView.Shift.LOCKED -> { v.setShift(KeyboardView.Shift.OFF); manualShift = true }
+            KeyboardView.Shift.ON -> {
+                if (now - lastShiftTap < 350) v.setShift(KeyboardView.Shift.LOCKED) else v.setShift(KeyboardView.Shift.OFF)
+                manualShift = true
+            }
+            KeyboardView.Shift.OFF -> { v.setShift(KeyboardView.Shift.ON); manualShift = true }
+        }
+        lastShiftTap = now
+    }
+
+    /** Maiúscula automática no início de frase, conforme as bandeiras do campo e a definição. */
+    private fun updateShift() {
+        val v = kb ?: return
+        if (v.shift == KeyboardView.Shift.LOCKED || page != Page.LETTERS || manualShift) return
+        // Campo só de maiúsculas (matrículas, códigos): todas as letras em maiúscula.
+        if (settings.autoCaps && (profile.capsFlags and Ime.TEXT_FLAG_CAP_CHARACTERS) != 0) { v.setShift(KeyboardView.Shift.ON); return }
+        if (!settings.autoCaps || profile.capsFlags == 0 || composing.isNotEmpty()) {
+            if (v.shift == KeyboardView.Shift.ON) v.setShift(KeyboardView.Shift.OFF)
+            return
+        }
+        val mode = TextRules.capsMode(before(64), profile.capsFlags)
+        v.setShift(if (mode != TextRules.CAPS_NONE) KeyboardView.Shift.ON else KeyboardView.Shift.OFF)
     }
 
     private fun enter() {
         val ic = currentInputConnection ?: return
-        val info = currentInputEditorInfo
-        val multi = info != null && (info.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
-        val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
-        val noAction = info == null || (info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0 ||
-            action == EditorInfo.IME_ACTION_NONE || action == EditorInfo.IME_ACTION_UNSPECIFIED
-        if (noAction || multi && action == EditorInfo.IME_ACTION_UNSPECIFIED) {
-            sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+        edited()
+        if (profile.enterNewLine) {
+            if (composing.isNotEmpty()) { ic.beginBatchEdit(); finishWord("\n"); ic.endBatchEdit() }
+            undo = null
+            if (profile.raw || !profile.multiLine) sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+            else ic.commitText("\n", 1)
         } else {
-            ic.performEditorAction(action)
+            if (composing.isNotEmpty()) { ic.beginBatchEdit(); finishWord(null); ic.endBatchEdit() }
+            undo = null
+            ic.performEditorAction(profile.action)
         }
-        updateShiftFromCursor(rerender = true)
+        autoSpace = false
+        updateShift()
+        updateSuggestions()
     }
 
-    /** Maiúscula automática no início de frase, conforme o campo pede. */
-    private fun updateShiftFromCursor(rerender: Boolean = false) {
-        if (caps || page != Page.LETTERS) return
+    // ---------- apagar ----------
+
+    private val repeat = object : Runnable {
+        override fun run() {
+            repeatCount++
+            if (repeatCount > TextRules.WORDS_AFTER && composing.isEmpty()) deleteWord() else deleteOne()
+            handler.postDelayed(this, TextRules.repeatDelay(repeatCount))
+        }
+    }
+
+    private fun stopRepeat() { handler.removeCallbacks(repeat) }
+
+    private fun deletePressed() {
+        val u = undo
+        val ic = currentInputConnection
+        if (u != null && ic != null && composing.isEmpty()) {
+            val (typed, corrected, sep) = u
+            val b = before(corrected.length + sep.length)
+            if (b.toString() == corrected + sep) {
+                // Desfaz a correcção: volta a palavra escrita e não a corrige outra vez neste campo.
+                edited()
+                ic.beginBatchEdit()
+                ic.deleteSurroundingText(corrected.length + sep.length, 0)
+                ic.commitText(typed + sep, 1)
+                ic.endBatchEdit()
+                keepAsTyped += typed
+                undo = null
+                if (profile.learn && settings.learn) { KeyboardStore.user.learn(typed, accepted = true); KeyboardStore.saveSoon(this) }
+                updateShift(); updateSuggestions()
+                return
+            }
+        }
+        deleteOne()
+    }
+
+    private fun deleteOne() {
         val ic = currentInputConnection ?: return
-        val type = currentInputEditorInfo?.inputType ?: 0
-        val want = type != 0 && ic.getCursorCapsMode(type) != 0
-        if (want != shift) {
-            shift = want
-            if (rerender) render()
+        edited()
+        undo = null; autoSpace = false
+        if (composing.isNotEmpty()) {
+            composing.setLength(composing.length - 1)
+            if (composing.isEmpty()) ic.commitText("", 1) else ic.setComposingText(composing, 1)
+            updateShift(); updateSuggestions()
+            return
+        }
+        if (profile.raw) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL); return }
+        if (selEnd > selStart && selStart >= 0) { ic.commitText("", 1); updateShift(); updateSuggestions(); return }
+        val b = before(16)
+        if (b.isEmpty()) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL); return }
+        ic.deleteSurroundingText(lastGraphemeLength(b), 0)
+        updateShift(); updateSuggestions()
+    }
+
+    /** Tamanho do último carácter visível (emojis com vários pontos de código contam como um). */
+    private fun lastGraphemeLength(s: CharSequence): Int = try {
+        val it = BreakIterator.getCharacterInstance()
+        it.setText(s.toString())
+        val end = it.last()
+        val start = it.previous()
+        if (start == BreakIterator.DONE) 1 else (end - start).coerceAtLeast(1)
+    } catch (e: Exception) { 1 }
+
+    private fun deleteWord() {
+        val ic = currentInputConnection ?: return
+        edited()
+        val n = TextRules.charsForWords(before(64), 1)
+        if (n > 0) ic.deleteSurroundingText(n, 0) else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+        updateShift(); updateSuggestions()
+    }
+
+    /** Deslizar para a esquerda no apagar: marca palavras inteiras e apaga-as ao largar. Voltar à direita cancela. */
+    override fun onDeleteSwipe(words: Int, done: Boolean) {
+        val ic = currentInputConnection ?: return
+        edited()
+        if (!swipeActive) {
+            stopRepeat()
+            if (composing.isNotEmpty()) { ic.finishComposingText(); composing.setLength(0) }
+            swipeActive = true
+            swipeBase = if (selStart >= 0 && selStart == selEnd) selStart else -1
+            swipeText = before(800)
+        }
+        swipeChars = if (words <= 0) 0 else TextRules.charsForWords(swipeText, words)
+        if (swipeBase >= 0) {
+            if (done) {
+                ic.setSelection(swipeBase, swipeBase)
+                if (swipeChars > 0) ic.deleteSurroundingText(swipeChars, 0)
+            } else {
+                ic.setSelection(swipeBase - swipeChars, swipeBase)
+            }
+        } else if (done && swipeChars > 0) {
+            ic.deleteSurroundingText(swipeChars, 0)
+        }
+        if (!done) kb?.let { if (settings.haptic) it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+        if (done) {
+            swipeActive = false; swipeBase = -1; swipeChars = 0; swipeText = ""; undo = null; autoSpace = false
+            updateShift(); updateSuggestions()
         }
     }
 
-    // ---------- janela de acentos ----------
+    /** Deslizar no espaço move o cursor, uma letra por passo. */
+    override fun onSpaceSwipe(steps: Int) {
+        val ic = currentInputConnection ?: return
+        edited()
+        if (composing.isNotEmpty()) { ic.finishComposingText(); composing.setLength(0) }
+        val code = if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+        repeat(kotlin.math.abs(steps)) { sendDownUpKeyEvents(code) }
+        kb?.let { if (settings.haptic) it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+        undo = null; autoSpace = false
+        handler.postDelayed({ updateShift(); updateSuggestions() }, 60)
+    }
 
-    private fun showPopup(anchor: View, options: String) {
-        dismissPopup()
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            val pad = dp(4f).toInt()
-            setPadding(pad, pad, pad, pad)
-            background = GradientDrawable().apply {
-                cornerRadius = dp(16f)
-                setColor(look.special)
-                setStroke(dp(0.8f).toInt().coerceAtLeast(1), blend(look.special, look.keyText, 0.25f))
-            }
+    // ---------- sugestões ----------
+
+    private fun updateSuggestions() {
+        val v = kb ?: return
+        if (!profile.suggest || !settings.suggestions || profile.password) { items = emptyList(); v.setSuggestions(emptyList(), false); return }
+        val engine = KeyboardStore.engine
+        if (composing.isNotEmpty()) {
+            val typed = composing.toString()
+            val prev = TextRules.previousWord(before(64), true)
+            val r = engine.suggest(typed, prev)
+            val autoOn = settings.autoCorrect && profile.autoCorrect && r.autoCorrect != null && typed !in keepAsTyped
+            var list = r.items
+            if (!autoOn && r.autoCorrect != null) list = listOf(typed) + list.filter { it != typed }
+            items = list.take(3)
+            v.setSuggestions(items, autoOn)
+        } else {
+            val b = before(64)
+            val prev = if (b.isNotEmpty() && b[b.length - 1] == ' ') TextRules.previousWord(b, false) else null
+            val start = TextRules.capsMode(b, Ime.TEXT_FLAG_CAP_SENTENCES) != TextRules.CAPS_NONE
+            items = engine.predict(prev, start && settings.autoCaps && profile.capsFlags != 0)
+            v.setSuggestions(items, false)
         }
-        val w = dp(42f).toInt()
-        val h = dp(look.height + 4f).toInt()
-        for (c in options) {
-            val label = upper(c.toString())
-            val tv = TextView(this).apply {
-                text = label
-                gravity = Gravity.CENTER
-                setTextColor(look.keyText)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-                contentDescription = label
-                background = GradientDrawable().apply { cornerRadius = dp(12f); setColor(Color.TRANSPARENT) }
-                setOnClickListener { v -> tick(v); dismissPopup(); commit(label) }
-            }
-            bar.addView(tv, LinearLayout.LayoutParams(w, h))
-        }
-        val pw = PopupWindow(bar, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, false).apply {
-            isOutsideTouchable = true
-            isTouchable = true
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            isClippingEnabled = false
-        }
-        val loc = IntArray(2)
-        anchor.getLocationInWindow(loc)
-        val total = w * options.length + dp(8f).toInt()
-        val screenW = resources.displayMetrics.widthPixels
-        val x = (loc[0] + anchor.width / 2 - total / 2).coerceIn(dp(4f).toInt(), (screenW - total - dp(4f).toInt()).coerceAtLeast(0))
-        val y = loc[1] - h - dp(14f).toInt()
+    }
+
+    override fun onSuggestion(index: Int) {
+        val ic = currentInputConnection ?: return
+        val word = items.getOrNull(index) ?: return
+        feedback(KeyDef(KeyCode.CHAR))
+        edited()
+        ic.beginBatchEdit()
         try {
-            pw.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y)
-            popup = pw
+            val b = before(64)
+            if (composing.isNotEmpty()) {
+                val typed = composing.toString()
+                val prev = TextRules.previousWord(b, true)
+                val sentence = TextRules.capsMode(b.subSequence(0, (b.length - typed.length).coerceAtLeast(0)), Ime.TEXT_FLAG_CAP_SENTENCES) != TextRules.CAPS_NONE
+                composing.setLength(0)
+                ic.setComposingText(word, 1)
+                ic.finishComposingText()
+                // Escolher a palavra tal como foi escrita é recusar a correcção.
+                if (word == typed) keepAsTyped += typed
+                learn(word, prev, sentence, accepted = true)
+            } else {
+                val prev = if (b.isNotEmpty() && b[b.length - 1] == ' ') TextRules.previousWord(b, false) else null
+                if (b.isNotEmpty() && !b[b.length - 1].isWhitespace()) ic.commitText(" ", 1)
+                ic.commitText(word, 1)
+                learn(word, prev, false, accepted = false)
+            }
+            ic.commitText(" ", 1)
+        } finally { ic.endBatchEdit() }
+        autoSpace = true; undo = null; lastSpace = 0L
+        afterChar()
+        updateSuggestions()
+    }
+
+    override fun onToolsToggled() {}
+
+    override fun onMessageTap() {
+        if (recognizer != null) stopVoice() else kb?.setMessage(null)
+        updateSuggestions()
+    }
+
+    // ---------- ferramentas ----------
+
+    override fun onTool(tool: KeyboardView.Tool) {
+        kb?.let { if (settings.haptic) it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+        when (tool) {
+            KeyboardView.Tool.EMOJI -> openEmoji()
+            KeyboardView.Tool.CLIPBOARD -> openClips()
+            KeyboardView.Tool.VOICE -> startVoice()
+            KeyboardView.Tool.ONE_HANDED -> onOneHanded(if (settings.oneHanded == "off") "right" else "off")
+            KeyboardView.Tool.SETTINGS -> openSettings()
+        }
+    }
+
+    override fun onOneHanded(mode: String) {
+        KbSettings.setOneHanded(this, mode)
+        settings = KbSettings.read(this)
+        applyLayout()
+        updateSuggestions()
+    }
+
+    /** Abre as definições do teclado no NOTHING (Temas, Teclado). */
+    private fun openSettings() {
+        try {
+            val i = Intent(Intent.ACTION_VIEW, Uri.parse("nothingapp://m/ponto/teclado")).setPackage(packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(i)
         } catch (e: Exception) {
-            // Sem janela (por exemplo, a fechar o teclado): escreve a primeira opção.
-            commit(upper(options.first().toString()))
+            try { packageManager.getLaunchIntentForPackage(packageName)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } catch (e2: Exception) {}
         }
     }
 
-    private fun dismissPopup() {
-        try { popup?.dismiss() } catch (e: Exception) {}
-        popup = null
+    private fun panelHeight(): Int = kb?.let { if (it.height > 0) it.height else it.preferredHeight() } ?: 0
+
+    private fun showPanel(v: View) {
+        val r = root ?: return
+        val h = panelHeight()
+        if (composing.isNotEmpty()) { currentInputConnection?.finishComposingText(); composing.setLength(0) }
+        closePanel()
+        kb?.visibility = View.GONE
+        r.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h))
+        panel = v
     }
 
-    private fun showPicker() {
+    private fun closePanel() {
+        val p = panel ?: return
+        root?.removeView(p)
+        panel = null
+        kb?.visibility = View.VISIBLE
+    }
+
+    private fun openEmoji() {
+        if (profile.password) return
+        showPanel(EmojiPanel(this, palette, this) { KeyboardStore.recentEmoji(this) })
+    }
+
+    private fun openClips() {
+        if (profile.password) return
+        showPanel(ClipPanel(this, palette, this, settings.clipboard))
+    }
+
+    override fun onPanelText(text: String, emoji: Boolean) {
+        val ic = currentInputConnection ?: return
+        edited()
+        ic.commitText(text, 1)
+        if (emoji) KeyboardStore.pushEmoji(this, text)
+        undo = null; autoSpace = false
+    }
+
+    override fun onPanelDelete() {
+        val ic = currentInputConnection ?: return
+        edited()
+        val b = before(16)
+        if (b.isEmpty()) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) else ic.deleteSurroundingText(lastGraphemeLength(b), 0)
+    }
+
+    override fun onPanelBack() {
+        closePanel()
+        updateShift(); updateSuggestions()
+    }
+
+    override fun onPanelHaptic(v: View) {
+        if (settings.haptic) try { v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) } catch (e: Exception) {}
+    }
+
+    // ---------- mudar de teclado ----------
+
+    private fun imm(): InputMethodManager? = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+
+    private fun showPicker() { try { imm()?.showInputMethodPicker() } catch (e: Exception) {} }
+
+    @Suppress("DEPRECATION")
+    private fun switchNext() {
         try {
-            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-            imm.showInputMethodPicker()
+            if (Build.VERSION.SDK_INT >= 28) { if (!switchToNextInputMethod(false)) showPicker() }
+            else {
+                val token = window?.window?.attributes?.token
+                if (token == null || imm()?.switchToNextInputMethod(token, false) != true) showPicker()
+            }
+        } catch (e: Exception) { showPicker() }
+    }
+
+    // ---------- voz ----------
+
+    /** Primeiro um teclado de voz activo no Android; sem ele, o reconhecimento de voz do Android aqui mesmo. */
+    @Suppress("DEPRECATION")
+    private fun startVoice() {
+        val m = imm()
+        if (m != null) try {
+            for (imi in m.enabledInputMethodList) {
+                if (imi.packageName == packageName) continue
+                val subtype = m.getEnabledInputMethodSubtypeList(imi, true).firstOrNull { it.mode == "voice" } ?: continue
+                if (Build.VERSION.SDK_INT >= 28) switchInputMethod(imi.id, subtype)
+                else window?.window?.attributes?.token?.let { m.setInputMethodAndSubtype(it, imi.id, subtype) }
+                return
+            }
         } catch (e: Exception) {}
+        val granted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val onDevice = Build.VERSION.SDK_INT >= 31 && try { SpeechRecognizer.isOnDeviceRecognitionAvailable(this) } catch (e: Exception) { false }
+        val available = onDevice || try { SpeechRecognizer.isRecognitionAvailable(this) } catch (e: Exception) { false }
+        if (!available) { flash("Este telefone não tem reconhecimento de voz. Active um teclado de voz nas definições do Android."); return }
+        if (!granted) { flash("Para escrever por voz, dê acesso ao microfone ao NOTHING: Definições do Android, Apps, NOTHING, Autorizações."); return }
+        stopVoice()
+        try {
+            val r = if (onDevice && Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(this) else SpeechRecognizer.createSpeechRecognizer(this)
+            recognizer = r
+            r.setRecognitionListener(voiceListener)
+            val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (settings.lang == "en") "en-US" else "pt-PT")
+                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            r.startListening(i)
+            kb?.setMessage("A ouvir. Toque aqui para parar.")
+        } catch (e: Exception) {
+            stopVoice()
+            flash("Não consegui ligar o microfone.")
+        }
+    }
+
+    private fun stopVoice() {
+        val r = recognizer ?: return
+        recognizer = null
+        try { r.cancel() } catch (e: Exception) {}
+        try { r.destroy() } catch (e: Exception) {}
+        kb?.setMessage(null)
+    }
+
+    private fun flash(text: String) {
+        kb?.setMessage(text)
+        handler.postDelayed({ if (recognizer == null) { kb?.setMessage(null); updateSuggestions() } }, 4000)
+    }
+
+    private val voiceListener = object : RecognitionListener {
+        override fun onReadyForSpeech(params: Bundle?) {}
+        override fun onBeginningOfSpeech() {}
+        override fun onRmsChanged(rmsdB: Float) {}
+        override fun onBufferReceived(buffer: ByteArray?) {}
+        override fun onEndOfSpeech() { kb?.setMessage("A escrever.") }
+        override fun onError(error: Int) {
+            recognizer?.let { try { it.destroy() } catch (e: Exception) {} }
+            recognizer = null
+            flash(if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) "Não percebi. Toque no microfone para tentar outra vez." else "A voz não está disponível agora.")
+        }
+        override fun onResults(results: Bundle?) {
+            val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+            recognizer?.let { try { it.destroy() } catch (e: Exception) {} }
+            recognizer = null
+            kb?.setMessage(null)
+            if (!text.isNullOrBlank()) commitSpoken(text)
+            updateSuggestions()
+        }
+        override fun onPartialResults(partialResults: Bundle?) {
+            val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+            if (!text.isNullOrBlank()) kb?.setMessage(text)
+        }
+        override fun onEvent(eventType: Int, params: Bundle?) {}
+    }
+
+    private fun commitSpoken(text: String) {
+        val ic = currentInputConnection ?: return
+        edited()
+        val b = before(64)
+        var t = text.trim()
+        if (TextRules.capsMode(b, profile.capsFlags) != TextRules.CAPS_NONE) t = TextRules.capitalize(t)
+        if (b.isNotEmpty() && !b[b.length - 1].isWhitespace()) t = " $t"
+        ic.commitText("$t ", 1)
+        autoSpace = true
+        updateShift()
+    }
+
+    // ---------- área de transferência (só com o histórico ligado) ----------
+
+    private val clipListener = ClipboardManager.OnPrimaryClipChangedListener {
+        try {
+            if (!settings.clipboard || profile.password) return@OnPrimaryClipChangedListener
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return@OnPrimaryClipChangedListener
+            val clip = cm.primaryClip ?: return@OnPrimaryClipChangedListener
+            val desc: ClipDescription? = clip.description
+            // Textos marcados como sensíveis (por exemplo, palavras-passe copiadas de gestores) nunca entram no histórico.
+            if (desc?.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true) return@OnPrimaryClipChangedListener
+            if (desc != null && !desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) && !desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML)) return@OnPrimaryClipChangedListener
+            if (clip.itemCount == 0) return@OnPrimaryClipChangedListener
+            val text = clip.getItemAt(0).text?.toString() ?: return@OnPrimaryClipChangedListener
+            KeyboardStore.addClip(text)
+            (panel as? ClipPanel)?.reload()
+        } catch (e: Exception) {}
+    }
+
+    companion object {
+        /** Teclas que fecham uma palavra e podem disparar a correcção automática. */
+        private const val SEPARATORS = " .,!?;:)\"\u00BB…\n"
     }
 }

@@ -12,6 +12,7 @@ import { getConsent, onConsent, setConsent, type Consent } from '@nothing/core/t
 import { Button, Card, Chip, Chips, Row, Screen, SectionTitle, T } from '@nothing/ui/kit';
 import { RELEASES_URL, codeOf, latestNothingApps, type NothingRelease } from '../net/releases';
 import { NOTHING_RELEASES } from './launcherOnly';
+import { SetupStatusSection } from '../setup/ui';
 
 const THEMES: { id: ThemePref; label: string }[] = [
   { id: 'system', label: 'Do sistema' },
@@ -161,10 +162,12 @@ function AboutSection() {
   );
 }
 
-/** Definições de uma app autónoma: aspecto, actualizações desta app, privacidade e licenças. */
+/** Definições de uma app autónoma: autorizações, aspecto, actualizações desta app, privacidade e licenças. */
 export function SoloSettings() {
   return (
     <Screen title="Definições" subtitle={appName()}>
+      {/* Só aparece nas apps que precisam de autorizações do Android (packages/services/setup/logic.ts, APP_NEEDS). */}
+      <SetupStatusSection />
       <AppearanceSection />
       <UpdatesSection />
       <PrivacySection />

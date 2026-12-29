@@ -4,6 +4,7 @@
  * para a app autónoma levar só a sua app e os pacotes partilhados, sem nada do launcher.
  */
 import './apps';
+import './setupProviders';
 
 export { DiagLayer } from './diagUi';
 export { Recents } from './recents';

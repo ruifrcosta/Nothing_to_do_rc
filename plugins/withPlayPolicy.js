@@ -5,7 +5,7 @@
 const { withAndroidManifest } = require('expo/config-plugins');
 
 const PERMS = [
-  'android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.REQUEST_DELETE_PACKAGES', 'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION',
+  'android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS', 'android.permission.REQUEST_DELETE_PACKAGES', 'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION',
   'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
 ];
 const RECEIVERS = ['expo.modules.ponto.UpdateReceiver', 'expo.modules.ponto.StoreReceiver'];

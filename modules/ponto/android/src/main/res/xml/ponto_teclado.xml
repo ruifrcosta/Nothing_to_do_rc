@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Teclado do NOTHING: português, QWERTY, temas escolhidos na app Temas. -->
+<!-- Teclado do NOTHING (KeyboardService.kt): português de Portugal e de Angola, disposição e tema escolhidos no NOTHING. -->
 <input-method xmlns:android="http://schemas.android.com/apk/res/android"
     android:supportsSwitchingToNextInputMethod="true">
     <subtype
         android:label="@string/ponto_kb_subtype"
         android:imeSubtypeLocale="pt_PT"
         android:languageTag="pt-PT"
-        android:imeSubtypeMode="keyboard" />
+        android:imeSubtypeMode="keyboard"
+        android:isAsciiCapable="true" />
 </input-method>

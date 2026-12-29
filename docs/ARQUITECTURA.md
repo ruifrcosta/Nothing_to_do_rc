@@ -98,6 +98,17 @@ Regras:
 - O que é de outra app abre-se só com `hasModule('<id>')` (`@nothing/core/registry`) e tem alternativa dentro da app: páginas com `viewerModule()` (`@nothing/services/web/viewer`), correio pela app do telefone, locais no OpenStreetMap, PDF na app de PDF do telefone, o modelo com `ModelLink` (`@nothing/services/solo/launcherOnly`).
 - `node scripts/verificar-autonomas.mjs` lista os módulos de cada app e falha se uma app levar ficheiros do launcher ou de outra app, ou puder abrir um módulo que não tem. `__tests__/autonomas.test.ts` corre-o em cada compilação.
 
+## Configuração inicial e Estado das autorizações
+
+`packages/services/setup` trata do que o Android só dá fora da app: ecrã inicial, notificações, definições restritas, acesso às notificações, acessibilidade, bateria, Arranque de apps (Huawei), alarmes exactos, localização, calendário, actividade física, dispositivos próximos, Health Connect, instalar apps, VPN do bloqueio e modelo do FDAIE.
+
+- `logic.ts`: regras puras (que passos existem neste telefone e nesta compilação, ordem, estado, o que cada app autónoma precisa em `APP_NEEDS`, quando o assistente abre sozinho, aviso do início). Testes em `__tests__/configuracao*.test.ts`.
+- `native.ts`: lê `SetupStatus.kt` (módulo PontoSystem, funções `setupStatus` e `openSetupScreen`) e pede as autorizações de execução; numa versão instalada sem essas funções usa as funções antigas.
+- `ui.tsx`: o assistente (um passo por ecrã, detecta o passo feito ao voltar das definições), a secção Estado das autorizações, o aviso do início e o botão Configurar.
+- `openSetup('<passo>')` abre o assistente nesse passo. As funções que precisam de uma autorização usam-no em vez de mostrar um erro (Central, controlo do telefone, música de outras apps, widget da agenda, bloqueio de anúncios).
+
+O assistente abre sozinho na primeira vez e depois de uma actualização que traga um passo novo em falta. No launcher fica também em Definições, Estado das autorizações; numa app autónoma, no topo das Definições dela, só com os passos de que essa app precisa.
+
 ## Acrescentar uma app
 
 1. Criar `apps/<nome>/` com `index.tsx` (registerModule) e `package.json` igual aos outros (nome `@nothing/app-<nome>`, versão, bloco `nothing`).

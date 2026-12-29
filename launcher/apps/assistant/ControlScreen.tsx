@@ -4,6 +4,7 @@ import { Ponto } from '@nothing/native';
 import { fold, useInstalledApps } from '@nothing/core/launcher';
 import { useTheme } from '@nothing/core/theme';
 import { Button, Card, Dot, EmptyState, Row, Screen, SearchField, SectionTitle, T } from '@nothing/ui/kit';
+import { openSetup } from '@nothing/services/setup';
 
 /*
  * Controlo do telefone pelo FDAIE: explica o que o serviço de acessibilidade permite,
@@ -65,13 +66,15 @@ export function ControlScreen() {
             ? 'O FDAIE pode abrir apps, tocar, deslizar e escrever quando lhe pedir no chat. Cada passo aparece no chat, com o botão Parar.'
             : 'Ligue o serviço nas definições do Android para o FDAIE fazer tarefas nas apps por si, por exemplo escrever uma mensagem ou mudar uma definição.'}
         </T>
-        <Button label={on ? 'Desligar nas definições' : 'Abrir definições de acessibilidade'} kind={on ? 'ghost' : 'accent'} style={{ marginTop: 14 }} onPress={() => Ponto?.openControlSettings()} />
+        {/* Desligado: o assistente de configuração trata das definições restritas antes da Acessibilidade. */}
+        <Button label={on ? 'Desligar nas definições' : 'Configurar'} kind={on ? 'ghost' : 'accent'} style={{ marginTop: 14 }}
+          onPress={() => { if (on || !openSetup('acessibilidade')) Ponto?.openControlSettings(); }} />
       </Card>
 
       <SectionTitle>Como ligar</SectionTitle>
       <View style={{ gap: 10 }}>
         {[
-          'Toque em Abrir definições de acessibilidade.',
+          'Toque em Configurar. O NOTHING abre o ecrã certo do Android.',
           'Procure Apps instaladas ou Serviços transferidos (o nome muda com a marca do telefone).',
           'Toque em NOTHING, controlo do telefone pelo FDAIE.',
           'Ligue o interruptor e confirme. Volte ao NOTHING.',
@@ -82,7 +85,7 @@ export function ControlScreen() {
           </View>
         ))}
         <T size={14} muted>Se o Android disser que é uma definição restrita (acontece com apps instaladas fora da loja): abra as informações da app NOTHING, toque no menu de três pontos no canto e escolha Permitir definições restritas. Depois repita os passos.</T>
-        <Button kind="ghost" label="Abrir informações da app NOTHING" onPress={() => Ponto?.openOwnAppInfo()} />
+        <Button kind="ghost" label="Ver onde permitir as definições restritas" onPress={() => { if (!openSetup('definicoes_restritas')) Ponto?.openOwnAppInfo(); }} />
       </View>
 
       <SectionTitle>Como desligar</SectionTitle>

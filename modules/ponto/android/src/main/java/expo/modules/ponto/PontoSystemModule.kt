@@ -54,5 +54,9 @@ class PontoSystemModule : Module() {
         AsyncFunction("platformLocation") { timeoutMs: Int, promise: expo.modules.kotlin.Promise ->
             PlatformLocation.current(ctx, timeoutMs, promise)
         }
+
+        // Configuração inicial e Estado das autorizações (SetupStatus.kt): estado real e ecrã exacto de cada passo.
+        Function("setupStatus") { SetupStatus.status(ctx) }
+        Function("openSetupScreen") { item: String -> SetupStatus.intents(ctx, item).any { start(it) } }
     }
 }
