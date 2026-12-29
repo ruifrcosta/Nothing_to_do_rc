@@ -6,6 +6,7 @@ import { useTheme } from '@nothing/core/theme';
 import { getModule } from '@nothing/core/registry';
 import { moduleKey, openInstalled, useDock, useInstalledApps, usePrefs, type HomeStyle } from '@nothing/core/launcher';
 import { Dot, T, tap } from '@nothing/ui/kit';
+import { capitalise } from '@nothing/services/dados/format';
 import { useTasks } from '@nothing/app-tarefas/store';
 import { todayISO } from '@nothing/services/productivity/shared';
 import { useFasting } from '@nothing/app-saude/fasting/store';
@@ -34,7 +35,8 @@ type LayoutProps = { items: HomeItem[]; suggested: HomeItem[]; onMenu: (m: MenuT
 
 const hh = (d: Date) => String(d.getHours()).padStart(2, '0');
 const mm = (d: Date) => String(d.getMinutes()).padStart(2, '0');
-const longDate = (d: Date) => d.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' });
+// Data por extenso com maiúscula só no início ("Terça-feira, 29 de dezembro"); capitalize poria maiúscula em todas as palavras.
+const longDate = (d: Date) => capitalise(d.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }));
 
 /** Relógio do início na posição escolhida: em cima, ao centro, em baixo, de lado ou escondido. */
 export function ClockBlock({ pos, big, onLongPress }: { pos: 'topo' | 'centro' | 'fundo' | 'lado' | 'escondido'; big?: boolean; onLongPress?: () => void }) {
@@ -47,14 +49,14 @@ export function ClockBlock({ pos, big, onLongPress }: { pos: 'topo' | 'centro' |
       <Pressable onLongPress={onLongPress} delayLongPress={400} accessibilityRole="button" accessibilityLabel={`São ${now.getHours()} e ${now.getMinutes()}. Toque sem largar para mudar a disposição`} style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         <View><Dot size={size * 0.8} style={{ lineHeight: size * 0.8 }}>{hh(now)}</Dot><Dot size={size * 0.8} color={theme.accent} style={{ lineHeight: size * 0.8 }}>{mm(now)}</Dot></View>
         <View style={{ width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: theme.line }} />
-        <T muted size={14} style={{ textTransform: 'capitalize', flexShrink: 1 }}>{longDate(now)}</T>
+        <T muted size={14} style={{ flexShrink: 1 }}>{longDate(now)}</T>
       </Pressable>
     );
   }
   return (
     <Pressable onLongPress={onLongPress} delayLongPress={400} accessibilityRole="button" accessibilityLabel={`São ${now.getHours()} e ${now.getMinutes()}. Toque sem largar para mudar a disposição`} style={{ alignItems: pos === 'centro' ? 'center' : 'flex-start' }}>
       <Dot size={size}>{hh(now)}<Dot size={size} color={theme.accent}>:</Dot>{mm(now)}</Dot>
-      <T muted size={14} style={{ textTransform: 'capitalize' }}>{longDate(now)}</T>
+      <T muted size={14}>{longDate(now)}</T>
     </Pressable>
   );
 }
@@ -145,7 +147,7 @@ function Editorial({ items, onEdit }: LayoutProps) {
           <T size={12} muted style={{ letterSpacing: 2 }}>NOTHING</T>
         </View>
         <View style={{ height: 2, backgroundColor: theme.ink }} />
-        <T size={Math.min(54, usable / 6)} weight="700" style={{ textTransform: 'capitalize', letterSpacing: -1, lineHeight: Math.min(58, usable / 5.6) }}>{weekday}</T>
+        <T size={Math.min(54, usable / 6)} weight="700" style={{ letterSpacing: -1, lineHeight: Math.min(58, usable / 5.6) }}>{capitalise(weekday)}</T>
         <T size={17} muted>{rest}</T>
         <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.line, marginTop: 6 }} />
       </Pressable>

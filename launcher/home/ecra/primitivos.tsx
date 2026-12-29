@@ -182,14 +182,21 @@ export const Icon = memo(function Icon({ name, size = 18, color }: { name: IconN
 export function Invite({ title, hint, icon, onPress, compact }: { title: string; hint?: string; icon?: IconName; onPress?: () => void; compact?: boolean }) {
   const { theme } = useTheme();
   const press = usePress();
+  // Em widgets baixos (uma linha da grelha) o símbolo, o título e a ajuda não cabiam e ficavam cortados:
+  // abaixo de 120 px sai a ajuda e abaixo de 84 px sai também o símbolo. O nome lido inclui sempre a ajuda.
+  const [boxH, setBoxH] = React.useState(0);
+  const short = boxH > 0 && boxH < 120;
+  const tiny = boxH > 0 && boxH < 84;
   return (
-    <Pressable onPress={onPress} {...press} accessibilityRole="button" accessibilityLabel={hint ? `${title}. ${hint}` : title}
+    <Pressable onPress={onPress} {...press} onLayout={(e) => setBoxH(e.nativeEvent.layout.height)} accessibilityRole="button" accessibilityLabel={hint ? `${title}. ${hint}` : title}
       style={({ pressed }) => ({ flex: 1, padding: compact ? 10 : 16, justifyContent: 'center', alignItems: compact ? 'center' : 'flex-start', gap: 6, opacity: pressed ? 0.6 : 1 })}>
-      <View style={{ width: compact ? 30 : 34, height: compact ? 30 : 34, borderRadius: 17, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={icon ?? 'mais'} size={compact ? 14 : 16} color={theme.muted} />
-      </View>
+      {!tiny && (
+        <View style={{ width: compact ? 30 : 34, height: compact ? 30 : 34, borderRadius: 17, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={icon ?? 'mais'} size={compact ? 14 : 16} color={theme.muted} />
+        </View>
+      )}
       <T size={compact ? 12 : 14} weight="600" numberOfLines={2} style={{ textAlign: compact ? 'center' : 'left' }}>{title}</T>
-      {!compact && hint && <T size={12} muted numberOfLines={2}>{hint}</T>}
+      {!compact && !short && hint && <T size={12} muted numberOfLines={2}>{hint}</T>}
     </Pressable>
   );
 }

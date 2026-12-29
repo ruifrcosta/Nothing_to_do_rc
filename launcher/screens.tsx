@@ -39,7 +39,7 @@ import { CANAL } from '@nothing/core/solo';
 import { checkUpdate, currentVersion, lockEnabled, refreshLockScreen, setLockEnabled, useInstaller, useUpdate } from './system';
 import { clearUsage, learningEnabled, scoreNow, setLearning } from '@nothing/core/usage';
 import { isPreview } from '@nothing/core/preview';
-import { Button, Card, Chip, Chips, Dot, Field, Loading, Row, Screen, SectionTitle, T, Glass, Sheet, setBlur, setHaptics, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, Field, Loading, Row, Screen, SectionTitle, Stagger, T, Glass, Sheet, setBlur, setHaptics, tap } from '@nothing/ui/kit';
 import { AppIcon, AppMenu, DOCK_SPACE, Dock, ModuleIcon, useGridColumns, type MenuTarget } from './launcherUi';
 import {
   currentHome, device, fold, isHuaweiChina, getMono, launcherAvailable, openHomeSettings, openInstalled, setMono, setPrefs, storeName, toggleHidden,
@@ -51,6 +51,7 @@ import { Animated } from 'react-native';
 import { ModelManager } from './apps/assistant/ModelsScreen';
 import { useDeviceSpecs } from '@nothing/core/device';
 import { SecuritySettings } from '@nothing/services/lock';
+import { capitalise } from '@nothing/services/dados/format';
 import { ModuleIconSettings, PanelHandleSettings } from '@nothing/app-store/moduleIcons';
 import { MiniPlayer as SharedMiniPlayer } from '@nothing/services/media/miniPlayer';
 import { KeyboardSettings } from './apps/ponto/keyboardSettings';
@@ -165,7 +166,10 @@ function HomeInner() {
   const wall = useWall();
   const motion = useDrawerMotion();
   const date = new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' });
-  const fade = useFadeIn();
+  // "Terça-feira, 29 de dezembro": maiúscula só no início, como se escreve em português.
+  const dateLabel = capitalise(date);
+  // O cabeçalho usa Stagger (valor animado próprio): um valor partilhado parava a meio quando a disposição
+  // guardada chegava depois do primeiro desenho, e o relógio e a data ficavam quase transparentes.
   const style = prefs.style;
   const pos = positionsOf(prefs);
   const hist = useHistoryState();
@@ -287,7 +291,7 @@ function HomeInner() {
   const searchGlyph = <View style={{ width: 15, height: 15, borderRadius: 8, borderWidth: 1.6, borderColor: theme.ink }} />;
   const moreGlyph = <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: i === 2 ? theme.accent : theme.ink }} />)}</View>;
   const header = (
-    <Animated.View style={[fade, { paddingTop: 8, gap: 2 }]}>
+    <Stagger index={0} style={{ paddingTop: 8, gap: 2 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Pressable onPress={() => go('assistant')} onLongPress={() => { tap('select'); showRecents(); }} delayLongPress={400} accessibilityRole="button" accessibilityLabel="Falar com o FDAIE" accessibilityHint="Toque sem largar para ver as apps recentes" hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
@@ -305,10 +309,10 @@ function HomeInner() {
           <Pressable onLongPress={() => setPicker(true)} delayLongPress={400} accessibilityRole="button" accessibilityLabel="Relógio. Toque sem largar para mudar o estilo do ecrã inicial" style={{ paddingTop: style === 'minimal' ? 24 : 8 }}>
             {style === 'minimal' || pos.clock === 'centro' ? <Clock big /> : <Clock />}
           </Pressable>
-          <T muted size={14} style={{ textTransform: 'capitalize', letterSpacing: 0.2 }}>{greeting()}, {date}</T>
+          <T muted size={14} style={{ letterSpacing: 0.2 }}>{greeting()}, {date}</T>
         </View>
       )}
-    </Animated.View>
+    </Stagger>
   );
 
   const search = (
@@ -330,8 +334,8 @@ function HomeInner() {
       ? <View style={{ maxWidth: 720, width: '100%', alignSelf: 'center', paddingVertical: pos.clock === 'centro' ? 18 : 4 }}><ClockBlock pos={pos.clock} onLongPress={() => setGallery('disposicao')} /></View>
       : null;
     const head = (
-      <Animated.View style={[fade, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', maxWidth: 720, width: '100%', alignSelf: 'center' }]}>
-        <T muted size={13} style={{ textTransform: 'capitalize' }}>{pos.clock === 'escondido' || pos.clock === 'lado' ? '' : date}</T>
+      <Stagger index={0} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', maxWidth: 720, width: '100%', alignSelf: 'center' }}>
+        <T muted size={13}>{pos.clock === 'escondido' || pos.clock === 'lado' ? '' : dateLabel}</T>
         <View style={{ flexDirection: 'row' }}>
           <Pressable onPress={() => go(null, 'search')} accessibilityRole="search" accessibilityLabel="Pesquisar" hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 15, height: 15, borderRadius: 8, borderWidth: 2, borderColor: theme.ink }} />
@@ -340,7 +344,7 @@ function HomeInner() {
             <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === 2 ? theme.accent : theme.ink }} />)}</View>
           </Pressable>
         </View>
-      </Animated.View>
+      </Stagger>
     );
     content = (
       <View style={{ flex: 1 }}>
@@ -424,10 +428,11 @@ function HomeInner() {
           <UpdateBanner />
           {style === 'inteligente' && (
             <>
-              <SectionTitle>{suggested.length ? 'Para agora' : 'Apps do NOTHING'}</SectionTitle>
-              <IconGrid items={(suggested.length ? suggested : modItems).slice(0, cols * 2)} onMenu={setMenu} />
-              <SectionTitle>Apps do NOTHING</SectionTitle>
-              <IconGrid items={byScore(modItems)} onMenu={setMenu} />
+              {/* Sem sugestões, a primeira secção mostra as mais usadas e a segunda só as restantes (antes repetia as mesmas apps com o mesmo título). */}
+              <SectionTitle>{suggested.length ? 'Para agora' : 'Mais usadas'}</SectionTitle>
+              <IconGrid items={suggested.length ? suggested.slice(0, cols * 2) : byScore(modItems).slice(0, cols * 2)} onMenu={setMenu} />
+              <SectionTitle>{suggested.length ? 'Apps do NOTHING' : 'Outras apps'}</SectionTitle>
+              <IconGrid items={suggested.length ? byScore(modItems) : byScore(modItems).slice(cols * 2)} onMenu={setMenu} />
               <SectionTitle>Para si</SectionTitle>
               <Cards />
             </>
@@ -1178,7 +1183,6 @@ export function SettingsScreen({ params }: { params?: { section?: string } }) {
 /** Índice das Definições: pesquisa por cima, secções por grupos em cartões, nomes claros. */
 function SettingsIndex() {
   const { go } = useNav();
-  const { theme } = useTheme();
   const [q, setQ] = useState('');
   const open = (id: string) => { if (id === 'agentes') go('agentes'); else go(null, 'settings', { section: id }); };
   const found = q.trim() ? filterSections(SETTINGS_SECTIONS, q) : null;
@@ -1190,8 +1194,9 @@ function SettingsIndex() {
           <Card>{found.map((x) => <Row key={x.id} title={x.title} subtitle={`${x.group}. ${x.desc}`} onPress={() => open(x.id)} />)}</Card>
         ) : <T muted>{`Nada nas Definições com "${q.trim()}". Peça ao FDAIE na barra do ecrã inicial.`}</T>
       ) : groupSections(SETTINGS_SECTIONS, SETTINGS_GROUPS).map((g) => (
-        <View key={g.group} style={{ gap: 6 }}>
-          <Dot size={13} color={theme.muted} style={{ letterSpacing: 2, paddingHorizontal: 4 }}>{g.group.toUpperCase()}</Dot>
+        <View key={g.group} style={{ gap: 8 }}>
+          {/* Mesmo título de secção que o resto das apps; os pontos cinzentos de 13 px quase não se liam. */}
+          <SectionTitle>{g.group}</SectionTitle>
           <Card>{g.items.map((x) => <Row key={x.id} title={x.title} subtitle={x.desc} onPress={() => open(x.id)} />)}</Card>
         </View>
       ))}

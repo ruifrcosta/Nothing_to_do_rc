@@ -28,6 +28,7 @@ import '@nothing/app-som';
 import '@nothing/app-anime';
 import '@nothing/app-store';
 import '@nothing/app-saude';
+import '@nothing/app-treino';
 import '@nothing/app-estudo';
 import '@nothing/app-relogio';
 import '@nothing/app-ficheiros';

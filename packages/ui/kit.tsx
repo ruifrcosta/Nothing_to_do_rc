@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import {
   Animated, Image, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View,
-  type PressableProps, type StyleProp, type TextInputInstance, type TextProps, type TextStyle, type ViewStyle,
+  type PressableProps, type StyleProp, type TextInputInstance, type TextProps, type TextStyle, type ViewStyle, useWindowDimensions,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { usePlayer } from '@nothing/core/player';
@@ -130,7 +130,7 @@ export function Sheet({ visible, onClose, children, style, maxWidth = 560 }: { v
           <View {...pan.panHandlers} style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 8, marginHorizontal: -24 }} accessibilityLabel="Arrastar para fechar">
             <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line }} />
           </View>
-          {last.current}
+          <Gutter.Provider value={24}>{last.current}</Gutter.Provider>
         </View>
       </Animated.View>
     </Modal>
@@ -169,6 +169,33 @@ export function Dot({ style, size = 34, color, ...p }: TextProps & { size?: numb
 }
 
 const InCard = React.createContext(false);
+/**
+ * Margem lateral do contentor (20 no corpo do Screen, 24 nas folhas). As filas de Chips usam-na para rolar até à
+ * beira do ecrã em vez de serem cortadas a 20 px da margem.
+ */
+const Gutter = React.createContext(0);
+/** Posição de uma Row dentro de um cartão: a última não desenha o separador de baixo. */
+const RowPos = React.createContext<'mid' | 'last' | null>(null);
+
+/** Filhos de um cartão, com fragmentos desfeitos, para saber qual é a última linha. */
+function flatChildren(children: React.ReactNode): React.ReactNode[] {
+  const out: React.ReactNode[] = [];
+  React.Children.toArray(children).forEach((c) => {
+    if (React.isValidElement(c) && c.type === React.Fragment) out.push(...flatChildren((c.props as { children?: React.ReactNode }).children));
+    else out.push(c);
+  });
+  return out;
+}
+
+/**
+ * Tamanho do título grande para caber numa linha: a letra em pontos é larga e um título como "Antes de começar"
+ * ficava cortado a meio. Desce de 38 até 26 conforme o comprimento; abaixo disso passa a duas linhas.
+ */
+export function titleSize(title: string, available: number, max = 38, min = 26) {
+  const perChar = 0.62;
+  const fit = Math.floor(available / Math.max(1, title.length * perChar));
+  return Math.max(min, Math.min(max, fit));
+}
 
 /** Ícone da app em pontos, pintado com as cores do tema. */
 export function AppMark({ id, size = 28 }: { id?: string | null; size?: number }) {
@@ -234,23 +261,63 @@ export function SoloSettingsButton() {
   );
 }
 
+/** Botão voltar redondo do cabeçalho (ou as Definições, no ecrã principal de uma app autónoma). */
+function BackSlot() {
+  const { theme } = useTheme();
+  const { depth, back } = useNav();
+  const soloHome = useSoloHome();
+  if (soloHome) return <SoloSettingsButton />;
+  if (depth <= 1) return <View style={{ width: 44 }} />;
+  return (
+    <Pressable onPress={() => { tap('select'); if (!runBackInterceptors()) back(); }} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={12} style={({ pressed }) => [s.round, { backgroundColor: theme.card, borderColor: theme.line, transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
+      <View style={{ width: 10, height: 10, borderLeftWidth: 2.5, borderBottomWidth: 2.5, borderColor: theme.ink, transform: [{ rotate: '45deg' }], marginLeft: 4 }} />
+    </Pressable>
+  );
+}
+
+/**
+ * Barra de cima para ecrãs com rolagem própria (Notas, Tarefas): voltar à esquerda e acções à direita, igual à do
+ * Screen, para que todas as apps abram com o mesmo cabeçalho.
+ */
+export function ScreenBar({ right }: { right?: React.ReactNode }) {
+  return (
+    <View style={s.header}>
+      <BackSlot />
+      <View style={{ flex: 1 }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', minWidth: 44, justifyContent: 'flex-end' }}>{right}</View>
+    </View>
+  );
+}
+
+/** Título grande da app (ícone e nome em pontos) com a linha de apoio por baixo, igual ao do Screen. */
+export function BigTitle({ title, subtitle, moduleId }: { title: string; subtitle?: string; moduleId?: string | null }) {
+  const { route } = useNav();
+  const { width } = useWindowDimensions();
+  const id = moduleId ?? route.moduleId;
+  return (
+    <View style={{ gap: 6, paddingTop: 4, paddingBottom: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <AppMark id={id} size={30} />
+        <Dot size={titleSize(title, width - 82)} numberOfLines={2} style={{ flex: 1 }} accessibilityRole="header">{title}</Dot>
+      </View>
+      {!!subtitle && <T muted size={14}>{subtitle}</T>}
+    </View>
+  );
+}
+
 export function Screen({ title, children, right, scroll = true, padded = true, subtitle, onRefresh, refreshing = false, scrollRef }: { title?: string; children: React.ReactNode; right?: React.ReactNode; scroll?: boolean; padded?: boolean; subtitle?: string; onRefresh?: () => void; refreshing?: boolean; scrollRef?: React.Ref<any> }) {
   const { theme } = useTheme();
-  const { depth, back, route } = useNav();
+  const { route } = useNav();
   const insets = useSafeAreaInsets();
   const fade = useFadeIn();
   const inset = usePlayerInset();
+  const { width: winW } = useWindowDimensions();
   const isAppHome = route.moduleId !== null && route.screen === 'index';
   const big = title !== undefined && scroll && isAppHome;
-  // App autónoma, no ecrã principal: em vez de voltar (que só mandaria a app para trás), as Definições da app.
-  const soloHome = useSoloHome();
+  // App autónoma, no ecrã principal: BackSlot mostra as Definições da app em vez de voltar.
   const bar = title !== undefined && (
     <View style={s.header}>
-      {soloHome ? <SoloSettingsButton /> : depth > 1 ? (
-        <Pressable onPress={() => { tap('select'); if (!runBackInterceptors()) back(); }} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={12} style={({ pressed }) => [s.round, { backgroundColor: theme.card, borderColor: theme.line, transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
-          <View style={{ width: 10, height: 10, borderLeftWidth: 2.5, borderBottomWidth: 2.5, borderColor: theme.ink, transform: [{ rotate: '45deg' }], marginLeft: 4 }} />
-        </Pressable>
-      ) : <View style={{ width: 44 }} />}
+      <BackSlot />
       {big ? <View style={{ flex: 1 }} /> : <Dot size={20} numberOfLines={1} style={{ flex: 1, textAlign: 'center' }}>{title}</Dot>}
       <View style={{ minWidth: 44, alignItems: 'flex-end' }}>{right}</View>
     </View>
@@ -259,12 +326,12 @@ export function Screen({ title, children, right, scroll = true, padded = true, s
     <Animated.View style={[fade, { paddingHorizontal: padded ? 20 : 0, paddingTop: 4, paddingBottom: 6, gap: 6 }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <AppMark id={route.moduleId} size={30} />
-        <Dot size={38} numberOfLines={1} style={{ flex: 1 }} accessibilityRole="header">{title}</Dot>
+        <Dot size={titleSize(title ?? '', winW - (padded ? 40 : 0) - 42)} numberOfLines={2} style={{ flex: 1 }} accessibilityRole="header">{title}</Dot>
       </View>
       {!!(subtitle ?? getModule(route.moduleId ?? '')?.tagline) && <T muted size={14}>{subtitle ?? getModule(route.moduleId ?? '')?.tagline}</T>}
     </Animated.View>
   );
-  const body = <View style={{ paddingHorizontal: padded ? 20 : 0, paddingBottom: 48 + insets.bottom + inset, gap: theme.sp(14) }}>{children}</View>;
+  const body = <Gutter.Provider value={padded ? 20 : 0}><View style={{ paddingHorizontal: padded ? 20 : 0, paddingBottom: 48 + insets.bottom + inset, gap: theme.sp(14) }}>{children}</View></Gutter.Provider>;
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg, paddingTop: insets.top }}>
       {bar}
@@ -298,7 +365,13 @@ export function Card({ children, onPress, style, delay = 0, tone = 'card', acces
   const scale = useRef(new Animated.Value(1)).current;
   const surface: ViewStyle = tone === 'invert' ? { backgroundColor: theme.invert } : tone === 'accent' ? { backgroundColor: theme.accent } : surfaceStyle(theme);
   const to = (v: number) => Animated.timing(scale, { toValue: v, duration: DUR.press, easing: EASE_OUT, useNativeDriver: true }).start();
-  const inner = <InCard.Provider value><View style={[surface, { borderRadius: theme.r.l, padding: theme.sp(20) }, style]}>{children}</View></InCard.Provider>;
+  // Cartão só com linhas (lista de definições): menos margem em cima e em baixo e sem separador depois da última.
+  const kids = flatChildren(children);
+  const list = kids.length > 0 && kids.every((c) => React.isValidElement(c) && c.type === Row);
+  const body = list
+    ? kids.map((c, i) => <RowPos.Provider key={(React.isValidElement(c) && c.key) || i} value={i === kids.length - 1 ? 'last' : 'mid'}>{c}</RowPos.Provider>)
+    : children;
+  const inner = <InCard.Provider value><View style={[surface, { borderRadius: theme.r.l, padding: theme.sp(20) }, list && { paddingVertical: theme.sp(4) }, style]}>{body}</View></InCard.Provider>;
   return (
     <Animated.View style={[fade, { transform: [...fade.transform, { scale }] }]}>
       {onPress ? (
@@ -331,7 +404,11 @@ export function Chip({ label, active, onPress }: { label: string; active?: boole
 }
 
 export function Chips({ children }: { children: React.ReactNode }) {
-  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{children}</ScrollView>;
+  const inCard = React.useContext(InCard);
+  const gutter = React.useContext(Gutter);
+  const g = inCard ? 0 : gutter;
+  // Rola até à beira do ecrã: o último chip vê-se a entrar, em vez de cortado na margem.
+  return <ScrollView horizontal showsHorizontalScrollIndicator={false} style={g ? { marginHorizontal: -g } : undefined} contentContainerStyle={{ gap: 8, paddingHorizontal: g }}>{children}</ScrollView>;
 }
 
 export type FieldProps = React.ComponentProps<typeof TextInput> & {
@@ -413,6 +490,8 @@ export function Field({ label, helper, error, clearable, counter, maxHeight = 20
           style={[
             { minHeight: theme.touch(50), borderRadius: theme.r.m, paddingHorizontal: 16, fontSize: 16, fontFamily: theme.font, color: theme.ink, backgroundColor: theme.card, borderWidth: focused || error ? Math.max(1, theme.stroke) : Math.max(StyleSheet.hairlineWidth, theme.stroke), borderColor: lineColor, opacity: editable ? 1 : 0.6 },
             multi && { paddingTop: 12, paddingBottom: 12, textAlignVertical: 'top' as const },
+            // Na web o navegador desenhava um rectângulo preto por cima da linha de foco da própria caixa.
+            Platform.OS === 'web' && ({ outlineStyle: 'none' } as unknown as TextStyle),
             rest as TextStyle,
             padRight > 0 && { paddingRight: Math.max(Number(rest.paddingRight ?? 16), padRight + 8) },
             height !== undefined && { height },
@@ -450,8 +529,10 @@ export function Field({ label, helper, error, clearable, counter, maxHeight = 20
 export function Row({ title, subtitle, right, onPress, left, onLongPress }: { title: string; subtitle?: string; right?: React.ReactNode; onPress?: () => void; left?: React.ReactNode; onLongPress?: () => void }) {
   const { theme } = useTheme();
   const flat = React.useContext(InCard);
-  // Lista, não cartões: linhas com separador fino, como nas definições do Android.
-  const box: ViewStyle = { paddingVertical: theme.sp(flat ? 12 : 16), minHeight: theme.touch(56), borderBottomWidth: Math.max(StyleSheet.hairlineWidth, Math.min(theme.stroke, 1.5)), borderColor: theme.line };
+  const pos = React.useContext(RowPos);
+  // Lista, não cartões: linhas com separador fino, como nas definições do Android. A última linha de um cartão
+  // não tem separador (a borda do cartão já fecha a lista).
+  const box: ViewStyle = { paddingVertical: theme.sp(flat ? 12 : 16), minHeight: theme.touch(56), borderBottomWidth: pos === 'last' ? 0 : Math.max(StyleSheet.hairlineWidth, Math.min(theme.stroke, 1.5)), borderColor: theme.line };
   return (
     <Pressable onPress={withTap(onPress)} onLongPress={onLongPress ? () => { tap('warn'); onLongPress(); } : undefined} disabled={!onPress && !onLongPress} accessibilityRole={onPress ? 'button' : undefined} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, transform: [{ scale: pressed ? 0.985 : 1 }] }, box]}>
       {left}
@@ -486,7 +567,7 @@ export function EmptyState({ title, hint, action }: { title: string; hint?: stri
         {[0, 1, 2].map((i) => <View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === 1 ? theme.accent : theme.line }} />)}
       </View>
       <T weight="700" style={{ textAlign: 'center' }}>{title}</T>
-      {!!hint && <T size={14} muted style={{ textAlign: 'center' }}>{hint}</T>}
+      {!!hint && <T size={14} muted style={{ textAlign: 'center', maxWidth: 320 }}>{hint}</T>}
       {action && <Button kind="ghost" label={action.label} onPress={action.onPress} style={{ marginTop: 6 }} />}
     </View>
   );
@@ -553,11 +634,15 @@ export function Loading({ label = 'A carregar' }: { label?: string }) {
   );
 }
 
-export function ErrorState({ message, onRetry, children }: { message: string; onRetry?: () => void; children?: React.ReactNode }) {
+/**
+ * Falha ao carregar: título curto em letra normal (frases em pontos lêem-se mal) e a mensagem da fonte por baixo.
+ * Antes o título fixo "Sem ligação à fonte" repetia a mensagem, que muitas vezes começa da mesma forma.
+ */
+export function ErrorState({ message, onRetry, children, title = 'Não foi possível carregar' }: { message: string; onRetry?: () => void; children?: React.ReactNode; title?: string }) {
   return (
     <Card>
-      <Dot size={20}>Sem ligação à fonte</Dot>
-      <T muted size={14} style={{ marginTop: 6 }}>{message}</T>
+      <T size={17} weight="700" accessibilityRole="header">{title}</T>
+      <T muted size={14} style={{ marginTop: 4 }}>{message}</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
         {onRetry && <Button label="Tentar de novo" onPress={onRetry} />}
         {children}

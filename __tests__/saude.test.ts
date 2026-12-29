@@ -1,7 +1,7 @@
 /// <reference types="jest" />
 import { avg, dayScore, exportSnapshot, insights, phrasePrompt, splitMean, weekChange, type MeSnapshot } from '@nothing/app-saude/health/insights';
 import { bestSteps, cleanDays, lastNightSleep, latestWeight, sourceName, sourcesText, statusText } from '@nothing/app-saude/health/sources';
-import { cleanSessions, cleanRoutines } from '@nothing/app-saude/workout/store';
+import { cleanSessions, cleanRoutines } from '@nothing/app-treino/store';
 
 const days = Array.from({ length: 14 }, (_, i) => `2026-12-${String(14 + i).padStart(2, '0')}`);
 const blank = (): MeSnapshot => ({
@@ -98,6 +98,7 @@ describe('Treino: dados incompletos não fecham a app', () => {
     expect(s[0].exercises[0].sets).toEqual([]);
     expect(s[0].name).toBe('Treino');
     expect(cleanSessions(undefined)).toEqual([]);
-    expect(cleanRoutines([{ id: 'r', items: [null, { ex: {} }] }])[0].items).toHaveLength(1);
+    // Um exercício sem id (cópia estragada) também sai: o ecrã fechava ao procurá-lo no catálogo.
+    expect(cleanRoutines([{ id: 'r', items: [null, { ex: {} }, { ex: { id: 'Pushups' } }] }])[0].items).toHaveLength(1);
   });
 });

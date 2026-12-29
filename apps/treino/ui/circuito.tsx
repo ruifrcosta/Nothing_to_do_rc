@@ -6,7 +6,7 @@ import { useBackIntercept, useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { EXERCISES, PLANS, type Exercise } from '@nothing/services/offline';
 import { Button, Card, Dot, EmptyState, Screen, T, tap } from '@nothing/ui/kit';
-import { logCircuit } from './store';
+import { logCircuit } from '../store';
 
 export function ExerciseScreen({ params }: ScreenProps) {
   const { back } = useNav();

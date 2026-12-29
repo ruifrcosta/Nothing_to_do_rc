@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
-import { registerModule } from '@nothing/core/registry';
+import { hasModule, registerModule } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { Button, Card, Chip, Dot, Loading, Screen, SectionTitle, T, tap } from '@nothing/ui/kit';
@@ -145,7 +145,7 @@ function FastingHome() {
         {kcal.today !== null && (
           <Line title="Calorias" subtitle={`Cerca de ${kcal.today} kcal em ${kcal.mealsToday} ${kcal.mealsToday === 1 ? 'refeição' : 'refeições'}, no diário das Calorias`} onPress={() => go('calories')} />
         )}
-        <Line last title="Peso" subtitle="Registo partilhado com o Treino e o Health Connect" onPress={() => go('workout', 'progresso', { tab: 'corpo' })} />
+        <Line last title="Peso" subtitle="Registo partilhado com o Treino e o Health Connect" onPress={hasModule('workout') ? () => go('workout', 'progresso', { tab: 'corpo' }) : undefined} />
       </Group>
 
       {showPoints && (

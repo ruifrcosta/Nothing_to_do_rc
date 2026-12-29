@@ -2,7 +2,8 @@ import React, { memo, useContext, useRef, useState } from 'react';
 import { Animated, Image, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACCENTS, useTheme, type Theme } from '@nothing/core/theme';
-import { inkOn } from '@nothing/core/temas/cor';
+import { inkOn, withAlpha } from '@nothing/core/temas/cor';
+import { useWall } from '@nothing/core/wallpaper';
 
 /** Cor do pormenor de destaque de um ícone desenhado sobre um mosaico na cor de destaque. */
 const markOn = (ink: string) => (ink.toUpperCase() === '#FFFFFF' ? '#111111' : '#FFFFFF');
@@ -381,6 +382,7 @@ export function Dock({ onOpenDrawer }: { onOpenDrawer?: () => void }) {
   }).filter(Boolean).slice(0, Math.max(1, prefs.dockCount ?? 5)) as { key: string; label: string; glyph?: string; image: string | null; app?: AppRef; open: () => void; menu: MenuTarget }[];
 
   const bg = prefs.dockBg ?? 'nenhum';
+  const wall = useWall();
   const row = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, maxWidth: 560, paddingHorizontal: bg === 'nenhum' ? 0 : 8 }}>
       {items.map((it) => (
@@ -396,8 +398,16 @@ export function Dock({ onOpenDrawer }: { onOpenDrawer?: () => void }) {
     </View>
   );
 
+  // Sem fundo próprio nem imagem de fundo, o conteúdo que rola passava por baixo dos ícones e os nomes
+  // misturavam-se. Uma passagem suave para a cor do fundo separa a barra sem caixa nem linha.
+  const scrim = bg === 'nenhum' && !(wall.enabled && wall.source);
   return (
     <View {...pan.panHandlers} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: insets.bottom + 10, alignItems: 'center' }}>
+      {scrim && (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { top: -28 }]}>
+          {SCRIM_STEPS.map((a, i) => <View key={i} style={{ flex: i === SCRIM_STEPS.length - 1 ? 6 : 1, backgroundColor: withAlpha(theme.bg, a) }} />)}
+        </View>
+      )}
       <Pressable onPress={() => { tap('light'); openDrawer(); }} accessibilityRole="button" accessibilityLabel="Abrir a gaveta de apps" hitSlop={{ top: 14, bottom: 6, left: 48, right: 48 }} style={{ paddingVertical: 4, marginBottom: 4 }}>
         <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line }} />
       </Pressable>
@@ -408,5 +418,8 @@ export function Dock({ onOpenDrawer }: { onOpenDrawer?: () => void }) {
     </View>
   );
 }
+
+/** Opacidade de cada faixa da passagem por trás da barra inferior, de cima para baixo. */
+const SCRIM_STEPS = [0, 0.12, 0.3, 0.5, 0.7, 0.86, 0.95];
 
 export const DOCK_SPACE = 112;

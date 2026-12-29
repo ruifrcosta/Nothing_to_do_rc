@@ -13,8 +13,8 @@ import { MONTH_NAME, WEEKDAY_ABBR, WEEKDAY_NAME, parseDay, uid, todayKey } from 
 import { useWater } from '../wellbeing/water';
 import { endFast, startFast } from '../fasting/store';
 import { fmtHours, fmtTime, isComplete, snapshot } from '../fasting/logic';
-import { useStart } from '../workout/rotinas';
-import { plannedFor, useWorkout } from '../workout/store';
+import { hasModule } from '@nothing/core/registry';
+import { plannedTreino, treino, useTreino } from '@nothing/services/treino/ponte';
 import { useHubData, type HubData } from './data';
 import {
   MOOD_NAMES, PART_LABEL, WEIGHTS, askPrompt, contextText, dayKey, dayPlan, dayScore, fmtDuration, fmtMl, hubFacts, planPrompt, rules, timeline,
@@ -78,8 +78,8 @@ function HubHome() {
   const self = useSelf();
   const data = useHubData();
   const { ctx } = data;
-  const w = useWorkout();
-  const startWorkout = useStart();
+  const w = useTreino();
+  const withTreino = hasModule('workout');
   const ai = useAi();
   const act = useActions(ctx);
   const [moodOpen, setMoodOpen] = useState(false);
@@ -95,7 +95,7 @@ function HubHome() {
   const s = ctx.safety;
   const a = s.fastingAllowed ? ctx.fasting.active : null;
   const sn = a ? snapshot(a, ctx.now) : null;
-  const planned = w.ready ? plannedFor(todayKey(), w) : null;
+  const planned = w.ready ? plannedTreino(todayKey()) : null;
 
   const runAdvice = (x: Advice) => {
     if (!x.action) return;
@@ -130,7 +130,8 @@ function HubHome() {
         ) : (
           <Card onPress={() => go(self, 'pontuacao')} accessibilityLabel="Ainda sem pontuação. Ver como é calculada" style={{ gap: 6 }}>
             <T size={12} muted weight="600">Pontuação de hoje</T>
-            <Dot size={22}>Ainda sem dados de hoje</Dot>
+            {/* Frase em letra normal: a letra em pontos fica para números e títulos curtos. */}
+            <T size={18} weight="700">Ainda sem dados de hoje</T>
             <T size={14} muted style={{ lineHeight: 21 }}>Registe água, sono, humor, um treino ou um jejum e a pontuação aparece aqui. Só entram os dados que tiver.</T>
           </Card>
         )
@@ -151,8 +152,8 @@ function HubHome() {
           : null}
         <Chip label="Água + 250 ml" onPress={act.addWater} />
         <Chip label="Registar refeição" onPress={() => go('calories')} />
-        {w.active ? <Chip label="Treino em curso" onPress={() => go('workout', 'agora')} />
-          : <Chip label={planned ? `Começar ${planned.name}` : 'Começar treino'} onPress={() => (planned ? startWorkout(planned) : go('workout'))} />}
+        {withTreino && (w.active ? <Chip label="Treino em curso" onPress={() => { if (hasModule('workout')) go('workout', 'agora'); }} />
+          : <Chip label={planned ? `Começar ${planned.name}` : 'Começar treino'} onPress={() => { if (planned) treino()?.startToday(); if (hasModule('workout')) go('workout', planned ? 'agora' : 'index'); }} />)}
         <Chip label="Como se sente?" onPress={() => setMoodOpen(true)} />
       </Chips>
 
@@ -198,7 +199,7 @@ function HubHome() {
       <Group>
         {s.fastingChecked && !s.fastingAllowed ? <Line title="Jejum" subtitle="Segurança e informação" onPress={() => go('fasting')} />
           : <Line title="Jejum" subtitle="Planos, fases e avisos" onPress={() => go('fasting')} />}
-        <Line title="Treino" subtitle="Rotinas, séries e recordes" onPress={() => go('workout')} />
+        {withTreino && <Line title="Treino" subtitle="Planos, sessão guiada e recordes" onPress={() => { if (hasModule('workout')) go('workout'); }} />}
         <Line title="Bem-estar" subtitle="Água, sono, hábitos, respiração e diário" onPress={() => go('wellbeing')} />
         <Line title="Calorias" subtitle="Diário de refeições" onPress={() => go('calories')} />
         <Line last title="Resumo e relógio" subtitle="Passos, coração, visão 360 e privacidade" onPress={() => go('health', 'resumo')} />

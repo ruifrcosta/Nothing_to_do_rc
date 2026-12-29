@@ -195,8 +195,10 @@ export function TemaGaleria({ onApplyFull, onMsg }: { onApplyFull?: AplicarTudo;
             return (
               <Pressable key={t.id} onPress={() => { tap('select'); setAberto(t); }} accessibilityRole="button" accessibilityLabel={`Tema ${t.nome}${on ? ', activo' : ''}${favourites.includes(t.id) ? ', favorito' : ''}`}
                 style={({ pressed }) => ({ width: cardW, gap: 6, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-                <View style={{ borderRadius: theme.rad(18), padding: on ? 2 : 0, borderWidth: on ? 2 : 0, borderColor: theme.accent }}>
-                  <TemaMiniatura tema={t} modo={modoDe(t, theme.mode)} largura={cardW - (on ? 8 : 0)} />
+                {/* O anel do tema activo fica por fora da miniatura: antes encolhia-a e o nome desalinhava da fila. */}
+                <View>
+                  <TemaMiniatura tema={t} modo={modoDe(t, theme.mode)} largura={cardW} />
+                  {on && <View pointerEvents="none" style={{ position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderRadius: theme.rad(22), borderWidth: 2, borderColor: theme.accent }} />}
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   {favourites.includes(t.id) && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />}

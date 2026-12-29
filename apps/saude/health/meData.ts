@@ -5,7 +5,7 @@ import { stats as learnStats } from '@nothing/core/learn';
 import { getFasting } from '../fasting/store';
 import { isComplete } from '../fasting/logic';
 import { KEYS, DEFAULT_SETTINGS, addDays, dayKey, doneValue, isScheduled, nightMinutes, read, valueOn, waterGoalOf, waterOn, type Checks, type Entry, type Habit, type Night, type Settings, type WaterLog } from '../wellbeing/store';
-import { getWorkout } from '../workout/store';
+import { loadTreino } from '@nothing/services/treino/ponte';
 import { getHealth } from './connect';
 import { ME_AREAS, type MeArea, type MeSnapshot, type Num } from './insights';
 
@@ -81,7 +81,7 @@ export async function buildSnapshot(areas: MeArea[], now = new Date()): Promise<
   // Treino e peso
   if (on.has('treino') || on.has('saude')) {
     try {
-      const w = await getWorkout();
+      const w = await loadTreino();
       for (const s of w.sessions) {
         const i = idx.get(dayKey(new Date(s.startedAt)));
         if (i === undefined) continue;

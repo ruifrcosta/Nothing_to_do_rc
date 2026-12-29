@@ -16,6 +16,8 @@ import { openAgentPanel } from '../../../agentico/store';
 import { registerWidget, type WProps } from '../../widgetRegistry';
 import { controlPoll, mediaPoll, usePoller, usePress, useTick } from '../base';
 import { baseRelevance } from '../pilha';
+import { Invite } from '../primitivos';
+import { capitalise } from '@nothing/services/dados/format';
 
 /*
  * Os treze widgets de origem do NOTHING, com os mesmos tipos gravados (clock, digital, date...), os mesmos
@@ -61,7 +63,7 @@ const DigitalClock = memo(function DigitalClock({ h, width, height, theme, opts 
   return (
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
       <Dot size={fs} accessibilityLabel={`São ${hh} e ${mm}`}>{hh}<Dot size={fs} color={theme.accent}>:</Dot>{mm}</Dot>
-      {showDate && <T muted size={Math.min(16, height * 0.12)} style={{ textTransform: 'capitalize' }}>{now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}</T>}
+      {showDate && <T muted size={Math.min(16, height * 0.12)}>{capitalise(now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))}</T>}
     </View>
   );
 });
@@ -91,11 +93,13 @@ const WeatherW = memo(function WeatherW({ w, h, width, height }: WProps) {
     getPlace().then(async (p) => { const r = await getWeather(p.lat, p.lon); if (alive) setW({ ...r, label: p.approximate ? p.label : 'Aqui' }); }).catch(() => { if (alive) setErr(true); });
     return () => { alive = false; };
   }, [n]);
+  // Sem dados: o mesmo convite curto dos outros widgets (título, símbolo e acção), em vez de uma frase longa.
+  if (!wx && err) return <Invite title="Tempo indisponível" hint="Toque para tentar de novo." icon="sol" compact={w < 2} onPress={() => setN((x) => x + 1)} />;
   if (!wx) {
     return (
-      <Pressable onPress={() => { if (err) setN((x) => x + 1); }} {...press} accessibilityRole="button" style={{ flex: 1, justifyContent: 'center', padding: 14 }}>
-        <T muted size={13}>{err ? 'Tempo indisponível. Toque para tentar de novo.' : 'A ler o tempo'}</T>
-      </Pressable>
+      <View style={{ flex: 1, justifyContent: 'center', padding: 14 }}>
+        <T muted size={13}>A ler o tempo</T>
+      </View>
     );
   }
   const t = Math.min(height * 0.42, width * (w >= 2 ? 0.26 : 0.36));

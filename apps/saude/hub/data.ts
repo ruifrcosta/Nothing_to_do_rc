@@ -11,7 +11,7 @@ import { useNights } from '../wellbeing/sleep';
 import { useSteps } from '../wellbeing/steps';
 import { useSettings, waterGoalOf } from '../wellbeing/store';
 import { useWater } from '../wellbeing/water';
-import { plannedFor, useWorkout } from '../workout/store';
+import { plannedTreino, useTreino } from '@nothing/services/treino/ponte';
 import { todayISO } from '@nothing/services/productivity/shared';
 import { safetyOf, type HubCtx, type MealLite, type RoutineLite } from './logic';
 
@@ -33,7 +33,7 @@ export type HubData = {
 /** light: para o cartão do ecrã inicial, usa a cópia guardada do Health Connect sem pedir uma leitura nova. */
 export function useHubData(opts: { light?: boolean } = {}): HubData {
   const fast = useFasting();
-  const w = useWorkout();
+  const w = useTreino();
   const meals = useMeals();
   const [cal, , calReady] = useCalSettings();
   const [settings] = useSettings();
@@ -47,10 +47,7 @@ export function useHubData(opts: { light?: boolean } = {}): HubData {
 
   const ctx = useMemo<HubCtx>(() => {
     const today = todayISO();
-    const planned = w.ready ? plannedFor(today, w) : null;
-    const routine: RoutineLite | null = planned
-      ? { name: planned.name, items: planned.items.map((it) => ({ sets: it.sets, reps: it.reps, seconds: it.seconds, rest: it.rest, kind: it.ex.kind })) }
-      : null;
+    const routine: RoutineLite | null = w.ready ? plannedTreino(today) : null;
     const mealList: MealLite[] | null = meals.ready && !meals.error
       ? meals.meals.map((m) => ({ at: m.at, day: m.day, kind: m.kind, kcal: Math.round(mealTotals(m.items).kcal) }))
       : null;

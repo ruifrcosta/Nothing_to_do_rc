@@ -179,6 +179,8 @@ export type PontoNative = {
   pinSet(pin: string, old: string | null): Promise<PinChange>;
   pinRemove(old: string | null): Promise<PinChange>;
   setSecure(on: boolean): boolean;
+  /** Mantém o ecrã aceso (FLAG_KEEP_SCREEN_ON). Pode faltar em versões antigas da app. */
+  keepScreenOn?(on: boolean): boolean;
   /** Android 13 ou superior: cartão vazio nas apps recentes. */
   setRecentsHidden(on: boolean): boolean;
   vaultAvailable(): boolean;

@@ -55,13 +55,14 @@ O teste `__tests__/arquitectura.test.ts` verifica estas regras em cada compilaç
 | pdf | PDF | com.osam.nothing.pdf |
 | radio | Rádio | com.osam.nothing.radio |
 | relogio | Relógio: alarmes, temporizador, cronómetro e relógio mundial | com.osam.nothing.relogio |
-| saude | Saúde, Jejum, Calorias, Bem-estar e Treino | com.osam.nothing.saude |
+| saude | Saúde, Jejum, Calorias e Bem-estar | com.osam.nothing.saude |
 | som | Centro de som | com.osam.nothing.som |
 | store | NOTHING Store | com.osam.nothing.store |
 | streaming | Filmes e séries | com.osam.nothing.streaming |
 | tarefas | Tarefas | com.osam.nothing.tarefas |
+| treino | Treino: planos, sessão guiada, recordes e treinador (módulo `workout`, ver `docs/TREINO.md`) | com.osam.nothing.treino |
 
-A família Saúde é um só pacote porque as cinco apps partilham dados e ecrãs. Os Ficheiros registam dois módulos (Ficheiros e Galeria).
+A família Saúde é um só pacote porque as quatro apps partilham dados e ecrãs. O Treino saiu da Saúde e é uma app própria: a Saúde lê-o pela ponte `packages/services/treino/ponte.ts` (estado, plano de hoje, peso) e regista lá quem escreve no Health Connect e se os números do corpo podem aparecer. Os Ficheiros registam dois módulos (Ficheiros e Galeria).
 
 O que o NOTHING ainda entrega a outras apps, e o que já faz sozinho (Relógio, Ficheiros e Galeria, PDF nativo, Câmara), está em `docs/NATIVO.md`.
 

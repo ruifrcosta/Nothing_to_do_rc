@@ -2,7 +2,7 @@ import React from 'react';
 import { Alert, Platform, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { PHOTO_ERROR, takePhoto } from '@nothing/services/camara';
-import { registerModule } from '@nothing/core/registry';
+import { hasModule, registerModule } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { formatBytes } from '@nothing/core/device';
@@ -174,7 +174,7 @@ function CaloriesHome() {
         <Line title="Diário" subtitle={s.meals.length ? `${s.meals.length} refeições registadas` : 'Ainda sem refeições'} onPress={() => go('calories', 'diario')} />
         <Line title="Modelo de visão" subtitle={mgr.download ? `A descarregar, ${Math.round(mgr.download.progress * 100)}%` : mgr.active ? `${visionOf(mgr.active).label}, ${formatBytes(visionBytes(visionOf(mgr.active)))}` : 'Por descarregar'} onPress={() => go('calories', 'modelo')} />
         <Line title="Jejum" subtitle="Uma refeição pode terminar o jejum em curso" onPress={() => go('fasting')} />
-        <Line last title="Peso" subtitle="Registo partilhado com o Treino e o Jejum" onPress={() => go('workout', 'progresso', { tab: 'corpo' })} />
+        <Line last title="Peso" subtitle="Registo partilhado com o Treino e o Jejum" onPress={hasModule('workout') ? () => go('workout', 'progresso', { tab: 'corpo' }) : undefined} />
       </Group>
       <T size={12} muted style={{ color: theme.muted }}>{NEUTRAL_NOTE} Informação geral, não substitui aconselhamento médico.</T>
     </Screen>

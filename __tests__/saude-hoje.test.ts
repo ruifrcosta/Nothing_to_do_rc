@@ -569,7 +569,9 @@ describe('entrada da família Saúde', () => {
   test('a app autónoma Saúde abre no Saúde Hoje e mantém a Saúde (Health Connect)', () => {
     const pj = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'apps', 'saude', 'package.json'), 'utf8'));
     expect(pj.nothing.modulos[0]).toBe('health-today');
-    expect(pj.nothing.modulos).toEqual(expect.arrayContaining(['health', 'fasting', 'wellbeing', 'workout', 'calories']));
+    expect(pj.nothing.modulos).toEqual(expect.arrayContaining(['health', 'fasting', 'wellbeing', 'calories']));
+    // O Treino passou a app própria (apps/treino); a Saúde lê-o pela ponte de packages/services/treino/ponte.ts.
+    expect(pj.nothing.modulos).not.toContain('workout');
   });
   test('o ícone da app autónoma existe para o primeiro módulo', () => {
     const dir = path.join(__dirname, '..', 'assets', 'module-icons');
@@ -594,9 +596,9 @@ describe('registo no NOTHING', () => {
     expect(typeof health.HomeCard).toBe('function');
   });
 
-  test('as oito séries ficam no registo de métricas e nunca lançam erro', async () => {
+  test('as sete séries da Saúde ficam no registo de métricas e nunca lançam erro (a do treino é do Treino)', async () => {
     const { listMetrics, readMetric } = require('@nothing/services/dados/metrics');
-    const ids = ['saude.jejum.horas', 'saude.agua.ml', 'saude.treino.min', 'saude.sono.h', 'saude.humor', 'saude.kcal', 'saude.passos', 'saude.peso'];
+    const ids = ['saude.jejum.horas', 'saude.agua.ml', 'saude.sono.h', 'saude.humor', 'saude.kcal', 'saude.passos', 'saude.peso'];
     const mine = listMetrics().filter((m: { app: string }) => m.app === 'health-today');
     expect(mine.map((m: { id: string }) => m.id).sort()).toEqual([...ids].sort());
     for (const id of ids) {

@@ -5,7 +5,7 @@ import { registerModule } from '@nothing/core/registry';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { load } from '@nothing/core/storage';
-import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Screen, SearchField, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Row, Screen, SearchField, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
 import { Group, Labeled, fmtDateTime } from '@nothing/services/productivity/shared';
 import { GlyphButton } from '@nothing/services/productivity/taskUi';
 import { useNotes } from '@nothing/services/productivity/notesStore';
@@ -265,24 +265,20 @@ function PdfHome() {
   return (
     <Screen title="PDF" subtitle="Ver, criar e partilhar documentos sem sair do NOTHING" onRefresh={refresh}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
-        <View>
-          <Dot size={44}>{docs === null ? '...' : String(count)}</Dot>
-          <T size={13} muted>{count === 1 ? 'documento no telefone' : 'documentos no telefone'}</T>
-        </View>
+        {/* Com zero documentos o "0" em pontos parecia um indicador a carregar; o estado vazio já diz que não há nenhum. */}
+        {count > 0 ? (
+          <View>
+            <Dot size={44}>{String(count)}</Dot>
+            <T size={13} muted>{count === 1 ? 'documento no telefone' : 'documentos no telefone'}</T>
+          </View>
+        ) : <View style={{ flex: 1 }} />}
         <Button kind="accent" label="Novo PDF" onPress={() => go('pdf', 'novo')} />
       </View>
-      <Pressable onPress={() => { tap('select'); setUrlOpen(true); }} accessibilityRole="button" accessibilityLabel="Abrir um PDF a partir de um endereço da Internet"
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1, borderColor: theme.line, opacity: pressed ? 0.7 : 1 })}>
-        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
-        <T size={15} weight="600" style={{ flex: 1 }}>Abrir de um endereço</T>
-        <T size={13} muted>https</T>
-      </Pressable>
-      <Pressable disabled={picking} onPress={pickFromPhone} accessibilityRole="button" accessibilityLabel="Abrir um PDF guardado no telefone"
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1, borderColor: theme.line, opacity: pressed || picking ? 0.7 : 1 })}>
-        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.ink }} />
-        <T size={15} weight="600" style={{ flex: 1 }}>{picking ? 'A abrir...' : 'Abrir do telefone'}</T>
-        <T size={13} muted>PDF</T>
-      </Pressable>
+      {/* As duas formas de abrir como uma lista, com o mesmo padrão de linhas do resto do NOTHING. */}
+      <Card>
+        <Row title="Abrir de um endereço" subtitle="Um PDF da Internet, por https" onPress={() => setUrlOpen(true)} />
+        <Row title={picking ? 'A abrir...' : 'Abrir do telefone'} subtitle="Um PDF guardado neste telefone" onPress={picking ? undefined : pickFromPhone} />
+      </Card>
       {reading && (
         <Card onPress={() => open(reading.d)} accessibilityLabel={`Continuar a ler ${reading.d.file.title}, página ${reading.page} de ${reading.total}`}>
           <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
@@ -307,7 +303,7 @@ function PdfHome() {
       {docs === null && <SkeletonRows />}
       {error && <PdfError title="Lista indisponível" message="Não foi possível ler a lista de documentos do telefone." onRetry={refresh} />}
       {docs && !docs.length && !error && (
-        <EmptyState title="Ainda sem documentos" hint="Crie um PDF a partir de texto ou de uma nota, ou abra um a partir de um endereço. Os PDF exportados das Notas, Tarefas, Carteira e Treino também aparecem aqui." action={{ label: 'Criar PDF', onPress: () => go('pdf', 'novo') }} />
+        <EmptyState title="Ainda sem documentos" hint="Os PDF que criar, abrir ou exportar das Notas, Tarefas, Carteira e Treino aparecem aqui." />
       )}
       {docs && !!docs.length && !list.length && <EmptyState title="Nenhum documento encontrado" hint="Experimente outro nome ou retire o filtro." action={{ label: 'Limpar', onPress: () => { setQ(''); setSrc(''); } }} />}
       {!!list.length && (

@@ -289,6 +289,14 @@ function RootFallback({ onRetry }: { onRetry: () => void }) {
   );
 }
 
+// Pré-visualização web: as caixas de texto já mostram o foco com a sua própria linha; o contorno preto do
+// navegador desenhava um rectângulo por cima delas (barra FDAIE, pesquisa).
+if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  const css = document.createElement('style');
+  css.textContent = 'input:focus, textarea:focus { outline: none; }';
+  document.head.appendChild(css);
+}
+
 export default function App() {
   // Letras dos temas (SIL Open Font License 1.1, ficheiros e licenças em assets/fonts). Os nomes são os de
   // FONTES em packages/core/temas/tokens.ts.

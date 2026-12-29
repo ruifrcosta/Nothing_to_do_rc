@@ -3,7 +3,7 @@ import { Alert, Animated, Pressable, ScrollView, StyleSheet, TextInput, View } f
 import { registerModule, type ScreenProps } from '@nothing/core/registry';
 import { useBackIntercept, useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { AppMark, Button, Card, Dot, EmptyState, Field, Loading, Screen, SearchField, Sheet, T, tap, SoloSettingsButton } from '@nothing/ui/kit';
+import { BigTitle, ScreenBar, Button, Card, Dot, EmptyState, Field, Loading, Screen, SearchField, Sheet, T, tap } from '@nothing/ui/kit';
 import { EASE_OUT, isReduced } from '@nothing/ui/motion';
 import { exportAndOffer, textToHtml } from '@nothing/services/pdf/native';
 import { usePdfViewerLink } from '@nothing/services/pdf/useViewer';
@@ -243,20 +243,14 @@ function TasksHome() {
   return (
     <Screen scroll={false}>
       <View style={{ flex: 1 }}>
+        {/* Mesmo cabeçalho das outras apps: voltar e acções em cima, título grande por baixo. */}
+        <ScreenBar right={<>
+          <GlyphButton name="search" label={searchOn ? 'Fechar a pesquisa' : 'Procurar tarefas'} active={searchOn} onPress={() => { if (searchOn) setQ(''); setSearchOn((v) => !v); }} />
+          <GlyphButton name="more" label="Mais opções" onPress={() => setMenu(true)} />
+        </>} />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120, gap: 12 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 8 }}>
-            <AppMark id="tasks" size={30} />
-            <Dot size={38} style={{ flex: 1 }} accessibilityRole="header" numberOfLines={1}>Tarefas</Dot>
-            <SoloSettingsButton />
-            <GlyphButton name="search" label={searchOn ? 'Fechar a pesquisa' : 'Procurar tarefas'} active={searchOn} onPress={() => { if (searchOn) setQ(''); setSearchOn((v) => !v); }} />
-            <GlyphButton name="more" label="Mais opções" onPress={() => setMenu(true)} />
-          </View>
-          {!searchOn && (
-            <View style={{ gap: 8 }}>
-              <T size={14} muted>{prog.total ? `${prog.doneToday} de ${prog.total} feitas hoje${prog.left ? `, faltam ${prog.left}` : ''}` : 'Nada marcado para hoje'}</T>
-              {prog.total > 0 && <Meter value={prog.ratio} />}
-            </View>
-          )}
+          <BigTitle title="Tarefas" moduleId="tasks" subtitle={searchOn ? undefined : prog.total ? `${prog.doneToday} de ${prog.total} feitas hoje${prog.left ? `, faltam ${prog.left}` : ''}` : 'Nada marcado para hoje'} />
+          {!searchOn && prog.total > 0 && <Meter value={prog.ratio} />}
           {searchOn && <SearchField placeholder="Procurar em todas as tarefas" value={q} onChangeText={setQ} onSubmit={setQ} />}
           {searchOn ? (
             q.trim() ? (

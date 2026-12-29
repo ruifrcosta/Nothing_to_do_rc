@@ -1,4 +1,5 @@
-// Ferramentas do FDAIE na família Saúde: Saúde Hoje, Jejum, água, humor e treino.
+// Ferramentas do FDAIE na família Saúde: Saúde Hoje, Jejum, água, humor e o resumo do treino (lido pela ponte do Treino).
+// As ferramentas completas do treino estão na app Treino (apps/treino/tools.ts).
 // Usam os armazenamentos de cada app directamente. Regras de segurança do Jejum, iguais às da app:
 // nunca começa um jejum sem as perguntas de segurança respondidas, nem quando a pessoa marcou gravidez,
 // diabetes, menos de 18 anos ou perturbação do comportamento alimentar (mayOfferPlans). Com a perturbação
@@ -14,7 +15,7 @@ import { cancelFast, endFast, getFasting, removeFast, startFast } from './fastin
 import { getHealth } from './health/connect';
 import { dayKey, dayPlan, dayScore, fmtMl, hubFacts, moodName, safetyOf, type HcDayLite, type HubCtx, type MealLite, type RoutineLite } from './hub/logic';
 import { DEFAULT_SETTINGS, KEYS, read, uid, waterGoalOf, waterOn, write, type Entry, type Night, type Settings, type WaterLog } from './wellbeing/store';
-import { displayName, getWorkout, plannedFor } from './workout/store';
+import { loadTreino, plannedTreino } from '@nothing/services/treino/ponte';
 
 const ok = (text: string, data?: unknown, undo?: ToolResult['undo']): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}), ...(undo ? { undo } : {}) });
 const fail = (text: string, data?: unknown): ToolResult => ({ ok: false, text, ...(data !== undefined ? { data } : {}) });
@@ -33,7 +34,7 @@ async function settingsOf(): Promise<Settings> {
 export async function loadHubCtx(now = Date.now()): Promise<HubCtx> {
   const [fast, w, settings, water, nights, journal, cal, hc, phone] = await Promise.all([
     getFasting(),
-    guard(getWorkout, null),
+    guard(loadTreino, null),
     settingsOf(),
     guard(() => read<WaterLog>(KEYS.water, {}), {} as WaterLog),
     guard(() => read<Night[]>(KEYS.sleep, []), [] as Night[]),
@@ -55,10 +56,7 @@ export async function loadHubCtx(now = Date.now()): Promise<HubCtx> {
     return m.error ? null : m.meals.map((x): MealLite => ({ at: x.at, day: x.day, kind: x.kind, kcal: Math.round(mealTotals(x.items).kcal) }));
   }, null);
   const reference = typeof cal?.reference === 'number' && cal.reference > 0 ? cal.reference : null;
-  const planned = w ? plannedFor(today, w) : null;
-  const routine: RoutineLite | null = planned
-    ? { name: planned.name, items: planned.items.map((it) => ({ sets: it.sets, reps: it.reps, seconds: it.seconds, rest: it.rest, kind: it.ex.kind })) }
-    : null;
+  const routine: RoutineLite | null = w ? plannedTreino(today) : null;
   const hcToday = hc[today] ?? {};
   const phoneSteps = phone[today];
   const steps = Math.max(Number(phoneSteps) || 0, Number(hcToday.steps) || 0);
@@ -248,28 +246,28 @@ registerTool({
   },
 });
 
-/* ---------- Treino ---------- */
+/* ---------- Treino (pela ponte; a app Treino tem as ferramentas completas) ---------- */
 
 registerTool({
   name: 'saude.treino.ver',
-  app: 'workout',
-  description: 'Treino previsto para hoje no plano semanal, treino em curso e o último treino feito.',
+  app: 'health-today',
+  description: 'Treino previsto para hoje, treino em curso e o último treino feito, lidos da app Treino.',
   params: {},
   risk: 'read',
   run: async () => {
-    const w = await guard(getWorkout, null);
+    const w = await guard(loadTreino, null);
     if (!w) return fail('O Treino não abriu neste telefone.');
-    const planned = plannedFor(todayISO(), w);
+    const planned = plannedTreino(todayISO());
     const last = w.sessions.length ? [...w.sessions].sort((x, y) => y.startedAt - x.startedAt)[0] : null;
+    if (!planned && !last && !w.active) return ok('Sem treinos registados nem previstos para hoje.', { emCurso: null, previsto: null, ultimo: null });
     const parts: string[] = [];
     if (w.active) parts.push(`Treino em curso: ${w.active.name}.`);
     parts.push(planned ? `Previsto para hoje: ${planned.name}, ${planned.items.length} exercício${planned.items.length === 1 ? '' : 's'}.` : 'Nada previsto para hoje no plano semanal.');
     if (last) parts.push(`Último treino: ${last.name}, ${new Date(last.startedAt).toLocaleDateString('pt-PT')}.`);
     return ok(parts.join(' '), {
       emCurso: w.active ? { nome: w.active.name, inicio: w.active.startedAt } : null,
-      previsto: planned ? { id: planned.id, nome: planned.name, exercicios: planned.items.map((it) => displayName(it.ex)) } : null,
+      previsto: planned ? { nome: planned.name, exercicios: planned.items.length } : null,
       ultimo: last ? { nome: last.name, inicio: last.startedAt } : null,
-      open: { module: 'workout', screen: 'index', params: {} },
     });
   },
 });

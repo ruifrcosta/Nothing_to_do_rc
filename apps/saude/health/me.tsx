@@ -12,7 +12,7 @@ import { Bars } from '../wellbeing/charts';
 import { removeReminder } from '../wellbeing/reminders';
 import { KEYS, WEEKDAY_ABBR, fmtInt, parseDay, write } from '../wellbeing/store';
 import { getFasting, wipeFasting } from '../fasting/store';
-import { getWorkout, removeBody } from '../workout/store';
+import { loadTreino, treino } from '@nothing/services/treino/ponte';
 import { clearHealthCache } from './connect';
 import { ME_AREAS, ME_AREA_LABEL, ME_AREA_SOURCE, exportSnapshot, insights, phrasePrompt, type Insight, type MeArea, type MeSnapshot } from './insights';
 import { DEFAULT_ME, buildSnapshot, loadMePrefs, saveMePrefs, type MePrefs } from './meData';
@@ -178,7 +178,7 @@ export function PrivacyScreen() {
         <Line title="Água" subtitle="Registos de água do Bem-estar" onPress={() => confirm('Apagar a água', 'Apaga todos os registos de água.', () => write(KEYS.water, {}))} />
         <Line title="Sono" subtitle="Noites registadas no Bem-estar" onPress={() => confirm('Apagar o sono', 'Apaga todas as noites registadas.', () => write(KEYS.sleep, []))} />
         <Line title="Diário e humor" subtitle="Entradas do diário do Bem-estar" onPress={() => confirm('Apagar o diário', 'Apaga todas as entradas do diário.', () => write(KEYS.journal, []))} />
-        <Line title="Peso" subtitle="Registos de peso do Treino" onPress={() => confirm('Apagar o peso', 'Apaga todos os registos de peso.', async () => { const w = await getWorkout(); for (const b of [...w.body]) removeBody(b.date); })} />
+        <Line title="Peso" subtitle="Registos de peso do Treino" onPress={() => confirm('Apagar o peso', 'Apaga todos os registos de peso.', async () => { const w = await loadTreino(); for (const b of [...w.body]) treino()?.removeBody(b.date); })} />
         <Line last title="Uso do telefone e música" subtitle="Registo de utilização aprendido pelo FDAIE (as preferências confirmadas ficam)" onPress={() => confirm('Apagar o uso do telefone', 'Apaga o registo de apps abertas, pesquisas e música.', () => clearLearning(true))} />
       </Group>
       {!!done && <T size={14}>{done}</T>}

@@ -5,7 +5,7 @@ import { registerModule, type ScreenProps } from '@nothing/core/registry';
 import { useBackIntercept, useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { load, save } from '@nothing/core/storage';
-import { AppMark, Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Screen, SearchField, Sheet, T, tap, SoloSettingsButton } from '@nothing/ui/kit';
+import { BigTitle, ScreenBar, Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Screen, SearchField, Sheet, T, tap } from '@nothing/ui/kit';
 import { exportAndOffer, textToHtml } from '@nothing/services/pdf/native';
 import { usePdfViewerLink } from '@nothing/services/pdf/useViewer';
 import { PHOTO_ERROR, takePhoto } from '@nothing/services/camara';
@@ -256,15 +256,13 @@ function NotesHome() {
   return (
     <Screen scroll={false}>
       <View style={{ flex: 1 }}>
+        {/* Mesmo cabeçalho das outras apps: voltar e acções em cima, título grande por baixo. */}
+        <ScreenBar right={<>
+          <GlyphButton name={grid ? 'list' : 'grid'} label={grid ? 'Ver em lista' : 'Ver em grelha'} onPress={toggleView} />
+          <GlyphButton name="folder" label="Gerir pastas" onPress={() => go('notes', 'pastas')} />
+        </>} />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120, gap: 12 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 8 }}>
-            <AppMark id="notes" size={30} />
-            <Dot size={38} style={{ flex: 1 }} accessibilityRole="header" numberOfLines={1}>Notas</Dot>
-            <SoloSettingsButton />
-            <GlyphButton name={grid ? 'list' : 'grid'} label={grid ? 'Ver em lista' : 'Ver em grelha'} onPress={toggleView} />
-            <GlyphButton name="folder" label="Gerir pastas" onPress={() => go('notes', 'pastas')} />
-          </View>
-          <T size={14} muted>{notes.length ? `${notes.length} ${notes.length === 1 ? 'nota' : 'notas'}, guardadas só no telefone` : 'Guardadas só no telefone'}</T>
+          <BigTitle title="Notas" moduleId="notes" subtitle={notes.length ? `${notes.length} ${notes.length === 1 ? 'nota' : 'notas'}, guardadas só no telefone` : 'Guardadas só no telefone'} />
           {notes.length > 0 && <SearchField placeholder="Procurar nas notas" value={q} onChangeText={setQ} onSubmit={setQ} />}
           {(folders.length > 0 || notes.length > 0) && (
             <Chips>

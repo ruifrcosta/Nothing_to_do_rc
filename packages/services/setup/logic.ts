@@ -128,11 +128,12 @@ export const APP_NEEDS: Record<string, SetupId[]> = {
   relogio: ['notificacoes', 'alarmes', 'ecra_completo', 'bateria'],
   ficheiros: ['multimedia'],
   saude: ['notificacoes', 'actividade', 'alarmes', 'saude_connect', 'bluetooth'],
+  treino: ['notificacoes'],
   store: ['notificacoes', 'instalar_apps'],
 };
 
 /** Passos que numa app concreta são opcionais (por exemplo o Bluetooth do relógio na Saúde). */
-const OPTIONAL_IN_APP: Record<string, SetupId[]> = { saude: ['bluetooth', 'saude_connect'], chat: ['notificacoes'] };
+const OPTIONAL_IN_APP: Record<string, SetupId[]> = { saude: ['bluetooth', 'saude_connect'], chat: ['notificacoes'], treino: ['notificacoes'] };
 
 export function importanceOf(id: SetupId, app: string | null = null): Importance {
   if (app && OPTIONAL_IN_APP[app]?.includes(id)) return 'opcional';

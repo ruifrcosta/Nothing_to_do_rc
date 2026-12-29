@@ -1,0 +1,16 @@
+{
+  "name": "@nothing/app-treino",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Treino: planos por objectivo, sessão guiada, recordes, progressão e treinador no telefone.",
+  "main": "index.tsx",
+  "nothing": {
+    "nome": "Treino",
+    "modulos": [
+      "workout"
+    ],
+    "android": "com.osam.nothing.treino",
+    "autonoma": true,
+    "publicar": true
+  }
+}

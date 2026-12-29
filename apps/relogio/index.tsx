@@ -108,11 +108,14 @@ function AlarmsTab() {
   return (
     <View style={{ gap: 14 }}>
       <ClockWarnings />
-      <Card>
-        <T size={13} muted>Próximo alarme</T>
-        <Dot size={30} style={{ marginTop: 4 }}>{next ? timeOf(next.at) : 'Nenhum'}</Dot>
-        <T size={14} muted style={{ marginTop: 2 }}>{next ? `${next.alarm.label || daysLabel(next.alarm.days)}, ${untilText(next.at, now)}` : 'Toque em Novo alarme para criar um.'}</T>
-      </Card>
+      {/* Sem alarmes, o estado vazio já diz o que fazer; o cartão "Próximo alarme: Nenhum" repetia-o. */}
+      {next && (
+        <Card>
+          <T size={13} muted>Próximo alarme</T>
+          <Dot size={30} style={{ marginTop: 4 }}>{timeOf(next.at)}</Dot>
+          <T size={14} muted style={{ marginTop: 2 }}>{`${next.alarm.label || daysLabel(next.alarm.days)}, ${untilText(next.at, now)}`}</T>
+        </Card>
+      )}
       {alarms && alarms.length === 0 && <EmptyState title="Sem alarmes" hint="Crie um alarme. Toca pelo próprio NOTHING, mesmo com o ecrã bloqueado." action={{ label: 'Novo alarme', onPress: () => go('clock', 'alarme') }} />}
       {!!alarms?.length && (
         <Group>

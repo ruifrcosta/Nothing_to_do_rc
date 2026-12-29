@@ -83,17 +83,17 @@ def passos(t, k):
     return svg(W, h, ''.join(b), 'gm', alt)
 
 
-MODULOS = [('FDAIE', 'Assistente com Claude, ChatGPT ou Gemini', False),
+MODULOS = [('FDAIE', 'Assistente local que age no telefone', False),
            ('Música', 'Música, podcasts, audiolivros e histórias', False),
            ('Rádio', 'Rádios de Angola, Portugal e Brasil', False),
            ('Streaming', 'Filmes de domínio público, séries e TV', False),
-           ('Treino', '800 exercícios com demonstração', True),
+           ('Treino', 'Planos, sessão guiada e progresso', True),
            ('Leitura', 'Livros de domínio público com marcador', True),
            ('Bíblia', 'Almeida 1911 e planos de leitura', False),
            ('Mapas', 'Tempo e lugares perto de si', False),
            ('Notícias', 'Angola, mundo, tecnologia e espaço', False),
            ('Motivação', 'Frase e desafio do dia', True),
-           ('Chat', 'Salas públicas em tempo real', False),
+           ('Conversas', 'Mensagens cifradas ponta a ponta', False),
            ('Tema Ponto', 'Fundos, ícones e widgets', True),
            ('Navegador', 'Web com pesquisa privada', False),
            ('Calendário', 'Eventos do aparelho num mês em pontos', True),

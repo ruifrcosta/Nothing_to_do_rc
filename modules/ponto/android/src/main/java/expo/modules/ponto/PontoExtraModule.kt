@@ -274,6 +274,17 @@ class PontoExtraModule : Module() {
         AsyncFunction("pinRemove") { old: String? -> Security.pinRemove(ctx, old) }
         Function("setSecure") { on: Boolean -> Security.setSecure(appContext.currentActivity, on) }
         Function("setRecentsHidden") { on: Boolean -> Security.setRecentsHidden(appContext.currentActivity, on) }
+        // Ecrã aceso enquanto um treino está em curso (Treino); desliga-se ao terminar ou ao sair do ecrã.
+        Function("keepScreenOn") { on: Boolean ->
+            val act = appContext.currentActivity ?: return@Function false
+            act.runOnUiThread {
+                try {
+                    if (on) act.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    else act.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } catch (e: Exception) {}
+            }
+            true
+        }
         Function("vaultAvailable") { Security.vaultAvailable() }
         AsyncFunction("vaultSet") { key: String, value: String -> Security.vaultSet(ctx, key, value) }
         AsyncFunction("vaultGet") { key: String -> Security.vaultGet(ctx, key) }

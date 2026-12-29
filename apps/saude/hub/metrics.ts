@@ -4,9 +4,9 @@ import { registerMetric, type Point } from '@nothing/services/dados/metrics';
 import { getFasting } from '../fasting/store';
 import { getHealth } from '../health/connect';
 import { KEYS, read, type Entry, type Night, type WaterLog } from '../wellbeing/store';
-import { getWorkout } from '../workout/store';
+import { loadTreino } from '@nothing/services/treino/ponte';
 import {
-  fastingPoints, kcalPoints, moodPoints, sleepPoints, stepPoints, waterPoints, weightPoints, workoutPoints, type HcDayLite,
+  fastingPoints, kcalPoints, moodPoints, sleepPoints, stepPoints, waterPoints, weightPoints, type HcDayLite,
 } from './logic';
 
 /*
@@ -25,7 +25,7 @@ async function hcDays(): Promise<Record<string, HcDayLite>> {
   try { return (await getHealth()).days ?? {}; } catch { return {}; }
 }
 /** Calorias e peso só quando a pessoa não marcou a perturbação alimentar nem escolheu registar sem números. */
-async function bodyDataAllowed(): Promise<boolean> {
+export async function bodyDataAllowed(): Promise<boolean> {
   try {
     const f = await getFasting();
     if (f.flags?.eatingDisorder) return false;
@@ -54,13 +54,7 @@ export function registerHealthMetrics() {
     read: (days) => guard(async () => waterPoints(await read<WaterLog>(KEYS.water, {}), await hcDays(), Date.now(), days)),
   });
 
-  registerMetric({
-    id: 'saude.treino.min', label: 'Minutos de treino', unit: 'min', app: APP, daily: 'sum', higherIsBetter: true,
-    read: (days) => guard(async () => {
-      const w = await getWorkout();
-      return workoutPoints(w.sessions, w.circuits, Date.now(), days);
-    }),
-  });
+  // 'saude.treino.min' é registada pela app Treino (apps/treino/metrics.ts).
 
   registerMetric({
     id: 'saude.sono.h', label: 'Horas de sono', unit: 'h', app: APP, daily: 'last', higherIsBetter: true,
@@ -100,7 +94,7 @@ export function registerHealthMetrics() {
     id: 'saude.peso', label: 'Peso', unit: 'kg', app: APP, daily: 'last', higherIsBetter: undefined,
     read: (days) => guard(async () => {
       if (!(await bodyDataAllowed())) return [];
-      const w = await getWorkout();
+      const w = await loadTreino();
       return weightPoints(w.body, await hcDays(), Date.now(), days);
     }),
   });

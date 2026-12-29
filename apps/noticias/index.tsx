@@ -272,7 +272,7 @@ function NewsHome() {
 
       {showSkeleton && <Skeleton />}
       {!showSkeleton && !s.items.length && !!s.error && (
-        <ErrorState message={`${s.error} Verifique a internet e tente de novo.`} onRetry={reload} />
+        <ErrorState message={s.error ?? 'A fonte não respondeu.'} onRetry={reload} />
       )}
       {!showSkeleton && !s.items.length && !s.error && !s.loading && (
         <EmptyState title="Sem notícias guardadas" hint="Ligue-se à internet para recolher as notícias de hoje." action={{ label: 'Actualizar', onPress: reload }} />

@@ -9,27 +9,19 @@ import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, Field, Loading, Row, Screen, SearchField, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
 import { Group, Labeled, Line, fmtDay, isoOf, uid } from '@nothing/services/productivity/shared';
-import {
-  KIND_LABEL, PT_NAMES, displayName, pickExercise, quickLog, recordsFor, refOf, removeCustom, removeLoggedSet, saveCustom, useWorkout,
-  type ExKind, type ExRef, type PickTarget,
-} from './store';
+import { displayName, pickExercise, quickLog, removeLoggedSet, useWorkout, type ExKind, type ExRef, type PickTarget } from '../store';
+import { recordsFor } from '../logica/progressao';
+import { EQUIP, MUSCULOS } from '../logica/tipos';
 
-// free-exercise-db: mais de 800 exercícios com duas imagens cada, domínio público (The Unlicense).
+// Base completa do free-exercise-db: mais de 800 exercícios com duas imagens cada, domínio público (The Unlicense).
+// Nomes e instruções em inglês (com tradução no telefone pelo modelo, quando existe). O catálogo em português
+// (catalogo.ts) é a primeira escolha; esta base serve para o que lá não está.
 const DB = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main';
 export type FreeEx = {
   id: string; name: string; level: string; equipment: string | null; category: string;
   primaryMuscles: string[]; secondaryMuscles: string[]; instructions: string[]; images: string[];
 };
 
-export const MUSCULOS: Record<string, string> = {
-  abdominals: 'Abdominais', chest: 'Peito', quadriceps: 'Quadríceps', hamstrings: 'Posteriores da coxa', glutes: 'Glúteos',
-  shoulders: 'Ombros', biceps: 'Bíceps', triceps: 'Tríceps', lats: 'Dorsais', 'middle back': 'Meio das costas',
-  'lower back': 'Lombar', calves: 'Gémeos', forearms: 'Antebraços', traps: 'Trapézio', neck: 'Pescoço', adductors: 'Adutores', abductors: 'Abdutores',
-};
-export const EQUIP: Record<string, string> = {
-  'body only': 'Peso corporal', dumbbell: 'Halteres', barbell: 'Barra', machine: 'Máquina', cable: 'Cabo', kettlebells: 'Kettlebell',
-  bands: 'Elásticos', 'medicine ball': 'Bola medicinal', 'exercise ball': 'Bola de pilates', 'foam roll': 'Rolo', 'e-z curl bar': 'Barra EZ', other: 'Outro',
-};
 const NIVEL: Record<string, string> = { beginner: 'Iniciante', intermediate: 'Intermédio', expert: 'Avançado' };
 const CATEGORIA: Record<string, string> = { strength: 'Força', stretching: 'Alongamento', plyometrics: 'Pliometria', strongman: 'Força atlética', powerlifting: 'Levantamento de potência', cardio: 'Cardio', 'olympic weightlifting': 'Halterofilismo olímpico' };
 const CASA = new Set<string | null>(['body only', 'bands', 'dumbbell', 'kettlebells', 'exercise ball', 'foam roll', null]);
@@ -37,6 +29,12 @@ const CASA = new Set<string | null>(['body only', 'bands', 'dumbbell', 'kettlebe
 export const loadExercises = () => getJson<FreeEx[]>(`${DB}/dist/exercises.json`, { ttlMs: 30 * 86400000, timeoutMs: 30000 });
 const img = (path: string) => `${DB}/exercises/${path}`;
 const musc = (m: string) => MUSCULOS[m] ?? m;
+const TIMED = /plank|hold|wall sit|hang|carry|farmer|isometric/i;
+/** Referência guardada a partir de um exercício da base completa. */
+export function refOf(e: FreeEx): ExRef {
+  const kind: ExKind = e.category === 'cardio' ? 'cardio' : TIMED.test(e.name) ? 'tempo' : 'forca';
+  return { id: e.id, name: e.name, muscles: e.primaryMuscles, secondary: e.secondaryMuscles, equipment: e.equipment, image: e.images[0] ?? null, kind };
+}
 
 /** Demonstração animada: alterna as duas posições do exercício. */
 function Demo({ ex, size }: { ex: FreeEx; size: number }) {
@@ -68,37 +66,7 @@ function useFavs() {
   return { favs, toggle };
 }
 
-/** Folha para criar ou editar um exercício próprio. */
-function CustomSheet({ visible, onClose, initial }: { visible: boolean; onClose: () => void; initial?: ExRef | null }) {
-  const [name, setName] = useState('');
-  const [muscle, setMuscle] = useState('chest');
-  const [kind, setKind] = useState<ExKind>('forca');
-  const [equip, setEquip] = useState<string>('body only');
-  const [desc, setDesc] = useState('');
-  useEffect(() => {
-    if (!visible) return;
-    setName(initial?.name ?? ''); setMuscle(initial?.muscles[0] ?? 'chest'); setKind(initial?.kind ?? 'forca'); setEquip(initial?.equipment ?? 'body only'); setDesc(initial?.description ?? '');
-  }, [visible, initial]);
-  const commit = () => {
-    if (!name.trim()) { Alert.alert('Falta o nome', 'Dê um nome ao exercício.'); return; }
-    saveCustom({ id: initial?.id ?? `custom-${uid()}`, name: name.trim(), muscles: [muscle], equipment: equip, kind, custom: true, description: desc.trim(), image: null });
-    onClose();
-  };
-  return (
-    <Sheet visible={visible} onClose={onClose}>
-      <Dot size={22}>{initial ? 'Exercício próprio' : 'Novo exercício'}</Dot>
-      <Field value={name} onChangeText={setName} placeholder="Nome do exercício" accessibilityLabel="Nome do exercício" />
-      <Labeled label="Músculo principal"><Chips>{Object.entries(MUSCULOS).map(([k, v]) => <Chip key={k} label={v} active={muscle === k} onPress={() => setMuscle(k)} />)}</Chips></Labeled>
-      <Labeled label="Registo"><Chips>{(Object.keys(KIND_LABEL) as ExKind[]).map((k) => <Chip key={k} label={KIND_LABEL[k]} active={kind === k} onPress={() => setKind(k)} />)}</Chips></Labeled>
-      <Labeled label="Equipamento"><Chips>{Object.entries(EQUIP).map(([k, v]) => <Chip key={k} label={v} active={equip === k} onPress={() => setEquip(k)} />)}</Chips></Labeled>
-      <Field value={desc} onChangeText={setDesc} placeholder="Descrição (opcional)" multiline style={{ minHeight: 70 }} accessibilityLabel="Descrição" />
-      <Button kind="accent" label="Guardar" onPress={commit} />
-      {initial && <Button kind="ghost" label="Apagar exercício" onPress={() => { removeCustom(initial.id); onClose(); }} />}
-    </Sheet>
-  );
-}
-
-export function Biblioteca({ params }: ScreenProps) {
+export function BaseCompleta({ params }: ScreenProps) {
   const { go, back } = useNav();
   const w = useWorkout();
   const pick: PickTarget | undefined = params.pick;
@@ -107,7 +75,6 @@ export function Biblioteca({ params }: ScreenProps) {
   const [soFavs, setSoFavs] = useRouteState<boolean>('favs', false);
   const [q, setQ] = useRouteState<string>('q', '');
   const [limit, setLimit] = useState(PAGE);
-  const [custom, setCustom] = useState<ExRef | null | undefined>(undefined);
   const { favs } = useFavs();
   const r = useResource({ load: loadExercises, cacheUrl: `${DB}/dist/exercises.json` });
   const needle = q.toLowerCase();
@@ -115,8 +82,7 @@ export function Biblioteca({ params }: ScreenProps) {
     (!soFavs || favs.includes(e.id)) &&
     (!muscle || e.primaryMuscles.includes(muscle)) &&
     (onde === 'todos' || (onde === 'casa' ? CASA.has(e.equipment) : !CASA.has(e.equipment))) &&
-    (!needle || e.name.toLowerCase().includes(needle) || (PT_NAMES[e.id] ?? '').toLowerCase().includes(needle))), [r.data, muscle, onde, needle, soFavs, favs]);
-  const mine = w.custom.filter((e) => (!muscle || e.muscles.includes(muscle)) && (!needle || e.name.toLowerCase().includes(needle)));
+    (!needle || e.name.toLowerCase().includes(needle) || displayName(e).toLowerCase().includes(needle))), [r.data, muscle, onde, needle, soFavs, favs]);
   useEffect(() => { setLimit(PAGE); }, [muscle, onde, q, soFavs]);
   const list = all.slice(0, limit);
   const choose = (ex: ExRef) => {
@@ -126,7 +92,7 @@ export function Biblioteca({ params }: ScreenProps) {
     back();
   };
   return (
-    <Screen title={pick ? 'Escolher exercício' : 'Exercícios'} onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
+    <Screen title={pick ? 'Escolher exercício' : 'Base completa'} onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
       {pick && <T size={13} muted>{pick.kind === 'session' ? 'Toque num exercício para o acrescentar ao treino em curso.' : 'Toque num exercício para o acrescentar à rotina.'}</T>}
       <SearchField placeholder="Procurar exercício" value={q} onChangeText={setQ} onSubmit={setQ} />
       <Chips>
@@ -139,15 +105,6 @@ export function Biblioteca({ params }: ScreenProps) {
         <Chip label="Todos os músculos" active={!muscle} onPress={() => setMuscle('')} />
         {Object.entries(MUSCULOS).map(([k, v]) => <Chip key={k} label={v} active={muscle === k} onPress={() => setMuscle(k)} />)}
       </Chips>
-      <SectionTitle action={<Button kind="ghost" label="Criar" onPress={() => setCustom(null)} />}>Exercícios próprios</SectionTitle>
-      {mine.length ? (
-        <Group>
-          {mine.map((e, i) => (
-            <Line key={e.id} last={i === mine.length - 1} title={e.name} subtitle={[e.muscles.map(musc).join(', '), EQUIP[e.equipment ?? ''] ?? '', KIND_LABEL[e.kind]].filter(Boolean).join(', ')}
-              onPress={() => (pick ? choose(e) : go('workout', 'evolucao', { ex: e }))} onLongPress={() => setCustom(e)} />
-          ))}
-        </Group>
-      ) : <T size={13} muted>Crie exercícios que não estão na biblioteca. Mantenha um premido para o editar.</T>}
       <SectionTitle>Biblioteca</SectionTitle>
       {r.status === 'loading' && !r.data && <Loading label="A carregar a biblioteca" />}
       {r.status === 'error' && <ErrorState message={r.error ? `${r.error} Verifique a ligação e tente de novo.` : 'Não foi possível carregar a biblioteca. Verifique a ligação e tente de novo.'} onRetry={r.reload} />}
@@ -162,7 +119,6 @@ export function Biblioteca({ params }: ScreenProps) {
       ))}
       {all.length > list.length && <Button kind="ghost" label={`Mostrar mais (${all.length - list.length} restantes)`} onPress={() => setLimit(limit + PAGE)} />}
       <Attribution>Exercícios e imagens: free-exercise-db, domínio público. Os nomes dos exercícios menos comuns ficam como na base original. Consulte um profissional de saúde antes de começar um plano novo.</Attribution>
-      <CustomSheet visible={custom !== undefined} initial={custom} onClose={() => setCustom(undefined)} />
     </Screen>
   );
 }
@@ -239,12 +195,12 @@ export function ExercicioLivre({ params }: ScreenProps) {
     <Screen title="Exercício">
       <Demo ex={ex} size={Math.min(width - 40, 560)} />
       <Dot size={26}>{displayName(ex)}</Dot>
-      {!!PT_NAMES[ex.id] && <T size={13} muted>{`Nome original: ${ex.name}`}</T>}
+      {displayName(ex) !== ex.name && <T size={13} muted>{`Nome original: ${ex.name}`}</T>}
       <T muted>{[ex.primaryMuscles.map(musc).join(', '), EQUIP[ex.equipment ?? ''] ?? '', NIVEL[ex.level] ?? '', CATEGORIA[ex.category] ?? ''].filter(Boolean).join(', ')}</T>
       {!!ex.secondaryMuscles.length && <T size={13} muted>{`Também trabalha: ${ex.secondaryMuscles.map(musc).join(', ')}`}</T>}
       <Button label={w.active ? 'Juntar ao treino em curso' : 'Começar treino com este'} onPress={toSession} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button kind="ghost" label="Pôr numa rotina" onPress={() => (w.routines.length ? setRoutinePick(true) : Alert.alert('Sem rotinas', 'Crie primeiro uma rotina na página do Treino.'))} style={{ flex: 1 }} />
+        <Button kind="ghost" label="Pôr numa rotina" onPress={() => (w.routines.length ? setRoutinePick(true) : Alert.alert('Sem rotinas', 'Crie primeiro uma rotina no separador Planos.'))} style={{ flex: 1 }} />
         <Button kind="ghost" label={fav ? 'Tirar dos favoritos' : 'Favorito'} onPress={() => toggle(ex.id)} style={{ flex: 1 }} />
       </View>
       <Card>
@@ -259,7 +215,7 @@ export function ExercicioLivre({ params }: ScreenProps) {
       </Card>
       {logged.length > 0 && (
         <>
-          <SectionTitle action={<Button kind="ghost" label="Evolução" onPress={() => go('workout', 'evolucao', { ex: ref })} />}>Séries registadas</SectionTitle>
+          <SectionTitle action={<Button kind="ghost" label="Evolução" onPress={() => go('workout', 'exercicio', { id: ref.id, ex: ref })} />}>Séries registadas</SectionTitle>
           <Group>
             {logged.slice(0, 10).map(({ s, e, st, i }, n, arr) => (
               <Line key={`${s.id}-${e.uid}-${i}`} last={n === arr.length - 1} title={`${st.reps} repetições${st.kg ? `, ${String(st.kg).replace('.', ',')} kg` : ''}`} subtitle={`${fmtDay(isoOf(new Date(s.startedAt)))}, ${s.name}`}

@@ -11,7 +11,8 @@ import { lastNight, useNights } from '../wellbeing/sleep';
 import { useSteps } from '../wellbeing/steps';
 import { MONTH_NAME, WEEKDAY_NAME, addDays, dayKey, doneValue, dueToday, fmtDuration, fmtInt, nightMinutes, todayKey, useSettings, valueOn, waterGoalOf, waterOn } from '../wellbeing/store';
 import { fmtMl, useWater } from '../wellbeing/water';
-import { plannedFor, trainingDays, useWorkout } from '../workout/store';
+import { hasModule } from '@nothing/core/registry';
+import { plannedTreino, useTreino } from '@nothing/services/treino/ponte';
 import { fmtHours, hoursBetween, mayOfferPlans, planOf } from '../fasting/logic';
 import { useFasting } from '../fasting/store';
 import { isConnected, useHealth } from './connect';
@@ -30,7 +31,7 @@ function HealthHome() {
   const { log, add } = useWater();
   const { nights } = useNights();
   const { habits, checks } = useHabits();
-  const w = useWorkout();
+  const w = useTreino();
   const fast = useFasting();
 
   const now = new Date();
@@ -44,8 +45,8 @@ function HealthHome() {
   const sleepMin = night ? nightMinutes(night.bed, night.wake) : lastNightSleep(hc.days, k, y);
   const due = habits.filter((h) => dueToday(h, checks));
   const done = due.filter((h) => doneValue(h, valueOn(checks, h, k)));
-  const trained = w.ready && trainingDays(w).has(k);
-  const planned = w.ready ? plannedFor(k, w) : null;
+  const trained = w.ready && (w.sessions.some((s) => dayKey(new Date(s.startedAt)) === k) || w.circuits.some((c) => dayKey(new Date(c.at)) === k));
+  const planned = w.ready ? plannedTreino(k) : null;
   const score = dayScore({
     steps: steps.from ? steps.steps : null, stepGoal: settings.stepGoal, waterMl: water, waterGoal, sleepMin, sleepGoal: settings.sleepGoal,
     habitsFrac: due.length ? done.length / due.length : null, moved: trained || (hcToday.exerciseMin ?? 0) >= 20 || undefined,
@@ -74,7 +75,7 @@ function HealthHome() {
         <Line title="Água" subtitle={`${fmtMl(water)} de ${fmtMl(waterGoal)}`} onPress={() => go('wellbeing', 'agua')}
           right={<Chip label="+ 250 ml" onPress={() => { add(250); tap(water < waterGoal && water + 250 >= waterGoal ? 'success' : 'light'); }} />} />
         <Line title="Sono" subtitle={sleepMin ? `${fmtDuration(sleepMin)} na última noite${!night ? ', do relógio' : ''}` : 'Sem registo da última noite'} onPress={() => go('wellbeing', 'sono')} />
-        <Line title="Treino" subtitle={w.active ? 'Treino em curso' : trained ? 'Treino feito hoje' : planned ? `Previsto: ${planned.name}` : 'Sem treino marcado'} onPress={() => go('workout', w.active ? 'agora' : 'index')} />
+        <Line title="Treino" subtitle={w.active ? 'Treino em curso' : trained ? 'Treino feito hoje' : planned ? `Previsto: ${planned.name}` : 'Sem treino marcado'} onPress={hasModule('workout') ? () => go('workout', w.active ? 'agora' : 'index') : undefined} />
         <Line title="Jejum" subtitle={fa ? `${fmtHours(hoursBetween(fa.start, Date.now()))} de ${fa.targetH} h` : fastOk ? `Plano ${planOf(fast.plan, fast.customH).name}, sem jejum em curso` : 'Ver planos e segurança'} onPress={() => go('fasting')} />
         <Line last title="Hábitos" subtitle={due.length ? `${done.length} de ${due.length} feitos` : 'Nada previsto para hoje'} onPress={() => go('wellbeing', 'habitos')} />
       </Group>
@@ -91,7 +92,7 @@ function HealthHome() {
 
       <SectionTitle>Apps</SectionTitle>
       <Group>
-        <Line title="Treino" subtitle="Rotinas, séries, recordes e circuitos" onPress={() => go('workout')} />
+        {hasModule('workout') && <Line title="Treino" subtitle="Planos, sessão guiada, recordes e circuitos" onPress={() => go('workout')} />}
         <Line title="Bem-estar" subtitle="Água, sono, hábitos, respiração e diário" onPress={() => go('wellbeing')} />
         <Line last title="Jejum" subtitle="Planos, fases e treinador local" onPress={() => go('fasting')} />
       </Group>

@@ -5,7 +5,7 @@ import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { Bubble, Button, Card, Chip, Chips, Dot, Field, Screen, SectionTitle, T, tap } from '@nothing/ui/kit';
 import { learnFrom, useAi } from '@nothing/services/ai';
-import { useWorkout } from '../workout/store';
+import { useTreino } from '@nothing/services/treino/ponte';
 import { useKcal, useWaterToday } from './hooks';
 import {
   COACH_SYSTEM, INSIGHT_PROMPT, coachFacts, dayKey, fmtWhen, localTips, mayOfferPlans, mayShowPoints, planOf, ruleInsights, suggestPlan, suggestWindow,
@@ -35,7 +35,7 @@ export function CoachScreen() {
   const ai = useAi();
   const water = useWaterToday();
   const kcal = useKcal();
-  const w = useWorkout();
+  const w = useTreino();
   const [text, setText] = useState('');
   const [draft, setDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState<null | 'ask' | 'insight'>(null);

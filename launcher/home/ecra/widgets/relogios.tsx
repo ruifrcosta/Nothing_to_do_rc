@@ -10,6 +10,7 @@ import { registerWidget, type WProps } from '../../widgetRegistry';
 import { refreshFonte, useTick } from '../base';
 import { useAlarms, useCities, useStopwatch, useTimer } from '../dados';
 import { BigNum, Icon, Invite, Label, Matrix, matrixHeight, matrixWidth, Pill, Ring, Tap } from '../primitivos';
+import { capitalise } from '@nothing/services/dados/format';
 
 /*
  * Relógios: matriz de pontos grande, relógio mundial, próximo alarme, temporizador e cronómetro do Relógio do
@@ -29,7 +30,7 @@ const RelogioMatriz = memo(function RelogioMatriz({ w, h, width, height, opts }:
   return (
     <View accessible accessibilityLabel={`São ${now.getHours()} e ${now.getMinutes()}`} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
       <Matrix text={text} dot={dot} accentColon dim={opts.dim !== false} />
-      {showDate && <T size={13} muted style={{ textTransform: 'capitalize', letterSpacing: 0.4 }}>{now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}</T>}
+      {showDate && <T size={13} muted style={{ letterSpacing: 0.4 }}>{capitalise(now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))}</T>}
     </View>
   );
 });
