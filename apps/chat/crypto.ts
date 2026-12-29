@@ -188,7 +188,7 @@ const PAD_BLOCK = 64;
 
 export type Recipient = { userId: string; publicKey: string };
 type EnvelopeV1 = { v: 1; s: string; n: string; c: string; k: Record<string, string> };
-type Inner = { t: string; cid: string; from: string; ts: number; i: string; p?: string };
+type Inner = { t: string; cid: string; from: string; ts: number; i: string; p?: string; x?: unknown };
 
 export type SealInput = {
   text: string;
@@ -197,6 +197,10 @@ export type SealInput = {
   sender: KeyPair;
   recipients: Recipient[];
   sentAt?: number;
+  /** Conteúdo rico (conteudo.ts): anexos, reacções, edições... Versões antigas mostram só "text". */
+  content?: unknown;
+  /** Identificador interno a usar (por omissão, um aleatório novo). */
+  innerId?: string;
 };
 
 export const isEnvelope = (s: unknown): s is string => typeof s === 'string' && s.startsWith(ENVELOPE_PREFIX);
@@ -220,7 +224,7 @@ export function sealMessage(input: SealInput): string {
   if (list.size > MAX_RECIPIENTS) throw new Error('destinatários a mais');
   const key = nacl.randomBytes(nacl.secretbox.keyLength);
   const nonce = nacl.randomBytes(nacl.secretbox.nonceLength);
-  const inner = padded({ t: text, cid: conversationId, from: senderId, ts: input.sentAt ?? Date.now(), i: randomId() });
+  const inner = padded({ t: text, cid: conversationId, from: senderId, ts: input.sentAt ?? Date.now(), i: input.innerId ?? randomId(), ...(input.content !== undefined ? { x: input.content } : {}) });
   const c = nacl.secretbox(inner, nonce, key);
   const k: Record<string, string> = {};
   for (const [uid, pk] of list) {
@@ -235,7 +239,7 @@ export function sealMessage(input: SealInput): string {
 
 export type OpenFailure = 'format' | 'not-for-me' | 'tampered' | 'mismatch';
 export type OpenResult =
-  | { ok: true; text: string; senderKey: string; sentAt: number; innerId: string }
+  | { ok: true; text: string; senderKey: string; sentAt: number; innerId: string; content?: unknown }
   | { ok: false; reason: OpenFailure; senderKey?: string };
 
 export type OpenContext = {
@@ -281,12 +285,25 @@ export function openMessage(raw: unknown, ctx: OpenContext): OpenResult {
   if (!key || key.length !== 32) return { ok: false, reason: 'tampered', senderKey: env.s };
   const plain = nacl.secretbox.open(c, nonce, key);
   if (!plain) return { ok: false, reason: 'tampered', senderKey: env.s };
-  const json = utf8Decode(plain);
+  const r = readInner(utf8Decode(plain), ctx.conversationId, ctx.senderId);
+  return r.ok ? { ...r, senderKey: env.s } : { ok: false, reason: r.reason, senderKey: env.s };
+}
+
+/** Conteúdo interno (JSON preenchido) para os envelopes com catraca (e2e2) e de grupo (e2g1). */
+export function buildInner(input: { text: string; conversationId: string; senderId: string; sentAt?: number; innerId?: string; content?: unknown }): string {
+  const bytes = padded({ t: input.text, cid: input.conversationId, from: input.senderId, ts: input.sentAt ?? Date.now(), i: input.innerId ?? randomId(), ...(input.content !== undefined ? { x: input.content } : {}) });
+  return utf8Decode(bytes) ?? '';
+}
+
+/** Lê e confere o conteúdo interno: a conversa e o remetente têm de ser os da linha no servidor. */
+export function readInner(json: string | null, conversationId: string, senderId: string):
+  | { ok: true; text: string; sentAt: number; innerId: string; content?: unknown }
+  | { ok: false; reason: OpenFailure } {
   let inner: Inner;
-  try { inner = JSON.parse(json ?? ''); } catch { return { ok: false, reason: 'format', senderKey: env.s }; }
-  if (!inner || typeof inner.t !== 'string' || typeof inner.ts !== 'number' || typeof inner.i !== 'string') return { ok: false, reason: 'format', senderKey: env.s };
-  if (inner.cid !== ctx.conversationId || inner.from !== ctx.senderId) return { ok: false, reason: 'mismatch', senderKey: env.s };
-  return { ok: true, text: inner.t, senderKey: env.s, sentAt: inner.ts, innerId: inner.i };
+  try { inner = JSON.parse(json ?? ''); } catch { return { ok: false, reason: 'format' }; }
+  if (!inner || typeof inner.t !== 'string' || typeof inner.ts !== 'number' || typeof inner.i !== 'string') return { ok: false, reason: 'format' };
+  if (inner.cid !== conversationId || inner.from !== senderId) return { ok: false, reason: 'mismatch' };
+  return { ok: true, text: inner.t, sentAt: inner.ts, innerId: inner.i, ...(inner.x !== undefined ? { content: inner.x } : {}) };
 }
 
 /** Chave pública do remetente escrita no envelope (sem a verificar), ou null. */

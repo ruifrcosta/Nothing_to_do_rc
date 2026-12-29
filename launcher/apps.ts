@@ -16,6 +16,7 @@ import './apps/ponto';
 import './adblock';
 import './dados';
 import './agentes';
+import './gerador';
 import '@nothing/app-navegador';
 import '@nothing/app-agenda';
 import '@nothing/app-correio';

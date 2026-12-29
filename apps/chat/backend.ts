@@ -31,7 +31,12 @@ const enc = encodeURIComponent;
 // Enquanto não tiver, a app continua a funcionar como antes, sem cifra.
 // ---------------------------------------------------------------------------
 
-export type Caps = { e2e: boolean };
+/**
+ * e2e: migração 006 (cifra, telefone, temporárias, denúncias);
+ * prekeys: migração 008 (pré-chaves para a catraca dupla e chaves de remetente nos grupos);
+ * media: migração 009 e função chatmedia (anexos cifrados); estados: migração 009 (estados de 24 horas).
+ */
+export type Caps = { e2e: boolean; prekeys?: boolean; media?: boolean; estados?: boolean };
 const MISSING = new Set(['42P01', '42703', '42883', 'PGRST200', 'PGRST202', 'PGRST204', 'PGRST205']);
 /** Erro de objecto inexistente no servidor (tabela, coluna ou função que ainda não foi criada). */
 export const isMissing = (e: unknown) => e instanceof ChatError && !!e.code && MISSING.has(e.code);
@@ -39,22 +44,28 @@ export const isMissing = (e: unknown) => e instanceof ChatError && !!e.code && M
 let caps: Caps | null = null;
 let capsLoading: Promise<Caps> | null = null;
 
+/** Existe a tabela? true, false, ou null quando não foi possível saber (sem rede). */
+async function probe(path: string): Promise<boolean | null> {
+  try { await api(path); return true; } catch (e) { return isMissing(e) ? false : null; }
+}
+
 export function serverCaps(force = false): Promise<Caps> {
   if (caps && !force) return Promise.resolve(caps);
   if (capsLoading && !force) return capsLoading;
   capsLoading = (async () => {
-    try {
-      await api('/device_keys?select=user_id&limit=1');
-      caps = { e2e: true };
-    } catch (e) {
-      if (isMissing(e)) caps = { e2e: false };
-      else {
-        // Sem rede ou erro passageiro: usa o último valor conhecido neste telefone, sem o fixar.
-        const last = await load<Caps | null>('chat:caps', null);
-        capsLoading = null;
-        return last ?? { e2e: false };
-      }
+    const [e2e, prekeys, media, estados] = await Promise.all([
+      probe('/device_keys?select=user_id&limit=1'),
+      probe('/prekey_bundles?select=user_id&limit=1'),
+      probe('/media_objects?select=id&limit=1'),
+      probe('/statuses?select=id&limit=1'),
+    ]);
+    if (e2e === null) {
+      // Sem rede ou erro passageiro: usa o último valor conhecido neste telefone, sem o fixar.
+      const last = await load<Caps | null>('chat:caps', null);
+      capsLoading = null;
+      return last ?? { e2e: false };
     }
+    caps = { e2e, prekeys: e2e && !!prekeys, media: e2e && !!media, estados: e2e && !!estados };
     await save('chat:caps', caps);
     capsLoading = null;
     return caps;
@@ -234,10 +245,14 @@ export type Outgoing = {
   e2e?: string;
   /** A pessoa aceitou enviar sem cifra (alguém da conversa ainda não tem a versão com cifra). */
   plain?: boolean;
+  /** Conteúdo rico (conteudo.ts). Fica guardado só na cópia local cifrada, não nesta fila. */
+  x?: unknown;
+  /** Identificador interno (dentro da cifra), escolhido antes de cifrar para as reacções e respostas. */
+  inner?: string;
 };
 export const outbox = (id: string) => load<Outgoing[]>(`chat:outbox:${id}`, []);
 /** Grava a fila; as mensagens já cifradas ficam sem o texto em claro. */
-export const saveOutbox = (id: string, list: Outgoing[]) => save(`chat:outbox:${id}`, list.slice(-50).map((o) => (o.e2e ? { ...o, body: '' } : o)));
+export const saveOutbox = (id: string, list: Outgoing[]) => save(`chat:outbox:${id}`, list.slice(-50).map((o) => (o.e2e ? { ...o, body: '', x: undefined } : o)));
 
 // ---------------------------------------------------------------------------
 // Mensagens temporárias, telefone e denúncias (precisam da migração 006).
@@ -356,4 +371,47 @@ export function watch(
     if (soon) clearTimeout(soon);
     off();
   };
+}
+
+// ---------------------------------------------------------------------------
+// "A escrever", leitura privada e estados (precisam da migração 009; sem ela, falham em silêncio).
+// ---------------------------------------------------------------------------
+
+/** Avisa que está a escrever (dura 6 segundos no servidor). */
+export async function setTyping(conv: string): Promise<void> {
+  try { await rpc('set_typing', { conv }); } catch (e) { if (!isMissing(e)) throw e; }
+}
+
+/** Quem está a escrever agora nesta conversa (sem a própria pessoa). */
+export async function typingNow(conv: string): Promise<string[]> {
+  try {
+    const rows = (await rpc<{ user_id: string }[]>('typing_now', { conv })) ?? [];
+    return rows.map((r) => r.user_id);
+  } catch { return []; }
+}
+
+/**
+ * Marca como lida. Com as confirmações de leitura desligadas e a migração 009, só actualiza a leitura
+ * privada (conta para as "por ler", mas os outros não a vêem). Sem a 009, com as confirmações desligadas,
+ * não marca (a conversa fica por ler neste telefone até as voltar a ligar).
+ */
+export async function markReadAs(conv: string, publicReceipt: boolean): Promise<void> {
+  if (publicReceipt) { await markRead(conv); return; }
+  try { await rpc('mark_seen', { conv }); } catch (e) { if (!isMissing(e)) throw e; }
+}
+
+export type StatusRow = { id: string; author_id: string; envelope: string; created_at: string; expires_at: string };
+
+export async function statusFeed(): Promise<StatusRow[]> {
+  return (await api<StatusRow[]>('/statuses?select=id,author_id,envelope,created_at,expires_at&order=created_at.asc&limit=300')) ?? [];
+}
+
+export async function postStatus(envelope: string, audience: string[], mediaKeys: string[]): Promise<string> {
+  return rpc<string>('post_status', { p_envelope: envelope, p_audience: audience, p_media: mediaKeys });
+}
+
+export const deleteStatus = (id: string) => api(`/statuses?id=eq.${enc(id)}`, { method: 'DELETE', prefer: 'return=minimal' });
+export const markStatusViewed = (id: string) => rpc('view_status', { p_status: id }).catch(() => {});
+export async function statusViewers(id: string): Promise<{ viewer_id: string; viewed_at: string }[]> {
+  return (await rpc<{ viewer_id: string; viewed_at: string }[]>('status_viewers', { p_status: id })) ?? [];
 }

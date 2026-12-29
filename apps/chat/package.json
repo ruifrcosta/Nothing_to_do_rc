@@ -1,8 +1,8 @@
 {
   "name": "@nothing/app-chat",
-  "version": "1.1.3",
+  "version": "1.2.0",
   "private": true,
-  "description": "Conversas em tempo real com contas do NOTHING.",
+  "description": "Conversas cifradas ponta a ponta com sigilo futuro, anexos, estados, autocolantes e Cofre.",
   "main": "index.tsx",
   "nothing": {
     "nome": "Conversas",

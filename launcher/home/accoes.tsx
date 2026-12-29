@@ -11,14 +11,13 @@ import { PROACTIVE } from '../agentes/definicoes';
 import { getInsights } from '@nothing/services/dados/insights';
 import { todayISO } from '@nothing/services/productivity/shared';
 import { getFasting } from '@nothing/app-saude/fasting/store';
-import { cachedInbox } from '@nothing/app-chat/backend';
 import { getTasks } from '@nothing/app-tarefas/store';
 import { readEvents } from '@nothing/app-agenda';
 import { Dot, T, tap } from '@nothing/ui/kit';
 import { actionWeights, candidateActions, emptySignals, glyphState, rankActions, snoozed, type HomeSignals, type NextAction } from '../agentico/contexto';
 import { homeCards } from '../agentico/organizar';
 import { dismissCard, getDismissedCards, openAgentPanel, recordActionFb, useActionFb, useAgentBusy } from '../agentico/store';
-import { controlPoll, mediaPoll, usePoller } from './widgets';
+import { controlPoll, mediaPoll, usePoller } from './ecra/base';
 
 /*
  * O FDAIE no ecrã inicial: os sinais do momento (lidos depois de o início aparecer, nunca no primeiro desenho),
@@ -52,7 +51,8 @@ async function readSlow(force = false): Promise<void> {
     const now = Date.now();
     const [fast, inbox, tasks, events, ins, next] = await Promise.all([
       getFasting().catch(() => null),
-      cachedInbox().catch(() => []),
+      // As Conversas carregam só aqui, depois de o início aparecer (ligação em tempo real fora do arranque).
+      (require('@nothing/app-chat/backend') as typeof import('@nothing/app-chat/backend')).cachedInbox().catch(() => []),
       getTasks().catch(() => null),
       readEvents(1).catch(() => null),
       getInsights().catch(() => null),

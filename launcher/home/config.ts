@@ -10,7 +10,8 @@ import { LOCK_STYLES, getLockLook, lockEnabled, setLockEnabled, setLockLook, typ
 import { ICON_STYLES, getIconPrefs, setIconPrefs } from '@nothing/ui/themedIcons';
 import { getMotionQuality, setMotionQuality, type MotionQuality } from '@nothing/ui/motion';
 import { setBlur, setHaptics } from '@nothing/ui/kit';
-import { getPages, setPages, validPages } from './widgets';
+import { getPageGrids, getPages, setPageGrids, setPages, validPages } from './widgets';
+import { LAYOUTS } from './ecra/disposicoes';
 import { getActiveProfile, getProfiles, replaceProfiles, type Profile } from './profiles';
 
 /*
@@ -28,7 +29,7 @@ const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === 'obj
 const themeName = (t: ThemePref) => (t === 'dark' ? 'Escuro' : t === 'light' ? 'Claro' : 'Automático');
 export const accentName = (a: string) => (a === 'indigo' ? 'Índigo' : a ? a[0].toUpperCase() + a.slice(1) : '');
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const STYLE_NAMES: Record<string, string> = { widgets: 'Widgets', grelha: 'Grelha', inteligente: 'Inteligente', minimal: 'Mínimo', paginas: 'Páginas', painel: 'Painel' };
+const STYLE_NAMES: Record<string, string> = Object.fromEntries(LAYOUTS.map((l) => [l.id, l.label]));
 const MOTION_NAMES: Record<MotionQuality, string> = { auto: 'Automática', completa: 'Completa', reduzida: 'Reduzida', desligada: 'Desligada' };
 
 const validDock = (v: unknown) => Array.isArray(v) && v.every((d) => isObj(d) && ((d.kind === 'app' && typeof d.package === 'string') || (d.kind === 'module' && typeof d.id === 'string')));
@@ -38,6 +39,9 @@ const validProfiles = (v: unknown) => Array.isArray(v) && v.every((p) => isObj(p
 export const CONFIG_KEYS: KeyDef[] = [
   { key: 'theme', label: 'Modo claro ou escuro', valid: (v) => v === 'system' || v === 'light' || v === 'dark', describe: themeName },
   { key: 'accent', label: 'Cor de destaque', valid: (v) => typeof v === 'string' && v in ACCENTS, describe: accentName },
+  { key: 'tema:estilo', label: 'Tema', valid: (v) => v === null || typeof v === 'string', describe: (v) => v ?? 'De origem' },
+  { key: 'tema:destaque', label: 'Cor de destaque livre', valid: (v) => v === null || (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)), describe: (v) => v ?? 'A do tema' },
+  { key: 'home:pagegrids', label: 'Grelha de cada página', valid: (v) => Array.isArray(v) && v.every((g) => g === null || ['auto', '4x6', '5x7', '6x8'].includes(g)), describe: (v: unknown[]) => `${v.filter(Boolean).length} páginas com grelha própria` },
   { key: 'theme:ready', label: 'Tema pronto', valid: (v) => v === null || typeof v === 'string', describe: (v) => v ?? 'Nenhum' },
   {
     key: 'launcher:prefs', label: 'Ecrã inicial, grelha e gaveta', valid: (v) => isObj(v) && (v.hidden === undefined || Array.isArray(v.hidden)),
@@ -73,6 +77,7 @@ async function readCurrent(key: string): Promise<unknown> {
   switch (key) {
     case 'launcher:prefs': return { ...(await getPrefs()) };
     case 'home:pages': return getPages();
+    case 'home:pagegrids': return [...getPageGrids()];
     case 'launcher:dock': return getDock();
     case 'launcher:drawer': return getDrawer();
     case 'launcher:mono': return getMono();
@@ -181,7 +186,10 @@ async function applyValues(data: Record<string, unknown>) {
       case 'theme': if (themeControl.setPref) themeControl.setPref(v as ThemePref); else await save(k, v); break;
       case 'accent': if (themeControl.setAccent) themeControl.setAccent(v as AccentName); else await save(k, v); break;
       case 'launcher:prefs': await setPrefs({ ...DEFAULT_PREFS, ...(v as Partial<LauncherPrefs>) }); break;
-      case 'home:pages': setPages(v as any); break;
+      case 'home:pages': setPages(v as any, { record: true }); break;
+      case 'home:pagegrids': setPageGrids(v as any); break;
+      case 'tema:estilo': if (themeControl.setStyle && typeof v === 'string') themeControl.setStyle(v); else await save(k, v); break;
+      case 'tema:destaque': if (themeControl.setAccentHex) themeControl.setAccentHex(v as string | null); else await save(k, v); break;
       case 'launcher:dock': await setDock(v as DockItem[]); break;
       case 'launcher:drawer': await replaceDrawer(v as any); break;
       case 'launcher:mono': await setMono(v as boolean); break;

@@ -11,6 +11,7 @@ import {
   REPORT_REASONS, blockUser, clearPhone, hideConversation, isMissing, localPhone, myPhone, reportUser, serverCaps, setPhone,
   type Evidence, type PhoneState, type ReportReason,
 } from './backend';
+import { protocolStatus } from './sessoes';
 import { acceptKey, checkKey, fingerprintDigits, formatSafetyNumber, safetyNumber, sameSafetyNumber, setVerified, type Pins } from './crypto';
 import { prepareE2E, useE2E } from './e2e';
 import { cachedKeys, fetchKeys, loadPins, savePins } from './keys';
@@ -62,6 +63,8 @@ export function SecurityScreen() {
   const locked = policy.enabled && policy.apps.includes('chat');
 
   useEffect(() => { if (myId) prepareE2E(myId).catch(() => {}); }, [myId]);
+  const [proto, setProto] = useState<{ prekeys: boolean; sessions: number; groups: number } | null>(null);
+  useEffect(() => { if (myId && e2e.status === 'ready') protocolStatus(myId).then(setProto).catch(() => {}); }, [myId, e2e.status]);
 
   const retry = async () => {
     if (!myId) return;
@@ -84,6 +87,13 @@ export function SecurityScreen() {
             {identity.protectedAtRest
               ? 'A sua chave privada está guardada no cofre do Android (Keystore) e nunca sai deste telefone.'
               : 'Este telefone não tem cofre do Android disponível: a chave privada fica no armazenamento da app, sem a protecção do Keystore. Actualize o NOTHING.'}
+          </T>
+        )}
+        {e2e.status === 'ready' && proto && (
+          <T size={13} muted style={{ marginTop: 8 }}>
+            {proto.prekeys
+              ? `Sigilo futuro activo: cada mensagem usa uma chave nova, apagada depois de usada (catraca dupla). ${proto.sessions} conversas a dois e ${proto.groups} grupos com chaves próprias.`
+              : 'O sigilo futuro (uma chave nova por mensagem) liga-se quando o servidor for actualizado. Até lá, cada mensagem tem uma chave própria embrulhada para cada pessoa.'}
           </T>
         )}
         {(e2e.status === 'error' || e2e.status === 'off-server') && (

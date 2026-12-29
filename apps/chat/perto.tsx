@@ -18,6 +18,7 @@ import {
 } from './nearbyProto';
 import { smsUri } from './phone';
 import { Arrow, Avatar, hora, useSessionValue } from './ui';
+import { setNearbyKeys } from './presenca';
 
 type Line = { id: string; mine: boolean; text: string; at: number; state: 'sending' | 'sent' | 'received' | 'failed' };
 
@@ -70,6 +71,9 @@ export function NearbyScreen() {
   }, [myId]);
 
   const dispatch = useCallback((e: NearbyEvent) => setPeers((cur) => reducePeers(cur, e)), []);
+  // Partilha com as conversas quem está ligado (para "Mensagem para depois: quando estiverem perto" e Conversa Perto).
+  useEffect(() => { setNearbyKeys(peers.filter((p) => p.phase === 'connected' && !!p.key).map((p) => p.key as string)); }, [peers]);
+  useEffect(() => () => setNearbyKeys([]), []);
   const addLine = useCallback((endpointId: string, l: Line) => setLines((cur) => ({ ...cur, [endpointId]: [...(cur[endpointId] ?? []), l].slice(-200) })), []);
   const markLine = useCallback((endpointId: string, id: string, state: Line['state']) => {
     setLines((cur) => ({ ...cur, [endpointId]: (cur[endpointId] ?? []).map((l) => (l.id === id ? { ...l, state } : l)) }));

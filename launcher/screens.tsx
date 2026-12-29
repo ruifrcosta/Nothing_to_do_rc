@@ -25,7 +25,11 @@ import { AmbientesSection, ConfigSection, ContrastSection, GridSection, MotionSe
 import { DataSyncSettings } from './syncSettings';
 import { AdBlockPanel } from './adblock';
 import { limitations, useCapabilities } from '@nothing/core/capabilities';
-import { WidgetGrid, WidgetPicker, addPage, removePage, useTick, usePages } from './home/widgets';
+import { WidgetGrid, WidgetPicker, addPage, redoPages, removePage, undoPages, useHistoryState, useTick, usePages } from './home/widgets';
+import { BAR_POSITIONS, CLOCK_POSITIONS, DOCK_POSITIONS, LAYOUTS, isNewLayout, positionsOf } from './home/ecra/disposicoes';
+import { ClockBlock, DockRail, FloatingBar, HiddenDock, NewLayoutHome } from './home/ecra/disposicoesUi';
+import { HomeGallery } from './home/ecra/galeria';
+import { WidgetFeeders } from './home/ecra/dados';
 import { DrawerOverlay, DrawerPanel, homeStyleFor, useDrawerEntries, useDrawerMotion } from './home/drawer';
 import { deleteFolder, moduleKey, removeDuplicate, useDrawer, type SortMode } from '@nothing/core/launcher';
 import { useBackIntercept } from '@nothing/core/nav';
@@ -74,14 +78,7 @@ function Clock({ big }: { big?: boolean }) {
   );
 }
 
-const STYLES: { id: HomeStyle; label: string; desc: string }[] = [
-  { id: 'widgets', label: 'Widgets', desc: 'Widgets com dados reais. Toque sem largar num widget para editar.' },
-  { id: 'inteligente', label: 'Inteligente', desc: 'Sugere apps conforme a hora e o uso.' },
-  { id: 'grelha', label: 'Grelha', desc: 'Todas as apps do NOTHING numa grelha.' },
-  { id: 'minimal', label: 'Minimal', desc: 'Relógio grande e nomes das apps, sem ícones.' },
-  { id: 'paginas', label: 'Páginas', desc: 'Ecrãs na horizontal, sem deslizar para baixo.' },
-  { id: 'painel', label: 'Painel', desc: 'Só os cartões com a informação do dia.' },
-];
+const STYLES: { id: HomeStyle; label: string; desc: string }[] = LAYOUTS.map((l) => ({ id: l.id, label: l.label, desc: l.novo ? `${l.desc} ${l.umaMao}` : l.desc }));
 
 /** Escolha do estilo do ecrã inicial, ao tocar sem largar no relógio. */
 function StylePicker({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -158,6 +155,7 @@ function HomeInner() {
   const [menu, setMenu] = useState<MenuTarget | null>(null);
   const [picker, setPicker] = useState(false);
   const [widgetPicker, setWidgetPicker] = useState(false);
+  const [gallery, setGallery] = useState<null | 'predefinicoes' | 'disposicao' | 'posicoes'>(null);
   const [page, setPage] = useState(0);
   // Edição do ecrã inicial ao estilo One UI (toque sem largar num espaço vazio) e widget seleccionado.
   const [edit, setEdit] = useState(false);
@@ -169,6 +167,8 @@ function HomeInner() {
   const date = new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' });
   const fade = useFadeIn();
   const style = prefs.style;
+  const pos = positionsOf(prefs);
+  const hist = useHistoryState();
   const homeAnim = useMemo(() => homeStyleFor(motion.progress), [motion.progress]);
   const editAnim = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -298,10 +298,16 @@ function HomeInner() {
           {iconBtn('Definições', () => go(null, 'settings'), moreGlyph)}
         </View>
       </View>
-      <Pressable onLongPress={() => setPicker(true)} delayLongPress={400} accessibilityRole="button" accessibilityLabel="Relógio. Toque sem largar para mudar o estilo do ecrã inicial" style={{ paddingTop: style === 'minimal' ? 24 : 8 }}>
-        {style === 'minimal' ? <Clock big /> : <Clock />}
-      </Pressable>
-      <T muted size={14} style={{ textTransform: 'capitalize', letterSpacing: 0.2 }}>{greeting()}, {date}</T>
+      {pos.clock === 'lado' ? (
+        <View style={{ paddingTop: 8 }}><ClockBlock pos="lado" onLongPress={() => setPicker(true)} /></View>
+      ) : pos.clock !== 'escondido' && (
+        <View style={{ alignItems: pos.clock === 'centro' ? 'center' : 'flex-start', paddingVertical: pos.clock === 'centro' ? 16 : 0 }}>
+          <Pressable onLongPress={() => setPicker(true)} delayLongPress={400} accessibilityRole="button" accessibilityLabel="Relógio. Toque sem largar para mudar o estilo do ecrã inicial" style={{ paddingTop: style === 'minimal' ? 24 : 8 }}>
+            {style === 'minimal' || pos.clock === 'centro' ? <Clock big /> : <Clock />}
+          </Pressable>
+          <T muted size={14} style={{ textTransform: 'capitalize', letterSpacing: 0.2 }}>{greeting()}, {date}</T>
+        </View>
+      )}
     </Animated.View>
   );
 
@@ -317,9 +323,15 @@ function HomeInner() {
   if (style === 'widgets') {
     const pw = Math.min(width, 1100);
     const where = placementFor(wall);
+    const headBottom = where === 'baixo' || pos.clock === 'fundo';
+    const barBottom = where === 'baixo' || pos.bar === 'fundo';
+    const barTop = !barBottom && pos.bar === 'topo';
+    const clockExtra = pos.clock === 'centro' || pos.clock === 'lado'
+      ? <View style={{ maxWidth: 720, width: '100%', alignSelf: 'center', paddingVertical: pos.clock === 'centro' ? 18 : 4 }}><ClockBlock pos={pos.clock} onLongPress={() => setGallery('disposicao')} /></View>
+      : null;
     const head = (
       <Animated.View style={[fade, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', maxWidth: 720, width: '100%', alignSelf: 'center' }]}>
-        <T muted size={13} style={{ textTransform: 'capitalize' }}>{date}</T>
+        <T muted size={13} style={{ textTransform: 'capitalize' }}>{pos.clock === 'escondido' || pos.clock === 'lado' ? '' : date}</T>
         <View style={{ flexDirection: 'row' }}>
           <Pressable onPress={() => go(null, 'search')} accessibilityRole="search" accessibilityLabel="Pesquisar" hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 15, height: 15, borderRadius: 8, borderWidth: 2, borderColor: theme.ink }} />
@@ -338,16 +350,18 @@ function HomeInner() {
               <ScrollView key={i} style={{ width: pw }} scrollEnabled={!busy} {...track(i)} showsVerticalScrollIndicator={false}
                 contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + (edit ? 40 : 8), paddingHorizontal: 20, paddingBottom: DOCK_SPACE + insets.bottom + (edit ? 120 : 24) }}>
                 <Pressable onLongPress={enterEdit} onPress={() => { if (busy) setClearSel((n) => n + 1); }} delayLongPress={450} accessible={false}
-                  style={{ flexGrow: 1, gap: 16, justifyContent: where === 'baixo' && !edit ? 'flex-end' : 'flex-start' }}>
-                  {i === 0 && where !== 'baixo' && !edit && head}
-                  {i === 0 && where !== 'baixo' && !edit && <View style={{ maxWidth: 720, width: '100%', alignSelf: 'center' }}><AgentBlock /></View>}
+                  style={{ flexGrow: 1, gap: 16, justifyContent: (headBottom || barBottom) && !edit ? 'flex-end' : 'flex-start' }}>
+                  {i === 0 && !headBottom && !edit && head}
+                  {i === 0 && !headBottom && !edit && clockExtra}
+                  {i === 0 && barTop && !edit && <View style={{ maxWidth: 720, width: '100%', alignSelf: 'center' }}><AgentBlock /></View>}
                   {i === 0 && !edit && <SetupBanner />}
                   {i === 0 && !edit && <UpdateBanner />}
                   {Math.abs(i - page) <= 1
                     ? <WidgetGrid page={i} editing={edit} scale={edit ? 0.9 : 1} clearSignal={clearSel} onBusyChange={setBusy} onAddWidget={() => setWidgetPicker(true)} />
                     : <View style={{ height: 240 }} />}
-                  {i === 0 && where === 'baixo' && !edit && <View style={{ maxWidth: 720, width: '100%', alignSelf: 'center' }}><AgentBlock /></View>}
-                  {i === 0 && where === 'baixo' && !edit && head}
+                  {i === 0 && barBottom && !edit && <View style={{ maxWidth: 720, width: '100%', alignSelf: 'center' }}><AgentBlock /></View>}
+                  {i === 0 && headBottom && !edit && clockExtra}
+                  {i === 0 && headBottom && !edit && head}
                 </Pressable>
               </ScrollView>
             ))}
@@ -360,6 +374,13 @@ function HomeInner() {
         )}
       </View>
     );
+  } else if (isNewLayout(style)) {
+    content = (
+      <Animated.View style={[{ flex: 1 }, editScale]}>
+        <NewLayoutHome style={style} header={header} items={[...modItems, ...appItems]} suggested={suggested} onMenu={setMenu} onEdit={enterEdit} edit={edit}
+          openDrawer={motion.open} onAddWidget={() => setWidgetPicker(true)} />
+      </Animated.View>
+    );
   } else if (style === 'paginas') {
     const perPage = cols * Math.max(3, Math.floor((height - insets.top - DOCK_SPACE - 140) / 104));
     const all = [...modItems, ...appItems];
@@ -371,7 +392,7 @@ function HomeInner() {
           <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / pw))}>
             <View style={{ width: pw, paddingHorizontal: 20, gap: 14 }}>
               {header}
-              <AgentBlock fallback={search} compact />
+              {pos.bar === 'topo' ? <AgentBlock fallback={search} compact /> : pos.bar === 'fundo' ? null : search}
               <SetupBanner />
               <UpdateBanner />
               <ScrollView contentContainerStyle={{ gap: 14, paddingBottom: DOCK_SPACE }} showsVerticalScrollIndicator={false}><Cards /></ScrollView>
@@ -398,7 +419,7 @@ function HomeInner() {
               <T size={13}>Pré-visualização web. Esta página bloqueia ligações a outros servidores, por isso as fontes em directo aparecem como conteúdo offline.</T>
             </Card>
           )}
-          <AgentBlock fallback={style !== 'minimal' ? search : null} compact={style === 'minimal'} />
+          {pos.bar === 'topo' && <AgentBlock fallback={style !== 'minimal' ? search : null} compact={style === 'minimal'} />}
           <SetupBanner />
           <UpdateBanner />
           {style === 'inteligente' && (
@@ -434,7 +455,8 @@ function HomeInner() {
               <Pressable onPress={motion.open} accessibilityRole="button" style={{ paddingVertical: 8, minHeight: 44 }}><T muted>Todas as apps</T></Pressable>
             </View>
           )}
-          <View style={{ height: DOCK_SPACE + (edit ? 120 : 0) }} />
+          {pos.bar === 'fundo' && <AgentBlock compact />}
+          <View style={{ height: DOCK_SPACE + (edit ? 120 : 0) + (pos.bar === 'flutuante' ? 64 : 0) }} />
         </Screen>
       </Pressable>
     );
@@ -444,7 +466,10 @@ function HomeInner() {
     <View style={{ flex: 1 }} {...swipe.panHandlers}>
       <Animated.View style={[{ flex: 1 }, homeAnim]}>
         {content}
-        {!edit && <Dock onOpenDrawer={motion.open} />}
+        {!edit && pos.dock === 'fundo' && <Dock onOpenDrawer={motion.open} />}
+        {!edit && pos.dock === 'lado' && <DockRail onOpenDrawer={motion.open} />}
+        {!edit && pos.dock === 'escondida' && <HiddenDock onOpenDrawer={motion.open} />}
+        {!edit && pos.bar === 'flutuante' && !motion.isOpen && <FloatingBar dock={pos.dock} />}
         {edit && (
           <EditBar
             widgets={style === 'widgets'}
@@ -454,8 +479,12 @@ function HomeInner() {
               { text: 'Cancelar', style: 'cancel' },
               { text: 'Apagar', style: 'destructive', onPress: () => { removePage(page); setPage(Math.max(0, page - 1)); } },
             ])}
-            onStyle={() => setPicker(true)}
-            onWidgets={() => { if (style !== 'widgets') setPrefs({ style: 'widgets' }); setWidgetPicker(true); }}
+            onStyle={() => setGallery('disposicao')}
+            onGallery={() => setGallery('predefinicoes')}
+            onGrid={() => setGallery('posicoes')}
+            canUndo={hist.canUndo} canRedo={hist.canRedo}
+            onUndo={() => { tap('light'); undoPages(); }} onRedo={() => { tap('light'); redoPages(); }}
+            onWidgets={() => { if (style !== 'widgets' && !isNewLayout(style)) setPrefs({ style: 'widgets' }); setWidgetPicker(true); }}
             onWall={() => { setEdit(false); go(null, 'settings', { section: 'fundo' }); }}
             onThemes={() => { setEdit(false); go('ponto'); }}
             onSettings={() => { setEdit(false); go(null, 'settings', { section: 'inicio' }); }}
@@ -465,25 +494,28 @@ function HomeInner() {
       </Animated.View>
       <AppMenu target={menu} onClose={() => setMenu(null)} />
       <StylePicker open={picker} onClose={() => setPicker(false)} />
-      <WidgetPicker open={widgetPicker} onClose={() => setWidgetPicker(false)} page={page} />
+      <WidgetPicker open={widgetPicker} onClose={() => setWidgetPicker(false)} page={style === 'widgets' ? page : 0} />
+      <HomeGallery open={!!gallery} initial={gallery ?? 'predefinicoes'} key={gallery ?? 'fechada'} onClose={() => setGallery(null)} page={style === 'widgets' ? page : 0} />
+      <WidgetFeeders />
       <DrawerOverlay motion={motion} />
     </View>
   );
 }
 
-function EditPill({ label, onPress, accent }: { label: string; onPress: () => void; accent?: boolean }) {
+function EditPill({ label, onPress, accent, disabled }: { label: string; onPress: () => void; accent?: boolean; disabled?: boolean }) {
   const { theme } = useTheme();
   return (
-    <Pressable onPress={() => { tap('light'); onPress(); }} accessibilityRole="button"
-      style={({ pressed }) => ({ paddingHorizontal: 16, height: 44, borderRadius: 22, justifyContent: 'center', backgroundColor: accent ? theme.accent : theme.card, borderWidth: accent ? 0 : 1, borderColor: theme.line, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+    <Pressable onPress={() => { if (disabled) return; tap('light'); onPress(); }} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }}
+      style={({ pressed }) => ({ paddingHorizontal: 16, height: 44, borderRadius: 22, justifyContent: 'center', backgroundColor: accent ? theme.accent : theme.card, borderWidth: accent ? 0 : 1, borderColor: theme.line, opacity: disabled ? 0.4 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
       <T size={13} weight="600" style={{ color: accent ? theme.accentInk : theme.ink }}>{label}</T>
     </Pressable>
   );
 }
 
 /** Barra de edição do ecrã inicial, como no One UI: fundos, temas, widgets e definições. */
-function EditBar({ widgets, pageCount, onNewPage, onRemovePage, onStyle, onWidgets, onWall, onThemes, onSettings, onDone }: {
-  widgets: boolean; pageCount: number; onNewPage: () => void; onRemovePage: () => void; onStyle: () => void;
+function EditBar({ widgets, pageCount, onNewPage, onRemovePage, onStyle, onGallery, onGrid, canUndo, canRedo, onUndo, onRedo, onWidgets, onWall, onThemes, onSettings, onDone }: {
+  widgets: boolean; pageCount: number; onNewPage: () => void; onRemovePage: () => void; onStyle: () => void; onGallery: () => void; onGrid: () => void;
+  canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void;
   onWidgets: () => void; onWall: () => void; onThemes: () => void; onSettings: () => void; onDone: () => void;
 }) {
   const { theme } = useTheme();
@@ -504,9 +536,13 @@ function EditBar({ widgets, pageCount, onNewPage, onRemovePage, onStyle, onWidge
   return (
     <Animated.View style={[fade, { position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: insets.bottom + 12, paddingHorizontal: 16, gap: 12, alignItems: 'center' }]}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+        <EditPill label="Desfazer" onPress={onUndo} disabled={!canUndo} />
+        <EditPill label="Refazer" onPress={onRedo} disabled={!canRedo} />
         {widgets && <EditPill label="Nova página" onPress={onNewPage} />}
         {widgets && pageCount > 1 && <EditPill label="Apagar esta página" onPress={onRemovePage} />}
-        <EditPill label="Estilo do ecrã" onPress={onStyle} />
+        <EditPill label="Grelha e posições" onPress={onGrid} />
+        <EditPill label="Disposição" onPress={onStyle} />
+        <EditPill label="Predefinições" onPress={onGallery} />
         <EditPill label="Concluído" accent onPress={onDone} />
       </View>
       <Glass strong style={{ borderRadius: 28, width: '100%', maxWidth: 560 }}>
@@ -686,6 +722,13 @@ function HomeSettings() {
       <Chips>{STYLES.map((st) => <Chip key={st.id} label={st.label} active={prefs.style === st.id} onPress={() => setPrefs({ style: st.id })} />)}</Chips>
       <T size={13} muted>{STYLES.find((x) => x.id === prefs.style)?.desc}</T>
       <T size={13} muted>Toque sem largar num espaço vazio do ecrã inicial para editar páginas, widgets, fundo e temas. Toque sem largar num widget para o mover, redimensionar ou remover.</T>
+      <SectionTitle>Posições</SectionTitle>
+      <T size={14} muted>Relógio</T>
+      <Chips>{CLOCK_POSITIONS.map((c) => <Chip key={c.id} label={c.label} active={positionsOf(prefs).clock === c.id} onPress={() => setPrefs({ clockPos: c.id })} />)}</Chips>
+      <T size={14} muted>Barra FDAIE</T>
+      <Chips>{BAR_POSITIONS.map((c) => <Chip key={c.id} label={c.label} active={positionsOf(prefs).bar === c.id} onPress={() => setPrefs({ barPos: c.id })} />)}</Chips>
+      <T size={14} muted>Barra de apps</T>
+      <Chips>{DOCK_POSITIONS.map((c) => <Chip key={c.id} label={c.label} active={positionsOf(prefs).dock === c.id} onPress={() => setPrefs({ dockPos: c.id })} />)}</Chips>
       <GridSection />
       <T size={14} muted>Colunas de apps na gaveta e nas grelhas</T>
       <Chips>{([0, 4, 5, 6] as const).map((v) => <Chip key={v} label={v ? String(v) : 'Automático'} active={prefs.columns === v} onPress={() => setPrefs({ columns: v })} />)}</Chips>

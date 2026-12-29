@@ -77,7 +77,8 @@ export function useE2E(): E2EState {
 }
 
 // ---------------------------------------------------------------------------
-// Leitura das mensagens (com cache em memória: o texto decifrado não é gravado no telefone)
+// Leitura das mensagens e2e1 (cache em memória). A app usa agora sessoes.ts, que guarda o texto decifrado
+// numa cópia local cifrada com a chave do cofre; readMessage fica para compatibilidade.
 // ---------------------------------------------------------------------------
 
 export type Readable =

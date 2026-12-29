@@ -182,7 +182,14 @@ export function openInstalled(a: Pick<InstalledApp, 'package'> & { activity?: st
 
 // ---- preferências do ecrã inicial
 
-export type HomeStyle = 'widgets' | 'grelha' | 'inteligente' | 'minimal' | 'paginas' | 'painel';
+export type HomeStyle = 'widgets' | 'grelha' | 'inteligente' | 'minimal' | 'paginas' | 'painel'
+  | 'editorial' | 'colunas' | 'foco' | 'matriz' | 'periferico' | 'laterais' | 'linha' | 'mosaico';
+/** Posição do relógio no ecrã inicial. */
+export type ClockPos = 'topo' | 'centro' | 'fundo' | 'escondido' | 'lado';
+/** Posição da barra FDAIE: no topo, em baixo, ou a flutuar sobre o conteúdo. */
+export type BarPos = 'topo' | 'fundo' | 'flutuante';
+/** Posição da barra de apps: em baixo, numa coluna lateral, ou escondida (desliza para cima para a ver). */
+export type DockPos = 'fundo' | 'lado' | 'escondida';
 export type IconSize = 'mini' | 'pequeno' | 'medio' | 'grande' | 'enorme';
 /** Ordem da gaveta: alfabética, pelas mais usadas ou pelas instaladas há menos tempo. */
 export type SortMode = 'az' | 'uso' | 'recentes';
@@ -214,10 +221,15 @@ export type LauncherPrefs = {
   /** Quantas apps mostra a barra inferior e o fundo da barra. */
   dockCount: number;
   dockBg: DockBg;
+  /** Posições do relógio, da barra FDAIE e da barra de apps (opcionais nas cópias antigas). */
+  clockPos?: ClockPos;
+  barPos?: BarPos;
+  dockPos?: DockPos;
 };
 export const DEFAULT_PREFS: LauncherPrefs = {
   style: 'widgets', iconSize: 'medio', columns: 0, hidden: [], labels: true, sort: 'az', drawerTabs: true, homeCols: 0,
   homeRows: 0, labelSize: 'medio', margin: 20, widgetRadius: 0, widgetTransparency: null, widgetBlur: false, widgetInk: 'auto', dockCount: 5, dockBg: 'nenhum',
+  clockPos: 'topo', barPos: 'topo', dockPos: 'fundo',
 };
 export const LABEL_PX: Record<LabelSize, number> = { pequeno: 11, medio: 12, grande: 14 };
 export const ICON_SCALE: Record<IconSize, number> = { mini: 0.42, pequeno: 0.5, medio: 0.62, grande: 0.74, enorme: 0.86 };

@@ -1,12 +1,7 @@
-import { getQuoteOfDay } from '@nothing/app-motivacao/quotes';
-import { LearnWidget } from '../learnUi';
 import React, { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, AppState, Easing, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import * as Calendar from 'expo-calendar/legacy';
-import { openSetup } from '@nothing/services/setup/store';
+import { Animated, PanResponder, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { ThemeOverride, useTheme, type Theme } from '@nothing/core/theme';
-import { useBackIntercept, useNav } from '@nothing/core/nav';
-import { usePlayer } from '@nothing/core/player';
+import { useBackIntercept } from '@nothing/core/nav';
 import { load, save } from '@nothing/core/storage';
 import { usePrefs, type InkPref } from '@nothing/core/launcher';
 import { INK_DARK, INK_LIGHT, contrast, parseColor, surfaceFor, underColor, useWall } from '@nothing/core/wallpaper';
@@ -14,46 +9,46 @@ import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AgentActions, DOCK_SPACE } from '../launcherUi';
 import { WIDGET_APPS, appActions } from '../agentico/pesquisa';
-import { openAgentPanel } from '../agentico/store';
 import { listTools } from '@nothing/services/agente/tools';
-import { Ponto } from '@nothing/native';
-import { Chip, Chips, Dot, Row, Sheet, T, blurTarget, tap } from '@nothing/ui/kit';
-import { SPRING, animateValue, isReduced, motionReduced } from '@nothing/ui/motion';
-import { getPlace } from '@nothing/services/geo/location';
-import { describe, getWeather, type Weather } from '@nothing/services/geo/weather';
-import { readEvents } from '@nothing/app-agenda';
-import { QUOTES, dayIndex } from '@nothing/services/offline';
+import { Dot, Sheet, T, blurTarget, tap } from '@nothing/ui/kit';
+import { SPRING, animateValue } from '@nothing/ui/motion';
+import {
+  defaultSpan, getWidgetDef, limitsOf, listWidgetDefs, migratePages, onRegistryChange, presetsFor as registryPresets, registryVersion, validPagesShape,
+  type Placed, type WidgetDef, type WidgetOpts, type WProps,
+} from './widgetRegistry';
+import { clamp, emptyHistory, firstFree, normalize, record, redo as redoH, resolve, sizeOf, spanOf as gridSpan, undo as undoH, type Box, type GridId, type History, type Rect } from './ecra/grelha';
+import { PressCtx, useDeferred } from './ecra/base';
+import { registerOrigem } from './ecra/widgets/origem';
+import { registerHomeWidgets } from './ecra/widgets';
+import { WidgetSettings } from './ecra/definicoesWidget';
 
-/**
- * Motor de widgets do ecrã inicial, editado como no One UI: toque sem largar num widget mostra a moldura
- * com quatro pegas para redimensionar em células e o menu flutuante; arrastar o widget muda-o de célula
- * e os outros afastam-se. Cada widget guarda colunas e linhas (w x h) e desenha-se conforme o espaço.
+export { useTick, usePoller, controlPoll, mediaPoll, type Poller } from './ecra/base';
+export type { Placed, Size, WidgetBg, WidgetOpts, WProps } from './widgetRegistry';
+export { WidgetPicker } from './ecra/adicionar';
+
+/*
+ * Motor de widgets do ecrã inicial, editado como no One UI: toque sem largar num widget mostra a moldura com
+ * quatro pegas para redimensionar em células e o menu flutuante; arrastar o widget muda-o de célula e os outros
+ * afastam-se. Os tipos de widget vêm do registo (widgetRegistry.ts); cada widget guarda colunas e linhas
+ * (w x h) e desenha-se conforme o espaço. Cada mudança fica no histórico (desfazer e refazer).
  */
 
-export type Size = 's' | 'm' | 'l';
-export type WidgetType = 'clock' | 'digital' | 'date' | 'weather' | 'battery' | 'torch' | 'music' | 'event' | 'holiday' | 'quote' | 'fdaie' | 'search' | 'aprende';
-export type WidgetBg = 'cartao' | 'transparente' | 'invertido';
-/** ink e transparency sobrepõem-se às escolhas gerais (Definições, Ecrã inicial); sem eles, seguem-nas. */
-export type WidgetOpts = { bg?: WidgetBg; seconds?: boolean; showDate?: boolean; ink?: InkPref; transparency?: number | null };
-/** size fica por compatibilidade com temas antigos; w, h, x e y mandam quando existem. */
-export type Placed = { id: string; type: WidgetType; size: Size; w?: number; h?: number; x?: number; y?: number; opts?: WidgetOpts };
+registerOrigem();
+registerHomeWidgets();
 
-type Def = { label: string; sizes: Size[]; min: [number, number]; max: [number, number]; round?: boolean; heavy?: boolean; bg?: WidgetBg; options?: ('seconds' | 'date')[] };
-export const WIDGETS: Record<WidgetType, Def> = {
-  clock: { label: 'Relógio analógico', sizes: ['l', 's'], min: [1, 1], max: [4, 4], round: true, bg: 'transparente', options: ['seconds'] },
-  digital: { label: 'Relógio em pontos', sizes: ['m', 'l'], min: [2, 1], max: [4, 2], options: ['date'] },
-  date: { label: 'Data', sizes: ['s', 'm'], min: [1, 1], max: [4, 2] },
-  weather: { label: 'Tempo', sizes: ['m', 's'], min: [1, 1], max: [4, 2], heavy: true },
-  battery: { label: 'Bateria', sizes: ['s'], min: [1, 1], max: [2, 2], round: true },
-  torch: { label: 'Lanterna', sizes: ['s'], min: [1, 1], max: [2, 1], round: true },
-  music: { label: 'Música a tocar', sizes: ['m', 'l'], min: [2, 1], max: [4, 2], heavy: true },
-  event: { label: 'Próximo evento', sizes: ['m', 'l'], min: [2, 1], max: [4, 3], heavy: true },
-  holiday: { label: 'Próximo feriado', sizes: ['s', 'm'], min: [1, 1], max: [4, 1] },
-  quote: { label: 'Frase do dia', sizes: ['m', 'l'], min: [2, 1], max: [4, 3] },
-  fdaie: { label: 'FDAIE', sizes: ['m', 's'], min: [1, 1], max: [4, 1] },
-  aprende: { label: 'Próximas apps', sizes: ['m', 'l'], min: [2, 1], max: [4, 2] },
-  search: { label: 'Pesquisa', sizes: ['m'], min: [2, 1], max: [4, 1] },
-};
+/** Tipo de widget: qualquer tipo registado (os de origem mantêm os nomes de sempre). */
+export type WidgetType = string;
+
+/** Vista do registo como objecto (compatibilidade com o código que lia WIDGETS[tipo]); sempre actual. */
+export const WIDGETS: Record<string, WidgetDef> = new Proxy({} as Record<string, WidgetDef>, {
+  get: (_, k) => (typeof k === 'string' ? getWidgetDef(k) : undefined),
+  has: (_, k) => typeof k === 'string' && !!getWidgetDef(k),
+  ownKeys: () => listWidgetDefs().map((d) => d.type),
+  getOwnPropertyDescriptor: (_, k) => {
+    const d = typeof k === 'string' ? getWidgetDef(k) : undefined;
+    return d ? { enumerable: true, configurable: true, writable: false, value: d } : undefined;
+  },
+});
 
 const DEFAULT_LAYOUT: Placed[] = [
   { id: 'w1', type: 'clock', size: 'l' },
@@ -69,14 +64,19 @@ const DEFAULT_LAYOUT: Placed[] = [
 ];
 
 const KEY = 'home:pages';
+const GRIDS_KEY = 'home:pagegrids';
 let pagesCache: Placed[][] | null = null;
+let history: History<Placed[][]> = emptyHistory(40);
 const listeners = new Set<(l: Placed[][]) => void>();
+const histListeners = new Set<(h: { canUndo: boolean; canRedo: boolean }) => void>();
+const emitHist = () => { const s = { canUndo: history.past.length > 0, canRedo: history.future.length > 0 }; histListeners.forEach((f) => f(s)); };
+
+/** Lê as páginas gravadas em qualquer versão (página única antiga incluída), sem perder ids nem tipos. */
 async function loadPages(): Promise<Placed[][]> {
-  const saved = await load<Placed[][] | null>(KEY, null);
-  if (Array.isArray(saved) && saved.length) return saved.map((p) => (Array.isArray(p) ? p.filter((x) => x && x.type in WIDGETS) : []));
-  // Migração: a disposição de uma só página passa a ser a primeira página.
-  const old = await load<Placed[] | null>('home:widgets', null);
-  return [old ?? DEFAULT_LAYOUT];
+  const saved = migratePages(await load<unknown>(KEY, null));
+  if (saved) return saved;
+  const old = migratePages(await load<unknown>('home:widgets', null));
+  return old ?? [DEFAULT_LAYOUT];
 }
 export function usePages() {
   const [l, setL] = useState<Placed[][]>(pagesCache ?? [DEFAULT_LAYOUT]);
@@ -88,7 +88,9 @@ export function usePages() {
   }, []);
   return l;
 }
-export function setPages(p: Placed[][]) {
+/** Grava as páginas. record guarda o estado anterior para Desfazer (mudanças feitas na edição). */
+export function setPages(p: Placed[][], o: { record?: boolean } = {}) {
+  if (o.record && pagesCache) { history = record(history, pagesCache); emitHist(); }
   pagesCache = p;
   listeners.forEach((f) => f(p));
   save(KEY, p);
@@ -96,511 +98,92 @@ export function setPages(p: Placed[][]) {
 const currentPages = () => pagesCache ?? [DEFAULT_LAYOUT];
 /** Páginas actuais (lidas do armazenamento na primeira vez). */
 export async function getPages(): Promise<Placed[][]> { if (!pagesCache) pagesCache = await loadPages(); return pagesCache; }
-/** Página válida: só widgets conhecidos, com id e tipo. */
-export const validPages = (v: unknown): v is Placed[][] => Array.isArray(v) && v.length > 0 && v.every((p) => Array.isArray(p) && p.every((x) => x && typeof x.id === 'string' && typeof x.type === 'string' && x.type in WIDGETS));
-export const resetLayout = () => setPages([DEFAULT_LAYOUT]);
-export const addPage = () => setPages([...currentPages(), []]);
-export const removePage = (i: number) => { const p = currentPages(); if (p.length > 1) setPages(p.filter((_, k) => k !== i)); };
+/** Forma válida de páginas (configurações importadas e ambientes): ids e tipos em texto; tipos desconhecidos ficam guardados. */
+export const validPages = validPagesShape;
+export const resetLayout = () => setPages([DEFAULT_LAYOUT], { record: true });
+export const addPage = () => { setPages([...currentPages(), []], { record: true }); setPageGrids([...pageGridsCache, null]); };
+export const removePage = (i: number) => {
+  const p = currentPages();
+  if (p.length <= 1) return;
+  setPages(p.filter((_, k) => k !== i), { record: true });
+  setPageGrids(pageGridsCache.filter((_, k) => k !== i));
+};
 function setPageLayout(page: number, l: Placed[]) {
-  setPages(currentPages().map((x, i) => (i === page ? l : x)));
+  setPages(currentPages().map((x, i) => (i === page ? l : x)), { record: true });
 }
 
-/** Junta um widget a uma página (a primeira por omissão; usado também pelo FDAIE). */
-export async function addWidget(type: WidgetType, page = 0) {
+/** Desfazer e refazer a última mudança nas páginas. */
+export function undoPages(): boolean { const r = undoH(history, currentPages()); if (!r) return false; history = r.h; setPages(r.value); emitHist(); return true; }
+export function redoPages(): boolean { const r = redoH(history, currentPages()); if (!r) return false; history = r.h; setPages(r.value); emitHist(); return true; }
+export function useHistoryState() {
+  const [s, setS] = useState({ canUndo: history.past.length > 0, canRedo: history.future.length > 0 });
+  useEffect(() => { histListeners.add(setS); return () => { histListeners.delete(setS); }; }, []);
+  return s;
+}
+
+/** Grelha própria de cada página (null segue a escolha geral). */
+let pageGridsCache: (GridId | null)[] = [];
+const gridListeners = new Set<(g: (GridId | null)[]) => void>();
+load<(GridId | null)[]>(GRIDS_KEY, []).then((v) => { if (Array.isArray(v)) { pageGridsCache = v; gridListeners.forEach((f) => f(v)); } }).catch(() => {});
+export function setPageGrids(g: (GridId | null)[]) { pageGridsCache = g; gridListeners.forEach((f) => f(g)); save(GRIDS_KEY, g); }
+export const getPageGrids = () => pageGridsCache;
+export function setPageGrid(page: number, g: GridId | null) { const next = [...pageGridsCache]; while (next.length <= page) next.push(null); next[page] = g; setPageGrids(next); }
+export function usePageGrids() {
+  const [g, setG] = useState(pageGridsCache);
+  useEffect(() => { gridListeners.add(setG); setG(pageGridsCache); return () => { gridListeners.delete(setG); }; }, []);
+  return g;
+}
+
+/** Volta a desenhar quando um módulo regista um tipo novo de widget. */
+export function useRegistryVersion() {
+  const [v, setV] = useState(registryVersion());
+  useEffect(() => onRegistryChange(() => setV(registryVersion())), []);
+  return v;
+}
+
+/** Junta um widget a uma página no primeiro espaço livre (usado também pelo FDAIE e pela folha de adicionar). */
+export async function addWidget(type: WidgetType, page = 0, span?: [number, number], opts?: WidgetOpts, cols = 4) {
   const pages = pagesCache ?? (await loadPages());
-  const size = WIDGETS[type].sizes[0];
-  setPages(pages.map((p, i) => (i === page ? [...p, { id: `w${Date.now()}`, type, size }] : p)));
+  const [w, h] = span ?? defaultSpan(type, cols);
+  const target = pages[page] ?? [];
+  const at = firstFree(target, cols, w, h);
+  const item: Placed = { id: `w${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`, type, size: sizeOf(w, h), w, h, x: at.x, y: at.y, ...(opts ? { opts } : {}) };
+  setPages(pages.map((p, i) => (i === page ? [...p, item] : p)), { record: true });
+  return item.id;
 }
 
 // ---- grelha: tamanhos e posições
 
-const LEGACY: Record<Size, [number, number]> = { s: [1, 1], m: [2, 1], l: [2, 2] };
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-export function spanOf(p: Placed, cols: number): [number, number] {
-  const d = WIDGETS[p.type];
-  const [lw, lh] = LEGACY[p.size] ?? [1, 1];
-  const maxW = Math.min(d.max[0], cols);
-  return [clamp(p.w ?? lw, Math.min(d.min[0], maxW), maxW), clamp(p.h ?? lh, d.min[1], d.max[1])];
-}
-const sizeOf = (w: number, h: number): Size => (w >= 2 && h >= 2 ? 'l' : w >= 2 ? 'm' : 's');
+export const spanOf = gridSpan;
+/** Posições em células de uma página, para pré-visualizações (Definições, Ambientes, galeria). */
+export const layoutBoxes = (items: Placed[], cols: number) => resolve(items, cols).map((b) => ({ id: b.item.id, type: b.item.type, x: b.x, y: b.y, w: b.w, h: b.h, bg: b.item.opts?.bg ?? getWidgetDef(b.item.type)?.bg ?? 'cartao' }));
+export const presetsFor = (type: string, cols: number) => registryPresets(type, cols);
+/** Nomes dos tipos visíveis, para o FDAIE juntar widgets por nome. Lido no momento (inclui tipos registados depois). */
+export const widgetLabels = () => Object.fromEntries(listWidgetDefs().filter((d) => !d.hidden).map((d) => [d.type, d.label])) as Record<string, string>;
 
-type Box = { item: Placed; x: number; y: number; w: number; h: number };
-type Rect = { x: number; y: number; w: number; h: number };
-
-/**
- * Coloca os widgets na grelha. O que está a ser mexido (fixed) fica onde o dedo o pôs;
- * os outros mantêm a sua célula se couberem, senão passam ao primeiro espaço livre a seguir.
- */
-function resolve(items: Placed[], cols: number, fixed?: Rect & { id: string }): Box[] {
-  const occ: boolean[][] = [];
-  const fits = (x: number, y: number, w: number, h: number) => {
-    if (x < 0 || y < 0 || x + w > cols) return false;
-    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (occ[j]?.[i]) return false;
-    return true;
-  };
-  const mark = (x: number, y: number, w: number, h: number) => { for (let j = y; j < y + h; j++) { occ[j] = occ[j] ?? []; for (let i = x; i < x + w; i++) occ[j][i] = true; } };
-  const out: Box[] = [];
-  const f = fixed ? items.find((i) => i.id === fixed.id) : undefined;
-  if (f && fixed) {
-    const w = Math.min(fixed.w, cols), x = clamp(fixed.x, 0, cols - w), y = Math.max(0, fixed.y);
-    mark(x, y, w, fixed.h);
-    out.push({ item: f, x, y, w, h: fixed.h });
-  }
-  const has = (p: Placed) => typeof p.x === 'number' && typeof p.y === 'number';
-  const rest = items.filter((i) => i !== f).map((it, idx) => ({ it, idx }));
-  rest.sort((a, b) => {
-    const ap = has(a.it), bp = has(b.it);
-    if (ap !== bp) return ap ? -1 : 1;
-    if (ap) return a.it.y! - b.it.y! || a.it.x! - b.it.x! || a.idx - b.idx;
-    return a.idx - b.idx;
-  });
-  for (const { it } of rest) {
-    const [w, h] = spanOf(it, cols);
-    if (has(it)) {
-      const x = clamp(it.x!, 0, cols - w);
-      if (fits(x, it.y!, w, h)) { mark(x, it.y!, w, h); out.push({ item: it, x, y: it.y!, w, h }); continue; }
-    }
-    let done = false;
-    for (let y = has(it) ? it.y! : 0; y < 400 && !done; y++) {
-      for (let x = 0; x <= cols - w; x++) {
-        if (fits(x, y, w, h)) { mark(x, y, w, h); out.push({ item: it, x, y, w, h }); done = true; break; }
-      }
-    }
-  }
-  return out;
+/** Colunas e altura das células de uma página. */
+export function useGridGeometry(page = 0) {
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const prefs = usePrefs();
+  const grids = usePageGrids();
+  const own = grids[page];
+  const gap = 12;
+  const usable = Math.min(width, 720) - 2 * (prefs.margin ?? 20);
+  const g = own === '4x6' ? { c: 4, r: 6 } : own === '5x7' ? { c: 5, r: 7 } : own === '6x8' ? { c: 6, r: 8 } : own === 'auto' ? { c: 0, r: 0 } : { c: prefs.homeCols, r: prefs.homeRows };
+  const cols = g.c || (width >= 600 ? 6 : 4);
+  const cell = (usable - gap * (cols - 1)) / cols;
+  const cellH = g.r ? clamp((height - insets.top - insets.bottom - DOCK_SPACE - 72 - gap * (g.r - 1)) / g.r, cell * 0.6, cell * 1.4) : cell;
+  return { cols, cell, cellH, gap, usable, rows: g.r };
 }
 
-/** Posições em células de uma página, para pré-visualizações (Definições, Ambientes). */
-export const layoutBoxes = (items: Placed[], cols: number) => resolve(items, cols).map((b) => ({ id: b.item.id, type: b.item.type, x: b.x, y: b.y, w: b.w, h: b.h, bg: b.item.opts?.bg ?? WIDGETS[b.item.type].bg ?? 'cartao' }));
+// ---- espaço reservado para tipos que este telefone ainda não conhece
 
-/** Grava as posições resolvidas: o que se vê é o que fica. */
-const normalize = (boxes: Box[]): Placed[] =>
-  [...boxes].sort((a, b) => a.y - b.y || a.x - b.x).map((b) => ({ ...b.item, x: b.x, y: b.y, w: b.w, h: b.h, size: sizeOf(b.w, b.h) }));
-
-/** Tamanhos propostos por "Redimensionar", dentro dos limites de cada widget. */
-const PRESETS: [number, number][] = [[1, 1], [2, 1], [2, 2], [3, 2], [4, 1], [4, 2], [4, 3], [4, 4], [3, 3], [1, 2], [2, 3]];
-function presetsFor(type: WidgetType, cols: number) {
-  const d = WIDGETS[type];
-  return PRESETS.filter(([w, h]) => w >= d.min[0] && h >= d.min[1] && w <= Math.min(d.max[0], cols) && h <= d.max[1]).sort((a, b) => a[0] * a[1] - b[0] * b[1] || a[0] - b[0]);
+function Placeholder({ theme }: WProps) {
+  return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 10 }}><T size={12} muted style={{ textAlign: 'center' }}>Widget indisponível nesta versão</T><View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.line, marginTop: 6 }} /></View>;
 }
-
-// ---- relógio partilhado: um só temporizador por passo, parado com a app em segundo plano
-
-const tickSubs = new Map<number, Set<(d: Date) => void>>();
-const tickTimers = new Map<number, ReturnType<typeof setTimeout>>();
-let appActive = AppState.currentState !== 'background';
-function schedule(step: number) {
-  const t = tickTimers.get(step);
-  if (t) clearTimeout(t);
-  tickTimers.delete(step);
-  const subs = tickSubs.get(step);
-  if (!appActive || !subs || !subs.size) return;
-  const delay = step - (Date.now() % step) + 15;
-  tickTimers.set(step, setTimeout(() => { const d = new Date(); tickSubs.get(step)?.forEach((f) => f(d)); schedule(step); }, delay));
-}
-
-/** Hora actual que só redesenha quem a usa, alinhada ao segundo, minuto ou hora. */
-export function useTick(step: 1000 | 60000 | 3600000) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    let s = tickSubs.get(step);
-    if (!s) { s = new Set(); tickSubs.set(step, s); }
-    s.add(setNow);
-    setNow(new Date());
-    if (s.size === 1) schedule(step);
-    return () => { s!.delete(setNow); if (!s!.size) schedule(step); };
-  }, [step]);
-  return now;
-}
-
-/** Leitura periódica partilhada (bateria, lanterna, música de outras apps): um intervalo para todos os widgets. */
-export type Poller<T> = { subs: Set<(v: T) => void>; value: T; timer: ReturnType<typeof setInterval> | null; sync: () => void; read: () => void };
-const pollers: Poller<any>[] = [];
-function makePoller<T>(ms: number, read: () => T, initial: T): Poller<T> {
-  const p: Poller<T> = {
-    subs: new Set(), value: initial, timer: null,
-    read: () => { try { p.value = read(); p.subs.forEach((f) => f(p.value)); } catch {} },
-    sync: () => {
-      const want = appActive && p.subs.size > 0;
-      if (want && !p.timer) { p.read(); p.timer = setInterval(p.read, ms); }
-      else if (!want && p.timer) { clearInterval(p.timer); p.timer = null; }
-    },
-  };
-  pollers.push(p);
-  return p;
-}
-/** Lê um valor do telefone a intervalos, só com a app à frente e com alguém a ouvir (partilhado com o início agêntico). */
-export function usePoller<T>(p: Poller<T>, enabled = true) {
-  const [v, setV] = useState<T>(p.value);
-  useEffect(() => {
-    if (!enabled) return;
-    p.subs.add(setV);
-    p.sync();
-    setV(p.value);
-    return () => { p.subs.delete(setV); p.sync(); };
-  }, [p, enabled]);
-  return v;
-}
-type Control = ReturnType<NonNullable<typeof Ponto>['controlState']> | null;
-export const controlPoll = makePoller<Control>(15000, () => (Ponto ? Ponto.controlState() : null), null);
-type Media = ReturnType<NonNullable<typeof Ponto>['media']> | null;
-export const mediaPoll = makePoller<Media>(5000, () => { if (!Ponto) return null; const v = Ponto.media(); return v.title ? v : null; }, null);
-
-AppState.addEventListener('change', (s) => {
-  const a = s === 'active';
-  if (a === appActive) return;
-  appActive = a;
-  tickSubs.forEach((subs, step) => {
-    if (a) { const d = new Date(); subs.forEach((f) => f(d)); }
-    schedule(step);
-  });
-  pollers.forEach((p) => p.sync());
-});
-
-/** Monta os widgets pesados (rede, calendário) depois de o ecrã inicial aparecer. */
-function useDeferred(enabled: boolean) {
-  const [ready, setReady] = useState(!enabled);
-  useEffect(() => {
-    if (!enabled) return;
-    // Depois do primeiro desenho, quando o fio de JavaScript fica livre.
-    const ric = (globalThis as any).requestIdleCallback as undefined | ((cb: () => void, o?: { timeout: number }) => number);
-    const cic = (globalThis as any).cancelIdleCallback as undefined | ((id: number) => void);
-    if (ric) { const id = ric(() => setReady(true), { timeout: 600 }); return () => cic?.(id); }
-    const t = setTimeout(() => setReady(true), 120);
-    return () => clearTimeout(t);
-  }, [enabled]);
-  return ready;
-}
-
-/** Toque sem largar dentro de um widget com botões próprios: entra na edição como no resto do widget. */
-const PressCtx = createContext<{ onLongPress?: () => void; onPressOut?: () => void; delayLongPress?: number }>({});
-const usePress = () => useContext(PressCtx);
-
-// ---- widgets
-
-type WProps = { size: Size; w: number; h: number; cell: number; width: number; height: number; theme: Theme; opts: WidgetOpts };
-const caps = { textTransform: 'uppercase' as const, letterSpacing: 1 };
-
-const AnalogClock = memo(function AnalogClock({ width, height, theme, opts }: WProps) {
-  const seconds = opts.seconds !== false;
-  const now = useTick(seconds ? 1000 : 60000);
-  const d = Math.min(width, height) - (opts.bg && opts.bg !== 'transparente' ? 16 : 0);
-  const face = theme.mode === 'dark' ? '#F2F2EF' : '#FFFFFF';
-  const hand = (deg: number, len: number, w: number, color: string) => (
-    <View style={{ position: 'absolute', left: d / 2 - w / 2, top: d / 2 - len, width: w, height: len * 2, transform: [{ rotate: `${deg}deg` }] }}>
-      <View style={{ width: w, height: len, borderRadius: w / 2, backgroundColor: color }} />
-    </View>
-  );
-  const s = now.getSeconds(), m = now.getMinutes() + (seconds ? s / 60 : 0), h = (now.getHours() % 12) + m / 60;
-  return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <View accessible accessibilityLabel={`São ${now.getHours()} e ${now.getMinutes()}`} style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: face }}>
-        {Array.from({ length: 12 }).map((_, i) => {
-          const a = (i * 30 * Math.PI) / 180, r = d / 2 - d * 0.08;
-          const dd = i % 3 === 0 ? d * 0.035 : d * 0.02;
-          return <View key={i} style={{ position: 'absolute', width: dd, height: dd, borderRadius: dd / 2, backgroundColor: '#111111', left: d / 2 + r * Math.sin(a) - dd / 2, top: d / 2 - r * Math.cos(a) - dd / 2 }} />;
-        })}
-        {hand(h * 30, d * 0.24, d * 0.035, '#111111')}
-        {hand(m * 6, d * 0.36, d * 0.025, '#111111')}
-        {seconds && hand(s * 6, d * 0.4, Math.max(1.5, d * 0.008), theme.accent)}
-        <View style={{ position: 'absolute', left: d / 2 - d * 0.03, top: d / 2 - d * 0.03, width: d * 0.06, height: d * 0.06, borderRadius: d * 0.03, backgroundColor: theme.accent }} />
-      </View>
-    </View>
-  );
-});
-
-const DigitalClock = memo(function DigitalClock({ h, width, height, theme, opts }: WProps) {
-  const now = useTick(60000);
-  const hh = String(now.getHours()).padStart(2, '0'), mm = String(now.getMinutes()).padStart(2, '0');
-  const showDate = opts.showDate ?? h >= 2;
-  const fs = Math.min(height * (showDate ? 0.5 : 0.64), width / 3.1);
-  return (
-    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-      <Dot size={fs} accessibilityLabel={`São ${hh} e ${mm}`}>{hh}<Dot size={fs} color={theme.accent}>:</Dot>{mm}</Dot>
-      {showDate && <T muted size={Math.min(16, height * 0.12)} style={{ textTransform: 'capitalize' }}>{now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}</T>}
-    </View>
-  );
-});
-
-const DateW = memo(function DateW({ w, h, width, height }: WProps) {
-  const now = useTick(60000);
-  const wide = w >= 2;
-  const big = Math.min(height * (h >= 2 ? 0.42 : 0.5), wide ? width / 2.6 : width * 0.55);
-  return (
-    <View style={{ flex: 1, flexDirection: wide && h < 2 ? 'row' : 'column', alignItems: 'center', justifyContent: 'center', gap: wide ? 12 : 0, padding: 8 }}>
-      <Dot size={big}>{now.getDate()}</Dot>
-      <T size={13} muted numberOfLines={2} style={[caps, { textAlign: 'center' }]}>
-        {wide ? now.toLocaleDateString('pt-PT', { weekday: 'long', month: 'long' }) : now.toLocaleDateString('pt-PT', { weekday: 'short' }).replace('.', '')}
-      </T>
-    </View>
-  );
-});
-
-const WeatherW = memo(function WeatherW({ w, h, width, height }: WProps) {
-  const [wx, setW] = useState<(Weather & { label: string }) | null>(null);
-  const [err, setErr] = useState(false);
-  const [n, setN] = useState(0);
-  const press = usePress();
-  useEffect(() => {
-    let alive = true;
-    setErr(false);
-    getPlace().then(async (p) => { const r = await getWeather(p.lat, p.lon); if (alive) setW({ ...r, label: p.approximate ? p.label : 'Aqui' }); }).catch(() => { if (alive) setErr(true); });
-    return () => { alive = false; };
-  }, [n]);
-  if (!wx) {
-    return (
-      <Pressable onPress={() => { if (err) setN((x) => x + 1); }} {...press} accessibilityRole="button" style={{ flex: 1, justifyContent: 'center', padding: 14 }}>
-        <T muted size={13}>{err ? 'Tempo indisponível. Toque para tentar de novo.' : 'A ler o tempo'}</T>
-      </Pressable>
-    );
-  }
-  const t = Math.min(height * 0.42, width * (w >= 2 ? 0.26 : 0.36));
-  if (w < 2) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Dot size={t}>{Math.round(wx.temp)}°</Dot><T size={11} muted numberOfLines={1}>{describe(wx.code)}</T></View>;
-  return (
-    <View style={{ flex: 1, padding: 16, justifyContent: 'space-between' }}>
-      <T size={12} muted style={caps} numberOfLines={1}>{wx.label}</T>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-        <Dot size={t}>{Math.round(wx.temp)}°</Dot>
-        <View style={{ alignItems: 'flex-end', flexShrink: 1 }}>
-          <T size={h >= 2 ? 15 : 13} numberOfLines={1}>{describe(wx.code)}</T>
-          <T size={12} muted>Máx. {Math.round(wx.max)}°, mín. {Math.round(wx.min)}°</T>
-        </View>
-      </View>
-    </View>
-  );
-});
-
-const BatteryW = memo(function BatteryW({ w, width, height, theme }: WProps) {
-  const s = usePoller(controlPoll);
-  const pct = s?.battery ?? null;
-  const d = Math.min(height, w >= 2 ? height : width);
-  const n = 20, r = d / 2 - d * 0.1;
-  return (
-    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }} accessible accessibilityLabel={pct == null ? 'Bateria' : `Bateria a ${pct} por cento`}>
-      <View style={{ width: d, height: d, alignItems: 'center', justifyContent: 'center' }}>
-        {Array.from({ length: n }).map((_, i) => {
-          const a = (i / n) * 2 * Math.PI, on = pct != null && i / n < pct / 100, dd = d * 0.045;
-          return <View key={i} style={{ position: 'absolute', width: dd, height: dd, borderRadius: dd / 2, left: d / 2 + r * Math.sin(a) - dd / 2, top: d / 2 - r * Math.cos(a) - dd / 2, backgroundColor: on ? (pct! <= 15 ? theme.accent : theme.ink) : theme.line }} />;
-        })}
-        <Dot size={d * 0.24}>{pct == null ? '--' : pct}</Dot>
-        {w < 2 && <T size={10} muted>{s?.charging ? 'a carregar' : '%'}</T>}
-      </View>
-      {w >= 2 && <View style={{ flexShrink: 1 }}><T weight="600">Bateria</T><T size={13} muted>{pct == null ? 'Sem leitura' : s?.charging ? `${pct}%, a carregar` : `${pct}%`}</T></View>}
-    </View>
-  );
-});
-
-const TorchW = memo(function TorchW({ w, width, height, theme }: WProps) {
-  const s = usePoller(controlPoll);
-  const press = usePress();
-  const on = !!s?.torch;
-  const d = Math.min(height, w >= 2 ? height : width);
-  return (
-    <Pressable onPress={() => { if (!Ponto) return; tap('light'); try { Ponto.setTorch(!on); } catch {} controlPoll.read(); }} {...press} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel="Lanterna"
-      style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, borderRadius: d, backgroundColor: on ? theme.accent : 'transparent' }}>
-      <View style={{ width: d * 0.3, height: d * 0.3, borderRadius: d * 0.15, borderWidth: d * 0.04, borderColor: on ? '#FFFFFF' : theme.accent, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ width: d * 0.08, height: d * 0.08, borderRadius: d * 0.04, backgroundColor: on ? '#FFFFFF' : theme.accent }} />
-      </View>
-      {w >= 2 && <T weight="600" style={{ color: on ? '#FFFFFF' : theme.ink }}>{on ? 'Lanterna ligada' : 'Lanterna'}</T>}
-    </Pressable>
-  );
-});
-
-const MusicW = memo(function MusicW({ h, theme }: WProps) {
-  const p = usePlayer();
-  const { go } = useNav();
-  const press = usePress();
-  const ext = usePoller(mediaPoll, !p.track);
-  const title = p.track?.title ?? ext?.title ?? 'Nada a tocar';
-  const sub = p.track?.subtitle ?? ext?.artist ?? 'Toque para abrir a Música';
-  const playing = p.track ? p.playing : !!ext?.playing;
-  const tall = h >= 2;
-  const ctl = !p.track && !!ext?.active;
-  const media = (a: 'previous' | 'toggle' | 'next') => { try { Ponto?.mediaAction(a); } catch {} mediaPoll.read(); };
-  const toggle = () => { tap('light'); if (p.track) p.toggle(); else if (ctl) media('toggle'); else go('audio'); };
-  const btn = (label: string, onPress: () => void, child: React.ReactNode, solid = false) => (
-    <Pressable onPress={onPress} {...press} accessibilityRole="button" accessibilityLabel={label} hitSlop={8}
-      style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: solid ? theme.invert : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{child}</Pressable>
-  );
-  const playIcon = playing
-    ? <View style={{ flexDirection: 'row', gap: 4 }}><View style={{ width: 4, height: 14, backgroundColor: theme.onInvert, borderRadius: 1 }} /><View style={{ width: 4, height: 14, backgroundColor: theme.onInvert, borderRadius: 1 }} /></View>
-    : <View style={{ marginLeft: 3, width: 0, height: 0, borderTopWidth: 8, borderBottomWidth: 8, borderLeftWidth: 13, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: theme.onInvert }} />;
-  const skip = (next: boolean) => (
-    <View style={{ flexDirection: next ? 'row' : 'row-reverse', alignItems: 'center' }}>
-      <View style={next
-        ? { width: 0, height: 0, borderTopWidth: 6, borderBottomWidth: 6, borderLeftWidth: 9, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: theme.ink }
-        : { width: 0, height: 0, borderTopWidth: 6, borderBottomWidth: 6, borderRightWidth: 9, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderRightColor: theme.ink }} />
-      <View style={{ width: 2, height: 12, backgroundColor: theme.ink }} />
-    </View>
-  );
-  return (
-    <Pressable onPress={() => (p.track ? go('audio', 'player') : go('audio'))} {...press} style={{ flex: 1, padding: 14, flexDirection: tall ? 'column' : 'row', alignItems: tall ? 'stretch' : 'center', justifyContent: 'space-between', gap: 10 }} accessibilityRole="button" accessibilityLabel={`${title}. Abrir a Música`}>
-      <View style={{ flex: tall ? 0 : 1 }}>
-        <Bars playing={playing} color={theme.accent} />
-        <T size={tall ? 17 : 14} weight="600" numberOfLines={tall ? 2 : 1} style={{ marginTop: 6 }}>{title}</T>
-        <T size={12} muted numberOfLines={1}>{sub}</T>
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: tall ? 'flex-end' : 'center', gap: 4 }}>
-        {tall && ctl && btn('Anterior', () => media('previous'), skip(false))}
-        {btn(playing ? 'Pausa' : 'Tocar', toggle, playIcon, true)}
-        {tall && ctl && btn('Seguinte', () => media('next'), skip(true))}
-      </View>
-    </Pressable>
-  );
-});
-
-/** Barras animadas do leitor; param quando nada toca ou quando o movimento está reduzido. */
-function Bars({ playing, color }: { playing: boolean; color: string }) {
-  const vals = useRef([0, 1, 2, 3].map(() => new Animated.Value(0.3))).current;
-  useEffect(() => {
-    let loop: Animated.CompositeAnimation | null = null;
-    let alive = true;
-    motionReduced().then((reduce) => {
-      if (!alive || !playing || reduce) return;
-      loop = Animated.loop(Animated.parallel(vals.map((v, i) => Animated.sequence([
-        Animated.timing(v, { toValue: 1, duration: 260 + i * 70, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-        Animated.timing(v, { toValue: 0.3, duration: 260 + i * 70, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      ]))));
-      loop.start();
-    });
-    return () => { alive = false; loop?.stop(); };
-  }, [playing, vals]);
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 16 }}>
-      {vals.map((v, i) => <Animated.View key={i} style={{ width: 4, height: 16, borderRadius: 2, backgroundColor: color, transform: [{ scaleY: v }] }} />)}
-    </View>
-  );
-}
-
-type Ev = { title: string; when: string };
-const EventW = memo(function EventW({ h, theme }: WProps) {
-  const { go } = useNav();
-  const press = usePress();
-  const [st, setSt] = useState<{ kind: 'loading' | 'denied' | 'none' | 'ok'; list?: Ev[]; total?: number }>({ kind: 'loading' });
-  // Relê ao voltar ao NOTHING: depois de autorizar o calendário na configuração, o widget mostra logo os eventos.
-  const [again, setAgain] = useState(0);
-  useEffect(() => {
-    if (st.kind !== 'denied') return;
-    const sub = AppState.addEventListener('change', (a) => { if (a === 'active') setAgain((n) => n + 1); });
-    return () => sub.remove();
-  }, [st.kind]);
-  useEffect(() => {
-    if (Platform.OS === 'web') { setSt({ kind: 'none' }); return; }
-    let alive = true;
-    Calendar.getCalendarPermissionsAsync().then(async (p) => {
-      if (p.status !== 'granted') { if (alive) setSt({ kind: 'denied' }); return; }
-      const r = await readEvents(7);
-      const next = r.events.filter((e) => e.end.getTime() > Date.now());
-      if (!alive) return;
-      if (!next.length) { setSt({ kind: 'none' }); return; }
-      const today = new Date().toDateString();
-      const list = next.slice(0, 6).map((e) => {
-        const day = e.start.toDateString() === today ? 'Hoje' : e.start.toLocaleDateString('pt-PT', { weekday: 'short' }).replace('.', '');
-        return { title: e.title, when: e.allDay ? day : `${day}, ${e.start.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}` };
-      });
-      setSt({ kind: 'ok', list, total: next.length });
-    }).catch(() => { if (alive) setSt({ kind: 'none' }); });
-    return () => { alive = false; };
-  }, [again]);
-  const show = Math.max(1, h * 2 - 1);
-  const first = st.list?.[0];
-  const many = st.kind === 'ok' && h >= 2;
-  return (
-    <Pressable onPress={() => { if (st.kind === 'denied' && openSetup('calendario')) return; go('calendar'); }} {...press} accessibilityRole="button" style={{ flex: 1, padding: 16, justifyContent: many ? 'flex-start' : 'space-between', gap: many ? 8 : 0 }}>
-      <T size={12} muted style={caps}>{st.kind === 'ok' && !many ? first!.when : 'Agenda'}</T>
-      {many ? (
-        st.list!.slice(0, show).map((e, i, arr) => (
-          <View key={i} style={{ flexDirection: 'row', gap: 10, alignItems: 'baseline', paddingBottom: 6, borderBottomWidth: i < arr.length - 1 ? StyleSheet.hairlineWidth : 0, borderColor: theme.line }}>
-            <T size={12} muted style={{ width: 86 }} numberOfLines={1}>{e.when}</T>
-            <T size={15} weight="600" numberOfLines={1} style={{ flex: 1 }}>{e.title}</T>
-          </View>
-        ))
-      ) : (
-        <T size={15} weight="600" numberOfLines={2}>
-          {st.kind === 'ok' ? first!.title : st.kind === 'denied' ? 'Configurar o calendário' : st.kind === 'loading' ? 'A ler a agenda' : 'Sem eventos nos próximos dias'}
-        </T>
-      )}
-      {many && st.total! > show && <T size={12} muted>Mais {st.total! - show} esta semana</T>}
-    </Pressable>
-  );
-});
-
-const FERIADOS_AO: [number, number, string][] = [
-  [1, 1, 'Ano Novo'], [2, 4, 'Início da Luta Armada'], [3, 8, 'Dia da Mulher'], [3, 23, 'Libertação da África Austral'], [4, 4, 'Dia da Paz'],
-  [5, 1, 'Dia do Trabalhador'], [9, 17, 'Dia do Fundador da Nação'], [11, 2, 'Dia dos Finados'], [11, 11, 'Dia da Independência'], [12, 25, 'Natal'],
-];
-function nextHoliday(from = new Date()) {
-  const t0 = new Date(from.getFullYear(), from.getMonth(), from.getDate()).getTime();
-  const all = [0, 1].flatMap((k) => FERIADOS_AO.map(([m, d, n]) => ({ n, t: new Date(from.getFullYear() + k, m - 1, d).getTime() })));
-  const nx = all.filter((x) => x.t >= t0).sort((a, b) => a.t - b.t)[0];
-  return { name: nx.n, days: Math.round((nx.t - t0) / 86400000) };
-}
-
-const HolidayW = memo(function HolidayW({ w, width, height, theme }: WProps) {
-  const hd = nextHoliday(useTick(3600000));
-  const big = Math.min(height * 0.4, width * (w >= 2 ? 0.22 : 0.4));
-  return (
-    <View style={{ flex: 1, padding: 12, flexDirection: w >= 2 ? 'row' : 'column', gap: w >= 2 ? 12 : 0, justifyContent: 'center', alignItems: 'center' }} accessible accessibilityLabel={`${hd.name} daqui a ${hd.days} dias`}>
-      <Dot size={big}>{hd.days === 0 ? 'Hoje' : hd.days}<Dot size={big * 0.48} color={theme.accent}>{hd.days ? 'd' : ''}</Dot></Dot>
-      <T size={w >= 2 ? 14 : 11} muted numberOfLines={2} style={{ textAlign: w >= 2 ? 'left' : 'center', flexShrink: 1 }}>{hd.name}</T>
-    </View>
-  );
-});
-
-const QuoteW = memo(function QuoteW({ w, h }: WProps) {
-  const q = getQuoteOfDay() as any;
-  const { go } = useNav();
-  const press = usePress();
-  const big = h >= 2;
-  return (
-    <Pressable onPress={() => go('motivation')} {...press} accessibilityRole="button" style={{ flex: 1, padding: 16, justifyContent: 'space-between' }}>
-      <T size={big ? (w >= 4 ? 20 : 17) : 14} numberOfLines={big ? h * 3 : 3}>{q.q ?? q.text}</T>
-      <T size={12} muted numberOfLines={1}>{q.a ?? q.author}</T>
-    </Pressable>
-  );
-});
-
-const LearnW = memo(function LearnW({ height }: WProps) { return <LearnWidget height={height} />; });
-
-const FdaieW = memo(function FdaieW({ w, theme }: WProps) {
-  const press = usePress();
-  const pulse = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    let loop: Animated.CompositeAnimation | null = null;
-    let alive = true;
-    motionReduced().then((r) => {
-      if (r || !alive) return;
-      loop = Animated.loop(Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      ]));
-      loop.start();
-    });
-    return () => { alive = false; loop?.stop(); };
-  }, [pulse]);
-  return (
-    <Pressable onPress={() => openAgentPanel({ kind: 'escrever' })} onLongPress={() => openAgentPanel({ kind: 'escrever', voice: true })} {...press} accessibilityRole="button" accessibilityLabel="Abrir a barra FDAIE" accessibilityHint="Toque sem largar para falar" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: w < 2 ? 'center' : 'flex-start', paddingHorizontal: 16, gap: 12 }}>
-      <Animated.View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: theme.accent, transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.25] }) }] }} />
-      {w >= 2 && <View style={{ flex: 1 }}><Dot size={20}>FDAIE</Dot><T size={12} muted numberOfLines={1}>Peça ou descreva um objectivo</T></View>}
-    </Pressable>
-  );
-});
-
-const SearchW = memo(function SearchW({ theme }: WProps) {
-  const { go } = useNav();
-  const press = usePress();
-  return (
-    <Pressable onPress={() => go(null, 'search')} {...press} accessibilityRole="search" accessibilityLabel="Pesquisar" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 10 }}>
-      <View style={{ width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: theme.ink }} />
-      <T muted>Pesquisar</T>
-    </Pressable>
-  );
-});
-
-const RENDER: Record<WidgetType, React.ComponentType<WProps>> = {
-  clock: AnalogClock, digital: DigitalClock, date: DateW, weather: WeatherW, battery: BatteryW, torch: TorchW,
-  music: MusicW, event: EventW, holiday: HolidayW, quote: QuoteW, fdaie: FdaieW, search: SearchW, aprende: LearnW,
-};
+const placeholderDef = (type: string): WidgetDef => ({ type, label: 'Widget indisponível', family: 'ferramentas', sizes: ['1x1', '2x2', '4x4'], defaultSize: '2x2', render: Placeholder, hidden: true });
+export const defOf = (type: string): WidgetDef => getWidgetDef(type) ?? placeholderDef(type);
 
 // ---- caixa de cada widget
 
@@ -617,25 +200,14 @@ const LookCtx = createContext<Look>({ under: '#000000', wall: false, transparenc
 
 const toHexColor = (c: string) => { const [r, g, b] = parseColor(c); return '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join(''); };
 
-const WidgetBox = memo(function WidgetBox(p: BoxProps) {
+/** Superfície e cores de um widget (fundo, texto com contraste automático, transparência). */
+export function useWidgetSurface(type: string, opts: WidgetOpts) {
   const { theme } = useTheme();
   const look = useContext(LookCtx);
-  const def = WIDGETS[p.item.type];
-  const W = RENDER[p.item.type];
-  const opts = p.item.opts ?? {};
+  const def = defOf(type);
   const bg = opts.bg ?? def.bg ?? 'cartao';
-  const ready = useDeferred(!!def.heavy);
-  const pos = useRef(new Animated.ValueXY({ x: p.left, y: p.top })).current;
-  const first = useRef(true);
-  useEffect(() => { p.register(p.item.id, pos); return () => p.register(p.item.id, null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (first.current) { first.current = false; return; }
-    if (p.dragging) return;
-    animateValue(pos, { x: p.left, y: p.top }, { spring: SPRING.ui });
-  }, [p.left, p.top]); // eslint-disable-line react-hooks/exhaustive-deps
   const inkPref: InkPref = opts.ink ?? look.ink;
   const tr = opts.transparency !== undefined ? opts.transparency : look.transparency;
-  // Contraste automático: cor do texto e opacidade escolhidas para 4,5:1; as escolhas manuais mandam quando existem.
   const surf = useMemo(() => {
     if (bg === 'invertido') return null;
     if (bg === 'transparente') {
@@ -653,11 +225,57 @@ const WidgetBox = memo(function WidgetBox(p: BoxProps) {
     const lightText = surf.ink === INK_LIGHT;
     return { card: surf.card, ink: surf.ink, muted: surf.muted, soft: surf.soft, line: surf.line, invert: surf.ink, onInvert: lightText ? INK_DARK : INK_LIGHT };
   }, [bg, theme, surf]);
-  // Os widgets estão dentro do alvo da desfocagem (BlurTargetView do App.tsx): uma desfocagem aqui faria o Android
-  // desenhar o alvo dentro de si mesmo e fechar a app (ver Glass em packages/ui/kit.tsx). Com o fundo do Android
-  // visível, por trás do widget só há esse fundo, que fica fora do alvo: a desfocagem nem se via.
-  const blur = false;
   const wTheme = useMemo(() => (patch ? { ...theme, ...patch } : theme), [patch, theme]);
+  const background = bg === 'transparente' ? 'transparent' : bg === 'invertido' ? theme.invert : (surf?.card ?? theme.card);
+  // Linha fina dos temas com superfície de cartão ou contorno (tokens do tema), excepto nos widgets transparentes.
+  const border = bg === 'cartao' && (theme.surface === 'cartao' || theme.surface === 'contorno') ? { borderWidth: Math.max(StyleSheet.hairlineWidth, Math.min(theme.stroke, 2)), borderColor: surf?.line ?? theme.line } : null;
+  return { def, bg, patch, wTheme, background, border };
+}
+
+/** Desenha um widget registado num tamanho em píxeis, fora da grelha (disposições, pilhas, pré-visualizações). */
+export const WidgetView = memo(function WidgetView({ type, w, h, width, height, opts, radius, preview, accessibilityLabel, onLongPress }: {
+  type: string; w: number; h: number; width: number; height: number; opts?: WidgetOpts; radius?: number; preview?: boolean; accessibilityLabel?: string; onLongPress?: () => void;
+}) {
+  const { theme } = useTheme();
+  const o = opts ?? {};
+  const s = useWidgetSurface(type, o);
+  const ready = useDeferred(!!s.def.heavy && !preview);
+  const W = s.def.render;
+  const r = radius ?? Math.min(theme.r?.l ?? 28, Math.min(width / w, height / h) * 0.42);
+  const press = useMemo(() => ({ onLongPress, delayLongPress: 400 }), [onLongPress]);
+  const content = (
+    <View style={{ flex: 1 }} pointerEvents={preview ? 'none' : 'auto'}>
+      <PressCtx.Provider value={press}>
+        {ready ? <W size={sizeOf(w, h)} w={w} h={h} cell={Math.min(width / w, height / h)} width={width} height={height} theme={s.wTheme} opts={o} preview={preview} /> : <View style={{ flex: 1 }} />}
+      </PressCtx.Provider>
+    </View>
+  );
+  return (
+    <View accessibilityLabel={accessibilityLabel} style={[{ width, height, borderRadius: s.def.round && w === h ? Math.min(width, height) / 2 : r, backgroundColor: s.background, overflow: 'hidden' }, s.border]}>
+      {s.patch ? <ThemeOverride patch={s.patch}>{content}</ThemeOverride> : content}
+      {!ready && <View style={{ position: 'absolute', alignSelf: 'center', top: height / 2 - 3, width: 6, height: 6, borderRadius: 3, backgroundColor: theme.line }} />}
+    </View>
+  );
+});
+
+const WidgetBox = memo(function WidgetBox(p: BoxProps) {
+  const { theme } = useTheme();
+  const opts = p.item.opts ?? {};
+  const s = useWidgetSurface(p.item.type, opts);
+  const def = s.def;
+  const W = def.render;
+  const ready = useDeferred(!!def.heavy);
+  const pos = useRef(new Animated.ValueXY({ x: p.left, y: p.top })).current;
+  const first = useRef(true);
+  useEffect(() => { p.register(p.item.id, pos); return () => p.register(p.item.id, null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (p.dragging) return;
+    animateValue(pos, { x: p.left, y: p.top }, { spring: SPRING.ui });
+  }, [p.left, p.top]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Os widgets estão dentro do alvo da desfocagem (BlurTargetView do App.tsx): uma desfocagem aqui faria o Android
+  // desenhar o alvo dentro de si mesmo e fechar a app (ver Glass em packages/ui/kit.tsx).
+  const blur = false;
   const id = p.item.id;
   const press = useMemo(() => ({ onLongPress: () => p.onLongPress(id), onPressOut: () => p.onPressOut(id), delayLongPress: 350 }), [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const round = def.round && p.w === p.h;
@@ -666,7 +284,7 @@ const WidgetBox = memo(function WidgetBox(p: BoxProps) {
     <View style={{ flex: 1 }} pointerEvents={p.editing || p.selected ? 'none' : 'auto'}>
       <PressCtx.Provider value={press}>
         {ready
-          ? <W size={sizeOf(p.w, p.h)} w={p.w} h={p.h} cell={p.cell} width={p.wPx} height={p.hPx} theme={wTheme} opts={opts} />
+          ? <W size={sizeOf(p.w, p.h)} w={p.w} h={p.h} cell={p.cell} width={p.wPx} height={p.hPx} theme={s.wTheme} opts={opts} />
           : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.line }} /></View>}
       </PressCtx.Provider>
     </View>
@@ -675,9 +293,9 @@ const WidgetBox = memo(function WidgetBox(p: BoxProps) {
     <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: p.wPx, height: p.hPx, zIndex: p.selected || p.dragging ? 10 : 1, transform: [...pos.getTranslateTransform(), { scale: p.dragging ? 1.04 : 1 }] }}>
       <Pressable onLongPress={press.onLongPress} onPressIn={() => p.onPressIn(id)} onPressOut={press.onPressOut} delayLongPress={350}
         accessibilityRole="button" accessibilityLabel={def.label} accessibilityHint="Toque sem largar para mover, redimensionar ou remover"
-        style={{ flex: 1, borderRadius: radius, backgroundColor: bg === 'transparente' ? 'transparent' : bg === 'invertido' ? theme.invert : (surf?.card ?? theme.card), overflow: 'hidden', opacity: p.dragging ? 0.92 : 1 }}>
-        {blur && <BlurView style={StyleSheet.absoluteFill} intensity={45} tint={(patch?.ink ?? theme.ink) === INK_DARK ? 'light' : 'dark'} blurMethod="dimezisBlurViewSdk31Plus" blurTarget={blurTarget as any} blurReductionFactor={4} />}
-        {patch ? <ThemeOverride patch={patch}>{content}</ThemeOverride> : content}
+        style={[{ flex: 1, borderRadius: radius, backgroundColor: s.background, overflow: 'hidden', opacity: p.dragging ? 0.92 : 1 }, s.border]}>
+        {blur && <BlurView style={StyleSheet.absoluteFill} intensity={45} tint={(s.patch?.ink ?? theme.ink) === INK_DARK ? 'light' : 'dark'} blurMethod="dimezisBlurViewSdk31Plus" blurTarget={blurTarget as any} blurReductionFactor={4} />}
+        {s.patch ? <ThemeOverride patch={s.patch}>{content}</ThemeOverride> : content}
       </Pressable>
     </Animated.View>
   );
@@ -701,12 +319,13 @@ function Handle({ side, rect, onStart, onMove, onEnd }: {
     onPanResponderTerminate: () => live.current.onEnd(),
     onPanResponderTerminationRequest: () => false,
   })).current;
-  const d = 18;
+  const vertical = side === 'top' || side === 'bottom';
+  const lw = vertical ? 34 : 10, lh = vertical ? 10 : 34;
   const cx = side === 'left' ? rect.left : side === 'right' ? rect.left + rect.width : rect.left + rect.width / 2;
   const cy = side === 'top' ? rect.top : side === 'bottom' ? rect.top + rect.height : rect.top + rect.height / 2;
   return (
-    <View {...pan.panHandlers} accessibilityLabel={side === 'top' || side === 'bottom' ? 'Pega para mudar a altura' : 'Pega para mudar a largura'} hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
-      style={{ position: 'absolute', left: cx - d / 2, top: cy - d / 2, width: d, height: d, borderRadius: d / 2, backgroundColor: theme.accent, borderWidth: 3, borderColor: '#FFFFFF', zIndex: 30 }} />
+    <View {...pan.panHandlers} accessibilityLabel={vertical ? 'Pega para mudar a altura' : 'Pega para mudar a largura'} hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
+      style={{ position: 'absolute', left: cx - lw / 2, top: cy - lh / 2, width: lw, height: lh, borderRadius: 5, backgroundColor: theme.accent, borderWidth: 2, borderColor: '#FFFFFF', zIndex: 30 }} />
   );
 }
 
@@ -715,11 +334,10 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
   onBusyChange?: (busy: boolean) => void; onAddWidget?: () => void;
 }) {
   const { theme } = useTheme();
-  const { width, height } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
   const prefs = usePrefs();
   const wall = useWall();
   const pages = usePages();
+  useRegistryVersion();
   const layout = useMemo(() => pages[page] ?? [], [pages, page]);
   const [sel, setSel] = useState<string | null>(null);
   const [preview, setPreviewState] = useState<Box[] | null>(null);
@@ -727,13 +345,7 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
   const [settings, setSettings] = useState<string | null>(null);
   const [agentFor, setAgentFor] = useState<string | null>(null);
   const [menuW, setMenuW] = useState(280);
-  const gap = 12;
-  const usable = Math.min(width, 720) - 2 * (prefs.margin ?? 20);
-  const cols = prefs.homeCols || (width >= 600 ? 6 : 4);
-  const cell = (usable - gap * (cols - 1)) / cols;
-  // Com linhas escolhidas, a altura das células reparte o ecrã por essas linhas (dentro de limites legíveis).
-  const wantRows = prefs.homeRows || 0;
-  const cellH = wantRows ? clamp((height - insets.top - insets.bottom - DOCK_SPACE - 72 - gap * (wantRows - 1)) / wantRows, cell * 0.6, cell * 1.4) : cell;
+  const { cols, cell, cellH, gap, usable } = useGridGeometry(page);
   const stepX = cell + gap;
   const stepY = cellH + gap;
   const look = useMemo<Look>(() => ({
@@ -757,13 +369,11 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
   const busyCb = useRef(onBusyChange);
   busyCb.current = onBusyChange;
   const setPreview = (b: Box[] | null) => { previewRef.current = b; setPreviewState(b); };
-
   const commit = useCallback((b: Box[]) => setPageLayout(page, normalize(b)), [page]);
   const select = useCallback((id: string | null) => { setSel(id); busyCb.current?.(!!id); }, []);
   useEffect(() => { if (clearSignal) select(null); }, [clearSignal, select]);
   useEffect(() => { if (sel && !layout.some((l) => l.id === sel)) select(null); }, [layout, sel, select]);
   useBackIntercept(() => { if (sel) { select(null); return true; } return false; });
-  // Se a grelha sair do ecrã com um widget seleccionado, o ecrã inicial volta a aceitar gestos.
   useEffect(() => () => busyCb.current?.(false), []);
 
   const register = useCallback((id: string, v: Animated.ValueXY | null) => { if (v) posMap.set(id, v); else posMap.delete(id); }, [posMap]);
@@ -814,11 +424,8 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
       const pv = previewRef.current;
       const final = (pv ?? live.current.boxes).find((x) => x.item.id === b.item.id);
       const v = posMap.get(b.item.id);
-      if (final && v) {
-        const to = { x: final.x * live.current.stepX, y: final.y * live.current.stepY };
-        animateValue(v, to, { spring: SPRING.flick });
-      }
-      if (pv) live.current.commit(pv);
+      if (final && v) animateValue(v, { x: final.x * live.current.stepX, y: final.y * live.current.stepY }, { spring: SPRING.flick });
+      if (pv) { tap('success'); live.current.commit(pv); }
       setPreview(null);
     }
     mode.current = 'idle';
@@ -838,14 +445,15 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
   const handleMove = (side: Side, dxRaw: number, dyRaw: number) => {
     const b = start.current;
     if (!b) return;
-    const d = WIDGETS[b.item.type], cs = live.current.cols;
+    const { min, max } = limitsOf(b.item.type);
+    const cs = live.current.cols;
     const dc = Math.round(dxRaw / (live.current.stepX * live.current.scale)), dr = Math.round(dyRaw / (live.current.stepY * live.current.scale));
-    const minW = Math.min(d.min[0], cs), maxW = Math.min(d.max[0], cs);
+    const minW = Math.min(min[0], cs), maxW = Math.min(max[0], cs);
     let { x, y, w, h } = b;
     if (side === 'right') w = clamp(b.w + dc, minW, Math.min(maxW, cs - b.x));
     if (side === 'left') { x = Math.max(0, clamp(b.x + dc, b.x + b.w - maxW, b.x + b.w - minW)); w = b.x + b.w - x; }
-    if (side === 'bottom') h = clamp(b.h + dr, d.min[1], d.max[1]);
-    if (side === 'top') { y = Math.max(0, clamp(b.y + dr, b.y + b.h - d.max[1], b.y + b.h - d.min[1])); h = b.y + b.h - y; }
+    if (side === 'bottom') h = clamp(b.h + dr, min[1], max[1]);
+    if (side === 'top') { y = Math.max(0, clamp(b.y + dr, b.y + b.h - max[1], b.y + b.h - min[1])); h = b.y + b.h - y; }
     tryRect(b.item.id, { x, y, w, h });
   };
   const handleEnd = () => {
@@ -883,12 +491,13 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
     );
   }
 
-  const radius = prefs.widgetRadius ? prefs.widgetRadius : Math.min(Math.min(cell, cellH) * 0.42, 28);
+  const radius = prefs.widgetRadius ? prefs.widgetRadius : Math.min(Math.min(cell, cellH) * 0.42, theme.r?.l ?? 28);
   const selBox = sel ? shown.find((b) => b.item.id === sel) : undefined;
   const selRect = selBox ? { left: selBox.x * stepX - 4, top: selBox.y * stepY - 4, width: selBox.w * cell + (selBox.w - 1) * gap + 8, height: selBox.h * cellH + (selBox.h - 1) * gap + 8 } : null;
   const menuTop = selRect ? (selRect.top >= 56 ? selRect.top - 54 : selRect.top + selRect.height + 10) : 0;
   const menuLeft = selRect ? clamp(selRect.left + selRect.width / 2 - menuW / 2, -12, usable - menuW + 12) : 0;
   const settingsItem = settings ? layout.find((l) => l.id === settings) ?? null : null;
+  const appsOf = (type: string) => getWidgetDef(type)?.apps ?? WIDGET_APPS[type] ?? [];
 
   return (
     <LookCtx.Provider value={look}>
@@ -896,8 +505,8 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
       {(editing || !!sel) && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           {Array.from({ length: rows * cols }).map((_, i) => {
-            const cx = (i % cols) * stepX + cell / 2, cy = Math.floor(i / cols) * stepY + cellH / 2;
-            return <View key={i} style={{ position: 'absolute', left: cx - 2, top: cy - 2, width: 4, height: 4, borderRadius: 2, backgroundColor: theme.line }} />;
+            const x = (i % cols) * stepX, y = Math.floor(i / cols) * stepY;
+            return <View key={i} style={{ position: 'absolute', left: x, top: y, width: cell, height: cellH, borderRadius: Math.min(cell, cellH) * 0.3, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, borderStyle: 'dashed', opacity: 0.7 }} />;
           })}
         </View>
       )}
@@ -920,11 +529,11 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
               style={{ position: 'absolute', top: menuTop, left: menuLeft, zIndex: 40, maxWidth: usable + 24, flexDirection: 'row', alignItems: 'stretch', backgroundColor: theme.invert, borderRadius: 22, overflow: 'hidden' }}>
               {[
                 { label: 'Remover', on: () => remove(selBox.item.id) },
-                { label: 'Definições do widget', on: () => setSettings(selBox.item.id) },
-                { label: 'Redimensionar', on: () => cycleSize(selBox.item.id) },
-                ...(appActions(WIDGET_APPS[selBox.item.type] ?? [], listTools(), {}, 1).length ? [{ label: 'Acções FDAIE', on: () => setAgentFor(selBox.item.type) }] : []),
+                { label: 'Definições', on: () => setSettings(selBox.item.id) },
+                { label: 'Tamanho', on: () => cycleSize(selBox.item.id) },
+                ...(appActions(appsOf(selBox.item.type), listTools(), {}, 1).length ? [{ label: 'Acções FDAIE', on: () => setAgentFor(selBox.item.type) }] : []),
               ].map((a, i) => (
-                <Pressable key={a.label} onPress={a.on} accessibilityRole="button" accessibilityLabel={a.label}
+                <Pressable key={a.label} onPress={a.on} accessibilityRole="button" accessibilityLabel={a.label === 'Tamanho' ? 'Mudar para o tamanho seguinte' : a.label}
                   style={({ pressed }) => ({ minHeight: 44, flexShrink: 1, paddingHorizontal: 12, paddingVertical: 6, justifyContent: 'center', borderLeftWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: theme.muted, opacity: pressed ? 0.6 : 1 })}>
                   <T size={12} weight="600" numberOfLines={2} style={{ color: i === 0 ? theme.accent : theme.onInvert, textAlign: 'center', lineHeight: 15 }}>{a.label}</T>
                 </Pressable>
@@ -934,94 +543,16 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
         </>
       )}
       <Sheet visible={!!agentFor} onClose={() => setAgentFor(null)} style={{ paddingHorizontal: 24, gap: 8 }}>
-        <Dot size={22}>{agentFor ? WIDGETS[agentFor as WidgetType]?.label ?? 'Widget' : 'Widget'}</Dot>
+        <Dot size={22}>{agentFor ? defOf(agentFor).label : 'Widget'}</Dot>
         <T size={14} muted>O que o FDAIE pode fazer a partir deste widget. O que é externo pede sempre confirmação.</T>
-        {!!agentFor && <AgentActions apps={WIDGET_APPS[agentFor] ?? []} onClose={() => setAgentFor(null)} max={6} />}
+        {!!agentFor && <AgentActions apps={appsOf(agentFor)} onClose={() => setAgentFor(null)} max={6} />}
       </Sheet>
-      <WidgetSettings item={settingsItem} cols={cols} onClose={() => setSettings(null)}
+      <WidgetSettings item={settingsItem} cols={cols} layout={layout} onClose={() => setSettings(null)}
         onSize={(w, h) => { if (settingsItem) resizeTo(settingsItem.id, w, h); }}
         onOpts={(o) => { if (settingsItem) setOpts(settingsItem.id, o); }}
+        onLayout={(next) => setPageLayout(page, next)}
         onRemove={() => { if (settingsItem) { setSettings(null); remove(settingsItem.id); } }} />
     </View>
     </LookCtx.Provider>
-  );
-}
-
-/** Definições de um widget: tamanho em células, fundo e opções próprias. */
-function WidgetSettings({ item, cols, onClose, onSize, onOpts, onRemove }: {
-  item: Placed | null; cols: number; onClose: () => void; onSize: (w: number, h: number) => void; onOpts: (o: WidgetOpts) => void; onRemove: () => void;
-}) {
-  if (!item) return null;
-  const def = WIDGETS[item.type];
-  const [w, h] = spanOf(item, cols);
-  const opts = item.opts ?? {};
-  const bg = opts.bg ?? def.bg ?? 'cartao';
-  return (
-    <Sheet visible onClose={onClose} style={{ paddingHorizontal: 24 }}>
-      <Dot size={22}>{def.label}</Dot>
-      <T size={14} muted>Tamanho, em colunas e linhas</T>
-      <Chips>{presetsFor(item.type, cols).map(([pw, ph]) => <Chip key={`${pw}x${ph}`} label={`${pw} x ${ph}`} active={pw === w && ph === h} onPress={() => onSize(pw, ph)} />)}</Chips>
-      <T size={14} muted>Fundo</T>
-      <Chips>
-        {([['cartao', 'Cartão'], ['transparente', 'Transparente'], ['invertido', 'Invertido']] as const).map(([id, label]) => <Chip key={id} label={label} active={bg === id} onPress={() => onOpts({ bg: id })} />)}
-      </Chips>
-      {bg !== 'invertido' && (
-        <>
-          <T size={14} muted>Cor do texto</T>
-          <Chips>
-            {([[undefined, 'Como os outros'], ['auto', 'Automática'], ['claro', 'Clara'], ['escuro', 'Escura']] as const).map(([id, label]) => <Chip key={label} label={label} active={opts.ink === id} onPress={() => onOpts({ ink: id })} />)}
-          </Chips>
-          <T size={12} muted>Automática escolhe o texto claro ou escuro com contraste de pelo menos 4,5 para 1 sobre o fundo.</T>
-        </>
-      )}
-      {bg === 'cartao' && (
-        <>
-          <T size={14} muted>Transparência do fundo</T>
-          <Chips>
-            <Chip label="Como os outros" active={opts.transparency === undefined} onPress={() => onOpts({ transparency: undefined })} />
-            <Chip label="Automática" active={opts.transparency === null} onPress={() => onOpts({ transparency: null })} />
-            {[0, 20, 40, 60, 80, 100].map((v) => <Chip key={v} label={`${v}%`} active={opts.transparency === v} onPress={() => onOpts({ transparency: v })} />)}
-          </Chips>
-        </>
-      )}
-      {def.options?.includes('seconds') && (
-        <>
-          <T size={14} muted>Ponteiro dos segundos</T>
-          <Chips>
-            <Chip label="Ligado" active={opts.seconds !== false} onPress={() => onOpts({ seconds: true })} />
-            <Chip label="Desligado, gasta menos bateria" active={opts.seconds === false} onPress={() => onOpts({ seconds: false })} />
-          </Chips>
-        </>
-      )}
-      {def.options?.includes('date') && (
-        <>
-          <T size={14} muted>Data por baixo da hora</T>
-          <Chips>
-            <Chip label="Automática" active={opts.showDate === undefined} onPress={() => onOpts({ showDate: undefined })} />
-            <Chip label="Mostrar" active={opts.showDate === true} onPress={() => onOpts({ showDate: true })} />
-            <Chip label="Esconder" active={opts.showDate === false} onPress={() => onOpts({ showDate: false })} />
-          </Chips>
-        </>
-      )}
-      <Row title="Remover widget" onPress={onRemove} />
-    </Sheet>
-  );
-}
-
-/** Escolha de widgets para a página: lista com os tamanhos possíveis de cada um. */
-export function WidgetPicker({ open, onClose, page = 0 }: { open: boolean; onClose: () => void; page?: number }) {
-  if (!open) return null;
-  return (
-    <Sheet visible onClose={onClose} style={{ paddingHorizontal: 24 }} maxWidth={620}>
-      <Dot size={22}>Widgets</Dot>
-      <T size={13} muted>Toque para juntar à página. Depois, toque sem largar no widget para o mover ou redimensionar.</T>
-      <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
-        {(Object.keys(WIDGETS) as WidgetType[]).map((t) => {
-          const d = WIDGETS[t];
-          return <Row key={t} title={d.label} subtitle={`De ${d.min[0]} x ${d.min[1]} a ${d.max[0]} x ${d.max[1]} células`} onPress={() => { tap('success'); addWidget(t, page); onClose(); }} />;
-        })}
-        <Row title="Repor a disposição original" subtitle="Volta aos widgets de origem, numa só página" onPress={() => { resetLayout(); onClose(); }} />
-      </ScrollView>
-    </Sheet>
   );
 }

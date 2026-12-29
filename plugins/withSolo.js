@@ -47,7 +47,9 @@ function soloManifest(manifest, { usesHealth, adBlock = false, app: soloApp = nu
     app[tag].push({ $: { 'android:name': name, 'tools:node': 'remove' } });
   }
   const perms = manifest.manifest['uses-permission'] || [];
-  const dropList = [...PERMS_LAUNCHER, ...(adBlock ? [] : PERMS_ADBLOCK), ...(clock ? [] : PERMS_CLOCK), ...(camera ? [] : PERMS_CAMERA), ...(media ? [] : PERMS_MEDIA)];
+  // As Conversas autónomas gravam notas de voz: mantêm o microfone.
+  const launcherPerms = soloApp === 'chat' ? PERMS_LAUNCHER.filter((x) => x !== 'android.permission.RECORD_AUDIO') : PERMS_LAUNCHER;
+  const dropList = [...launcherPerms, ...(adBlock ? [] : PERMS_ADBLOCK), ...(clock ? [] : PERMS_CLOCK), ...(camera ? [] : PERMS_CAMERA), ...(media ? [] : PERMS_MEDIA)];
   const drop = new Set(dropList);
   const kept = perms.filter((p) => !drop.has(p.$['android:name']) && (usesHealth || !p.$['android:name'].startsWith(PERMS_HEALTH_PREFIX)));
   for (const name of dropList) kept.push({ $: { 'android:name': name, 'tools:node': 'remove' } });

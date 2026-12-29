@@ -9,7 +9,7 @@ import { useTheme } from '@nothing/core/theme';
 import { getModules } from '@nothing/core/registry';
 import { usePlayer } from '@nothing/core/player';
 import { fold, openInstalled, prefsNow, setPrefs, useInstalledApps, type HomeStyle } from '@nothing/core/launcher';
-import { WIDGETS, addWidget, type WidgetType } from '../../home/widgets';
+import { addWidget, widgetLabels } from '../../home/widgets';
 import type { InstalledApp } from '@nothing/native';
 import { Ponto } from '@nothing/native';
 import { openPdf } from '@nothing/services/pdf/native';
@@ -134,17 +134,18 @@ async function runAction(a: Action, d: Device): Promise<string | null> {
     return a.on === false ? 'Não incomodar desligado.' : 'Não incomodar ligado.';
   }
   if (a.type === 'set_style' && a.id) {
-    const map: Record<string, HomeStyle> = { widgets: 'widgets', grelha: 'grelha', inteligente: 'inteligente', minimal: 'minimal', paginas: 'paginas', painel: 'painel' };
+    const map: Record<string, HomeStyle> = { widgets: 'widgets', grelha: 'grelha', inteligente: 'inteligente', minimal: 'minimal', paginas: 'paginas', painel: 'painel', editorial: 'editorial', revista: 'editorial', colunas: 'colunas', foco: 'foco', matriz: 'matriz', polegar: 'periferico', periferico: 'periferico', laterais: 'laterais', paineis: 'laterais', linha: 'linha', 'linha do tempo': 'linha', mosaico: 'mosaico', blocos: 'mosaico' };
     const st = map[fold(a.id)];
     if (!st) return null;
     setPrefs({ style: st });
     return `Ecrã inicial no estilo ${a.id}.`;
   }
   if (a.type === 'add_widget' && a.id) {
-    const t = (Object.keys(WIDGETS) as WidgetType[]).find((k) => k === a.id || fold(WIDGETS[k].label).includes(fold(a.id!)));
+    const labels = widgetLabels();
+    const t = Object.keys(labels).find((k) => k === a.id || fold(labels[k]).includes(fold(a.id!)));
     if (!t) return `Não conheço o widget ${a.id}.`;
     addWidget(t);
-    return `Juntei o widget ${WIDGETS[t].label} ao ecrã inicial.`;
+    return `Juntei o widget ${labels[t]} ao ecrã inicial.`;
   }
   if (a.type === 'open_settings') { d.go(null, 'settings', a.id ? { section: a.id } : undefined); return 'A abrir as Definições.'; }
   if (a.type === 'set_alarm' && typeof a.value === 'number') return (await createAlarm({ hour: Math.floor(a.value / 60) % 24, minute: Math.round(a.value % 60), label: a.query || '' })).text;

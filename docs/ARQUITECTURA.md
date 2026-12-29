@@ -118,3 +118,26 @@ O assistente abre sozinho na primeira vez e depois de uma actualização que tra
 1. Criar `apps/<nome>/` com `index.tsx` (registerModule) e `package.json` igual aos outros (nome `@nothing/app-<nome>`, versão, bloco `nothing`).
 2. Acrescentar `import '@nothing/app-<nome>';` em `launcher/apps.ts` e a dependência no package.json da raiz.
 3. `npm install`, `npm test`, e `python3 scripts/icones-modulos.py` para o ícone próprio.
+
+## Ecrã inicial: widgets, disposições e predefinições
+
+- `launcher/home/widgetRegistry.ts`: registo dos tipos de widget (lógica pura). Outro módulo junta um tipo sem mexer no motor:
+
+```ts
+import { registerWidget } from '../home/widgetRegistry';
+registerWidget({
+  type: 'gerado:clima',            // estável, gravado nas páginas
+  label: 'Clima da semana', family: 'tempo',
+  sizes: ['2x2', '4x2'], defaultSize: '4x2',
+  render: MeuWidget,               // recebe WProps: w, h, width, height, theme, opts
+  settings: [{ key: 'cidade', label: 'Cidade', kind: 'texto' }],
+  relevance: (ctx) => (ctx.eventMinutes !== null ? 0.4 : 0.2), // para as pilhas inteligentes
+});
+```
+
+  Tipos gravados que o telefone ainda não conhece ficam guardados e aparecem como espaço reservado. `migratePages` lê as páginas de qualquer versão sem mudar ids nem tipos.
+- `launcher/home/widgets.tsx`: motor da grelha (arrastar, pegas, encaixe, colisões), histórico para desfazer e refazer, grelha própria por página (`home:pagegrids`) e `WidgetView` para desenhar um widget fora da grelha.
+- `launcher/home/ecra/`: lógica pura da grelha (`grelha.ts`), pilhas (`pilha.ts`), disposições e predefinições (`disposicoes.ts`), céu calculado (`astro.ts`), fontes partilhadas com um temporizador por fonte (`fontes.ts`); os widgets em `ecra/widgets/` lêem só as apps do NOTHING (`dados.tsx`). Mudanças a partir de um widget correm como passos do agente, com Desfazer.
+- Disposições novas: Mosaico, Colunas, Foco, Polegar, Editorial, Matriz, Linha do tempo e Painéis laterais. Posições: relógio, barra FDAIE e barra de apps (`clockPos`, `barPos`, `dockPos` em `launcher:prefs`).
+- Os ambientes (`profiles.tsx`) guardam também `tema:estilo`, `tema:destaque` e a grelha de cada página.
+- Testes: `__tests__/ecra-inicial*.test.ts`.
