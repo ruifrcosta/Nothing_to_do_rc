@@ -61,6 +61,14 @@
     <uses-permission android:name="android.permission.health.WRITE_HYDRATION" />
     <uses-permission android:name="android.permission.health.WRITE_WEIGHT" />
     <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
+    <!-- ===== Família (início das permissões) =====
+         Partilha com consentimento (docs/FAMILIA.md): localização em segundo plano com notificação sempre visível,
+         tempo de ecrã e ecrã de limite por cima das apps. Retiradas das outras apps autónomas (plugins/withSolo.js). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- ===== Família (fim das permissões) ===== -->
 
     <queries>
         <package android:name="app.lawnchair.play" />
@@ -233,6 +241,21 @@
             </intent-filter>
             <meta-data android:name="android.service.wallpaper" android:resource="@xml/ponto_wallpaper" />
         </service>
+        <!-- ===== Fundo animado do FDAIE (início do bloco) =====
+             Fundo animado do Android que reage ao toque (pontos, partículas, Cursor, fluxo), no ecrã inicial e no
+             bloqueio com qualquer launcher. Só corre depois de a pessoa o escolher no ecrã de fundos do Android.
+             Retirado das apps autónomas (plugins/withSolo.js). Ver docs/os/IDENTIDADE-FDAIE.md, Fundos animados. -->
+        <service
+            android:name="expo.modules.ponto.fundoanimado.FundoAnimadoService"
+            android:exported="true"
+            android:label="@string/fdaie_animado_label"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/fdaie_fundo_animado" />
+        </service>
+        <!-- ===== Fundo animado do FDAIE (fim do bloco) ===== -->
         <service
             android:name="expo.modules.ponto.MediaListener"
             android:exported="false"
@@ -279,6 +302,36 @@
             </intent-filter>
             <meta-data android:name="android.view.im" android:resource="@xml/ponto_teclado" />
         </service>
+        <!-- ===== Família (início do bloco) =====
+             Partilha com consentimento (docs/FAMILIA.md). O serviço só corre depois de o membro aceitar partilhar;
+             a guarda de limites só depois de a ligar em Definições, Acessibilidade. Retirados das outras apps autónomas
+             (plugins/withSolo.js); a guarda sai também da versão para a Play Store (plugins/withPlayPolicy.js). -->
+        <service
+            android:name="expo.modules.ponto.familia.FamiliaServico"
+            android:exported="false"
+            android:label="@string/familia_servico_label"
+            android:foregroundServiceType="location|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Limites de tempo e bateria partilhados com a família, com consentimento" />
+        </service>
+        <service
+            android:name="expo.modules.ponto.familia.FamiliaGuarda"
+            android:exported="true"
+            android:label="@string/familia_guarda_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/familia_guarda" />
+        </service>
+        <receiver android:name="expo.modules.ponto.familia.FamiliaArranque" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <!-- ===== Família (fim do bloco) ===== -->
         <!-- App Saúde: explicação do uso dos dados, aberta pelo Health Connect a partir do ecrã de autorizações. -->
         <activity
             android:name="expo.modules.ponto.HealthPrivacyActivity"

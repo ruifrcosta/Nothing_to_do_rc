@@ -201,3 +201,42 @@ export const qs = (params: Record<string, string | number | undefined>) =>
     .filter(([, v]) => v !== undefined && v !== '')
     .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
     .join('&');
+
+// ---------------------------------------------------------------- várias fontes para o mesmo pedido
+
+/**
+ * Ordem a tentar entre endereços equivalentes (servidor principal e réplicas): primeiro o último que respondeu,
+ * depois os outros pela ordem dada; os servidores em pausa por 429 vão para o fim. Função pura, testada.
+ */
+export function mirrorOrder(urls: string[], preferredHost: string | null, cooling: (host: string | null) => boolean = hostCoolingDown): string[] {
+  const unique = urls.filter((u, i) => u && urls.indexOf(u) === i);
+  const first = preferredHost ? unique.filter((u) => hostFromUrl(u) === preferredHost) : [];
+  const rest = unique.filter((u) => !first.includes(u));
+  const ordered = [...first, ...rest];
+  return [...ordered.filter((u) => !cooling(hostFromUrl(u))), ...ordered.filter((u) => cooling(hostFromUrl(u)))];
+}
+
+/** Último servidor que respondeu, por grupo de réplicas. */
+const goodHost = new Map<string, string>();
+
+/**
+ * Pedido JSON a várias fontes equivalentes: tenta cada endereço com uma só nova tentativa e passa ao seguinte
+ * quando um falha, lembrando o que respondeu para começar por ele da próxima vez. Com cacheKey, a resposta fica
+ * também guardada nesse nome, para o useResource a mostrar quando todas as fontes falharem (cacheUrl igual).
+ */
+export async function getJsonFrom<T>(group: string, urls: string[], o: Options & { cacheKey?: string } = {}): Promise<T> {
+  const order = mirrorOrder(urls, goodHost.get(group) ?? null);
+  let lastError: unknown = new HttpError('Sem fontes para este pedido.', undefined, 'network');
+  for (const url of order) {
+    try {
+      const data = await getJson<T>(url, { retries: 1, timeoutMs: 12000, ...o });
+      const host = hostFromUrl(url);
+      if (host) goodHost.set(group, host);
+      if (o.cacheKey && (o.ttlMs ?? 1) > 0) save(`http:GET:${o.cacheKey}`, { at: Date.now(), data });
+      return data;
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  throw lastError;
+}

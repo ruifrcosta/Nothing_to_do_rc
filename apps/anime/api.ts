@@ -216,7 +216,7 @@ const JK = 'https://api.jikan.moe/v4';
 const jkSpace = spacer(1100);
 const jkPause = cooldown('Jikan');
 
-type JkItem = {
+export type JkItem = {
   mal_id: number; url?: string; title: string; title_english?: string | null; title_japanese?: string | null;
   images?: { jpg?: { large_image_url?: string; image_url?: string } }; type?: string | null; status?: string | null;
   episodes?: number | null; chapters?: number | null; volumes?: number | null; score?: number | null; synopsis?: string | null;
@@ -225,7 +225,8 @@ type JkItem = {
   studios?: { name: string }[]; streaming?: { name: string; url: string }[]; external?: { name: string; url: string }[]; rating?: string | null;
 };
 
-async function jikan<T>(path: string, ttlMs: number): Promise<T> {
+/** Pedido à Jikan com o espaçamento e a pausa que a API pede (3 por segundo, 60 por minuto). */
+export async function jikan<T>(path: string, ttlMs: number): Promise<T> {
   return cached(`jikan:${path}`, ttlMs, async () => {
     jkPause.check();
     try {
@@ -237,7 +238,7 @@ async function jikan<T>(path: string, ttlMs: number): Promise<T> {
   });
 }
 
-function fromJk(m: JkItem, kind: Kind): Media | null {
+export function fromJk(m: JkItem, kind: Kind): Media | null {
   if ((m.explicit_genres ?? []).length || /^Rx/.test(m.rating ?? '')) return null;
   return {
     id: `mal:${kind}:${m.mal_id}`, src: 'mal', kind, idMal: m.mal_id, title: m.title, native: m.title_japanese ?? undefined,
@@ -251,7 +252,7 @@ function fromJk(m: JkItem, kind: Kind): Media | null {
     links: (m.external ?? []).filter((s) => s.url?.startsWith('https://')).map((s) => ({ site: s.name, url: s.url })),
   };
 }
-const jkList = (list: JkItem[] | undefined, kind: Kind) => (list ?? []).map((m) => fromJk(m, kind)).filter((m): m is Media => !!m);
+export const jkList = (list: JkItem[] | undefined, kind: Kind) => (list ?? []).map((m) => fromJk(m, kind)).filter((m): m is Media => !!m);
 
 export async function jkTop(kind: Kind, filter?: 'airing' | 'bypopularity' | 'publishing'): Promise<Media[]> {
   const r = await jikan<{ data?: JkItem[] }>(`/top/${kind}?${qs({ limit: 25, sfw: 'true', filter })}`, 12 * H);

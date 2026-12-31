@@ -43,15 +43,18 @@ const decode = (s: string) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').rep
 const tag = (xml: string, name: string) => { const m = new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`, 'i').exec(xml); return m ? decode(m[1]) : ''; };
 
 export async function episodes(feed: string, show: string, art?: string): Promise<Track[]> {
+  // Lê todos os episódios do feed (sem limite artificial).
   const xml = await getText(feed, 20000);
   const site = tag(xml.split(/<item[\s>]/i)[0] ?? '', 'link');
-  const items = xml.split(/<item[\s>]/i).slice(1, 51);
+  const items = xml.split(/<item[\s>]/i).slice(1, 301);
   return items.map((it, i) => {
     const url = /<enclosure[^>]*url="([^"]+)"/i.exec(it)?.[1] ?? '';
     const date = tag(it, 'pubDate');
     const d = date ? new Date(date) : null;
     // Identificador pelo endereço do áudio: a posição no feed muda quando sai um episódio novo.
-    return { id: `pod:${url.replace(/&amp;/g, '&') || `${feed}#${i}`}`, title: tag(it, 'title') || `Episódio ${i + 1}`, subtitle: [show, d && !isNaN(d.getTime()) ? d.toLocaleDateString('pt-PT') : ''].filter(Boolean).join(', '), uri: url.replace(/&amp;/g, '&'), kind: 'podcast' as const, artwork: art, homepage: site.startsWith('http') ? site : undefined };
+    return { id: `pod:${url.replace(/&amp;/g, '&') || `${feed}#${i}`}`, title: tag(it, 'title') || `Episódio ${i + 1}`, subtitle: [show, d && !isNaN(d.getTime()) ? d.toLocaleDateString('pt-PT') : ''].filter(Boolean).join(', '), uri: url.replace(/&amp;/g, '&'), kind: 'podcast' as const, artwork: art, homepage: site.startsWith('http') ? site : undefined,
+      // O ficheiro do episódio é o que o próprio feed publica para transferir (docs/MUSICA.md).
+      licence: 'Episódio publicado pelo podcast', download: url.startsWith('https://'), downloadUrl: url.replace(/&amp;/g, '&').replace(/^http:/, 'https:') };
   }).filter((t) => t.uri.startsWith('http'));
 }
 

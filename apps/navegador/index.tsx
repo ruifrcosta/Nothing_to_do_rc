@@ -8,7 +8,7 @@ import { registerModule } from '@nothing/core/registry';
 import { SOLO } from '@nothing/core/solo';
 import { useBackIntercept, useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Chip, Chips, Dot, Field, SectionTitle, Sheet, T, tap, usePlayerInset } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, Field, Screen, SectionTitle, Sheet, T, tap, usePlayerInset } from '@nothing/ui/kit';
 import { DUR, EASE_OUT, isReduced } from '@nothing/ui/motion';
 import { copyText } from '@nothing/native/mail';
 import {
@@ -397,11 +397,10 @@ function Navegador({ params }: { params: Record<string, any> }) {
 
   if (Platform.OS === 'web') {
     return (
-      <View style={{ flex: 1, padding: 20, paddingTop: insets.top + 20, gap: 14, backgroundColor: theme.bg }}>
-        <Dot size={26}>Navegador</Dot>
-        <Field placeholder="Pesquisar ou escrever endereço" value={text} onChangeText={setText} onSubmitEditing={() => Linking.openURL(toUrl(text)).catch(() => {})} returnKeyType="go" />
+      <Screen title="Navegador">
+        <Field placeholder="Pesquisar ou escrever endereço" value={text} onChangeText={setText} onSubmitEditing={() => Linking.openURL(toUrl(text)).catch(() => {})} returnKeyType="go" accessibilityLabel="Pesquisar ou escrever endereço" />
         <T size={13} muted>Na Web o endereço abre num separador novo. O navegador completo funciona na app instalada.</T>
-      </View>
+      </Screen>
     );
   }
 

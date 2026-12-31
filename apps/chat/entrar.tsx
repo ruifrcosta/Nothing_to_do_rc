@@ -59,7 +59,7 @@ export function AuthForm({ onDone }: { onDone: () => void }) {
       </Chips>
       <View style={{ gap: 12 }}>
         {mode === 'criar' && <Field label="Nome" placeholder="Como quer aparecer" value={name} onChangeText={setName} maxLength={40} autoComplete="name" textContentType="name" returnKeyType="next" />}
-        <Field label="Email" placeholder="nome@exemplo.com" value={email} onChangeText={(v) => { setEmail(v); setCodeSent(false); }} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" error={emailErr} returnKeyType={mode === 'codigo' ? 'send' : 'next'} onSubmitEditing={mode === 'codigo' ? submit : undefined} />
+        <Field label="Correio electrónico" placeholder="nome@exemplo.com" value={email} onChangeText={(v) => { setEmail(v); setCodeSent(false); }} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" error={emailErr} returnKeyType={mode === 'codigo' ? 'send' : 'next'} onSubmitEditing={mode === 'codigo' ? submit : undefined} />
         {mode !== 'codigo' && (
           <Field label="Palavra-passe" placeholder={mode === 'criar' ? 'Pelo menos 8 caracteres' : 'A sua palavra-passe'} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false}
             autoComplete={mode === 'criar' ? 'new-password' : 'current-password'} textContentType={mode === 'criar' ? 'newPassword' : 'password'} returnKeyType="go" onSubmitEditing={submit} maxLength={128} />

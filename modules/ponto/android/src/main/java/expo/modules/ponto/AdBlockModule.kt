@@ -93,7 +93,7 @@ class AdBlockModule : Module() {
         AsyncFunction("setAllowlist") { domains: List<String> -> AdBlock.setAllowlist(ctx, domains) }
         Function("getAllowlist") { AdBlock.allowlist(ctx) }
         Function("setUpstream") { key: String ->
-            val k = if (key in listOf("sistema", "cloudflare", "quad9", "adguard")) key else "sistema"
+            val k = if (key in listOf("sistema", "cloudflare", "quad9", "adguard", "familia")) key else "sistema"
             AdBlock.prefs(ctx).edit().putString("dns", k).apply()
             k
         }

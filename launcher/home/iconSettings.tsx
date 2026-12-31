@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Ponto, type IconPack } from '@nothing/native';
 import { useTheme } from '@nothing/core/theme';
 import { launcherAvailable, setMono, useInstalledApps } from '@nothing/core/launcher';
 import { Button, Row, SectionTitle, T, tap } from '@nothing/ui/kit';
 import { IconFace } from '../launcherUi';
 import { appGlyphFor } from '@nothing/ui/hairline';
-import { ICON_STYLES, listIconPacks, resetThemedIcons, setIconPrefs, useIconPrefs, type IconStyle } from '@nothing/ui/themedIcons';
+import { ICON_SHAPES, ICON_STYLES, iconPlate, listIconPacks, resetThemedIcons, setIconPrefs, useIconPrefs, type IconShape, type IconStyle } from '@nothing/ui/themedIcons';
+import { HairIcon } from '@nothing/ui/hairline';
 
 /**
  * Definições dos ícones das apps instaladas: estilo (Monocromático, Traço fino, Original) e pacote de ícones.
@@ -41,6 +42,10 @@ export function IconSettings() {
     // Original mostra o ícone da app a cores; os ícones em cinzento ficam para quem os escolher de novo acima.
     if (s === 'original') setMono(false).catch(() => {});
   };
+  const chooseShape = (f: IconShape) => {
+    tap('select');
+    setIconPrefs({ shape: f });
+  };
   const choosePack = (p: IconPack | null) => {
     tap('select');
     setIconPrefs({ pack: p?.package ?? null, packLabel: p?.label ?? null });
@@ -62,6 +67,26 @@ export function IconSettings() {
       {ICON_STYLES.map((s) => (
         <Row key={s.id} title={s.label} subtitle={s.desc} right={dot(prefs.style === s.id)} onPress={() => chooseStyle(s.id)} />
       ))}
+
+      <SectionTitle>Forma dos ícones</SectionTitle>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}>
+        {ICON_SHAPES.map((f) => {
+          const on = (prefs.shape ?? 'circulo') === f.id;
+          const pl = iconPlate(f.id, 52);
+          return (
+            <Pressable key={f.id} onPress={() => chooseShape(f.id)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={`${f.label}. ${f.desc}`}
+              style={{ alignItems: 'center', gap: 6, width: 72 }}>
+              <View style={{ padding: 3, borderRadius: pl.radius + 4, borderWidth: 2, borderColor: on ? theme.accent : 'transparent' }}>
+                <View style={{ width: 52, height: 52, borderRadius: pl.radius, backgroundColor: pl.bare ? 'transparent' : theme.card, borderWidth: pl.bare ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, alignItems: 'center', justifyContent: 'center' }}>
+                  <HairIcon id="assistant" size={52 * 0.56 * pl.glyphScale} color={theme.ink} accent={theme.accent} autoPlay={false} />
+                </View>
+              </View>
+              <T size={12} weight={on ? '700' : '500'} numberOfLines={2} style={{ textAlign: 'center' }}>{f.label}</T>
+            </Pressable>
+          );
+        })}
+      </View>
+      <T size={13} muted>A forma vale para o ecrã inicial, a gaveta, a barra de baixo, as pastas e as apps do NOTHING. Os ícones das apps no telefone seguem a forma escolhida pelo próprio Android.</T>
 
       <SectionTitle>Pacote de ícones</SectionTitle>
       <Row title="Nenhum" subtitle="Usa o estilo escolhido acima" right={dot(!prefs.pack)} onPress={() => choosePack(null)} />

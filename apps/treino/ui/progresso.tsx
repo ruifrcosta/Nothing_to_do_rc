@@ -16,6 +16,7 @@ import { MEASURE_LABEL, SET_SHORT, musclePt } from '../logica/tipos';
 import { BigButton, Hair, Label, Num, Pill, Seg, Stepper, fmtInt, fmtKg, parseNum } from './estilo';
 import { BodyMap, DotColumns } from './graficos';
 import { shareSession } from './partilhar';
+import { AccaoTopo } from '@nothing/services/ui-apps/topo';
 
 const DAY = 86400000;
 const LETTERS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
@@ -287,11 +288,11 @@ export function SessionDetail({ params }: ScreenProps) {
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Apagar', style: 'destructive', onPress: () => {
       const old = removeSession(s.id); back();
-      if (old) setTimeout(() => Alert.alert('Treino apagado', `${old.name} foi apagado.`, [{ text: 'Desfazer', onPress: () => restoreSession(old) }, { text: 'Ok' }]), 300);
+      if (old) setTimeout(() => Alert.alert('Treino apagado', `${old.name} foi apagado.`, [{ text: 'Desfazer', onPress: () => restoreSession(old) }, { text: 'Fechar' }]), 300);
     } },
   ]);
   return (
-    <Screen title="Treino" right={<Pressable onPress={remove} hitSlop={10} accessibilityRole="button"><T size={14} muted>Apagar</T></Pressable>}>
+    <Screen title="Treino" right={<AccaoTopo icon="apagar" label="Apagar este treino" onPress={remove} />}>
       <SessionBody s={s} />
       <BigButton label="Partilhar imagem" onPress={() => shareSession(s, theme)} />
       {s.routineId && w.routines.some((r) => r.id === s.routineId) && <BigButton kind="ghost" label="Abrir a rotina" onPress={() => go('workout', 'rotina', { id: s.routineId })} />}

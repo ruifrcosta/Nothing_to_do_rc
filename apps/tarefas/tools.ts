@@ -4,6 +4,7 @@ import { addDays, cleanTime, fmtDay, parseISO, todayISO } from '@nothing/service
 import { fold, parseQuick } from './parse';
 import { PRIORITY_LABEL, completeTask, getTasks, newTask, removeTask, saveTask, type Priority, type Task, type TaskList } from './store';
 import { byDue, listName } from './views';
+import { registarFonte } from '@nothing/services/agente/indice';
 
 const APP = 'tasks';
 const ok = (text: string, data?: unknown, undo?: ToolResult['undo']): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}), ...(undo ? { undo } : {}) });
@@ -138,5 +139,18 @@ registerTool({
     const before = { ...t };
     const warn = await saveTask({ ...t, due });
     return ok(`Tarefa "${t.title}" adiada para ${fmtDay(due)}.${warn ? ` ${warn}` : ''}`, { id: t.id, data: due }, async () => { await saveTask(before); });
+  },
+});
+
+// Fonte do índice local do FDAIE: título, notas e lista de cada tarefa (feitas e por fazer).
+registarFonte({
+  id: 'tarefas', nome: 'Tarefas', app: APP,
+  ler: async () => {
+    const s = await stateOrNull();
+    if (!s) return [];
+    return s.tasks.map((t) => ({
+      id: t.id, titulo: t.title, texto: [t.notes, listName(s.lists, t.listId), t.done ? 'feita' : 'por fazer', ...(t.tags ?? [])].filter(Boolean).join('. '),
+      t: t.due ? parseISO(t.due).getTime() : t.doneAt ?? t.createdAt, abrir: { module: APP, screen: 'index', params: {} },
+    }));
   },
 });

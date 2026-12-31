@@ -17,6 +17,7 @@ import { MessageScreen } from './message';
 import { ComposeScreen } from './compose';
 import { SetupScreen } from './setup';
 import './tools';
+import { SoNaApp } from '@nothing/services/ui-apps/estados';
 
 // ---------- notificações das apps de email (comportamento anterior, mantido) ----------
 
@@ -61,7 +62,7 @@ function Avisos({ params }: { params: Record<string, any> }) {
   const [app, setApp] = useRouteState<string | null>('app', null);
   const groups = useMemo(() => (items ? porApp(items) : []), [items]);
   const old = !!params.semModulo;
-  if (Platform.OS !== 'android' || !Ponto) return <Screen title="Correio"><EmptyState title="O correio funciona na app Android." /></Screen>;
+  if (Platform.OS !== 'android' || !Ponto) return <Screen title="Correio"><SoNaApp hint="O correio liga-se às suas contas a partir da app instalada no Android." /></Screen>;
 
   const shown = app && groups.some((g) => g.pkg === app) ? groups.filter((g) => g.pkg === app) : groups;
   const clearable = shown.flatMap((g) => g.items).filter((n) => n.clearable);
@@ -156,7 +157,7 @@ function Correio() {
     return () => sub.remove();
   }, [refresh, native]);
 
-  if (Platform.OS !== 'android') return <Screen title="Correio"><EmptyState title="O correio funciona na app Android." /></Screen>;
+  if (Platform.OS !== 'android') return <Screen title="Correio"><SoNaApp hint="O correio liga-se às suas contas a partir da app instalada no Android." /></Screen>;
   if (!PontoMail) return <Avisos params={{ semModulo: true }} />;
 
   const mine = only && accounts.some((a) => a.id === only) ? items.filter((i) => i.accountId === only) : items;

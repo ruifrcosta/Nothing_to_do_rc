@@ -295,8 +295,15 @@ function Laterais({ items, onMenu, onEdit, onAddWidget, edit }: LayoutProps) {
         <Pressable onLongPress={onEdit} delayLongPress={450} accessible={false} style={{ width: pw, paddingHorizontal: 20, justifyContent: 'center', gap: 28 }}>
           <ClockBlock pos={pos.clock === 'escondido' ? 'escondido' : pos.clock === 'lado' ? 'lado' : 'centro'} big onLongPress={onEdit} />
           {pos.bar !== 'flutuante' && <AgentBlock compact />}
+          {/* Atalhos para os painéis: antes eram só duas palavras cinzentas, sem dizer que se podia tocar. */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <T size={12} muted>Widgets</T><T size={12} muted>Apps</T>
+            {([['Widgets', 0], ['Apps', 2]] as const).map(([label, to]) => (
+              <Pressable key={label} onPress={() => { tap('select'); ref.current?.scrollTo({ x: pw * to, animated: true }); setPane(to); }}
+                accessibilityRole="button" accessibilityLabel={`Ver o painel ${label}`} hitSlop={8}
+                style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 16, borderRadius: 22, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
+                <T size={13} weight="600">{label}</T>
+              </Pressable>
+            ))}
           </View>
         </Pressable>
         <ScrollView style={{ width: pw }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: DOCK_SPACE + 40 }} showsVerticalScrollIndicator={false}>

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Chip, Chips, Dot, Row, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
+import { Button, Chip, Chips, Dot, Row, SectionTitle, Sheet, T, tap, uiBusy } from '@nothing/ui/kit';
 import { useTheme } from '@nothing/core/theme';
 import { useNav } from '@nothing/core/nav';
 import { load, save } from '@nothing/core/storage';
@@ -52,7 +52,15 @@ function ConsentSheet() {
   const onHome = route.moduleId === null && route.screen === 'home';
   useEffect(() => {
     if (consent !== null || shown.current || !onHome) return;
-    const t = setTimeout(() => { shown.current = true; setOpen(true); }, 6000);
+    // Espera 6 s no ecrã inicial e só aparece com nada aberto por cima (gaveta, outra folha): antes abria por
+    // cima das opções da gaveta, duas folhas empilhadas.
+    let t: ReturnType<typeof setTimeout>;
+    const tryOpen = () => {
+      if (uiBusy()) { t = setTimeout(tryOpen, 4000); return; }
+      shown.current = true;
+      setOpen(true);
+    };
+    t = setTimeout(tryOpen, 6000);
     return () => clearTimeout(t);
   }, [consent, onHome]);
   const choose = (v: 'sim' | 'nao') => { setOpen(false); setConsent(v).catch(() => {}); };

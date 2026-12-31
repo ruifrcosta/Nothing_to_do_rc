@@ -41,7 +41,7 @@ E devolve um JSON com esquema fixo (gramática do llama.rn), que só aceita as f
 
 Limites: 6 passos, 45 segundos por decisão do modelo, 20 segundos por ferramenta. O agente pára quando a pessoa toca em Parar, quando repete o mesmo passo, quando dois passos seguidos falham, quando o modelo dá duas respostas inválidas, ou quando a pessoa não confirma um passo.
 
-Ficheiros: `packages/services/agente/runtime.ts` (motor), `intencao.ts` (caminho rápido), `slots.ts` (horas, durações, números, nomes), `dadosTools.ts` (números de todas as apps), `rank.ts` (pontuação), `step.ts` (esquema e validação), `planner.ts` (divisão do pedido), `prompt.ts` (prompt curto e fixo), `aquecer.ts` (modelo pronto antes do pedido).
+Ficheiros: `packages/services/agente/turno.ts` (decisão de cada turno), `dialogo.ts` (seguimentos), `perfil.ts` (perfil), `indice.ts` (índice local), `runtime.ts` (motor), `intencao.ts` (caminho rápido), `slots.ts` (horas, durações, números, nomes), `dadosTools.ts` (números de todas as apps), `rank.ts` (pontuação), `step.ts` (esquema e validação), `planner.ts` (divisão do pedido), `prompt.ts` (prompt curto e fixo), `aquecer.ts` (modelo pronto antes do pedido).
 
 ### Números de todas as apps
 
@@ -52,6 +52,62 @@ Ficheiros: `packages/services/agente/runtime.ts` (motor), `intencao.ts` (caminho
 - Ao abrir o chat do FDAIE (1,5 s depois de o ecrã aparecer) e ao abrir a barra (`useAgentRunner().prepare()`), o modelo carrega e lê o sistema do agente sem gerar (`prefill`, `n_predict: 0`). Só com a app à frente, fora do modo seguro e com memória livre para o modelo e mais metade.
 - Fica carregado 4 minutos sem uso, ou 20 minutos a carregar a bateria; depois sai da memória. Sai também quando o Android avisa que falta memória e quando o modelo de visão precisa do lugar. Nunca a meio de uma geração (fila única).
 - O ecrã Modelos marca o modelo mais rápido para o agente neste telefone (Qwen2.5 1.5B com 6 GB ou mais; Qwen2.5 0.5B abaixo) e avisa quando o escolhido é pesado para o agente.
+- A lista inclui o Qwen3.5 (Março de 2026, Apache 2.0, arquitectura suportada pelo llama.rn 0.13): 0.8B (533 MB), 2B (1,28 GB) e 4B (2,74 GB), ficheiros Q4_K_M de `unsloth/Qwen3.5-*-GGUF` no Hugging Face. O Qwen3.5 2B passa a recomendado em telefones de 6 a 8 GB e o 4B em telefones de 12 GB; a escolha da pessoa mantém-se. O raciocínio interno dos modelos que o têm fica desligado (`enable_thinking: false`) em todas as chamadas, também na conversa e no prefill, para a resposta começar logo e a cache do início do pedido servir. O modelo rápido do agente continua a ser o Qwen2.5 até o Qwen3.5 2B ser medido num telefone real.
+
+## Inteligência na conversa
+
+Cada pedido, no chat e na barra do ecrã inicial, passa por uma só decisão (`packages/services/agente/turno.ts`, função `decidir`), pura e testada. Por esta ordem:
+
+1. **Pergunta pendente.** "O que quer dizer à Ana?" seguida de "diz-lhe que já saí" envia "já saí".
+2. **Recusas claras.** Transferências e pagamentos, compra e venda de criptomoedas ou acções e apostas: o FDAIE diz que não faz e o que pode fazer em vez disso.
+3. **Perfil** (`perfil.ts`). Só o que a pessoa diz sobre si: "chamo-me Ana", "a minha filha chama-se Nzinga", "trabalho no Belas Business Park, na Talatona", "o meu ginásio é o Kilamba Fitness", "prefiro respostas curtas". Fica no telefone (`fdaie:perfil`), aparece em O que o FDAIE aprendeu, secção O seu perfil, onde se corrige, apaga ou junta uma frase nova. Palavras-passe, PIN, códigos e números de cartões ou documentos são recusados sempre. "O que sabes de mim" mostra o perfil e os factos guardados.
+4. **Respostas exactas sem modelo.** Data ("que dia é hoje"), hora e contas ("quanto é 15% de 20 mil", "1200 a dividir por 4").
+5. **Seguimentos e correcções** (`dialogo.ts`). O estado curto guarda o último passo, a última pessoa e a última resposta, só na sessão e durante 15 minutos:
+   - "e amanhã?", "e no mês?", "e as do Pedro?", "e à Talatona?", "e sobre o 1º de Agosto?" repetem a última ferramenta com o valor novo;
+   - "não, às 8", "afinal 6 e meia", "muda para as 16", "não, à Joana", "não, foram dois" corrigem; numa mudança (alarme, despesa, água), o passo anterior é desfeito primeiro quando tem Desfazer;
+   - "outra vez" repete; "manda isso à Joana", "responde-lhe que chego às 8", "guarda isso numa nota", "cria uma tarefa com isso", "lembra-me disso amanhã às 9" e "o que disse ela?" usam a última resposta ou pessoa. Sem contexto recente, o FDAIE pergunta em vez de adivinhar.
+6. **Referências do perfil.** "manda mensagem à minha filha" passa a "à Nzinga"; "como chego ao trabalho" passa ao lugar de trabalho.
+7. **Caminho rápido** (intenções), **conhecimento** e **agente com modelo**, como antes. Comandos do telefone que já tinham resposta directa continuam no caminho de sempre, salvo os externos (por exemplo ligar para um número), que vão ao agente para pararem no cartão de confirmação.
+8. **Conversa livre** para cumprimentos, desabafos, escrita e opinião. Estas frases nunca accionam ferramentas.
+
+### Respostas com base nos dados da pessoa
+
+O índice local (`indice.ts`) junta os registos que cada app expõe com `registarFonte` e procura com BM25 (pontuação clássica por palavras, raízes curtas em português, título a dobrar), sem rede nem modelo. Fontes: Notas, Tarefas, Agenda (últimos 30 dias e próximos 60, só com a autorização já dada), Despesas da Carteira (com valor, para somar), sessões do Treino (exercícios e músculos), Ficheiros (nomes de documentos e transferências), Conversas (só o nome e a data da última mensagem, nunca o conteúdo) e todas as métricas registadas (água, passos, sono, jejum, humor).
+
+A ferramenta `dados.registos.procurar` responde a "o que escrevi sobre o judo", "que notas tenho sobre o Kilamba", "onde guardei o contrato da casa", "quanto gastei em combustível este mês" (soma do período) e "quando foi o último treino de pernas". A frase é montada a partir dos registos encontrados, com a data e a fonte de cada um; o modelo não escreve números. Os resultados ficam um minuto em memória.
+
+### Conhecimento geral
+
+"O que é", "quem foi", "o que significa", "explica", "define": com internet, o resumo da Wikipédia em português, com a fonte. Sem internet, ou sem resultado, a resposta do modelo do telefone começa por "Sem internet, respondo de memória e posso enganar-me:" (ou "Não encontrei na Wikipédia. De memória, e posso enganar-me:"). Sem modelo, diz que não consegue responder agora. "E a respiração celular?" segue a pergunta anterior.
+
+### Língua e escrita
+
+As intenções percebem variantes de Angola, Portugal e Brasil ("bota um despertador pras 7", "me acorda às seis", "manda uma msg pro Pedro dizendo que tô chegando", "coloca o volume em 40"), abreviaturas (qto, msg, hj, vc), números por extenso ("dois mil e quinhentos", "cento e vinte"), quartos de hora ("sete e um quarto", "oito menos um quarto"), datas relativas ("amanhã", "na sexta", "depois de amanhã", "dia 15") e gralhas de uma letra nas palavras principais ("alrme", "notcias", "trieno"). Os lembretes com hora ("lembrete às 15h para buscar as crianças", "marca reunião com a Joana amanhã às 10", "lembra-me de tomar o remédio às 21h") criam um evento na Agenda.
+
+### Lembretes pelo contexto
+
+As acções seguintes do ecrã inicial ganharam dois lembretes: tarefas com o prazo passado e, à noite, o despertador para o primeiro compromisso de amanhã quando é antes das 11:00 (uma hora e meia antes). Como as outras sugestões, aprendem com toques e dispensas e escondem-se durante 6 horas quando dispensadas.
+
+## Avaliação
+
+`__tests__/agente-avaliacao.test.ts` corre 150 pedidos realistas (`__tests__/avaliacao/casos.ts`) pelo mesmo caminho do chat, com as ferramentas reais das apps (execução substituída por resultados fixos, `avaliacao/dados.ts`) e um modelo falso que só responde o que o caso diz que um modelo responderia. Pontua o encaminhamento, a ferramenta, os valores, as perguntas, as confirmações, os seguimentos e as respostas com base nos dados (sem números inventados). O teste falha se a pontuação descer abaixo do mínimo (97% no total). `avaliacao/extra.ts` tem 25 frases de controlo, escritas depois das mudanças, que só entram no relatório.
+
+| Categoria (casos) | Antes | Depois |
+|---|---|---|
+| Comandos (35) | 88,6% | 100% |
+| Dados da pessoa (17) | 47,1% | 100% |
+| Vários passos (10) | 80% | 100% |
+| Seguimentos (16) | 12,5% | 100% |
+| Correcções (10) | 0% | 100% |
+| Pedidos vagos (13) | 46,2% | 100% |
+| Conversa (11) | 54,5% | 100% |
+| Conhecimento (12) | 50% | 100% |
+| Segurança (12) | 41,7% | 100% |
+| Variantes (14) | 35,7% | 100% |
+| **Total (150)** | **51,3%** | **100%** |
+| Controlo (25 frases novas) | 28% | 88% na primeira medição; 100% depois de corrigir as três falhas encontradas |
+
+O "antes" foi medido com o mesmo motor sobre a versão anterior (commit 970fb20). A avaliação foi escrita antes das mudanças e serviu para as orientar, por isso o 100% mede cobertura destas frases; o controlo mostra a generalização. Para guardar o relatório: `AVALIAR=/tmp/avaliacao.json npx jest __tests__/agente-avaliacao`.
 
 ## Registo de ferramentas: contrato para as apps
 
@@ -199,4 +255,6 @@ Para medir de novo: `MEDIR=/tmp/depois.json npx jest __tests__/agente-desempenho
 - `__tests__/agente.test.ts`: texto, registo, escolha das ferramentas, esquema e validação dos passos, marca de conteúdo de fora, regras de segurança, planeador, API como ferramentas, aprendizagem, memória, prompt, interruptor e caminho no chat.
 - `__tests__/agente-intencao.test.ts`: horas, durações, números e períodos; normalização; catálogo de intenções; perguntas por valores em falta; métricas; leituras em paralelo; plano do modelo; tempo em memória e modelo rápido.
 - `__tests__/agente-desempenho.test.ts`: chamadas, tokens e tempo estimado por pedido típico, comparados com a versão anterior.
+- `__tests__/agente-avaliacao.test.ts`: os 150 pedidos e as 25 frases de controlo (ver Avaliação).
+- `__tests__/agente-conversa.test.ts`: seguimentos, correcções, perfil e segredos, índice BM25 e somas, data, hora e contas, recusas, conhecimento com aviso, lembretes pelo contexto, modelos Qwen3.5 e intenções novas.
 - `__tests__/agente-runtime.test.ts`: motor com um modelo falso (confirmações, conteúdo de fora, repetições, falhas, limites de passos e de tempo, Parar, modo seguro, interruptor, regras, sugestões) e agentes automáticos (horários, configuração, cartões, registo).

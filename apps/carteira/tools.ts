@@ -3,6 +3,7 @@
 import { registerTool, type ToolResult } from '@nothing/services/agente/tools';
 import { monthKey, monthLabel, todayISO } from '@nothing/services/productivity/shared';
 import { EXPENSE_CATS, balanceOf, convert, getRates, getWallet, money, newTx, removeTx, saveTx, txInBase, type Account, type Rates } from './store';
+import { registarFonte } from '@nothing/services/agente/indice';
 import { foldTrim as fold } from '@nothing/core/texto';
 
 const APP = 'wallet';
@@ -114,5 +115,19 @@ registerTool({
     const t = newTx({ type: 'despesa', accountId: acc.id, amount, category, note: String(a.nota ?? '').trim().slice(0, 200), date });
     saveTx(t);
     return ok(`Despesa de ${money(amount, acc.currency)} registada em ${category}, conta ${acc.name}. ${NOTE}`, { id: t.id, valor: amount, categoria: category, conta: acc.name }, async () => { removeTx(t.id); });
+  },
+});
+
+// Fonte do índice local do FDAIE ("quanto gastei em combustível este mês"): as despesas, com valor para somar.
+registarFonte({
+  id: 'despesas', nome: 'Despesas', app: APP,
+  ler: async () => {
+    const w = await getWallet().catch(() => null);
+    if (!w) return [];
+    const cur = (id: string) => w.accounts.find((a) => a.id === id)?.currency ?? w.prefs.base;
+    return w.txs.filter((t) => t.type === 'despesa').slice(0, 2000).map((t) => ({
+      id: t.id, titulo: t.note?.trim() || t.category, texto: [t.note, t.category].filter(Boolean).join(', '),
+      t: new Date(`${t.date}T12:00:00`).getTime(), valor: t.amount, unidade: cur(t.accountId), abrir: { module: APP, screen: 'index', params: {} },
+    }));
   },
 });

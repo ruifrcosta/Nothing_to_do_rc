@@ -11,6 +11,7 @@ import { usePdfViewerLink } from '@nothing/services/pdf/useViewer';
 import { PHOTO_ERROR, takePhoto } from '@nothing/services/camara';
 import { Check, Group, Line, SwipeRow, fmtDateTime, uid } from '@nothing/services/productivity/shared';
 import { Fab, Glyph, GlyphButton, useSnack, type GlyphName } from '@nothing/services/productivity/taskUi';
+import { AccaoTopo, AccoesTopo } from '@nothing/services/ui-apps/topo';
 import {
   COLOR_LABEL, checklistCount, findNote, getNotes, newNote, preview, removeNote, saveFolders, toggleCheckLine, upsertNote, useNotes,
   type Folder, type Note, type NoteColor,
@@ -257,10 +258,10 @@ function NotesHome() {
     <Screen scroll={false}>
       <View style={{ flex: 1 }}>
         {/* Mesmo cabeçalho das outras apps: voltar e acções em cima, título grande por baixo. */}
-        <ScreenBar right={<>
-          <GlyphButton name={grid ? 'list' : 'grid'} label={grid ? 'Ver em lista' : 'Ver em grelha'} onPress={toggleView} />
-          <GlyphButton name="folder" label="Gerir pastas" onPress={() => go('notes', 'pastas')} />
-        </>} />
+        <ScreenBar right={<AccoesTopo>
+          <AccaoTopo icon={grid ? 'list' : 'grid'} label={grid ? 'Ver em lista' : 'Ver em grelha'} onPress={toggleView} />
+          <AccaoTopo icon="folder" label="Gerir pastas" onPress={() => go('notes', 'pastas')} />
+        </AccoesTopo>} />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120, gap: 12 }}>
           <BigTitle title="Notas" moduleId="notes" subtitle={notes.length ? `${notes.length} ${notes.length === 1 ? 'nota' : 'notas'}, guardadas só no telefone` : 'Guardadas só no telefone'} />
           {notes.length > 0 && <SearchField placeholder="Procurar nas notas" value={q} onChangeText={setQ} onSubmit={setQ} />}
@@ -398,11 +399,11 @@ function NoteEditor({ initial, isNew, startEditing }: { initial: Note; isNew: bo
   ]);
 
   const right = (
-    <View style={{ flexDirection: 'row' }}>
-      <GlyphButton name="pin" label={n.pinned ? 'Desafixar' : 'Fixar no topo'} active={n.pinned} onPress={() => set({ pinned: !n.pinned })} />
-      {editing ? <GlyphButton name="done" label="Terminar edição" onPress={finishEdit} /> : null}
-      <GlyphButton name="more" label="Mais opções da nota" onPress={() => { Keyboard.dismiss(); setMenu(true); }} />
-    </View>
+    <AccoesTopo>
+      <AccaoTopo icon="pin" label={n.pinned ? 'Desafixar' : 'Fixar no topo'} active={n.pinned} onPress={() => set({ pinned: !n.pinned })} />
+      {editing ? <AccaoTopo icon="done" label="Terminar edição" onPress={finishEdit} /> : null}
+      <AccaoTopo icon="more" label="Mais opções da nota" onPress={() => { Keyboard.dismiss(); setMenu(true); }} />
+    </AccoesTopo>
   );
 
   return (

@@ -132,7 +132,9 @@ object AdBlock {
     private val FIXED = mapOf(
         "cloudflare" to listOf("1.1.1.1", "1.0.0.1"),
         "quad9" to listOf("9.9.9.9", "149.112.112.112"),
-        "adguard" to listOf("94.140.14.14", "94.140.15.15")
+        "adguard" to listOf("94.140.14.14", "94.140.15.15"),
+        // Cloudflare for Families: bloqueia também conteúdo para adultos e domínios maliciosos (filtro da Família).
+        "familia" to listOf("1.1.1.3", "1.0.0.3")
     )
     @Volatile private var systemDns: List<InetAddress> = emptyList()
     @Volatile private var systemDnsAt = 0L

@@ -7,6 +7,7 @@ import { PontoFundos, type FundoNativo } from '@nothing/native/fundos';
 import { load, save } from './storage';
 import type { Theme } from './theme';
 import type { Receita } from './fundos/modelo';
+import type { Cena } from './fundos/animado';
 
 /* Fundo inteligente: a pessoa escolhe uma imagem, o NOTHING analisa-a no telefone, aplica-a como fundo
    do Android e adapta as cores e a posição dos widgets. Em modo Manual, as escolhas da pessoa mandam. */
@@ -31,10 +32,13 @@ export type WallPrefs = {
   /** Recorte: ao centro com a proporção do ecrã, ou escolhido à mão no editor do Android. */
   crop: 'centro' | 'manual';
   analysis: Analysis | null;
-  /** imagem: fotografia ou fundo de tema; sistema: o fundo que o Android já tinha; gerado: fundo do FDAIE. */
-  source: 'imagem' | 'sistema' | 'gerado' | null;
+  /** imagem: fotografia ou fundo de tema; sistema: o fundo que o Android já tinha; gerado: fundo do FDAIE;
+   *  animado: fundo animado do FDAIE (packages/core/fundos/animado.ts). */
+  source: 'imagem' | 'sistema' | 'gerado' | 'animado' | null;
   /** Receita do fundo gerado (packages/core/fundos). */
   receita?: Receita | null;
+  /** Cena do fundo animado. */
+  cena?: Cena | null;
   /** O fundo é desenhado pelo próprio ecrã inicial (o Android recusou, a pessoa escolheu ou é a web). */
   local?: boolean;
   /** Imagem que o ecrã inicial desenha em modo local (file:// no Android). */
@@ -46,7 +50,7 @@ export type WallPrefs = {
 const DEFAULT: WallPrefs = {
   enabled: false, mode: 'auto', surface: 'vidro-escuro', opacity: 0.72, placement: 'auto', tintAccent: false, dim: 0, blur: false,
   lockDim: 0, lockBlur: false, lockOwn: false, crop: 'centro', analysis: null, source: null,
-  receita: null, local: false, localUri: null, temaSegueFundo: false,
+  receita: null, cena: null, local: false, localUri: null, temaSegueFundo: false,
 };
 let prefs: WallPrefs | null = null;
 const listeners = new Set<(p: WallPrefs) => void>();

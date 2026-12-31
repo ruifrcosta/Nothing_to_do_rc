@@ -105,6 +105,9 @@ class KeyboardService : InputMethodService(), KeyboardView.Host, PanelHost {
     private var audio: AudioManager? = null
     private var vibrator: Vibrator? = null
     private var tickEffect: VibrationEffect? = null
+    /** Pesquisa de emojis em curso (null: fora da pesquisa). As letras vão para aqui e não para o campo. */
+    private var emojiQuery: StringBuilder? = null
+    private var emojiResults: List<String> = emptyList()
     private var clickEffect: VibrationEffect? = null
 
     // ---------- ciclo de vida ----------
@@ -169,6 +172,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Host, PanelHost {
         composing.setLength(0)
         items = emptyList(); undo = null; autoSpace = false; manualShift = false; swipeActive = false
         glided = false; glideSpace = false; spaceNext = false; editSelect = false
+        emojiQuery = null; emojiResults = emptyList(); kb?.setEmojiSearch(null, emptyList())
         systemHaptics = try { Settings.System.getInt(contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) != 0 } catch (e: Exception) { true }
         KeyboardStore.engine.emojiSuggestions = settings.emojiSuggest
         kb?.setEditMode(false)
@@ -185,6 +189,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Host, PanelHost {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         kb?.cancelTouch()
+        if (emojiQuery != null) { emojiQuery = null; emojiResults = emptyList(); kb?.setEmojiSearch(null, emptyList()) }
         stopRepeat()
         stopVoice()
         if (composing.isNotEmpty()) {
@@ -268,6 +273,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Host, PanelHost {
     }
 
     override fun onKey(key: KeyDef, choice: String?) {
+        if (emojiQuery != null && searchKey(key, choice)) return
         when (key.code) {
             KeyCode.CHAR, KeyCode.TEXT -> {
                 if (choice == POPUP_EMOJI) { openEmoji(); return }
@@ -285,6 +291,64 @@ class KeyboardService : InputMethodService(), KeyboardView.Host, PanelHost {
             KeyCode.EMOJI -> openEmoji()
             KeyCode.SWITCH_IME -> switchNext()
         }
+    }
+
+    // ---------- pesquisa de emojis ----------
+
+    /** Tecla durante a pesquisa de emojis. Devolve falso para as teclas que funcionam como sempre (páginas, mudar de teclado). */
+    private fun searchKey(key: KeyDef, choice: String?): Boolean {
+        val q = emojiQuery ?: return false
+        when (key.code) {
+            KeyCode.CHAR, KeyCode.TEXT -> {
+                if (choice == POPUP_EMOJI) { exitEmojiSearch(toPanel = true); return true }
+                val t = (choice ?: key.text)
+                if (q.length < 40) q.append(t.lowercase())
+            }
+            KeyCode.SPACE -> if (q.isNotEmpty() && q[q.length - 1] != ' ') q.append(' ')
+            KeyCode.ENTER -> { if (emojiResults.isNotEmpty()) onEmojiSearchPick(0) else exitEmojiSearch(toPanel = false); return true }
+            KeyCode.EMOJI -> { exitEmojiSearch(toPanel = true); return true }
+            KeyCode.SHIFT, KeyCode.DELETE -> return true
+            else -> return false
+        }
+        refreshEmojiSearch()
+        return true
+    }
+
+    private fun refreshEmojiSearch() {
+        val q = emojiQuery ?: return
+        emojiResults = if (q.isBlank()) KeyboardStore.recentEmoji(this).filter { KeyboardStore.canDraw(it) }.take(16)
+        else KeyboardStore.searchEmoji(q)
+        kb?.setEmojiSearch(q.toString(), emojiResults)
+    }
+
+    private fun searchDelete() {
+        val q = emojiQuery ?: return
+        if (q.isEmpty()) return
+        q.setLength(q.length - 1)
+        refreshEmojiSearch()
+    }
+
+    private fun exitEmojiSearch(toPanel: Boolean) {
+        emojiQuery = null; emojiResults = emptyList()
+        kb?.setEmojiSearch(null, emptyList())
+        if (toPanel) openEmoji() else { updateShift(); updateSuggestions() }
+    }
+
+    override fun onPanelSearch() {
+        closePanel()
+        if (composing.isNotEmpty()) { currentInputConnection?.finishComposingText(); composing.setLength(0) }
+        emojiQuery = StringBuilder()
+        if (page != Page.LETTERS) { page = Page.LETTERS; applyLayout() }
+        kb?.setShift(KeyboardView.Shift.OFF)
+        refreshEmojiSearch()
+    }
+
+    override fun onEmojiSearchExit() = exitEmojiSearch(toPanel = true)
+
+    override fun onEmojiSearchPick(index: Int) {
+        val e = emojiResults.getOrNull(index) ?: return
+        feedback(TAP_KEY)
+        onPanelText(e, true)
     }
 
     override fun onLongPress(key: KeyDef): Boolean = when (key.code) {
@@ -519,7 +583,8 @@ class KeyboardService : InputMethodService(), KeyboardView.Host, PanelHost {
     private val repeat = object : Runnable {
         override fun run() {
             repeatCount++
-            if (repeatCount > TextRules.WORDS_AFTER && composing.isEmpty()) deleteWord() else deleteOne()
+            if (emojiQuery != null) searchDelete()
+            else if (repeatCount > TextRules.WORDS_AFTER && composing.isEmpty()) deleteWord() else deleteOne()
             handler.postDelayed(this, TextRules.repeatDelay(repeatCount))
         }
     }
@@ -527,6 +592,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Host, PanelHost {
     private fun stopRepeat() { handler.removeCallbacks(repeat) }
 
     private fun deletePressed() {
+        if (emojiQuery != null) { searchDelete(); return }
         val u = undo
         val ic = currentInputConnection
         if (glided && composing.isNotEmpty() && ic != null) {
@@ -598,6 +664,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Host, PanelHost {
 
     /** Deslizar para a esquerda no apagar: marca palavras inteiras e apaga-as ao largar. Voltar à direita cancela. */
     override fun onDeleteSwipe(words: Int, done: Boolean) {
+        if (emojiQuery != null) { if (done && words > 0) { emojiQuery?.setLength(0); refreshEmojiSearch() }; return }
         val ic = currentInputConnection ?: return
         edited()
         if (!swipeActive) {
@@ -627,6 +694,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Host, PanelHost {
 
     /** Deslizar no espaço move o cursor, uma letra por passo. */
     override fun onSpaceSwipe(steps: Int) {
+        if (emojiQuery != null) return
         val ic = currentInputConnection ?: return
         edited()
         if (composing.isNotEmpty()) { ic.finishComposingText(); composing.setLength(0) }
@@ -641,6 +709,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Host, PanelHost {
 
     private fun updateSuggestions() {
         val v = kb ?: return
+        if (emojiQuery != null) return
         if (!profile.suggest || !settings.suggestions || profile.password) {
             items = emptyList(); v.setSuggestions(emptyList(), false); v.setClipChip(null); return
         }
@@ -763,7 +832,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Host, PanelHost {
         updateShift(); updateSuggestions()
     }
 
-    override fun glideEnabled(): Boolean = settings.glide && glideLayout != null && composeAllowed() && page == Page.LETTERS &&
+    override fun glideEnabled(): Boolean = emojiQuery == null && settings.glide && glideLayout != null && composeAllowed() && page == Page.LETTERS &&
         profile.kind == FieldKind.TEXT && KeyboardStore.engine.glideIndex != null
 
     override fun onGlideStart() { haptic(light = true) }

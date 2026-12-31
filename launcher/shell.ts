@@ -12,5 +12,7 @@ export { MiniPlayer, resolveScreen } from './screens';
 export { setLockDark, watchSystem } from './system';
 export { ApiBridge } from './apps/assistant';
 export { ProfileVeil } from './home/profiles';
+// O fundo desenhado pelo próprio ecrã inicial fica na moldura, por baixo das camadas: não anima com o início.
+export { FundoNoInicio, fundoDesenhadoPeloNothing } from './home/fundosUi';
 export { AgentHost } from './home/barra';
 export { CentralEdge, CentralHost } from '@nothing/services/central';

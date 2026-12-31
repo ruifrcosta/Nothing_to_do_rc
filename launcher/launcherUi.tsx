@@ -20,7 +20,7 @@ import type { InstalledApp } from '@nothing/native';
 import { Button, Dot, Field, Glass, Row, Sheet, T, tap } from '@nothing/ui/kit';
 import { HairIcon, hasHairline, MODULE_ICONS } from '@nothing/ui/icons';
 import { DUR, EASE_OUT, isReduced, setLaunchOrigin } from '@nothing/ui/motion';
-import { IconPlayContext, appFromIconUri, useAppIconLook, type AppRef } from '@nothing/ui/themedIcons';
+import { IconPlayContext, appFromIconUri, iconPlate, useAppIconLook, useIconShape, type AppRef } from '@nothing/ui/themedIcons';
 import { AgentActions } from './home/agentActions';
 
 export { AgentActions };
@@ -116,16 +116,19 @@ export const IconFace = memo(function IconFace({ size, image, glyph, label, acce
   const play = useContext(IconPlayContext);
   const own = moduleId ? MODULE_ICONS[moduleId] : undefined;
   const ref = moduleId ? null : app ? app : appFromIconUri(image);
+  // Forma da placa (Definições, Ícones das apps): círculo, quadrado suave, arredondado ou sem forma.
+  const plate = iconPlate(useIconShape(), size);
+  const onPlate = accent && !plate.bare;
   return (
     <View style={{ width: size, height: size }}>
-      <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: accent ? theme.accent : theme.card, borderWidth: accent ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-        {moduleId && hasHairline(moduleId) ? <HairIcon id={moduleId} size={size * 0.56} color={accent ? theme.accentInk : theme.ink} accent={accent ? markOn(theme.accentInk) : theme.accent} play={play} /> : own ? (
+      <View style={{ width: size, height: size, borderRadius: plate.radius, backgroundColor: plate.bare ? 'transparent' : accent ? theme.accent : theme.card, borderWidth: onPlate || plate.bare ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+        {moduleId && hasHairline(moduleId) ? <HairIcon id={moduleId} size={size * 0.56 * plate.glyphScale} color={onPlate ? theme.accentInk : theme.ink} accent={onPlate ? markOn(theme.accentInk) : theme.accent} play={play} /> : own ? (
           <View style={{ width: size * 0.5, height: size * 0.5 }}>
             <Image source={own.base} style={{ position: 'absolute', width: '100%', height: '100%', tintColor: accent ? theme.accentInk : theme.ink }} />
             <Image source={own.accent} style={{ position: 'absolute', width: '100%', height: '100%', tintColor: accent ? markOn(theme.accentInk) : theme.accent }} />
           </View>
         ) : (
-          <AppGlyph size={size} image={image} app={ref} label={label} accent={accent} glyph={glyph} />
+          <AppGlyph size={size * plate.glyphScale} image={image} app={ref} label={label} accent={onPlate} glyph={glyph} />
         )}
       </View>
       {badge && (
@@ -168,6 +171,9 @@ export const AppIcon = memo(function AppIcon({ label, size, width, image, glyph,
   const { theme } = useTheme();
   const press = usePressScale();
   const lp = labelSize ?? LABEL_PX[prefsNow().labelSize] ?? 12;
+  // O anel de largada segue a forma do ícone.
+  const ring = iconPlate(useIconShape(), size);
+  const ringR = (ring.bare ? size * 0.36 : ring.radius) + 5;
   return (
     <Pressable
       onPress={(e) => { setLaunchOrigin(e.nativeEvent.pageX, e.nativeEvent.pageY); onPress(); }}
@@ -181,7 +187,7 @@ export const AppIcon = memo(function AppIcon({ label, size, width, image, glyph,
       accessibilityHint={onLongPress ? 'Toque sem largar para mais opções' : undefined}
       style={{ width, alignItems: 'center', paddingVertical: 8, opacity: lifted ? 0.3 : 1, transform: [{ scale: hover ? 1.12 : 1 }] }}
     >
-      <Animated.View style={{ borderRadius: size, padding: 3, borderWidth: 2, borderColor: hover ? theme.accent : 'transparent', margin: -5, transform: [{ scale: press.scale }] }}>
+      <Animated.View style={{ borderRadius: ringR, padding: 3, borderWidth: 2, borderColor: hover ? theme.accent : 'transparent', margin: -5, transform: [{ scale: press.scale }] }}>
         <IconFace size={size} image={image} glyph={glyph} label={label} accent={accent} moduleId={moduleId} badge={badge} app={app} />
       </Animated.View>
       {selected !== undefined && <SelectMark on={selected} size={size} />}
@@ -205,11 +211,15 @@ export const FolderFace = memo(function FolderFace({ size, color, items }: { siz
   const { theme } = useTheme();
   const tint = folderTint(color, theme);
   const mini = Math.round(size * 0.3);
+  // A pasta segue a forma dos ícones; sem forma, fica com o quadrado suave para continuar a parecer uma pasta.
+  const shape = useIconShape();
+  const plate = iconPlate(shape === 'nenhuma' ? 'squircle' : shape, size);
+  const miniPlate = iconPlate(shape === 'nenhuma' ? 'squircle' : shape, mini);
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: tint.bg, borderWidth: tint.border ? StyleSheet.hairlineWidth : 0, borderColor: theme.line, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: size, height: size, borderRadius: plate.radius, backgroundColor: tint.bg, borderWidth: tint.border ? StyleSheet.hairlineWidth : 0, borderColor: theme.line, alignItems: 'center', justifyContent: 'center' }}>
       <View style={{ width: mini * 2 + 4, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
         {items.slice(0, 4).map((it) => (
-          <View key={it.key} style={{ width: mini, height: mini, borderRadius: mini / 2, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+          <View key={it.key} style={{ width: mini, height: mini, borderRadius: miniPlate.radius, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
             <MiniGlyph it={it} mini={mini} />
           </View>
         ))}
@@ -229,11 +239,13 @@ export const FolderIcon = memo(function FolderIcon({ label, size, width, color, 
 }) {
   const { theme } = useTheme();
   const press = usePressScale();
+  const shape = useIconShape();
+  const ringR = iconPlate(shape === 'nenhuma' ? 'squircle' : shape, size).radius + 5;
   return (
     <Pressable onPress={onPress} onLongPress={onLongPress ? () => { tap('warn'); onLongPress(); } : undefined} onPressIn={press.pressIn} onPressOut={() => { press.pressOut(); onPressOut?.(); }} delayLongPress={350}
       accessibilityRole="button" accessibilityLabel={`Pasta ${label}, ${items.length} apps`}
       style={{ width, alignItems: 'center', paddingVertical: 8, opacity: lifted ? 0.3 : 1, transform: [{ scale: hover ? 1.12 : 1 }] }}>
-      <Animated.View style={{ borderRadius: size, padding: 3, borderWidth: 2, borderColor: hover ? theme.accent : 'transparent', margin: -5, transform: [{ scale: press.scale }] }}>
+      <Animated.View style={{ borderRadius: ringR, padding: 3, borderWidth: 2, borderColor: hover ? theme.accent : 'transparent', margin: -5, transform: [{ scale: press.scale }] }}>
         <FolderFace size={size} color={color} items={items} />
       </Animated.View>
       {showLabel && <T size={LABEL_PX[prefsNow().labelSize] ?? 12} numberOfLines={1} style={{ marginTop: 6, maxWidth: width - 6, textAlign: 'center' }}>{label}</T>}

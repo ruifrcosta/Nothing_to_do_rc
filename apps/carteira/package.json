@@ -1,6 +1,6 @@
 {
   "name": "@nothing/app-carteira",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "description": "Cartões, recibos e despesas, guardados no telefone.",
   "main": "index.tsx",

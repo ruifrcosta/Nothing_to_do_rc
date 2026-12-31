@@ -26,9 +26,10 @@ O que se manteve como princípio: um ecrã calmo, uma só cor de destaque, tipog
 | Grelha | **Quadro** | Base de 4 pt, ritmo de 8; margens de 20 no telefone e 24 nas folhas; 4 colunas de widgets; alvos de toque de 44 ou mais | `tokens.ts` (`sp`, `touch`), `launcher/home/ecra/grelha.ts` |
 | Cantos | **Cantos** | Escala s 10, m 16, l 28, xl 28 e pílula, multiplicada por Recto (0,25), Suave (0,6), Redondo (1) ou Amplo (1,2) | `RAIO_FACTOR` |
 | Superfícies | **Lâmina** | Cartão com linha fina, Plano, Contorno ou Vidro. Na omissão, linha de 0,5 pt | `superficie`, `traco: 'fino'` |
-| Ícones | **Traço** | Traço fino de pontas redondas, um ponto de destaque no máximo. Alternativas: Cheios e Pontos | `icones`, `packages/ui/hairline.tsx` |
+| Ícones | **Traço** | Traço fino de pontas redondas na grelha de 24, um ponto de destaque no máximo. Alternativas: Cheios e Pontos. Placa em quatro formas (Círculo, Quadrado suave, Quadrado arredondado, Sem forma). Regras em docs/ICONES.md | `icones`, `packages/ui/hairline.tsx`, `packages/ui/themedIcons.ts` |
 | Movimento | **Mola** | Três molas: rápida (resposta 0,35, sem ressalto) para interface, folha (0,32, amortecimento 0,86) e lançamento (0,38, 0,8). Sem animações decorativas em repetição. Reduzido: só transições curtas. Nenhum: tudo no lugar final | `packages/ui/motion.ts` (`SPRING`), `movimento` |
 | Fundos | **Fundos FDAIE** | Gerados no telefone com as cores do tema: Cursor (assinatura), Gradiente com grão, Pontos, Linhas, Disco e Preto AMOLED | `packages/core/fundos/` |
+| Fundos animados | **Fundos vivos** | Pontos vivos, Partículas, Cursor e Fluxo, nas cores do tema, a reagir ao toque. Movimento lento ou nenhum quando ninguém toca | `packages/core/fundos/animado.ts`, `modules/ponto/.../fundoanimado/` |
 
 ## Temas da família FDAIE
 
@@ -71,3 +72,28 @@ Inspirado na ideia de um launcher em lista vertical (como o Niagara Launcher), s
 - funciona com qualquer tema e escolhe-se num toque na galeria (grupo Lista), com Desfazer.
 
 Lógica pura em `launcher/home/ecra/lista.ts` (letras, índice, onda, favoritas), testada em `__tests__/lista.test.ts`.
+
+## Fundos animados
+
+Fundos que reagem ao toque, no ecrã inicial e no bloqueio, com qualquer ecrã inicial (serviço de fundo animado do Android, `FundoAnimadoService`), e também dentro do ecrã inicial do NOTHING quando é ele a desenhar o fundo (vista nativa `FundoAnimadoView`). Escolhem-se em Definições, Fundo, Fundos animados, com pré-visualização viva onde se pode tocar.
+
+| Cena | O que faz | Sem toque |
+| --- | --- | --- |
+| Pontos vivos | Grelha de pontos que se apaga para baixo; cada toque abre uma onda que empurra e acende os pontos na cor de destaque; o dedo acende os pontos por baixo dele | Parada (não gasta nada) |
+| Partículas | Partículas finas com rasto curto; o dedo atrai-as com um pouco de rotação e acende as mais perto | Deriva lenta a 30 fotogramas, ou parada com a poupança de bateria |
+| Cursor | A assinatura, grande, a respirar devagar com um brilho por trás; segue o dedo com uma mola e pisca duas vezes ao tocar; as ondas são anéis finos | Respira a 20 fotogramas, parada com a poupança |
+| Fluxo | Três luzes da cor de destaque em curvas lentas, grelha discreta e grão de película; o dedo leva uma luz própria | 24 fotogramas, parada com a poupança |
+
+Regras de gasto:
+
+- desenha numa linha própria, ao ritmo do vsync, com limite escolhido (15, 30 ou 60 fotogramas por segundo; dentro do NOTHING, 30 no máximo);
+- pára quando não está à vista e quando nada se mexe; com a poupança de bateria só anima enquanto há toque (15 no máximo);
+- com as animações desligadas nas definições do Android, fica parado e o toque anima no máximo a 15;
+- pincéis, gradientes e ladrilhos criados quando a cena ou o tamanho mudam, nunca por fotograma.
+
+Cores: as do tema activo (fundo, segundo tom, tinta e destaque, as mesmas regras dos fundos parados). Com O fundo segue o tema, mudar de tema troca as cores da cena logo, sem pintar imagens. As cores da cena passam ao Android (Material You e Paleta da One UI). Aplicar ao telefone, com este fundo activo, muda as cores sem trocar de fundo.
+
+Aplicar: Fundo do Android abre o ecrã do Android para definir o fundo animado (já escolhido); até a pessoa confirmar lá, o NOTHING desenha a cena no seu ecrã inicial. Só no NOTHING usa só a vista do ecrã inicial. Os toques no ecrã inicial do NOTHING chegam à cena sem tirar o gesto aos ícones, aos widgets nem à gaveta.
+
+Verificação: `scripts/kotlin/check-fundo-animado.sh` (67 verificações da lógica pura na JVM e, com ANDROID_JAR, os tipos do motor, do serviço e da vista contra o Android) e `__tests__/fundo-animado.test.ts` (modelo, espelho das constantes, manifesto, apps autónomas, sem rede).
+

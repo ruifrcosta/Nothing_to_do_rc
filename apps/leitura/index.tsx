@@ -14,6 +14,7 @@ import { wikisourceSearch } from './sources';
 import { GoogleBookScreen, GoogleBooksPanel, GoogleKeyScreen } from './googleBooksUi';
 import { viewerModule } from '@nothing/services/web/viewer';
 import './tools';
+import { erroComDica } from '@nothing/services/ui-apps/erro';
 
 // Gutendex: catálogo do Project Gutenberg (livros de domínio público), sem chave.
 type Book = { id: number; title: string; authors: { name: string }[]; subjects: string[]; languages: string[]; formats: Record<string, string>; download_count: number };
@@ -173,7 +174,7 @@ function ReadingHome() {
       <SectionTitle>{term ? `Resultados para ${term}` : lang === 'pt' ? 'Livros em português' : 'Livros mais lidos'}</SectionTitle>
       <SourceNote source={books.source} error={books.error} onRetry={books.reload} />
       {books.status === 'loading' && !books.data && <Loading label="A abrir a biblioteca" />}
-      {books.status === 'error' && <ErrorState message={`${books.error ?? 'A biblioteca não respondeu.'} Verifique a ligação e tente de novo.`} onRetry={books.reload} />}
+      {books.status === 'error' && <ErrorState message={erroComDica(books.error, 'A biblioteca não respondeu.', 'Verifique a ligação e tente de novo.')} onRetry={books.reload} />}
       {books.status === 'ready' && list.length === 0 && (
         <EmptyState title="Nenhum livro encontrado" hint={term ? (lang === 'pt' ? 'Experimente outro título ou escolha Todos para ver livros noutras línguas.' : 'Experimente outro título ou outro autor.') : 'A biblioteca não devolveu livros. Puxe para actualizar.'}
           action={term ? { label: 'Limpar pesquisa', onPress: () => { setQ(''); setTerm(''); } } : undefined} />
@@ -187,7 +188,7 @@ function ReadingHome() {
         <>
           <SectionTitle>Na Wikipédia</SectionTitle>
           {wiki.status === 'loading' && !wiki.data && <Loading label="A procurar artigos" />}
-          {wiki.status === 'error' && <ErrorState message={`${wiki.error ?? 'A Wikipédia não respondeu.'} Tente de novo.`} onRetry={wiki.reload} />}
+          {wiki.status === 'error' && <ErrorState message={erroComDica(wiki.error, 'A Wikipédia não respondeu.', 'Tente de novo.')} onRetry={wiki.reload} />}
           {wiki.data && wiki.data.length === 0 && <EmptyState title="Sem artigos com esse nome" hint="Experimente outra palavra." />}
           {!!wiki.data?.length && <List>{wiki.data.map((h) => <Row key={h.title} title={h.title} subtitle={stripHtml(h.snippet)} onPress={() => go('reading', 'article', { title: h.title })} />)}</List>}
         </>
@@ -195,7 +196,7 @@ function ReadingHome() {
         <>
           <SectionTitle action={<Button kind="ghost" label="Outro artigo" onPress={art.reload} style={{ minHeight: 36, paddingHorizontal: 14 }} />}>Wikipédia</SectionTitle>
           {art.status === 'loading' && !art.data && <Loading label="A escolher um artigo" />}
-          {art.status === 'error' && <ErrorState message={`${art.error ?? 'O artigo não carregou.'} Verifique a ligação e tente de novo.`} onRetry={art.reload} />}
+          {art.status === 'error' && <ErrorState message={erroComDica(art.error, 'O artigo não carregou.', 'Verifique a ligação e tente de novo.')} onRetry={art.reload} />}
           {art.data && <List><Row title={art.data.title} subtitle={art.data.extract} onPress={() => art.data && go('reading', 'article', { title: art.data.title })} /></List>}
         </>
       )}
@@ -311,7 +312,7 @@ function BookScreen({ params }: ScreenProps) {
   if (!r.data) {
     return (
       <Screen title={title}>
-        <ErrorState message={`${r.error ?? 'O livro não abriu.'} Tente de novo ou leia no site do Project Gutenberg.`} onRetry={r.reload}>
+        <ErrorState message={erroComDica(r.error, 'O livro não abriu.', 'Tente de novo ou leia no site do Project Gutenberg.')} onRetry={r.reload}>
           <Button kind="ghost" label="Abrir no navegador" onPress={site} />
         </ErrorState>
       </Screen>
@@ -376,7 +377,7 @@ function ArticleScreen({ params }: ScreenProps) {
   if (!r.data || !r.data.paras.length) {
     return (
       <Screen title={title}>
-        <ErrorState message={`${r.error ?? 'O artigo não tem texto.'} Tente de novo ou abra no navegador.`} onRetry={r.reload}>
+        <ErrorState message={erroComDica(r.error, 'O artigo não tem texto.', 'Tente de novo ou abra no navegador.')} onRetry={r.reload}>
           <Button kind="ghost" label="Abrir no navegador" onPress={openSite} />
         </ErrorState>
       </Screen>

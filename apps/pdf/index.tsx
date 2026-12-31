@@ -264,16 +264,16 @@ function PdfHome() {
 
   return (
     <Screen title="PDF" subtitle="Ver, criar e partilhar documentos sem sair do NOTHING" onRefresh={refresh}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
-        {/* Com zero documentos o "0" em pontos parecia um indicador a carregar; o estado vazio já diz que não há nenhum. */}
-        {count > 0 ? (
+      {/* Com zero documentos o "0" em pontos parecia um indicador a carregar; sem documentos, a acção ocupa a linha. */}
+      {count > 0 ? (
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
           <View>
             <Dot size={44}>{String(count)}</Dot>
             <T size={13} muted>{count === 1 ? 'documento no telefone' : 'documentos no telefone'}</T>
           </View>
-        ) : <View style={{ flex: 1 }} />}
-        <Button kind="accent" label="Novo PDF" onPress={() => go('pdf', 'novo')} />
-      </View>
+          <Button kind="accent" label="Novo PDF" onPress={() => go('pdf', 'novo')} />
+        </View>
+      ) : <Button kind="accent" label="Novo PDF" onPress={() => go('pdf', 'novo')} />}
       {/* As duas formas de abrir como uma lista, com o mesmo padrão de linhas do resto do NOTHING. */}
       <Card>
         <Row title="Abrir de um endereço" subtitle="Um PDF da Internet, por https" onPress={() => setUrlOpen(true)} />

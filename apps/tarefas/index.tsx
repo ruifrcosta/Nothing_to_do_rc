@@ -14,6 +14,7 @@ import {
 } from './store';
 import { parseQuick, type QuickToken } from './parse';
 import { Glyph, GlyphButton, Meter, Tabs, TimeSheet, useSnack, type GlyphName } from '@nothing/services/productivity/taskUi';
+import { AccaoTopo, AccoesTopo } from '@nothing/services/ui-apps/topo';
 import { byDue, dayProgress, listName, listProgress, listSections, searchTasks, todaySections, upcomingSections, type Section } from './views';
 import './tools';
 import './metrics';
@@ -230,8 +231,10 @@ function TasksHome() {
   useBackIntercept(() => { if (searchOn) { setSearchOn(false); setQ(''); return true; } return false; });
 
   const added = (t: Task, warn?: string) => {
-    if (warn) snack.show(`Tarefa guardada sem lembrete. ${warn}`);
-    else if (t.due && t.due !== today) snack.show(`Adicionada para ${fmtDay(t.due)}${t.time ? ` às ${t.time}` : ''}.`, { label: 'Ver', run: () => setTab('proximos') });
+    // Uma tarefa para outro dia não aparece em Hoje: dizer sempre onde ficou, com Ver, mesmo sem lembrete.
+    const where = t.due && t.due !== today ? `Adicionada para ${fmtDay(t.due)}${t.time ? ` às ${t.time}` : ''}.` : '';
+    if (where) snack.show(warn ? `${where} ${warn}` : where, { label: 'Ver', run: () => setTab('proximos') });
+    else if (warn) snack.show(`Tarefa guardada sem lembrete. ${warn}`);
   };
 
   const sections = tab === 'hoje' ? today_ : tab === 'proximos' ? upcoming : [];
@@ -245,10 +248,10 @@ function TasksHome() {
     <Screen scroll={false}>
       <View style={{ flex: 1 }}>
         {/* Mesmo cabeçalho das outras apps: voltar e acções em cima, título grande por baixo. */}
-        <ScreenBar right={<>
-          <GlyphButton name="search" label={searchOn ? 'Fechar a pesquisa' : 'Procurar tarefas'} active={searchOn} onPress={() => { if (searchOn) setQ(''); setSearchOn((v) => !v); }} />
-          <GlyphButton name="more" label="Mais opções" onPress={() => setMenu(true)} />
-        </>} />
+        <ScreenBar right={<AccoesTopo>
+          <AccaoTopo icon="search" label={searchOn ? 'Fechar a pesquisa' : 'Procurar tarefas'} active={searchOn} onPress={() => { if (searchOn) setQ(''); setSearchOn((v) => !v); }} />
+          <AccaoTopo icon="more" label="Mais opções" onPress={() => setMenu(true)} />
+        </AccoesTopo>} />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120, gap: 12 }}>
           <BigTitle title="Tarefas" moduleId="tasks" subtitle={searchOn ? undefined : prog.total ? `${prog.doneToday} de ${prog.total} feitas hoje${prog.left ? `, faltam ${prog.left}` : ''}` : 'Nada marcado para hoje'} />
           {!searchOn && prog.total > 0 && <Meter value={prog.ratio} />}
@@ -332,7 +335,7 @@ function ListScreen({ params }: ScreenProps) {
   if (id && !list) return <Screen title="Lista"><EmptyState title="Lista não encontrada" hint="Pode ter sido apagada." action={{ label: 'Voltar', onPress: back }} /></Screen>;
   const name = list?.name ?? 'Sem lista';
   return (
-    <Screen title={name} scroll={false} right={<GlyphButton name="share" label="Exportar a lista em PDF" disabled={!sections.length} onPress={() => exportTasks(`Tarefas, ${name}`, sections)} />}>
+    <Screen title={name} scroll={false} right={<AccaoTopo icon="share" label="Exportar a lista em PDF" disabled={!sections.length} onPress={() => exportTasks(`Tarefas, ${name}`, sections)} />}>
       <View style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120, gap: 12 }}>
           <View style={{ gap: 8, paddingTop: 4 }}>
@@ -435,7 +438,7 @@ function TaskForm({ initial, isNew }: { initial: Task; isNew: boolean }) {
     } else warn = await saveTask(next);
     setBusy(false);
     saved.current = true;
-    if (warn) Alert.alert('Tarefa guardada sem lembrete', warn, [{ text: 'OK', onPress: back }]);
+    if (warn) Alert.alert('Tarefa guardada sem lembrete', warn, [{ text: 'Fechar', onPress: back }]);
     else back();
   }
   const addSub = () => {
@@ -452,7 +455,7 @@ function TaskForm({ initial, isNew }: { initial: Task; isNew: boolean }) {
   const done = t.subtasks.filter((s) => s.done).length;
 
   return (
-    <Screen title={isNew ? 'Nova tarefa' : 'Tarefa'} scroll={false} right={!isNew ? <GlyphButton name="close" label="Apagar tarefa" onPress={del} /> : undefined}>
+    <Screen title={isNew ? 'Nova tarefa' : 'Tarefa'} scroll={false} right={!isNew ? <AccaoTopo icon="apagar" label="Apagar tarefa" onPress={del} /> : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24, gap: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingTop: 8 }}>
           {!isNew && <View style={{ paddingTop: 10 }}><Check on={t.done} onPress={() => set({ done: !t.done, doneAt: !t.done ? Date.now() : undefined })} label={t.done ? 'Reabrir' : 'Concluir'} /></View>}

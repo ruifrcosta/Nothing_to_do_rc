@@ -1,6 +1,6 @@
 {
   "name": "@nothing/app-chat",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "Conversas cifradas ponta a ponta com sigilo futuro, anexos, estados, autocolantes e Cofre.",
   "main": "index.tsx",

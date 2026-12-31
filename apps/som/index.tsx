@@ -5,9 +5,10 @@ import { useTheme } from '@nothing/core/theme';
 import { load, save } from '@nothing/core/storage';
 import { fold } from '@nothing/core/launcher';
 import { Ponto, type SoundInfo } from '@nothing/native';
-import { Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, Row, Screen, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, ErrorState, Loading, Row, Screen, SectionTitle, T, tap } from '@nothing/ui/kit';
 import { SOUND_PRESETS, applySoundPreset, type Preset } from './presets';
 import './tools';
+import { SoNaApp } from '@nothing/services/ui-apps/estados';
 
 export { SOUND_PRESETS, applySoundPreset } from './presets';
 
@@ -88,9 +89,9 @@ function SoundHome() {
   }, []);
   useEffect(() => { read(); load<string | null>('sound:preset', null).then(setPreset); }, [read]);
 
-  if (!Ponto) return <Screen title="Centro de som"><EmptyState title="Só na app instalada no Android" hint="O equalizador usa os efeitos de som do próprio Android." /></Screen>;
+  if (!Ponto) return <Screen title="Centro de som"><SoNaApp hint="O equalizador usa os efeitos de som do próprio Android." /></Screen>;
   if (error) return <Screen title="Centro de som"><ErrorState message={error} onRetry={read} /></Screen>;
-  if (!info) return <Screen title="Centro de som"><T muted>A ler os efeitos de som.</T></Screen>;
+  if (!info) return <Screen title="Centro de som"><Loading label="A ler os efeitos de som" /></Screen>;
   if (!info.available) {
     return (
       <Screen title="Centro de som">

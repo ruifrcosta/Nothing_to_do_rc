@@ -161,7 +161,7 @@ export function HabitsScreen() {
           <EmptyState title="Ainda sem hábitos" hint="Crie um hábito seu ou comece por uma sugestão." action={{ label: 'Criar hábito', onPress: () => go('wellbeing', 'editar') }} />
           <SectionTitle>Sugestões</SectionTitle>
           <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
-            {TEMPLATES.map((t) => <Row key={t.name} title={t.name} subtitle={t.kind === 'measure' ? `${t.target} ${t.unit} por dia` : 'Todos os dias'} onPress={() => addTemplate(t)} right={<T size={14} weight="600" style={{ color: theme.accent }}>Juntar</T>} />)}
+            {TEMPLATES.map((t) => <Row key={t.name} title={t.name} subtitle={t.kind === 'measure' ? `${t.target} ${t.unit} por dia` : 'Todos os dias'} onPress={() => addTemplate(t)} right={<T size={14} weight="600">Juntar</T>} />)}
           </Card>
         </>
       ) : (

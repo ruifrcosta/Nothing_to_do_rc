@@ -16,11 +16,13 @@ import { routeFor, rotaRapida } from '../launcher/apps/assistant/agentRoute';
 import { Medidor } from './desempenho/medidor';
 import { CENARIOS, ferramentasFalsas, oraculo } from './desempenho/cenarios';
 
+import { carregarApps } from './avaliacao/apps';
+
 jest.mock('react-native-webview', () => ({ WebView: 'WebView', default: 'WebView' }));
 jest.mock('@neon/realtime/client', () => ({ createRealtimeClient: jest.fn(() => ({ close: jest.fn() })) }));
 
 const ROOT = path.resolve(__dirname, '..');
-for (const a of fs.readdirSync(path.join(ROOT, 'apps')).filter((x) => fs.existsSync(path.join(ROOT, 'apps', x, 'package.json')))) require(`@nothing/app-${a}`);
+carregarApps();
 registerApiTools();
 registerDataTools();
 

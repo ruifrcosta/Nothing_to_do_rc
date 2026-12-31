@@ -22,6 +22,9 @@ export const Recents = Nothing;
 export const ApiBridge = Nothing;
 export const ProfileVeil = Nothing;
 export const AgentHost = Nothing;
+export const FundoNoInicio = Nothing;
+/** A app autónoma não tem ecrã inicial nem fundo próprio. */
+export const fundoDesenhadoPeloNothing = (_wall: unknown) => false;
 export const CentralEdge = Nothing;
 export const CentralHost = Nothing;
 export const setLockDark = (_dark: boolean) => {};

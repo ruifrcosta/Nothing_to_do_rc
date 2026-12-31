@@ -2,7 +2,7 @@
 import {
   LIMITS, afterSend, batches, hostOf, nativeCrashParts, overflow, randomId, sanitizeData, sanitizeEvent, scrub, stripQuery, toWire, truncate,
 } from '@nothing/core/telemetry';
-import { fpsFrom, screenKey, stallFrom } from '@nothing/core/perf';
+import { fpsFrom, screenKey, stallFrom, stallFromClocks } from '@nothing/core/perf';
 
 describe('telemetria: limpeza de texto', () => {
   test('tira parâmetros e fragmentos de endereços', () => {
@@ -128,5 +128,15 @@ describe('desempenho: funções puras', () => {
     expect(stallFrom(260)).toBe(0);
     expect(stallFrom(900)).toBe(0);
     expect(stallFrom(1300)).toBe(1050);
+  });
+
+  test('sono do telefone não conta como bloqueio: só o relógio monotónico decide', () => {
+    // 6 s no relógio de parede, 260 ms no monotónico: o telefone dormiu com o ecrã apagado.
+    expect(stallFromClocks(6000, 260)).toBe(0);
+    // Os dois relógios viram o mesmo atraso: JavaScript parado de verdade.
+    expect(stallFromClocks(1300, 1300)).toBe(1050);
+    // Sem relógio monotónico fica o de parede.
+    expect(stallFromClocks(1300, null)).toBe(1050);
+    expect(stallFromClocks(1300, NaN)).toBe(1050);
   });
 });

@@ -4,6 +4,9 @@ import android.content.Context
 import android.net.Uri
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.ponto.fundoanimado.CenaStore
+import expo.modules.ponto.fundoanimado.CenaVista
+import expo.modules.ponto.fundoanimado.FundoAnimadoView
 
 /**
  * Ponte dos fundos do FDAIE (PontoFundos): pintar planos gerados, miniaturas, aplicar ao Android com resultado
@@ -16,8 +19,20 @@ class PontoFundosModule : Module() {
 
     override fun definition() = ModuleDefinition {
         Name("PontoFundos")
-        Function("version") { 1 }
+        // 2: fundo animado (cena, serviço do Android e vista do ecrã inicial).
+        Function("version") { 2 }
         Function("info") { Fundos.info(ctx) }
+        // Fundo animado do FDAIE (fundoanimado/): a cena fica guardada e o serviço e a vista mudam logo.
+        Function("cenaDefinir") { cena: Map<String, Any?> -> CenaStore.gravar(ctx, cena) }
+        Function("cenaLer") { CenaStore.paraMapa(CenaStore.ler(ctx)) }
+        Function("animadoActivo") { CenaStore.activo(ctx) }
+        Function("animadoEscolher") { CenaStore.escolher(appContext.currentActivity ?: ctx) }
+        Function("cenaToque") { x: Double, y: Double, fase: Int -> CenaVista.toqueGlobal(x.toFloat(), y.toFloat(), fase) }
+        View(FundoAnimadoView::class) {
+            Name("FundoAnimadoView")
+            Prop("activo") { view: FundoAnimadoView, on: Boolean -> view.activo = on }
+            Prop("cena") { view: FundoAnimadoView, cena: Map<String, Any?>? -> view.usarCena(cena) }
+        }
         AsyncFunction("preview") { json: String, width: Int -> Fundos.preview(ctx, json, width) }
         AsyncFunction("apply") { json: String, target: String -> Fundos.apply(ctx, json, target) }
         AsyncFunction("save") { json: String -> Fundos.save(ctx, json) }

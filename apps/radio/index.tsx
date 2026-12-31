@@ -11,6 +11,7 @@ import { Attribution, Button, Card, Chip, Chips, EmptyState, ErrorState, IconBut
 import { Cover, GenreTile, Grid, MediaRow, NowDot, Shelf, Tile } from '@nothing/services/media/audioUi';
 import { distinctRecent, maxRetries, orderCountries } from '@nothing/core/playerLogic';
 import { usePlayerBridge } from './tools';
+import { erroComDica } from '@nothing/services/ui-apps/erro';
 
 // Radio Browser: sem chave, dados das estações em domínio público, pede User-Agent próprio.
 // Cada estação publica o seu próprio stream; o NOTHING só o reproduz.
@@ -124,7 +125,7 @@ function Status<T>({ r }: { r: ResourceState<T> }) {
     <>
       <SourceNote source={r.source} error={r.error} onRetry={r.reload} />
       {r.status === 'loading' && !r.data && <Loading label="A sintonizar" />}
-      {r.status === 'error' && <ErrorState message={`${r.error ?? ''} Verifique a ligação e tente de novo.`} onRetry={r.reload} />}
+      {r.status === 'error' && <ErrorState message={erroComDica(r.error, 'A rádio não respondeu.', 'Verifique a ligação e tente de novo.')} onRetry={r.reload} />}
     </>
   );
 }

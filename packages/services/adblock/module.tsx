@@ -22,6 +22,7 @@ const UPSTREAMS: { id: AdBlockUpstream; label: string; desc: string }[] = [
   { id: 'cloudflare', label: 'Cloudflare', desc: '1.1.1.1. Rápido, sem registos que identifiquem a pessoa.' },
   { id: 'quad9', label: 'Quad9', desc: '9.9.9.9. Bloqueia também domínios maliciosos.' },
   { id: 'adguard', label: 'AdGuard DNS', desc: '94.140.14.14. Tem a sua própria lista de anúncios, que se soma às do NOTHING.' },
+  { id: 'familia', label: 'Cloudflare para famílias', desc: '1.1.1.3. Bloqueia também conteúdo para adultos e domínios maliciosos.' },
 ];
 
 const num = (n: number) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');

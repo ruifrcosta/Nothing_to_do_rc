@@ -1,56 +1,55 @@
 import { getJson, HttpError, qs } from '@nothing/core/http';
 import { load, save } from '@nothing/core/storage';
 import type { Track } from '@nothing/core/player';
+import { AUDIUS_SEEDS, HostPool, withHost } from '@nothing/services/musica/hosts';
 
 /*
  * Audius: música completa e legal, publicada pelos próprios artistas, sem chave.
- * A API é servida por vários nós; api.audius.co devolve a lista e escolhe-se um ao acaso,
- * guardado durante uma hora. Todos os pedidos levam app_name, como a documentação pede.
+ * A API é servida por vários nós, com recurso automático entre eles.
+ * Todos os pedidos levam app_name, como a documentação pede.
  * Docs: https://docs.audius.org/developers/api
  */
 
 const DISCOVERY = 'https://api.audius.co';
 const APP = 'NOTHING';
-const HOST_TTL = 60 * 60000;
 const HOST_KEY = 'audio:audiusHost';
 
-type Host = { url: string; at: number };
-let host: Host | null = null;
-
-async function pickHost(fresh = false): Promise<string> {
-  if (!fresh) {
-    if (host && Date.now() - host.at < HOST_TTL) return host.url;
-    const saved = await load<Host | null>(HOST_KEY, null);
-    if (saved?.url && Date.now() - saved.at < HOST_TTL) { host = saved; return saved.url; }
-  }
-  const r = await getJson<{ data?: unknown }>(DISCOVERY, { ttlMs: 0, timeoutMs: 12000 });
-  const list = (Array.isArray(r?.data) ? r.data : []).filter((u): u is string => typeof u === 'string' && u.startsWith('https://'));
-  if (!list.length) throw new HttpError('O Audius não indicou nenhum servidor disponível. Tente de novo dentro de momentos.');
-  const options = fresh && host ? list.filter((u) => u.replace(/\/$/, '') !== host!.url) : list;
-  const url = (options.length ? options : list)[Math.floor(Math.random() * (options.length || list.length))].replace(/\/$/, '');
-  host = { url, at: Date.now() };
-  save(HOST_KEY, host);
-  return url;
+/*
+ * Nós do Audius com recurso (packages/services/musica/hosts.ts): o último que respondeu primeiro,
+ * depois api.audius.co e os nós conhecidos; os que falham ficam de parte 5 minutos. A descoberta
+ * (lista de nós em api.audius.co) só corre quando todos falham, porque já falhou em telefones.
+ */
+const pool = new HostPool(AUDIUS_SEEDS);
+let restored = false;
+async function restore() {
+  if (restored) return;
+  restored = true;
+  const saved = await load<{ url?: string } | null>(HOST_KEY, null).catch(() => null);
+  if (saved?.url) { pool.add([saved.url]); pool.ok(saved.url.replace(/\/$/, '')); }
+}
+async function discover(): Promise<unknown[]> {
+  const r = await getJson<{ data?: unknown }>(DISCOVERY, { ttlMs: 0, timeoutMs: 10000, retries: 0 });
+  return Array.isArray(r?.data) ? r.data : [];
 }
 
 /** Chave estável para a última resposta guardada (o servidor muda, o pedido não). */
 export const audiusKey = (path: string, params: Record<string, string | number | undefined> = {}) => `audius:${path}?${qs(params)}`;
 
-/** Pedido à API; se o nó falhar, escolhe outro e tenta uma vez mais. Guarda a resposta para useResource. */
+/** Pedido à API; se o nó falhar, tenta o seguinte. Guarda a resposta para useResource. */
 async function call<T>(path: string, params: Record<string, string | number | undefined>, map: (data: any, base: string) => T): Promise<T> {
-  let lastError: unknown;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const base = await pickHost(attempt > 0);
-      const r = await getJson<{ data?: unknown }>(`${base}/v1${path}?${qs({ ...params, app_name: APP })}`, { ttlMs: 15 * 60000, timeoutMs: 15000, retries: 0 });
-      const out = map(r?.data, base);
+  await restore();
+  try {
+    return await withHost(pool, async (base) => {
+      const r = await getJson<{ data?: unknown }>(`${base}/v1${path}?${qs({ ...params, app_name: APP })}`, { ttlMs: 15 * 60000, timeoutMs: 12000, retries: 0 });
+      if (!r || !('data' in r)) throw new HttpError('Resposta inválida do Audius.');
+      const out = map(r.data, base);
       save(`http:GET:${audiusKey(path, params)}`, { at: Date.now(), data: out });
+      if (pool.preferred !== base) save(HOST_KEY, { url: base, at: Date.now() });
       return out;
-    } catch (e) {
-      lastError = e;
-    }
+    }, { discover });
+  } catch (e) {
+    throw e instanceof HttpError ? e : new HttpError('O Audius não respondeu. Tente de novo.');
   }
-  throw lastError instanceof Error ? lastError : new HttpError('O Audius não respondeu. Tente de novo.');
 }
 
 type Art = Record<string, string> | null | undefined;
@@ -58,6 +57,7 @@ type AUser = { id?: string; name?: string; handle?: string; profile_picture?: Ar
 type ATrack = {
   id?: string; title?: string; duration?: number; genre?: string; play_count?: number; permalink?: string;
   artwork?: Art; user?: AUser; is_streamable?: boolean; stream_conditions?: unknown; is_delete?: boolean;
+  is_downloadable?: boolean; download?: { is_downloadable?: boolean } | null; download_conditions?: unknown;
 };
 type APlaylist = { id?: string; playlist_name?: string; artwork?: Art; user?: AUser; track_count?: number; total_play_count?: number; permalink?: string };
 
@@ -80,6 +80,10 @@ const toTrack = (t: ATrack, base: string): AudiusTrack | null => {
     duration: Number(t.duration) || 0,
     plays: Number(t.play_count) || 0,
     genre: t.genre,
+    // Transferir só quando o artista deixou (regra em packages/services/musica/licencas.ts).
+    licence: 'Publicada pelo artista',
+    download: (t.is_downloadable === true || t.download?.is_downloadable === true) && !t.download_conditions,
+    downloadUrl: `${base}/v1/tracks/${encodeURIComponent(t.id)}/download?${qs({ app_name: APP })}`,
   };
 };
 

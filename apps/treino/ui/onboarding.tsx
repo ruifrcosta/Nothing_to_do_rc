@@ -3,7 +3,8 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@nothing/core/theme';
-import { Dot, SoloSettingsButton, T, tap } from '@nothing/ui/kit';
+import { Dot, SoloSettingsButton, T, tap, useSoloHome } from '@nothing/ui/kit';
+import { useNav } from '@nothing/core/nav';
 import { uid } from '@nothing/services/productivity/shared';
 import { adoptProgram, setPerfil, useWorkout } from '../store';
 import { gerarPrograma, OBJECTIVOS } from '../logica/planos';
@@ -24,6 +25,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const w = useWorkout();
   const start = useStart();
   const [step, setStep] = useState(0);
+  const nav = useNav();
+  const soloHome = useSoloHome();
   const [p, setP] = useState<Perfil>({ ...w.perfil });
   const preview = useMemo(() => (step === 3 ? gerarPrograma(p, (() => { let i = 0; return () => `pre${i++}`; })()) : null), [step, p]);
   const set = (x: Partial<Perfil>) => setP((cur) => ({ ...cur, ...x }));
@@ -40,13 +43,13 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg, paddingTop: insets.top }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, height: 56, gap: 12 }}>
-        {step > 0 ? (
-          <Pressable onPress={() => { tap('select'); setStep(step - 1); }} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={12} style={{ width: 44, height: 44, justifyContent: 'center' }}>
-            <View style={{ width: 11, height: 11, borderLeftWidth: 2.5, borderBottomWidth: 2.5, borderColor: theme.ink, transform: [{ rotate: '45deg' }], marginLeft: 6 }} />
+        {step > 0 || !soloHome ? (
+          <Pressable onPress={() => { tap('select'); if (step > 0) setStep(step - 1); else nav.back(); }} accessibilityRole="button" accessibilityLabel={step > 0 ? 'Pergunta anterior' : 'Voltar'} hitSlop={12} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.card, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 10, height: 10, borderLeftWidth: 2.5, borderBottomWidth: 2.5, borderColor: theme.ink, transform: [{ rotate: '45deg' }], marginLeft: 4 }} />
           </Pressable>
         ) : <SoloSettingsButton />}
         <View style={{ flex: 1, alignItems: 'center' }}><DotRow total={4} done={step + 1} size={8} /></View>
-        <Pressable onPress={skip} accessibilityRole="button" hitSlop={12} style={{ minWidth: 44, alignItems: 'flex-end' }}><T size={14} muted>Saltar</T></Pressable>
+        <Pressable onPress={skip} accessibilityRole="button" accessibilityLabel="Saltar as perguntas" hitSlop={12} style={{ minWidth: 44, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' }}><T size={14} muted>Saltar</T></Pressable>
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 140 + insets.bottom, gap: 12 }}>
         <Label style={{ marginTop: 8 }}>{`Pergunta ${Math.min(step + 1, 3)} de 3`}</Label>

@@ -4,7 +4,7 @@
 // As mensagens ficam só em memória: desaparecem ao sair deste ecrã.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, PermissionsAndroid, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { useNav } from '@nothing/core/nav';
+import { useBackIntercept, useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { openInside } from '@nothing/core/openInside';
 import { PontoNearby, nearbyErrorMessage, nearbyTransport, type NearbyTransport } from '@nothing/native/nearby';
@@ -47,6 +47,8 @@ export function NearbyScreen() {
   const [error, setError] = useState('');
   const [peers, setPeers] = useState<Peer[]>([]);
   const [open, setOpen] = useState<string | null>(null);
+  // Voltar (no cabeçalho ou do telefone) fecha primeiro a conversa aberta e regressa à lista de pessoas perto.
+  useBackIntercept(() => { if (open) { setOpen(null); return true; } return false; });
   const [lines, setLines] = useState<Record<string, Line[]>>({});
   const [text, setText] = useState('');
   const [pins, setPins] = useState<Pins>({});
@@ -200,8 +202,7 @@ export function NearbyScreen() {
     const known = current.userId && current.key ? checkKey(pins[current.userId], current.key) : null;
     const list = lines[current.endpointId] ?? [];
     return (
-      <Screen title={current.name} subtitle="Perto de mim, cifrada ponta a ponta" scroll={false}
-        right={<Button kind="ghost" label="Voltar" onPress={() => setOpen(null)} />}>
+      <Screen title={current.name} subtitle="Perto de mim, cifrada ponta a ponta" scroll={false}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 12, gap: 6 }} keyboardShouldPersistTaps="handled">
           {!current.key && <T size={13} muted>A trocar chaves com o outro telefone.</T>}
           {known === 'verified' || known === 'same' ? <T size={13} muted>É a mesma chave que conhece desta pessoa nas Conversas.</T> : null}

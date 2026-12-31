@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Família: limites de tempo no telefone da criança. Só ouve que app está à frente (mudanças de janela).
+     Não lê o conteúdo das janelas nem faz gestos. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/familia_guarda_desc"
+    android:summary="@string/familia_guarda_summary"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault"
+    android:canRetrieveWindowContent="false"
+    android:notificationTimeout="200" />

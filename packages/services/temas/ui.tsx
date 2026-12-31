@@ -11,6 +11,7 @@ import { FONTES } from '@nothing/core/temas/tokens';
 import { setMotionQuality } from '@nothing/ui/motion';
 import { AppMark, Button, Card, Chip, Chips, Dot, EmptyState, Field, Row, SearchField, SectionTitle, Sheet, T, surfaceStyle, tap } from '@nothing/ui/kit';
 import { Etiqueta, Marca, Numeral } from '@nothing/ui/assinatura';
+import { useProgressive } from '@nothing/ui/progressive';
 
 /*
  * Galeria e editor de temas, partilhados pelo launcher (app Temas e Definições, Aparência) e pelas apps autónomas
@@ -27,7 +28,7 @@ const modoDe = (t: Tema, actual: Modo): Modo => (t.modo === 'claro' ? 'light' : 
 /* ------------------------------------------------------------------ miniatura */
 
 /** Miniatura de um tema: ecrã inicial com relógio, um widget, a barra das apps e uma faixa do teclado. */
-export function TemaMiniatura({ tema, modo, largura }: { tema: Tema; modo: Modo; largura: number }) {
+export const TemaMiniatura = React.memo(function TemaMiniatura({ tema, modo, largura }: { tema: Tema; modo: Modo; largura: number }) {
   const p: Paleta = modo === 'dark' ? tema.escuro : tema.claro;
   const kb = coresTeclado(tema, modo);
   const u = largura / 10;
@@ -71,7 +72,7 @@ export function TemaMiniatura({ tema, modo, largura }: { tema: Tema; modo: Modo;
       </View>
     </View>
   );
-}
+});
 
 /* ------------------------------------------------------------------ pré-visualização grande */
 
@@ -193,6 +194,9 @@ export function TemaGaleria({ onApplyFull, onMsg }: { onApplyFull?: AplicarTudo;
   }, [lista, cat, q, favourites, custom]);
   const cols = width > 700 ? 4 : 3;
   const cardW = Math.floor((Math.min(width, 900) - 40 - (cols - 1) * 12) / cols);
+  // 46 miniaturas de uma vez bloqueavam o JavaScript ao abrir os Temas: três filas no primeiro fotograma e o
+  // resto aos blocos, depois da animação de abertura.
+  const visiveis = useProgressive(filtrados.length, cols * 3, cols * 2);
   const msg = (m: string) => onMsg?.(m);
 
   const aplicar = async (t: Tema, tudo: boolean) => {
@@ -225,7 +229,7 @@ export function TemaGaleria({ onApplyFull, onMsg }: { onApplyFull?: AplicarTudo;
           hint={cat === 'favoritos' ? 'Abra um tema e toque em Juntar aos favoritos.' : cat === 'meus' ? 'Use o editor para criar o seu.' : 'Experimente outra palavra ou outra categoria.'} />
       ) : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-          {filtrados.map((t) => {
+          {filtrados.slice(0, visiveis).map((t) => {
             const on = t.id === styleId;
             return (
               <Pressable key={t.id} onPress={() => { tap('select'); setAberto(t); }} accessibilityRole="button" accessibilityLabel={`Tema ${t.nome}${on ? ', activo' : ''}${favourites.includes(t.id) ? ', favorito' : ''}`}

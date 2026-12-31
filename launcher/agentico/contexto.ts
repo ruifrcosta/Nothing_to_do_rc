@@ -27,6 +27,10 @@ export type HomeSignals = {
   habits: Record<string, number>;
   /** Apps do NOTHING previstas para agora (learn.nextApps), já com o nome. */
   nextApps: { id: string; label: string }[];
+  /** Tarefas por fazer com prazo já passado. */
+  overdue?: number;
+  /** Primeiro evento de amanhã (não de dia inteiro), em minutos desde a meia-noite. */
+  tomorrow?: { title: string; minute: number } | null;
 };
 
 export const emptySignals = (now: number): HomeSignals => ({
@@ -98,6 +102,14 @@ export function candidateActions(s: HomeSignals, tools: ToolInfo[], modules: str
 
   if (s.unread > 0) tool('mensagens', 'conversas.conversa.listar', `${plural(s.unread, 'mensagem', 'mensagens')} por ler`, 2.4 + Math.min(1, Math.log10(1 + s.unread) * 0.6), 'Há mensagens por ler nas Conversas.');
   if (s.tasksToday > 0) tool('tarefas', 'tarefas.tarefa.listar', `${plural(s.tasksToday, 'tarefa', 'tarefas')} para hoje`, 2.0 + habit('tarefas'), 'Há tarefas para hoje.', { vista: 'hoje' });
+
+  // Lembretes pelo contexto: tarefas atrasadas e, à noite, o despertador para o primeiro compromisso de amanhã.
+  if (s.overdue && s.overdue > 0) tool('atrasadas', 'tarefas.tarefa.listar', `${plural(s.overdue, 'tarefa atrasada', 'tarefas atrasadas')}`, 2.3, 'Há tarefas com o prazo passado.', { vista: 'atrasadas' });
+  if (s.tomorrow && h >= 19 && s.tomorrow.minute <= 11 * 60) {
+    const m = Math.max(5 * 60, s.tomorrow.minute - 90);
+    const hora = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    tool('alarme-amanha', 'relogio.alarme.criar', `Alarme às ${hora} para ${s.tomorrow.title.slice(0, 18)}`, 2.5, 'Amanhã há um compromisso cedo.', { hora, nome: s.tomorrow.title.slice(0, 30) });
+  }
 
   if (s.battery !== null && s.battery <= 20 && !s.charging) tool('bateria', 'telefone.battery', `Bateria a ${s.battery}%`, 2.6, 'A bateria está baixa.');
 

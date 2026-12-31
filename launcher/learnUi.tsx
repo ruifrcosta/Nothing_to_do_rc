@@ -16,6 +16,7 @@ import {
 } from '@nothing/core/learn';
 import { deleteFact, editFact, memory, removeLearned, acceptPattern, setMemory, type Fact } from './apps/assistant/agent';
 import { AppIcon, useGridColumns } from './launcherUi';
+import { PerfilSection } from './apps/assistant/PerfilSection';
 import { forgetInterests, topInterests, useInterests } from '@nothing/services/ai';
 import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Row, Screen, SectionTitle, T } from '@nothing/ui/kit';
 
@@ -266,6 +267,7 @@ export function LearnedScreen() {
         right={<T size={14} weight="600" style={{ color: st?.keepQueryText ? theme.accent : theme.muted }}>{st?.keepQueryText ? 'Ligado' : 'Desligado'}</T>}
         onPress={async () => { await setKeepQueryText(!st?.keepQueryText); refresh(); }} />
 
+      <PerfilSection />
       <SectionTitle>Factos que me disse</SectionTitle>
       {!facts.length ? <T size={14} muted>Nenhum. Diga, por exemplo, "o meu ginásio é o Kilamba Fitness" ou "prefiro respostas curtas".</T> : facts.map((f) => (
         edit?.kind === 'fact' && edit.id === f.id ? <View key={f.id}>{editor}</View> : (

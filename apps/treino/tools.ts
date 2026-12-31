@@ -7,6 +7,7 @@ import { personalRecords, trainingDays, weeklyStreak } from './logica/registos';
 import { adjustments, ruleAnswer, SAFETY } from './logica/treinador';
 import { muscleSets, untrained } from './logica/volume';
 import { musclePt } from './logica/tipos';
+import { registarFonte } from '@nothing/services/agente/indice';
 
 const ok = (text: string, data?: unknown, undo?: ToolResult['undo']): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}), ...(undo ? { undo } : {}) });
 const fail = (text: string): ToolResult => ({ ok: false, text });
@@ -108,5 +109,19 @@ registerTool({
     if (!q) return fail('Falta a pergunta.');
     const r = ruleAnswer(q);
     return ok(`${r.text} ${SAFETY}`, { exercicio: r.exercise?.id ?? null, lesao: r.injury });
+  },
+});
+
+// Fonte do índice local do FDAIE ("quando foi o último treino de pernas"): sessões com exercícios e músculos.
+registarFonte({
+  id: 'treinos', nome: 'Treino', app: 'workout',
+  ler: async () => {
+    const w = await getWorkout().catch(() => null);
+    if (!w) return [];
+    return w.sessions.slice(-500).map((s) => ({
+      id: s.id, titulo: s.name || 'Treino',
+      texto: [s.exercises.map((e) => displayName(e.ex)).join(', '), [...new Set(s.exercises.flatMap((e) => e.ex.muscles ?? []))].map(musclePt).join(', '), s.note].filter(Boolean).join('. '),
+      t: s.startedAt, abrir: { module: 'workout', screen: 'index', params: {} },
+    }));
   },
 });

@@ -12,6 +12,7 @@ import { chainsToGroups } from '../logica/migracao';
 import { BigButton, ExImage, Label, Pill, Stepper } from './estilo';
 import { useStart } from './comum';
 import { estimateMin } from './hoje';
+import { AccaoTopo } from '@nothing/services/ui-apps/topo';
 
 const ROW_H = 76;
 
@@ -82,7 +83,7 @@ export function RoutineScreen({ params }: ScreenProps) {
   };
 
   return (
-    <Screen title="Rotina" right={<Pressable onPress={() => Alert.alert('Apagar rotina', `${r.name} sai das rotinas e do plano. Os treinos feitos ficam.`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => { removeRoutine(r.id); back(); } }])} hitSlop={10} accessibilityRole="button"><T size={14} muted>Apagar</T></Pressable>}>
+    <Screen title="Rotina" right={<AccaoTopo icon="apagar" label="Apagar a rotina" onPress={() => Alert.alert('Apagar rotina', `${r.name} sai das rotinas e do plano. Os treinos feitos ficam.`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => { removeRoutine(r.id); back(); } }])} />}>
       <TextInput value={r.name} onChangeText={(t) => save({ name: t })} accessibilityLabel="Nome da rotina" placeholder="Nome da rotina" placeholderTextColor={theme.muted}
         style={[{ fontFamily: theme.dot, fontSize: 32, color: theme.ink, paddingVertical: 4 }, theme.dot ? null : letra]} />
       <T size={13} muted>{r.items.length ? `${r.items.length} exercícios, cerca de ${estimateMin(r.items)} minutos` : 'Junte exercícios da biblioteca.'}</T>

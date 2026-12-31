@@ -108,6 +108,10 @@ export function HomeTab() {
 
   return (
     <>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1 }}><Button kind="solid" label="Explorar o catálogo" onPress={() => go('audio', 'explorar')} /></View>
+        <View style={{ flex: 1 }}><Button kind="ghost" label="Transferências" onPress={() => go('audio', 'transferencias')} /></View>
+      </View>
       {again.length > 0 && (
         <>
           <SectionTitle>Ouvir de novo</SectionTitle>
@@ -221,8 +225,9 @@ function SearchResults({ term }: { term: string }) {
 
       {tracks.length > 0 && (
         <>
-          <SectionTitle action={tracks.length > 8 ? <Button kind="ghost" label={more ? 'Menos' : 'Ver todas'} style={{ minHeight: 36, paddingHorizontal: 14 }} onPress={() => setMore(!more)} /> : undefined}>Faixas completas</SectionTitle>
+          <SectionTitle action={tracks.length > 8 ? <Button kind="ghost" label={more ? 'Menos' : 'Ver mais'} style={{ minHeight: 36, paddingHorizontal: 14 }} onPress={() => setMore(!more)} /> : undefined}>Faixas completas</SectionTitle>
           <TrackRows tracks={tracks.slice(0, more ? 40 : 8)} />
+          <Button kind="ghost" label="Todas as faixas, de todas as fontes" onPress={() => go('audio', 'cfaixas', { q: term })} />
         </>
       )}
 
@@ -311,6 +316,7 @@ export function SearchTab() {
               <View>{recent.map((r, i) => <MediaRow key={r} title={r} last={i === recent.length - 1} onPress={() => pick(r)} />)}</View>
             </>
           )}
+          <Button kind="ghost" label="Explorar por estado de espírito, tops e colecções" onPress={() => go('audio', 'explorar')} />
           <SectionTitle>Explorar por género</SectionTitle>
           <Grid>
             {LUSO_GENRES.map((g) => <GenreTile key={`l:${g.id}`} label={g.label} hint="Lusofonia" onPress={() => go('audio', 'genero', { id: g.id, luso: true, label: g.label })} />)}

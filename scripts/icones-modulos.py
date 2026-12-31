@@ -48,7 +48,7 @@ def L(x1, y1, x2, y2, acc=False): return ('l', x1, y1, x2, y2, acc)
 def C(cx, cy, r, acc=False): return ('c', cx, cy, r, acc)
 def R(x, y, w, h, rad=2): return ('r', x, y, w, h, rad)
 def A(cx, cy, r, start, quarters): return ('a', cx, cy, r, start, quarters)
-def D(cx, cy, r=1.4): return ('d', cx, cy, r)
+def D(cx, cy, r=1.4, ink=False): return ('d', cx, cy, r, ink)
 def P(*pts): return [L(pts[i], pts[i + 1], pts[i + 2], pts[i + 3]) for i in range(0, len(pts) - 3, 2)]
 
 
@@ -135,7 +135,7 @@ def draw(prims, size, mono):
             start = p[4] - 90
             d.arc([cx - r, cy - r, cx + r, cy + r], start=start, end=start + 90 * p[5], fill=INK, width=sw)
         elif t == 'd':
-            col = INK if mono else ACCENT
+            col = INK if (mono or (len(p) > 4 and p[4])) else ACCENT
             cx, cy = P2(p[1], p[2]); r = max(p[3] * k, sw * 0.9)
             d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=col)
     return im.resize((size, size), Image.LANCZOS)
@@ -154,11 +154,8 @@ def legacy(fg):
 
 
 FALLBACK = {'s': [R(4, 4, 16, 16, 5)], 'm': [D(12, 12, 1.6)]}
-# Apps novas sem desenho em hairline.tsx: desenhos do mesmo estilo, só para o ícone do telefone.
-EXTRA = {
-    'health': {'s': [R(4, 4, 16, 16, 4.5), D(17, 7, 1.1)], 'm': [L(12, 8, 12, 16), L(8, 12, 16, 12)]},
-    'fasting': {'s': [C(12, 13, 7.5), L(10, 3.5, 14, 3.5)], 'm': [L(12, 13, 12, 8.5), L(12, 13, 15, 15), D(12, 13, 1.2)]},
-}
+# Apps novas ainda sem desenho em hairline.tsx (o normal é acrescentá-lo lá: a gaveta e o telefone ficam iguais).
+EXTRA = {}
 
 
 def main():
@@ -178,5 +175,123 @@ def main():
     print(len(mods), 'ícones:', ', '.join(f"{m['id']}({m['icon']})" for m in mods))
 
 
+def shape_mask(size, shape):
+    """Máscara da forma do ícone (as mesmas das Definições, Ícones das apps): circulo, squircle, arredondado, nenhuma."""
+    W = size * SS
+    m = Image.new('L', (W, W), 0)
+    d = ImageDraw.Draw(m)
+    if shape == 'circulo':
+        d.ellipse([0, 0, W - 1, W - 1], fill=255)
+    elif shape == 'squircle':
+        # Superelipse de expoente 4 (aproximação da forma de cantos contínuos).
+        pts = []
+        for i in range(720):
+            t = 2 * math.pi * i / 720
+            c, s_ = math.cos(t), math.sin(t)
+            x = math.copysign(abs(c) ** 0.5, c)
+            y = math.copysign(abs(s_) ** 0.5, s_)
+            pts.append((W / 2 + x * (W / 2 - 1), W / 2 + y * (W / 2 - 1)))
+        d.polygon(pts, fill=255)
+    elif shape == 'arredondado':
+        d.rounded_rectangle([0, 0, W - 1, W - 1], radius=W * 0.22, fill=255)
+    else:
+        d.rectangle([0, 0, W - 1, W - 1], fill=255)
+    return m.resize((size, size), Image.LANCZOS)
+
+
+def sheet(out_dir):
+    """Folha de contacto: todos os desenhos de traço fino e os ícones das apps em cada forma, para rever à vista."""
+    from PIL import ImageFont
+    defs, alias = hairline()
+    mods = modules()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        font = ImageFont.truetype(str(ROOT / 'assets' / 'fonts' / 'IBMPlexSans-Regular.ttf'), 13)
+        bold = ImageFont.truetype(str(ROOT / 'assets' / 'fonts' / 'SpaceGrotesk-Bold.ttf'), 22)
+    except Exception:
+        font = bold = ImageFont.load_default()
+    cell, icon = 104, 64
+    # 1. Desenhos de traço fino (gaveta, apps, interface), escuro e claro.
+    ids = sorted(defs.keys())
+    cols = 10
+    rows = (len(ids) + cols - 1) // cols
+    for mode, bg, ink in (('escuro', (14, 14, 15, 255), (243, 242, 238, 255)), ('claro', (243, 242, 238, 255), (14, 14, 15, 255))):
+        W, H = cols * cell + 40, rows * cell + 90
+        im = Image.new('RGBA', (W, H), bg)
+        d = ImageDraw.Draw(im)
+        d.text((20, 18), f'Traço fino: {len(ids)} desenhos ({mode})', font=bold, fill=ink)
+        for i, k in enumerate(ids):
+            x, y = 20 + (i % cols) * cell, 70 + (i // cols) * cell
+            prims = flatten(defs[k].get('s', [])) + flatten(defs[k].get('m', []))
+            g = draw(prims, icon * 2, mono=False)
+            # O desenho vem em branco: pinta-se com a tinta do modo, o ponto fica na cor de destaque.
+            r, gg, b, a = g.split()
+            tinted = Image.merge('RGBA', (r, gg, b, a))
+            if mode == 'claro':
+                px = tinted.load()
+                for yy in range(tinted.size[1]):
+                    for xx in range(tinted.size[0]):
+                        p = px[xx, yy]
+                        if p[3] and p[0] > 200 and p[1] > 200:
+                            px[xx, yy] = (ink[0], ink[1], ink[2], p[3])
+            im.alpha_composite(tinted.resize((icon * 2, icon * 2)), (x + (cell - icon * 2) // 2, y - 30))
+            d.text((x + cell // 2, y + cell - 22), k, font=font, fill=ink, anchor='mm')
+        im.save(out_dir / f'traco-{mode}.png')
+    # 2. Ícones das apps no telefone: camada adaptativa nas quatro formas e a monocromática (ícones temáticos).
+    shapes = ['circulo', 'squircle', 'arredondado', 'nenhuma']
+    W, H = 20 + (len(shapes) + 2) * cell + 140, 70 + len(mods) * cell
+    im = Image.new('RGBA', (W, H), (238, 236, 230, 255))
+    d = ImageDraw.Draw(im)
+    d.text((20, 18), 'Ícones das apps: formas e monocromático', font=bold, fill=(14, 14, 15, 255))
+    for j, m in enumerate(mods):
+        y = 70 + j * cell
+        d.text((20, y + icon // 2), m['label'][:16], font=font, fill=(14, 14, 15, 255), anchor='lm')
+        fg = Image.open(OUT / f"{m['id']}.png").convert('RGBA') if (OUT / f"{m['id']}.png").exists() else None
+        mono = Image.open(OUT / f"{m['id']}-mono.png").convert('RGBA') if (OUT / f"{m['id']}-mono.png").exists() else None
+        if fg is None:
+            continue
+        for i, sh in enumerate(shapes):
+            x = 160 + i * cell
+            tile = Image.new('RGBA', (icon, icon), BG if sh != 'nenhuma' else (0, 0, 0, 0))
+            # O ícone adaptativo mostra os 72 dp do centro (66,7% da camada de 108 dp).
+            crop = fg.crop((SIZE // 6, SIZE // 6, SIZE - SIZE // 6, SIZE - SIZE // 6)).resize((icon, icon), Image.LANCZOS)
+            if sh == 'nenhuma':
+                px = crop.load()
+                for yy in range(icon):
+                    for xx in range(icon):
+                        p = px[xx, yy]
+                        if p[3] and p[0] > 200 and p[1] > 200:
+                            px[xx, yy] = (14, 14, 15, p[3])
+            tile.alpha_composite(crop)
+            mask = shape_mask(icon, sh)
+            if sh != 'nenhuma':
+                bg = Image.new('RGBA', (icon, icon), (0, 0, 0, 0))
+                bg.paste(tile, (0, 0), mask)
+                tile = bg
+            im.alpha_composite(tile, (x, y))
+            if j == 0:
+                d.text((x + icon // 2, 56), sh, font=font, fill=(14, 14, 15, 255), anchor='mm')
+        if mono is not None:
+            x = 160 + len(shapes) * cell
+            plate = Image.new('RGBA', (icon, icon), (0, 0, 0, 0))
+            pd = ImageDraw.Draw(plate)
+            pd.ellipse([0, 0, icon - 1, icon - 1], fill=(214, 228, 255, 255))
+            mc = mono.crop((SIZE // 6, SIZE // 6, SIZE - SIZE // 6, SIZE - SIZE // 6)).resize((icon, icon), Image.LANCZOS)
+            r, g, b, a = mc.split()
+            col = Image.new('RGBA', (icon, icon), (28, 54, 110, 255))
+            col.putalpha(a)
+            plate.alpha_composite(col)
+            im.alpha_composite(plate, (x, y))
+            if j == 0:
+                d.text((x + icon // 2, 56), 'temático', font=font, fill=(14, 14, 15, 255), anchor='mm')
+    im.save(out_dir / 'apps-formas.png')
+    print('Folha de contacto em', out_dir)
+
+
 if __name__ == '__main__':
-    main()
+    import sys
+    if '--folha' in sys.argv:
+        i = sys.argv.index('--folha')
+        sheet(Path(sys.argv[i + 1]) if len(sys.argv) > i + 1 else Path('/tmp/icons-shots'))
+    else:
+        main()

@@ -50,7 +50,7 @@ export function Pill({ label, tone = 'line', onPress }: { label: string; tone?: 
       <T size={12} weight="600" style={{ color: fg }}>{label}</T>
     </View>
   );
-  return onPress ? <Pressable onPress={() => { tap('select'); onPress(); }} hitSlop={8} accessibilityRole="button">{body}</Pressable> : body;
+  return onPress ? <Pressable onPress={() => { tap('select'); onPress(); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={label}>{body}</Pressable> : body;
 }
 
 /** Selector segmentado (2 a 4 opções). */

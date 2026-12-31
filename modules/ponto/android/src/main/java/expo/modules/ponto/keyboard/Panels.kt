@@ -2,7 +2,6 @@ package expo.modules.ponto.keyboard
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
@@ -21,6 +20,8 @@ import android.widget.TextView
 /** Acções dos painéis de emojis e da área de transferência. */
 interface PanelHost {
     fun onPanelText(text: String, emoji: Boolean)
+    /** Procurar emojis: o painel fecha-se e o teclado escreve na pesquisa. */
+    fun onPanelSearch() {}
     fun onPanelDelete()
     fun onPanelBack()
     fun onPanelHaptic(v: View)
@@ -55,8 +56,7 @@ private fun bottomBar(ctx: Context, p: Palette, host: PanelHost, middle: View?):
 /** Painel de emojis: separadores por grupo (primeiro os recentes) e grelha que desliza. */
 @SuppressLint("ViewConstructor")
 class EmojiPanel(ctx: Context, private val p: Palette, private val host: PanelHost, private val recent: () -> List<String>) : LinearLayout(ctx) {
-    private val probe = Paint()
-    private val groups: List<Emoji.Group> = Emoji.GROUPS.map { g -> Emoji.Group(g.name, g.icon, g.items.filter { canDraw(it) }) }
+    private val groups: List<Emoji.Group> = KeyboardStore.drawableGroups()
     private var items: List<String> = emptyList()
     private val tabs = LinearLayout(ctx)
     private val grid = GridView(ctx)
@@ -82,6 +82,11 @@ class EmojiPanel(ctx: Context, private val p: Palette, private val host: PanelHo
         orientation = VERTICAL
         setBackgroundColor(p.bg)
         tabs.orientation = HORIZONTAL
+        // Procurar: o teclado volta às letras e a faixa mostra os emojis que batem com o que se escreve.
+        tabs.addView(TextView(ctx).apply {
+            text = "\uD83D\uDD0D"; gravity = Gravity.CENTER; textSize = 18f; contentDescription = "Procurar emojis"
+            setOnClickListener { v -> host.onPanelHaptic(v); host.onPanelSearch() }
+        }, LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         val all = listOf("🕘" to "Recentes") + groups.map { it.icon to it.name }
         for ((i, t) in all.withIndex()) {
             val tv = TextView(ctx).apply {
@@ -103,14 +108,13 @@ class EmojiPanel(ctx: Context, private val p: Palette, private val host: PanelHo
         select(if (recent().isEmpty()) 1 else 0)
     }
 
-    private fun canDraw(e: String): Boolean = try { probe.hasGlyph(e) } catch (e: Exception) { true }
-
     fun select(i: Int) {
         selected = i
         items = if (i == 0) recent().ifEmpty { groups.firstOrNull()?.items ?: emptyList() } else groups.getOrNull(i - 1)?.items ?: emptyList()
-        for (k in 0 until tabs.childCount) {
+        // O primeiro separador é o de procurar: os grupos começam no segundo.
+        for (k in 1 until tabs.childCount) {
             val v = tabs.getChildAt(k)
-            v.background = if (k == i) pill(p.special, context.dp(10f).toFloat()) else null
+            v.background = if (k - 1 == i) pill(p.special, context.dp(10f).toFloat()) else null
         }
         adapter.notifyDataSetChanged()
         grid.setSelection(0)

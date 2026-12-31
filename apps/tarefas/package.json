@@ -1,6 +1,6 @@
 {
   "name": "@nothing/app-tarefas",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
   "description": "Tarefas com prazos, listas e lembretes.",
   "main": "index.tsx",

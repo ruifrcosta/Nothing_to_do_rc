@@ -76,7 +76,9 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Usamos a sua localização para o tempo e para pesquisar lugares perto de si."
+          "locationWhenInUsePermission": "Usamos a sua localização para o tempo e para pesquisar lugares perto de si.",
+          "locationAlwaysPermission": "A Família usa a localização em segundo plano só se aceitar partilhá-la, com uma notificação sempre visível.",
+          "isAndroidBackgroundLocationEnabled": true
         }
       ],
       "./plugins/withAndroidQueries",

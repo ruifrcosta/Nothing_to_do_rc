@@ -49,3 +49,62 @@ Critérios: hierarquia, escala e ritmo da letra, espaçamento, alinhamento, dens
 - Notas e Tarefas usam botões de acção sem caixa; o resto usa botões redondos com contorno.
 - Saúde Hoje e Jejum não mostram o ícone da app ao lado do título.
 - Mapas, Ficheiros e alarmes não funcionam na web; a revisão destes ecrãs tem de ser feita no telefone.
+
+# Revisão do launcher, troca de tema e desempenho (31 de dezembro de 2026)
+
+Revisão sobre a exportação web (412 x 915, densidade 2,625, claro e escuro), com o processador abrandado seis vezes para aproximar um telefone médio, e sobre os registos de diagnóstico da versão 1.0.41. Capturas fora do repositório, em `/tmp/ux-l` (antes-*.png, depois-*.png, m-*.png com os pares lado a lado). Princípios de movimento seguidos: animação só com propósito, 150 a 300 ms, saída suave (ease-out) ao entrar, mola nos gestos, nada animado em acções muito frequentes, animações interrompíveis, respeito pelo movimento reduzido e transformações a partir da origem do toque.
+
+## Troca de tema com o fundo sobreposto
+
+| Causa | Onde | Correcção |
+| --- | --- | --- |
+| O fundo desenhado pelo NOTHING (modo local) vivia dentro da camada do ecrã inicial. A camada cresce de 1,04 e esbate ao voltar ao início, e a janela ficava transparente: durante a animação, e enquanto a imagem nova carregava depois de uma troca de tema, via-se o fundo antigo do Android por trás do fundo novo, os dois ao mesmo tempo | App.tsx, launcher/screens.tsx | O fundo local passa para a moldura (App.tsx), numa camada fixa por baixo das apps, que não anima. Com fundo local a janela deixa de ser transparente e pinta a cor do tema por baixo da imagem; só o fundo do Android usa a janela transparente. Um só fundo de cada vez |
+| A troca de tema mudava todas as cores num fotograma, com um salto brusco do claro para o escuro | App.tsx | `ThemeFade`: película com a cor antiga que esbate em 200 ms por cima do ecrã já pintado com o tema novo. Não monta um segundo fundo, recomeça se houver outra troca a meio e não corre com movimento reduzido, com animações desligadas ou no início com imagem de fundo |
+| O vidro sobre a imagem de fundo calculava a cor a partir de `transparent` e ficava com uma cor inválida | packages/ui/kit.tsx | Usa a cor base do modo quando o fundo do tema é transparente |
+
+Pares: `m-apply.png`, `m2.png` e `m3.png` (antes), `m6.png` e `m-tema-depois.png` (depois).
+
+## Desempenho
+
+| Ecrã | Antes | Depois | Correcção |
+| --- | --- | --- | --- |
+| Temas (ponto:index) | 2255 ms a abrir, pior bloqueio de 1067 ms | 622 ms, pior bloqueio de 108 ms | As 46 miniaturas desenhavam-se de uma vez. Agora três filas no primeiro fotograma e o resto aos blocos, quando o fio de JavaScript fica livre (`packages/ui/progressive.ts`); a miniatura é memorizada e não volta a desenhar a cada troca de tema |
+| Definições (inicio:settings) | 1263 ms, bloqueio de 249 ms | 518 a 555 ms, bloqueio de 205 ms | Ganho da galeria partilhada na Aparência |
+| Pesquisa universal | Esperava pela fonte mais lenta (até 40 s com novas tentativas) | Grupos aparecem à medida que cada fonte responde; cada fonte tem no máximo 8 s | `globalSearch` com resultados parciais; o indicador "A procurar" já não fica preso ao apagar letras |
+
+Números medidos na exportação web com o processador abrandado seis vezes; no telefone os valores absolutos mudam, a proporção mantém-se.
+
+Bloqueios do JavaScript nos registos: um por janela de relatório, quase sempre entre 5,4 e 7,7 s, em ecrãs diferentes (início, notícias, jejum, assistente). O padrão bate com o telefone a dormir com o ecrã apagado enquanto o launcher continua activo: o relógio de parede conta o sono, o temporizador não. O detector passa a comparar com o relógio monotónico (`stallFromClocks` em packages/core/perf.ts), que pára em suspensão; só conta como bloqueio o que os dois relógios viram. Confirmar no telefone com a próxima versão: se os bloqueios de 5 a 7 s desaparecerem dos registos, eram sono; se continuarem, há uma chamada nativa síncrona longa (candidatas: ícones das tarefas ao voltar à frente, lista de notificações, lista de PDF).
+
+## Rede
+
+| Problema | Correcção |
+| --- | --- |
+| Fonte lenta ou em baixo deixava o ecrã a carregar até ao fim das novas tentativas | `useResource` mostra logo a última versão guardada enquanto a fonte responde (`refreshing`), e Repetir mantém os dados no ecrã |
+| Sem forma comum de usar réplicas de uma fonte | `getJsonFrom(grupo, endereços)` em packages/core/http.ts: tenta cada réplica com uma só nova tentativa, começa pela última que respondeu e deixa para o fim as que estão em pausa por limite de pedidos; `cacheKey` guarda a resposta para o `useResource` |
+
+Por ligar nas apps (fora desta revisão): Leitura com o Gutendex e uma segunda fonte, Música com a descoberta de servidores do Audius.
+
+## Launcher, ponto a ponto
+
+| Ecrã | Antes | Problema | Correcção |
+| --- | --- | --- | --- |
+| Início, acções sugeridas | antes-home-widgets | A terceira pílula ficava cortada na beira direita | Pílulas em até duas linhas, todas à vista; no máximo quatro num telefone |
+| Início, Painéis laterais | antes-home-laterais | "Widgets" e "Apps" em cinzento, sem parecer que se podia tocar | Dois botões que levam a cada painel, com alvo de 44 pt |
+| Widget do feriado | leitor de ecrã | "Ano Novo daqui a 1 dias" | "Ano Novo, amanhã" e "hoje" |
+| Gaveta, opções | antes-gaveta-opcoes | A pergunta dos relatórios de erros abria por cima das opções: duas folhas empilhadas | Perguntas automáticas esperam que não haja folha nem gaveta abertas (`uiBusy` em packages/ui/kit.tsx) |
+| Definições, índice | antes-defs | Grupo "Sobre" com uma só linha "Sobre" | Sem título quando o grupo tem uma linha com o mesmo nome |
+| Definições, Notificações e atalhos | antes-defs-centro | "Disponível na app instalada no Android" duas vezes | Uma só vez |
+| Pesquisa | antes-pesquisa-mus | Indicador a carregar sem fim com uma fonte lenta | Resultados por partes; "A procurar noutras fontes" por baixo dos que já chegaram |
+
+## Visto e sem mudança
+
+- Disposições Grelha, Mosaico, Colunas, Inteligente, Mínimo, Páginas, Painel, Lista, Editorial e Linha: hierarquia e espaçamento coerentes. Na Editorial com imagem de fundo, o fim da página passa por baixo da barra de apps (a passagem suave só existe sem imagem); aceitável porque a página rola.
+- Matriz: o relógio em pontos ocupa a largura toda menos as margens de 20; está certo.
+- Temas, Fundos, Bloqueio, Teclado e Editor: hierarquia clara. Bloqueio e Teclado na web mostram "Só no Android" com três pontos que parecem um indicador a carregar.
+
+## Precisa do telefone
+
+- Confirmar que a troca de tema com fundo gerado ("O fundo segue o tema") já não mostra dois fundos ao voltar ao início, com o fundo do Android e com o fundo local.
+- Confirmar nos registos da versão seguinte se os bloqueios de 5 a 7 s desaparecem.
+- Assistente de configuração, pastas, recentes e Centro do NOTHING só funcionam com o nativo.

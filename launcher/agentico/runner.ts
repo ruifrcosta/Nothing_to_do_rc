@@ -5,7 +5,10 @@ import { loadToolWeights, recordToolFeedback } from '@nothing/services/agente/fe
 import { getCanAct } from '@nothing/services/agente/settings';
 import { saveTrace } from '@nothing/services/agente/proactivos';
 import { getSafeMode } from '@nothing/services/dados/saude-app';
-import { refreshLlm, stopGenerating, structured, type ChatMsg } from '@nothing/core/llm';
+import { chat, refreshLlm, stopGenerating, structured, type ChatMsg } from '@nothing/core/llm';
+import { decidir, depoisDoTurno, estadoInicial, responderConhecimento, type EstadoConversa } from '@nothing/services/agente/turno';
+import { carregarPerfil, guardarPerfil } from '@nothing/services/agente/perfil';
+import { routines } from '../apps/assistant/agent';
 import { prepararAgente } from '@nothing/services/agente/aquecer';
 import { safeModeActive } from '../safeMode';
 import { emptyTrace, undoKey, undos } from '../apps/assistant/agentChat';
@@ -21,6 +24,13 @@ import { recordActionFb, setAgentBusy } from './store';
  */
 
 export type Ask = { text: string; warn: string | null; answer: (yes: boolean) => void };
+
+/**
+ * Estado da conversa da barra (seguimentos, pergunta pendente, perfil): partilhado entre aberturas do painel
+ * durante a sessão, como no chat. O perfil vem do telefone na primeira utilização.
+ */
+let conversa: EstadoConversa = estadoInicial();
+let perfilLido = false;
 
 /** Só o que o motor precisa saber para correr fora do chat. */
 async function baseOptions() {
@@ -97,11 +107,37 @@ export function useAgentRunner() {
       const safeAll = safeModeActive() || getSafeMode('assistant');
       const llm = safeAll ? null : await refreshLlm().catch(() => null);
       const modelReady = !!llm && llm.status === 'ready';
-      t = await runAgent(goal, hooks, {
-        ...(await baseOptions()),
-        tools: barTools(listTools()),
-        model: modelReady ? (msgs, schema, max, onText) => structured(msgs as ChatMsg[], schema, max, onText) : null,
-        cancelModel: () => { try { stopGenerating(); } catch {} },
+      if (!perfilLido) { perfilLido = true; conversa = { ...conversa, perfil: await carregarPerfil().catch(() => conversa.perfil) }; }
+      const base = await baseOptions();
+      const tools = barTools(listTools());
+      // A mesma decisão do chat: perfil, recusas, seguimentos ("e amanhã?"), correcções e conhecimento.
+      const d = decidir(goal, conversa, { tools, modelReady, weights: base.weights, routines: (await routines().catch(() => [])).map((r) => r.name) });
+      const soTexto = (final: string): RunTrace => ({ ...emptyTrace(goal), final, endedAt: Date.now() });
+      if (d.tipo === 'perfil') { if (d.perfil) await guardarPerfil(d.perfil).catch(() => {}); t = soTexto(d.resposta); }
+      else if (d.tipo === 'recusa') t = soTexto(d.resposta);
+      else if (d.tipo === 'pergunta') t = soTexto(d.pergunta);
+      else if (d.tipo === 'local' && d.resposta) t = soTexto(d.resposta);
+      else if (d.tipo === 'passos') t = await runSteps(d.goal, d.passos, hooks, base);
+      else if (d.tipo === 'conhecimento') {
+        const r = await responderConhecimento(d.termo, goal, { tools, modelo: modelReady ? (p) => chat([{ role: 'system', content: 'És o FDAIE. Responde em português europeu, com a grafia antiga, em duas a quatro frases. Se não tiveres a certeza, diz.' }, { role: 'user', content: p }], undefined, { maxTokens: 220 }) : null });
+        t = soTexto(r.texto);
+        conversa = depoisDoTurno(conversa, goal, { decisao: d, passos: r.tool ? [{ tool: r.tool, args: { termo: d.termo }, status: r.ok ? 'ok' : 'fail', resultado: r.texto }] : [], final: r.texto, now: Date.now() });
+        return t;
+      } else {
+        t = await runAgent(d.tipo === 'agente' ? d.goal : goal, hooks, {
+          ...base,
+          tools,
+          model: modelReady ? (msgs, schema, max, onText) => structured(msgs as ChatMsg[], schema, max, onText) : null,
+          cancelModel: () => { try { stopGenerating(); } catch {} },
+        });
+      }
+      const pend = t.pending ? getTool(t.pending.tool) : undefined;
+      conversa = depoisDoTurno(conversa, goal, {
+        decisao: d,
+        passos: t.steps.filter((x) => x.tool).map((x) => ({ tool: x.tool!, args: x.args ?? {}, status: x.status, resultado: x.result })),
+        final: t.final ?? '',
+        pendente: pend && t.pending ? { tool: pend, args: t.pending.args, falta: t.pending.falta, pergunta: t.pending.pergunta, confianca: 0.95, origem: 'intencao' } : null,
+        now: Date.now(),
       });
       return t;
     } catch {

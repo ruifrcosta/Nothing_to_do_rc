@@ -1,6 +1,6 @@
 {
   "name": "@nothing/app-store",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
   "description": "Loja de apps livres e das apps NOTHING.",
   "main": "index.tsx",

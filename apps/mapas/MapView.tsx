@@ -1,5 +1,5 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { WebView as RNWebView } from 'react-native-webview';
 import { useTheme } from '@nothing/core/theme';
 import { Button, T } from '@nothing/ui/kit';
@@ -158,6 +158,15 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ center, m
   };
 
   const retry = () => { ready.current = false; lastData.current = ''; lastPad.current = ''; setFailed(null); setAttempt((a) => a + 1); };
+
+  // Na pré-visualização web não há WebView: o mapa fica em branco com uma frase, a pesquisa continua na lista.
+  if (Platform.OS === 'web') {
+    return (
+      <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: theme.bg }]} accessibilityLabel="Mapa só na app instalada">
+        <T size={14} muted style={{ textAlign: 'center' }}>O mapa desenha-se na app instalada. A pesquisa e os lugares funcionam na lista.</T>
+      </View>
+    );
+  }
 
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg }]} accessibilityLabel={`Mapa com ${markers.length} lugares`}>

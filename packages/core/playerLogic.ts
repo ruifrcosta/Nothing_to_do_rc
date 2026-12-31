@@ -148,10 +148,19 @@ export function rememberSearch(list: string[], term: string, max = 8): string[] 
 
 // ---- transferências
 
-/** Só se transferem faixas com licença que o permite (Creative Commons ou domínio público). */
-export function canDownload(t: Pick<BasicTrack, 'id' | 'uri'>): boolean {
-  return /^(ia:|cc:|jam-|lv:)/.test(t.id) && /^https:\/\//.test(t.uri);
+/**
+ * Só se transferem faixas com licença que o permite (regra em packages/services/musica/licencas.ts).
+ * Faixas do catálogo trazem a decisão (download e downloadUrl); as antigas seguem o prefixo da fonte:
+ * Internet Archive, ccMixter e LibriVox (licença livre), Jamendo só com a decisão do catálogo.
+ */
+export function canDownload(t: Pick<BasicTrack, 'id' | 'uri'> & { download?: boolean; downloadUrl?: string }): boolean {
+  if (t.download === false) return false;
+  if (t.download === true) return /^https:\/\//.test(t.downloadUrl ?? t.uri);
+  return /^(ia:|cc:|lv:)/.test(t.id) && /^https:\/\//.test(t.uri);
 }
+
+/** Endereço do ficheiro a transferir. */
+export const downloadUrlOf = (t: { uri: string; downloadUrl?: string }) => t.downloadUrl ?? t.uri;
 
 /** Nome de ficheiro seguro para a faixa transferida. */
 export function fileNameFor(t: Pick<BasicTrack, 'id' | 'uri'>): string {

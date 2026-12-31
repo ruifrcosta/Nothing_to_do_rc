@@ -14,7 +14,7 @@ type Prim =
   | { t: 'c'; cx: number; cy: number; r: number; acc?: boolean }
   | { t: 'r'; x: number; y: number; w: number; h: number; rad: number }
   | { t: 'a'; cx: number; cy: number; r: number; start: number; quarters: 1 | 2 | 3 }
-  | { t: 'd'; cx: number; cy: number; r: number };
+  | { t: 'd'; cx: number; cy: number; r: number; ink?: boolean };
 
 type Anim = 'pulse' | 'rotate' | 'tick' | 'slide' | 'drop' | 'flip' | 'draw' | 'eq';
 
@@ -24,7 +24,8 @@ const L = (x1: number, y1: number, x2: number, y2: number, acc?: boolean): Prim 
 const C = (cx: number, cy: number, r: number, acc?: boolean): Prim => ({ t: 'c', cx, cy, r, acc });
 const R = (x: number, y: number, w: number, h: number, rad = 2): Prim => ({ t: 'r', x, y, w, h, rad });
 const A = (cx: number, cy: number, r: number, start: number, quarters: 1 | 2 | 3): Prim => ({ t: 'a', cx, cy, r, start, quarters });
-const D = (cx: number, cy: number, r = 1.4): Prim => ({ t: 'd', cx, cy, r });
+/** Ponto cheio: na cor de destaque (um por ícone, no máximo); ink true pinta-o com a tinta do traço. */
+const D = (cx: number, cy: number, r = 1.4, ink?: boolean): Prim => ({ t: 'd', cx, cy, r, ink });
 /** Linha quebrada: liga os pontos dados em pares (x, y). */
 const P = (...pts: number[]): Prim[] => {
   const out: Prim[] = [];
@@ -40,8 +41,9 @@ const sliders: HairDef = {
 /** Ícones por id de módulo do NOTHING, mais alguns de interface. */
 export const HAIRLINE: Record<string, HairDef> = {
   assistant: { s: [C(12, 12, 8.5), D(18, 6, 1.4)], m: [L(12, 8, 12, 16), L(8, 12, 16, 12)], anim: 'rotate', pivot: [12, 12], amt: 90 },
-  music: { s: [], m: [C(7.5, 17, 2.5), L(10, 17, 10, 5.5), L(10, 5.5, 18, 4), L(18, 4, 18, 15), C(15.5, 15, 2.5), D(14, 4.8, 1.1)], anim: 'tick', pivot: [12, 12], amt: -10 },
-  audio: { s: [R(3, 9, 18, 11, 3), L(6.5, 12.5, 10, 12.5), L(6.5, 16.5, 10, 16.5), L(7, 9, 15, 4), D(15, 4, 1.2)], m: [C(15.5, 14.5, 2.8)], anim: 'pulse', pivot: [15.5, 14.5] },
+  // Ids históricos: a app Música tem o id audio e a app Rádio o id music. Cada uma mostra o seu desenho.
+  music: { s: [R(3, 9, 18, 11, 3), L(6.5, 12.5, 10, 12.5), L(6.5, 16.5, 10, 16.5), L(7, 9, 15, 4), D(15, 4, 1.2)], m: [C(15.5, 14.5, 2.8)], anim: 'pulse', pivot: [15.5, 14.5] },
+  audio: { s: [], m: [C(7.5, 17, 2.5), L(10, 17, 10, 5.5), L(10, 5.5, 18, 4), L(18, 4, 18, 15), C(15.5, 15, 2.5), D(14, 4.8, 1.1)], anim: 'tick', pivot: [12, 12], amt: -10 },
   streaming: { s: [R(3, 5, 18, 13, 3), L(9, 21, 15, 21)], m: [L(10.5, 8.8, 10.5, 14.2), L(10.5, 8.8, 15, 11.5), L(10.5, 14.2, 15, 11.5)], anim: 'slide', pivot: [12, 11.5], amt: 2.5 },
   reading: { s: P(12, 6.5, 4, 5, 4, 18, 12, 19.5).concat([L(12, 6.5, 12, 19.5)]), m: P(12, 6.5, 20, 5, 20, 18, 12, 19.5), anim: 'flip', pivot: [12, 12] },
   bible: { s: [R(5, 3, 14, 18, 2), L(8, 21, 8, 18.5)], m: [L(12, 7, 12, 15), L(9, 10, 15, 10)], anim: 'draw', pivot: [12, 11] },
@@ -53,7 +55,7 @@ export const HAIRLINE: Record<string, HairDef> = {
   mail: { s: [R(3, 5.5, 18, 13, 2.5)], m: [L(3.8, 7.2, 12, 13), L(12, 13, 20.2, 7.2)], anim: 'drop', pivot: [12, 10], amt: 2 },
   browser: { s: [C(12, 12, 8.5), L(3.5, 12, 20.5, 12)], m: [R(8, 3.5, 8, 17, 4)], anim: 'flip', pivot: [12, 12] },
   ponto: { s: [], m: [C(9, 10, 4.5), C(15, 10, 4.5), C(12, 15, 4.5), D(12, 11.7, 1.1)], anim: 'rotate', pivot: [12, 11.7], amt: 120 },
-  chat: { s: [R(3, 4.5, 18, 12.5, 4), L(7, 17, 6.5, 20.5), L(6.5, 20.5, 11, 17)], m: [D(8, 10.75, 1.1), D(12, 10.75, 1.1), D(16, 10.75, 1.1)], anim: 'pulse', pivot: [12, 10.75] },
+  chat: { s: [R(3, 4.5, 18, 12.5, 4), L(7, 17, 6.5, 20.5), L(6.5, 20.5, 11, 17)], m: [D(8, 10.75, 1.1, true), D(12, 10.75, 1.1, true), D(16, 10.75, 1.1)], anim: 'pulse', pivot: [12, 10.75] },
   catalog: { s: [...P(8, 7, 3.5, 12, 8, 17), ...P(16, 7, 20.5, 12, 16, 17)], m: [L(13.5, 6, 10.5, 18)], anim: 'tick', pivot: [12, 12], amt: 18 },
   tasks: { s: [R(4, 4, 16, 16, 4)], m: [L(8, 12.2, 11, 15), L(11, 15, 16.5, 9)], anim: 'draw', pivot: [12, 12] },
   notes: { s: [R(5, 3, 14, 18, 2.5), D(8.5, 6.5, 0.9)], m: [L(8.5, 10, 15.5, 10), L(8.5, 13.5, 15.5, 13.5), L(8.5, 17, 12.5, 17)], anim: 'slide', pivot: [12, 13.5], amt: -2.5 },
@@ -73,11 +75,11 @@ export const HAIRLINE: Record<string, HairDef> = {
   pause: { s: [], m: [L(9, 5, 9, 19), L(15, 5, 15, 19)], anim: 'eq', pivot: [12, 12] },
   share: { s: [...P(8, 10, 5, 10, 5, 20, 19, 20, 19, 10, 16, 10)], m: [L(12, 3.5, 12, 14), L(8.5, 7, 12, 3.5), L(12, 3.5, 15.5, 7)], anim: 'drop', pivot: [12, 9], amt: -2.5 },
   heart: { s: [], m: [A(8.5, 9, 4, 270, 2), A(15.5, 9, 4, 270, 2), L(4.5, 9, 12, 19), L(19.5, 9, 12, 19)], anim: 'pulse', pivot: [12, 12] },
-  more: { s: [], m: [D(6, 12, 1.5), D(12, 12, 1.5), D(18, 12, 1.5)], anim: 'slide', pivot: [12, 12], amt: -2 },
+  more: { s: [], m: [D(6, 12, 1.5, true), D(12, 12, 1.5, true), D(18, 12, 1.5)], anim: 'slide', pivot: [12, 12], amt: -2 },
   check: { s: [], m: [L(5, 12.5, 10, 17.5), L(10, 17.5, 19, 7)], anim: 'draw', pivot: [12, 12] },
   back: { s: [], m: [L(15, 5, 8, 12), L(8, 12, 15, 19)], anim: 'slide', pivot: [12, 12], amt: 2.5 },
   eye: { s: [A(12, 19, 10, 315, 1), A(12, 5, 10, 135, 1)], m: [C(12, 12, 2.6)], anim: 'pulse', pivot: [12, 12] },
-  keyboard: { s: [R(2.5, 6, 19, 12, 2.5), L(8, 15, 16, 15)], m: [D(6, 9.5, 0.9), D(9.3, 9.5, 0.9), D(12.6, 9.5, 0.9), D(15.9, 9.5, 0.9), D(19, 9.5, 0.9)], anim: 'slide', pivot: [12, 9.5], amt: -2 },
+  keyboard: { s: [R(2.5, 6, 19, 12, 2.5), L(8, 15, 16, 15)], m: [D(6, 9.5, 0.9, true), D(9.3, 9.5, 0.9, true), D(12.6, 9.5, 0.9, true), D(15.9, 9.5, 0.9, true), D(19, 9.5, 0.9)], anim: 'slide', pivot: [12, 9.5], amt: -2 },
 };
 
 /*
@@ -85,9 +87,9 @@ export const HAIRLINE: Record<string, HairDef> = {
  * Cada um descreve a função da app (um auscultador, um balão de conversa, uma câmara), nunca o logótipo da marca.
  */
 Object.assign(HAIRLINE, {
-  phone: { s: [A(10, 12, 7, 180, 2), L(10, 5, 13, 5), L(10, 19, 13, 19), L(13, 3.5, 13, 7), L(13, 17, 13, 20.5)], m: [A(13, 12, 3.5, 45, 1), A(13, 12, 7, 45, 1)], anim: 'pulse', pivot: [13, 12] },
+  phone: { s: [...P(5, 4, 8.5, 4, 10, 8, 8, 9.8), L(8, 9.8, 14.2, 16), ...P(14.2, 16, 16, 14, 20, 15.5, 20, 19), A(20, 4, 15, 180, 1)], m: [A(14, 10, 3, 0, 1), D(18.6, 5.4, 1.1)], anim: 'tick', pivot: [12, 12], amt: 10 },
   sms: { s: [R(3, 4.5, 18, 12.5, 4), L(7, 17, 6.5, 20.5), L(6.5, 20.5, 11, 17)], m: [L(7.5, 9, 16.5, 9), L(7.5, 12.5, 13, 12.5)], anim: 'slide', pivot: [12, 10.75], amt: -2 },
-  bubble: { s: [C(12, 11.5, 8), L(6.4, 17.2, 4, 20.5), L(4, 20.5, 8.6, 19.2)], m: [D(8.5, 11.5, 1.1), D(12, 11.5, 1.1), D(15.5, 11.5, 1.1)], anim: 'pulse', pivot: [12, 11.5] },
+  bubble: { s: [C(12, 11.5, 8), L(6.4, 17.2, 4, 20.5), L(4, 20.5, 8.6, 19.2)], m: [D(8.5, 11.5, 1.1, true), D(12, 11.5, 1.1, true), D(15.5, 11.5, 1.1)], anim: 'pulse', pivot: [12, 11.5] },
   bubble2: { s: [C(12, 11.5, 8), L(6.4, 17.2, 4, 20.5), L(4, 20.5, 8.6, 19.2), D(17.5, 5.5, 1)], m: [L(8.5, 10, 15.5, 10), L(8.5, 13.2, 13, 13.2)], anim: 'slide', pivot: [12, 11.5], amt: -2 },
   camera: { s: [R(3, 7, 18, 13, 3), L(8.5, 7, 10, 4.5), L(10, 4.5, 14, 4.5), L(14, 4.5, 15.5, 7), D(17.6, 10, 0.9)], m: [C(12, 13.5, 3.6)], anim: 'pulse', pivot: [12, 13.5] },
   gallery: { s: [R(3.5, 4.5, 17, 15, 3), D(15.5, 8.6, 1.3)], m: P(5.5, 17.5, 10, 12, 13, 15, 15, 13, 18.5, 17.5), anim: 'slide', pivot: [12, 15], amt: -2 },
@@ -107,6 +109,16 @@ Object.assign(HAIRLINE, {
   card: { s: [R(3, 5.5, 18, 13, 3), L(3, 10, 21, 10)], m: [L(6, 15, 10, 15), D(17, 15, 1)], anim: 'slide', pivot: [12, 15], amt: -2 },
   folder: { s: [L(3, 7, 3, 18.5), L(3, 7, 4.5, 4.5), L(4.5, 4.5, 9.5, 4.5), L(9.5, 4.5, 11, 7), R(3, 7, 18, 12.5, 2.5)], m: [L(7, 13, 17, 13), D(17, 10, 0.9)], anim: 'slide', pivot: [12, 13], amt: -2 },
   videocall: { s: [R(3, 7, 12.5, 10, 2.5), D(7, 10.5, 1)], m: [L(15.5, 10.5, 21, 7.5), L(21, 7.5, 21, 16.5), L(21, 16.5, 15.5, 13.5)], anim: 'slide', pivot: [18, 12], amt: -2 },
+} as Record<string, HairDef>);
+
+/*
+ * Apps do NOTHING mais recentes (Saúde, Jejum, Família). Mesma grelha de 24, traço de pontas redondas e um só ponto
+ * de destaque.
+ */
+Object.assign(HAIRLINE, {
+  health: { s: [A(8.5, 9, 4, 270, 2), A(15.5, 9, 4, 270, 2), L(4.5, 9, 12, 19), L(19.5, 9, 12, 19)], m: [...P(7.5, 11.5, 10, 11.5, 11.2, 9.5, 12.8, 13.5, 14, 11.5, 16.5, 11.5)], anim: 'draw', pivot: [12, 11.5] },
+  fasting: { s: [C(12, 13.5, 7.5), L(10, 3.5, 14, 3.5), L(12, 3.5, 12, 6), L(18, 7, 19.3, 5.7)], m: [L(12, 13.5, 12, 9), D(12, 13.5, 1.2)], anim: 'rotate', pivot: [12, 13.5], amt: 60 },
+  family: { s: [C(6, 7, 2.4), A(6, 15.5, 3.8, 270, 2), C(18, 7, 2.4), A(18, 15.5, 3.8, 270, 2)], m: [C(12, 13, 2), A(12, 20.5, 3.2, 270, 2), D(12, 5, 1.1)], anim: 'drop', pivot: [12, 14], amt: 2 },
 } as Record<string, HairDef>);
 
 /** Pacotes Android conhecidos e o desenho que descreve a sua função. */
@@ -162,13 +174,14 @@ export function appGlyphFor(pkg: string, activity?: string | null, label?: strin
 
 /** Outros nomes para os mesmos ícones (ids de apps novas ou nomes em português). */
 const ALIAS: Record<string, string> = {
-  fdaie: 'assistant', radio: 'audio', filmes: 'streaming', video: 'streaming', livros: 'reading', books: 'reading',
+  fdaie: 'assistant', radio: 'music', musica: 'audio', filmes: 'streaming', video: 'streaming', livros: 'reading', books: 'reading',
   biblia: 'bible', noticias: 'news', treino: 'workout', gym: 'workout', mapa: 'maps', agenda: 'calendar', correio: 'mail',
   navegador: 'browser', temas: 'ponto', themes: 'ponto', conversas: 'chat', apis: 'catalog', tarefas: 'tasks', taskme: 'tasks',
   todo: 'tasks', notas: 'notes', carteira: 'wallet', finance: 'wallet', financas: 'wallet', som: 'sound', soundcenter: 'sound',
   audiocenter: 'sound', equalizer: 'sound', definicoes: 'settings', pdfme: 'pdf', teclado: 'keyboard',
   wellbeing: 'heart', bemestar: 'heart', anime: 'film', manga: 'film',
   relogio: 'clock', files: 'folder', ficheiros: 'folder', galeria: 'gallery',
+  saude: 'health', jejum: 'fasting', familia: 'family', parental: 'family',
 };
 
 export const hairlineFor = (id?: string | null): HairDef | undefined => (id ? HAIRLINE[id] ?? HAIRLINE[ALIAS[id] ?? ''] : undefined);
@@ -199,7 +212,7 @@ function draw(p: Prim, i: number, c: Ctx, extra?: object): React.ReactElement {
     return <View key={i} style={{ position: 'absolute', left: p.x * k + ox - sw / 2, top: p.y * k + oy - sw / 2, width: p.w * k + sw, height: p.h * k + sw, borderRadius: p.rad * k + sw / 2, borderWidth: sw, borderColor: c.color }} />;
   }
   const r = Math.max(p.r * k, sw * 0.9);
-  return <View key={i} style={{ position: 'absolute', left: p.cx * k + ox - r, top: p.cy * k + oy - r, width: r * 2, height: r * 2, borderRadius: r, backgroundColor: c.accent }} />;
+  return <View key={i} style={{ position: 'absolute', left: p.cx * k + ox - r, top: p.cy * k + oy - r, width: r * 2, height: r * 2, borderRadius: r, backgroundColor: p.ink ? c.color : c.accent }} />;
 }
 
 /**

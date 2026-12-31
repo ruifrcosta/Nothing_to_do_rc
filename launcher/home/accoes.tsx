@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { afterIdle } from '@nothing/ui/progressive';
 import { useTheme } from '@nothing/core/theme';
 import { useNav } from '@nothing/core/nav';
 import { getModule, getModules } from '@nothing/core/registry';
@@ -27,15 +28,6 @@ import { controlPoll, mediaPoll, usePoller } from './ecra/base';
 
 const REFRESH_MS = 120000;
 
-/** Corre depois do primeiro desenho, quando o fio de JavaScript fica livre (ou ao fim de delay ms). */
-function afterIdle(fn: () => void, delay = 900): () => void {
-  const ric = (globalThis as any).requestIdleCallback as undefined | ((cb: () => void, o?: { timeout: number }) => number);
-  const cic = (globalThis as any).cancelIdleCallback as undefined | ((id: number) => void);
-  if (ric) { const id = ric(fn, { timeout: delay }); return () => cic?.(id); }
-  const t = setTimeout(fn, delay);
-  return () => clearTimeout(t);
-}
-
 type Slow = Omit<HomeSignals, 'battery' | 'charging' | 'music'>;
 
 // Leitura partilhada por todas as peças (início, painel do agente): uma só ida às fontes a cada 30 segundos no máximo.
@@ -54,18 +46,22 @@ async function readSlow(force = false): Promise<void> {
       // As Conversas carregam só aqui, depois de o início aparecer (ligação em tempo real fora do arranque).
       (require('@nothing/app-chat/backend') as typeof import('@nothing/app-chat/backend')).cachedInbox().catch(() => []),
       getTasks().catch(() => null),
-      readEvents(1).catch(() => null),
+      readEvents(2).catch(() => null),
       getInsights().catch(() => null),
       nextApps(4).catch(() => []),
     ]);
     const today = todayISO();
-    const ev = events?.events?.find((x) => !x.allDay && x.start.getTime() > now - 5 * 60000);
+    const ev = events?.events?.find((x) => !x.allDay && x.start.getTime() > now - 5 * 60000 && x.start.toDateString() === new Date(now).toDateString());
+    const amanha = new Date(now + 86400000).toDateString();
+    const evAmanha = events?.events?.find((x) => !x.allDay && x.start.toDateString() === amanha);
     const top = ins?.list?.[0];
     slowCache = {
       now,
       fast: fast?.active ? { active: true, hours: (now - fast.active.start) / 3600000, goalHours: fast.active.targetH || null } : null,
       unread: (Array.isArray(inbox) ? inbox : []).filter((c) => !c.blocked).reduce((sum, c) => sum + (Number(c.unread) || 0), 0),
       tasksToday: (tasks?.tasks ?? []).filter((t) => !t.done && !!t.due && t.due <= today).length,
+      overdue: (tasks?.tasks ?? []).filter((t) => !t.done && !!t.due && t.due < today).length,
+      tomorrow: evAmanha ? { title: evAmanha.title, minute: evAmanha.start.getHours() * 60 + evAmanha.start.getMinutes() } : null,
       event: ev ? { title: ev.title, minutes: Math.round((ev.start.getTime() - now) / 60000), location: ev.location || null } : null,
       // O tipo de lugar (casa, trabalho) ainda não é lido: precisa de lugares guardados pela pessoa.
       place: null,
@@ -145,15 +141,21 @@ export function useRunAction() {
   }, [go]);
 }
 
-/** Fila de acções seguintes, em pílulas de traço fino. Toque sem largar para dispensar durante umas horas. */
+/**
+ * Acções seguintes, em pílulas de traço fino. Toque sem largar para dispensar durante umas horas.
+ * Ficam todas à vista, em até duas linhas: a fila que rolava cortava a terceira pílula na beira do ecrã e
+ * parecia um erro. Num telefone mostram-se no máximo quatro.
+ */
 export const NextActionsRow = memo(function NextActionsRow({ actions, compact }: { actions: NextAction[]; compact?: boolean }) {
   const { theme } = useTheme();
   const run = useRunAction();
-  if (!actions.length) return null;
+  const { width } = useWindowDimensions();
+  const shown = actions.slice(0, width < 600 ? 4 : 5);
+  if (!shown.length) return null;
   return (
-    <View accessibilityLabel="Acções sugeridas para agora" style={{ marginHorizontal: -20 }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
-        {actions.map((a, i) => (
+    <View accessibilityLabel="Acções sugeridas para agora">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {shown.map((a, i) => (
           <Pressable key={a.id} onPress={() => run(a)}
             onLongPress={() => { tap('warn'); recordActionFb(a.id, 'dispensa').catch(() => {}); }} delayLongPress={450}
             accessibilityRole="button" accessibilityLabel={a.label} accessibilityHint={`${a.reason} Toque sem largar para esconder durante umas horas.`}
@@ -163,10 +165,10 @@ export const NextActionsRow = memo(function NextActionsRow({ actions, compact }:
               opacity: pressed ? 0.7 : 1, transform: [{ scale: pressed ? 0.97 : 1 }],
             })}>
             <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: a.risk === 'write' ? theme.accent : i === 0 ? theme.onInvert : theme.ink, opacity: a.open ? 0.4 : 1 }} />
-            <T size={14} weight="600" numberOfLines={1} style={{ color: i === 0 ? theme.onInvert : theme.ink, maxWidth: 220 }}>{a.label}</T>
+            <T size={14} weight="600" numberOfLines={1} style={{ color: i === 0 ? theme.onInvert : theme.ink, maxWidth: width - 100 }}>{a.label}</T>
           </Pressable>
         ))}
-      </ScrollView>
+      </View>
     </View>
   );
 });

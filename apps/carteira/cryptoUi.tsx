@@ -9,6 +9,7 @@ import {
   addCoin, FIATS, parseQty, POPULAR, qtyLabel, quotes, quotesKey, removeCoin, searchCoins, setFiat, setHolding, useCrypto,
   type Coin, type Fiat, type Quote,
 } from './crypto';
+import { erroComDica } from '@nothing/services/ui-apps/erro';
 
 /*
  * Secção Cripto da Carteira: preços de uma lista curta escolhida pela pessoa, em kwanzas, dólares ou euros,
@@ -98,7 +99,7 @@ export function CryptoScreen() {
       <SectionTitle action={<Button kind="ghost" label="Juntar moeda" onPress={() => setAdding(true)} style={{ minHeight: 36, paddingHorizontal: 14 }} />}>A sua lista</SectionTitle>
       <SourceNote source={r.source} error={r.error} onRetry={r.reload} />
       {(!c.ready || (r.status === 'loading' && !r.data)) && <Loading label="A ler os preços" />}
-      {r.status === 'error' && <ErrorState message={`${r.error ?? 'O CoinGecko não respondeu.'} Verifique a ligação e tente de novo.`} onRetry={r.reload} />}
+      {r.status === 'error' && <ErrorState message={erroComDica(r.error, 'O CoinGecko não respondeu.', 'Verifique a ligação e tente de novo.')} onRetry={r.reload} />}
       {c.ready && !c.watch.length && <EmptyState title="Lista vazia" hint="Junte as moedas que quer acompanhar." action={{ label: 'Juntar moeda', onPress: () => setAdding(true) }} />}
       <View>
         {list.map((x, i) => {
@@ -150,7 +151,7 @@ export function CryptoScreen() {
             </Chips>
           )}
           {!!term && found.status === 'loading' && <Loading label="A procurar" />}
-          {!!term && found.status === 'error' && <T size={14} muted>{`${found.error ?? 'O CoinGecko não respondeu.'} Tente de novo.`}</T>}
+          {!!term && found.status === 'error' && <T size={14} muted>{erroComDica(found.error, 'O CoinGecko não respondeu.', 'Tente de novo.')}</T>}
           {!!term && found.data && !found.data.length && <T size={14} muted>Nenhuma moeda com esse nome.</T>}
           {!!term && found.data?.map((x) => (
             <Pressable key={x.id} onPress={() => { tap(); addCoin(x); setAdding(false); setQ(''); setTerm(''); }} accessibilityRole="button" accessibilityLabel={`Juntar ${x.name}`}

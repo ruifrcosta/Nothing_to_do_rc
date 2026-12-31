@@ -21,6 +21,7 @@ import {
   INTENT_MAX, type DayCell, type Intent, type Seen, type Word,
 } from './logic';
 import './tools';
+import { AccaoTopo } from '@nothing/services/ui-apps/topo';
 
 export { getQuoteOfDay } from './quotes';
 
@@ -265,16 +266,6 @@ function LookSheet({ visible, onClose, prefs }: { visible: boolean; onClose: () 
 }
 
 /** Botão da barra para mudar o aspecto do cartão. */
-function LookButton({ onPress }: { onPress: () => void }) {
-  const { theme } = useTheme();
-  return (
-    <Pressable onPress={() => { tap('select'); onPress(); }} accessibilityRole="button" accessibilityLabel="Aspecto do cartão" hitSlop={8}
-      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.92 : 1 }] })}>
-      <HairIcon id="eye" size={24} color={theme.ink} accent={theme.accent} autoPlay={false} />
-    </Pressable>
-  );
-}
-
 /* ---------- ecrã principal ---------- */
 
 const FAVS_PREVIEW = 5;
@@ -344,7 +335,7 @@ function MotivationHome() {
 
   return (
     <Screen title="Motivação" subtitle={`${greeting(now.getHours())}. Hoje é ${longDate(now)}.`} scrollRef={scrollRef}
-      right={<LookButton onPress={() => setLook(true)} />}>
+      right={<AccaoTopo icon="ajustes" label="Aspecto do cartão" onPress={() => setLook(true)} />}>
       <HeroFade id={shown.text}>
         <QuoteHero q={shown} prefs={prefs} label={isToday ? 'Frase do dia' : 'Outra frase'} saved={saved} onSave={toggleSaved} onShare={share} onAnother={another} />
       </HeroFade>

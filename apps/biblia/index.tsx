@@ -12,6 +12,7 @@ import { useExternalApp } from '@nothing/services/ExternalAppSheet';
 import { BOOKS, parseRef } from './books';
 import { chapterUrl, getChapter, getRandomVerse } from './api';
 import './tools';
+import { erroComDica } from '@nothing/services/ui-apps/erro';
 
 const PLANS = [
   { id: 'joao21', name: 'Evangelho de João', days: 21, book: 'JHN' },
@@ -243,7 +244,7 @@ function ChapterScreen({ params }: ScreenProps) {
   if (!r.data) {
     return (
       <Screen title={title}>
-        <ErrorState message={`${r.error ?? 'O capítulo não carregou.'} Verifique a ligação e tente de novo.`} onRetry={r.reload} />
+        <ErrorState message={erroComDica(r.error, 'O capítulo não carregou.', 'Verifique a ligação e tente de novo.')} onRetry={r.reload} />
       </Screen>
     );
   }

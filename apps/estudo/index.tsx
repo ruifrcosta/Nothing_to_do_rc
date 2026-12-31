@@ -612,7 +612,7 @@ function TopicsScreen() {
         <Group>
           {topics.map((t, i) => (
             <Line key={t} last={i === topics.length - 1} title={t} subtitle="Tocar para pesquisar" onPress={() => go(APP, 'pesquisa', { q: t })}
-              right={<Pressable onPress={() => { tap('select'); removeStudyTopic(t); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Retirar ${t}`}><T size={13} weight="600" style={{ color: theme.accent }}>Retirar</T></Pressable>} />
+              right={<Pressable onPress={() => { tap('select'); removeStudyTopic(t); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Retirar ${t}`}><T size={13} weight="600" muted>Retirar</T></Pressable>} />
           ))}
         </Group>
       ) : <EmptyState title="Sem temas" hint="Os temas escolhem os artigos novos que aparecem em Para si." />}
@@ -624,7 +624,7 @@ function TopicsScreen() {
           <Group>
             {learned.map((t, i) => (
               <Line key={t} last={i === learned.length - 1} title={t} onPress={() => go(APP, 'pesquisa', { q: t })}
-                right={<Pressable onPress={() => { tap('select'); forgetInterests(LEARN, t); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Esquecer ${t}`}><T size={13} weight="600" style={{ color: theme.accent }}>Esquecer</T></Pressable>} />
+                right={<Pressable onPress={() => { tap('select'); forgetInterests(LEARN, t); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Esquecer ${t}`}><T size={13} weight="600" muted>Esquecer</T></Pressable>} />
             ))}
           </Group>
           <Button kind="ghost" label="Apagar tudo o que aprendeu" style={{ alignSelf: 'flex-start' }} onPress={() => Alert.alert('Apagar o que o Estudo aprendeu?', 'As sugestões voltam ao início. A biblioteca, os cartões e os temas ficam.', [

@@ -12,6 +12,7 @@ import { NativePdfViewer, nativePdfAvailable } from '@nothing/services/pdf/nativ
 import { NothingFicheiros, type MediaItem } from '@nothing/native/ficheiros';
 import { ZOOM_DOUBLE, clampPan, clampScale, cleanName, containSize, fmtDuration, fmtSize } from './logic';
 import { getViewerList } from './media';
+import { AccaoTopo } from '@nothing/services/ui-apps/topo';
 
 /** Fotografia ampliável: dois dedos para ampliar, um dedo para mover quando ampliada, dois toques para 2,5x. */
 function ZoomImage({ item, width, height, onZoom, onTap }: { item: MediaItem; width: number; height: number; onZoom: (zoomed: boolean) => void; onTap: () => void }) {
@@ -168,7 +169,7 @@ export function VideoViewer({ params }: ScreenProps) {
   const title = typeof params.title === 'string' ? params.title : 'Vídeo';
   const player = useVideoPlayer(uri, (p) => { p.loop = false; p.play(); });
   return (
-    <Screen title={title} scroll={false} padded={false} right={<GlyphButton name="share" label="Partilhar" onPress={() => { NothingFicheiros?.share([uri], title); }} />}>
+    <Screen title={title} scroll={false} padded={false} right={<AccaoTopo icon="share" label="Partilhar" onPress={() => { NothingFicheiros?.share([uri], title); }} />}>
       <View style={{ flex: 1, backgroundColor: '#000000' }}>
         <VideoView player={player} style={StyleSheet.absoluteFill} nativeControls contentFit="contain" allowsPictureInPicture />
       </View>
@@ -181,7 +182,7 @@ export function PdfFileViewer({ params }: ScreenProps) {
   const uri = typeof params.uri === 'string' ? params.uri : '';
   const title = typeof params.title === 'string' ? params.title : 'Documento';
   return (
-    <Screen title={title} scroll={false} padded={false} right={<GlyphButton name="share" label="Partilhar" onPress={() => { NothingFicheiros?.share([uri], title); }} />}>
+    <Screen title={title} scroll={false} padded={false} right={<AccaoTopo icon="share" label="Partilhar" onPress={() => { NothingFicheiros?.share([uri], title); }} />}>
       {nativePdfAvailable() ? <NativePdfViewer uri={uri} />
         : <Card><T size={14}>Esta versão do NOTHING ainda não tem o leitor de PDF nativo. Actualize o NOTHING.</T></Card>}
     </Screen>

@@ -62,8 +62,10 @@ export const BlurOutside = React.createContext(false);
 
 export function Glass({ children, style, strong = false, invert = false, outside = false }: { children?: React.ReactNode; style?: StyleProp<ViewStyle>; strong?: boolean; invert?: boolean; outside?: boolean }) {
   const { theme } = useTheme();
-  const base = invert ? theme.invert : theme.bg;
   const dark = invert ? theme.mode === 'light' : theme.mode === 'dark';
+  // Sobre a imagem de fundo o tema do início tem fundo transparente: o vidro usa então a cor base do modo.
+  const raw = invert ? theme.invert : theme.bg;
+  const base = raw.startsWith('#') ? raw : dark ? '#111111' : '#FFFFFF';
   const outsideCtx = React.useContext(BlurOutside);
   const use = blurOn && !isReduced() && Platform.OS !== 'web' && (Platform.OS !== 'android' || outside || outsideCtx);
   return (
@@ -84,6 +86,17 @@ export function Glass({ children, style, strong = false, invert = false, outside
  * a partir de baixo (o mesmo caminho por onde sai), e pode ser arrastada para baixo para fechar.
  * Um gesto rápido chega para fechar, sem ter de passar de um limite. Para cima, resiste.
  */
+/*
+ * Interface ocupada: folhas abertas e superfícies que se registam (gaveta). Perguntas que aparecem sozinhas
+ * (relatórios de erros, novidades) esperam que a pessoa não esteja a meio de outra coisa.
+ */
+const busy = new Set<string>();
+let sheetSeq = 0;
+/** Marca ou desmarca uma superfície como aberta (por exemplo, a gaveta). */
+export function setUiBusy(key: string, on: boolean) { if (on) busy.add(key); else busy.delete(key); }
+/** Há uma folha ou outra superfície aberta por cima do ecrã. */
+export function uiBusy() { return busy.size > 0; }
+
 export function Sheet({ visible, onClose, children, style, maxWidth = 560 }: { visible: boolean; onClose: () => void; children: React.ReactNode; style?: StyleProp<ViewStyle>; maxWidth?: number }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -94,6 +107,8 @@ export function Sheet({ visible, onClose, children, style, maxWidth = 560 }: { v
   const fade = useRef(new Animated.Value(0)).current;
   const close = useRef(onClose);
   close.current = onClose;
+  const busyKey = useRef(`folha:${++sheetSeq}`).current;
+  React.useEffect(() => { setUiBusy(busyKey, mounted); return () => setUiBusy(busyKey, false); }, [busyKey, mounted]);
   React.useEffect(() => {
     if (visible) {
       setMounted(true);

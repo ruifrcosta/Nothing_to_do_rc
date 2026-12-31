@@ -1,0 +1,1 @@
+Versão 1.1.0. Música de fontes abertas, biblioteca local e leitor.

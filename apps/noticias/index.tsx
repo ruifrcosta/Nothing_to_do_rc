@@ -20,6 +20,7 @@ import {
 import { viewerModule } from '@nothing/services/web/viewer';
 import { ModelLink } from '@nothing/services/solo/launcherOnly';
 import './tools';
+import { erroComDica } from '@nothing/services/ui-apps/erro';
 
 /*
  * Notícias em português, a partir dos RSS oficiais de cada jornal (lista em feeds.ts).
@@ -447,7 +448,7 @@ function ArticleScreen({ params }: ScreenProps) {
         <T size={13} muted>{meta}</T>
         {!!item.summary && <T size={16} style={{ lineHeight: 26 }}>{item.summary}</T>}
         {r.status === 'error'
-          ? <ErrorState message={`${r.error ?? 'O artigo não abriu.'} Tente de novo ou abra a página original.`} onRetry={r.reload}><Button kind="ghost" label="Abrir a página original" onPress={browse} /></ErrorState>
+          ? <ErrorState message={erroComDica(r.error, 'O artigo não abriu.', 'Tente de novo ou abra a página original.')} onRetry={r.reload}><Button kind="ghost" label="Abrir a página original" onPress={browse} /></ErrorState>
           : <EmptyState title="A abrir a página original" hint="Este site não deixa extrair o texto para o modo de leitura." action={{ label: 'Abrir a página original', onPress: browse }} />}
       </Screen>
     );

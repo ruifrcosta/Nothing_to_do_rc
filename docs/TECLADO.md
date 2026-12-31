@@ -54,11 +54,13 @@ Em qualquer campo, toque sem largar no espaço para mudar de teclado. Quando há
 
 ## Extras
 
-- Emojis: painel com os emojis do próprio Android por grupos e os recentes. Abre pela ferramenta ou com toque longo na vírgula. Esconde os emojis que a letra do telefone não tem.
+- Emojis: painel com os emojis do próprio Android por grupos e os recentes. Abre pela ferramenta ou com toque longo na vírgula. Esconde os emojis que a letra do telefone não tem; essa verificação corre uma vez numa linha de fundo quando o teclado arranca (antes corria em cada abertura do painel, na linha principal, com uma pausa de dezenas de milissegundos).
+- Procurar emojis: a lupa, primeiro separador do painel, volta às letras e a faixa passa a mostrar a pesquisa, com o Cursor na cor de destaque, e os emojis que batem. As letras vão para a pesquisa e não para o campo. Tocar num emoji escreve-o (a pesquisa continua aberta para escolher mais); Enter escreve o primeiro; a seta à esquerda volta ao painel. Pesquisa sem acentos e por início de palavra (coracao, anivers), com várias palavras (coração azul), numa tabela de mais de 300 emojis com palavras de Angola e de Portugal escrita para o NOTHING (`keyboard/EmojiSearch.kt`). Pesquisa vazia mostra os recentes.
 - Área de transferência: desligada por defeito. Ligada, guarda os textos copiados na última hora, só em memória, até 20. Nunca guarda textos marcados como sensíveis pelo Android nem texto copiado num campo de palavra-passe, e não aparece em campos de palavra-passe. Botão Limpar no painel e nas definições; toque sem largar num texto tira-o da lista.
 - Voz: se houver um teclado de voz activo no Android, muda para ele; sem isso, usa o reconhecimento de voz do Android dentro do teclado, de preferência no próprio telefone, e precisa da autorização de microfone do NOTHING. Em telefones sem serviço de reconhecimento (por exemplo, Huawei sem serviços Google) o teclado diz que a voz não está disponível.
 - Uma mão: teclas encostadas à esquerda ou à direita. Do lado livre, a seta passa o teclado para o outro lado e o rectângulo volta ao teclado inteiro.
 - Tema: Segue o NOTHING (escuro ou claro como a app, ou as cores do tema activo do NOTHING, Enter na cor de destaque, por defeito #E5322D), Cores do sistema (Material You, Android 12 ou superior) ou um dos oito temas de cores. Um só destaque: o Enter, o ponto da sugestão principal, a opção escolhida nos acentos e a linha fina de cima. Letra matricial (Doto) no espaço e na faixa de sugestões, opcional.
+- Tamanho por ecrã (`keyboard/Sizing.kt`): nos telefones na vertical as teclas ocupam a largura toda; com mais de 760 dp de largura (telefone deitado largo, dobrável aberto, tablet) a área das teclas fica ao centro com 720 dp no máximo, e os toques nas margens contam para as teclas das pontas. A altura das filas desce nos telefones deitados (76%) e muito estreitos (90%, menos de 340 dp) e sobe nos tablets (108%).
 - Desenho: grelha certa com intervalos claros entre teclas, cinco alturas de tecla (mínimo, compacto, normal, alto, máximo) iguais em letras e símbolos, tecla premida que encolhe um pouco e cor que desvanece em cerca de um décimo de segundo ao largar. Com a voz, a linha fina de cima cresce com o som.
 - Acessibilidade: com o TalkBack, cada tecla é lida e escreve-se ao levantar o dedo.
 
@@ -98,6 +100,8 @@ Em qualquer campo, toque sem largar no espaço para mudar de teclado. Quando há
 | `keyboard/KeyboardStore.kt` | Dados partilhados: lista, palavras aprendidas, emojis recentes, histórico |
 | `keyboard/KeyboardPrefs.kt` | Definições lidas da app e cores (NOTHING, Material You, temas) |
 | `keyboard/Panels.kt`, `keyboard/Emoji.kt` | Painéis de emojis e da área de transferência |
+| `keyboard/EmojiSearch.kt` | Pesquisa de emojis por palavras em português |
+| `keyboard/Sizing.kt` | Área das teclas e altura das filas conforme o ecrã |
 | `modules/ponto/keyboard.ts` | Tipos, definições por defeito e envio para o Android |
 | `launcher/apps/ponto/keyboardSettings.tsx` | Ecrã de definições do teclado |
 
@@ -110,7 +114,7 @@ Em qualquer campo, toque sem largar no espaço para mudar de teclado. Quando há
 
 ## Verificação
 
-- `scripts/kotlin/check-keyboard.sh` compila as partes sem Android (disposições, toque, regras do campo, maiúsculas, lista, sugestões, correcção, contracções, abreviaturas, emojis, aprendizagem e pares, pontuação inteligente, deslize) e corre 135 verificações na JVM. Variável `KOTLINC` com o caminho do compilador Kotlin.
+- `scripts/kotlin/check-keyboard.sh` compila as partes sem Android (disposições, toque, regras do campo, maiúsculas, lista, sugestões, correcção, contracções, abreviaturas, emojis, aprendizagem e pares, pontuação inteligente, deslize, pesquisa de emojis, tamanho das teclas) e corre 151 verificações na JVM. Variável `KOTLINC` com o caminho do compilador Kotlin.
 - Deslize, na JVM, com traços sintéticos para 94 palavras portuguesas comuns (erro de cerca de um quarto de tecla em cada letra, cantos arredondados, pontos irregulares e tremor; três traços por palavra): primeira proposta certa em 94%, certa entre as três primeiras em 100%. Com traços desleixados (um terço de tecla de erro): 99% entre as três primeiras, 93% à primeira. Com cantos muito cortados (deslize rápido): 100% entre as três primeiras, 94% à primeira. Cerca de 0,7 ms por palavra, com cerca de 680 palavras comparadas.
 - `__tests__/teclado.test.ts` verifica as definições enviadas ao Android, a lista de palavras e a licença, a ausência de rede e de registo no código do teclado e o texto sem travessões.
-- No telefone falta confirmar: velocidade de abertura, toque e balões, deslize com o dedo a sério (os números acima são de traços sintéticos), vibração nas três forças, voz e linha de cima, área de transferência, painel de emojis, teclas de cursor nas várias apps, barra de ferramentas, modo de uma mão e TalkBack.
+- No telefone falta confirmar: pesquisa de emojis (escrever, escolher, apagar, voltar ao painel), área das teclas ao centro num telefone deitado ou num dobrável, velocidade de abertura, toque e balões, deslize com o dedo a sério (os números acima são de traços sintéticos), vibração nas três forças, voz e linha de cima, área de transferência, painel de emojis, teclas de cursor nas várias apps, barra de ferramentas, modo de uma mão e TalkBack.

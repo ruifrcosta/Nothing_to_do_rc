@@ -2,7 +2,7 @@ import { checkArgs, type Tool } from './tools';
 import { scoreTool } from './rank';
 import { fold } from './texto';
 import { metricasPara } from './dadosTools';
-import { diaDe, duracaoDe, duracaoTexto, enumDe, horaDe, limpar, numeroDe, periodoDe } from './slots';
+import { dataDe, diaDe, duracaoDe, duracaoTexto, enumDe, horaDe, limpar, numeroDe, numeroInicial, periodoDe } from './slots';
 
 /*
  * Encaminhador de intenções: o caminho rápido do agente, sem modelo.
@@ -39,7 +39,50 @@ const PREFIXOS = [
   /^(?:por favor|se faz favor|faz favor)\s*,?\s+/,
   /^(?:podes|pode|podias|podia|poderias|consegues|consegue|queres|quer|preciso que|quero que|gostava que|gostaria que|era possivel)\s+(?:me\s+)?/,
   /^(?:-me|me)\s+/,
+  // "diz-me quanto gastei", "sabes o que tenho amanhã": a pergunta fica.
+  /^(?:diz-me|diz|diga-me|diga|mostra-me|sabes|sabe|podes dizer|pode dizer)\s+(?=(?:quanto|quanta|quantos|quantas|o que|qual|quais|que|se|como|quando|onde|a que)\b)/,
 ];
+
+/** Abreviaturas e variantes (Angola, Portugal, Brasil) trocadas pela forma que as intenções conhecem. */
+const VARIANTES: Record<string, string> = {
+  qto: 'quanto', qta: 'quanta', qtos: 'quantos', qtas: 'quantas', qdo: 'quando', qd: 'quando', vc: 'voce', tb: 'tambem', tbm: 'tambem',
+  msg: 'mensagem', msgs: 'mensagens', sms: 'mensagem', pq: 'porque', hj: 'hoje', amn: 'amanha', amnh: 'amanha', td: 'tudo', tou: 'estou',
+  "d'agua": 'de agua', bota: 'poe', botar: 'por', boto: 'ponho', coloca: 'poe', colocar: 'por', celular: 'telefone', zap: 'whatsapp',
+  agende: 'marca', agendar: 'marcar',
+};
+/** Palavras dos pedidos onde uma gralha de uma letra se corrige ("alrme", "notcias", "trieno"). */
+const VOCAB = ['alarme', 'alarmes', 'despertador', 'temporizador', 'mensagem', 'mensagens', 'lembrete', 'lembretes', 'noticias', 'musica', 'volume', 'brilho', 'lanterna', 'bateria', 'jejum', 'treino', 'despesa', 'despesas', 'tarefa', 'tarefas', 'calendario', 'reuniao'];
+const PROTEGIDAS = new Set(['treina', 'treinar', 'alarma', 'brilha', 'tarefe', 'musico', 'musicas', 'volumes', 'jejua']);
+
+/** Distância de edição com troca de letras vizinhas (até 2; acima devolve 3). */
+export function distancia(a: string, b: string): number {
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    const c = a[i - 1] === b[j - 1] ? 0 : 1;
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return Math.min(3, d[a.length][b.length]);
+}
+function corrigeGralha(w: string): string | null {
+  if (w.length < 5 || PROTEGIDAS.has(w) || VOCAB.includes(w) || !/^[a-z]+$/.test(w)) return null;
+  const alvo = VOCAB.find((v) => v[0] === w[0] && distancia(w, v) === 1);
+  return alvo ?? null;
+}
+/** Troca variantes e gralhas palavra a palavra nos dois textos (o original e o sem acentos). */
+function trocarPalavras(orig: string, f: string): { orig: string; f: string } {
+  const os = orig.split(' '), fs = f.split(' ');
+  if (os.length !== fs.length) return { orig, f };
+  let mudou = false;
+  for (let i = 0; i < fs.length; i++) {
+    const w = fs[i];
+    const v = VARIANTES[w] ?? corrigeGralha(w);
+    if (v && v !== w) { fs[i] = v; os[i] = v; mudou = true; }
+  }
+  return mudou ? { orig: os.join(' '), f: fs.join(' ') } : { orig, f };
+}
 const SUFIXOS = [/\s*,?\s*(?:por favor|se faz favor|faz favor|obrigad[oa]|ja)\s*$/, /[\s.!?]+$/];
 
 /** Texto original e sem acentos, sem cortesias nem pontuação final, com o mesmo comprimento nos dois. */
@@ -47,6 +90,7 @@ export function normalizar(texto: string): { orig: string; f: string } {
   let orig = String(texto ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
   let f = fold(orig);
   if (f.length !== orig.length) orig = f; // carácter raro: os cortes deixam de poder copiar do original
+  ({ orig, f } = trocarPalavras(orig, f));
   for (let k = 0; k < 3; k++) {
     for (const re of PREFIXOS) { const m = f.match(re); if (m) { orig = orig.slice(m[0].length); f = f.slice(m[0].length); } }
     for (const re of SUFIXOS) { const m = f.match(re); if (m && m.index !== undefined) { orig = orig.slice(0, m.index); f = f.slice(0, m.index); } }
@@ -78,7 +122,8 @@ const re = (r: RegExp, make: (m: RegExpMatchArray, orig: string, f: string) => R
 const se = (r: RegExp, make: (f: string, orig: string) => Record<string, unknown> | null = () => ({})): Ler => (f, orig) => (r.test(f) ? make(f, orig) : null);
 const nao = (r: RegExp, ler: Ler): Ler => (f, orig) => (r.test(f) ? null : ler(f, orig));
 
-const NOME = '([a-z][a-z\'-]*(?: (?:da |de |do |dos )?[a-z][a-z\'-]*)?)';
+// Nome de uma ou duas palavras ("Ana", "Ana Maria", "Pedro da Silva"); a segunda nunca é a ligação para o texto.
+const NOME = '([a-z][a-z\'-]*(?: (?:da |de |do |dos )?(?!(?:dizendo|falando|que|a|com|sobre)\\b)[a-z][a-z\'-]*)?)';
 const DIAS = (f: string) => (/\bdias uteis\b/.test(f) ? 'dias úteis' : /\btodos os dias\b|\bdiariamente\b/.test(f) ? 'todos os dias' : /\bfins? de semana\b/.test(f) ? 'fim de semana' : undefined);
 
 /** Intenções em português para as acções mais pedidas. A primeira ferramenta registada da lista ganha. */
@@ -105,19 +150,35 @@ export const INTENCOES: Intencao[] = [
     ler: (f) => {
       if (!/\b(?:temporizador|timer|cronometro|contagem decrescente)\b|^(?:conta|contar|avisa-me daqui a)\s+/.test(f)) return null;
       const s = duracaoDe(f);
+      // "conta uma história" não é um temporizador: com "conta" só vale com duração.
+      if (!s && !/\b(?:temporizador|timer|cronometro|contagem decrescente)\b/.test(f)) return null;
       const nome = f.match(/\bpara (?:o |a )?([a-z ]{2,30})$/);
       return { duracao: s ? duracaoTexto(s) : undefined, value: s ?? undefined, nome: nome ? nome[1].trim() : undefined };
     },
   },
-  // Dados de todas as apps (métricas): "quanto treinei esta semana", "quanta água bebi hoje"
+  // Registos da própria pessoa (índice local): "o que escrevi sobre o judo", "quanto gastei em combustível".
   {
-    tool: 'dados.metrica.ler',
-    confianca: 0.9,
-    ler: re(/^(?:quanto|quantos|quantas|quantas vezes|qual (?:foi|e) (?:o|a)|como (?:vai|vao|esta|estao|foi|foram) (?:o|a|os|as)|resumo d[eoa]s?)\s+(.+)$/, (m) => {
-      if (!metricasPara(m[1]).length) return null;
-      const periodo = periodoDe(m[1]);
-      return { metrica: limpar(m[1].replace(/\b(?:hoje|ontem|esta semana|nesta semana|da semana|este mes|neste mes|do mes|ultimos? \d+ dias)\b/g, '')), periodo: periodo ?? undefined };
-    }),
+    tool: 'dados.registos.procurar',
+    ler: (f, orig) => {
+      let m = f.match(/^quanto (?:e que )?(?:gastei|paguei|gastamos|gastaste)\s+(?:em|no|na|nos|nas|com|de|para)\s+(.+)$/);
+      if (m) {
+        const per = periodoDe(m[1]);
+        const resto = m[1].replace(/\s*\b(?:hoje|ontem|(?:esta|nesta|essa|nessa|da|na) semana|(?:este|neste|esse|nesse|do|no) mes|(?:este|neste|esse|nesse) ano|nos ultimos 30 dias)\b\s*/g, ' ').trim();
+        if (!resto) return null;
+        return { pesquisa: limpar(grab(orig, f, m, 1).slice(0, resto.length)) || resto, tipo: 'soma', periodo: per === '7dias' ? 'semana' : per ?? undefined, fonte: 'despesas' };
+      }
+      m = f.match(/^quando (?:e que )?(?:foi|fiz|tive|treinei|fui)\s+(?:a |o )?(?:ultima vez que\s+|ultimo\s+|ultima\s+)(.{2,80})$/);
+      if (m) return { pesquisa: limpar(grab(orig, f, m, 1)), tipo: 'ultimo' };
+      m = f.match(/^(?:o que (?:e que )?(?:escrevi|anotei|apontei|guardei|registei|tenho (?:anotado|escrito|guardado|registado|apontado)))\s+(?:sobre|acerca d[eoa]s?|de|do|da|dos|das|com)\s+(.{2,80})$/);
+      if (m) return { pesquisa: limpar(grab(orig, f, m, 1)) };
+      m = f.match(/^(?:que|quais)\s+(notas|registos|apontamentos|ficheiros|documentos|despesas|treinos)\s+tenho\s+(?:sobre|de|do|da|dos|das|com|acerca d[eoa]s?)\s+(.{2,80})$/);
+      if (m) return { pesquisa: limpar(grab(orig, f, m, 2)), fonte: ({ notas: 'notas', apontamentos: 'notas', ficheiros: 'ficheiros', documentos: 'ficheiros', despesas: 'despesas', treinos: 'treinos' } as Record<string, string>)[m[1]] };
+      m = f.match(/^onde (?:e que )?(?:guardei|pus|meti|deixei|tenho|esta|estao|ficou|ficaram)\s+(?:o |a |os |as |aquele |aquela )?(?!(?:fica|e)\b)(.{2,80})$/);
+      if (m && /\b(?:guardei|pus|meti|deixei|tenho)\b/.test(f) || m && /\b(?:ficheiro|documento|pdf|contrato|recibo|factura|foto|fotografia)\b/.test(f)) return { pesquisa: limpar(grab(orig, f, m!, 1)), fonte: /\b(?:ficheiro|documento|pdf|contrato|recibo|factura|foto)\b/.test(f) ? 'ficheiros' : undefined };
+      m = f.match(/^(?:procura|pesquisa|encontra)\s+(?:nos|nas)\s+(?:meus|minhas)\s+(?:dados|registos|coisas)\s+(?:por\s+|sobre\s+)?(.{2,80})$/);
+      if (m) return { pesquisa: limpar(grab(orig, f, m, 1)) };
+      return null;
+    },
   },
   // Notícias
   { tool: 'noticias.ia.listar', ler: se(/\bnoticias?\b.*\b(?:ia|inteligencia artificial)\b/) },
@@ -135,8 +196,8 @@ export const INTENCOES: Intencao[] = [
   {
     tool: 'conversas.mensagem.enviar',
     ler: (f, orig) => {
-      const m = f.match(new RegExp(`^(?:manda|mandar|envia|enviar|escreve|escrever|diz|dizer)\\s+(?:uma |a )?(mensagem|msg|sms)?\\s*(?:a|ao|para|pra)\\s+(?:o |a )?${NOME}(?:\\s*(?:,|:)\\s*|\\s+(?:a dizer|dizendo|que diz)(?: que)?\\s+|\\s+que\\s+)(.+)$`))
-        ?? f.match(new RegExp(`^(?:manda|mandar|envia|enviar)\\s+(?:uma )?(mensagem|msg|sms)\\s+(?:a|ao|para|pra)\\s+(?:o |a )?${NOME}()$`));
+      const m = f.match(new RegExp(`^(?:manda|mandar|envia|enviar|escreve|escrever|diz|dizer)\\s+(?:uma |a )?(mensagem|msg|sms)?\\s*(?:a|ao|para|pra|pro)\\s+(?:o |a )?${NOME}(?:\\s*(?:,|:)\\s*|\\s+(?:a dizer|dizendo|que diz|a falar|falando)(?: que)?\\s+|\\s+que\\s+)(.+)$`))
+        ?? f.match(new RegExp(`^(?:manda|mandar|envia|enviar)\\s+(?:uma )?(mensagem|msg|sms)\\s+(?:a|ao|para|pra|pro)\\s+(?:o |a )?${NOME}()$`));
       if (!m) return null;
       if (!m[1] && !/^(?:diz|dizer|escreve|escrever)\b/.test(f)) return null;
       if (!m[1] && /\bnota\b/.test(f)) return null;
@@ -145,11 +206,47 @@ export const INTENCOES: Intencao[] = [
   },
   { tool: 'correio.entrada.resumir', ler: se(/^(?:tenho|ha)\s+(?:emails?|e-mails?|correio|mails?)\b|\b(?:resume|resumo d[oa])\s+(?:o )?(?:correio|email|caixa de entrada)\b/) },
   // Agenda e tarefas
-  { tool: ['agenda.eventos.listar', 'fdaie.agenda'], ler: se(/\b(?:agenda|eventos?|reunioes|compromissos)\b|^o que tenho (?:hoje|amanha|esta semana)\b/, (f) => ({ periodo: diaDe(f) ?? undefined })) },
-  { tool: 'tarefas.tarefa.listar', ler: se(/^(?:as )?(?:minhas )?tarefas\b|\b(?:que|quais) tarefas\b|\bo que tenho (?:para|por) fazer\b/, (f) => ({ vista: /\batrasad/.test(f) ? 'atrasadas' : /\bsemana\b/.test(f) ? 'semana' : /\btodas\b/.test(f) ? 'todas' : 'hoje' })) },
+  { tool: 'agenda.lembrete.criar', ler: se(/^(?:marca|cria|poe|novo|faz)\s+(?:um )?lembrete$|^lembrete$/) },
+  // Lembretes com hora marcada: "lembrete às 15h para buscar as crianças", "marca reunião com a Joana amanhã às 10".
+  {
+    tool: 'agenda.lembrete.criar',
+    ler: (f, orig) => {
+      if (/\b(?:daqui a|dentro de|em \d+ ?(?:min|minutos?|horas?|h)\b)/.test(f)) return null;
+      let m = f.match(/^(?:lembrete|cria (?:um )?lembrete|marca (?:um )?lembrete|poe (?:um )?lembrete|novo lembrete|lembra|avisa)(?:-me| me)?\s+(?:de |para |que |a )?(.{2,200})$/);
+      let titulo: string | null = null;
+      if (m) titulo = grab(orig, f, m, 1);
+      else {
+        m = f.match(/^(?:marca|marcar|cria|criar|agenda|agendar|poe)\s+(?:uma |um |a |o )?((?:reuniao|encontro|consulta|evento|almoco|jantar|chamada|entrevista|treino|aula|missa|visita)\b.{0,160})$/);
+        if (!m) return null;
+        titulo = grab(orig, f, m, 1);
+      }
+      if (/^(?:disso|disto|dessa|desse)\b/.test(fold(titulo))) return null;
+      const ft = fold(titulo);
+      const hora = horaDe(ft);
+      const data = dataDe(ft) ?? undefined;
+      // O título é o texto sem a hora e sem o dia ("buscar as crianças").
+      const sem = (s: string) => s
+        .replace(/\s*\b(?:as|pelas|para as|pras|a|ao)\s+(?:\d{1,2}(?:\s*[:h.]\s*\d{2}|\s*h\b)?|uma|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|meio[- ]dia|meia[- ]noite)(?:\s+e\s+(?:meia|um quarto|quinze|\d{1,2}))?(?:\s*(?:horas)?\s*(?:da|de)\s+(?:manha|tarde|noite))?\b/g, ' ')
+        .replace(/\s*\b(?:hoje|amanha|depois de amanha|(?:na |no |a |esta |este |proxima |proximo )?(?:domingo|segunda|terca|quarta|quinta|sexta|sabado)(?:-feira| feira)?|dia \d{1,2}(?:\s*\/\s*\d{1,2})?)\b/g, ' ')
+        .replace(/^\s*(?:para|de|que)\s+/, '')
+        .replace(/\s+/g, ' ').trim();
+      const tf = sem(ft);
+      if (!tf) return hora ? null : null;
+      // Recorta do original o mesmo texto (com acentos), quando os comprimentos coincidem.
+      const at = ft.indexOf(tf.split(' ')[0]);
+      let t = titulo.length === ft.length && at >= 0 ? titulo.slice(at, at + tf.length) : tf;
+      if (fold(t) !== tf) t = tf;
+      t = t.charAt(0).toUpperCase() + t.slice(1);
+      return { titulo: t, hora: hora ?? undefined, data };
+    },
+  },
+  { tool: ['agenda.eventos.listar', 'fdaie.agenda'], ler: nao(/^(?:marca|marcar|cria|criar|agendar|poe|lembra|avisa)\b/, se(/\b(?:agenda|eventos?|reunioes|reuniao|compromissos|consultas?|marcacoes)\b|^o que (?:e que )?tenho (?:para |pra |marcado )?(?:hoje|amanha|esta semana|nesta semana|depois de amanha)\b|^tenho (?:alguma coisa|algo|alguma|nada) (?:marcad[oa]|agendad[oa])\b/, (f) => ({ periodo: diaDe(f) ?? undefined }))) },
+  { tool: 'tarefas.tarefa.listar', ler: se(/^(?:as )?(?:minhas )?tarefas\b|\b(?:que|quais) tarefas\b|\bo que tenho (?:para|por) fazer\b|^(?:quais sao|mostra|ver|lista|le|diz)\s+(?:as )?(?:minhas )?tarefas\b|^tenho (?:alguma |algumas )?tarefas?\b/, (f) => ({ vista: /\batrasad/.test(f) ? 'atrasadas' : /\bsemana\b/.test(f) ? 'semana' : /\btodas\b/.test(f) ? 'todas' : 'hoje' })) },
   { tool: 'tarefas.tarefa.concluir', ler: re(/^(?:conclui|concluir|marca como feita|ja fiz|fiz)\s+(?:a tarefa\s+)?(.{2,120})$/, (m, orig, f) => ({ titulo: limpar(grab(orig, f, m, 1)) })) },
+  { tool: 'tarefas.tarefa.criar', ler: se(/^(?:nova tarefa|cria (?:uma )?tarefa|adiciona (?:uma )?tarefa)$/) },
   { tool: 'tarefas.tarefa.criar', ler: re(/^(?:nova tarefa|adiciona (?:a |uma )?tarefa|cria (?:a |uma )?tarefa|tarefa|tenho de|tenho que|preciso de)\s*:?\s+(.{2,200})$/, (m, orig, f) => ({ titulo: limpar(grab(orig, f, m, 1)) })) },
   // Notas
+  { tool: 'notas.nota.criar', ler: se(/^(?:anota|anotar|aponta|toma nota|nova nota|cria (?:uma )?nota)$/) },
   { tool: 'notas.nota.criar', ler: re(/^(?:anota|anotar|aponta|apontar|toma nota|nova nota|cria (?:uma )?nota|nota)\s*(?:que|de|:)?\s*:?\s+(.{2,2000})$/, (m, orig, f) => { const t = limpar(grab(orig, f, m, 1)); return { titulo: t.slice(0, 40), texto: t }; }) },
   { tool: 'notas.nota.procurar', ler: re(/^(?:procura|procurar|encontra)\s+(?:nas |a |as )?notas?\s+(?:sobre |de |com )?(.+)$/, (m, orig, f) => ({ pesquisa: limpar(grab(orig, f, m, 1)) })) },
   // Saúde
@@ -181,30 +278,40 @@ export const INTENCOES: Intencao[] = [
   { tool: 'treino.recordes.ver', ler: se(/\brecordes?\b/) },
   { tool: 'treino.progressao.ver', ler: se(/\bprogressao\b|\bproximo treino\b/) },
   // Carteira
+  { tool: 'carteira.despesa.registar', ler: se(/^(?:regista|registar|nova|adiciona|cria)\s+(?:uma )?despesa$/) },
   {
     tool: 'carteira.despesa.registar',
-    ler: re(/^(?:gastei|paguei|despesa de|regista (?:uma )?despesa de)\s+(\d[\d.,]*\s*(?:mil|k)?|[a-z]+ mil)\s*(?:kz|kwanzas?|akz|euros?|eur|dolares|usd)?\s*(?:em|no|na|com|de|para)?\s*(.*)$/, (m, orig, f) => {
-      const valor = numeroDe(m[1]);
-      if (!valor) return null;
-      const nota = limpar(grab(orig, f, m, 2));
-      return { valor, nota: nota || undefined };
-    }),
+    ler: (f, orig) => {
+      const m = f.match(/^(?:gastei|paguei|despesa de|regista (?:uma )?despesa de|regista|registar|adiciona (?:uma )?despesa de)\s+(.+)$/);
+      if (!m) return null;
+      const restoOrig = grab(orig, f, m, 1);
+      const n = numeroInicial(restoOrig);
+      if (!n || !n.valor) return null;
+      // "regista 3000" só é despesa com moeda ou com o que se pagou.
+      const r = fold(n.resto);
+      if (/^regista/.test(f) && !/^(?:kz|kwanzas?|akz|euros?|eur|dolares|usd)\b/.test(r)) return null;
+      const nota = limpar(n.resto.replace(/^(?:kz|kwanzas?|akz|euros?|eur|dólares|dolares|usd)\b\s*/i, '').replace(/^(?:em|no|na|nos|nas|com|de|do|da|para|pelo|pela)\s+/i, ''));
+      return { valor: n.valor, nota: nota || undefined };
+    },
   },
   { tool: 'carteira.despesas.resumir', ler: se(/^quanto (?:e que )?gastei\b|\bresumo d[ao]s? (?:gastos|despesas)\b/) },
   { tool: 'carteira.saldo.ver', ler: se(/\bsaldo\b|^quanto dinheiro tenho\b/) },
   // Mapas
+  { tool: 'mapas.rota.calcular', ler: se(/^(?:como (?:chego|vou)(?: la)?|qual (?:e )?o caminho|leva-me|leva me|navega|rota)$/) },
   { tool: 'mapas.rota.calcular', ler: re(/^(?:como (?:chego|vou)|quanto tempo (?:demora|leva)?\s*(?:ate|para|a)|qual a distancia (?:ate|para|a)|distancia (?:ate|para))\s+(?:a |ao |a |ate |para )?(?:o |a )?(.{2,80})$/, (m, orig, f) => ({ destino: limpar(grab(orig, f, m, 1)) })) },
   { tool: 'mapas.local.procurar', ler: re(/^(?:onde fica|onde e|onde ha|procura no mapa|mostra no mapa)\s+(?:o |a |um |uma )?(.{2,80})$|^(.{3,40}?)\s+(?:perto de mim|aqui perto|perto daqui)$/, (m, orig, f) => ({ pesquisa: limpar(grab(orig, f, m, m[1] ? 1 : 2)) })) },
   // Música e rádio
-  { tool: 'musica.faixa.tocar', ler: re(/^(?:toca|tocar|poe|por|mete|ouvir|quero ouvir)\s+(?:a |uma )?(?:musica|cancao|faixa)\s+(?:de |do |da |dos |chamada )?(.{2,80})$/, (m, orig, f) => ({ pesquisa: limpar(grab(orig, f, m, 1)) })) },
-  { tool: 'radio.estacao.tocar', ler: re(/^(?:toca|tocar|poe|por|mete|liga|ligar|ouvir)\s+(?:a )?radio\s*(.{0,60})$/, (m, orig, f) => ({ pesquisa: limpar(grab(orig, f, m, 1)) || 'Rádio Nacional de Angola' })) },
+  { tool: 'musica.faixa.tocar', ler: re(/^(?:toca|tocar|poe|por|mete|ouvir|quero ouvir|apetece-me ouvir)\s+(?:a |uma |as )?(?:musicas?|cancao|cancoes|faixa)\s+(?:de |do |da |dos |das |chamada )(.{2,80})$/, (m, orig, f) => ({ pesquisa: limpar(grab(orig, f, m, 1)) })) },
+  { tool: 'radio.estacao.tocar', ler: se(/^(?:toca|poe|mete|quero ouvir|apetece-me ouvir|ouvir)\s+(?:qualquer coisa|alguma coisa|algo|musica|uma musica|um som|um bocado de musica)$/, () => ({ pesquisa: 'Rádio Nacional de Angola' })) },
+  { tool: 'radio.estacao.tocar', ler: re(/^(?:toca|tocar|poe|por|mete|liga|ligar|ouvir|quero ouvir|apetece-me ouvir|sintoniza)\s+(?:a )?radio\s*(.{0,60})$/, (m, orig, f) => ({ pesquisa: limpar(grab(orig, f, m, 1)) || 'Rádio Nacional de Angola' })) },
   { tool: 'musica.leitor.ver', ler: se(/^(?:o que esta a tocar|que musica e esta|o que estou a ouvir)$/) },
   // Bíblia, conhecimento
   { tool: 'biblia.passagem.ler', ler: re(/^(?:le|ler|mostra|abre)?\s*(?:a )?(?:biblia|passagem|versiculo)?\s*(?:de |em )?((?:[1-3] ?)?[a-z]{2,15} \d{1,3}(?::\d{1,3}(?:-\d{1,3})?)?)$/, (m, orig, f) => (/:/.test(m[1]) || /\b(?:biblia|passagem|versiculo|salmos?|genesis|joao|mateus|marcos|lucas)\b/.test(f) ? { referencia: grab(orig, f, m, 1) } : null)) },
+  { tool: 'estudo.artigo.procurar', ler: re(/^(?:procura|pesquisa|encontra|procurar|pesquisar)\s+(?:artigos?|estudos?|papers?|investigacao|publicacoes)\s+(?:cientificos?\s+)?(?:sobre|de|acerca de)\s+(.{2,80})$/, (m, orig, f) => ({ pesquisa: limpar(grab(orig, f, m, 1)) })) },
   {
     tool: 'estudo.termo.explicar',
     confianca: 0.8,
-    ler: nao(/^o que (?:e que )?(?:tenho|ha|se passa|esta|estou|faco|achas|dizes)\b|\b(?:isto|isso|aquilo|ecra)\b/, re(/^(?:o que (?:e|sao)|que e|explica(?: o que e)?|define|definicao de|quem (?:e|foi|era))\s+(?:o |a |os |as |um |uma )?(.{2,80})$/, (m, orig, f) => ({ termo: limpar(grab(orig, f, m, 1)) }))),
+    ler: nao(/^o que (?:e que )?(?:tenho|ha|se passa|esta|estou|faco|achas|dizes)\b|\b(?:isto|isso|aquilo|ecra)\b/, re(/^(?:o que (?:e|sao|significa|quer dizer)|que e|explica(?:-me)?(?: o que e)?|define|definicao de|significado de|quem (?:e|foi|era))\s+(?:o |a |os |as |um |uma )?(.{2,80})$/, (m, orig, f) => ({ termo: limpar(grab(orig, f, m, 1)) }))),
   },
   // Store
   { tool: 'store.actualizacoes.verificar', ler: se(/\b(?:actualizacoes|atualizacoes)\b/) },
@@ -218,20 +325,32 @@ export const INTENCOES: Intencao[] = [
   { tool: 'motivacao.intencao.definir', ler: re(/^(?:a minha intencao (?:para hoje|de hoje) e|intencao(?: de hoje| para hoje)?\s*:)\s*(.{2,200})$/, (m, orig, f) => ({ texto: limpar(grab(orig, f, m, 1)) })) },
   { tool: 'motivacao.intencao.ver', ler: se(/^(?:qual e )?a minha intencao(?: para hoje| de hoje)?\??$/) },
   { tool: 'motivacao.frase.ver', ler: se(/^(?:a )?frase do dia$|^motiva-me$/) },
+  { tool: 'telefone.search', ler: se(/^(?:procura|pesquisa|encontra|procurar|pesquisar)$/) },
   { tool: 'pdf.documento.listar', ler: se(/^(?:os )?(?:meus )?pdfs?$|^(?:que|quais) pdfs?\b/) },
+  // Dados de todas as apps (métricas): "quanto treinei esta semana", "quanta água bebi hoje"
+  {
+    tool: 'dados.metrica.ler',
+    confianca: 0.9,
+    ler: re(/^(?:quanto|quanta|quantos|quantas|quantas vezes|qual (?:foi|e) (?:o|a)|como (?:vai|vao|esta|estao|foi|foram) (?:o|a|os|as)|resumo d[eoa]s?)\s+(.+)$/, (m) => {
+      if (!metricasPara(m[1]).length) return null;
+      const periodo = periodoDe(m[1]);
+      return { metrica: limpar(m[1].replace(/\b(?:hoje|ontem|esta semana|nesta semana|da semana|este mes|neste mes|do mes|ultimos? \d+ dias)\b/g, '')), periodo: periodo ?? undefined };
+    }),
+  },
 ];
 
 // ------------------------------------------------------------------ perguntas para valores em falta
 
 const PERGUNTAS: Record<string, (args: Record<string, unknown>) => string> = {
-  texto: (a) => (a.conversa ? `O que quer dizer a ${a.conversa}?` : 'Qual é o texto?'),
+  texto: (a) => (a.conversa ? `O que quer dizer a ${a.conversa}?` : 'O que anoto?'),
+  query: () => 'O que procuro?',
   conversa: () => 'A quem envio?',
   hora: () => 'A que horas?',
   duracao: () => 'Por quanto tempo?',
   destino: () => 'Para onde?',
   pesquisa: () => 'O que procuro?',
   termo: () => 'O que quer que explique?',
-  titulo: () => 'Qual é o título?',
+  titulo: () => 'Qual é o título da tarefa?',
   valor: () => 'Qual foi o valor?',
   referencia: () => 'Que passagem?',
   humor: () => 'Como se sente, de 1 a 5?',
@@ -239,6 +358,8 @@ const PERGUNTAS: Record<string, (args: Record<string, unknown>) => string> = {
 
 function perguntaPara(t: Tool, falta: string[], args: Record<string, unknown>): string {
   const k = falta[0];
+  if (k === 'titulo' && /lembrete/.test(t.name)) return 'Lembrar de quê?';
+  if (k === 'texto' && /^correio\./.test(t.name)) return 'O que escrevo no email?';
   return PERGUNTAS[k]?.(args) ?? `Falta: ${t.params[k]?.description ?? k}`;
 }
 
@@ -337,6 +458,8 @@ export function completar(pendente: Rota, resposta: string, tools: Tool[]): Rota
   if (!k) return null;
   const p = pendente.tool.params[k];
   let v: unknown = orig;
+  // "diz-lhe que já saí" responde a "O que quer dizer à Ana?" com "já saí".
+  if (k === 'texto') { const m = f.match(/^(?:diz|diga|escreve|escreva|responde|responda|manda|envia)(?:-lhe| lhe)?\s+(?:a dizer\s+|dizendo\s+)?(?:que\s+)?/); if (m && m[0].length < orig.length) v = orig.slice(m[0].length).trim(); }
   if (p?.type === 'number') v = numeroDe(f);
   else if (k === 'hora') v = horaDe(f) ?? orig;
   else if (k === 'duracao') { const s = duracaoDe(f); v = s ? duracaoTexto(s) : orig; }

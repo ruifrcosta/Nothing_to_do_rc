@@ -290,6 +290,8 @@ export function planFast(goal: string, tools: Tool[], o: Pick<AgentOptions, 'spl
     else if (r?.falta && !pending) { pending = r; unmatched.push(part); }
     else unmatched.push(part);
   }
+  // Passos que abrem outra app ou ecrã (final) terminam a execução: ficam para o fim, para os outros correrem.
+  steps.sort((a, b) => Number(!!a.tool.final) - Number(!!b.tool.final));
   return { steps, unmatched, pending };
 }
 

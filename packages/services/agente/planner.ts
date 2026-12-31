@@ -28,8 +28,17 @@ export function splitGoal(text: string): string[] {
   const f = fold(t);
   const out: string[] = [];
   let rest = t, restF = f;
+  const same = t.length === f.length;
   for (let guard = 0; guard < 20; guard++) {
-    const m = SPLIT.exec(restF);
+    // "é" fica "e" sem acentos: "a minha intenção é terminar" não se divide (só "e" no original).
+    let from = 0, m: RegExpExecArray | null = null;
+    for (let k = 0; k < 10; k++) {
+      const g = new RegExp(SPLIT.source, 'gi'); g.lastIndex = from;
+      const x = g.exec(restF);
+      if (!x) break;
+      if (same && /[éÉ]/.test(rest.slice(x.index, x.index + x[0].length))) { from = x.index + x[0].length; continue; }
+      m = x; break;
+    }
     if (!m) break;
     out.push(rest.slice(0, m.index));
     rest = rest.slice(m.index + m[0].length);

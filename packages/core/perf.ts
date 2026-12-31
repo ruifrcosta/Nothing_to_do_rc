@@ -69,6 +69,17 @@ export function stallFrom(gapMs: number, tickMs = TICK_MS, limit = STALL_MS) {
   return blocked > limit ? Math.round(blocked) : 0;
 }
 
+/**
+ * Bloqueio medido com dois relógios: o de parede (Date.now) continua a contar com o telefone adormecido e o
+ * monotónico (performance.now, que no Android pára em suspensão) não. Um intervalo que só o relógio de parede
+ * viu foi sono do telefone com o ecrã apagado, não JavaScript parado: conta só o que o relógio monotónico mediu.
+ * Sem relógio monotónico, usa o de parede. Função pura, testada.
+ */
+export function stallFromClocks(wallGapMs: number, monoGapMs: number | null, tickMs = TICK_MS, limit = STALL_MS) {
+  const gap = monoGapMs != null && Number.isFinite(monoGapMs) && monoGapMs >= 0 ? Math.min(wallGapMs, monoGapMs) : wallGapMs;
+  return stallFrom(gap, tickMs, limit);
+}
+
 // ---------------------------------------------------------------- arranque
 
 let startupDone = false;
@@ -128,12 +139,16 @@ export function screenRendered(moduleId: string | null | undefined, screen?: str
 
 let timer: ReturnType<typeof setInterval> | null = null;
 let last = 0;
+let lastMono = 0;
 let started = false;
+const mono = (): number | null => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : null);
 
 function tick() {
   const now = Date.now();
-  const blocked = last ? stallFrom(now - last) : 0;
+  const m = mono();
+  const blocked = last ? stallFromClocks(now - last, m != null && lastMono ? m - lastMono : null) : 0;
   last = now;
+  lastMono = m ?? 0;
   if (!blocked) return;
   snap.stalls += 1;
   snap.worstStallMs = Math.max(snap.worstStallMs, blocked);
@@ -141,8 +156,8 @@ function tick() {
   try { sink.stall?.(blocked, snap.screen); } catch {}
 }
 function run(on: boolean) {
-  if (on && !timer) { last = 0; timer = setInterval(tick, TICK_MS); }
-  if (!on && timer) { clearInterval(timer); timer = null; last = 0; }
+  if (on && !timer) { last = 0; lastMono = 0; timer = setInterval(tick, TICK_MS); }
+  if (!on && timer) { clearInterval(timer); timer = null; last = 0; lastMono = 0; }
 }
 
 /** Liga a medição dos bloqueios; só corre com a app à frente (em segundo plano os relógios param). */

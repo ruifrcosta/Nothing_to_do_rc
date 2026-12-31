@@ -12,7 +12,28 @@ import { appGlyphFor } from './hairline';
  */
 
 export type IconStyle = 'mono' | 'traco' | 'original';
-export type IconPrefs = { style: IconStyle; pack: string | null; packLabel: string | null };
+/** Forma da placa por trás de cada ícone, igual na grelha, na gaveta, na barra, nas pastas e nas definições. */
+export type IconShape = 'circulo' | 'squircle' | 'arredondado' | 'nenhuma';
+export type IconPrefs = { style: IconStyle; pack: string | null; packLabel: string | null; shape: IconShape };
+
+export const ICON_SHAPES: { id: IconShape; label: string; desc: string }[] = [
+  { id: 'circulo', label: 'Círculo', desc: 'A forma de origem do FDAIE' },
+  { id: 'squircle', label: 'Quadrado suave', desc: 'Entre o círculo e o quadrado, cantos largos' },
+  { id: 'arredondado', label: 'Quadrado arredondado', desc: 'Cantos mais curtos, como os ícones clássicos do Android' },
+  { id: 'nenhuma', label: 'Sem forma', desc: 'Só o desenho, sem placa por trás, ao estilo minimalista' },
+];
+
+/** Raio da placa (fracção do lado) para cada forma. O quadrado suave aproxima a superelipse da folha de ícones. */
+const RAIO_FORMA: Record<IconShape, number> = { circulo: 0.5, squircle: 0.36, arredondado: 0.24, nenhuma: 0 };
+
+/**
+ * Placa do ícone: raio em píxeis, se tem placa e a escala do desenho (sem placa, o desenho cresce um quarto para o
+ * peso visual ficar igual ao dos ícones com placa).
+ */
+export function iconPlate(shape: IconShape | undefined, size: number): { radius: number; bare: boolean; glyphScale: number } {
+  const sh: IconShape = shape && shape in RAIO_FORMA ? shape : 'circulo';
+  return { radius: size * RAIO_FORMA[sh], bare: sh === 'nenhuma', glyphScale: sh === 'nenhuma' ? 1.25 : 1 };
+}
 
 export const ICON_STYLES: { id: IconStyle; label: string; desc: string }[] = [
   { id: 'mono', label: 'Monocromático', desc: 'O ícone temático do Android ou um desenho gerado a partir do ícone, na cor do tema' },
@@ -20,11 +41,12 @@ export const ICON_STYLES: { id: IconStyle; label: string; desc: string }[] = [
   { id: 'original', label: 'Original', desc: 'O ícone da própria app' },
 ];
 
-const DEFAULT: IconPrefs = { style: 'mono', pack: null, packLabel: null };
+const DEFAULT: IconPrefs = { style: 'mono', pack: null, packLabel: null, shape: 'circulo' };
 let prefs: IconPrefs = DEFAULT;
 const prefListeners = new Set<() => void>();
 load<IconPrefs>('icons:prefs', DEFAULT).then((p) => {
   prefs = { ...DEFAULT, ...(p ?? {}) };
+  if (!ICON_SHAPES.some((x) => x.id === prefs.shape)) prefs.shape = 'circulo';
   prefListeners.forEach((l) => l());
 }).catch(() => {});
 
@@ -39,6 +61,12 @@ export function setIconPrefs(p: Partial<IconPrefs>) {
 const subscribePrefs = (l: () => void) => { prefListeners.add(l); return () => { prefListeners.delete(l); }; };
 export function useIconPrefs(): IconPrefs {
   return useSyncExternalStore(subscribePrefs, getIconPrefs, getIconPrefs);
+}
+
+const getShape = () => prefs.shape;
+/** Forma escolhida para os ícones (só volta a desenhar quem a usa quando a forma muda). */
+export function useIconShape(): IconShape {
+  return useSyncExternalStore(subscribePrefs, getShape, getShape);
 }
 
 // ---- cache LRU e fila de pedidos

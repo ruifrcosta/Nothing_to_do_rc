@@ -59,6 +59,10 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         fun spaceSwipeEnabled(): Boolean
         fun deleteSwipeEnabled(): Boolean
         fun glideEnabled(): Boolean
+        /** Pesquisa de emojis: a seta da faixa sai da pesquisa. */
+        fun onEmojiSearchExit() {}
+        /** Pesquisa de emojis: escolheu o resultado index. */
+        fun onEmojiSearchPick(index: Int) {}
     }
 
     enum class Tool(val label: String) {
@@ -206,7 +210,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         this.barOn = barVisible
         this.dotMatrix = settings.dotMatrix
         val land = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        val base = settings.rowDp * (if (land) 0.76f else 1f)
+        val base = settings.rowDp * KeySizing.rowScale(resources.configuration.smallestScreenWidthDp, land)
         // Altura igual em letras e símbolos: as filas dividem a altura das letras (com ou sem fila de números).
         rowHeight = if (layout.numeric) dp(base * 1.12f) else dp(base) * (if (settings.numberRow) 5 else 4) / layout.rows.size
         if (layout.numeric) editMode = false
@@ -249,6 +253,25 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     fun toggleTools() { showTools = !showTools || (slots.all { it == null } && emojiSlot == null); message = null; messageText = null; invalidate() }
 
     fun setMessage(text: String?) { message = text; prepareMessage(); invalidate() }
+
+    // Pesquisa de emojis: a faixa mostra a pesquisa (com o Cursor) e os emojis que batem; null fora da pesquisa.
+    private var searchQuery: String? = null
+    private var searchResults: List<String> = emptyList()
+    private var searchShown: String = ""
+
+    /** Entra, actualiza ou sai (query null) da pesquisa de emojis. */
+    fun setEmojiSearch(query: String?, results: List<String>) {
+        searchQuery = query
+        searchResults = results
+        searchShown = if (query == null) "" else TextUtils.ellipsize(if (query.isEmpty()) "Procurar emoji" else query, stripPaint, width * 0.32f, TextUtils.TruncateAt.START).toString()
+        invalidate()
+    }
+
+    val inEmojiSearch: Boolean get() = searchQuery != null
+
+    private fun searchQueryWidth(): Float = min(width * 0.36f, stripPaint.measureText(searchShown) + dp(22f))
+    private fun searchCell(): Float = dp(46f)
+    private fun searchFirstX(): Float = stripH + searchQueryWidth() + dp(4f)
 
     /** Teclas de cursor no lugar das letras. */
     fun setEditMode(on: Boolean) {
@@ -311,8 +334,10 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
 
     private fun rebuildGrid() {
         val w = if (width > 0) width.toFloat() else resources.displayMetrics.widthPixels.toFloat()
-        val kw = if (oneHanded == "off") w else w * 0.82f
-        val off = if (oneHanded == "right") w * 0.18f else 0f
+        // Ecrãs largos: área das teclas ao centro (KeySizing); os toques nas margens contam para as teclas das pontas.
+        val margin = if (oneHanded == "off") KeySizing.marginPx(w, resources.displayMetrics.density) else 0f
+        val kw = if (oneHanded == "off") w - 2f * margin else w * 0.82f
+        val off = if (oneHanded == "right") w * 0.18f else margin
         val g = KeyGrid(layoutDef, kw, rowHeight, gapX, gapY, padX, keysTop(), off)
         grid = g
         glideStartDist = g.unit * 0.9f
@@ -447,6 +472,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         val top = stripTop()
         val cy = top + stripH / 2f
         val left = stripLeft()
+        if (searchQuery != null) { drawSearchStrip(canvas, top, cy); return }
         if (!barOn) {
             // Botão das ferramentas: três pontos.
             fill.color = if (showTools && (slots.any { it != null } || emojiSlot != null)) palette.accent else palette.hint
@@ -516,6 +542,44 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     }
 
     private fun baseline(p: Paint, cy: Float): Float = cy - (p.descent() + p.ascent()) / 2f
+
+    /** Faixa da pesquisa de emojis: seta para sair, o texto com o Cursor na cor de destaque e os emojis encontrados. */
+    private fun drawSearchStrip(canvas: Canvas, top: Float, cy: Float) {
+        if (mode == Mode.STRIP && stripIndex == 300) { fill.color = palette.pressedKey; canvas.drawCircle(stripH / 2f, cy, dp(17f), fill) }
+        drawArrow(canvas, stripH / 2f, cy, dp(14f), palette.keyText, -1f, 0f, false)
+        val qx = stripH
+        val qw = searchQueryWidth()
+        rect.set(qx, top + dp(7f), qx + qw, top + stripH - dp(7f))
+        fill.color = palette.key
+        canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, fill)
+        val empty = searchQuery.isNullOrEmpty()
+        stripPaint.color = if (empty) palette.hint else palette.keyText
+        val tw = stripPaint.measureText(searchShown)
+        val tx = rect.left + dp(10f) + tw / 2f
+        canvas.drawText(searchShown, tx, baseline(stripPaint, cy), stripPaint)
+        // O Cursor do FDAIE marca onde se escreve.
+        fill.color = palette.accent
+        val cxCur = if (empty) rect.left + dp(8f) else rect.left + dp(10f) + tw + dp(3f)
+        val ch = rect.height() * 0.5f
+        canvas.drawRoundRect(cxCur - dp(1f), cy - ch / 2f, cxCur + dp(1f), cy + ch / 2f, dp(1f), dp(1f), fill)
+        val cw = searchCell()
+        var x = searchFirstX()
+        for ((i, e) in searchResults.withIndex()) {
+            if (x + cw > width) break
+            if (mode == Mode.STRIP && stripIndex == 400 + i) {
+                fill.color = palette.pressedKey
+                rect.set(x + dp(2f), top + dp(5f), x + cw - dp(2f), top + stripH - dp(5f))
+                canvas.drawRoundRect(rect, dp(10f), dp(10f), fill)
+            }
+            canvas.drawText(e, x + cw / 2f, baseline(emojiPaint, cy), emojiPaint)
+            x += cw
+        }
+        if (searchResults.isEmpty() && !empty) {
+            small.color = palette.hint
+            canvas.drawText("Sem emojis para esta palavra", searchFirstX() + dp(4f), baseline(small, cy), small.apply { textAlign = Paint.Align.LEFT })
+            small.textAlign = Paint.Align.CENTER
+        }
+    }
 
     private var keyBg = 0
     private var keyFg = 0
@@ -949,6 +1013,13 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     }
 
     private fun stripHit(x: Float): Int {
+        if (searchQuery != null) {
+            if (x < stripH) return 300
+            val first = searchFirstX()
+            if (x < first) return 301
+            val i = ((x - first) / searchCell()).toInt()
+            return if (i in searchResults.indices && first + (i + 1) * searchCell() <= width) 400 + i else -1
+        }
         if (!barOn && x < stripH) return 100
         if (message != null) return 101
         val left = stripLeft()
@@ -1099,6 +1170,9 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
                 val same = hit == stripIndex
                 resetTouch()
                 if (same) when {
+                    hit == 300 -> host.onEmojiSearchExit()
+                    hit >= 400 -> host.onEmojiSearchPick(hit - 400)
+                    hit == 301 -> {}
                     hit == 100 -> { toggleTools(); host.onToolsToggled() }
                     hit == 101 -> host.onMessageTap()
                     hit == 200 -> host.onClipSuggestion()

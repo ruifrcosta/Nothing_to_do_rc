@@ -288,7 +288,7 @@ const HolidayW = memo(function HolidayW({ w, width, height, theme }: WProps) {
   const hd = nextHoliday(useTick(3600000));
   const big = Math.min(height * 0.4, width * (w >= 2 ? 0.22 : 0.4));
   return (
-    <View style={{ flex: 1, padding: 12, flexDirection: w >= 2 ? 'row' : 'column', gap: w >= 2 ? 12 : 0, justifyContent: 'center', alignItems: 'center' }} accessible accessibilityLabel={`${hd.name} daqui a ${hd.days} dias`}>
+    <View style={{ flex: 1, padding: 12, flexDirection: w >= 2 ? 'row' : 'column', gap: w >= 2 ? 12 : 0, justifyContent: 'center', alignItems: 'center' }} accessible accessibilityLabel={hd.days === 0 ? `${hd.name}, hoje` : hd.days === 1 ? `${hd.name}, amanhã` : `${hd.name} daqui a ${hd.days} dias`}>
       <Dot size={big}>{hd.days === 0 ? 'Hoje' : hd.days}<Dot size={big * 0.48} color={theme.accent}>{hd.days ? 'd' : ''}</Dot></Dot>
       <T size={w >= 2 ? 14 : 11} muted numberOfLines={2} style={{ textAlign: w >= 2 ? 'left' : 'center', flexShrink: 1 }}>{hd.name}</T>
     </View>

@@ -32,6 +32,7 @@ import '@nothing/app-treino';
 import '@nothing/app-estudo';
 import '@nothing/app-relogio';
 import '@nothing/app-ficheiros';
+import '@nothing/app-familia';
 
 // Na versão da Play Store a NOTHING Store fica escondida: a Google não permite instalar apps de outras fontes.
 import { CANAL } from '@nothing/core/solo';

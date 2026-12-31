@@ -14,7 +14,7 @@ import {
   addToFolder, appKey, createFolder, deleteFolder, dupKey, fold, folderKey, launcherAvailable, moduleKey, openInstalled, setPrefs,
   updateFolder, useDrawer, useInstalledApps, usePrefs, useSeen, type Duplicate, type Folder, type SortMode,
 } from '@nothing/core/launcher';
-import { Button, Chip, Chips, Dot, EmptyState, Field, IconButton, Loading, Row, SearchField, Sheet, T, tap } from '@nothing/ui/kit';
+import { Button, Chip, Chips, Dot, EmptyState, Field, IconButton, Loading, Row, SearchField, Sheet, T, setUiBusy, tap } from '@nothing/ui/kit';
 import { AppIcon, AppMenu, FOLDER_COLORS, FolderIcon, IconFace, folderTint, useGridColumns, type FolderPreviewItem, type MenuTarget } from '../launcherUi';
 import { SPRING, animateValue, isReduced, rubberband } from '@nothing/ui/motion';
 import { IconPlayContext } from '@nothing/ui/themedIcons';
@@ -127,6 +127,9 @@ export function useDrawerMotion(): DrawerMotion {
   const start = useRef(0);
   const h = useRef(height);
   h.current = height;
+
+  // A gaveta aberta conta como interface ocupada: as perguntas automáticas esperam que feche.
+  useEffect(() => { setUiBusy('gaveta', isOpen); return () => setUiBusy('gaveta', false); }, [isOpen]);
 
   const settle = useCallback((to: 0 | 1, velocity = 0, instant = false) => {
     openRef.current = to === 1;

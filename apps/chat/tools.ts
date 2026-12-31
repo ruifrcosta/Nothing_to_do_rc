@@ -14,6 +14,7 @@ import { fallbackText, parseContent } from './conteudo';
 import { makeScheduled } from './agenda';
 import { saveScheduled } from './loja';
 import { foldTrim as fold } from '@nothing/core/texto';
+import { registarFonte } from '@nothing/services/agente/indice';
 
 const APP = 'chat';
 const ok = (text: string, data?: unknown): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}) });
@@ -174,5 +175,18 @@ registerTool({
     } catch (e) {
       return fail(`${e instanceof Error ? (e.message === 'a hora já passou' ? 'A hora já passou.' : e.message === 'só em conversas a dois' ? '"Activa" e "perto" só funcionam em conversas a dois.' : 'Não foi possível agendar.') : 'Não foi possível agendar.'} Nada foi agendado.`);
     }
+  },
+});
+
+// Fonte do índice local do FDAIE: só o nome de cada conversa e a data da última mensagem (nunca o conteúdo,
+// que vem de terceiros e vai cifrado).
+registarFonte({
+  id: 'conversas', nome: 'Conversas', app: APP,
+  ler: async () => {
+    const r = await cachedInbox().catch(() => [] as InboxItem[]);
+    return r.filter((c) => !c.blocked).slice(0, 300).map((c) => ({
+      id: c.conversation_id, titulo: c.title || c.other_name || 'Conversa', texto: c.is_group ? `grupo de ${c.member_count}` : 'conversa',
+      t: Date.parse(c.last_at) || undefined, abrir: { module: APP, screen: 'index', params: {} },
+    }));
   },
 });

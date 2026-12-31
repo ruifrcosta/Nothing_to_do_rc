@@ -3,6 +3,7 @@
 import { registerTool, type ToolResult } from '@nothing/services/agente/tools';
 import { getNotes, newNote, preview, removeNote, upsertNote, type Note } from '@nothing/services/productivity/notesStore';
 import { foldKeep, matches, snippet } from './logic';
+import { registarFonte } from '@nothing/services/agente/indice';
 
 const APP = 'notes';
 const MAX_BODY = 4000;
@@ -111,4 +112,10 @@ registerTool({
     upsertNote(next);
     return ok(`Texto juntado à nota "${titleOf(n)}".`, { id: n.id }, async () => { upsertNote(before); });
   },
+});
+
+// Fonte do índice local do FDAIE ("o que escrevi sobre o judo"): título e texto de cada nota.
+registarFonte({
+  id: 'notas', nome: 'Notas', app: APP,
+  ler: async () => ((await notesOrNull()) ?? []).map((n) => ({ id: n.id, titulo: titleOf(n), texto: n.body.slice(0, 2000), t: n.updatedAt, abrir: { module: APP, screen: 'index', params: { id: n.id } } })),
 });

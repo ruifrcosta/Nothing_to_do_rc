@@ -31,11 +31,11 @@ async function ensureChannel() {
     showBadge: true,
   });
   channelReady = true;
-  // Mostra os avisos das Conversas e do Jejum com a app à frente (o NOTHING é o ecrã inicial).
+  // Mostra os avisos das Conversas, do Jejum e da Família com a app à frente (o NOTHING é o ecrã inicial).
   Notifications.setNotificationHandler({
     handleNotification: async (n) => {
       const app = (n?.request?.content?.data as Record<string, unknown> | undefined)?.app;
-      const show = app === 'chat' || app === 'fasting';
+      const show = app === 'chat' || app === 'fasting' || app === 'family';
       return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: app === 'chat', shouldSetBadge: false };
     },
   });

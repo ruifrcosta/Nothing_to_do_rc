@@ -10,14 +10,15 @@ import { THERMAL_SEVERE, formatBytes, memoryNow, readDeviceSpecs, thermalNow, ty
  * Gestor de modelos: nada se descarrega sozinho. A pessoa escolhe no ecrã Modelos, que só deixa
  * descarregar e usar os modelos que a memória, o processador e o espaço do telefone aguentam.
  * Um só modelo carregado de cada vez; mudar de modelo liberta o anterior.
- * Ficheiros GGUF Q4_K_M do Hugging Face, com o tamanho exacto confirmado em 26/12/2026.
+ * Ficheiros GGUF Q4_K_M do Hugging Face, com o tamanho exacto confirmado em 26/12/2026 (Qwen3.5 a 31/12/2026).
  */
 
 export type ModelId =
   | 'qwen-0.5b' | 'qwen-1.5b' | 'qwen-3b'
   | 'smollm2-360m' | 'smollm2-1.7b'
   | 'llama-3.2-1b' | 'llama-3.2-3b'
-  | 'gemma-3-1b' | 'phi-4-mini';
+  | 'gemma-3-1b' | 'phi-4-mini'
+  | 'qwen3.5-0.8b' | 'qwen3.5-2b' | 'qwen3.5-4b';
 
 export type Strength = 'rápido' | 'equilibrado' | 'raciocínio';
 
@@ -94,6 +95,27 @@ export const MODELS: ModelInfo[] = [
     repo: 'Qwen/Qwen2.5-3B-Instruct-GGUF', file: 'qwen2.5-3b-instruct-q4_k_m.gguf', bytes: 2104932768,
     licence: 'Qwen Research License', terms: 'Licença de investigação da Alibaba: só permite uso não comercial. Ao descarregar, aceita esses termos.', licenceUrl: 'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/blob/main/LICENSE',
     pt: 'Bom português (29 línguas, incluindo português).', ctx: 32768, strengths: ['raciocínio'], tier: 5,
+  }),
+  // Qwen3.5 (Março de 2026), Apache 2.0: a geração mais recente de modelos pequenos da Qwen, com melhor
+  // português e melhor seguimento de instruções e de JSON do que o Qwen2.5 do mesmo tamanho. Arquitectura
+  // qwen35, suportada pelo llama.rn 0.13. O raciocínio interno fica desligado (enable_thinking: false).
+  model({
+    id: 'qwen3.5-0.8b', label: 'Qwen3.5 0.8B', detail: 'O mais recente da Qwen em tamanho mínimo. Rápido em qualquer telefone.',
+    repo: 'unsloth/Qwen3.5-0.8B-GGUF', file: 'Qwen3.5-0.8B-Q4_K_M.gguf', bytes: 532517120,
+    licence: 'Apache 2.0', terms: null, licenceUrl: 'https://huggingface.co/Qwen/Qwen3.5-0.8B',
+    pt: 'Bom português para o tamanho (mais de 200 línguas).', ctx: 32768, strengths: ['rápido'], tier: 2,
+  }),
+  model({
+    id: 'qwen3.5-2b', label: 'Qwen3.5 2B', detail: 'Recomendado para o FDAIE: o melhor equilíbrio entre qualidade e rapidez em 2026.',
+    repo: 'unsloth/Qwen3.5-2B-GGUF', file: 'Qwen3.5-2B-Q4_K_M.gguf', bytes: 1280835840,
+    licence: 'Apache 2.0', terms: null, licenceUrl: 'https://huggingface.co/Qwen/Qwen3.5-2B',
+    pt: 'Bom português (mais de 200 línguas, incluindo português).', ctx: 32768, strengths: ['equilibrado'], tier: 5,
+  }),
+  model({
+    id: 'qwen3.5-4b', label: 'Qwen3.5 4B', detail: 'Respostas mais cuidadas e raciocínio melhor. Pede um telefone com 8 GB ou mais.',
+    repo: 'unsloth/Qwen3.5-4B-GGUF', file: 'Qwen3.5-4B-Q4_K_M.gguf', bytes: 2740937888,
+    licence: 'Apache 2.0', terms: null, licenceUrl: 'https://huggingface.co/Qwen/Qwen3.5-4B',
+    pt: 'Bom português (mais de 200 línguas, incluindo português).', ctx: 32768, strengths: ['equilibrado', 'raciocínio'], tier: 6,
   }),
   model({
     id: 'phi-4-mini', label: 'Phi-4 mini', detail: 'O melhor a raciocinar, da Microsoft. Mais lento e pesado.',
@@ -509,7 +531,7 @@ export async function prefill(messages: ChatMsg[]) {
   try {
     await serial(async () => {
       const c = await context();
-      await c.completion({ messages, n_predict: 0, stop: STOP });
+      await c.completion({ messages, n_predict: 0, stop: STOP, enable_thinking: false });
     });
     prefilled = key;
   } catch {}
@@ -525,7 +547,9 @@ export async function chat(messages: ChatMsg[], onText?: (s: string) => void, op
     const c = await context();
     let acc = '';
     const r = await c.completion(
-      { messages, n_predict: opts.maxTokens ?? 260, temperature: opts.temperature ?? 0.5, top_p: 0.9, top_k: 40, penalty_repeat: 1.1, stop: STOP },
+      // Sem raciocínio interno (Qwen3 e Qwen3.5 pensam por omissão): a resposta começa logo e o início do pedido
+      // fica igual ao do prefill (mesma cache).
+      { messages, n_predict: opts.maxTokens ?? 260, temperature: opts.temperature ?? 0.5, top_p: 0.9, top_k: 40, penalty_repeat: 1.1, stop: STOP, enable_thinking: false },
       (d: { token: string }) => { acc += d.token; onText?.(acc); },
     );
     return String(r?.text ?? acc).trim();

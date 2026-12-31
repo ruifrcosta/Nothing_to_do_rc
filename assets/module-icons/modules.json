@@ -28,6 +28,10 @@
     "label": "Estudo"
   },
   {
+    "id": "family",
+    "label": "Família"
+  },
+  {
     "id": "files",
     "label": "Ficheiros"
   },
@@ -88,16 +92,12 @@
     "label": "Bem-estar"
   },
   {
-    "id": "workout",
-    "label": "Treino"
-  },
-  {
     "id": "sound",
     "label": "Centro de som"
   },
   {
     "id": "store",
-    "label": "Store"
+    "label": "Loja"
   },
   {
     "id": "streaming",
@@ -106,6 +106,10 @@
   {
     "id": "tasks",
     "label": "Tarefas"
+  },
+  {
+    "id": "workout",
+    "label": "Treino"
   },
   {
     "id": "assistant",

@@ -18,11 +18,13 @@ import { registerMetric, type Metric } from '@nothing/services/dados/metrics';
 import { IDLE_CHARGING_MS, IDLE_MS, fastModel, idleDelay, slowForAgent } from '@nothing/core/llm';
 import { rotaRapida, routeFor, wantsTool } from '../launcher/apps/assistant/agentRoute';
 
+import { carregarApps } from './avaliacao/apps';
+
 jest.mock('react-native-webview', () => ({ WebView: 'WebView', default: 'WebView' }));
 jest.mock('@neon/realtime/client', () => ({ createRealtimeClient: jest.fn(() => ({ close: jest.fn() })) }));
 
 const ROOT = path.resolve(__dirname, '..');
-for (const a of fs.readdirSync(path.join(ROOT, 'apps')).filter((x) => fs.existsSync(path.join(ROOT, 'apps', x, 'package.json')))) require(`@nothing/app-${a}`);
+carregarApps();
 registerApiTools();
 registerDataTools();
 

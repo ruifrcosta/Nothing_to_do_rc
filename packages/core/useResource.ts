@@ -7,6 +7,8 @@ export type ResourceState<T> = {
   data: T | null;
   source: Source | null;
   error: string | null;
+  /** Já mostra a última versão guardada e está a pedir a versão nova à fonte. */
+  refreshing?: boolean;
   reload: () => void;
 };
 
@@ -24,34 +26,50 @@ type Config<T> = {
 /**
  * Estado de carregamento uniforme para todos os módulos: tenta a fonte, depois a
  * última resposta guardada, depois o conteúdo offline. Indica sempre a origem.
+ * Com cacheUrl, a última versão guardada aparece logo enquanto a fonte responde (uma fonte lenta ou em baixo
+ * deixava o ecrã vazio a carregar até 40 s); a resposta nova substitui-a quando chega.
  */
 export function useResource<T>({ load, cacheUrl, offline, deps = [], enabled = true }: Config<T>): ResourceState<T> {
   const [state, setState] = useState<Omit<ResourceState<T>, 'reload'>>({ status: 'loading', data: null, source: null, error: null });
   const run = useRef(0);
 
-  const go = useCallback(async () => {
+  // fresh: pedido novo (primeira vez ou outros deps), mostra o estado a carregar; senão é Repetir sobre dados já
+  // mostrados, que ficam no ecrã enquanto a fonte responde.
+  const go = useCallback(async (fresh = false) => {
     const id = ++run.current;
-    setState((s) => ({ ...s, status: 'loading', error: null }));
+    let settled = false;
+    setState((s) => (fresh || s.data == null ? { ...s, status: 'loading', error: null, refreshing: false } : { ...s, error: null, refreshing: true }));
+    // A cópia guardada lê-se ao mesmo tempo que a fonte; só se mostra se a fonte ainda não respondeu.
+    const early = cacheUrl ? getCached<T>(cacheUrl).catch(() => null) : Promise.resolve(null);
+    if (cacheUrl) {
+      early.then((cached) => {
+        if (settled || id !== run.current || cached == null) return;
+        setState((s) => (s.status !== 'loading' ? s : { status: 'ready', data: cached, source: 'cache', error: null, refreshing: true }));
+      });
+    }
     try {
       const data = await load();
-      if (id === run.current) setState({ status: 'ready', data, source: 'live', error: null });
+      settled = true;
+      if (id === run.current) setState({ status: 'ready', data, source: 'live', error: null, refreshing: false });
     } catch (e: any) {
+      settled = true;
       const message = e?.message ?? 'Falha ao carregar.';
-      const cached = cacheUrl ? await getCached<T>(cacheUrl) : null;
+      const cached = await early;
       if (id !== run.current) return;
-      if (cached) return setState({ status: 'ready', data: cached, source: 'cache', error: message });
+      if (cached != null) return setState({ status: 'ready', data: cached, source: 'cache', error: message, refreshing: false });
       if (offline !== undefined) {
         const data = typeof offline === 'function' ? (offline as () => T)() : offline;
-        return setState({ status: 'ready', data, source: 'offline', error: message });
+        return setState({ status: 'ready', data, source: 'offline', error: message, refreshing: false });
       }
-      setState({ status: 'error', data: null, source: null, error: message });
+      setState({ status: 'error', data: null, source: null, error: message, refreshing: false });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
   useEffect(() => {
-    if (enabled) go();
+    if (enabled) go(true);
   }, [go, enabled]);
 
-  return { ...state, reload: go };
+  const reload = useCallback(() => { go(false); }, [go]);
+  return { ...state, reload };
 }

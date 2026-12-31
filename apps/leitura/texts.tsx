@@ -13,6 +13,7 @@ import {
   type BookItem, type TextSource,
 } from './sources';
 import type { LvBook } from './sources';
+import { erroComDica } from '@nothing/services/ui-apps/erro';
 
 /*
  * Listas das outras bibliotecas (Wikisource, Open Library, Internet Archive, Standard Ebooks, LibriVox)
@@ -35,7 +36,7 @@ function Status<T>({ r, label }: { r: ResourceState<T>; label: string }) {
     <>
       <SourceNote source={r.source} error={r.error} onRetry={r.reload} />
       {r.status === 'loading' && !r.data && <Loading label={label} />}
-      {r.status === 'error' && <ErrorState message={`${r.error ?? 'A biblioteca não respondeu.'} Verifique a ligação e tente de novo.`} onRetry={r.reload} />}
+      {r.status === 'error' && <ErrorState message={erroComDica(r.error, 'A biblioteca não respondeu.', 'Verifique a ligação e tente de novo.')} onRetry={r.reload} />}
     </>
   );
 }
@@ -206,7 +207,7 @@ export function TextScreen({ params }: ScreenProps) {
   if (!r.data) {
     return (
       <Screen title={title}>
-        <ErrorState message={`${r.error ?? 'O texto não abriu.'} Tente de novo ou abra no site da fonte.`} onRetry={r.reload} />
+        <ErrorState message={erroComDica(r.error, 'O texto não abriu.', 'Tente de novo ou abra no site da fonte.')} onRetry={r.reload} />
       </Screen>
     );
   }

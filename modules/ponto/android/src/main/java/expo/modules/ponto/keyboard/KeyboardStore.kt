@@ -44,7 +44,32 @@ object KeyboardStore {
             }
         }
         if (!userLoaded) io.execute { ensureUser(app) }
+        // Emojis que a letra do telefone desenha: medidos uma vez numa linha de fundo. Antes, cada abertura do painel
+        // perguntava à letra por mais de mil emojis na linha principal (cerca de 30 a 60 ms de pausa).
+        if (emojiGroups == null) io.execute { prepareEmoji() }
     }
+
+    // ---------- emojis que a letra desenha ----------
+
+    @Volatile private var emojiGroups: List<Emoji.Group>? = null
+    private val glyphOk = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    private val probe = android.graphics.Paint()
+
+    /** A letra do telefone sabe desenhar este emoji (resposta guardada). */
+    fun canDraw(e: String): Boolean = glyphOk.getOrPut(e) { try { synchronized(probe) { probe.hasGlyph(e) } } catch (x: Exception) { true } }
+
+    private fun prepareEmoji() {
+        if (emojiGroups != null) return
+        val groups = Emoji.GROUPS.map { g -> Emoji.Group(g.name, g.icon, g.items.filter { canDraw(it) }) }
+        for (e in EmojiSearch.emojis()) canDraw(e)
+        emojiGroups = groups
+    }
+
+    /** Grupos do painel só com emojis desenháveis (calcula-os aqui se a linha de fundo ainda não acabou). */
+    fun drawableGroups(): List<Emoji.Group> = emojiGroups ?: run { prepareEmoji(); emojiGroups!! }
+
+    /** Pesquisa de emojis em português, só com os que a letra desenha. */
+    fun searchEmoji(query: CharSequence, limit: Int = 24): List<String> = EmojiSearch.find(query, limit) { canDraw(it) }
 
     /** Lê as palavras aprendidas, se ainda não foram lidas (ficheiro pequeno, no máximo umas centenas de KB). */
     @Synchronized fun ensureUser(ctx: Context) {

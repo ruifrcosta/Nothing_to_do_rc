@@ -131,7 +131,7 @@ export function VoicePlayer({ a, conversationId, color }: { a: Attachment; conve
   const progress = total ? (st.currentTime ?? 0) / total : 0;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 220 }}>
-      <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={st.playing ? 'Pausa' : 'Ouvir nota de voz'} style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.accent }}>
+      <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={st.playing ? 'Pausa' : 'Ouvir nota de voz'} hitSlop={6} style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.accent }}>
         <T size={14} weight="700" style={{ color: '#FFFFFF' }}>{busy ? '...' : st.playing ? 'II' : '▶'}</T>
       </Pressable>
       <View style={{ flex: 1, gap: 2 }}>

@@ -19,6 +19,7 @@ import { askPermission, permission } from './notify';
 import { CareScreen, FastingSettings, HistoryScreen, PlansScreen, PointsScreen, SafetyScreen, StagesScreen } from './screens';
 import { cancelFast, endFast, moveStart, resyncNotifications, setPrefs, startFast, useFasting } from './store';
 import { Meter, StageRing, StartTimeSheet } from './ui';
+import { AccaoTopo } from '@nothing/services/ui-apps/topo';
 
 export { useNow } from './hooks';
 
@@ -84,7 +85,7 @@ function FastingHome() {
   const addWater = () => { water.add(250); tap(water.today < water.goal && water.today + 250 >= water.goal ? 'success' : 'light'); };
 
   return (
-    <Screen title="Jejum" subtitle={`Plano ${plan.name}`} right={<Button kind="ghost" label="Ajustes" onPress={() => go('fasting', 'definicoes')} style={{ minHeight: 40 }} />}>
+    <Screen title="Jejum" subtitle={`Plano ${plan.name}`} right={<AccaoTopo icon="ajustes" label="Ajustes do jejum" onPress={() => go('fasting', 'definicoes')} />}>
       {saved && !a && (
         <Card style={{ gap: 6 }}>
           <T size={12} muted weight="600">Jejum guardado</T>

@@ -14,6 +14,8 @@ import {
 import { NO_NATIVE, filesNative, hasMediaAccess, listMedia, requestMediaAccess, setViewerList, thumbOf } from './media';
 import { InfoSheet, PdfFileViewer, PhotoViewer, VideoViewer } from './viewer';
 import './tools';
+import { SoNaApp } from '@nothing/services/ui-apps/estados';
+import { AccaoTopo } from '@nothing/services/ui-apps/topo';
 
 /*
  * Ficheiros e Galeria do NOTHING: fotografias, vídeos, áudio, documentos e transferências pelo MediaStore do Android,
@@ -157,7 +159,7 @@ function MediaTab({ kind, grid }: { kind: MediaKind; grid: boolean }) {
     return () => sub.remove();
   }, [load]);
 
-  if (!filesNative()) return <Card><T size={14} style={{ lineHeight: 21 }}>{Platform.OS === 'android' ? NO_NATIVE : 'Os Ficheiros só funcionam na app instalada no Android.'}</T></Card>;
+  if (!filesNative()) return Platform.OS === 'android' ? <Card><T size={14} style={{ lineHeight: 21 }}>{NO_NATIVE}</T></Card> : <SoNaApp hint="Fotografias, vídeos, áudio e documentos do telefone abrem na app instalada no Android." />;
   if (access === false) return <AccessCard onGranted={() => load(true)} />;
   if (items === null) return <Loading />;
 
@@ -349,7 +351,7 @@ function FilesHome({ params, initial }: ScreenProps & { initial: Tab }) {
   const def = TABS.find((t) => t.id === tab)!;
   const trashOk = !!NothingFicheiros && (() => { try { return NothingFicheiros!.status().trash; } catch { return false; } })();
   return (
-    <Screen title={tab === 'galeria' || tab === 'videos' ? 'Galeria' : 'Ficheiros'} right={trashOk ? <Button kind="ghost" label="Lixo" onPress={() => go('files', 'lixo')} style={{ minHeight: 40 }} /> : undefined}>
+    <Screen title={tab === 'galeria' || tab === 'videos' ? 'Galeria' : 'Ficheiros'} right={trashOk ? <AccaoTopo icon="apagar" label="Lixo" onPress={() => go('files', 'lixo')} /> : undefined}>
       <Chips>{TABS.map((t) => <Chip key={t.id} label={t.label} active={tab === t.id} onPress={() => setTab(t.id)} />)}</Chips>
       {def.kind ? <MediaTab key={def.id} kind={def.kind} grid={def.id === 'galeria' || def.id === 'videos'} /> : <FoldersTab />}
     </Screen>

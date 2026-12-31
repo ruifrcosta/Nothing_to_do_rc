@@ -22,6 +22,7 @@ import { prepareFeed, listLocal, type Feed } from './files';
 import { TEXT_MAX_CHARS, TEXT_MAX_PAGES, cleanNotes, fmtBytes, notesOnPage, removeNote, upsertNote, type PageNote } from './logic';
 import { AiSheet, type DocText } from './ai';
 import { PdfError, Progress, RenameSheet, confirmDelete, localToFile, type Doc } from './ui';
+import { AccaoTopo } from '@nothing/services/ui-apps/topo';
 
 const WebView = RNWebView as unknown as React.ComponentType<any>;
 type WebViewRef = { injectJavaScript(js: string): void };
@@ -328,7 +329,7 @@ export function PdfWebViewer({ params }: ScreenProps) {
   const pageHasNotes = notesOnPage(notes, page).length > 0;
 
   return (
-    <Screen title={title} subtitle={typeof params.nota === 'string' ? params.nota : undefined} scroll={false} right={<GlyphButton name="more" label="Mais opções do documento" onPress={() => setMenu(true)} />}>
+    <Screen title={title} subtitle={typeof params.nota === 'string' ? params.nota : undefined} scroll={false} right={<AccaoTopo icon="more" label="Mais opções do documento" onPress={() => setMenu(true)} />}>
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1, backgroundColor: theme.bg }}>
           <WebView key={nonce} ref={web} source={{ html, baseUrl: BASE_URL }} originWhitelist={['*']} javaScriptEnabled domStorageEnabled cacheEnabled cacheMode="LOAD_CACHE_ELSE_NETWORK"
@@ -507,7 +508,7 @@ function PdfNativeScreen({ params, onFallback }: ScreenProps & { onFallback: (wh
   const openAi = () => { if (textOk) setAiOpen(true); else onFallback('pesquisa'); };
 
   return (
-    <Screen title={title} scroll={false} right={<GlyphButton name="more" label="Mais opções do documento" onPress={() => setMenu(true)} />}>
+    <Screen title={title} scroll={false} right={<AccaoTopo icon="more" label="Mais opções do documento" onPress={() => setMenu(true)} />}>
       {initial === null ? <Loading label="A abrir o documento" /> : (
         <NativePdfViewer ref={viewer} uri={uri} initialPage={initial} onFallback={onFallback} onPage={onPage}
           onReady={(i) => { setTotal(i.pages); setTextOk(i.text); }}

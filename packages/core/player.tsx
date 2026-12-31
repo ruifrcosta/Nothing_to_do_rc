@@ -5,7 +5,35 @@ import { load, save } from './storage';
 import { fadeVolume, indexAfterMove, queueAppend, queueInsertNext, queueMove, queueRemove, retryDelay } from './playerLogic';
 
 export type TrackKind = 'radio' | 'track' | 'podcast' | 'book' | 'story';
-export type Track = { id: string; title: string; subtitle: string; uri: string; kind: TrackKind; homepage?: string; artwork?: string; artistId?: string };
+export type Track = {
+  id: string; title: string; subtitle: string; uri: string; kind: TrackKind; homepage?: string; artwork?: string; artistId?: string;
+  /** Licença em texto curto (catálogo de música aberta) e endereço oficial dela. */
+  licence?: string; licenceUrl?: string; attribution?: string;
+  /** A licença deixa guardar no telefone, e o ficheiro a transferir (pode ser diferente do de ouvir). */
+  download?: boolean; downloadUrl?: string;
+  duration?: number; genre?: string;
+};
+
+/*
+ * Fila sem fim (rádio): quem toca uma rádio de faixas regista aqui uma função que devolve mais faixas.
+ * O leitor chama-a quando faltam duas ou menos faixas na fila e junta o que vier, sem repetir.
+ * Fica fora do estado do React porque todas as superfícies partilham o mesmo JavaScript (ver PlayerProvider).
+ */
+type Extender = (queue: Track[], index: number) => Promise<Track[]>;
+let extender: { id: number; fn: Extender } | null = null;
+let extenderSeq = 0;
+const extenderListeners = new Set<() => void>();
+/** Liga a fila sem fim; devolve a função que a desliga (só se ainda for a mesma). */
+export function setQueueExtender(fn: Extender | null): () => void {
+  const id = ++extenderSeq;
+  extender = fn ? { id, fn } : null;
+  extenderListeners.forEach((l) => l());
+  return () => { if (extender?.id === id) { extender = null; extenderListeners.forEach((l) => l()); } };
+}
+/** A fila sem fim está ligada. */
+export function useQueueExtender(): boolean {
+  return useSyncExternalStore((l) => { extenderListeners.add(l); return () => { extenderListeners.delete(l); }; }, () => !!extender, () => !!extender);
+}
 
 /** Estado que muda pouco: faixa, fila, a tocar ou não. Não muda com o avanço da reprodução. */
 type State = {
@@ -314,6 +342,7 @@ function PlayerOwner({ children }: { children: React.ReactNode }) {
 
   /** Pára e liberta tudo: sem faixa, sem fila, sem controlos no ecrã bloqueado. */
   const clear = useCallback(() => {
+    if (extender) { extender = null; extenderListeners.forEach((l) => l()); }
     rememberPosition();
     cancelRetry();
     wantPlay.current = false;
@@ -380,6 +409,8 @@ function PlayerOwner({ children }: { children: React.ReactNode }) {
 
   const playQueue = useCallback((list: Track[], first = 0) => {
     if (!list.length) return;
+    // Uma escolha nova desliga a rádio; quem a quer liga-a de novo logo a seguir (setQueueExtender).
+    if (extender) { extender = null; extenderListeners.forEach((l) => l()); }
     const i = Math.max(0, Math.min(first, list.length - 1));
     setQueue(list);
     setIndex(i);
@@ -480,6 +511,18 @@ function PlayerOwner({ children }: { children: React.ReactNode }) {
     if (!live.current.track) { playQueue([t], 0); return; }
     setQueue(queueAppend(live.current.queue, t));
   }, [playQueue]);
+
+  // Fila sem fim: com a rádio ligada, junta mais faixas quando faltam duas ou menos.
+  const extending = useRef(false);
+  useEffect(() => {
+    const e = extender;
+    if (!e || extending.current || !queue.length || queue.length - 1 - index > 2) return;
+    extending.current = true;
+    e.fn(queue, index).then((more) => {
+      if (!alive.current || extender?.id !== e.id || !more.length) return;
+      setQueue((q) => more.reduce((acc, t) => queueAppend(acc, t), q));
+    }).catch(() => {}).finally(() => { extending.current = false; });
+  }, [queue, index]);
 
   const value = useMemo<State>(() => ({
     track, queue, index, playing: st.playing, buffering: st.buffering, error, sleepAt, sleepEndOfTrack, reconnecting, fade,

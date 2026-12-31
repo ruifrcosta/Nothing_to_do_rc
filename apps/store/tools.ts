@@ -72,7 +72,7 @@ registerTool({
     if (!catalogNow()) await within(loadCatalog().catch(() => {}), 15000);
     const search = getModule(APP)?.search;
     const r = search ? await search(q).catch(() => []) : [];
-    if (!r.length) return ok(catalogNow() ? `Nenhuma app com "${q}".` : 'O catálogo da Store ainda não abriu. Tente de novo daqui a pouco.', { apps: [] });
+    if (!r.length) return ok(catalogNow() ? `Nenhuma app com "${q}".` : 'O catálogo da Loja ainda não abriu. Tente de novo daqui a pouco.', { apps: [] });
     return ok(`${r.length} apps: ${r.map((x) => x.title).join('; ')}.`, {
       apps: r.map((x) => ({ nome: x.title, detalhe: x.subtitle ?? null, open: { module: x.moduleId, screen: x.screen, params: x.params ?? {} } })),
     });

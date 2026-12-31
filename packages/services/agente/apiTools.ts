@@ -53,8 +53,8 @@ const re = (r: RegExp, make: (m: RegExpMatchArray, orig: string, f: string) => R
 const PANEL = /^(?:abrir|abre|abra|ligar|liga|desligar|desliga|ativar|activar|desativar|desactivar|mostrar|definicoes de|definicoes do|definicoes da) (?:o |a |os |as )?(wi-?fi|internet|dados|dados moveis|bluetooth|nfc|localizacao|gps|modo aviao|aviao|hotspot|ponto de acesso)$/;
 
 export const MATCHERS: Record<string, Matcher> = {
-  volume: re(/^(?:volume|por o volume|poe o volume|mete o volume|muda o volume para)(?: a| em| no| para)? (\d{1,3})\s*%?$/, (m) => ({ value: Math.min(100, Number(m[1])) })),
-  brightness: re(/^(?:brilho|por o brilho|poe o brilho|mete o brilho)(?: a| em| no| para)? (\d{1,3})\s*%?$/, (m) => ({ value: Math.max(1, Math.min(100, Number(m[1]))) })),
+  volume: re(/^(?:volume|por o volume|poe o volume|mete o volume|muda o volume para|muda o volume|sobe o volume|baixa o volume|aumenta o volume|diminui o volume)(?: a| em| no| na| para| pra| ate)? (\d{1,3}|maximo|minimo|metade)\s*%?$/, (m) => ({ value: m[1] === 'maximo' ? 100 : m[1] === 'minimo' ? 0 : m[1] === 'metade' ? 50 : Math.min(100, Number(m[1])) })),
+  brightness: re(/^(?:brilho|por o brilho|poe o brilho|mete o brilho|muda o brilho|sobe o brilho|baixa o brilho|aumenta o brilho|diminui o brilho)(?: a| em| no| na| para| pra| ate)? (\d{1,3}|maximo|minimo|metade)\s*%?$/, (m) => ({ value: m[1] === 'maximo' ? 100 : m[1] === 'minimo' ? 1 : m[1] === 'metade' ? 50 : Math.max(1, Math.min(100, Number(m[1]))) })),
   torch: re(/^(ligar|ligue|liga|acender|acende|desligar|desligue|desliga|apagar|apaga) (?:a )?lanterna$/, (m) => ({ on: !/^(des|apag)/.test(m[1]) })),
   dnd: re(/^(ligar|ligue|liga|ativar|activar|desligar|desligue|desliga|desativar|desactivar) (?:o )?nao incomodar$/, (m) => ({ on: !/^des/.test(m[1]) })),
   battery: re(/^(?:bateria|quanta bateria tenho|nivel da bateria|ver a bateria|diz-me a bateria)$/, () => ({})),
@@ -90,7 +90,7 @@ export const MATCHERS: Record<string, Matcher> = {
   open_settings: re(/^(?:definicoes|abrir definicoes|abre as definicoes|abrir as definicoes)$/, () => ({})),
   open_panel: re(PANEL, (m) => ({ id: m[1].replace('wifi', 'wi-fi') })),
   ringer: re(/^(?:modo |por em |poe em |telefone em )?(silencio|silencioso|vibrar|vibracao|som normal|toque normal|modo normal)$/, (m) => ({ id: /^silenc/.test(m[1]) ? 'silent' : /^vibra/.test(m[1]) ? 'vibrate' : 'normal' })),
-  media: re(/^(?:musica |radio )?(seguinte|proxima musica|anterior|musica anterior|pausa|pausar|continuar)$/, (m) => ({ id: /seguinte|proxima/.test(m[1]) ? 'next' : /anterior/.test(m[1]) ? 'previous' : 'toggle' })),
+  media: re(/^(?:musica |radio )?(seguinte|proxima musica|proxima faixa|proxima|anterior|musica anterior|pausa|pausar|continuar|continua|retoma|retomar)(?: a (?:musica|radio|faixa))?$|^(?:musica|faixa) (seguinte|anterior)$|^(pausa|para|parar|pausar|continua|retoma) a (?:musica|radio)$/, (m) => { const w = m[1] ?? m[2] ?? m[3]; return { id: /seguinte|proxima/.test(w) ? 'next' : /anterior/.test(w) ? 'previous' : 'toggle' }; }),
   sound: re(/^(?:som|equalizador|predefinicao) (normal|graves|voz|agudos|kizomba|rock|pop|classica|noite|filmes)$/, (m) => ({ id: m[1] })),
   play: (orig, f) => {
     if (/^(?:toca|toque|tocar) (?:no |na |em |sobre )/.test(f)) return null;

@@ -1,6 +1,6 @@
 {
   "name": "@nothing/app-streaming",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "description": "Filmes, séries e televisão de fontes abertas e oficiais.",
   "main": "index.tsx",

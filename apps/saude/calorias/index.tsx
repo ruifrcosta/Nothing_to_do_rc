@@ -17,6 +17,7 @@ import { FOOD_SOURCES } from './foods';
 import { NEUTRAL_NOTE, dayKeyOf, dayTotals, fmtG, fmtKcal, frequentFoods, itemFromFrequent, kindLabel, lastDays, mealTotals, referenceFraction, roundNutrients } from './logic';
 import { AddFoodScreen, CalSettingsScreen, DiaryScreen, MealEditor, ModelsScreen, NoModelCard, clock } from './screens';
 import { editMealDraft, startDraft, useCalSettings, useMeals } from './store';
+import { AccaoTopo } from '@nothing/services/ui-apps/topo';
 
 /*
  * Calorias: fotografa-se a refeição, o modelo de visão do telefone propõe os alimentos e as porções,
@@ -75,7 +76,7 @@ function CaloriesHome() {
   const fastingEd = fasting.ready && fasting.checked && fasting.flags.eatingDisorder;
 
   return (
-    <Screen title="Calorias" right={<Button kind="ghost" label="Ajustes" onPress={() => go('calories', 'definicoes')} style={{ minHeight: 40 }} />}>
+    <Screen title="Calorias" right={<AccaoTopo icon="ajustes" label="Ajustes das calorias" onPress={() => go('calories', 'definicoes')} />}>
       {!settings.introSeen && (
         <Card>
           <T size={15} weight="600">Como funciona</T>

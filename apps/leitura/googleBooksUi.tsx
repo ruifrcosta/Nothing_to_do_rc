@@ -9,6 +9,7 @@ import { Attribution, Button, Card, Dot, DotArt, EmptyState, ErrorState, Field, 
 import { isoLabel } from '@nothing/services/net/net';
 import { OriginalText } from '@nothing/services/net/translateUi';
 import { checkGoogleKey, freeEdition, getGoogleKey, googleSearch, googleSearchKey, googleVolume, setGoogleKey, type GBook } from './googleBooks';
+import { erroComDica } from '@nothing/services/ui-apps/erro';
 
 /*
  * Google Livros na Leitura: pesquisa (português primeiro), ficha do livro e ligação para a página oficial.
@@ -42,7 +43,7 @@ export function GoogleBooksPanel({ term, pt }: { term: string; pt: boolean }) {
           <SourceNote source={r.source} error={r.error} onRetry={r.reload} />
           {r.status === 'loading' && !r.data && <Loading label="A procurar no Google Livros" />}
           {r.status === 'error' && (
-            <ErrorState message={`${r.error ?? 'O Google Books não respondeu.'} Verifique a ligação e tente de novo.`} onRetry={r.reload}>
+            <ErrorState message={erroComDica(r.error, 'O Google Books não respondeu.', 'Verifique a ligação e tente de novo.')} onRetry={r.reload}>
               <Button kind="ghost" label="Chave do Google Books" onPress={() => go('reading', 'googlechave')} />
             </ErrorState>
           )}
@@ -94,7 +95,7 @@ export function GoogleBookScreen({ params }: ScreenProps) {
     <Screen title="Livro" onRefresh={r.reload} refreshing={r.status === 'loading' && !!b}>
       <SourceNote source={r.source} error={r.error} onRetry={r.reload} />
       {r.status === 'loading' && !b && <Loading label="A abrir a ficha do livro" />}
-      {r.status === 'error' && <ErrorState message={`${r.error ?? 'O Google Books não respondeu.'} Tente de novo.`} onRetry={r.reload} />}
+      {r.status === 'error' && <ErrorState message={erroComDica(r.error, 'O Google Books não respondeu.', 'Tente de novo.')} onRetry={r.reload} />}
       {b && (
         <>
           <Card>

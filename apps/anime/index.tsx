@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { registerModule, type ScreenProps } from '@nothing/core/registry';
 import { useResource, type ResourceState } from '@nothing/core/useResource';
@@ -13,6 +13,7 @@ import { addReminder, cancelReminder, LIST_IDS, listLabel, refreshEntry, removeE
 import { cached, hhmm, weekday } from '@nothing/services/net/net';
 import { openOfficial, OriginalText } from '@nothing/services/net/translateUi';
 import { FreeTab, MangaOfficial, OfficialEpisodes } from './official';
+import { archiveYears, characters, officialStreaming, schedule, searchPage, seasonPage, todayWeekday, WEEKDAY_PT, WEEKDAYS, type Character, type JkPage, type Weekday } from './jikan';
 import './tools';
 
 /*
@@ -113,6 +114,7 @@ function Status<T>({ r, label, empty }: { r: ResourceState<T[]>; label: string; 
 // ---- separadores
 
 function SeasonTab({ entries }: { entries: Record<string, Entry> }) {
+  const { go } = useNav();
   const now = currentSeason();
   const options = [shiftSeason(now, -1), now, shiftSeason(now, 1)];
   const [pick, setPick] = useRouteState<number>('season', 1);
@@ -123,6 +125,7 @@ function SeasonTab({ entries }: { entries: Record<string, Entry> }) {
     <>
       <Chips>{options.map((o, i) => <Chip key={`${o.season}${o.year}`} label={`${SEASON_PT[o.season]} ${o.year}`} active={i === pick} onPress={() => setPick(i)} />)}</Chips>
       <T size={13} muted>As temporadas seguem o calendário de estreias do Japão.</T>
+      <Button kind="ghost" label="Arquivo de temporadas, desde 1990" onPress={() => go('anime', 'temporadas')} />
       <SectionTitle>{`${SEASON_PT[s.season]} ${s.year}, as mais populares`}</SectionTitle>
       <Status r={r} label="A abrir a temporada" empty={{ title: 'Sem séries anunciadas', hint: 'Esta temporada ainda não tem séries anunciadas. Escolha outra.' }} />
       {!!r.data?.length && <MediaList items={r.data} entries={entries} />}
@@ -159,6 +162,7 @@ function CalendarTab({ entries }: { entries: Record<string, Entry> }) {
         <Chip label="Todas as séries" active={!mine} onPress={() => setMine(false)} />
         <Chip label="Só as minhas" active={mine} onPress={() => setMine(true)} />
       </Chips>
+      <Button kind="ghost" label="Horário por dia da semana" onPress={() => go('anime', 'horario')} />
       <SectionTitle>{`Estreias de ${label(day).toLowerCase()}, na hora do telefone`}</SectionTitle>
       <Status r={r as ResourceState<Airing[]>} label="A abrir o calendário" empty={{ title: 'Sem estreias', hint: 'O AniList não tem episódios marcados para esta semana.' }} />
       {r.data && !!r.data.length && !list.length && (
@@ -195,6 +199,7 @@ function ListsTab({ kind, entries, ready }: { kind: Kind; entries: Record<string
 }
 
 function SearchResults({ kind, term, entries, clear }: { kind: Kind; term: string; entries: Record<string, Entry>; clear: () => void }) {
+  const { go } = useNav();
   const key = `anime:search:${kind}:${term.toLowerCase()}`;
   const r = useResource({ load: () => cached(key, 6 * H, () => search(kind, term)), cacheUrl: key, deps: [key] });
   return (
@@ -205,6 +210,7 @@ function SearchResults({ kind, term, entries, clear }: { kind: Kind; term: strin
       {r.status === 'error' && <ErrorState message={`${r.error ?? 'Nenhuma fonte respondeu.'} Verifique a ligação e tente de novo.`} onRetry={r.reload} />}
       {r.data && !r.data.length && <EmptyState title="Nada encontrado" hint="Experimente o título em japonês romanizado ou em inglês." action={{ label: 'Limpar pesquisa', onPress: clear }} />}
       {!!r.data?.length && <MediaList items={r.data} entries={entries} />}
+      {!!r.data?.length && <Button kind="ghost" label="Todos os resultados" onPress={() => go('anime', 'pesquisa', { kind, term })} />}
     </>
   );
 }
@@ -272,6 +278,107 @@ function AnimeHome() {
   );
 }
 
+
+// ---- páginas da Jikan: arquivo de temporadas, horário da semana e pesquisa completa
+
+/** Lista com páginas da Jikan: junta as páginas sem repetir e pede a seguinte com "Mostrar mais". */
+function useJkPages(load: (page: number) => Promise<JkPage>, deps: unknown[]) {
+  const [items, setItems] = useState<Media[]>([]);
+  const [page, setPage] = useState(0);
+  const [hasNext, setHasNext] = useState(false);
+  const [total, setTotal] = useState<number | undefined>(undefined);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [error, setError] = useState<string | null>(null);
+  const run = useRef(0);
+  const fetchPage = useCallback(async (n: number) => {
+    const id = n === 1 ? ++run.current : run.current;
+    setStatus('loading'); setError(null);
+    try {
+      const r = await load(n);
+      if (id !== run.current) return;
+      setItems((cur) => { const base = n === 1 ? [] : cur; const seen = new Set(base.map((x) => x.id)); return [...base, ...r.items.filter((x) => !seen.has(x.id))]; });
+      setPage(r.page); setHasNext(r.hasNext); setTotal(r.total); setStatus('ready');
+    } catch (e: any) {
+      if (id !== run.current) return;
+      setError(e?.message ?? 'A Jikan não respondeu.'); setStatus('error');
+    }
+  }, deps); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setItems([]); fetchPage(1); }, [fetchPage]);
+  return { items, status, error, hasNext, total, more: () => { if (hasNext && status !== 'loading') fetchPage(page + 1); }, reload: () => fetchPage(1) };
+}
+
+function PagesFooter({ p, empty }: { p: ReturnType<typeof useJkPages>; empty: { title: string; hint: string } }) {
+  if (p.status === 'loading') return <Loading label={p.items.length ? 'A carregar mais' : 'A carregar'} />;
+  if (p.status === 'error') return <ErrorState message={`${p.error ?? ''} A Jikan aceita poucos pedidos por minuto. Espere um pouco e tente de novo.`} onRetry={p.items.length ? p.more : p.reload} />;
+  if (!p.items.length) return <EmptyState title={empty.title} hint={empty.hint} action={{ label: 'Tentar de novo', onPress: p.reload }} />;
+  if (p.hasNext) return <Button kind="ghost" label={p.total ? `Mostrar mais, ${p.items.length} de ${p.total}` : 'Mostrar mais'} onPress={p.more} />;
+  return <T size={13} muted style={{ textAlign: 'center' }}>{`Fim da lista, ${p.items.length} títulos.`}</T>;
+}
+
+const SEASONS: Season[] = ['WINTER', 'SPRING', 'SUMMER', 'FALL'];
+
+function ArchiveScreen() {
+  const { entries } = useEntries();
+  const now = currentSeason();
+  const [year, setYear] = useRouteState<number>('year', now.year);
+  const [season, setSeason] = useRouteState<Season>('season', now.season);
+  const p = useJkPages((n) => seasonPage(year, season, n), [year, season]);
+  return (
+    <Screen title="Temporadas" onRefresh={p.reload} refreshing={false}>
+      <Chips>{archiveYears(now.year).map((y) => <Chip key={y} label={String(y)} active={y === year} onPress={() => setYear(y)} />)}</Chips>
+      <Chips>{SEASONS.map((x) => <Chip key={x} label={SEASON_PT[x]} active={x === season} onPress={() => setSeason(x)} />)}</Chips>
+      <SectionTitle>{`${SEASON_PT[season]} ${year}`}</SectionTitle>
+      {!!p.items.length && <MediaList items={p.items} entries={entries} />}
+      <PagesFooter p={p} empty={{ title: 'Sem séries nesta temporada', hint: 'A Jikan não tem séries para esta temporada. Escolha outra.' }} />
+      <Attribution>Dados: MyAnimeList, através da Jikan.</Attribution>
+    </Screen>
+  );
+}
+
+function WeekScreen() {
+  const { entries } = useEntries();
+  const [day, setDay] = useRouteState<Weekday>('day', todayWeekday());
+  const p = useJkPages((n) => schedule(day, n), [day]);
+  return (
+    <Screen title="Horário da semana" onRefresh={p.reload} refreshing={false}>
+      <Chips>{WEEKDAYS.map((d) => <Chip key={d} label={WEEKDAY_PT[d]} active={d === day} onPress={() => setDay(d)} />)}</Chips>
+      <T size={13} muted>Séries em exibição no Japão neste dia da semana. A hora exacta de cada episódio está no Calendário.</T>
+      {!!p.items.length && <MediaList items={p.items} entries={entries} />}
+      <PagesFooter p={p} empty={{ title: 'Sem séries neste dia', hint: 'Escolha outro dia da semana.' }} />
+      <Attribution>Dados: MyAnimeList, através da Jikan.</Attribution>
+    </Screen>
+  );
+}
+
+function FullSearchScreen({ params }: ScreenProps) {
+  const { entries } = useEntries();
+  const kind: Kind = params.kind === 'manga' ? 'manga' : 'anime';
+  const term = String(params.term ?? '');
+  const p = useJkPages((n) => searchPage(kind, term, n), [kind, term]);
+  return (
+    <Screen title={`"${term}"`} onRefresh={p.reload} refreshing={false}>
+      {!!p.items.length && <MediaList items={p.items} entries={entries} />}
+      <PagesFooter p={p} empty={{ title: 'Nada encontrado', hint: 'Experimente o título em japonês romanizado ou em inglês.' }} />
+      <Attribution>Dados: MyAnimeList, através da Jikan.</Attribution>
+    </Screen>
+  );
+}
+
+/** Personagens principais e secundárias, com a voz japonesa original. */
+function CharacterShelf({ list }: { list: Character[] }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+      {list.map((c) => (
+        <View key={c.id} style={{ width: 96, gap: 4 }} accessible accessibilityLabel={[c.name, c.role, c.voice ? `voz de ${c.voice}` : ''].filter(Boolean).join(', ')}>
+          <Poster uri={c.image} seed={c.name} width={96} radius={12} />
+          <T size={13} weight="600" numberOfLines={2}>{c.name}</T>
+          <T size={12} muted numberOfLines={2}>{c.voice ? `${c.role}, voz de ${c.voice}` : c.role}</T>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 // ---- ficha
 
 function LinkRows({ items, empty }: { items: LinkItem[]; empty: string }) {
@@ -328,6 +435,9 @@ function Detail({ params }: ScreenProps) {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const official = useResource({ load: () => (m ? mdOfficialFor(m) : Promise.resolve([] as LinkItem[])), deps: [m?.id], enabled: !!m && m.kind === 'manga' && m.src === 'al' });
+  const malId = m?.idMal;
+  const jkStream = useResource({ load: () => (malId ? officialStreaming(malId) : Promise.resolve([] as LinkItem[])), deps: [malId], enabled: !!malId && m?.kind === 'anime' });
+  const cast = useResource({ load: () => (malId ? characters(malId) : Promise.resolve([] as Character[])), deps: [malId], enabled: !!malId && m?.kind === 'anime' });
 
   useEffect(() => { if (m) refreshEntry(m); }, [m]);
 
@@ -344,7 +454,8 @@ function Detail({ params }: ScreenProps) {
     setBusy(false);
     setMsg(err ?? (entry?.reminder ? 'Lembrete retirado do calendário.' : 'Lembrete marcado no calendário do telefone.'));
   };
-  const streaming = m ? [...m.streaming, ...(official.data ?? []).filter((x) => !m.streaming.some((s) => s.url === x.url))] : [];
+  const extra = [...(official.data ?? []), ...(jkStream.data ?? [])];
+  const streaming = m ? [...m.streaming, ...extra.filter((x, i) => !m.streaming.some((s) => s.url === x.url) && extra.findIndex((y) => y.url === x.url) === i)] : [];
 
   return (
     <Screen title={m?.kind === 'manga' ? 'Manga' : 'Anime'} onRefresh={r.reload} refreshing={r.status === 'loading' && !!m}>
@@ -410,6 +521,13 @@ function Detail({ params }: ScreenProps) {
             </>
           )}
 
+          {!!cast.data?.length && (
+            <>
+              <SectionTitle>Personagens</SectionTitle>
+              <CharacterShelf list={cast.data} />
+            </>
+          )}
+
           {!!m.synopsis && (
             <>
               <SectionTitle>Sinopse</SectionTitle>
@@ -470,7 +588,7 @@ registerModule({
   glyph: 'A',
   tagline: 'Episódios grátis oficiais, temporada, calendário e as suas listas',
   order: 8,
-  screens: { index: AnimeHome, ficha: Detail },
+  screens: { index: AnimeHome, ficha: Detail, temporadas: ArchiveScreen, horario: WeekScreen, pesquisa: FullSearchScreen },
   HomeCard: AnimeCard,
   search: async (q) => {
     const [a, mg] = await Promise.allSettled([alSearch('anime', q), alSearch('manga', q)]);
@@ -481,7 +599,7 @@ registerModule({
   },
   sources: [
     { name: 'AniList', url: 'https://docs.anilist.co/', licence: 'GraphQL sem chave; até 90 pedidos por minuto; só metadados; uso não comercial' },
-    { name: 'Jikan (MyAnimeList)', url: 'https://docs.api.jikan.moe/', licence: 'Sem chave; 3 pedidos por segundo e 60 por minuto; recurso e tops' },
+    { name: 'Jikan (MyAnimeList)', url: 'https://docs.api.jikan.moe/', licence: 'Sem chave; 3 pedidos por segundo e 60 por minuto; tops, arquivo de temporadas, horário, personagens e serviços oficiais de streaming' },
     { name: 'Kitsu', url: 'https://kitsu.docs.apiary.io/', licence: 'Sem chave; recurso de pesquisa de anime' },
     { name: 'MangaDex', url: 'https://api.mangadex.org/docs/', licence: 'Sem chave; só fichas e ligações para edições oficiais; capítulos de fãs nunca se mostram' },
     { name: 'Canais oficiais de anime no YouTube', url: 'https://developers.google.com/youtube/player_parameters', licence: 'Muse Asia, Ani-One Asia e GUNDAM CHANNEL INTL; feed público e leitor incorporado oficial' },

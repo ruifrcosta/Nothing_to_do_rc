@@ -1,6 +1,6 @@
 {
   "name": "@nothing/app-mapas",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "description": "Mapas abertos, pesquisa de lugares e tempo.",
   "main": "index.tsx",

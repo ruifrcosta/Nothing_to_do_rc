@@ -30,7 +30,7 @@ import { limitations, useCapabilities } from '@nothing/core/capabilities';
 import { WidgetGrid, WidgetPicker, addPage, redoPages, removePage, undoPages, useHistoryState, useTick, usePages } from './home/widgets';
 import { BAR_POSITIONS, CLOCK_POSITIONS, DOCK_POSITIONS, LAYOUTS, isNewLayout, positionsOf } from './home/ecra/disposicoes';
 import { ClockBlock, DockRail, FloatingBar, HiddenDock, NewLayoutHome } from './home/ecra/disposicoesUi';
-import { FundoNoInicio, FundosGerados, useFundoSegueTema } from './home/fundosUi';
+import { FundosGerados, useFundoSegueTema, useToqueNoFundo } from './home/fundosUi';
 import { Etiqueta, Marca, Numeral } from '@nothing/ui/assinatura';
 import { HomeGallery } from './home/ecra/galeria';
 import { WidgetFeeders } from './home/ecra/dados';
@@ -144,9 +144,12 @@ export function HomeScreen() {
   const wall = useWall();
   const patch = useMemo(() => wallTheme(theme, wall), [theme, wall]);
   useFundoSegueTema();
+  // Fundo animado desenhado pelo NOTHING: os toques sobem até aqui sem tirar o gesto aos ícones.
+  const toqueFundo = useToqueNoFundo();
   return (
-    <View style={{ flex: 1 }}>
-      <FundoNoInicio />
+    <View style={{ flex: 1 }} {...toqueFundo}>
+      {/* O fundo desenhado pelo NOTHING (modo local) fica na moldura (App.tsx), fora desta camada: assim não
+          cresce nem esbate com a animação do início e nunca aparece por cima de outro fundo. */}
       <ThemeOverride patch={patch}><HomeInner /></ThemeOverride>
     </View>
   );
@@ -596,11 +599,14 @@ export function SearchScreen() {
 
   useEffect(() => {
     // Espera 600 ms depois da última letra: protege as fontes com limites por segundo.
-    if (q.trim().length < 2) { setRes(null); return; }
+    // Um pedido em curso deixa de contar quando o texto muda: antes, apagar letras a meio deixava o indicador
+    // "A procurar" no ecrã para sempre.
     const id = ++runId.current;
+    if (q.trim().length < 2) { setRes(null); setBusy(false); return; }
     const t = setTimeout(async () => {
       setBusy(true);
-      const r = await globalSearch(q);
+      // Os grupos aparecem à medida que cada fonte responde; uma fonte lenta já não atrasa as outras.
+      const r = await globalSearch(q, (partial) => { if (id === runId.current) setRes(partial); }).catch(() => [] as GroupedResults);
       if (id === runId.current) { setRes(r); setBusy(false); }
     }, 600);
     return () => clearTimeout(t);
@@ -630,7 +636,7 @@ export function SearchScreen() {
         </View>
       )}
       {!q.trim() && <LearnSearchEmpty />}
-      {busy && <Loading label="A procurar em todos os módulos" />}
+      {busy && (res?.length ? <T size={13} muted>A procurar noutras fontes</T> : <Loading label="A procurar em todos os módulos" />)}
       {res?.length === 0 && !busy && <T muted>Sem resultados.</T>}
       {res?.map((g) => (
         <View key={g.moduleId}>
@@ -966,7 +972,8 @@ function NotificationSettings() {
     const sub = AppState.addEventListener('change', (a) => { if (a === 'active') try { setSt(Ponto?.controlState() ?? null); } catch {} });
     return () => sub.remove();
   }, []);
-  if (!Ponto) return <T muted>Disponível na app instalada no Android.</T>;
+  // Sem o nativo, a secção do Centro (acima) já diz que só existe na app instalada: não repetir a frase.
+  if (!Ponto) return null;
   const shade = systemShadeSupported();
   const canPin = canPinShortcuts();
   const tile = (k: 'fdaie' | 'music') => { const ok = Ponto!.requestTile(k); setMsg(ok ? 'O Android vai perguntar se quer juntar o atalho.' : 'Junte o atalho ao editar as Definições rápidas, no lápis do painel do Android.'); };
@@ -1206,8 +1213,9 @@ function SettingsIndex() {
         ) : <T muted>{`Nada nas Definições com "${q.trim()}". Peça ao FDAIE na barra do ecrã inicial.`}</T>
       ) : groupSections(SETTINGS_SECTIONS, SETTINGS_GROUPS).map((g) => (
         <View key={g.group} style={{ gap: 8 }}>
-          {/* Mesmo título de secção que o resto das apps; os pontos cinzentos de 13 px quase não se liam. */}
-          <SectionTitle>{g.group}</SectionTitle>
+          {/* Mesmo título de secção que o resto das apps; os pontos cinzentos de 13 px quase não se liam.
+              Um grupo com uma só linha do mesmo nome ("Sobre") dispensa o título, que só repetia a linha. */}
+          {!(g.items.length === 1 && g.items[0].title === g.group) && <SectionTitle>{g.group}</SectionTitle>}
           <Card>{g.items.map((x) => <Row key={x.id} title={x.title} subtitle={x.desc} onPress={() => open(x.id)} />)}</Card>
         </View>
       ))}

@@ -2,6 +2,7 @@ import { getJson, HttpError, qs } from '@nothing/core/http';
 import { env } from '@nothing/core/env';
 import { secretLoad, secretSave } from '@nothing/core/security';
 import type { Track } from '@nothing/core/player';
+import { setJamendoKeyLoader } from '@nothing/services/musica/catalogo';
 
 /*
  * Mais fontes de música, todas legais:
@@ -109,7 +110,10 @@ export async function getJamendoKey(): Promise<string> {
   jamKey = k;
   return k;
 }
-export async function setJamendoKey(v: string) { jamKey = v.trim() || env.jamendoClientId; await secretSave(JAM_KEY, v.trim()); }
+export async function setJamendoKey(v: string) { jamKey = v.trim() || env.jamendoClientId; await secretSave(JAM_KEY, v.trim()); setJamendoKeyLoader(getJamendoKey); }
+
+// O catálogo unificado usa a mesma chave (definições ou EXPO_PUBLIC_JAMENDO_CLIENT_ID).
+setJamendoKeyLoader(getJamendoKey);
 export const savedJamendoKey = () => secretLoad(JAM_KEY);
 
 type JamTrack = { id: string; name: string; artist_name: string; audio: string; image?: string; duration?: number | string; shareurl?: string; license_ccurl?: string };

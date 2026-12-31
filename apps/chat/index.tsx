@@ -95,7 +95,7 @@ function NewConversation() {
   const found = p.found;
   return (
     <Screen title="Nova conversa">
-      <Field label="Email, código ou telefone" placeholder="nome@exemplo.com, ABC123 ou 923 000 000" value={p.q} onChangeText={p.setQ} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" returnKeyType="search" onSubmitEditing={p.search} />
+      <Field label="Correio electrónico, código ou telefone" placeholder="nome@exemplo.com, ABC123 ou 923 000 000" value={p.q} onChangeText={p.setQ} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" returnKeyType="search" onSubmitEditing={p.search} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button label={p.busy ? 'A procurar' : 'Procurar'} onPress={p.search} disabled={p.busy} />
       </View>
@@ -142,7 +142,7 @@ function NewGroup() {
     <Screen title="Novo grupo">
       <Field label="Nome do grupo" placeholder="Por exemplo: Treino de sábado" value={title} onChangeText={setTitle} maxLength={60} counter />
       <SectionTitle>Juntar pessoas</SectionTitle>
-      <Field label="Email, código ou telefone" placeholder="nome@exemplo.com, ABC123 ou 923 000 000" value={p.q} onChangeText={p.setQ} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" returnKeyType="search" onSubmitEditing={p.search} />
+      <Field label="Correio electrónico, código ou telefone" placeholder="nome@exemplo.com, ABC123 ou 923 000 000" value={p.q} onChangeText={p.setQ} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" returnKeyType="search" onSubmitEditing={p.search} />
       <View style={{ flexDirection: 'row', gap: 8 }}><Button kind="ghost" label={p.busy ? 'A procurar' : 'Procurar'} onPress={p.search} disabled={p.busy} /></View>
       {!!p.error && <T size={14}>{p.error}</T>}
       <PhoneMatches list={p.phoneFound} onPick={p.setFound} />

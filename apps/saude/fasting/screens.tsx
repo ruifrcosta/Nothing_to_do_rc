@@ -48,7 +48,7 @@ export function SafetyScreen({ params }: { params: Record<string, any> }) {
     if (params?.fromSettings) back(); else replace('fasting', 'index');
   };
   return (
-    <Screen title="Antes de começar">
+    <Screen title="Antes de começar" subtitle="Uma verificação rápida, só na primeira vez">
       <T size={16} style={{ lineHeight: 25 }}>O jejum intermitente não é indicado para todas as pessoas. Marque o que se aplica a si. As respostas ficam só neste telefone.</T>
       <Card style={{ paddingVertical: 4 }}>
         {(Object.keys(FLAG_LABEL) as (keyof Flags)[]).map((k) => <CheckLine key={k} label={FLAG_LABEL[k]} on={flags[k]} onToggle={() => toggle(k)} />)}

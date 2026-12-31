@@ -4,6 +4,7 @@ import { registerTool, type ToolResult } from '@nothing/services/agente/tools';
 import type { MediaItem, MediaKind } from '@nothing/native/ficheiros';
 import { fmtSize, itemLine } from './logic';
 import { NO_NATIVE, filesNative, hasMediaAccess, listMedia } from './media';
+import { registarFonte } from '@nothing/services/agente/indice';
 
 const APP = 'files';
 const ok = (text: string, data?: unknown): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}) });
@@ -80,5 +81,19 @@ registerTool({
     }
     if (!found.length) return ok(`Não encontrei ficheiros com "${q}" no nome.${media ? '' : ' Sem autorização, só procurei nos documentos e nas transferências.'}`, { ficheiros: [] });
     return ok(`${found.length} ficheiro${found.length === 1 ? '' : 's'}: ${found.slice(0, 8).map((it) => `${it.name} (${fmtSize(it.size)})`).join('; ')}.`, { ficheiros: found.map(brief) });
+  },
+});
+
+// Fonte do índice local do FDAIE ("onde guardei o contrato"): nomes dos documentos e transferências recentes.
+registarFonte({
+  id: 'ficheiros', nome: 'Ficheiros', app: APP,
+  ler: async () => {
+    if (!filesNative()) return [];
+    const out: { id: string; titulo: string; texto: string; t: number; abrir: { module: string; screen: string; params: Record<string, unknown> } }[] = [];
+    for (const k of ['documents', 'downloads'] as MediaKind[]) {
+      const r = await listMedia(k, 'data', '', 0, 200);
+      for (const it of r.items) out.push({ id: it.uri, titulo: it.name, texto: it.album ?? (k === 'documents' ? 'Documentos' : 'Transferências'), t: it.modified || it.taken, abrir: { module: APP, screen: 'index', params: {} } });
+    }
+    return out;
   },
 });

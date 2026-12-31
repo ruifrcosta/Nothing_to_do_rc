@@ -1,0 +1,21 @@
+{
+  "categorias": [
+    "Connectivity",
+    "Navigation"
+  ],
+  "pt-PT": {
+    "curta": "Família com o acordo de todos: localização, lugares e limites para crianças.",
+    "completa": "A Família junta a sua família no NOTHING, sempre com o acordo de cada pessoa.\n\nNada é partilhado sem a pessoa aceitar no próprio telefone, função a função: localização, bateria, avisos de chegada e saída de lugares combinados e pedidos de \"cheguei bem\". Enquanto partilha, uma notificação fica sempre visível, e pode pausar, parar ou sair quando quiser.\n\nPara crianças, com o conhecimento delas: tempo de ecrã por app, limites diários, hora de deitar, filtro de conteúdo e pedidos de autorização. A criança vê sempre o que está activo e a família é avisada quando ela pausa ou sai.\n\nSem modo escondido: não lê mensagens, não usa a câmara nem o microfone, não regista teclas nem tira capturas de ecrã.\n\nTudo vai cifrado de telefone para telefone, com o mesmo esquema de cifra das Conversas. O servidor não vê onde está nem que apps usa. A localização guarda 7 dias e apaga-se sozinha."
+  },
+  "en-US": {
+    "titulo": "NOTHING Family",
+    "curta": "Family sharing with everyone's consent: location, places and limits for kids.",
+    "completa": "Family brings your family together on NOTHING, always with each person's consent.\n\nNothing is shared until the person accepts it on their own phone, feature by feature: location, battery, arrival and departure alerts for agreed places, and \"arrived safely\" requests. While sharing, a notification stays visible, and they can pause, stop or leave at any time.\n\nFor children, with their knowledge: screen time per app, daily limits, bedtime, content filter and approval requests. The child always sees what is active, and the family is told when they pause or leave.\n\nNo hidden mode: it does not read messages, use the camera or microphone, log keys or take screenshots.\n\nEverything is end-to-end encrypted with the same scheme as Chats. The server cannot see where anyone is or which apps they use. Location history is kept for 7 days and then deleted."
+  },
+  "novidades": {
+    "1.0.0": {
+      "pt-PT": "Primeira versão: família com consentimento, localização, lugares, SOS, tempo de ecrã e limites para crianças, tudo cifrado.",
+      "en-US": "First release: consent-based family sharing, location, places, SOS, screen time and limits for kids, all encrypted."
+    }
+  }
+}

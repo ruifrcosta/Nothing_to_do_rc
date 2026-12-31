@@ -16,7 +16,7 @@ import { openPdf } from '@nothing/services/pdf/native';
 import { createAlarm, startTimerWithText } from '@nothing/services/relogio/clock';
 import { usePdfViewerLink } from '@nothing/services/pdf/useViewer';
 import { searchStations, toTrack } from '@nothing/app-radio';
-import { acceptPattern, contextAnswer, contextFor, dueRoutines, memoryCommand, proposalText, routineCommand, routines, splitCommands, suggestions } from './agent';
+import { acceptPattern, contextAnswer, contextFor, dueRoutines, memory, memoryCommand, proposalText, routineCommand, routines, splitCommands, suggestions } from './agent';
 import { commandCategory, daysPhrase, logCommand, logFeedback, logMedia, minuteText, refreshPatterns, replyOk, setPatternStatus } from '@nothing/core/learn';
 import { LearnedScreen, labelFor, openMapFor, useFdaieSuggestions } from '../../learnUi';
 import { API_TYPES, setApiHandler } from '@nothing/core/api';
@@ -43,8 +43,9 @@ import { loadToolWeights, recordToolFeedback } from '@nothing/services/agente/fe
 import { getCanAct } from '@nothing/services/agente/settings';
 import { onProactiveChange, saveTrace, takeNewCards, type AgentCard, type CardSuggestion } from '@nothing/services/agente/proactivos';
 import { useProactiveAgents } from '../../agentes/scheduler';
-import { routeFor, rotaRapida } from './agentRoute';
-import { completar, normalizar, pronta, type Rota } from '@nothing/services/agente/intencao';
+import { normalizar } from '@nothing/services/agente/intencao';
+import { decidir, depoisDoTurno, estadoInicial, responderConhecimento, type Decisao, type EstadoConversa } from '@nothing/services/agente/turno';
+import { carregarPerfil, guardarPerfil, perfilContexto } from '@nothing/services/agente/perfil';
 import { canWarm as canWarmBase, prepararAgente } from '@nothing/services/agente/aquecer';
 import { openSetup } from '@nothing/services/setup/store';
 import { AgentCardView, AgentRunView, emptyTrace, undoKey, undos } from './agentChat';
@@ -762,7 +763,9 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
       const [weights, canAct, c] = await Promise.all([loadToolWeights().catch(() => ({})), getCanAct().catch(() => true), contextFor(goal).catch(() => null)]);
       const safeAll = safeModeActive() || getSafeMode('assistant');
       const modelReady = llm.status === 'ready' && !safeAll;
-      const context = c ? `Bateria ${c.battery ?? '?'}%. ${c.nextEvent ? `Próximo evento: ${c.nextEvent}. ` : ''}${c.facts.length ? `Sobre a pessoa: ${c.facts.slice(0, 5).join('; ')}.` : ''}`.trim() : undefined;
+      const perfil = perfilContexto(convRef.current.perfil);
+      const agora = new Date().toLocaleString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+      const context = c ? `Agora: ${agora}. Bateria ${c.battery ?? '?'}%. ${c.nextEvent ? `Próximo evento: ${c.nextEvent}. ` : ''}${perfil ? `Perfil: ${perfil}. ` : ''}${c.facts.length ? `Sobre a pessoa: ${c.facts.slice(0, 5).join('; ')}.` : ''}`.trim() : undefined;
       const trace = await runAgent(goal, agentHooks(idx), {
         origin: 'agent',
         model: modelReady ? (msgs, schema, max, onText) => structured(msgs as ChatMsg[], schema, max, onText) : null,
@@ -780,9 +783,8 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
       patchAgent(idx, trace, false);
       setMsgs(msgsRef.current);
       saveTrace(traceSummary(trace)).catch(() => {});
-      // Falta um valor (por exemplo o texto da mensagem): a resposta seguinte completa o passo.
-      const p = trace.pending ? getTool(trace.pending.tool) : undefined;
-      pendingRef.current = p && trace.pending ? { tool: p, args: trace.pending.args, falta: trace.pending.falta, pergunta: trace.pending.pergunta, confianca: 0.95, origem: 'intencao' } : null;
+      // O estado da conversa (seguimentos e pergunta pendente) é actualizado no fim do turno com este registo.
+      lastTraceRef.current = trace;
       return trace.final ?? 'Terminei.';
     } catch (e) {
       return llmErrorText(e);
@@ -880,21 +882,29 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
   }, [route.params]);
 
   const busyRef = useRef(false);
-  /** Passo à espera de um valor da pessoa (pergunta feita pelo caminho rápido). */
-  const pendingRef = useRef<Rota | null>(null);
-  /** Corre um passo já decidido pelo caminho rápido, com os passos à vista e as regras de sempre. */
-  const runRoute = async (q: string, r: Rota): Promise<string> => {
+  /**
+   * Estado da conversa a curto prazo (último passo, pessoa, resposta e pergunta pendente) e o perfil que a pessoa
+   * ditou. Vive na sessão; só o perfil fica guardado no telefone.
+   */
+  const convRef = useRef<EstadoConversa>(estadoInicial());
+  useEffect(() => { carregarPerfil().then((p) => { convRef.current = { ...convRef.current, perfil: p }; }).catch(() => {}); }, []);
+  /** Última execução do agente neste turno (para o estado da conversa) e a do turno anterior (para corrigir). */
+  const lastTraceRef = useRef<RunTrace | null>(null);
+  const prevRunRef = useRef<RunTrace | null>(null);
+  /** Corre passos já decididos (caminho rápido, seguimento, correcção), com os passos à vista e as regras de sempre. */
+  const runRoute = async (q: string, passos: { tool: NonNullable<ReturnType<typeof getTool>>; args: Record<string, unknown> }[]): Promise<string> => {
     const idx = append({ role: 'assistant', content: q, agent: { trace: emptyTrace(q), running: true } });
     setTaskRunning(true);
     try {
       const canAct = await getCanAct().catch(() => true);
-      const trace = await runSteps(q, [{ tool: r.tool, args: r.args }], agentHooks(idx), {
+      const trace = await runSteps(q, passos, agentHooks(idx), {
         origin: 'agent', canAct, isSafe: (app) => getSafeMode(app),
         feedback: (t, kind) => { recordToolFeedback(t, kind).catch(() => {}); },
       });
       patchAgent(idx, trace, false);
       setMsgs(msgsRef.current);
       saveTrace(traceSummary(trace)).catch(() => {});
+      lastTraceRef.current = trace;
       return trace.final ?? 'Terminei.';
     } finally {
       const m = msgsRef.current[idx];
@@ -926,35 +936,70 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
     if (!io) setText('');
     append({ role: 'user', content: q });
     try {
-      // Resposta a uma pergunta do caminho rápido ("O que quer dizer à Ana?"): completa o passo pendente.
-      const pend = pendingRef.current;
-      pendingRef.current = null;
-      if (pend) {
-        const c = completar(pend, q, listTools());
-        if (c?.falta) { pendingRef.current = c; append({ role: 'assistant', content: c.pergunta ?? 'Pode dizer mais?' }); say(c.pergunta ?? ''); return c.pergunta ?? null; }
-        if (c && pronta(c)) { const out = await runRoute(q, c); append({ role: 'assistant', content: out }); say(out); return out; }
-      }
-      // Caminho rápido sem modelo: intenções em português (alarmes, mensagens, dados, notícias, notas...).
+      // Decisão do turno (packages/services/agente/turno.ts): pergunta pendente, recusas, perfil, data e contas,
+      // seguimentos ("e amanhã?", "não, às 8", "manda isso à Joana"), caminho rápido, conhecimento e agente.
       const weights = await loadToolWeights().catch(() => ({}));
-      const fast = rotaRapida(q, { tools: listTools(), weights, routines: (await routines()).map((r) => r.name) });
-      if (fast?.kind === 'perguntar') {
-        pendingRef.current = fast.rota;
-        const ask = fast.rota.pergunta ?? 'Pode dizer mais?';
-        append({ role: 'assistant', content: ask });
-        say(ask);
-        return ask;
+      const tools = listTools();
+      const modelReady = llm.status === 'ready' && !safeModeActive() && !getSafeMode('assistant');
+      lastTraceRef.current = null;
+      const d: Decisao = decidir(q, convRef.current, { tools, modelReady, routines: (await routines()).map((r) => r.name), weights });
+      /** Fecha o turno: estado da conversa, mensagem e voz. */
+      const fechar = (reply: string, extra: { show?: boolean } = {}) => {
+        const t = lastTraceRef.current;
+        const pend = t?.pending ? getTool(t.pending.tool) : undefined;
+        convRef.current = depoisDoTurno(convRef.current, q, {
+          decisao: d,
+          passos: t ? t.steps.filter((x) => x.tool).map((x) => ({ tool: x.tool!, args: x.args ?? {}, status: x.status, resultado: x.result })) : [],
+          final: reply,
+          pendente: pend && t?.pending ? { tool: pend, args: t.pending.args, falta: t.pending.falta, pergunta: t.pending.pergunta, confianca: 0.95, origem: 'intencao' } : null,
+          now: Date.now(),
+        });
+        if (t) prevRunRef.current = t;
+        if (extra.show !== false) { append({ role: 'assistant', content: reply }); say(reply); }
+        return reply;
+      };
+      if (d.tipo === 'perfil') {
+        if (d.perfil) await guardarPerfil(d.perfil).catch(() => {});
+        let reply = d.resposta;
+        // "O que sabes de mim": o perfil e os factos guardados com "lembra-te que".
+        if (/^(?:Sei isto|Ainda não sei)/.test(reply)) {
+          const f = (await memory().catch(() => [])).map((x) => x.text);
+          if (f.length) reply = /^Ainda/.test(reply) ? `Sei isto: ${f.join('; ')}.` : `${reply.replace(/\.$/, '')}; ${f.join('; ')}.`;
+        }
+        return fechar(reply);
       }
-      if (fast?.kind === 'correr') {
-        const out = await runGoal(q);
-        if (out !== null) { append({ role: 'assistant', content: out }); say(out); return out; }
+      if (d.tipo === 'recusa' || d.tipo === 'pergunta') return fechar(d.tipo === 'recusa' ? d.resposta : d.pergunta);
+      if (d.tipo === 'passos') {
+        // Correcção de uma mudança ("não, às 8"): desfaz primeiro o passo anterior, quando pode.
+        const prev = prevRunRef.current;
+        if (d.corrige && prev) {
+          for (const st of [...prev.steps].reverse()) {
+            const fn = st.undo && st.status === 'ok' ? undos.get(undoKey(prev.id, st.n)) : undefined;
+            if (fn) { await undoStep(prev.id, st.n); break; }
+          }
+        }
+        return fechar(await runRoute(d.goal, d.passos));
       }
-      // Objectivos em vários passos vão ao agente (passos à vista, Desfazer, confirmação no que é externo).
-      if (routeFor(q, { tools: listTools(), modelReady: llm.status === 'ready' && !safeModeActive() && !getSafeMode('assistant') }) === 'agent') {
-        const out = await runGoal(q);
-        if (out !== null) {
-          append({ role: 'assistant', content: out });
-          say(out);
-          return out;
+      if (d.tipo === 'agente') {
+        const out = await runGoal(d.goal);
+        if (out !== null) return fechar(out);
+      }
+      if (d.tipo === 'local' && d.resposta) return fechar(d.resposta);
+      if (d.tipo === 'conhecimento') {
+        const idx = append({ role: 'assistant', content: '...' });
+        const modelo = modelReady ? (p: string) => chat([{ role: 'system', content: `${SYSTEM}\nResponde a perguntas de cultura geral em duas a quatro frases. Se não tiveres a certeza, diz.` }, { role: 'user', content: p }], (partial) => { streamAt(idx, partial); io?.onStream(partial); }, { maxTokens: 220 }) : null;
+        try {
+          const r = await responderConhecimento(d.termo, q, { tools, modelo });
+          lastTraceRef.current = null;
+          patchAt(idx, { content: r.texto });
+          say(r.texto);
+          // O passo conta para os seguimentos ("e a respiração celular?").
+          convRef.current = depoisDoTurno(convRef.current, q, { decisao: d, passos: r.tool ? [{ tool: r.tool, args: { termo: d.termo }, status: r.ok ? 'ok' : 'fail', resultado: r.texto }] : [], final: r.texto, now: Date.now() });
+          return r.texto;
+        } catch (e) {
+          const msg = llmErrorText(e);
+          patchAt(idx, { content: msg });
+          return msg;
         }
       }
       // Vários pedidos numa frase: cada um é resolvido no telefone; se algum não for, vai tudo ao modelo.
@@ -968,6 +1013,7 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
       }
       if (answers.length && (answers.length === parts.length || stopRef.current)) {
         const reply = answers.join(' ');
+        convRef.current = depoisDoTurno(convRef.current, q, { decisao: d, passos: [], final: reply, now: Date.now() });
         append({ role: 'assistant', content: reply });
         say(reply);
         return reply;
@@ -1005,6 +1051,7 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
           if (!done && !reply) reply = 'Não consegui fazer isso no telefone.';
         }
         patchAt(idx, { content: reply || 'Feito.' });
+        convRef.current = depoisDoTurno(convRef.current, q, { decisao: d, passos: [], final: reply, now: Date.now() });
         say(reply);
         if (spoken !== null) return reply.startsWith(spoken) ? reply.slice(spoken.length).trim() || null : reply;
         return reply || 'Feito.';

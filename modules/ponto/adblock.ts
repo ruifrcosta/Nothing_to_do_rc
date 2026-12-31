@@ -8,7 +8,7 @@ import { requireOptionalNativeModule } from 'expo';
  * isBlocked() funciona sempre, para as WebViews do NOTHING.
  */
 
-export type AdBlockUpstream = 'sistema' | 'cloudflare' | 'quad9' | 'adguard';
+export type AdBlockUpstream = 'sistema' | 'cloudflare' | 'quad9' | 'adguard' | 'familia';
 export type AdBlockMode = 'zero' | 'nxdomain';
 export type AdBlockPrivateDns = 'off' | 'opportunistic' | 'hostname' | 'unknown';
 export type AdBlockStartResult = 'ok' | 'consent' | 'unsupported' | 'error';

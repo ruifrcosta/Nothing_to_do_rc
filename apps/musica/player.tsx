@@ -3,7 +3,8 @@ import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, View, useWin
 import type { ScreenProps } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { usePlayerProgress, usePlayerState, type Track } from '@nothing/core/player';
+import { usePlayerProgress, usePlayerState, useQueueExtender, type Track } from '@nothing/core/player';
+import { hasModule } from '@nothing/core/registry';
 import { Attribution, Button, Dot, EmptyState, ErrorState, HeroFade, IconButton, Screen, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
 import { fullTrackQuery, SAMPLE_LABEL } from './sources';
 import { TrackActions, useLibrary } from './library';
@@ -180,6 +181,7 @@ export function PlayerScreen({ params }: ScreenProps) {
   const upcoming = p.queue.slice(p.index + 1);
   const src = trackSource(t);
   const fg = theme.ink;
+  const radioOn = useQueueExtender();
   const fav = L.isFav(t.id);
   const status = p.reconnecting ? `Sem sinal. A ligar de novo, tentativa ${p.reconnecting} de ${maxRetries(t.kind)}`
     : p.buffering ? 'A carregar' : live ? (p.playing ? 'Em directo' : 'Em pausa') : '';
@@ -208,6 +210,7 @@ export function PlayerScreen({ params }: ScreenProps) {
         <View style={{ flex: 1, gap: 4 }}>
           <Dot size={26} numberOfLines={2} accessibilityRole="header" style={{ letterSpacing: 0 }}>{t.title}</Dot>
           <T muted numberOfLines={2}>{t.subtitle}</T>
+          {!!t.licence && !/amostra/i.test(t.subtitle) && <T size={12} muted numberOfLines={1}>{`Licença: ${t.licence}`}</T>}
         </View>
         {!live && (
           <IconButton label={fav ? 'Tirar das favoritas' : 'Guardar nas favoritas'} active={fav} onPress={() => { tap('success'); L.toggleFav(t); }}>
@@ -288,7 +291,8 @@ export function PlayerScreen({ params }: ScreenProps) {
                   onPress={() => p.jumpTo(p.index + 1 + i)} last={i === arr.length - 1} />
               ))}
             </View>
-          ) : <T size={14} muted>Não há mais faixas na fila. No fim desta faixa o leitor fecha.</T>}
+          ) : <T size={14} muted>{radioOn ? 'A rádio junta mais faixas sozinha.' : 'Não há mais faixas na fila. No fim desta faixa o leitor fecha.'}</T>}
+          {radioOn && upcoming.length > 0 && <T size={13} muted>Rádio ligada: a fila continua sem fim, sem repetir faixas.</T>}
           {!!t.artistId && t.id.startsWith('au:') && (
             <MediaRow title={`Mais de ${t.subtitle}`} subtitle="Faixas do artista no Audius" onPress={() => go('audio', 'artist', { id: t.artistId, name: t.subtitle })} last />
           )}
@@ -297,6 +301,7 @@ export function PlayerScreen({ params }: ScreenProps) {
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
         {!!t.homepage && <Button kind="ghost" label={src.link} onPress={() => openLink(t.homepage)} />}
+        {!live && hasModule('sound') && <Button kind="ghost" label="Equalizador" onPress={() => go('sound')} />}
         <Button kind="ghost" label="Parar e fechar o leitor" onPress={() => { p.stop(); collapse(); }} />
       </View>
       <Attribution>{`Fonte: ${src.name}.`}</Attribution>

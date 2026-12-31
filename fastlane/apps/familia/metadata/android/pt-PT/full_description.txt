@@ -1,0 +1,11 @@
+A Família junta a sua família no NOTHING, sempre com o acordo de cada pessoa.
+
+Nada é partilhado sem a pessoa aceitar no próprio telefone, função a função: localização, bateria, avisos de chegada e saída de lugares combinados e pedidos de "cheguei bem". Enquanto partilha, uma notificação fica sempre visível, e pode pausar, parar ou sair quando quiser.
+
+Para crianças, com o conhecimento delas: tempo de ecrã por app, limites diários, hora de deitar, filtro de conteúdo e pedidos de autorização. A criança vê sempre o que está activo e a família é avisada quando ela pausa ou sai.
+
+Sem modo escondido: não lê mensagens, não usa a câmara nem o microfone, não regista teclas nem tira capturas de ecrã.
+
+Tudo vai cifrado de telefone para telefone, com o mesmo esquema de cifra das Conversas. O servidor não vê onde está nem que apps usa. A localização guarda 7 dias e apaga-se sozinha.
+
+Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

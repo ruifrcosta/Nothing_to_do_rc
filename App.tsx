@@ -18,7 +18,7 @@ import { AppSkeleton } from '@nothing/ui/skeleton';
 import { PlayerProvider, usePlayerOwner, usePlayerState } from '@nothing/core/player';
 import { ExternalAppProvider } from '@nothing/services/ExternalAppSheet';
 // Launcher ou app autónoma: o metro.config.js troca ./launcher/shell por ./solo/shell quando NOTHING_APP está definido.
-import { AgentHost, ApiBridge, CentralEdge, CentralHost, DiagLayer, MiniPlayer, ProfileVeil, Recents, resolveScreen, setLockDark, watchSystem } from './launcher/shell';
+import { AgentHost, ApiBridge, CentralEdge, CentralHost, DiagLayer, FundoNoInicio, fundoDesenhadoPeloNothing, MiniPlayer, ProfileVeil, Recents, resolveScreen, setLockDark, watchSystem } from './launcher/shell';
 import { FloatingVideo } from '@nothing/services/media/float';
 import { Intro } from '@nothing/ui/intro';
 import { useWall } from '@nothing/core/wallpaper';
@@ -213,6 +213,29 @@ const Layer = memo(function Layer({ ctx, route, depth, active, enter, inner }: {
   );
 });
 
+/**
+ * Troca de tema numa só transição: quando a cor de fundo muda, uma película com a cor antiga cobre o ecrã já
+ * pintado com o tema novo e esbate em 200 ms. Nunca há dois fundos montados ao mesmo tempo (o ecrã novo pinta
+ * logo a cor nova) e uma troca a meio recomeça a partir da cor que estava. Sem movimento, a troca é imediata.
+ */
+function ThemeFade({ color, skip }: { color: string; skip: boolean }) {
+  const prev = useRef(color);
+  const v = useRef(new Animated.Value(0)).current;
+  const [from, setFrom] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    if (prev.current === color) return;
+    const old = prev.current;
+    prev.current = color;
+    if (skip || isReduced() || motionQuality() === 'desligada' || old === 'transparent' || color === 'transparent') { setFrom(null); return; }
+    setFrom(old);
+    v.setValue(1);
+    // Uma animação nova no mesmo valor substitui a anterior; não há limpeza que a deixe parada a meio.
+    Animated.timing(v, { toValue: 0, duration: 200, easing: EASE_OUT, useNativeDriver: true }).start(({ finished }) => { if (finished) setFrom(null); });
+  }, [color, skip, v]);
+  if (!from || skip) return null;
+  return <Animated.View pointerEvents="none" accessible={false} style={[StyleSheet.absoluteFill, { backgroundColor: from, opacity: v }]} />;
+}
+
 /** Serviços de fundo que arrancam uma só vez por processo, seja qual for a superfície que abre primeiro. */
 let backgroundStarted = false;
 
@@ -256,8 +279,14 @@ function Shell() {
   }, [bare]);
   const wall = useWall();
   const onHome = route.moduleId === null && route.screen === 'home';
-  // No ecrã inicial com imagem de fundo, a janela fica transparente e vê-se o fundo do Android.
-  const showWall = wall.enabled && Platform.OS === 'android' && onHome;
+  // Um só fundo de cada vez no ecrã inicial (docs/UX-REVISAO.md, 31 de dezembro):
+  // - fundo desenhado pelo NOTHING (modo local): a moldura pinta a cor do tema e a imagem por cima, numa camada
+  //   fixa por baixo das apps. A janela não fica transparente, para o fundo antigo do Android não aparecer por
+  //   trás enquanto a imagem nova carrega ou esbate;
+  // - fundo do Android: a janela fica transparente e vê-se o fundo do sistema.
+  const ownWall = !bare && onHome && fundoDesenhadoPeloNothing(wall);
+  const showWall = !bare && onHome && wall.enabled && Platform.OS === 'android' && !ownWall;
+  const wallLight = !!(wall.analysis && wall.analysis.luminance > 0.6);
   // Só ficam montadas as apps abertas nesta sessão: as repostas do arranque anterior montam quando se volta a elas.
   const visited = useRef(new Set<string>());
   if (nav.active) visited.current.add(nav.active);
@@ -266,7 +295,8 @@ function Shell() {
   const ctxs = [...(bare ? [] : [HOME_KEY]), ...aliveApps(seen, MAX_ALIVE, NO_KEEP_ALIVE)];
   return (
     <View style={{ flex: 1, backgroundColor: showWall ? 'transparent' : theme.bg, ...(Platform.OS === 'web' ? { height: '100%' as any } : {}) }}>
-      <StatusBar style={showWall ? (wall.analysis && wall.analysis.luminance > 0.6 ? 'dark' : 'light') : theme.mode === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style={showWall || ownWall ? (wallLight ? 'dark' : 'light') : theme.mode === 'dark' ? 'light' : 'dark'} />
+      {ownWall && <View pointerEvents="none" style={StyleSheet.absoluteFill}><Boundary moduleId="fundos"><FundoNoInicio /></Boundary></View>}
       <BlurTargetView ref={blurTarget as any} style={{ flex: 1, width: '100%', maxWidth: 1100, alignSelf: 'center' }}>
         {ctxs.map((ctx) => {
           const stack = stackOf(nav, ctx);
@@ -279,6 +309,7 @@ function Shell() {
           );
         })}
       </BlurTargetView>
+      <ThemeFade color={theme.bg} skip={showWall || ownWall} />
       <Boundary moduleId="leitor"><MiniPlayer /></Boundary>
       <Boundary moduleId="video"><FloatingVideo /></Boundary>
       {!bare && (

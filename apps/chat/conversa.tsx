@@ -931,7 +931,7 @@ function ConversationInner({ params }: ScreenProps) {
                   </View>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {p.itens.map((st, i) => (
-                      <Pressable key={i} onPress={() => { setSheet('none'); sendControl({ k: 'autocolante', s: { pack: p.id, i, dados: JSON.stringify(st) } }); }} accessibilityRole="button" style={{ borderRadius: 12, padding: 4, backgroundColor: theme.card }}>
+                      <Pressable key={i} onPress={() => { setSheet('none'); sendControl({ k: 'autocolante', s: { pack: p.id, i, dados: JSON.stringify(st) } }); }} accessibilityRole="button" accessibilityLabel={`Enviar autocolante ${i + 1} de ${p.nome}`} style={{ borderRadius: 12, padding: 4, backgroundColor: theme.card }}>
                         <StickerView s={st} size={84} />
                       </Pressable>
                     ))}

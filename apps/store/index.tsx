@@ -20,6 +20,7 @@ import {
 import { NothingAppsSection } from './nothingAppsUi';
 import { ModuleIconSettings, PanelHandleSettings } from './moduleIcons';
 import './tools';
+import { AccaoTopo } from '@nothing/services/ui-apps/topo';
 
 const PAGE = 40;
 
@@ -77,7 +78,7 @@ function fmtBytes(n: number) {
 function CatalogGate({ children }: { children: (c: Catalog) => React.ReactNode }) {
   const s = useCatalog();
   if (s.status === 'unavailable') {
-    return <EmptyState title="A Store precisa da app Android" hint="A lista de apps e a instalação usam o instalador do Android. Abra o NOTHING instalado no telefone." />;
+    return <EmptyState title="Só na app instalada" hint="A lista de apps e a instalação usam o instalador do Android. Abra a Loja no telefone." />;
   }
   if (s.status === 'loading') {
     return (
@@ -119,10 +120,10 @@ function StoreHome() {
   const refreshing = s.status === 'ready' && s.refreshing;
 
   return (
-    <Screen title="Store" subtitle="Apps livres e as apps do NOTHING" onRefresh={() => loadCatalog(true)} refreshing={refreshing}
-      right={<Button kind="ghost" label="Definições" onPress={() => go('store', 'definicoes')} />}>
+    <Screen title="Loja" subtitle="Apps livres e as apps do NOTHING" onRefresh={() => loadCatalog(true)} refreshing={refreshing}
+      right={<AccaoTopo icon="ajustes" label="Definições da loja" onPress={() => go('store', 'definicoes')} />}>
       <Card tone="invert">
-        <Dot size={34} color={theme.onInvert}>{c ? String(apps.length) : 'STORE'}</Dot>
+        <Dot size={34} color={theme.onInvert}>{c ? String(apps.length) : 'F-Droid'}</Dot>
         <T size={14} style={{ color: theme.onInvert, opacity: 0.75, marginTop: 6 }}>
           {c ? `apps para este telefone, de ${c.repos.map((r) => REPOS.find((x) => x.id === r)?.name).join(' e ')}. Instaladas pelo instalador do Android, com o ficheiro verificado.` : 'Apps de software livre do F-Droid, instaladas pelo instalador do Android.'}
         </T>
@@ -136,15 +137,15 @@ function StoreHome() {
         </Group>
       )}
 
-      <SectionTitle action={<Button kind="ghost" label="Ícones" onPress={() => go('store', 'nothing')} />}>Apps NOTHING</SectionTitle>
+      <SectionTitle>Apps NOTHING</SectionTitle>
       <Group>
         {own.slice(0, 5).map((m, i, arr) => (
           <Line key={m.id} last={i === arr.length - 1} title={m.title} subtitle={m.tagline}
             left={<HairIcon id={m.id} size={28} color={theme.ink} accent={theme.accent} autoPlay={false} />}
-            right={<T size={13} weight="600" style={{ color: theme.accent }}>Abrir</T>} onPress={() => go(m.id)} />
+            right={<T size={13} weight="600" muted>Abrir</T>} onPress={() => go(m.id)} />
         ))}
       </Group>
-      <Button kind="ghost" label={`Todas as apps NOTHING (${own.length})`} onPress={() => go('store', 'nothing')} style={{ alignSelf: 'flex-start' }} />
+      <Button kind="ghost" label={`Todas as apps NOTHING e ícones (${own.length})`} onPress={() => go('store', 'nothing')} style={{ alignSelf: 'flex-start' }} />
       <NothingAppsSection />
 
       <CatalogGate>
@@ -187,7 +188,7 @@ function StoreList({ params }: ScreenProps) {
   const title = kind === 'categoria' ? label : kind === 'actualizadas' ? 'Actualizadas' : 'Novas';
   return (
     <Screen title={title} subtitle={c ? `${list.length} apps` : undefined} onRefresh={() => loadCatalog(true)}>
-      <CatalogGate>{() => (list.length ? <AppList apps={list} /> : <EmptyState title="Sem apps nesta lista" hint="Experimente outra categoria ou mostre também as apps que não correm neste telefone, nas Definições da Store." />)}</CatalogGate>
+      <CatalogGate>{() => (list.length ? <AppList apps={list} /> : <EmptyState title="Sem apps nesta lista" hint="Experimente outra categoria ou mostre também as apps que não correm neste telefone, nas Definições da Loja." />)}</CatalogGate>
     </Screen>
   );
 }
@@ -429,7 +430,7 @@ function NothingApps() {
         {own.map((m, i) => (
           <Line key={m.id} last={i === own.length - 1} title={m.title} subtitle={m.tagline}
             left={<HairIcon id={m.id} size={28} color={theme.ink} accent={theme.accent} autoPlay={false} />}
-            right={<T size={13} weight="600" style={{ color: theme.accent }}>Abrir</T>} onPress={() => go(m.id)} />
+            right={<T size={13} weight="600" muted>Abrir</T>} onPress={() => go(m.id)} />
         ))}
       </Group>
     </Screen>
@@ -451,7 +452,7 @@ function StoreSettings() {
     <Switch value={value} onValueChange={onChange} trackColor={{ true: theme.accent, false: theme.line }} thumbColor={theme.card} accessibilityLabel={label} />
   );
   return (
-    <Screen title="Definições da Store">
+    <Screen title="Definições da Loja">
       <SectionTitle>Repositórios</SectionTitle>
       <Group>
         {REPOS.map((r, i) => (
@@ -460,7 +461,7 @@ function StoreSettings() {
             right={sw(prefs.repos.includes(r.id), (v) => toggleRepo(r.id, v), `Repositório ${r.name}`)} />
         ))}
       </Group>
-      <T size={12} muted>Só repositórios públicos de software livre. A lista actualiza uma vez por dia; puxe para baixo no início da Store para actualizar já.</T>
+      <T size={12} muted>Só repositórios públicos de software livre. A lista actualiza uma vez por dia; puxe para baixo no início da Loja para actualizar já.</T>
 
       <SectionTitle>O que mostrar</SectionTitle>
       <Group>
@@ -482,7 +483,7 @@ function StoreSettings() {
 
 registerModule({
   id: 'store',
-  title: 'Store',
+  title: 'Loja',
   glyph: 'S',
   tagline: 'Apps livres do F-Droid e as apps do NOTHING',
   order: 19,
@@ -490,7 +491,7 @@ registerModule({
   search: async (q) => {
     const c = catalogNow();
     if (!c) return [];
-    return search(c.apps.filter((a) => a.ok), q, 5).map((a) => ({ id: `store:${a.p}`, moduleId: 'store', title: a.n, subtitle: `Store, ${subtitleOf(a)}`, screen: 'app', params: { pkg: a.p } }));
+    return search(c.apps.filter((a) => a.ok), q, 5).map((a) => ({ id: `store:${a.p}`, moduleId: 'store', title: a.n, subtitle: `Loja, ${subtitleOf(a)}`, screen: 'app', params: { pkg: a.p } }));
   },
   sources: [
     { name: 'F-Droid, índice do repositório principal', url: 'https://f-droid.org/repo/index-v2.json', licence: 'Metadados públicos; cada app tem a sua licença livre' },

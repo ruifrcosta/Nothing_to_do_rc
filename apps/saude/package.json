@@ -1,6 +1,6 @@
 {
   "name": "@nothing/app-saude",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "description": "Saúde, jejum, bem-estar e calorias, com ligação ao relógio.",
   "main": "index.ts",

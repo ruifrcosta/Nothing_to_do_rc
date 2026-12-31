@@ -10,7 +10,7 @@ import { Attribution, Button, Chip, Chips, Dot, EmptyState, ErrorState, Field, I
 import { useExternalApp } from '@nothing/services/ExternalAppSheet';
 import { LastfmKeyCard } from './mbScreens';
 import { Cover, fmt, Hero, MediaRow, NowDot, PlayButton } from '@nothing/services/media/audioUi';
-import { download, removeDownload, useDownloads, withLocal } from './downloads';
+import { download, exportToMusic, removeDownload, useDownloads, withLocal } from './downloads';
 import { canDownload, distinctRecent } from '@nothing/core/playerLogic';
 import { deezerAlbum, deezerArtist, deezerChart, deezerChartKey, fullTrackQuery, getJamendoKey, jamendo, SAMPLE_LABEL, savedJamendoKey, setJamendoKey, type DzCard } from './sources';
 
@@ -65,6 +65,11 @@ function DotsGlyph() {
   return <View style={{ flexDirection: 'row', gap: 3 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: theme.ink }} />)}</View>;
 }
 
+/** Rádio a partir de uma faixa; catalogo.tsx regista a função (evita importações circulares). */
+type Radio = (player: ReturnType<typeof usePlayerState>, t: Track) => void;
+let radioFrom: Radio | null = null;
+export function setRadioStarter(fn: Radio) { radioFrom = fn; }
+
 /** Folha de acções de uma faixa: favorita, juntar a uma lista, procurar a faixa completa (amostras). */
 export function TrackActions({ track, onClose, listId, inQueue }: { track: Track | null; onClose: () => void; listId?: string; inQueue?: boolean }) {
   const L = useLibrary();
@@ -91,8 +96,15 @@ export function TrackActions({ track, onClose, listId, inQueue }: { track: Track
             <MediaRow title={L.isFav(t.id) ? 'Tirar das favoritas' : 'Guardar nas favoritas'} onPress={() => { L.toggleFav(t); close(); }} />
             {!isCurrent && !inQueue && <MediaRow title="Tocar a seguir" subtitle={player.track ? 'Depois da faixa que está a tocar' : undefined} onPress={() => { player.playNext(withLocal([t])[0]); close(); }} />}
             {!isCurrent && !inQueue && !!player.track && <MediaRow title="Juntar ao fim da fila" onPress={() => { player.addToQueue(withLocal([t])[0]); close(); }} />}
-            {D.has(t.id) ? <MediaRow title="Apagar do telefone" subtitle="Tira a faixa transferida" onPress={() => { removeDownload(t.id); close(); }} />
-              : canDownload(t) && <MediaRow title={D.progress(t.id) !== undefined ? `A transferir, ${D.progress(t.id)}%` : 'Transferir para ouvir sem rede'} subtitle="Licença livre: pode guardar no telefone" onPress={() => fetchIt(t)} />}
+            {!!radioFrom && !t.id.startsWith('dz:') && t.kind === 'track' && <MediaRow title="Rádio a partir desta faixa" subtitle="Mais do mesmo artista e do mesmo estilo, sem fim" onPress={() => { close(); radioFrom?.(player, t); go('audio', 'player'); }} />}
+            {D.has(t.id) ? (
+              <>
+                <MediaRow title="Exportar para a pasta Música" subtitle="Cópia numa pasta do telefone que escolher" onPress={() => { setMsg('A exportar.'); exportToMusic(t.id).then(() => setMsg('Cópia guardada na pasta escolhida.')).catch((e: any) => setMsg(e?.message ?? 'Não foi possível exportar.')); }} />
+                <MediaRow title="Apagar do telefone" subtitle="Tira a faixa transferida" onPress={() => { removeDownload(t.id); close(); }} />
+              </>
+            ) : canDownload(t) ? <MediaRow title={D.progress(t.id) !== undefined ? `A transferir, ${D.progress(t.id)}%` : 'Transferir para ouvir sem rede'} subtitle={t.licence ? `${t.licence}: pode guardar no telefone` : 'Licença livre: pode guardar no telefone'} onPress={() => fetchIt(t)} />
+              : !!t.licence && <MediaRow title="Só para ouvir" subtitle={`${t.licence}. A licença não deixa guardar esta faixa no telefone.`} />}
+            {!!t.attribution && <T size={13} muted>{t.attribution}</T>}
             {t.id.startsWith('au:') && !!t.artistId && <MediaRow title={`Ver ${t.subtitle}`} subtitle="Faixas do artista no Audius" onPress={() => { close(); go('audio', 'artist', { id: t.artistId, name: t.subtitle }); }} />}
             {t.id.startsWith('dz:') && (
               <MediaRow title="Procurar a faixa completa numa fonte livre" subtitle="Audius e Jamendo, música publicada com autorização" onPress={() => { close(); go('audio', 'index', { tab: 'musica', musicaTerm: fullTrackQuery(t) }); }} />
@@ -116,6 +128,15 @@ export function TrackActions({ track, onClose, listId, inQueue }: { track: Track
   );
 }
 
+/** Artista, licença e estado no telefone, numa linha. */
+function rowSubtitle(t: Track, saved: boolean, progress?: number) {
+  const parts = [t.subtitle];
+  if (t.licence && !/creative commons|domínio público|amostra/i.test(t.subtitle)) parts.push(t.licence);
+  if (saved) parts.push('no telefone');
+  else if (progress !== undefined) parts.push(`a transferir ${progress}%`);
+  return parts.join(', ');
+}
+
 /** Lista de faixas com capa, artista e duração; toque longo ou o botão de três pontos abre as acções. */
 export function TrackRows({ tracks, numbered, listId }: { tracks: Track[]; numbered?: boolean; listId?: string }) {
   const player = usePlayerState();
@@ -128,7 +149,7 @@ export function TrackRows({ tracks, numbered, listId }: { tracks: Track[]; numbe
         const dur = (t as { duration?: number }).duration;
         const saved = D.has(t.id);
         return (
-          <MediaRow key={`${t.id}-${i}`} title={t.title} subtitle={saved ? `${t.subtitle}, no telefone` : t.subtitle} active={now} last={i === tracks.length - 1}
+          <MediaRow key={`${t.id}-${i}`} title={t.title} subtitle={rowSubtitle(t, saved, D.progress(t.id))} active={now} last={i === tracks.length - 1}
             left={(
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 {numbered && <T size={13} muted style={{ width: 20, textAlign: 'right' }}>{`${i + 1}`}</T>}
@@ -217,9 +238,10 @@ export function LibraryBody() {
           <SectionTitle action={<Button kind="ghost" label="Tocar tudo" onPress={() => { player.playQueue(withLocal(D.items.map((d) => d.track)), 0); go('audio', 'player'); }} />}>
             {D.totalBytes ? `No telefone, ${mb(D.totalBytes)}` : 'No telefone'}
           </SectionTitle>
+          <Button kind="ghost" label="Gerir transferências e espaço" onPress={() => go('audio', 'transferencias')} />
           <TrackRows tracks={D.items.map((d) => d.track)} />
         </>
-      ) : <EmptyState title="Nada transferido" hint="Faixas com licença livre (Internet Archive, ccMixter, Jamendo e audiolivros da LibriVox) podem ficar no telefone. Use os três pontos da faixa e escolha Transferir." />)}
+      ) : <EmptyState title="Nada transferido" hint="Faixas com licença livre (Creative Commons, domínio público, faixas que o artista deixou transferir e episódios de podcast) podem ficar no telefone. Use os três pontos da faixa e escolha Transferir." action={{ label: 'Abrir Transferências', onPress: () => go('audio', 'transferencias') }} />)}
       {L.ready && tab === 'historico' && (recent.length ? (
         <>
           <SectionTitle>Ouvidas recentemente</SectionTitle>

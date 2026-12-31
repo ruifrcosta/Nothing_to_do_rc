@@ -33,6 +33,8 @@ const DEFAULT: AdBlockPrefs = {
   upstream: 'sistema',
   allow: [],
 };
+// Lista do filtro da Família (packages/services/familia/filtro.ts): escrita pela Família, nunca escolhida aqui.
+const FAMILIA_ID = 'familia';
 const KEY = 'adblock:prefs';
 const META = 'adblock:meta';
 
@@ -48,7 +50,7 @@ function clean(v: unknown): AdBlockPrefs {
     wifiOnly: p.wifiOnly !== false,
     autoUpdate: p.autoUpdate !== false,
     inApp: p.inApp !== false,
-    upstream: (['sistema', 'cloudflare', 'quad9', 'adguard'] as const).includes(p.upstream) ? p.upstream : 'sistema',
+    upstream: (['sistema', 'cloudflare', 'quad9', 'adguard', 'familia'] as const).includes(p.upstream) ? p.upstream : 'sistema',
     allow: Array.isArray(p.allow) ? p.allow.map((d) => normaliseHost(String(d))).filter((d): d is string => !!d) : [],
   };
 }
@@ -74,6 +76,17 @@ export async function setPrefs(patch: Partial<AdBlockPrefs>) {
 
 async function setMeta(id: string, m: ListMeta) {
   meta = { ...meta, [id]: { ...meta[id], ...m } };
+  await save(META, meta);
+  emit();
+}
+
+/** A Família regista (domínios) ou retira (null) a lista do filtro, para applyLists a manter. */
+export async function setListaFamilia(domains: number | null): Promise<void> {
+  await ready;
+  if (domains && domains > 0) return setMeta(FAMILIA_ID, { updatedAt: Date.now(), domains, error: null });
+  if (!meta[FAMILIA_ID]) return;
+  const { [FAMILIA_ID]: _fora, ...resto } = meta;
+  meta = resto;
   await save(META, meta);
   emit();
 }
@@ -108,10 +121,13 @@ export async function ensureBase(): Promise<void> {
   } catch {}
 }
 
-/** Diz ao módulo nativo que listas usar: a mínima e as escolhidas que já foram descarregadas. */
+/**
+ * Diz ao módulo nativo que listas usar: a mínima, as escolhidas que já foram descarregadas e, se a Família tiver
+ * ligado o filtro, a lista da família (packages/services/familia/filtro.ts), para não a perder numa mudança aqui.
+ */
 export async function applyLists(): Promise<number> {
   if (!PontoAdBlock) return 0;
-  const ids = [BASE_ID, ...prefs.lists.filter((id) => (meta[id]?.domains ?? 0) > 0)];
+  const ids = [BASE_ID, ...prefs.lists.filter((id) => id !== FAMILIA_ID && (meta[id]?.domains ?? 0) > 0), ...((meta[FAMILIA_ID]?.domains ?? 0) > 0 ? [FAMILIA_ID] : [])];
   try {
     await PontoAdBlock.setAllowlist(prefs.allow);
     return await PontoAdBlock.setLists(ids);

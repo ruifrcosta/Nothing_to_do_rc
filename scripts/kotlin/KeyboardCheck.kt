@@ -1,6 +1,8 @@
 // Verificação das partes do teclado do NOTHING que não dependem do Android (corre na JVM).
 // Uso: scripts/kotlin/check-keyboard.sh
 import expo.modules.ponto.keyboard.EditorProfile
+import expo.modules.ponto.keyboard.EmojiSearch
+import expo.modules.ponto.keyboard.KeySizing
 import expo.modules.ponto.keyboard.FieldKind
 import expo.modules.ponto.keyboard.Fold
 import expo.modules.ponto.keyboard.GlideDecoder
@@ -325,6 +327,28 @@ fun main(args: Array<String>) {
     repeat(30) { for (x in words) eng.suggest(x, "eu") }
     val perCall = (System.nanoTime() - t1) / 1000.0 / (30 * words.size)
     check("sugestão rápida", perCall < 20000.0, "$perCall µs")
+
+    // Tamanho das teclas por largura de ecrã.
+    check("telefone na vertical: largura toda", KeySizing.areaDp(411f) == 411f && KeySizing.marginPx(1080f, 2.625f) == 0f)
+    check("ecrã largo: área de 720 dp ao centro", KeySizing.areaDp(1280f) == 720f && kotlin.math.abs(KeySizing.marginPx(2560f, 2f) - 560f) < 0.5f)
+    check("telefone deitado estreito: largura toda", KeySizing.areaDp(740f) == 740f)
+    check("filas: deitado mais baixas, tablet mais altas, estreito mais baixas", KeySizing.rowScale(411, true) < 1f && KeySizing.rowScale(800, false) > 1f && KeySizing.rowScale(320, false) < 1f && KeySizing.rowScale(411, false) == 1f)
+    // Pesquisa de emojis.
+    check("emoji: coração encontra ❤️ primeiro", EmojiSearch.find("coração").firstOrNull() == "❤️", EmojiSearch.find("coração").take(4).toString())
+    check("emoji: sem acentos", EmojiSearch.find("coracao").firstOrNull() == "❤️")
+    check("emoji: obrigado dá 🙏", EmojiSearch.find("obrigado").firstOrNull() == "🙏")
+    check("emoji: prefixo (ani dá 🎂)", "🎂" in EmojiSearch.find("anivers"))
+    check("emoji: duas palavras (coração azul dá 💙)", EmojiSearch.find("coração azul").firstOrNull() == "💙")
+    check("emoji: Angola", EmojiSearch.find("angola") == listOf("🇦🇴"))
+    check("emoji: sem resultado", EmojiSearch.find("xyzqw").isEmpty() && EmojiSearch.find("  ").isEmpty())
+    check("emoji: filtro do que a letra desenha", EmojiSearch.find("coração") { it != "❤️" }.firstOrNull() != "❤️")
+    check("emoji: limite", EmojiSearch.find("coração", 3).size == 3)
+    check("emoji: tabela com mais de 300 emojis (${EmojiSearch.size})", EmojiSearch.size > 300)
+    check("emoji: cada linha com emoji e palavras", EmojiSearch.emojis().all { it.isNotEmpty() && !it[0].isLetterOrDigit() })
+    val t2 = System.nanoTime()
+    repeat(200) { EmojiSearch.find("cor") }
+    val perSearch = (System.nanoTime() - t2) / 1000.0 / 200
+    check("emoji: pesquisa rápida", perSearch < 3000.0, "$perSearch µs")
 
     println("Lista: ${dict.size} palavras, lida em $loadMs ms. Sugestão: ${"%.0f".format(perCall)} µs por palavra na JVM.")
     println("Deslize: índice em $glideBuildMs ms; ${glideWords.size} palavras x 3 traços: primeira certa %.1f%%, entre as três primeiras %.1f%%; desleixado %.1f%% (primeira %.1f%%); rápido %.1f%% (primeira %.1f%%); %d µs por palavra (máximo %d µs na primeira volta), %d palavras comparadas em média.".format(acc1, acc3, sloppyAcc, sloppy1Acc, fast3Acc, fast1Acc, warmAvg, maxMicros, compared / total))

@@ -25,6 +25,8 @@ import { forgetProgress, progressOf, recordProgress, resumeOf, toggleWatch, useL
 import { Backdrop, BigPlay, CastRow, HeroCarousel, PosterRow, ProgressLine, type Slide, type Tile } from './ui';
 import { viewerModule } from '@nothing/services/web/viewer';
 import './tools';
+import { erroComDica } from '@nothing/services/ui-apps/erro';
+import { Filtros } from '@nothing/services/ui-apps/filtros';
 
 export { FloatingVideo };
 
@@ -83,7 +85,7 @@ function Status<T>({ r, label }: { r: ResourceState<T>; label: string }) {
     <>
       <SourceNote source={r.source} error={r.error} onRetry={r.reload} />
       {r.status === 'loading' && !r.data && <Loading label={label} />}
-      {r.status === 'error' && <ErrorState message={`${r.error ?? 'A fonte não respondeu.'} Verifique a ligação e tente de novo.`} onRetry={r.reload} />}
+      {r.status === 'error' && <ErrorState message={erroComDica(r.error, 'A fonte não respondeu.', 'Verifique a ligação e tente de novo.')} onRetry={r.reload} />}
     </>
   );
 }
@@ -322,10 +324,12 @@ function Arquivo() {
   const reset = () => { setGenre(''); setDecade(''); setDur(''); };
   return (
     <>
-      <Chips>{IA_ORDERS.map((o) => <Chip key={o.id} label={o.label} active={order === o.id} onPress={() => setOrder(o.id)} />)}</Chips>
-      <Chips>{FILM_GENRES.map((g) => <Chip key={g.id || 'all'} label={g.label} active={genre === g.id} onPress={() => setGenre(g.id)} />)}</Chips>
-      <Chips>{DECADES.map((d) => <Chip key={d.id || 'any'} label={d.label} active={decade === d.id} onPress={() => setDecade(d.id)} />)}</Chips>
-      <Chips>{DURATIONS.map((d) => <Chip key={d.id || 'any'} label={d.label} active={dur === d.id} onPress={() => setDur(d.id)} />)}</Chips>
+      <Filtros grupos={[
+        { titulo: 'Ordenar', opcoes: IA_ORDERS, valor: order, onChange: (id) => setOrder(id as IAOrder), omissao: 'recentes' },
+        { titulo: 'Género', opcoes: FILM_GENRES, valor: genre, onChange: setGenre },
+        { titulo: 'Década', opcoes: DECADES, valor: decade, onChange: setDecade },
+        { titulo: 'Duração', opcoes: DURATIONS, valor: dur, onChange: setDur },
+      ]} />
       <SectionTitle>{IA_ORDERS.find((o) => o.id === order)?.label ?? 'Filmes'}</SectionTitle>
       <Status r={films} label="A abrir o arquivo" />
       {list && (
@@ -477,7 +481,7 @@ function Series({ tmdbKey }: { tmdbKey: string | null }) {
   return (
     <>
       {today.status === 'loading' && !today.data ? <Loading label="A ver a programação de hoje" /> : <HeroCarousel slides={slides} />}
-      {today.status === 'error' && <ErrorState message={`${today.error ?? 'O TVmaze não respondeu.'} Tente de novo.`} onRetry={today.reload} />}
+      {today.status === 'error' && <ErrorState message={erroComDica(today.error, 'O TVmaze não respondeu.', 'Tente de novo.')} onRetry={today.reload} />}
       <PosterRow title="No ar hoje em Portugal, no Brasil e em streaming" tiles={(today.data ?? []).slice(6, 40).map((s) => showTile(go, s))} />
       {!!tmdbKey && <TmdbRow type="tv" />}
       {TOPIC_ROWS.map((t) => <TopicRow key={t.id} id={t.id} label={t.label} />)}
@@ -633,9 +637,11 @@ function SearchScreen() {
     <Screen title="Procurar" subtitle="Filmes, séries e canais oficiais">
       <SearchField placeholder="Título, por exemplo Sintel ou Lupin" value={q} onChangeText={setQ} onSubmit={setQ} />
       <Chips>{KINDS.map((k) => <Chip key={k.id} label={k.label} active={kind === k.id} onPress={() => setKind(k.id)} />)}</Chips>
-      {show('filmes') && <Chips>{FILM_GENRES.map((g) => <Chip key={g.id || 'all'} label={g.label} active={genre === g.id} onPress={() => setGenre(g.id)} />)}</Chips>}
-      <Chips>{DECADES.map((d) => <Chip key={d.id || 'any'} label={d.label} active={decade === d.id} onPress={() => setDecade(d.id)} />)}</Chips>
-      {show('filmes') && <Chips>{DURATIONS.map((d) => <Chip key={d.id || 'any'} label={d.label} active={dur === d.id} onPress={() => setDur(d.id)} />)}</Chips>}
+      <Filtros grupos={[
+        { titulo: 'Género', opcoes: FILM_GENRES, valor: genre, onChange: setGenre, oculto: !show('filmes') },
+        { titulo: 'Década', opcoes: DECADES, valor: decade, onChange: setDecade },
+        { titulo: 'Duração', opcoes: DURATIONS, valor: dur, onChange: setDur, oculto: !show('filmes') },
+      ]} />
       {!on && <EmptyState title="Escreva pelo menos duas letras" hint="A pesquisa corre no arquivo livre, no Commons, na NASA, nas séries do TVmaze, nos canais oficiais e, com a chave, no TMDB. Os títulos estão sobretudo na língua original." />}
       {on && busy && <Loading label="A procurar em todas as fontes" />}
       {nothing && <EmptyState title="Nada encontrado" hint="Experimente o título original, menos palavras ou tire os filtros." action={{ label: 'Limpar filtros', onPress: () => { setGenre(''); setDecade(''); setDur(''); } }} />}
@@ -750,7 +756,7 @@ function FilmScreen({ params }: ScreenProps) {
     <Screen title={String(params.title ?? 'Filme')}>
       {r.status === 'loading' && <Loading label="A preparar o filme" />}
       {r.status === 'error' && (
-        <ErrorState message={`${r.error ?? 'O filme não abriu.'} Tente de novo ou abra a página oficial.`} onRetry={r.reload}>
+        <ErrorState message={erroComDica(r.error, 'O filme não abriu.', 'Tente de novo ou abra a página oficial.')} onRetry={r.reload}>
           <Button kind="ghost" label="Abrir a página oficial" onPress={() => inside(page)} />
         </ErrorState>
       )}
@@ -934,7 +940,7 @@ function ShowScreen({ params }: ScreenProps) {
   return (
     <Screen title="Série" onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
       {r.status === 'loading' && !r.data && <Loading label="A abrir a série" />}
-      {r.status === 'error' && <ErrorState message={`${r.error ?? 'O TVmaze não respondeu.'} Tente de novo.`} onRetry={r.reload} />}
+      {r.status === 'error' && <ErrorState message={erroComDica(r.error, 'O TVmaze não respondeu.', 'Tente de novo.')} onRetry={r.reload} />}
       {r.data && <ShowBody s={r.data} />}
     </Screen>
   );
@@ -986,7 +992,7 @@ function TmdbScreen({ params }: ScreenProps) {
   return (
     <Screen title={type === 'tv' ? 'Série' : 'Filme'} onRefresh={r.reload} refreshing={r.status === 'loading' && !!d}>
       {r.status === 'loading' && !d && <Loading label="A abrir a ficha" />}
-      {r.status === 'error' && <ErrorState message={`${r.error ?? 'O TMDB não respondeu.'} Tente de novo.`} onRetry={r.reload} />}
+      {r.status === 'error' && <ErrorState message={erroComDica(r.error, 'O TMDB não respondeu.', 'Tente de novo.')} onRetry={r.reload} />}
       {d && (
         <>
           <Backdrop uri={d.backdrop ?? d.poster} seed={d.title} />

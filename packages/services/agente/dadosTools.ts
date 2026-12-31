@@ -3,6 +3,7 @@ import { fmtValue } from '../dados/format';
 import { registerTool, getTool } from './tools';
 import { stem, stems, wordsWithSynonyms } from './texto';
 import { periodoDe, type Periodo } from './slots';
+import { registarFerramentaRegistos, registarFonte, type Doc } from './indice';
 
 /*
  * Ferramenta genérica sobre a camada de dados: qualquer métrica que uma app registe (registerMetric) passa a
@@ -75,11 +76,30 @@ export function fraseMetricas(periodo: Periodo, vals: { label: string; unit: str
   return `${PERIODO_TEXTO[periodo]}, ${parts.join('; ')}.`;
 }
 
+/** Registos diários de todas as métricas (últimos 60 dias) para o índice local: "quando foi a última vez que jejuei". */
+async function docsMetricas(): Promise<Doc[]> {
+  const out: Doc[] = [];
+  for (const m of listMetrics()) {
+    let pts: Point[] = [];
+    try { pts = await readMetric(m.id, 60); } catch { pts = []; }
+    const porDia = new Map<string, Point[]>();
+    for (const p of pts) { const k = new Date(p.t).toDateString(); porDia.set(k, [...(porDia.get(k) ?? []), p]); }
+    for (const [k, ps] of porDia) {
+      const v = agregar(m, ps);
+      if (v === null) continue;
+      out.push({ id: `${m.id}:${k}`, titulo: m.label, texto: `${m.label}: ${fmtValue(v, m.unit)}`, t: ps[ps.length - 1].t, abrir: { module: 'dados', screen: 'index', params: {} } });
+    }
+  }
+  return out;
+}
+
 let done = false;
-/** Regista dados.metrica.ler (pode chamar-se mais de uma vez). */
+/** Regista dados.metrica.ler e dados.registos.procurar (pode chamar-se mais de uma vez). */
 export function registerDataTools() {
+  registarFerramentaRegistos();
   if (done && getTool('dados.metrica.ler')) return;
   done = true;
+  registarFonte({ id: 'metricas', nome: 'Dados', app: 'dados', ler: docsMetricas });
   registerTool({
     name: 'dados.metrica.ler',
     app: 'dados',

@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import * as Calendar from 'expo-calendar/legacy';
 import { registerTool, type ToolResult } from '@nothing/services/agente/tools';
 import { readEvents } from './index';
+import { registarFonte } from '@nothing/services/agente/indice';
 
 const APP = 'calendar';
 const DAY = 86400000;
@@ -91,5 +92,16 @@ registerTool({
     return ok(`Lembrete "${title}" marcado para ${dayName(start)} às ${hhmm(start)}.`, { id, inicio: start.toISOString() }, async () => {
       try { await Calendar.deleteEventAsync(id); } catch {}
     });
+  },
+});
+
+// Fonte do índice local do FDAIE: eventos dos últimos 30 dias e dos próximos 60 (só com a autorização já dada).
+registarFonte({
+  id: 'agenda', nome: 'Agenda', app: APP,
+  ler: async () => {
+    const from = new Date(Date.now() - 30 * DAY), to = new Date(Date.now() + 60 * DAY);
+    const s = await readEvents({ from, to }).catch(() => null);
+    if (!s || s.status !== 'ready') return [];
+    return s.events.slice(0, 500).map((e) => ({ id: e.id, titulo: e.title, texto: [e.allDay ? 'todo o dia' : hhmm(e.start), e.location].filter(Boolean).join(', '), t: e.start.getTime(), abrir: OPEN.open }));
   },
 });

@@ -128,7 +128,10 @@ class PontoExtraModule : Module() {
         }
 
         Function("isLiveWallpaperActive") {
-            WallpaperManager.getInstance(ctx).wallpaperInfo?.serviceName == PontoWallpaper::class.java.name
+            // Qualquer um dos fundos animados do NOTHING: o relógio em pontos ou o fundo do FDAIE que reage ao toque.
+            WallpaperManager.getInstance(ctx).wallpaperInfo?.serviceName.let {
+                it == PontoWallpaper::class.java.name || it == expo.modules.ponto.fundoanimado.FundoAnimadoService::class.java.name
+            }
         }
 
         Function("appVersion") { mapOf("name" to Updater.versionName(ctx), "code" to Updater.versionCode(ctx).toDouble()) }

@@ -5,6 +5,7 @@ import { getWall, setWall } from '../wallpaper';
 import { analiseDaReceita, mensagemResultado, mesmaReceita, normalizarReceita, type AlvoFundo, type Receita } from './modelo';
 import { planoFundo, planoJson } from './plano';
 import { uriDoPlano } from './svg';
+import { cenaParaNativo, mesmaCena, normalizarCena, type Cena } from './animado';
 
 /*
  * Aplicar um fundo gerado: no Android pinta-o ao tamanho real e aplica-o (Fundos.kt); se o Android recusar, ou na
@@ -95,3 +96,79 @@ export async function reaplicarSeMudou(nova: Receita): Promise<boolean> {
 
 /** Receita guardada (a última aplicada). */
 export const receitaGuardada = async () => { const r = await load<Partial<Receita> | null>('fundo:receita', null); return r ? normalizarReceita(r) : null; };
+
+// ---------------------------------------------------------------- fundos animados
+
+/** Análise de cores da cena, para os widgets se adaptarem (as mesmas regras dos fundos parados). */
+export const analiseDaCena = (c: Cena) => analiseDaReceita(normalizarReceita({
+  v: 1, tipo: c.tipo === 'cursor' ? 'cursor' : c.tipo === 'fluxo' ? 'gradiente' : 'pontos',
+  fundo: c.fundo, fundo2: c.fundo2, tinta: c.tinta, destaque: c.destaque, densidade: c.densidade, grao: 0, semente: 1, segueTema: c.segueTema,
+}));
+
+/** Há fundo animado no Android deste telefone (módulo na versão 2). */
+export const temFundoAnimado = () => Platform.OS === 'android' && typeof PontoFundos?.cenaDefinir === 'function';
+
+/** O fundo do Android é o fundo animado do FDAIE. */
+export function fundoAnimadoActivo(): boolean {
+  try { return !!PontoFundos?.animadoActivo?.(); } catch { return false; }
+}
+
+export type ResultadoAnimado = { ok: boolean; texto: string; abriuAndroid: boolean; local: boolean };
+
+/**
+ * Aplica uma cena. local: só no ecrã inicial do NOTHING (vista nativa). Sem local, guarda a cena e, se o fundo
+ * animado do FDAIE ainda não é o do Android, abre o ecrã do Android para o aplicar; até a pessoa confirmar lá, o
+ * NOTHING desenha a cena no seu ecrã inicial.
+ */
+export async function aplicarCena(entrada: Cena, opts: { local?: boolean } = {}): Promise<ResultadoAnimado> {
+  const c = normalizarCena(entrada);
+  const nativo = temFundoAnimado();
+  if (nativo) { try { PontoFundos!.cenaDefinir!(cenaParaNativo(c)); } catch {} }
+  const base = { enabled: true, mode: 'auto' as const, source: 'animado' as const, cena: c, analysis: analiseDaCena(c), dim: 0, blur: false, localUri: null };
+  await save('fundo:cena', c);
+  if (!nativo) {
+    await setWall({ ...base, local: true });
+    return { ok: true, local: true, abriuAndroid: false, texto: Platform.OS === 'android' ? 'Esta versão do NOTHING ainda não tem fundos animados no Android. Actualize a app.' : 'Na pré-visualização web o fundo fica parado. No telefone reage ao toque.' };
+  }
+  if (opts.local) {
+    await save('fundo:animadoPedido', false);
+    await setWall({ ...base, local: true });
+    return { ok: true, local: true, abriuAndroid: false, texto: 'Fundo animado no ecrã inicial do NOTHING. Toque num espaço vazio para o ver reagir.' };
+  }
+  if (fundoAnimadoActivo()) {
+    await setWall({ ...base, local: false });
+    return { ok: true, local: false, abriuAndroid: false, texto: 'Fundo animado actualizado no ecrã inicial e no bloqueio.' };
+  }
+  let abriu = false;
+  try { abriu = !!PontoFundos!.animadoEscolher?.(); } catch { abriu = false; }
+  await save('fundo:animadoPedido', abriu);
+  await setWall({ ...base, local: true });
+  return abriu
+    ? { ok: true, local: true, abriuAndroid: true, texto: 'No ecrã do Android, toque em Definir fundo e escolha o ecrã inicial e o bloqueio. Até lá, o NOTHING mostra o fundo no seu ecrã inicial.' }
+    : { ok: true, local: true, abriuAndroid: false, texto: 'Este telefone não abriu o ecrã dos fundos animados. O fundo fica no ecrã inicial do NOTHING.' };
+}
+
+/** Depois de voltar do ecrã do Android: se a pessoa aplicou o fundo animado lá, o NOTHING deixa de o desenhar. */
+export async function confirmarFundoAnimado(): Promise<boolean> {
+  const w = await getWall();
+  if (w.source !== 'animado' || !w.local) return false;
+  if (!(await load<boolean>('fundo:animadoPedido', false))) return false;
+  if (!fundoAnimadoActivo()) return false;
+  await save('fundo:animadoPedido', false);
+  await setWall({ local: false });
+  return true;
+}
+
+/** O tema mudou: a cena troca de cores, sem pintar imagens (o fundo do Android e o do NOTHING mudam logo). */
+export async function cenaSeguirSeMudou(nova: Cena): Promise<boolean> {
+  const w = await getWall();
+  if (w.source !== 'animado' || !w.cena || !w.cena.segueTema) return false;
+  if (mesmaCena(w.cena, nova)) return false;
+  if (temFundoAnimado()) { try { PontoFundos!.cenaDefinir!(cenaParaNativo(nova)); } catch {} }
+  await save('fundo:cena', nova);
+  await setWall({ cena: nova, analysis: analiseDaCena(nova) });
+  return true;
+}
+
+/** Cena guardada (a última aplicada). */
+export const cenaGuardada = async () => { const c = await load<Partial<Cena> | null>('fundo:cena', null); return c ? normalizarCena(c) : null; };
