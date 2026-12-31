@@ -37,7 +37,7 @@ object Letras {
         "outfit" to Pair("Outfit-Regular", "Outfit-Bold"),
         "plex" to Pair("IBMPlexSans-Regular", "IBMPlexSans-Bold"),
         "mono" to Pair("JetBrainsMono-Regular", "JetBrainsMono-Bold"),
-        // Letra própria do FDAIE (docs/PERSONALIZAR.md). Sem os ficheiros na app, cai na letra do sistema.
+        // Letra FDAIE (docs/PERSONALIZAR.md). O expo-font põe os ficheiros em assets/fonts; sem eles, a do sistema.
         "propria" to Pair("Propria-Regular", "Propria-Bold"),
     )
 
@@ -72,8 +72,17 @@ object Letras {
         return tf
     }
 
-    /** Títulos e relógio: letra de pontos do NOTHING (res/font/doto.ttf) quando o tema a usa. */
+    /**
+     * Títulos e relógio: letra de pontos (res/font/doto.ttf) quando o tema a usa; na letra FDAIE, o Display
+     * (Propria-Display, posto em assets/fonts pelo expo-font); senão o texto a negrito.
+     */
     fun titulo(ctx: Context, t: CentroTema): Typeface {
+        if (!t.titulosPontos && t.fonte == "propria") {
+            cache["display"]?.let { return it }
+            val tf = daApp(ctx, "Propria-Display") ?: corpo(ctx, t, true)
+            cache["display"] = tf
+            return tf
+        }
         if (!t.titulosPontos) return corpo(ctx, t, true)
         cache["pontos"]?.let { return it }
         val tf = try { ctx.resources.getFont(expo.modules.ponto.R.font.doto) } catch (e: Throwable) { null } ?: corpo(ctx, t, true)

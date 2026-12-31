@@ -4,7 +4,8 @@ import {
   TIPOS_FUNDO, analiseDaReceita, coresDoTema, destaqueDoFundo, ligacaoDe, mensagemResultado, mesmaReceita, normalizarReceita,
   outraVariacao, receitaDoTema, seguirTema, tamanhoDeEcra, tamanhoFundo,
 } from '@nothing/core/fundos/modelo';
-import { LARGURA_PLANO, contarPontos, planoFundo, planoJson } from '@nothing/core/fundos/plano';
+import { INCLINACAO_BARRA, LARGURA_PLANO, contarPontos, planoFundo, planoJson, tresBarras } from '@nothing/core/fundos/plano';
+import { FUNDO_BASE } from '@nothing/core/personalizar/rascunho';
 import { svgDoPlano, uriDoPlano } from '@nothing/core/fundos/svg';
 
 const t = temaPorId('nothing')!;
@@ -171,5 +172,64 @@ describe('Fundos: mensagens de resultado', () => {
     for (const reason of ['permissao', 'memoria', 'nao-suportado', 'bloqueado', 'imagem', 'falha'] as const) {
       expect(mensagemResultado({ ok: false, home: null, lock: null, reason }, 'both').texto).not.toMatch(/[\u2013\u2014\u00b7]/);
     }
+  });
+});
+
+describe('Fundos da marca FDE/AI', () => {
+  const marca = ['grelha', 'faixa', 'desenho', 'barras'] as const;
+  const cor = (p: ReturnType<typeof planoFundo>, c: string) => p.formas.filter((f) => 'cor' in f && f.cor === c);
+  it('aparecem primeiro na lista e são os gerados de origem do Personalizar', () => {
+    expect(TIPOS_FUNDO.slice(0, 4).map((x) => x.id)).toEqual([...marca]);
+    expect(FUNDO_BASE.gerado.tipo).toBe('grelha');
+  });
+  it('grelha: linhas finas, círculo e mira na cor de destaque, anel tracejado e matriz de pontos', () => {
+    const r = receitaDoTema(t.escuro, 'dark', 'grelha');
+    const p = planoFundo(r);
+    expect(p.formas.filter((f) => f.k === 'linha').length).toBeGreaterThan(20);
+    expect(p.formas.some((f) => f.k === 'c' && f.cor === r.destaque && f.r > 150)).toBe(true);
+    expect(p.formas.some((f) => f.k === 'arco' && f.tracejado > 0)).toBe(true);
+    expect(p.formas.some((f) => f.k === 'matriz')).toBe(true);
+    expect(cor(p, r.destaque).filter((f) => f.k === 'linha')).toHaveLength(2);
+  });
+  it('faixa: uma faixa horizontal na cor de destaque até à beira direita, cantos e três barras', () => {
+    const r = receitaDoTema(t.claro, 'light', 'faixa');
+    const p = planoFundo(r);
+    const faixa = p.formas.find((f) => f.k === 'r' && f.cor === r.destaque && f.a === 1);
+    expect(faixa && faixa.k === 'r' && faixa.x + faixa.w).toBeCloseTo(p.w, 0);
+    expect(cor(p, r.destaque).filter((f) => f.k === 'poli')).toHaveLength(3);
+    expect(cor(p, r.destaque).filter((f) => f.k === 'linha')).toHaveLength(4);
+  });
+  it('desenho: arcos, linhas de construção, matriz e um ponto de destaque', () => {
+    const p = planoFundo(receitaDoTema(t.claro, 'light', 'desenho', { densidade: 1 }));
+    expect(p.formas.filter((f) => f.k === 'arco').length).toBeGreaterThanOrEqual(6);
+    expect(p.formas.some((f) => f.k === 'matriz' && f.cols * f.rows >= 40)).toBe(true);
+  });
+  it('barras: o padrão /// com um só grupo de três na cor de destaque, inclinado 22 graus', () => {
+    const r = receitaDoTema(t.escuro, 'dark', 'barras');
+    const p = planoFundo(r);
+    const vermelhas = cor(p, r.destaque).filter((f) => f.k === 'poli');
+    expect(vermelhas).toHaveLength(3);
+    const b = vermelhas[0];
+    if (b.k !== 'poli') throw new Error('não é polígono');
+    const altura = b.pts[1] - b.pts[7], desvio = b.pts[6] - b.pts[0];
+    expect(desvio / altura).toBeCloseTo(INCLINACAO_BARRA, 1);
+    expect(tresBarras(0, 100, 50, '#000000', 1).formas).toHaveLength(3);
+  });
+  it('desenho limitado, opacidades válidas e SVG com linhas, arcos e polígonos', () => {
+    for (const id of marca) for (const d of [0, 1]) {
+      const r = receitaDoTema(t.escuro, 'dark', id, { densidade: d });
+      const p = planoFundo(r, 2.4);
+      expect(contarPontos(p)).toBeLessThan(2500);
+      for (const f of p.formas) if ('a' in f) { expect(f.a).toBeGreaterThanOrEqual(0); expect(f.a).toBeLessThanOrEqual(1); }
+      const s = svgDoPlano(p);
+      expect(s.startsWith('<svg')).toBe(true);
+      expect(s).not.toContain('NaN');
+    }
+    expect(svgDoPlano(planoFundo(receitaDoTema(t.escuro, 'dark', 'barras')))).toContain('<polygon');
+    expect(svgDoPlano(planoFundo(receitaDoTema(t.escuro, 'dark', 'desenho')))).toContain(' A');
+    expect(svgDoPlano(planoFundo(receitaDoTema(t.escuro, 'dark', 'faixa')))).toContain('<line');
+  });
+  it('a análise da receita conhece os quatro desenhos', () => {
+    for (const id of marca) expect(analiseDaReceita(receitaDoTema(t.escuro, 'dark', id)).bands).toHaveLength(5);
   });
 });

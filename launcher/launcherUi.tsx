@@ -191,7 +191,7 @@ export const AppIcon = memo(function AppIcon({ label, size, width, image, glyph,
         <IconFace size={size} image={image} glyph={glyph} label={label} accent={accent} moduleId={moduleId} badge={badge} app={app} />
       </Animated.View>
       {selected !== undefined && <SelectMark on={selected} size={size} />}
-      {showLabel && <T size={lp} numberOfLines={1} style={{ marginTop: 8, maxWidth: width - 6, textAlign: 'center' }}>{label}</T>}
+      {showLabel && <T size={lp} numberOfLines={1} style={{ marginTop: 8, maxWidth: width - 6, textAlign: 'center', flexShrink: 0 }}>{label}</T>}
     </Pressable>
   );
 });
@@ -248,7 +248,7 @@ export const FolderIcon = memo(function FolderIcon({ label, size, width, color, 
       <Animated.View style={{ borderRadius: ringR, padding: 4, borderWidth: 2, borderColor: hover ? theme.accent : 'transparent', margin: -4, transform: [{ scale: press.scale }] }}>
         <FolderFace size={size} color={color} items={items} />
       </Animated.View>
-      {showLabel && <T size={LABEL_PX[prefsNow().labelSize] ?? 12} numberOfLines={1} style={{ marginTop: 8, maxWidth: width - 6, textAlign: 'center' }}>{label}</T>}
+      {showLabel && <T size={LABEL_PX[prefsNow().labelSize] ?? 12} numberOfLines={1} style={{ marginTop: 8, maxWidth: width - 6, textAlign: 'center', flexShrink: 0 }}>{label}</T>}
     </Pressable>
   );
 });

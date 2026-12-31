@@ -15,11 +15,33 @@ function grad(g: Gradiente, id: string): string {
     : `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${n(g.cx)}" cy="${n(g.cy)}" r="${n(g.r)}">${stops}</radialGradient>`;
 }
 
+/** Ponto da circunferência ao ângulo `g` em graus (0 às 3 horas, sentido dos ponteiros, como no Android). */
+const ponto = (x: number, y: number, r: number, g: number) => [x + r * Math.cos((g * Math.PI) / 180), y + r * Math.sin((g * Math.PI) / 180)];
+
 function forma(f: Forma, i: number, p: Plano, defs: string[]): string {
   switch (f.k) {
     case 'c': return `<circle cx="${n(f.x)}" cy="${n(f.y)}" r="${n(f.r)}" fill="${esc(f.cor)}" fill-opacity="${n(f.a)}"/>`;
     case 'r': return `<rect x="${n(f.x)}" y="${n(f.y)}" width="${n(f.w)}" height="${n(f.h)}" rx="${n(f.raio)}" fill="${esc(f.cor)}" fill-opacity="${n(f.a)}"/>`;
     case 'anel': return `<circle cx="${n(f.x)}" cy="${n(f.y)}" r="${n(f.r)}" fill="none" stroke="${esc(f.cor)}" stroke-opacity="${n(f.a)}" stroke-width="${n(f.espessura)}"/>`;
+    case 'linha': return `<line x1="${n(f.x0)}" y1="${n(f.y0)}" x2="${n(f.x1)}" y2="${n(f.y1)}" stroke="${esc(f.cor)}" stroke-opacity="${n(f.a)}" stroke-width="${n(f.espessura)}"/>`;
+    case 'arco': {
+      const dash = f.tracejado > 0 ? ` stroke-dasharray="${n(f.tracejado)} ${n(f.tracejado)}"` : '';
+      const tr = `stroke="${esc(f.cor)}" stroke-opacity="${n(f.a)}" stroke-width="${n(f.espessura)}" fill="none"${dash}`;
+      if (Math.abs(f.ate - f.de) >= 360) return `<circle cx="${n(f.x)}" cy="${n(f.y)}" r="${n(f.r)}" ${tr}/>`;
+      const p0 = ponto(f.x, f.y, f.r, f.de), p1 = ponto(f.x, f.y, f.r, f.ate);
+      const grande = ((f.ate - f.de) % 360 + 360) % 360 > 180 ? 1 : 0;
+      return `<path d="M${n(p0[0])} ${n(p0[1])} A${n(f.r)} ${n(f.r)} 0 ${grande} 1 ${n(p1[0])} ${n(p1[1])}" ${tr}/>`;
+    }
+    case 'poli': {
+      const pts: string[] = [];
+      for (let k = 0; k + 1 < f.pts.length; k += 2) pts.push(`${n(f.pts[k])},${n(f.pts[k + 1])}`);
+      return `<polygon points="${pts.join(' ')}" fill="${esc(f.cor)}" fill-opacity="${n(f.a)}"/>`;
+    }
+    case 'matriz': {
+      const pts: string[] = [];
+      for (let ry = 0; ry < f.rows; ry++) for (let cx = 0; cx < f.cols; cx++) pts.push(`<circle cx="${n(f.x + cx * f.passo)}" cy="${n(f.y + ry * f.passo)}" r="${n(f.raio)}"/>`);
+      return `<g fill="${esc(f.cor)}" fill-opacity="${n(f.a)}">${pts.join('')}</g>`;
+    }
     case 'grelha': {
       const pid = `p${i}`, mid = `m${i}`, gid = `g${i}`;
       defs.push(`<pattern id="${pid}" width="${n(f.passo)}" height="${n(f.passo)}" patternUnits="userSpaceOnUse"><circle cx="${n(f.passo / 2)}" cy="${n(f.passo / 2)}" r="${n(f.raio)}" fill="${esc(f.cor)}"/></pattern>`);

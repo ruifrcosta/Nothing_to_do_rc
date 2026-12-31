@@ -12,6 +12,7 @@ import { FundoAnimadoNativo, PontoFundos } from '@nothing/native/fundos';
 import { HairIcon, hasHairline } from '@nothing/ui/hairline';
 import { iconPlate } from '@nothing/ui/themedIcons';
 import { Etiqueta, Marca, Numeral } from '@nothing/ui/assinatura';
+import { TresBarras, usaMarca } from '@nothing/ui/marca';
 import { Dot, T, tap } from '@nothing/ui/kit';
 import { SPRING, isReduced } from '@nothing/ui/motion';
 import { WidgetView } from '../home/widgets';
@@ -224,7 +225,7 @@ const InicioPrevia = React.memo(function InicioPrevia({ r, W, H, escala, pagina,
   );
   const cabeca = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 40 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Marca size={12} /><Etiqueta size={12} color={theme.ink} style={{ letterSpacing: 3 }}>FDAIE</Etiqueta></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Marca size={12} /><Etiqueta size={12} color={theme.ink} style={{ letterSpacing: 3 }}>FDAIE</Etiqueta>{usaMarca(theme) && <TresBarras altura={9} />}</View>
       <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: i === 2 ? theme.accent : theme.ink }} />)}</View>
     </View>
   );

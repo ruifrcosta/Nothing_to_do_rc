@@ -1,11 +1,15 @@
 <div align="center">
 
-<img src=".github/readme/logo.png" alt="Logotipo do NOTHING: a letra N em pontos com um ponto vermelho" width="96">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/logo-escuro.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/logo-claro.svg">
+  <img src=".github/readme/logo-escuro.svg" alt="Logótipo do FDAIE OS: a palavra FDAIE e as três barras vermelhas" width="96">
+</picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/hero-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/hero-claro.svg">
-  <img src=".github/readme/hero-escuro.svg" alt="NOTHING. Primeiro projecto open source de Rui Costa." width="100%">
+  <img src=".github/readme/hero-escuro.svg" alt="FDAIE OS. Ecrã inicial para Android e 26 apps, com o agente FDAIE no telefone. Think. Engineer. Execute." width="100%">
 </picture>
 
 <br>
@@ -14,7 +18,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/botao-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/botao-claro.svg">
-  <img src=".github/readme/botao-escuro.svg" alt="Descarregar o APK do NOTHING" width="420">
+  <img src=".github/readme/botao-escuro.svg" alt="Descarregar o APK do FDAIE OS" width="420">
 </picture>
 </a>
 
@@ -25,311 +29,200 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/numeros-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/numeros-claro.svg">
-  <img src=".github/readme/numeros-escuro.svg" alt="16 apps do NOTHING, 5 estilos de ecrã inicial, telefones Android, Huawei e tablets, licença MIT" width="100%">
+  <img src=".github/readme/numeros-escuro.svg" alt="26 apps, 46 temas, 10 fundos gerados, licença MIT" width="100%">
 </picture>
 
-<br>
+## O que é o FDAIE OS
+
+O FDAIE OS é um ecrã inicial para Android com 26 apps próprias, o agente FDAIE a correr no telefone e uma identidade visual única: a da marca FDE/AI (Forward Deployed AI Engineering), em preto, osso e um vermelho, com letra própria. É um projecto de código aberto de Rui Costa, publicado com a licença MIT.
+
+O launcher substitui o ecrã inicial do Android e junta as apps instaladas às do FDAIE OS. Cada app do FDAIE OS é também uma app Android verdadeira, com tarefa própria nos Recentes, e pode ser instalada sozinha. O plano para passar a sistema operativo próprio está em [docs/os/FDAIE-OS.md](docs/os/FDAIE-OS.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-instalar-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-instalar-claro.svg">
-  <img src=".github/readme/titulo-instalar-escuro.svg" alt="Instalar" width="100%">
+  <img src=".github/readme/titulo-instalar-escuro.svg" alt="01 Instalar" width="100%">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/passos-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/passos-claro.svg">
-  <img src=".github/readme/passos-escuro.svg" alt="Instalar em quatro passos: descarregar, permitir, instalar e escolher o NOTHING como ecrã inicial." width="100%">
+  <img src=".github/readme/passos-escuro.svg" alt="Instalar em quatro passos: descarregar, permitir, instalar e escolher o FDAIE OS como ecrã inicial." width="100%">
 </picture>
 
-<details>
-<summary>Passos detalhados no Samsung</summary>
-<br>
+**Pelos lançamentos do GitHub.** Cada envio para `main` compila o launcher e publica um lançamento `v1.0.N` com o ficheiro `nothing.apk` (a versão mais recente, a 31/12/2026, é a v1.0.45). As apps sozinhas têm lançamentos próprios, com a etiqueta `<app>-v<versão>` (por exemplo `treino-v2.0.2`) e o ficheiro `nothing-<app>.apk`.
 
-1. No telefone, abra esta página e toque em **Descarregar APK**. O ficheiro `nothing.apk` vai para a pasta Transferências.
-2. Abra o ficheiro na notificação do download ou em **Os Meus Ficheiros, Transferências**.
-3. Na primeira vez, o Android pede autorização: **Definições, Instalar apps desconhecidas**, escolha a app que abriu o ficheiro (Chrome ou Os Meus Ficheiros) e active **Permitir**. Volte e toque de novo no ficheiro.
-4. Se o Google Play Protect avisar que a app não é conhecida, toque em **Mais detalhes, Instalar mesmo assim**. O aviso aparece porque a app não vem da Play Store.
-5. Abra o NOTHING. Na primeira utilização de Mapas ou do cartão do tempo, a app pede a localização; pode recusar e a app usa Luanda como referência.
-6. Quando o NOTHING pedir, toque em **Escolher** e seleccione **NOTHING** na lista de ecrãs iniciais. O botão de início do telefone passa a abrir o NOTHING. Para voltar ao ecrã anterior: **Definições, Apps, Apps predefinidas, Ecrã inicial**.
-7. Para mudar o aspecto, abra **Temas** e escolha um dos 10 temas prontos.
+1. No telefone, toque em **Descarregar APK** acima. O ficheiro vai para Transferências.
+2. Abra o ficheiro. Na primeira vez, o Android pede para **Instalar apps desconhecidas** a partir da app que abriu o ficheiro: active **Permitir** e volte.
+3. Se o Google Play Protect avisar que não conhece a app, toque em **Mais detalhes, Instalar mesmo assim**. O aviso aparece porque a app não vem da Play Store.
+4. Abra o FDAIE OS e, quando pedir, escolha-o como ecrã inicial. Para voltar ao anterior: **Definições, Apps, Apps predefinidas, Ecrã inicial**.
 
-Para actualizar, descarregue o APK mais recente e instale por cima. Os dados guardados mantêm-se.
+**Pelo Obtainium.** O Obtainium instala e actualiza as apps directamente dos lançamentos do GitHub. As ligações de cada app estão em [fastlane/obtainium/ligacoes.txt](fastlane/obtainium/ligacoes.txt) e todas juntas em `fastlane/obtainium/todas.json` (importar no Obtainium).
 
-</details>
+**Outras lojas.** APKPure, Uptodown, AppGallery e um repositório F-Droid próprio têm as fichas prontas; o estado de cada loja está em [docs/DISTRIBUICAO-LOJAS.md](docs/DISTRIBUICAO-LOJAS.md).
 
-<br>
+Para actualizar, instale o APK mais recente por cima. Os dados guardados mantêm-se, desde que a assinatura seja a mesma ([docs/DISTRIBUICAO.md](docs/DISTRIBUICAO.md)).
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-modulos-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-modulos-claro.svg">
-  <img src=".github/readme/titulo-modulos-escuro.svg" alt="Módulos" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-apps-escuro.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-apps-claro.svg">
+  <img src=".github/readme/titulo-apps-escuro.svg" alt="02 Apps" width="100%">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/modulos-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/modulos-claro.svg">
-  <img src=".github/readme/modulos-escuro.svg" alt="As dezasseis apps do NOTHING" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/apps-escuro.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/apps-claro.svg">
+  <img src=".github/readme/apps-escuro.svg" alt="As 26 apps do FDAIE OS, em seis grupos" width="100%">
 </picture>
 
 <details>
-<summary>O que cada app do NOTHING faz</summary>
+<summary>O que cada app faz</summary>
 <br>
 
-**Página inicial.** Por omissão, o ecrã de Widgets: relógio analógico, tempo, data, lanterna, música a tocar, bateria, próximo feriado, agenda, FDAIE e frase do dia, todos com dados reais. Toque sem largar num widget para mover, mudar o tamanho, remover ou adicionar. Há mais cinco estilos (toque sem largar no relógio): Inteligente, que sugere apps conforme a hora e o uso; Grelha; Minimal, só com nomes; Páginas, na horizontal; e Painel, só com cartões. Tamanho dos ícones, número de colunas e apps ocultas mudam-se em Definições. A aprendizagem fica no aparelho e pode ser desligada ou apagada.
-
-| Módulo | O que tem | Funciona sem internet |
+| Grupo | App | O que faz |
 |---|---|---|
-| FDAIE | Assistente do NOTHING, com voz (ouvir e falar pelo Android). Abre apps, toca rádio, controla volume, brilho, lanterna e Não incomodar, lê o tempo, a agenda e a bateria, muda o ecrã inicial e junta widgets. Memória que a pessoa controla, rotinas (bom dia, boa noite, modo foco e criadas pela pessoa) e vários pedidos numa frase. Alarmes, temporizadores, marcador, lembretes com aviso na agenda, pesquisa em todo o NOTHING, temas e temas de bloqueio por voz ou texto. Conversa livre com um modelo de linguagem que corre no próprio telefone (Qwen2.5 via llama.cpp), descarregado uma vez a pedido; sem servidor nem conta | Sim, depois de descarregar o modelo |
-| Música | Leitor próprio com fila, avanço automático, recuar e avançar 15 s, temporizador para dormir e controlo no ecrã de bloqueio. Música livre (netlabels do Internet Archive, Jamendo opcional), podcasts (pesquisa e episódios por RSS), audiolivros e histórias infantis (LibriVox) | Não |
-| Rádio | Milhares de rádios por país (Angola, Portugal, Brasil) e género (kizomba, gospel, jazz, informação), pesquisa por nome, no mesmo leitor | Não |
-| Streaming | Filmes de domínio público do Internet Archive com leitor de vídeo, séries com ficha e serviço oficial (TVmaze), canais de TV que transmitem em directo nos seus canais oficiais | Não |
-| Treino | Três planos guiados com cronómetro, biblioteca aberta de mais de 800 exercícios (free-exercise-db) com demonstração animada, filtros por músculo e casa ou ginásio, registo de séries e carga, sequência de dias, semana em pontos | Sim (planos e progresso) |
-| Leitura | Livros de domínio público do Project Gutenberg com leitor paginado e marcador, recomendações pelo que leu, artigo da Wikipedia, textos clássicos offline (Camões, Pessoa) | Textos offline sim |
-| Bíblia | Almeida Revista e Corrigida (1911), 66 livros, ir para referência ("João 3:16"), versículo do dia, três planos de leitura com progresso | Versículo do dia sim; capítulos já abertos ficam guardados |
-| Mapas | Tempo actual, farmácias, hospitais, restaurantes, Multicaixa, combustível e supermercados perto de si, pesquisa de moradas, mini-mapa em pontos, navegação com Google Maps, Waze ou a app de mapas do telefone | Não |
-| Notícias | Angola (com chave GNews), mundo, tecnologia e espaço; cada notícia abre no site de origem | Última versão guardada |
-| Motivação | Frase do dia, outra frase, favoritas guardadas, desafio diário | Sim |
-| Chat | Salas públicas em tempo real com nome à escolha | Não |
-| Temas | 10 temas prontos (Ponto Noite, Ponto Papel, Horizonte, Floresta, Oceano, Ametista, Areia, Cidade, Rosa Matinal, Grafite): cada um muda num toque o fundo do início e do bloqueio, o modo claro ou escuro, a cor de destaque, o estilo do ecrã inicial, os widgets em várias páginas e o tamanho dos ícones, com Desfazer. Mais o tema Ponto clássico, cinco widgets nativos e fundo para o WhatsApp. Sem apps de temas de terceiros | Sim |
-| Bloqueio | 8 temas do ecrã de bloqueio desenhados no telefone (Semana, Data, Grelha, Anel, Linha, Mínimo, Papel, Fotografia), com a agenda, o tempo e a frase do dia, refeitos quando mudam; o relógio e o desbloqueio continuam a ser os do Android | Sim |
-| Navegador | Barra de endereço e pesquisa privada (DuckDuckGo), favoritos, visitados recentemente, voltar, avançar, recarregar e partilhar | Não |
-| Calendário | Mês em pontos com os dias ocupados, eventos do dia e próximos, criar evento no calendário do aparelho | Sim |
-| Correio | Mensagens novas do Gmail, Outlook, Samsung Email, Huawei Email e outras apps de email, com remetente e início do texto; toque para abrir na app | Sim |
-| Central | Puxar para baixo no topo do ecrã inicial: notificações de todas as apps (abrir e limpar) e controlo (lanterna, volume, brilho, não incomodar, som, música a tocar, Wi-Fi, dados, Bluetooth) | Sim |
-| Fundo e widgets | Escolha uma fotografia da galeria ou use o fundo actual do Android. O NOTHING analisa a imagem no telefone (cores, luz e zonas com mais detalhe), põe os widgets na zona mais livre e adapta as cores; em modo Manual escolhe superfície, opacidade e posição. Vários ecrãs de widgets | Sim |
-| Ecrã de bloqueio | Fundo do bloqueio refeito pelo NOTHING com a semana, a agenda, o tempo e a frase do dia, sempre que a informação muda; fundo animado com relógio em pontos, semana e bateria. O relógio, o PIN e a biometria continuam a ser os do Android | Sim |
-| Actualizações | A app verifica as versões novas ao abrir; aparece um aviso no ecrã inicial e o Android pede para confirmar a instalação, sem passar pelo navegador | Não |
+| Dia a dia | Agenda | Calendário do telefone e eventos locais |
+| | Tarefas | Tarefas com prazos, listas e lembretes |
+| | Notas | Notas com pastas, etiquetas e anexos |
+| | Relógio | Alarmes, temporizador, cronómetro e relógio mundial, sem outra app |
+| | Correio | Correio com contas IMAP e SMTP reais |
+| | Carteira | Cartões, recibos e despesas, guardados no telefone |
+| Ouvir e ver | Música | Música de fontes abertas, biblioteca local, transferências e leitor |
+| | Rádio | Rádios abertas de todo o mundo |
+| | Filmes e séries | Filmes, séries e televisão de fontes abertas e oficiais |
+| | Anime e manga | Anime e manga de fontes oficiais e licenciadas |
+| | Centro de som | Volumes, modos e equalização do telefone |
+| Ler e aprender | Leitura | Livros e textos de domínio público |
+| | Bíblia | Traduções de domínio público, versículo do dia e planos de leitura |
+| | Estudo | Artigos científicos abertos, cartões de repetição espaçada e o modelo FDAIE do telefone |
+| | Notícias | Notícias de fontes abertas, por tema |
+| | PDF | Leitor e ferramentas de PDF |
+| | Motivação | Frases e objectivos do dia |
+| Saúde e família | Saúde | Saúde, jejum, bem-estar e calorias, com ligação ao relógio |
+| | Treino | Planos por objectivo, sessão guiada, recordes, progressão e treinador no telefone |
+| | Família | Localização, lugares, tempo de ecrã e limites para crianças, tudo aceite por cada membro |
+| Ligar e explorar | Conversas | Conversas cifradas ponta a ponta com sigilo futuro, anexos, estados e Cofre |
+| | Navegador | Navegador interno com leitor de vídeo |
+| | Mapas | Mapas abertos, pesquisa de lugares e tempo |
+| | Ficheiros | Fotografias, vídeos, áudio, documentos e transferências do telefone |
+| Loja e dados | Loja FDAIE | Apps livres e as apps do FDAIE OS |
+| | APIs | Catálogo das APIs públicas que as apps usam |
 
-**Comum a todos os módulos:** modo claro, escuro ou automático (Definições), estados de carregamento, mensagem clara quando uma fonte falha com botão para repetir, e recurso à última versão guardada ou a conteúdo próprio da app.
+As versões de cada app estão em `apps/<nome>/package.json` e na imagem acima, gerada a partir desses ficheiros.
 
 </details>
 
-<br>
-
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-ecra-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-ecra-claro.svg">
-  <img src=".github/readme/titulo-ecra-escuro.svg" alt="Ecrã inicial" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-destaques-escuro.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-destaques-claro.svg">
+  <img src=".github/readme/titulo-destaques-escuro.svg" alt="03 Destaques" width="100%">
 </picture>
 
-- **As suas apps e as do NOTHING juntas.** A página inicial mostra o relógio, a pesquisa, as apps do NOTHING e os cartões do dia. Deslize para cima na barra inferior, ou toque no botão de pontos, para abrir a gaveta com todas as apps instaladas, por ordem alfabética e com pesquisa.
-- **Barra inferior.** Começa com o telefone, as mensagens, a câmara e o navegador do aparelho. Toque sem largar numa app para a fixar ou retirar da barra, ver as informações ou desinstalar (o Android confirma sempre).
-- **Ícones em monocromático**, desenhados pelo NOTHING, ou originais, em Definições.
-- **Central.** Puxe para baixo no topo do ecrã inicial: do lado esquerdo abre as notificações, do lado direito o controlo. Wi-Fi, dados e Bluetooth abrem o painel do próprio Android, porque o sistema não deixa outras apps ligá-los. O brilho pede a autorização Modificar definições do sistema; as notificações e o correio pedem Acesso às notificações.
-- **Tablets.** A grelha passa de 4 para até 8 colunas e o ecrã roda com o aparelho. Nos telefones fica na vertical.
-- **Huawei.** Em telefones e tablets Huawei sem serviços Google, os botões de instalar abrem a AppGallery e a localização usa a última posição conhecida pelo Android. Funciona com EMUI e HarmonyOS até à versão 4. O HarmonyOS NEXT (5.0 e seguintes) não instala APK Android.
-
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-tema-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-tema-claro.svg">
-  <img src=".github/readme/titulo-tema-escuro.svg" alt="Tema Ponto" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/destaques-escuro.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/destaques-claro.svg">
+  <img src=".github/readme/destaques-escuro.svg" alt="Destaques: Personalizar, letra FDAIE, centro próprio, apps como apps reais, agente local, Família com consentimento, teclado e fundos animados." width="100%">
 </picture>
 
-<p align="center">
-<img src="assets/ponto/ponto-grelha-bloqueio-escuro.png" alt="Fundo Grelha, ecrã de bloqueio, escuro" width="24%">
-<img src="assets/ponto/ponto-grelha-inicio-escuro.png" alt="Fundo Grelha, ecrã inicial, escuro" width="24%">
-<img src="assets/ponto/ponto-grelha-bloqueio-claro.png" alt="Fundo Grelha, ecrã de bloqueio, claro" width="24%">
-<img src="assets/ponto/ponto-horizonte-escuro.png" alt="Fundo Horizonte, escuro" width="24%">
-</p>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/widgets-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/widgets-claro.svg">
-  <img src=".github/readme/widgets-escuro.svg" alt="Os cinco widgets nativos do tema Ponto: relógio, leitor de música, semana, bateria e pesquisa." width="100%">
-</picture>
-
-O ecrã Tema Ponto aplica os fundos de bloqueio e de início, põe o NOTHING como ecrã inicial com ícones em monocromático e liga o leitor de música à app que estiver a tocar. Os cinco widgets nativos ficam disponíveis para quem preferir outro ecrã inicial. Os temas não precisam de outras apps. Tudo funciona sem root.
-
-<br>
+- **Personalizar.** Um só ecrã para o aspecto todo, com pré-visualização verdadeira do início e do bloqueio, Desfazer e códigos de partilha `FD1`. [docs/PERSONALIZAR.md](docs/PERSONALIZAR.md)
+- **Letra FDAIE.** Família própria em seis estilos (Display, Display Itálico, Texto, Médio, Negrito e Mono), derivada de Archivo e JetBrains Mono sob a SIL OFL 1.1, com a barra da marca redesenhada. [docs/os/IDENTIDADE-FDAIE.md](docs/os/IDENTIDADE-FDAIE.md)
+- **Centro próprio.** Notificações e controlos desenhados pelo FDAIE OS, com o tema e a letra escolhidos. [docs/TEMA-SISTEMA.md](docs/TEMA-SISTEMA.md)
+- **Apps como apps reais.** Cada app abre numa tarefa própria do Android, com cartão nos Recentes e ícone próprio. [docs/APPS-REAIS.md](docs/APPS-REAIS.md)
+- **Agente local.** O FDAIE percebe pedidos em português, divide-os em passos e usa as ferramentas das apps, com um modelo no telefone (llama.cpp) ou, sem modelo, com regras. [docs/AGENTE.md](docs/AGENTE.md)
+- **Família com consentimento.** Nada é partilhado sem a pessoa aceitar no próprio telefone, função a função; sem modo invisível, com cifra ponta a ponta. [docs/FAMILIA.md](docs/FAMILIA.md)
+- **Teclado.** Teclado próprio em Kotlin, que abre logo, segue as cores do tema e não usa a internet. [docs/TECLADO.md](docs/TECLADO.md)
+- **Fundos.** Dez fundos gerados no telefone, quatro deles da marca (Grelha, Faixa, Desenho e Barras), e fundos animados que reagem ao toque, no início e no bloqueio.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-principios-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-principios-claro.svg">
-  <img src=".github/readme/titulo-principios-escuro.svg" alt="Princípios" width="100%">
+  <img src=".github/readme/titulo-principios-escuro.svg" alt="04 Princípios" width="100%">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/principios-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/principios-claro.svg">
-  <img src=".github/readme/principios-escuro.svg" alt="Princípios do NOTHING" width="100%">
+  <img src=".github/readme/principios-escuro.svg" alt="Princípios: privacidade, agente no telefone, código aberto e fontes legais." width="100%">
 </picture>
 
-<br>
+- **Privacidade.** Tarefas, notas, progresso, favoritos, aprendizagem do ecrã inicial e preferências ficam no telefone. A localização só é usada enquanto a app está aberta e não é guardada.
+- **Agente no telefone.** A conversa, a memória e as tarefas do FDAIE não saem do aparelho. O ficheiro do modelo é descarregado uma vez, a pedido, da Hugging Face, com a licença mostrada antes.
+- **Código aberto.** Código com licença MIT, letras com SIL OFL 1.1. Nenhuma chave secreta no repositório: os valores opcionais estão em `.env.example`.
+- **Fontes legais.** Só APIs públicas documentadas, conteúdo de domínio público e serviços oficiais ([docs/APIS.md](docs/APIS.md)). Quando falta uma app externa, o FDAIE OS avisa e abre a loja oficial, nunca simula uma instalação.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-aparelhos-escuro.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-aparelhos-claro.svg">
+  <img src=".github/readme/titulo-aparelhos-escuro.svg" alt="05 Aparelhos" width="100%">
+</picture>
+
+| Aparelho | Situação |
+|---|---|
+| Telefones e tablets Android 8.0 ou superior | Suportados (processadores armeabi-v7a e arm64-v8a). Nos tablets a grelha vai até 8 colunas e o ecrã roda |
+| Samsung (One UI) | Suportado. Se o bloqueio não mudar de fundo, desligue o bloqueio dinâmico em Fundo e estilo |
+| Huawei e Honor com EMUI ou HarmonyOS até 4 | Apps e fundos funcionam. Nos modelos chineses (por exemplo Mate 60 ALN-AL00) a Huawei não deixa escolher outro ecrã inicial ([docs/HUAWEI.md](docs/HUAWEI.md)) |
+| HarmonyOS NEXT (5.0 e seguintes) | Não instala APK Android |
+| iPhone e iPad | O iOS não deixa substituir o ecrã inicial. As apps podem passar para o iOS; plano em [docs/IPHONE.md](docs/IPHONE.md) |
+
+O Android não deixa um launcher substituir a barra de estado, a cortina do sistema nem o bloqueio seguro: o centro próprio e os fundos de bloqueio do FDAIE OS trabalham por cima disso, e o PIN e a biometria continuam a ser os do Android.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-documentacao-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-documentacao-claro.svg">
-  <img src=".github/readme/titulo-documentacao-escuro.svg" alt="Documentação" width="100%">
+  <img src=".github/readme/titulo-documentacao-escuro.svg" alt="06 Documentação" width="100%">
 </picture>
 
-## 1. Apps externas: detecção e instalação
-
-Algumas funções abrem outra app. O NOTHING verifica primeiro se essa app está instalada:
-
-| App | Usada em | Pacote Android |
-|---|---|---|
-| YouTube | Canais de TV em directo | com.google.android.youtube |
-| Google Maps | Navegação | com.google.android.apps.maps |
-| Waze | Navegação | com.waze |
-| Spotify | Catálogo comercial de música | com.spotify.music |
-| VLC | Rádios em formatos não suportados | org.videolan.vlc |
-| Bíblia YouVersion | Outras traduções da Bíblia | com.sirma.mobile.bible.android |
-| WhatsApp | Partilha | com.whatsapp |
-
-- **Instalada:** abre directamente no conteúdo certo.
-- **Não instalada:** aparece um alerta com três opções: **Instalar** (abre a página da app na Play Store, onde a instalação é confirmada por si), **Abrir página oficial** (no navegador) e, quando existe, **Usar alternativa no NOTHING** (por exemplo, OpenStreetMap em vez do Google Maps).
-- O Android não permite que uma app instale outras da Play Store sem confirmação do utilizador. Por isso o NOTHING nunca simula uma instalação.
-- Na versão Web o navegador não deixa saber o que está instalado; o alerta diz isso e oferece as mesmas opções.
-
-A lista está em `packages/core/externalApps.ts` e os pacotes em `plugins/withAndroidQueries.js` (obrigatório a partir do Android 11 para a detecção funcionar).
-
-## 2. Fontes de dados
-
-Todas escolhidas do catálogo public-apis. Detalhe de licenças, limites e verificação em [docs/APIS.md](docs/APIS.md).
-
-| Fonte | Módulo | Chave |
-|---|---|---|
-| Radio Browser | Música | Não |
-| Jamendo | Música | Sim, gratuita (opcional) |
-| Internet Archive | Streaming | Não |
-| TVmaze | Streaming | Não |
-| wger | Treino | Não |
-| Gutendex (Project Gutenberg) | Leitura | Não |
-| Wikipedia | Leitura, Notícias | Não |
-| bible-api.com | Bíblia | Não |
-| Nominatim (OpenStreetMap) | Mapas | Não |
-| Open-Meteo | Mapas, página inicial | Não |
-| Hacker News | Notícias | Não |
-| Spaceflight News | Notícias | Não |
-| GNews | Notícias de Angola | Sim, gratuita (opcional) |
-| ZenQuotes | Motivação | Não |
-| public-apis (GitHub) | APIs | Não |
-
-Regras seguidas: só conteúdo com licença ou de domínio público, nada de listas de streams sem autorização, atribuição visível em cada módulo e em **Definições > Fontes e licenças**, respeito pelos limites de pedidos (cache, espera de 600 ms na pesquisa global, 1 pedido por segundo no Nominatim).
-
-## 3. Configuração
-
-A app funciona sem configuração. Para activar as partes opcionais, copie `.env.example` para `.env` antes de gerar o APK:
-
-| Variável | Para quê |
+| Tema | Documento |
 |---|---|
-| `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Chat (e autorização da função do assistente) |
-| `EXPO_PUBLIC_JAMENDO_CLIENT_ID` | Música Creative Commons |
-| `EXPO_PUBLIC_GNEWS_KEY` | Notícias de Angola |
-| `EXPO_PUBLIC_CONTACT_URL` | Identificação da app enviada ao Radio Browser, Nominatim e Wikipedia |
+| Identidade visual, letra, cores e motivos | [docs/os/IDENTIDADE-FDAIE.md](docs/os/IDENTIDADE-FDAIE.md) |
+| Arquitectura do monorepo e regras de dependência | [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) |
+| Sistema de desenho (componentes) | [docs/COMPONENTES.md](docs/COMPONENTES.md) |
+| Personalizar e letra própria | [docs/PERSONALIZAR.md](docs/PERSONALIZAR.md) |
+| Agente FDAIE e motores de IA | [docs/AGENTE.md](docs/AGENTE.md), [docs/RUNTIMES-IA.md](docs/RUNTIMES-IA.md) |
+| API de acções (`nothingapp://api/...`) | [docs/API.md](docs/API.md) |
+| Fontes de dados e licenças | [docs/APIS.md](docs/APIS.md), [docs/MATRIZ-APIS.md](docs/MATRIZ-APIS.md) |
+| Música | [docs/MUSICA.md](docs/MUSICA.md) |
+| Família | [docs/FAMILIA.md](docs/FAMILIA.md) |
+| Conversas | [docs/CONVERSAS.md](docs/CONVERSAS.md) |
+| Teclado | [docs/TECLADO.md](docs/TECLADO.md) |
+| Apps como apps reais | [docs/APPS-REAIS.md](docs/APPS-REAIS.md) |
+| Distribuição, assinatura e lojas | [docs/DISTRIBUICAO.md](docs/DISTRIBUICAO.md), [docs/DISTRIBUICAO-LOJAS.md](docs/DISTRIBUICAO-LOJAS.md) |
+| Plano do sistema operativo | [docs/os/FDAIE-OS.md](docs/os/FDAIE-OS.md) |
 
-Os valores `EXPO_PUBLIC_*` ficam dentro do APK. Nunca coloque ali chaves secretas; a chave do modelo do assistente fica só no servidor.
+## Desenvolvimento
 
-## 4. Gerar o APK
+Requisitos: Node 20 ou superior. Expo SDK 58, React Native 0.88, TypeScript.
 
-Requisitos: Node 20 ou superior, e uma de duas opções.
-
-**Compilação automática no GitHub.** Cada envio de código para `main` corre o workflow `Compilar APK` (`.github/workflows/build.yml`): gera o projecto Android, compila o APK de release e publica-o como lançamento público, com o ficheiro `nothing.apk`. O link directo aponta sempre para a versão mais recente. É assinado com a chave de depuração do Expo: serve para instalar no telefone, não para a Play Store.
-
-**Opção A: na nuvem com EAS (sem Android Studio)**
-```
+```sh
 npm install
-npx eas-cli@latest login
-npx eas-cli@latest build -p android --profile preview
+npx expo start --web            # pré-visualização no navegador
+npx tsc --noEmit                # tipos
+npm test -- --ci                # testes
+node scripts/ui-auditoria.mjs   # cores, letras e espaços só pelo sistema de desenho
+npx expo prebuild -p android && cd android && ./gradlew assembleRelease
 ```
-O perfil `preview` em `eas.json` gera um `.apk` para instalar directamente. O perfil `production` gera o `.aab` para a Play Store.
 
-**Opção B: no computador (Android Studio e JDK 17 instalados)**
-```
-npm install
-npx expo prebuild -p android
-cd android
-./gradlew assembleRelease
-```
-O APK fica em `android/app/build/outputs/apk/release/app-release.apk`. Para distribuir, configure uma chave de assinatura própria em `android/app/build.gradle`.
-
-## 5. Desenvolvimento
+Cada app compila também sozinha: `NOTHING_APP=<nome>` (ver [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)). As regras para quem trabalha no código estão em [AGENTS.md](AGENTS.md).
 
 ```
-npm install
-npx expo start            # Expo Go ou build de desenvolvimento
-npx expo start --web      # versão Web no navegador
-npx tsc --noEmit          # verificação de tipos
-npx expo export -p web    # versão Web estática em dist/
+App.tsx, app.config.js   launcher e apps autónomas (NOTHING_APP=<nome>)
+launcher/                ecrã inicial, gaveta, Personalizar, centro, FDAIE
+apps/<nome>/             as 26 apps, cada uma com package.json e versão própria
+packages/core            navegação, dados locais, temas, letra, fundos, rede
+packages/ui              sistema de desenho, motivos da marca, ícones, movimento
+packages/services        contas, sincronização, media, agente, família, centro
+packages/native          ponte para modules/ponto (Kotlin)
+modules/ponto            código nativo: teclado, centro, fundos, widgets, relógio
+assets/fonts             letra FDAIE (Propria-*) e as outras letras OFL
+scripts/                 auditorias, lojas, letra FDAIE, imagens do README
 ```
-No Expo Go a detecção de apps externas não é fiável; use uma build de desenvolvimento (`npx expo run:android`) para testar essa parte.
 
-## 6. Arquitectura
+As imagens deste README são geradas: `python3 scripts/readme/gerar.py .github/readme` (a letra para os SVG prepara-se com `scripts/readme/fontes.py`).
 
-Monorepo com workspaces npm: o launcher e 21 apps NOTHING, cada app com versão própria e compilável como app Android autónoma. Detalhes e regras de dependência em [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md); distribuição, assinatura e lojas em [docs/DISTRIBUICAO.md](docs/DISTRIBUICAO.md).
+## Contribuir
 
-```
-App.tsx, app.config.js       launcher e apps autónomas (NOTHING_APP=<nome>)
-launcher/                    ecrã inicial, gaveta, definições, FDAIE, Ponto
-apps/<nome>/                 apps NOTHING, cada uma com package.json e versão
-packages/core                @nothing/core: navegação, dados locais, tema, rede, erros
-packages/ui                  @nothing/ui: componentes, ícones, animação
-packages/services            @nothing/services: contas, sincronização, media, PDF, central
-packages/native              @nothing/native: ponte para modules/ponto (Kotlin)
-plugins/                     manifesto, assinatura, canal Play, apps autónomas
-db/neon                      esquema e funções do Neon
-```
-Tecnologia: Expo SDK 58, React Native 0.88, TypeScript, expo-audio, expo-video, expo-location, AsyncStorage, Supabase JS. Identidade visual: monocromático com acento vermelho `#E5322D`, fonte de pontos DotoRedondo (SIL Open Font License).
-
-### Tema Ponto
-
-O ecrã **Tema Ponto** usa um módulo nativo local, `modules/ponto` (Kotlin), ligado pelo autolinking do Expo. Tem os cinco widgets (`AppWidgetProvider`), o serviço que lê a música em reprodução (`NotificationListenerService`) e as funções que o ecrã chama: aplicar fundos (`WallpaperManager`), pedir para fixar widgets (`requestPinAppWidget`), abrir a escolha do ecrã inicial e verificar pacotes instalados. No Android, a detecção de apps externas da secção 1 também passa por este módulo.
-
-O que o Android obriga a confirmar no telefone: escolher o ecrã inicial, aplicar os ícones, adicionar cada widget e dar acesso às notificações para o leitor. Os fundos aplicam-se sem confirmação. Os temas prontos não dependem de outras apps: fundos, cores, widgets e ecrãs são todos do NOTHING.
-
-## 7. Acrescentar um módulo
-
-1. Crie `apps/<nome>/index.tsx` e `apps/<nome>/package.json` (ver docs/ARQUITECTURA.md).
-2. Chame `registerModule({ id, title, glyph, tagline, screens: { index: Ecra }, HomeCard?, search?, sources })`.
-3. Acrescente `import '@nothing/app-<nome>';` em `launcher/apps.ts`, a dependência no package.json da raiz, e corra `npm install`.
-
-O atalho, o cartão da página inicial, a pesquisa global e a lista de fontes passam a incluir o módulo sem mais alterações. Use `getJson` e `useResource` para pedidos, e `useExternalApp` para abrir outras apps.
-
-## 7.1 API do NOTHING
-
-As acções do launcher (abrir apps, volume, brilho, alarmes, temporizadores, lembretes, temas, bloqueio e outras) formam uma API própria, chamada pelo FDAIE e por ligações `nothingapp://api/<acção>`. A lista completa está em [docs/API.md](docs/API.md).
-
-## 8. Chat com Supabase
-
-1. Crie um projecto Supabase (de preferência um de teste primeiro).
-2. Em **Authentication > Providers**, active **Anonymous sign-ins**.
-3. Aplique `supabase/migrations/20261226120000_chat.sql` (`supabase db push` ou SQL Editor). Cria perfis, salas Geral, Treino e Leitura, mensagens com RLS, limite de 5 mensagens por 10 segundos e Realtime.
-4. Preencha as variáveis da secção 3 e gere o APK de novo.
-
-## 9. Permissões e privacidade
-
-- **Localização (só enquanto usa a app):** tempo e lugares próximos. Não é guardada.
-- **Internet:** fontes de dados.
-- Tarefas, progresso de treino e leitura, favoritos e preferências ficam só no telefone.
-- O chat envia o nome escolhido e as mensagens para o Supabase configurado.
-- O FDAIE corre por completo no telefone: a conversa, a memória e as tarefas não saem do aparelho. Só o ficheiro do modelo é descarregado uma vez, da Hugging Face, quando a pessoa o pede. A voz usa o reconhecimento de fala do Android, que em alguns telefones precisa de internet.
-- A aprendizagem do ecrã inicial (que apps abre e a que horas) fica só no telefone; desliga-se ou apaga-se em Definições.
-
-## 10. Limites conhecidos
-
-- Open-Meteo e o servidor público do Nominatim são para uso não comercial e moderado. Para publicar nas lojas: plano pago ou servidores próprios (ver docs/APIS.md).
-- ZenQuotes só funciona na app instalada (sem CORS na Web); na Web aparecem as frases próprias da app.
-- A Wikipedia em português não tem feed de destaques; a app mostra um artigo ao acaso.
-- A lista de canais de TV é curada à mão; confirme os endereços antes de publicar.
-- Algumas fontes não foram testadas em directo durante o desenvolvimento por limitação de rede; estão marcadas em docs/APIS.md.
-- O ícone da app deve ser revisto antes de publicar.
-- O Android não deixa um launcher substituir a barra de estado, a cortina de notificações do sistema nem o ecrã de bloqueio seguro; a Central do NOTHING é uma alternativa dentro do launcher. Wi-Fi, dados e Bluetooth abrem o painel do sistema, não se ligam directamente.
-- O NOTHING não limpa memória RAM nem acelera o aparelho; o Android gere isso.
-- HarmonyOS NEXT (5.0 e seguintes) não instala APKs.
-
-## 11. Resolução de problemas
-
-| Problema | Solução |
-|---|---|
-| "Instalação bloqueada" ao abrir o APK | Permita "Instalar apps desconhecidas" para a app que abriu o ficheiro (ver Instalar, no topo) |
-| Uma rádio não toca | Algumas estações estão em baixo ou usam formatos não suportados; experimente outra ou abra no VLC |
-| "Fonte indisponível" | Sem internet ou a fonte está em baixo; toque em "Tentar de novo". Se houver versão guardada, a app mostra-a |
-| O alerta diz que a app não está instalada, mas está | Gere o APK com o plugin `withAndroidQueries` activo (já está em app.json) e não teste no Expo Go |
-| Mapas mostra Luanda em vez da sua posição | A permissão de localização foi recusada; active-a em Definições > Aplicações > NOTHING > Permissões |
-| Chat diz "por configurar" | Falta a configuração do Supabase (secção 8) |
-| O FDAIE diz que precisa do modelo | Abra o FDAIE e descarregue o modelo Leve (470 MB) ou Completo (1,1 GB), de preferência por Wi-Fi; os comandos no telefone funcionam na mesma |
+Contribuições por pedido de alteração (pull request), com testes a passar. Regras em [CONTRIBUTING.md](CONTRIBUTING.md). Falhas de segurança: relato privado, como diz [SECURITY.md](SECURITY.md).
 
 ## Licença
 
-Código publicado com a licença MIT: pode usar, alterar e distribuir, mantendo o aviso de direitos de autor. Ver [LICENSE](LICENSE). A fonte Doto segue a SIL Open Font License 1.1.
+Código com a licença MIT: pode usar, alterar e distribuir, mantendo o aviso de direitos de autor ([LICENSE](LICENSE)). A letra FDAIE (`assets/fonts/Propria-*.ttf`) é uma versão modificada de Archivo e JetBrains Mono, sob a SIL Open Font License 1.1 ([assets/fonts/LICENCA-Propria.txt](assets/fonts/LICENCA-Propria.txt)). As outras letras incluídas (Doto, Space Grotesk, Outfit, IBM Plex Sans, JetBrains Mono) seguem também a SIL OFL 1.1, com as licenças em `assets/fonts`.

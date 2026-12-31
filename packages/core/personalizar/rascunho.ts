@@ -86,7 +86,7 @@ export const INICIO_BASE: InicioRascunho = {
 
 export const FUNDO_BASE: FundoRascunho = {
   tipo: 'tema',
-  gerado: { tipo: 'cursor', densidade: 0.5, grao: 0.35, semente: 1 },
+  gerado: { tipo: 'grelha', densidade: 0.5, grao: 0.35, semente: 1 },
   animado: { tipo: 'pontos', densidade: 0.5, velocidade: 1, fps: 30, toque: true },
   imagem: { uri: null, escurecer: 0, desfocar: false },
   alvo: 'both', ligacao: 'fundo-segue-tema', local: false,

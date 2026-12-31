@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
 import { useMotionQuality } from './motion';
+import { espacoEtiqueta } from './marca';
 
 /*
  * Assinatura visual do FDAIE (docs/os/IDENTIDADE-FDAIE.md):
@@ -51,7 +52,7 @@ export function Etiqueta({ children, size = 11, color, style, upper = true }: { 
   const { theme } = useTheme();
   const mono = !!theme.label;
   return (
-    <Text style={[{ fontFamily: theme.label ?? theme.font, fontWeight: mono ? undefined : '600', fontSize: size, letterSpacing: upper ? (mono ? 1.2 : 0.6) : (mono ? -0.2 : 0), color: color ?? theme.muted, textTransform: upper ? 'uppercase' : 'none' }, style]}>
+    <Text style={[{ fontFamily: theme.label ?? theme.font, fontWeight: mono ? undefined : '600', fontSize: size, letterSpacing: upper ? (mono ? espacoEtiqueta(theme, size) : 0.6) : (mono ? -0.2 : 0), color: color ?? theme.muted, textTransform: upper ? 'uppercase' : 'none' }, style]}>
       {children}
     </Text>
   );

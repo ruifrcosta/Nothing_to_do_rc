@@ -49,6 +49,8 @@ export type PropsSep = {
   lado: 'inicio' | 'bloqueio';
 };
 
+/** Fundos gerados em que a densidade muda o desenho. */
+const TEM_DENSIDADE: TipoFundo[] = ['grelha', 'faixa', 'desenho', 'barras', 'cursor', 'pontos', 'linhas'];
 const carimbo = () => Date.now().toString(36);
 
 /* ================================================================ Estilo */
@@ -256,8 +258,8 @@ export function SepFundo({ r, mudar, tema, modo }: PropsSep) {
               </Amostra>
             ))}
           </FilaAmostras>
-          {(f.gerado.tipo === 'cursor' || f.gerado.tipo === 'pontos' || f.gerado.tipo === 'linhas') && <Escolhas rotulo="Densidade" valor={DENS.find(([v]) => Math.abs(v - f.gerado.densidade) < 0.1)?.[0] ?? 0.5} opcoes={DENS} onMudar={(v) => muda({ gerado: { ...f.gerado, densidade: v } })} />}
-          {(f.gerado.tipo === 'gradiente' || f.gerado.tipo === 'cursor') && <Escolhas rotulo="Grão" valor={GRAO.find(([v]) => Math.abs(v - f.gerado.grao) < 0.1)?.[0] ?? 0.35} opcoes={GRAO} onMudar={(v) => muda({ gerado: { ...f.gerado, grao: v } })} />}
+          {TEM_DENSIDADE.includes(f.gerado.tipo) && <Escolhas rotulo="Densidade" valor={DENS.find(([v]) => Math.abs(v - f.gerado.densidade) < 0.1)?.[0] ?? 0.5} opcoes={DENS} onMudar={(v) => muda({ gerado: { ...f.gerado, densidade: v } })} />}
+          {(f.gerado.tipo === 'gradiente' || f.gerado.tipo === 'cursor' || f.gerado.tipo === 'faixa') && <Escolhas rotulo="Grão" valor={GRAO.find(([v]) => Math.abs(v - f.gerado.grao) < 0.1)?.[0] ?? 0.35} opcoes={GRAO} onMudar={(v) => muda({ gerado: { ...f.gerado, grao: v } })} />}
           {f.gerado.tipo !== 'amoled' && f.gerado.tipo !== 'disco' && <Button kind="ghost" label="Outra variação" onPress={() => { tap('light'); muda({ gerado: { ...f.gerado, semente: (f.gerado.semente * 7919 + 13) % 1000003 } }); }} />}
         </Seccao>
       )}

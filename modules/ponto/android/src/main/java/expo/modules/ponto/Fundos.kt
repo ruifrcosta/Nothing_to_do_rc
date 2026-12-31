@@ -8,8 +8,10 @@ import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Point
 import android.graphics.RadialGradient
 import android.graphics.Rect
@@ -135,6 +137,40 @@ object Fundos {
                     paint.style = Paint.Style.STROKE; paint.strokeWidth = f.optDouble("espessura").toFloat() * sx
                     paint.color = color(f.optString("cor"), f.optDouble("a", 1.0))
                     c.drawCircle(f.optDouble("x").toFloat() * sx, f.optDouble("y").toFloat() * sy, f.optDouble("r").toFloat() * sx, paint)
+                }
+                "linha" -> {
+                    paint.style = Paint.Style.STROKE; paint.strokeWidth = max(1f, f.optDouble("espessura", 1.0).toFloat() * sx)
+                    paint.color = color(f.optString("cor"), f.optDouble("a", 1.0))
+                    c.drawLine(f.optDouble("x0").toFloat() * sx, f.optDouble("y0").toFloat() * sy, f.optDouble("x1").toFloat() * sx, f.optDouble("y1").toFloat() * sy, paint)
+                }
+                "arco" -> {
+                    paint.style = Paint.Style.STROKE; paint.strokeWidth = max(1f, f.optDouble("espessura", 1.0).toFloat() * sx)
+                    paint.color = color(f.optString("cor"), f.optDouble("a", 1.0))
+                    val dash = f.optDouble("tracejado", 0.0).toFloat() * sx
+                    if (dash > 0f) paint.pathEffect = DashPathEffect(floatArrayOf(dash, dash), 0f)
+                    val x = f.optDouble("x").toFloat() * sx; val y = f.optDouble("y").toFloat() * sy; val r = f.optDouble("r").toFloat() * sx
+                    val de = f.optDouble("de", 0.0).toFloat(); val ate = f.optDouble("ate", 360.0).toFloat()
+                    if (ate - de >= 360f) c.drawCircle(x, y, r, paint)
+                    else c.drawArc(RectF(x - r, y - r, x + r, y + r), de, ate - de, false, paint)
+                }
+                "poli" -> {
+                    val pts = f.optJSONArray("pts") ?: JSONArray()
+                    if (pts.length() >= 6) {
+                        paint.color = color(f.optString("cor"), f.optDouble("a", 1.0))
+                        val path = Path()
+                        path.moveTo(pts.optDouble(0).toFloat() * sx, pts.optDouble(1).toFloat() * sy)
+                        var k = 2
+                        while (k + 1 < pts.length()) { path.lineTo(pts.optDouble(k).toFloat() * sx, pts.optDouble(k + 1).toFloat() * sy); k += 2 }
+                        path.close()
+                        c.drawPath(path, paint)
+                    }
+                }
+                "matriz" -> {
+                    paint.color = color(f.optString("cor"), f.optDouble("a", 1.0))
+                    val x0 = f.optDouble("x").toFloat() * sx; val y0 = f.optDouble("y").toFloat() * sy
+                    val passo = f.optDouble("passo").toFloat() * sx; val raio = max(0.5f, f.optDouble("raio").toFloat() * sx)
+                    val cols = f.optInt("cols", 0).coerceIn(0, 64); val rows = f.optInt("rows", 0).coerceIn(0, 64)
+                    for (ry in 0 until rows) for (cx in 0 until cols) c.drawCircle(x0 + cx * passo, y0 + ry * passo, raio, paint)
                 }
                 "grelha" -> {
                     val passo = max(2f, f.optDouble("passo").toFloat() * sx)

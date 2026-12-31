@@ -27,14 +27,15 @@ export const LETRA_BASE: Letra = { par: null, escala: 1, peso: 'forte', pontos: 
 export type InfoPar = { id: ParLetra; nome: string; nota: string; fonte: FonteId; titulos: Titulos; etiquetas: Etiquetas };
 
 export const PARES_LETRA: InfoPar[] = [
-  { id: 'fdaie', nome: 'FDAIE', nota: 'Grotesca nos títulos, Plex no texto e etiquetas em mono.', fonte: 'plex', titulos: 'grotesca', etiquetas: 'mono' },
+  { id: 'propria', nome: 'FDAIE', nota: 'A letra FDAIE: títulos pesados e largos, texto FDAIE e etiquetas em mono.', fonte: 'propria', titulos: 'propria', etiquetas: 'mono' },
+  // O id 'fdaie' fica para as escolhas já guardadas: é o par de 2026 (Space Grotesk e IBM Plex).
+  { id: 'fdaie', nome: 'Clássica', nota: 'Grotesca nos títulos, Plex no texto e etiquetas em mono.', fonte: 'plex', titulos: 'grotesca', etiquetas: 'mono' },
   { id: 'grotesca', nome: 'Grotesca', nota: 'Space Grotesk em tudo, firme e técnica.', fonte: 'grotesca', titulos: 'grotesca', etiquetas: 'mono' },
   { id: 'geometrica', nome: 'Geométrica', nota: 'Outfit, redonda e leve, nos títulos e no texto.', fonte: 'outfit', titulos: 'corpo', etiquetas: 'texto' },
   { id: 'editorial', nome: 'Editorial', nota: 'Plex nos títulos e no texto, como uma revista.', fonte: 'plex', titulos: 'corpo', etiquetas: 'texto' },
   { id: 'tecnica', nome: 'Técnica', nota: 'JetBrains Mono em tudo, como um terminal.', fonte: 'mono', titulos: 'corpo', etiquetas: 'mono' },
   { id: 'pontos', nome: 'Matriz', nota: 'Títulos e números em pontos de luz, texto em grotesca.', fonte: 'grotesca', titulos: 'pontos', etiquetas: 'mono' },
   { id: 'sistema', nome: 'Sistema', nota: 'A letra do telefone, sem ficheiros próprios.', fonte: 'sistema', titulos: 'sistema', etiquetas: 'texto' },
-  { id: 'propria', nome: 'Letra própria', nota: 'A tipografia FDAIE desenhada à medida.', fonte: 'propria', titulos: 'propria', etiquetas: 'mono' },
 ];
 
 export const ESCALAS_LETRA: [number, string][] = [[0.9, 'Pequena'], [1, 'Normal'], [1.1, 'Grande'], [1.25, 'Muito grande']];

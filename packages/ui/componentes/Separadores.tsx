@@ -5,6 +5,7 @@ import { Gutter, InCard } from './contexto';
 import { tap } from './toque';
 import { linha } from './tokens';
 import { T } from './Texto';
+import { BarraActiva } from '../marca';
 
 export type SeparadoresProps<K extends string> = {
   /** [chave, nome, contagem opcional]. */
@@ -34,7 +35,7 @@ export function Tabs<K extends string>({ tabs, value, onChange, style, scroll }:
           <T size={16} weight={on ? '700' : '500'} muted={!on}>{label}</T>
           {!!count && <T size="nota" muted>{String(count)}</T>}
         </View>
-        <View style={{ height: 2, marginTop: 8, borderRadius: 1, backgroundColor: on ? theme.accent : 'transparent' }} />
+        <BarraActiva on={on} style={{ marginTop: 8 }} />
       </Pressable>
     );
   });

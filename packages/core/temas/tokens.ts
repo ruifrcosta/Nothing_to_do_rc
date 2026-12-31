@@ -8,22 +8,24 @@ import { LETRA_PROPRIA } from './letraPropria';
  */
 
 /** Ficheiros de letra incluídos (assets/fonts), registados em App.tsx com estes nomes. */
-export const FONTES: Record<FonteId, { nome: string; regular?: string; negrito?: string }> = {
+export const FONTES: Record<FonteId, { nome: string; regular?: string; negrito?: string; medio?: string }> = {
   sistema: { nome: 'Sistema' },
   grotesca: { nome: 'Space Grotesk', regular: 'SpaceGrotesk', negrito: 'SpaceGrotesk-Bold' },
   outfit: { nome: 'Outfit', regular: 'Outfit', negrito: 'Outfit-Bold' },
   plex: { nome: 'IBM Plex Sans', regular: 'IBMPlexSans', negrito: 'IBMPlexSans-Bold' },
   mono: { nome: 'JetBrains Mono', regular: 'JetBrainsMono', negrito: 'JetBrainsMono-Bold' },
-  // Letra própria (docs/PERSONALIZAR.md): nomes fixos dos ficheiros, registados em App.tsx a partir de
-  // letraPropriaFicheiros.ts. Sem ficheiros, fica sem nome de família e os textos usam a letra do sistema.
+  // Letra FDAIE (docs/PERSONALIZAR.md, secção Letra própria): nomes fixos dos ficheiros, registados em App.tsx a
+  // partir de letraPropriaFicheiros.ts. Sem ficheiros, fica sem nome de família e os textos usam a do sistema.
   propria: {
     nome: LETRA_PROPRIA?.nome ?? 'Letra própria',
     regular: LETRA_PROPRIA?.regular ? 'Propria-Regular' : undefined,
     negrito: LETRA_PROPRIA?.negrito ? 'Propria-Bold' : LETRA_PROPRIA?.regular ? 'Propria-Regular' : undefined,
+    medio: LETRA_PROPRIA?.medio ? 'Propria-Medium' : undefined,
   },
 };
 /** Títulos e números da letra própria: o ficheiro Display quando existe, senão o negrito ou o normal. */
 const PROPRIA_DISPLAY = LETRA_PROPRIA?.display ? 'Propria-Display' : undefined;
+const PROPRIA_ITALICO = LETRA_PROPRIA?.italico ? 'Propria-Italic' : undefined;
 const PROPRIA_MONO = LETRA_PROPRIA?.mono ? 'Propria-Mono' : undefined;
 export const FONTE_PONTOS = 'DotoRedondo';
 /** Letra das etiquetas em mono (identidade FDAIE). */
@@ -46,6 +48,8 @@ export type Tokens = {
   /** Altura mínima de botões e linhas tocáveis (nunca abaixo de 44). */
   touch: (base: number) => number;
   font?: string; fontBold?: string;
+  /** Peso médio (500) da família do texto, quando a família o tem (letra FDAIE). */
+  fontMedium?: string;
   /** Família dos títulos (pontos, grotesca ou do sistema). Mantém o nome antigo `dot`. */
   dot?: string;
   dotSpacing: number;
@@ -59,6 +63,8 @@ export type Tokens = {
   numeral?: string;
   /** Papéis da letra (letra.ts): títulos (o mesmo que `dot`), mono e números (o mesmo que `numeral`). */
   display?: string;
+  /** Display itálico estreito para palavras de destaque (letra FDAIE); sem ele, a letra dos títulos. */
+  displayItalic?: string;
   mono: string;
   /** Escala do texto escolhida em Personalizar, Letra (1 é o tamanho de origem). */
   fontScale: number;
@@ -72,7 +78,9 @@ export function tokensDe(e: Estilo, hairline = 0.5, letra: Letra = LETRA_BASE): 
   const t = TRACO_LARGURA[e.traco] ?? 1;
   const f = FONTES[e.fonte] ?? FONTES.sistema;
   // Títulos leves: o ficheiro normal da família dos títulos (a matriz de pontos só tem um peso).
-  const titulo = letra.peso === 'leve' && e.titulos !== 'pontos' ? familiaNumeros(e.titulos, e.fonte) ?? familiaTitulos(e.titulos, e.fonte) : familiaTitulos(e.titulos, e.fonte);
+  // Na letra FDAIE os números usam o Display; os títulos leves usam o texto a negrito.
+  const leve = e.titulos === 'propria' ? FONTES.propria.negrito : familiaNumeros(e.titulos, e.fonte);
+  const titulo = letra.peso === 'leve' && e.titulos !== 'pontos' ? leve ?? familiaTitulos(e.titulos, e.fonte) : familiaTitulos(e.titulos, e.fonte);
   const mono = e.fonte === 'propria' && PROPRIA_MONO ? PROPRIA_MONO : FONTE_ETIQUETA;
   return {
     r: { s: Math.round(10 * k), m: Math.round(16 * k), l: Math.round(28 * k), xl: Math.round(28 * Math.min(k, 1.1)), pill: e.raio === 'recto' ? 6 : 999 },
@@ -80,7 +88,7 @@ export function tokensDe(e: Estilo, hairline = 0.5, letra: Letra = LETRA_BASE): 
     stroke: t === 0 ? hairline : t,
     sp: (base: number) => Math.round(base * d),
     touch: (base: number) => Math.max(44, Math.round(base * Math.max(0.9, d))),
-    font: f.regular, fontBold: f.negrito ?? f.regular,
+    font: f.regular, fontBold: f.negrito ?? f.regular, fontMedium: f.medio,
     dot: titulo,
     dotSpacing: e.titulos === 'pontos' ? 0.5 : e.titulos === 'grotesca' || e.titulos === 'propria' ? -0.4 : 0,
     dotIsMatrix: e.titulos === 'pontos',
@@ -88,6 +96,7 @@ export function tokensDe(e: Estilo, hairline = 0.5, letra: Letra = LETRA_BASE): 
     label: e.etiquetas === 'mono' ? mono : undefined,
     numeral: familiaNumeros(e.titulos, e.fonte),
     display: titulo,
+    displayItalic: e.titulos === 'propria' && PROPRIA_ITALICO ? PROPRIA_ITALICO : titulo,
     mono,
     fontScale: letra.escala || 1,
     displayWeight: letra.peso,
@@ -112,10 +121,11 @@ export function familiaTitulos(t: Titulos, corpo: FonteId): string | undefined {
 }
 
 /** Estilo de letra de um texto: escolhe o ficheiro negrito em vez de engrossar a letra (que fica borrada). */
-export function estiloLetra(tk: Pick<Tokens, 'font' | 'fontBold'>, weight?: string | number): { fontFamily?: string; fontWeight?: any } {
+export function estiloLetra(tk: Pick<Tokens, 'font' | 'fontBold'> & Partial<Pick<Tokens, 'fontMedium'>>, weight?: string | number): { fontFamily?: string; fontWeight?: any } {
   const w = typeof weight === 'number' ? weight : weight === 'bold' ? 700 : weight ? parseInt(weight, 10) || 400 : 400;
   if (!tk.font) return weight !== undefined ? { fontWeight: weight } : {};
-  return w >= 600 ? { fontFamily: tk.fontBold ?? tk.font, fontWeight: 'normal' } : { fontFamily: tk.font };
+  if (w >= 600) return { fontFamily: tk.fontBold ?? tk.font, fontWeight: 'normal' };
+  return w >= 500 && tk.fontMedium ? { fontFamily: tk.fontMedium, fontWeight: 'normal' } : { fontFamily: tk.font };
 }
 
 /** Paleta do modo activo. */

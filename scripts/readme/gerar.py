@@ -1,234 +1,243 @@
 #!/usr/bin/env python3
-"""Gera as imagens SVG do README do NOTHING, no estilo Ponto.
+"""Gera as imagens SVG do README do FDAIE OS, no estilo da marca FDE/AI (preto, osso e vermelho, letra FDAIE).
 
 Uso: python3 scripts/readme/gerar.py .github/readme
+A letra vem de scripts/readme/fontes (WOFF2 e larguras), preparada por scripts/readme/fontes.py.
+As apps e as versões são lidas de apps/*/package.json, para o README não ficar atrás do código.
 """
-import math
+import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ponto_svg import (TH, W, card, chip, dotgrid, label, matrix, mwidth, svg, text, titulo, tw, wrap)  # noqa: E402
+from marca_svg import (TH, W, barras, cantos, cartao, etiqueta, grelha, matriz, mira, quebrar, svg, texto,  # noqa: E402
+                       titulo, tw)
+
+RAIZ = Path(__file__).resolve().parents[2]
+
+
+def ler_apps():
+    """Nome, versão e descrição de cada app em apps/<pasta>/package.json."""
+    out = {}
+    for p in sorted((RAIZ / 'apps').glob('*/package.json')):
+        d = json.loads(p.read_text(encoding='utf-8'))
+        out[p.parent.name] = {'nome': d.get('nothing', {}).get('nome') or p.parent.name, 'versao': d.get('version', ''),
+                              'descricao': d.get('description', '')}
+    return out
+
+
+APPS = ler_apps()
+# Grupos do README. Cada pasta de apps/ tem de aparecer uma vez (main confirma).
+GRUPOS = [
+    ('Dia a dia', ['agenda', 'tarefas', 'notas', 'relogio', 'correio', 'carteira']),
+    ('Ouvir e ver', ['musica', 'radio', 'streaming', 'anime', 'som']),
+    ('Ler e aprender', ['leitura', 'biblia', 'estudo', 'noticias', 'pdf', 'motivacao']),
+    ('Saúde e família', ['saude', 'treino', 'familia']),
+    ('Ligar e explorar', ['chat', 'navegador', 'mapas', 'ficheiros']),
+    ('Loja e dados', ['store', 'catalogo']),
+]
+N_TEMAS = 46
+N_FUNDOS = 10
 
 
 def hero(t, k):
-    h = 460
-    b = [card(0, 0, W, h, t, 40), dotgrid(18, 18, W - 36, h - 36, 22, t['grid'])]
-    b.append(f'<circle class="pulse" cx="66" cy="76" r="6" fill="{t["red"]}"/>')
-    b.append(label(84, 81, 'Primeiro projecto open source de Rui Costa', t, color=t['red']))
-    b.append(label(W - 64, 81, 'Ecrã inicial', t, 'end', t['ink']))
-    m, nw = matrix('NOTHING', 64, 150, 20, 7.4, t['ink'], cls='in')
-    b.append(m)
-    b.append(f'<circle class="pulse" cx="{64 + nw + 40}" cy="{150 + 6 * 20}" r="11" fill="{t["red"]}"/>')
-    for i, ln in enumerate(wrap('Um ecrã inicial para Android, Huawei e tablets: as suas apps e as do NOTHING, com música, streaming, '
-                                'podcasts, rádio, treino, leitura, Bíblia, mapas, notícias e o assistente FDAIE.', 25, 820)):
-        b.append(text(66, 352 + i * 36, ln, 25, t['muted']))
-    return svg(W, h, ''.join(b), 'gm', 'NOTHING. Primeiro projecto open source de Rui Costa. Um ecrã inicial para Android, Huawei e tablets, '
-               'com as suas apps e as do NOTHING.')
+    h = 520
+    b = [f'<rect width="{W}" height="{h}" rx="14" fill="{t["bg"]}"/>', grelha(0, 0, W, h, 60, t['grid'], 30, 40)]
+    # Círculo vermelho com anel tracejado e mira, como o fundo Grelha.
+    cx, cy, r = 1012, 262, 96
+    b.append(f'<circle cx="{cx}" cy="{cy}" r="{r * 1.55:.0f}" fill="none" stroke="{t["dim"]}" stroke-width="1.5" stroke-dasharray="8 8"/>')
+    b.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{t["red"]}"/>')
+    b.append(mira(cx, cy + r * 1.55, 16, t['red'], 2.5))
+    b.append(mira(1120, 70, 12, t['muted']))
+    b.append(mira(640, 470, 12, t['muted']))
+    b.append(matriz(1040, 420, 6, 4, 14, 2.2, t['dim']))
+    b.append(cantos(28, 28, W - 56, h - 56, 34, t['red'], 3))
+    b.append(etiqueta(72, 92, 'Forward Deployed AI Engineering', t, cor=t['ink']))
+    b.append(texto(68, 226, 'FDAIE OS', 112, t['ink'], 'd', espaco=-2, cls='in'))
+    bb, _ = barras(72 + tw('FDAIE OS', 112, 'd', -2) + 22, 226, 58, t['red'], 'pisca')
+    b.append(bb)
+    for i, ln in enumerate(quebrar('Ecrã inicial para Android e 26 apps, com o agente FDAIE a correr no telefone. '
+                                   'Sem contas obrigatórias, sem publicidade, código aberto.', 26, 660)):
+        b.append(texto(72, 300 + i * 38, ln, 26, t['muted']))
+    bb, lw = barras(72, 444, 14, t['red'])
+    b.append(bb)
+    b.append(etiqueta(72 + lw + 14, 443, 'Think. Engineer. Execute.', t, cor=t['ink']))
+    return svg(W, h, ''.join(b), 'dtm', 'FDAIE OS. Ecrã inicial para Android e 26 apps, com o agente FDAIE no telefone. '
+               'Think. Engineer. Execute.')
 
 
 def botao(t, k):
-    h = 120
-    fg = '#FFFFFF'
-    sub = 'ANDROID 7 OU SUPERIOR, VERSÃO MAIS RECENTE'
-    w = int(128 + max(mwidth('DESCARREGAR APK', 5.4), tw(sub, 14, 'm', 1.4)) + 64)
-    b = [f'<rect x="0" y="0" width="{w}" height="{h}" rx="{h / 2}" fill="{t["red"]}"/>',
-         f'<g transform="translate(58,{h / 2 - 22})"><path d="M22 2 v30 M8 20 l14 14 l14 -14 M4 42 h36" fill="none" '
-         f'stroke="{fg}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>']
-    m, _ = matrix('DESCARREGAR APK', 128, 34, 5.4, 2.1, fg)
-    b.append(m)
-    b.append(text(128, 94, sub, 14, '#FFFFFF', 'm', spacing=1.4,
-                  extra=' opacity="0.85"'))
-    return svg(w, h, ''.join(b), 'm', 'Descarregar o APK do NOTHING')
+    h = 112
+    sub = 'ANDROID 8 OU SUPERIOR, VERSÃO MAIS RECENTE'
+    w = int(120 + max(tw('DESCARREGAR APK', 34, 'd', -0.5), tw(sub, 13, 'm', 2.6)) + 56)
+    b = [f'<rect x="0" y="0" width="{w}" height="{h}" rx="10" fill="{t["red"]}"/>',
+         f'<g transform="translate(46,{h / 2 - 22})"><path d="M22 2 v30 M8 20 l14 14 l14 -14 M4 42 h36" fill="none" '
+         f'stroke="{t["on_red"]}" stroke-width="4" stroke-linecap="square"/></g>',
+         texto(120, 58, 'DESCARREGAR APK', 34, t['on_red'], 'd', espaco=-0.5),
+         texto(120, 86, sub, 13, t['on_red'], 'm', espaco=2.6, extra=' opacity="0.9"')]
+    return svg(w, h, ''.join(b), 'dm', 'Descarregar o APK do FDAIE OS')
 
 
 def numeros(t, k):
-    items = [('16', 'apps do NOTHING'), ('5', 'estilos de ecrã'), ('3', 'tipos de aparelho'), ('MIT', 'licença')]
-    gap = 20
+    itens = [(str(len(APPS)), 'apps, cada uma com versão própria'), (str(N_TEMAS), 'temas completos'),
+             (str(N_FUNDOS), 'fundos gerados no telefone'), ('MIT', 'licença do código')]
+    gap = 16
     cw = (W - 3 * gap) / 4
-    h = 170
+    h = 176
     b = []
-    for i, (n, lab) in enumerate(items):
+    for i, (n, lab) in enumerate(itens):
         x = i * (cw + gap)
-        b.append(card(x, 0, cw, h, t, 26))
-        m, _ = matrix(n, x + 30, 40, 8, 3, t['red'] if i == 0 else t['ink'])
-        b.append(m)
-        b.append(label(x + 30, 136, lab, t))
-    return svg(W, h, ''.join(b), 'm', '16 apps do NOTHING, 5 estilos de ecrã inicial, telefones Android, Huawei e tablets, licença MIT')
+        b.append(cartao(x, 0, cw, h, t))
+        b.append(texto(x + 28, 96, n, 64, t['red'] if i == 0 else t['ink'], 'd', espaco=-1.5))
+        for j, ln in enumerate(quebrar(lab.upper(), 13, cw - 56, 'm', 2.6)):
+            b.append(etiqueta(x + 28, 134 + j * 20, ln, t, tamanho=13))
+        if i == 0:
+            b.append(cantos(x + 10, 10, cw - 20, h - 20, 14, t['red'], 2))
+    return svg(W, h, ''.join(b), 'dm', f'{len(APPS)} apps, {N_TEMAS} temas, {N_FUNDOS} fundos gerados, licença MIT')
 
 
-PASSOS = [('Descarregar', 'No telefone, toque em Descarregar APK.'),
+PASSOS = [('Descarregar', 'No telefone, toque em Descarregar APK ou use o Obtainium.'),
           ('Permitir', 'Autorize instalar apps desconhecidas quando o Android pedir.'),
           ('Instalar', 'Se o Play Protect avisar, toque em Instalar mesmo assim.'),
-          ('Ecrã inicial', 'Escolha o NOTHING como ecrã inicial quando a app pedir.')]
+          ('Ecrã inicial', 'Escolha o FDAIE OS como ecrã inicial quando a app pedir.')]
 
 
 def passos(t, k):
-    gap, pad = 20, 30
+    gap, pad = 16, 28
     cw = (W - 3 * gap) / 4
-    h = 300
+    h = 280
     b = []
-    for i, (tit, body) in enumerate(PASSOS):
+    for i, (tit, corpo) in enumerate(PASSOS):
         x = i * (cw + gap)
-        b.append(card(x, 0, cw, h, t, 26))
-        m, _ = matrix(f'0{i + 1}', x + pad, 36, 7, 2.6, t['red'] if i == 0 else t['ink'])
-        b.append(m)
+        b.append(cartao(x, 0, cw, h, t))
+        b.append(texto(x + pad, 82, f'0{i + 1}', 52, t['red'] if i == 0 else t['ink'], 'd', espaco=-1))
         if i < 3:
-            b.append(f'<path d="M{x + cw - 46} 60 h18 m-7 -7 l7 7 l-7 7" fill="none" stroke="{t["dim"]}" stroke-width="2" '
-                     'stroke-linecap="round" stroke-linejoin="round"/>')
-        b.append(text(x + pad, 140, tit, 25, t['ink']))
-        for j, ln in enumerate(wrap(body, 19, cw - 2 * pad)):
-            b.append(text(x + pad, 184 + j * 28, ln, 19, t['muted']))
-    alt = 'Instalar em quatro passos. ' + ' '.join(f'{i + 1}. {a}: {b_}' for i, (a, b_) in enumerate(PASSOS))
-    return svg(W, h, ''.join(b), 'gm', alt)
+            b.append(f'<path d="M{x + cw - 50} 64 h20 m-8 -8 l8 8 l-8 8" fill="none" stroke="{t["muted"]}" stroke-width="2"/>')
+        b.append(texto(x + pad, 136, tit, 24, t['ink'], 'b'))
+        for j, ln in enumerate(quebrar(corpo, 18, cw - 2 * pad)):
+            b.append(texto(x + pad, 176 + j * 27, ln, 18, t['muted']))
+    alt = 'Instalar em quatro passos. ' + ' '.join(f'{i + 1}. {a}: {c}' for i, (a, c) in enumerate(PASSOS))
+    return svg(W, h, ''.join(b), 'dtbm', alt)
 
 
-MODULOS = [('FDAIE', 'Assistente local que age no telefone', False),
-           ('Música', 'Música, podcasts, audiolivros e histórias', False),
-           ('Rádio', 'Rádios de Angola, Portugal e Brasil', False),
-           ('Streaming', 'Filmes de domínio público, séries e TV', False),
-           ('Treino', 'Planos, sessão guiada e progresso', True),
-           ('Leitura', 'Livros de domínio público com marcador', True),
-           ('Bíblia', 'Almeida 1911 e planos de leitura', False),
-           ('Mapas', 'Tempo e lugares perto de si', False),
-           ('Notícias', 'Angola, mundo, tecnologia e espaço', False),
-           ('Motivação', 'Frase e desafio do dia', True),
-           ('Conversas', 'Mensagens cifradas ponta a ponta', False),
-           ('Tema Ponto', 'Fundos, ícones e widgets', True),
-           ('Navegador', 'Web com pesquisa privada', False),
-           ('Calendário', 'Eventos do aparelho num mês em pontos', True),
-           ('Correio', 'Mensagens novas das apps de email', True),
-           ('Central', 'Notificações e controlo do telefone', True)]
+def apps(t, k):
+    gap, pad = 16, 26
+    cols = 3
+    cw = (W - (cols - 1) * gap) / cols
+    altura = [92 + len(ids) * 34 + 20 for _, ids in GRUPOS]
+    linhas = [max(altura[i:i + cols]) for i in range(0, len(GRUPOS), cols)]
+    h = sum(linhas) + gap * (len(linhas) - 1)
+    b = []
+    y = 0
+    for li, lh in enumerate(linhas):
+        for ci in range(cols):
+            gi = li * cols + ci
+            if gi >= len(GRUPOS):
+                break
+            nome, ids = GRUPOS[gi]
+            x = ci * (cw + gap)
+            b.append(cartao(x, y, cw, lh, t))
+            bb, lw = barras(x + pad, y + 46, 14, t['red'])
+            b.append(bb)
+            b.append(etiqueta(x + pad + lw + 12, y + 45, nome, t, cor=t['ink']))
+            b.append(etiqueta(x + cw - pad, y + 45, f'{len(ids):02d}', t, 'end'))
+            b.append(f'<line x1="{x + pad}" y1="{y + 66}" x2="{x + cw - pad}" y2="{y + 66}" stroke="{t["line"]}" stroke-width="1"/>')
+            for j, a in enumerate(ids):
+                yy = y + 100 + j * 34
+                b.append(texto(x + pad, yy, APPS[a]['nome'], 20, t['ink'], 'b'))
+                b.append(texto(x + cw - pad, yy - 1, f'v{APPS[a]["versao"]}', 13, t['muted'], 'm', 'end', espaco=1))
+        y += lh + gap
+    alt = 'As apps do FDAIE OS. ' + ' '.join(f'{n}: ' + ', '.join(APPS[a]['nome'] for a in ids) + '.' for n, ids in GRUPOS)
+    return svg(W, h, ''.join(b), 'bm', alt)
 
 
-def modulos(t, k):
+DESTAQUES = [('Personalizar', 'Tema, cores, letra, fundo, ícones, widgets, disposição, teclado e centro num só ecrã, com pré-visualização e Desfazer.'),
+             ('Letra FDAIE', 'Tipografia própria derivada de letras livres: Display pesado, texto, itálico estreito e mono.'),
+             ('Centro próprio', 'Notificações e controlos desenhados pelo FDAIE OS, com o tema e a letra escolhidos.'),
+             ('Apps como apps reais', 'Cada app abre na sua tarefa do Android, com cartão nos Recentes e ícone próprio.'),
+             ('Agente local', 'O FDAIE percebe pedidos em português e age nas apps, com modelo no telefone ou sem modelo.'),
+             ('Família com consentimento', 'Localização, lugares e tempo de ecrã só com a aceitação de cada membro, cifrado ponta a ponta.'),
+             ('Teclado', 'Teclado próprio em Kotlin, com as cores do tema e sem internet.'),
+             ('Fundos animados', 'Grelha, faixa, desenho técnico e as três barras, e cenas vivas que reagem ao toque.')]
+
+
+def destaques(t, k):
     gap, pad = 16, 26
     cols = 4
     cw = (W - (cols - 1) * gap) / cols
-    ch = 190
-    rows = math.ceil(len(MODULOS) / cols)
-    h = rows * ch + (rows - 1) * gap
+    ch = 236
+    linhas = (len(DESTAQUES) + cols - 1) // cols
+    h = linhas * ch + (linhas - 1) * gap
     b = []
-    for i, (nome, desc, off) in enumerate(MODULOS):
+    for i, (tit, corpo) in enumerate(DESTAQUES):
         x = (i % cols) * (cw + gap)
         y = (i // cols) * (ch + gap)
-        b.append(card(x, y, cw, ch, t, 24))
-        m, _ = matrix(nome[0], x + pad, y + 28, 5, 1.9, t['red'] if nome == 'Tema Ponto' else t['ink'])
-        b.append(m)
-        b.append(label(x + cw - pad, y + 46, f'{i + 1:02d}', t, 'end'))
-        b.append(text(x + pad, y + 108, nome, 22, t['ink']))
-        for j, ln in enumerate(wrap(desc, 16, cw - 2 * pad)[:2]):
-            b.append(text(x + pad, y + 138 + j * 22, ln, 16, t['muted']))
-        if off:
-            b.append(f'<circle cx="{x + cw - pad - 4}" cy="{y + 103}" r="4" fill="{t["red"]}"/>')
-    alt = 'Módulos: ' + '; '.join(f'{n}: {d}' for n, d, _ in MODULOS) + '. O ponto vermelho indica que funciona sem internet.'
-    return svg(W, h, ''.join(b), 'gm', alt)
+        b.append(cartao(x, y, cw, ch, t))
+        b.append(etiqueta(x + pad, y + 40, f'{i + 1:02d}', t, cor=t['red']))
+        b.append(mira(x + cw - pad - 8, y + 35, 8, t['muted']))
+        tl = quebrar(tit, 22, cw - 2 * pad, 'b')
+        for j, ln in enumerate(tl):
+            b.append(texto(x + pad, y + 80 + j * 28, ln, 22, t['ink'], 'b'))
+        y0 = y + 80 + len(tl) * 28 + 6
+        for j, ln in enumerate(quebrar(corpo, 16, cw - 2 * pad)[:5]):
+            b.append(texto(x + pad, y0 + j * 23, ln, 16, t['muted']))
+    alt = 'Destaques. ' + ' '.join(f'{a}: {c}' for a, c in DESTAQUES)
+    return svg(W, h, ''.join(b), 'tbm', alt)
 
 
-def widgets(t, k):
-    """Representação dos cinco widgets nativos do tema Ponto."""
-    gap = 20
-    h = 420
-    b = []
-    # relógio
-    x, w1 = 0, 380
-    b.append(card(x, 0, w1, 260, t, 130))
-    s = '14 39'
-    mw = mwidth(s, 11)
-    m, _ = matrix(s, x + w1 / 2 - mw / 2, 82, 11, 4.2, t['ink'])
-    b.append(m)
-    b.append(f'<circle class="pulse" cx="{x + w1 / 2}" cy="{82 + 2 * 11}" r="4" fill="{t["red"]}"/>')
-    b.append(f'<circle class="pulse" cx="{x + w1 / 2}" cy="{82 + 4 * 11}" r="4" fill="{t["red"]}"/>')
-    b.append(label(x + w1 / 2, 206, 'Sáb, 26 Dez', t, 'middle'))
-    # leitor
-    x2 = w1 + gap
-    w2 = W - x2
-    b.append(card(x2, 0, w2, 260, t, 36))
-    b.append(f'<rect x="{x2 + 32}" y="32" width="196" height="196" rx="24" fill="{t["soft"]}"/>')
-    b.append(dotgrid(x2 + 40, 40, 180, 180, 15, t['dim'], 2))
-    b.append(f'<circle cx="{x2 + 130}" cy="130" r="26" fill="{t["red"]}"/>')
-    b.append(label(x2 + 262, 66, 'A tocar', t))
-    b.append(text(x2 + 262, 112, 'Rádio em directo', 30, t['ink']))
-    b.append(text(x2 + 262, 146, 'Leitor do NOTHING', 20, t['muted']))
-    bar_w = w2 - 262 - 40
-    b.append(f'<line x1="{x2 + 262}" y1="184" x2="{x2 + 262 + bar_w}" y2="184" stroke="{t["off"]}" stroke-width="6" stroke-linecap="round"/>')
-    b.append(f'<line x1="{x2 + 262}" y1="184" x2="{x2 + 262 + bar_w * .42}" y2="184" stroke="{t["red"]}" stroke-width="6" stroke-linecap="round"/>')
-    cx0 = x2 + 262
-    ink = t['ink']
-    b.append(f'<path d="M{cx0} 214 v22 M{cx0 + 20} 214 l-14 11 l14 11 z" fill="{ink}" stroke="{ink}" stroke-width="2" stroke-linejoin="round"/>')
-    b.append(f'<circle cx="{cx0 + 80}" cy="225" r="22" fill="{ink}"/>')
-    b.append(f'<path d="M{cx0 + 73} 215 v20 M{cx0 + 87} 215 v20" stroke="{t["card"]}" stroke-width="4" stroke-linecap="round"/>')
-    b.append(f'<path d="M{cx0 + 160} 214 v22 M{cx0 + 140} 214 l14 11 l-14 11 z" fill="{ink}" stroke="{ink}" stroke-width="2" stroke-linejoin="round"/>')
-    # semana
-    y3 = 280
-    w3 = 560
-    b.append(card(0, y3, w3, 140, t, 30))
-    dias = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D']
-    nivel = [3, 5, 2, 6, 4, 6, 1]
-    for i, (d, n) in enumerate(zip(dias, nivel)):
-        cx = 50 + i * 70
-        for j in range(6):
-            on = j < n
-            col = (t['red'] if i == 5 else t['ink']) if on else t['off']
-            b.append(f'<circle cx="{cx}" cy="{y3 + 104 - j * 13}" r="4.4" fill="{col}"/>')
-        b.append(text(cx, y3 + 30, d, 14, t['muted'], 'm', 'middle'))
-    # bateria
-    x4 = w3 + gap
-    w4 = 300
-    b.append(card(x4, y3, w4, 140, t, 70))
-    s = '86'
-    m, _ = matrix(s, x4 + 40, y3 + 40, 8.5, 3.2, t['ink'])
-    b.append(m)
-    b.append(label(x4 + 160, y3 + 64, 'Bateria', t))
-    b.append(label(x4 + 160, y3 + 92, 'A carregar', t, color=t['red']))
-    # pesquisa
-    x5 = x4 + w4 + gap
-    w5 = W - x5
-    b.append(card(x5, y3, w5, 140, t, 70))
-    b.append(f'<circle cx="{x5 + 64}" cy="{y3 + 66}" r="15" fill="none" stroke="{ink}" stroke-width="3"/>')
-    b.append(f'<path d="M{x5 + 75} {y3 + 77} l12 12" stroke="{ink}" stroke-width="3" stroke-linecap="round"/>')
-    b.append(label(x5 + 104, y3 + 77, 'Pesquisar', t))
-    alt = 'Os cinco widgets nativos do tema Ponto: relógio, leitor de música, semana, bateria e pesquisa.'
-    return svg(W, h, ''.join(b), 'gm', alt)
-
-
-PRINCIPIOS = [('Nunca simula instalações', 'Quando falta uma app, o NOTHING avisa e abre a loja oficial, a página oficial ou uma alternativa interna.'),
-              ('Só fontes públicas e legais', 'APIs públicas documentadas, conteúdo de domínio público e serviços oficiais. Nada protegido sem licença.'),
-              ('Sem segredos no código', 'Chaves ficam no servidor ou no ficheiro de ambiente. O repositório não guarda credenciais.'),
-              ('Funciona sem internet quando pode', 'Cache, última versão guardada e conteúdo próprio quando uma fonte falha.')]
+PRINCIPIOS = [('Privacidade', 'Os dados ficam no telefone por omissão. Sem contas obrigatórias, sem publicidade, sem rastreio.'),
+              ('Agente no telefone', 'O FDAIE corre no aparelho. A conversa, a memória e as tarefas não saem do telefone.'),
+              ('Código aberto', 'Licença MIT. Letras SIL OFL. Cada dependência com licença verificada.'),
+              ('Fontes legais', 'APIs públicas, domínio público e serviços oficiais. Nunca simula instalações de outras apps.')]
 
 
 def principios(t, k):
-    gap, pad = 20, 34
+    gap, pad = 16, 32
     cw = (W - gap) / 2
-    ch = 220
+    ch = 196
     h = 2 * ch + gap
     b = []
-    for i, (tit, body) in enumerate(PRINCIPIOS):
+    for i, (tit, corpo) in enumerate(PRINCIPIOS):
         x = (i % 2) * (cw + gap)
         y = (i // 2) * (ch + gap)
-        b.append(card(x, y, cw, ch, t, 26))
-        b.append(f'<circle cx="{x + pad + 5}" cy="{y + 50}" r="6" fill="{t["red"]}"/>')
-        b.append(text(x + pad + 24, y + 58, tit, 24, t['ink']))
-        for j, ln in enumerate(wrap(body, 19, cw - 2 * pad)):
-            b.append(text(x + pad, y + 112 + j * 28, ln, 19, t['muted']))
-    alt = 'Princípios. ' + ' '.join(f'{a}: {b_}' for a, b_ in PRINCIPIOS)
-    return svg(W, h, ''.join(b), 'g', alt)
+        b.append(cartao(x, y, cw, ch, t))
+        bb, lw = barras(x + pad, y + 58, 18, t['red'])
+        b.append(bb)
+        b.append(texto(x + pad + lw + 16, y + 58, tit, 26, t['ink'], 'b'))
+        for j, ln in enumerate(quebrar(corpo, 19, cw - 2 * pad)):
+            b.append(texto(x + pad, y + 106 + j * 28, ln, 19, t['muted']))
+    alt = 'Princípios. ' + ' '.join(f'{a}: {c}' for a, c in PRINCIPIOS)
+    return svg(W, h, ''.join(b), 'tb', alt)
 
 
-SECCOES = [('instalar', 'INSTALAR'), ('modulos', 'APPS DO NOTHING'), ('ecra', 'ECRÃ INICIAL'), ('tema', 'TEMA PONTO'), ('principios', 'PRINCÍPIOS'),
-           ('documentacao', 'DOCUMENTAÇÃO')]
+def logo(t, k):
+    s = 192
+    b = [f'<rect x="0.5" y="0.5" width="{s - 1}" height="{s - 1}" rx="36" fill="{t["bg"]}" stroke="{t["line"]}"/>',
+         cantos(22, 22, s - 44, s - 44, 22, t['red'], 4),
+         texto(s / 2, 112, 'FDAIE', 44, t['ink'], 'd', 'middle', espaco=-1)]
+    bb, lw = barras(0, 0, 18, t['red'])
+    b.append(f'<g transform="translate({s / 2 - lw / 2:.1f},146)">{bb}</g>')
+    return svg(s, s, ''.join(b), 'd', 'Logótipo do FDAIE OS: a palavra FDAIE e as três barras vermelhas')
+
+
+SECCOES = [('instalar', 'Instalar'), ('apps', 'Apps'), ('destaques', 'Destaques'), ('principios', 'Princípios'),
+           ('aparelhos', 'Aparelhos'), ('documentacao', 'Documentação')]
 
 
 def main(out):
     out.mkdir(parents=True, exist_ok=True)
+    todos = {p.parent.name for p in (RAIZ / 'apps').glob('*/package.json')}
+    agrupados = [a for _, ids in GRUPOS for a in ids]
+    if sorted(agrupados) != sorted(todos):
+        sys.exit(f'GRUPOS não bate certo com apps/: faltam {sorted(todos - set(agrupados))}, a mais {sorted(set(agrupados) - todos)}')
     for k, t in TH.items():
-        for name, fn in [('hero', hero), ('botao', botao), ('numeros', numeros), ('passos', passos),
-                         ('modulos', modulos), ('widgets', widgets), ('principios', principios)]:
-            (out / f'{name}-{k}.svg').write_text(fn(t, k), encoding='utf-8')
+        for nome, fn in [('hero', hero), ('botao', botao), ('numeros', numeros), ('passos', passos), ('apps', apps),
+                         ('destaques', destaques), ('principios', principios), ('logo', logo)]:
+            (out / f'{nome}-{k}.svg').write_text(fn(t, k), encoding='utf-8')
         for i, (slug, s) in enumerate(SECCOES, 1):
             (out / f'titulo-{slug}-{k}.svg').write_text(titulo(t, i, s), encoding='utf-8')
+    print(f'{len(list(out.glob("*.svg")))} imagens em {out}')
 
 
 if __name__ == '__main__':
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]) if len(sys.argv) > 1 else RAIZ / '.github' / 'readme')

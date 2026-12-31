@@ -44,12 +44,15 @@ describe('valores dos ecrãs', () => {
   test('cada letra incluída tem o ficheiro e a licença em assets/fonts', () => {
     const dir = path.join(__dirname, '..', 'assets', 'fonts');
     const app = fs.readFileSync(path.join(__dirname, '..', 'App.tsx'), 'utf8');
+    const propria = fs.readFileSync(path.join(__dirname, '..', 'packages', 'core', 'temas', 'letraPropriaFicheiros.ts'), 'utf8');
     for (const f of Object.values(FONTES)) {
-      for (const fam of [f.regular, f.negrito].filter(Boolean) as string[]) {
-        expect(app).toContain(fam.includes('-') ? `'${fam}':` : `${fam}:`);
+      for (const fam of [f.regular, f.negrito, f.medio].filter(Boolean) as string[]) {
+        // A letra FDAIE (Propria-*) regista-se em App.tsx por letraPropriaFicheiros.ts.
+        if (fam.startsWith('Propria-')) expect(propria).toContain(`'${fam}':`);
+        else expect(app).toContain(fam.includes('-') ? `'${fam}':` : `${fam}:`);
       }
     }
-    for (const lic of ['OFL-DotoRedondo.txt', 'OFL-SpaceGrotesk.txt', 'OFL-Outfit.txt', 'OFL-IBMPlexSans.txt', 'OFL-JetBrainsMono.txt']) {
+    for (const lic of ['OFL-DotoRedondo.txt', 'OFL-SpaceGrotesk.txt', 'OFL-Outfit.txt', 'OFL-IBMPlexSans.txt', 'OFL-JetBrainsMono.txt', 'LICENCA-Propria.txt']) {
       expect(fs.readFileSync(path.join(dir, lic), 'utf8')).toMatch(/SIL Open Font License/);
     }
     for (const m of app.matchAll(/require\('\.\/assets\/fonts\/([^']+)'\)/g)) expect(fs.existsSync(path.join(dir, m[1]))).toBe(true);

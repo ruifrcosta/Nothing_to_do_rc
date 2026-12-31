@@ -4,4 +4,11 @@
  * Vazio enquanto não houver ficheiros Propria-*.ttf ou Propria-*.otf em assets/fonts.
  */
 
-export const FICHEIROS_LETRA_PROPRIA: Record<string, number> = {};
+export const FICHEIROS_LETRA_PROPRIA: Record<string, number> = {
+  'Propria-Regular': require('../../../assets/fonts/Propria-Regular.ttf'),
+  'Propria-Medium': require('../../../assets/fonts/Propria-Medium.ttf'),
+  'Propria-Bold': require('../../../assets/fonts/Propria-Bold.ttf'),
+  'Propria-Display': require('../../../assets/fonts/Propria-Display.ttf'),
+  'Propria-Italic': require('../../../assets/fonts/Propria-Italic.ttf'),
+  'Propria-Mono': require('../../../assets/fonts/Propria-Mono.ttf'),
+};

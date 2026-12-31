@@ -271,7 +271,8 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
   const pullTop = useRef(false);
   const letterRef = useRef<string | null>(null);
   const PAD = prefs.margin ?? 20;
-  const rowH = icon + 16 + (labels ? labelSize + 12 : 0);
+  // Altura da linha: ícone, margens e a linha inteira do nome (1,45 da letra), para os descendentes (g, p) não ficarem cortados.
+  const rowH = icon + 20 + (labels ? Math.round(labelSize * 1.45) + 12 : 0);
 
   useEffect(() => { if (active) getUsage().then((u) => setUsage({ ...u })).catch(() => {}); }, [active]);
   // Ícones: ao abrir a gaveta, os desenhos de traço fino visíveis repetem a animação curta, depois da mola assentar.

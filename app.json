@@ -43,7 +43,19 @@
       "bundler": "metro"
     },
     "plugins": [
-      "expo-font",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/Propria-Regular.ttf",
+            "./assets/fonts/Propria-Medium.ttf",
+            "./assets/fonts/Propria-Bold.ttf",
+            "./assets/fonts/Propria-Display.ttf",
+            "./assets/fonts/Propria-Italic.ttf",
+            "./assets/fonts/Propria-Mono.ttf"
+          ]
+        }
+      ],
       [
         "expo-notifications",
         {

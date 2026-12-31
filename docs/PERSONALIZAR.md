@@ -55,8 +55,8 @@ Capturas da exportação web (412 x 915, densidade 2,625) em `/tmp/perso-shots`,
 | --- | --- |
 | Estilo | Estilos completos num toque, por grupos (Mínimo, Lista, Mosaico, Widgets, Tipográfico): tema, disposição, posições e widgets. Os meus estilos (guardados). Afinar: cantos, superfícies, densidade, linhas, assinatura, movimento, por cima do tema |
 | Cores | Modo (automático, claro, escuro), paleta (temas por família), cor de destaque (do tema, do fundo, 16 cores, qualquer matiz, tons, código) e verificação de contraste |
-| Letra | Pares de letras com amostra (títulos, texto, números), tamanho do texto, peso dos títulos, matriz de pontos e a letra própria quando estiver incluída |
-| Fundo | Cor do tema, gerado (seis desenhos, densidade, grão, outra variação), animado (quatro cenas, densidade, velocidade, fotogramas, toque), fotografia (galeria ou imagens dos temas, escurecer, desfocar), do Android; onde (início, bloqueio, os dois), ligação entre tema e fundo, só no FDAIE |
+| Letra | Pares de letras com amostra (títulos, texto, números), com a letra FDAIE primeiro, tamanho do texto, peso dos títulos e matriz de pontos |
+| Fundo | Cor do tema, gerado (dez desenhos, os quatro primeiros da marca FDE/AI, densidade, grão, outra variação), animado (quatro cenas, densidade, velocidade, fotogramas, toque), fotografia (galeria ou imagens dos temas, escurecer, desfocar), do Android; onde (início, bloqueio, os dois), ligação entre tema e fundo, só no FDAIE |
 | Ícones | Forma, tamanho, nomes e tamanho dos nomes, estilo das apps instaladas, pacote de ícones, gerar de novo |
 | Widgets | Páginas (nova, apagar), widget escolhido (tamanho, tirar), juntar widgets por família ou pesquisa |
 | Disposição | No Início: disposições por grupo, grelha, densidade, posições do relógio, da barra FDAIE e da barra de apps, apps e fundo da barra, margem, cantos, transparência, desfocagem. No Bloqueio: os oito estilos do bloqueio |
@@ -91,20 +91,34 @@ Um só sítio resolve os quatro papéis da letra: `packages/core/temas/letra.ts`
 
 Para usar o tamanho escolhido nos textos, os componentes de texto (`T` e `Dot` em packages/ui) multiplicam o tamanho por `theme.fontScale`. Esta ligação fica para a biblioteca de componentes.
 
-### Letra própria
+### Letra própria (letra FDAIE)
 
-O FDAIE está pronto para a tipografia própria que o Rui vai enviar:
+A letra FDAIE está incluída e é a letra do tema de origem (docs/os/IDENTIDADE-FDAIE.md, secção Letra FDAIE). O lugar da letra própria aceita seis ficheiros em `assets/fonts` (TTF de preferência; o centro nativo lê TTF e OTF):
 
-1. Ponha os ficheiros em `assets/fonts` com estes nomes (TTF de preferência; o centro nativo lê TTF e OTF):
-   - `Propria-Regular.ttf`: texto (obrigatório, ou o Display);
-   - `Propria-Bold.ttf`: texto a negrito e títulos;
-   - `Propria-Display.ttf`: títulos e números grandes;
-   - `Propria-Mono.ttf`: etiquetas, datas e metadados.
-2. Junte a licença em `assets/fonts/LICENCA-Propria.txt`.
-3. Corra `node scripts/letra-propria.mjs`. O guião lê o nome da família dentro do ficheiro e escreve `packages/core/temas/letraPropria.ts` e `letraPropriaFicheiros.ts`; App.tsx regista os ficheiros com os nomes `Propria-*`.
-4. O par "Letra própria" aparece em Personalizar, Letra, com o nome da família. Sem ficheiros, a opção não aparece e qualquer escolha antiga cai na letra do tema.
+| Ficheiro | Papel | Obrigatório |
+|---|---|---|
+| `Propria-Regular.ttf` | texto | sim (ou o Display) |
+| `Propria-Medium.ttf` | texto médio (peso 500): botões, linhas | não |
+| `Propria-Bold.ttf` | texto a negrito, títulos leves | não |
+| `Propria-Display.ttf` | títulos, relógio e números grandes | não |
+| `Propria-Italic.ttf` | palavras de destaque em itálico estreito (`displayItalic`) | não |
+| `Propria-Mono.ttf` | etiquetas, datas e metadados | não |
 
-`node scripts/letra-propria.mjs --verificar` confirma que os ficheiros gerados batem certo com `assets/fonts` (o teste corre-o). No centro nativo, a escolha `propria` procura `Propria-Regular` e `Propria-Bold` em `assets/fonts` ou nos recursos raw da app (`CentroVistas.kt`). O teclado nativo continua a usar a letra do sistema nas teclas e a de pontos na barra, com qualquer escolha.
+Com a licença em `assets/fonts/LICENCA-Propria.txt`.
+
+Para reconstruir a letra FDAIE (fontTools num venv em /tmp):
+
+```sh
+python3 -m venv /tmp/fvenv && /tmp/fvenv/bin/pip install fonttools
+/tmp/fvenv/bin/python scripts/letra-fdaie/construir.py   # descarrega Archivo e JetBrains Mono de google/fonts
+node scripts/letra-propria.mjs
+```
+
+O guião `construir.py` pára se a licença de uma base declarar um Reserved Font Name, escreve os seis ficheiros com datas fixas (a mesma construção dá os mesmos bytes), a licença e o FONTLOG. Para trocar por outra tipografia, ponha os ficheiros com os mesmos nomes e corra `node scripts/letra-propria.mjs`: o guião lê o nome da família dentro do ficheiro e escreve `packages/core/temas/letraPropria.ts` e `letraPropriaFicheiros.ts`; App.tsx regista os ficheiros com os nomes `Propria-*`, e o plugin `expo-font` em app.json põe-nos em `assets/fonts` do Android para o código nativo. Sem ficheiros, o par desaparece e qualquer escolha antiga cai na letra do tema.
+
+Em Personalizar, Letra, o par da letra própria aparece primeiro com o nome da família (FDAIE). O par de 2026 (Space Grotesk e IBM Plex) chama-se agora Clássica e mantém o id `fdaie`, para as escolhas já guardadas.
+
+`node scripts/letra-propria.mjs --verificar` confirma que os ficheiros gerados batem certo com `assets/fonts` (o teste corre-o). No centro nativo, a escolha `propria` usa `Propria-Regular` e `Propria-Bold` no texto e `Propria-Display` nos títulos (`CentroVistas.kt`). O teclado nativo continua a usar a letra do sistema nas teclas e a de pontos na barra, com qualquer escolha.
 
 ## 4. O que saiu
 
@@ -125,5 +139,5 @@ A galeria e o editor de temas em `packages/services/temas/ui.tsx` continuam nas 
 - Arrastar widgets na pré-visualização com o dedo e a folha com mola a 60 fotogramas num telefone médio.
 - Fundo animado na pré-visualização a reagir ao toque (vista nativa `FundoAnimadoView`).
 - Escolher fotografia da galeria (o rascunho guarda o endereço e só aplica em Aplicar).
-- Bloqueio desenhado pelo Android com o estilo escolhido, teclado com as cores do rascunho e centro com a letra própria (depois dos ficheiros).
+- Bloqueio desenhado pelo Android com o estilo escolhido, teclado com as cores do rascunho e centro com a letra FDAIE (ficheiros postos em assets/fonts pelo expo-font).
 - Tempo de abertura medido no telefone (objectivo: menos de 300 ms até à pré-visualização).

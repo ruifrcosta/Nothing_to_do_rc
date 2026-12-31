@@ -82,7 +82,7 @@ Escolha exclusiva entre duas a quatro vistas (Dia, Semana, Mês; Com separadores
 - Não: dentro de `Chips` (precisa da largura do contentor); mais de quatro opções.
 
 ### Tabs
-Separadores em texto com o traço de destaque debaixo do activo: secções do mesmo ecrã (Hoje, Próximas, Feitas).
+Separadores em texto com a barra activa (`BarraActiva`) debaixo do activo: secções do mesmo ecrã (Hoje, Próximas, Feitas).
 - Props: `tabs` (`[chave, nome, contagem?][]`), `value`, `onChange`, `scroll`, `style`.
 
 ### Field
@@ -139,7 +139,7 @@ Aviso flutuante no fundo (toast), com acção opcional (Desfazer). Confirma o qu
 - Texto comum das apps em `packages/services/ui-apps` (`SoNaApp`, `erroComDica`).
 
 ### SectionTitle
-Título de secção na etiqueta do tema (mono maiúscula) com a assinatura (Cursor, ponto ou nada). Acção opcional à direita. Cabeçalho para o TalkBack.
+Título de secção na etiqueta do tema (mono maiúscula) com a assinatura (as três barras nos temas FDAIE, Cursor, ponto ou nada). Acção opcional à direita. Cabeçalho para o TalkBack.
 
 ### Progress
 Barra fina de progresso, determinada (0 a 1) ou indeterminada. `tone`: accent, ink, success, danger. Papel de barra de progresso com a percentagem.
@@ -161,6 +161,18 @@ Botão flutuante na cor de destaque, em baixo à direita: a acção de criar num
 
 ### Movimento: Stagger, HeroFade, CountUp, PressScale
 Entrada em cascata (só os três primeiros esperam), troca suave de herói, número que conta, pressionável com escala e vibração para peças próprias.
+
+### Motivos da marca: TresBarras, Mira, Enquadrar, BarraActiva (`packages/ui/marca.tsx`)
+
+Motivos da marca FDE/AI, só nos temas da família FDAIE (`usaMarca(theme)`); nos outros temas desaparecem ou voltam ao traço do tema. Nenhum é tocável nem lido pelo TalkBack.
+
+- `TresBarras altura`: as três barras inclinadas a 22 graus (///) na cor de destaque. Usadas pelo `SectionTitle`, no cabeçalho do ecrã inicial e na abertura.
+- `Mira tamanho`: cruz fina, como as marcas de registo.
+- `Enquadrar`: cantos em L à volta do conteúdo (cima à esquerda e baixo à direita, ou os quatro com `todos`).
+- `BarraActiva on`: barra do item activo, recta e de 3 pt nos temas FDAIE; usada pelos `Tabs`.
+- `espacoEtiqueta(theme, size)`: espaçamento largo das etiquetas em mono (0,2 da letra) nos temas FDAIE.
+
+Não usar mais do que um motivo por zona do ecrã, e nunca como única pista de estado.
 
 ## Medidas (`tokens.ts`)
 

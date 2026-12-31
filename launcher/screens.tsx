@@ -30,6 +30,7 @@ import { isNewLayout, positionsOf } from './home/ecra/disposicoes';
 import { ClockBlock, DockRail, FloatingBar, HiddenDock, NewLayoutHome } from './home/ecra/disposicoesUi';
 import { useFundoSegueTema, useToqueNoFundo } from './home/fundosUi';
 import { Etiqueta, Marca, Numeral } from '@nothing/ui/assinatura';
+import { Enquadrar, TresBarras, usaMarca } from '@nothing/ui/marca';
 import { AbrirPersonalizar, AmbientesSettings, IrPersonalizar, LinhaPersonalizar } from './personalizar/definicoes';
 import { WidgetFeeders } from './home/ecra/dados';
 import { DrawerOverlay, DrawerPanel, homeStyleFor, useDrawerEntries, useDrawerMotion } from './home/drawer';
@@ -284,6 +285,7 @@ function HomeInner() {
         <Pressable onPress={() => go('assistant')} onLongPress={() => { tap('select'); showRecents(); }} delayLongPress={400} accessibilityRole="button" accessibilityLabel="Falar com o FDAIE" accessibilityHint="Toque sem largar para ver as apps recentes" hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
           <Marca size={14} />
           <Etiqueta size={12} color={theme.ink} style={{ letterSpacing: 3 }}>FDAIE</Etiqueta>
+          {usaMarca(theme) && <TresBarras altura={10} />}
         </Pressable>
         <View style={{ flexDirection: 'row' }}>
           {iconBtn('Pesquisar em tudo', () => go(null, 'search'), searchGlyph, 'search')}
@@ -295,7 +297,7 @@ function HomeInner() {
       ) : pos.clock !== 'escondido' && (
         <View style={{ alignItems: pos.clock === 'centro' ? 'center' : 'flex-start', paddingVertical: pos.clock === 'centro' ? 16 : 0 }}>
           <Pressable onLongPress={() => setPicker(true)} delayLongPress={400} accessibilityRole="button" accessibilityLabel="Relógio. Toque sem largar para mudar o estilo do ecrã inicial" style={{ paddingTop: style === 'minimal' ? 24 : 8 }}>
-            {style === 'minimal' || pos.clock === 'centro' ? <Clock big /> : <Clock />}
+            <Enquadrar tamanho={12} folga={8}>{style === 'minimal' || pos.clock === 'centro' ? <Clock big /> : <Clock />}</Enquadrar>
           </Pressable>
           <Etiqueta size={12} upper={false} style={{ marginTop: 4 }}>{`${greeting()}, ${date}`}</Etiqueta>
         </View>
@@ -326,6 +328,7 @@ function HomeInner() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Marca size={12} />
           <Etiqueta size={12} upper={false}>{pos.clock === 'escondido' || pos.clock === 'lado' ? 'FDAIE' : dateLabel}</Etiqueta>
+          {usaMarca(theme) && <TresBarras altura={9} />}
         </View>
         <View style={{ flexDirection: 'row' }}>
           <Pressable onPress={() => go(null, 'search')} accessibilityRole="search" accessibilityLabel="Pesquisar" hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>

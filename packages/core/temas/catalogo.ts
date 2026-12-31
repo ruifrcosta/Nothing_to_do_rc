@@ -12,17 +12,17 @@ const p = (matiz: number, croma: number, destaque: string, extra: Partial<EspecP
 const ESPECS: EspecTema[] = [
   /* FDAIE (identidade própria, docs/os/IDENTIDADE-FDAIE.md) ----------------------------------- */
   {
-    id: 'fdaie', nome: 'FDAIE', nota: 'Grafite calmo, uma brasa de destaque e o Cursor como assinatura. O tema de origem.', familia: 'fdaie',
-    claro: p(40, 0.06, '#D9481A', { fixo: { bg: '#F3F2EE', card: '#FFFFFF', ink: '#141414', soft: '#34332F', muted: '#66645E', line: '#DEDCD5' } }),
-    escuro: p(240, 0.03, '#F25C2A', { fixo: { bg: '#0E0E0F', card: '#18181A', ink: '#F3F1EC', soft: '#D4D1CA', muted: '#8E8B85', line: '#2A2A2D' } }),
-    fonte: 'plex', titulos: 'grotesca', raio: 'redondo', traco: 'fino', assinatura: 'cursor', etiquetas: 'mono',
+    id: 'fdaie', nome: 'FDAIE', nota: 'Preto, osso e um vermelho, na letra FDAIE. A identidade FDE/AI e o tema de origem.', familia: 'fdaie',
+    claro: p(36, 0.12, '#E10600', { fixo: { bg: '#F2EFEA', card: '#FAF8F4', ink: '#0A0A0A', soft: '#2B2926', muted: '#5E5A54', line: '#D6D1C7', invert: '#0A0A0A', onInvert: '#F2EFEA' } }),
+    escuro: p(0, 0, '#E10600', { fixo: { bg: '#0A0A0A', card: '#141414', ink: '#F2EFEA', soft: '#D3CFC8', muted: '#8F8A83', line: '#2A2A2A', invert: '#F2EFEA', onInvert: '#0A0A0A' } }),
+    fonte: 'propria', titulos: 'propria', raio: 'suave', traco: 'fino', assinatura: 'cursor', etiquetas: 'mono',
     inicio: 'widgets', bloqueio: 'data',
   },
   {
     id: 'lista', nome: 'Lista', nota: 'Só nomes, em letra grande. Sem ícones nem cartões. Para quem quer silêncio no ecrã.', familia: 'fdaie',
-    claro: p(40, 0.03, '#D9481A', { fixo: { bg: '#FAFAF8', card: '#F1F0EC', ink: '#111111', line: '#E4E2DC' } }),
-    escuro: p(0, 0, '#F25C2A', { fixo: { bg: '#0B0B0C', card: '#141415', ink: '#F5F4F0', line: '#232325' } }),
-    fonte: 'outfit', titulos: 'corpo', raio: 'amplo', traco: 'fino', densidade: 'espacosa', superficie: 'plano', assinatura: 'cursor', etiquetas: 'texto',
+    claro: p(36, 0.08, '#E10600', { fixo: { bg: '#F7F5F1', card: '#EFECE6', ink: '#0A0A0A', line: '#E0DBD2' } }),
+    escuro: p(0, 0, '#E10600', { fixo: { bg: '#0A0A0A', card: '#141414', ink: '#F2EFEA', line: '#232323' } }),
+    fonte: 'propria', titulos: 'propria', raio: 'amplo', traco: 'fino', densidade: 'espacosa', superficie: 'plano', assinatura: 'cursor', etiquetas: 'texto',
     inicio: 'lista', bloqueio: 'minimo',
   },
   {
@@ -33,10 +33,10 @@ const ESPECS: EspecTema[] = [
     inicio: 'editorial', bloqueio: 'papel',
   },
   {
-    id: 'fdaie-carvao', nome: 'Carvão', nota: 'Preto puro para ecrãs AMOLED, superfícies sem contorno e brasa de destaque.', familia: 'fdaie', modo: 'escuro',
-    claro: p(0, 0, '#D9481A', { luz: 0.95 }),
-    escuro: p(0, 0, '#F25C2A', { fixo: { bg: '#000000', card: '#0F0F10', ink: '#F2F1ED', line: '#1F1F21' } }),
-    fonte: 'grotesca', titulos: 'grotesca', raio: 'redondo', superficie: 'plano', assinatura: 'cursor', etiquetas: 'mono',
+    id: 'fdaie-carvao', nome: 'Carvão', nota: 'Preto puro para ecrãs AMOLED, superfícies sem contorno e o vermelho FDE/AI.', familia: 'fdaie', modo: 'escuro',
+    claro: p(0, 0, '#E10600', { luz: 0.95 }),
+    escuro: p(0, 0, '#E10600', { fixo: { bg: '#000000', card: '#0F0F0F', ink: '#F2EFEA', line: '#1F1F1F' } }),
+    fonte: 'propria', titulos: 'propria', raio: 'recto', superficie: 'plano', assinatura: 'cursor', etiquetas: 'mono',
     inicio: 'foco', bloqueio: 'minimo',
   },
 

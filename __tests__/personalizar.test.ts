@@ -210,25 +210,37 @@ describe('letra', () => {
     const g = comLetra(t, { ...LETRA_BASE, par: 'geometrica' });
     expect([g.fonte, g.titulos, g.etiquetas]).toEqual(['outfit', 'corpo', 'texto']);
     expect(comLetra(t, { ...LETRA_BASE, pontos: true }).titulos).toBe('pontos');
-    expect(parDoTema(t)).toBe('fdaie');
+    expect(parDoTema(t)).toBe('propria');
+    expect(parDoTema(temaPorId('fdaie-papel')!)).toBe('fdaie');
   });
   test('sem ficheiros, a letra própria não aparece e é ignorada', () => {
     expect(paresDisponiveis(false).some((p) => p.id === 'propria')).toBe(false);
     expect(paresDisponiveis(true).some((p) => p.id === 'propria')).toBe(true);
-    const t = temaPorId('fdaie')!;
+    const t = temaPorId('fdaie-papel')!;
     expect(comLetra(t, { ...LETRA_BASE, par: 'propria' }, false)).toBe(t);
     expect(comLetra(t, { ...LETRA_BASE, par: 'propria' }, true).fonte).toBe('propria');
-    expect(FONTES.propria.regular).toBeUndefined();
+  });
+  test('com os ficheiros, o par FDAIE é o primeiro e tem o nome da letra', () => {
+    const pares = paresDisponiveis(true);
+    expect(pares[0]).toMatchObject({ id: 'propria', nome: 'FDAIE' });
+    expect(pares.find((p) => p.id === 'fdaie')?.nome).toBe('Clássica');
+    expect(FONTES.propria).toMatchObject({ nome: 'FDAIE', regular: 'Propria-Regular', negrito: 'Propria-Bold', medio: 'Propria-Medium' });
   });
   test('tokens: escala, peso leve e mono', () => {
     const t = comLetra(temaPorId('fdaie')!, LETRA_BASE);
     const forte = tokensDe(t, 0.5, LETRA_BASE);
     const leve = tokensDe(t, 0.5, { ...LETRA_BASE, peso: 'leve', escala: 1.25 });
-    expect(forte.dot).toBe('SpaceGrotesk-Bold');
-    expect(leve.dot).toBe('SpaceGrotesk');
+    expect(forte.dot).toBe('Propria-Display');
+    expect(forte.displayItalic).toBe('Propria-Italic');
+    expect(forte.numeral).toBe('Propria-Display');
+    expect(leve.dot).toBe('Propria-Bold');
     expect(leve.display).toBe(leve.dot);
     expect(leve.fontScale).toBe(1.25);
-    expect(forte.mono).toBe('JetBrainsMono');
+    expect(forte.mono).toBe('Propria-Mono');
+    const classica = tokensDe(comLetra(t, { ...LETRA_BASE, par: 'fdaie' }), 0.5, { ...LETRA_BASE, peso: 'leve' });
+    expect(classica.dot).toBe('SpaceGrotesk');
+    expect(classica.displayItalic).toBe('SpaceGrotesk');
+    expect(classica.mono).toBe('JetBrainsMono');
     expect(tokensDe(comLetra(t, { ...LETRA_BASE, pontos: true, peso: 'leve' }), 0.5).dot).toBe('DotoRedondo');
   });
   test('normalizar a letra', () => {

@@ -7,9 +7,14 @@ import type { Modo, Paleta } from '../temas/modelo';
  * na web e nas pré-visualizações sem Android, por SVG (svg.ts). Nada de imagens de terceiros.
  */
 
-export type TipoFundo = 'cursor' | 'pontos' | 'linhas' | 'gradiente' | 'disco' | 'amoled';
+export type TipoFundo = 'grelha' | 'faixa' | 'desenho' | 'barras' | 'cursor' | 'pontos' | 'linhas' | 'gradiente' | 'disco' | 'amoled';
 
 export const TIPOS_FUNDO: { id: TipoFundo; nome: string; nota: string }[] = [
+  // Marca FDE/AI: grelha técnica, miras, o círculo e a faixa vermelhos, o desenho de construção e as três barras.
+  { id: 'grelha', nome: 'Grelha', nota: 'Grelha técnica fina com miras e um círculo na cor de destaque.' },
+  { id: 'faixa', nome: 'Faixa', nota: 'Grelha fina e uma faixa horizontal na cor de destaque, com cantos de enquadramento.' },
+  { id: 'desenho', nome: 'Desenho', nota: 'Desenho técnico: arcos, linhas de construção e uma matriz de pontos.' },
+  { id: 'barras', nome: 'Barras', nota: 'O padrão das três barras inclinadas, um grupo na cor de destaque.' },
   { id: 'cursor', nome: 'Cursor', nota: 'A linha de escrita do FDAIE: traços finos e um cursor na cor de destaque.' },
   { id: 'gradiente', nome: 'Gradiente', nota: 'Luz suave da cor de destaque, com grão fino.' },
   { id: 'pontos', nome: 'Pontos', nota: 'Grelha de pontos que se apaga para baixo, para os widgets se lerem bem.' },
@@ -109,6 +114,10 @@ export type AnaliseFundo = { ok: true; dominant: string; secondary: string; vivi
 
 /** Ocupação de cada faixa horizontal (de cima para baixo) por tipo: onde o desenho tem mais detalhe. */
 const OCUPACAO: Record<TipoFundo, number[]> = {
+  grelha: [0.3, 0.45, 0.3, 0.2, 0.2],
+  faixa: [0.2, 0.25, 0.5, 0.2, 0.2],
+  desenho: [0.25, 0.35, 0.3, 0.2, 0.15],
+  barras: [0.45, 0.45, 0.4, 0.35, 0.3],
   cursor: [0.05, 0.05, 0.1, 0.35, 0.1],
   gradiente: [0.08, 0.06, 0.04, 0.04, 0.04],
   pontos: [0.4, 0.32, 0.24, 0.16, 0.08],

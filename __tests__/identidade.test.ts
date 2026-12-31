@@ -23,18 +23,24 @@ describe('Identidade FDAIE', () => {
       }
     }
   });
-  it('a brasa não é o vermelho da Nothing', () => {
+  it('cores da marca FDE/AI: osso e preto, um vermelho igual nos dois modos', () => {
     const t = temaPorId('fdaie')!;
+    expect([t.claro.bg, t.claro.ink, t.claro.accent]).toEqual(['#F2EFEA', '#0A0A0A', '#E10600']);
+    expect([t.escuro.bg, t.escuro.ink, t.escuro.accent]).toEqual(['#0A0A0A', '#F2EFEA', '#E10600']);
     expect(t.escuro.accent.toUpperCase()).not.toBe('#D71921');
-    expect(t.claro.accent.toUpperCase()).not.toBe('#D71921');
+    expect(t.raio).toBe('suave');
   });
-  it('par de letras: títulos Grotesca, texto Plex, etiquetas mono, números leves', () => {
+  it('letra FDAIE: Display nos títulos e números, texto FDAIE, etiquetas no Mono FDAIE', () => {
     const tk = tokensDe(temaPorId('fdaie')!, 0.5);
-    expect(tk.dot).toBe(FONTES.grotesca.negrito);
-    expect(tk.font).toBe(FONTES.plex.regular);
-    expect(tk.label).toBe(FONTE_ETIQUETA);
-    expect(tk.numeral).toBe(FONTES.grotesca.regular);
+    expect(tk.dot).toBe('Propria-Display');
+    expect(tk.font).toBe(FONTES.propria.regular);
+    expect(tk.fontBold).toBe('Propria-Bold');
+    expect(tk.fontMedium).toBe('Propria-Medium');
+    expect(tk.label).toBe('Propria-Mono');
+    expect(tk.numeral).toBe('Propria-Display');
     expect(tk.signature).toBe('cursor');
+    // Outros temas continuam com as etiquetas em JetBrains Mono.
+    expect(tokensDe(temaPorId('fdaie-papel')!, 0.5).label).toBe(FONTE_ETIQUETA);
   });
   it('a matriz de pontos liga-se nos títulos e muda os números', () => {
     const t = resolverEspec({ base: 'fdaie', estilo: { titulos: 'pontos' } });

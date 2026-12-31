@@ -4,8 +4,10 @@
  * o centro e o teclado nativos lêem TTF; OTF também serve para os ecrãs):
  *
  *   Propria-Regular.ttf   texto (obrigatório, ou o Display)
- *   Propria-Bold.ttf      texto a negrito e títulos (opcional)
+ *   Propria-Medium.ttf    texto médio: botões e linhas (opcional)
+ *   Propria-Bold.ttf      texto a negrito e títulos leves (opcional)
  *   Propria-Display.ttf   títulos e números grandes (opcional)
+ *   Propria-Italic.ttf    palavras de destaque em itálico estreito (opcional)
  *   Propria-Mono.ttf      etiquetas, datas e metadados (opcional)
  *
  * e corra `node scripts/letra-propria.mjs`. O guião lê o nome da família dentro do ficheiro e escreve
@@ -18,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 
 const raiz = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = path.join(raiz, 'assets', 'fonts');
-const PAPEIS = [['regular', 'Propria-Regular'], ['negrito', 'Propria-Bold'], ['display', 'Propria-Display'], ['mono', 'Propria-Mono']];
+const PAPEIS = [['regular', 'Propria-Regular'], ['medio', 'Propria-Medium'], ['negrito', 'Propria-Bold'], ['display', 'Propria-Display'], ['italico', 'Propria-Italic'], ['mono', 'Propria-Mono']];
 
 /** Nome da família na tabela "name" de um TTF ou OTF (16: família tipográfica; 1: família). */
 export function nomeDaFamilia(buf) {
@@ -62,7 +64,7 @@ function gerar(achados) {
   const fonte = achados.regular ?? achados.display;
   const nome = fonte ? (nomeDaFamilia(fs.readFileSync(path.join(dir, fonte.ficheiro))) ?? 'Letra própria').slice(0, 40) : null;
   const meta = fonte
-    ? `{ nome: ${JSON.stringify(nome)}, regular: ${tem('regular')}, negrito: ${tem('negrito')}, display: ${tem('display')}, mono: ${tem('mono')} } as LetraPropria | null`
+    ? `{ nome: ${JSON.stringify(nome)}, regular: ${tem('regular')}, medio: ${tem('medio')}, negrito: ${tem('negrito')}, display: ${tem('display')}, italico: ${tem('italico')}, mono: ${tem('mono')} } as LetraPropria | null`
     : 'null as LetraPropria | null';
   const cab = fs.readFileSync(path.join(raiz, 'packages/core/temas/letraPropria.ts'), 'utf8').split('export const LETRA_PROPRIA')[0];
   const a = `${cab}export const LETRA_PROPRIA = ${meta};\n`;
