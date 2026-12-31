@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, View } from 'react-native';
 import { hasModule, registerModule } from '@nothing/core/registry';
 import { openInside } from '@nothing/core/openInside';
-import { Button, Card, Chip, Chips, Dot, Field, Row, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, Field, Row, Screen, SectionTitle, T, SwitchRow } from '@nothing/ui/componentes';
 import { PontoAdBlock, type AdBlockStats, type AdBlockStatus, type AdBlockUpstream } from '@nothing/native/adblock';
 import { BASE_ID, BUILTIN, LISTS } from './lists';
 import { openSetup } from '../setup/store';
@@ -116,7 +116,7 @@ export function AdBlockPanel() {
       {system ? (
         <Card>
           <Dot size={22}>{running ? 'Ligado' : 'Desligado'}</Dot>
-          <T size={14} muted style={{ marginTop: 6 }}>
+          <T size={14} muted style={{ marginTop: 8 }}>
             {running
               ? `A bloquear anúncios e rastreadores em todas as apps e sites, com ${num(status?.domains ?? 0)} domínios nas listas.`
               : 'Bloqueia anúncios e rastreadores em todas as apps e sites do telefone, sem root. O Android mostra um ícone de chave enquanto está ligado.'}
@@ -133,7 +133,7 @@ export function AdBlockPanel() {
       ) : (
         <Card>
           <Dot size={22}>Dentro do NOTHING</Dot>
-          <T size={14} muted style={{ marginTop: 6 }}>
+          <T size={14} muted style={{ marginTop: 8 }}>
             {Platform.OS === 'android'
               ? 'Nesta versão o bloqueio actua nas páginas abertas no NOTHING: Navegador, páginas das apps e leitor de vídeo. A versão da Play Store não pode bloquear anúncios noutras apps, por regra da Google.'
               : 'Disponível na app instalada no Android.'}
@@ -145,7 +145,7 @@ export function AdBlockPanel() {
         <Card>
           <T weight="700">DNS privado com nome de servidor</T>
           <T size={14} muted style={{ marginTop: 4 }}>Com o DNS privado definido para um servidor próprio, o Android envia os pedidos directamente para esse servidor e o bloqueio não os vê. Mude para Automático ou Desligado em Definições, Rede e Internet, DNS privado.</T>
-          <Button kind="ghost" label="Abrir as definições de rede" onPress={() => { try { PontoAdBlock?.openNetworkSettings(); } catch {} }} style={{ marginTop: 10 }} />
+          <Button kind="ghost" label="Abrir as definições de rede" onPress={() => { try { PontoAdBlock?.openNetworkSettings(); } catch {} }} style={{ marginTop: 12 }} />
         </Card>
       )}
 
@@ -214,12 +214,9 @@ export function AdBlockPanel() {
         </>
       )}
 
-      <SectionTitle>Páginas abertas no NOTHING</SectionTitle>
+      <SectionTitle>Páginas abertas no FDAIE</SectionTitle>
       <T size={14} muted>Recusa janelas e redireccionamentos para domínios de anúncios e esconde espaços de anúncio comuns no Navegador e nas páginas das apps.</T>
-      <Chips>
-        <Chip label="Ligado" active={prefs.inApp} onPress={() => setPrefs({ inApp: true })} />
-        <Chip label="Desligado" active={!prefs.inApp} onPress={() => setPrefs({ inApp: false })} />
-      </Chips>
+      <SwitchRow title="Bloquear anúncios nas páginas" value={prefs.inApp} onValueChange={(v) => setPrefs({ inApp: v })} />
 
       {system && (
         <>

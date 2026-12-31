@@ -1,11 +1,11 @@
 import React, { useEffect, useRef } from 'react';
-import { Alert, Animated, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@nothing/core/theme';
 import { getModule } from '@nothing/core/registry';
 import { useBackIntercept, useNav, useNavState, type Route } from '@nothing/core/nav';
 import { canPinShortcuts, pinAppShortcut } from '@nothing/core/appShortcuts';
-import { AppMark, Button, Dot, DotArt, EmptyState, T, tap } from '@nothing/ui/kit';
+import { AppMark, Button, Dot, DotArt, EmptyState, T, tap, alerta } from '@nothing/ui/componentes';
 import { DUR, EASE_OUT, SPRING, isReduced, rubberband } from '@nothing/ui/motion';
 import { AgentActions } from './home/agentActions';
 
@@ -24,7 +24,7 @@ export function pinToPhone(moduleId: string, accent: string) {
   const m = getModule(moduleId);
   if (!m) return;
   if (!canPinShortcuts() || !pinAppShortcut(moduleId, accent)) {
-    Alert.alert('Não foi possível', `O ecrã inicial deste telefone não aceita atalhos de outras apps. Pode abrir ${m.title} a partir do NOTHING ou do toque sem largar no ícone do NOTHING.`);
+    alerta('Não foi possível', `O ecrã inicial deste telefone não aceita atalhos de outras apps. Pode abrir ${m.title} a partir do NOTHING ou do toque sem largar no ícone do NOTHING.`);
   }
 }
 

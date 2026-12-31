@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ponto } from '@nothing/native';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Button, IconButton, T } from '@nothing/ui/kit';
+import { Button, IconButton, T } from '@nothing/ui/componentes';
 import { DUR, EASE_OUT, useReduceMotion } from '@nothing/ui/motion';
 import {
   MIC_TEXT, cancelListening, createSpeaker, ensureMic, errorCode, getVoicePrefs, hasMic, hear, isStopPhrase, micLevel,
@@ -267,7 +267,7 @@ export function VoiceMode({ ask, stop, bind, onClose, onKeyboard, onSettings, fi
           </IconButton>
           <T size={13} muted>FDAIE</T>
           <IconButton label="Definições de voz" onPress={() => { close(); onSettings(); }}>
-            <View style={{ flexDirection: 'row', gap: 3 }}>
+            <View style={{ flexDirection: 'row', gap: 4 }}>
               {[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: theme.ink }} />)}
             </View>
           </IconButton>
@@ -291,7 +291,7 @@ export function VoiceMode({ ask, stop, bind, onClose, onKeyboard, onSettings, fi
           {!!note && <T size={14} style={{ textAlign: 'center', color: theme.accent, lineHeight: 21 }}>{note}</T>}
         </View>
 
-        <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10, paddingTop: 16, paddingHorizontal: 20 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12, paddingTop: 16, paddingHorizontal: 20 }}>
           {question ? (
             <>
               <Button kind="accent" label="Sim" onPress={() => settleConfirm.current?.(true)} />

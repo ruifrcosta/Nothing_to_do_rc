@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { WebView as RNWebView } from 'react-native-webview';
 import { registerModule } from '@nothing/core/registry';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { load } from '@nothing/core/storage';
-import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Row, Screen, SearchField, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Row, Screen, SearchField, SectionTitle, Sheet, T, tap, alerta, MEDIA } from '@nothing/ui/componentes';
 import { Group, Labeled, fmtDateTime } from '@nothing/services/productivity/shared';
 import { GlyphButton } from '@nothing/services/productivity/taskUi';
 import { useNotes } from '@nothing/services/productivity/notesStore';
@@ -70,7 +70,7 @@ function useThumbs(files: PdfFile[] | null) {
   const [ready, setReady] = useState(false);
   const [libFailed, setLibFailed] = useState(false);
   const [restarts, setRestarts] = useState(0);
-  const html = useMemo(() => viewerHtml('miniatura', { bg: '#ffffff', ink: '#111111', muted: '#777777', line: '#dddddd', accent: theme.accent }), [theme.accent]);
+  const html = useMemo(() => viewerHtml('miniatura', { bg: MEDIA.papel, ink: MEDIA.tinta, muted: MEDIA.tintaSuave, line: MEDIA.linhaPapel, accent: theme.accent }), [theme.accent]);
   const send = (cmd: ViewerCmd) => { try { web.current?.injectJavaScript(cmdJs(cmd)); } catch {} };
 
   const finish = useCallback((f: PdfFile, v: Thumb) => {
@@ -194,7 +194,7 @@ function OpenUrlSheet({ visible, onClose, onOpened }: { visible: boolean; onClos
       <Field value={url} onChangeText={(v) => { setUrl(v); setError(''); }} placeholder="https://exemplo.ao/documento.pdf" autoCapitalize="none" autoCorrect={false} keyboardType="url"
         returnKeyType="go" onSubmitEditing={go} editable={!busy} accessibilityLabel="Endereço do PDF" error={url && !clean ? 'Endereço inválido. Use um endereço https completo.' : undefined} />
       {busy && (
-        <View style={{ gap: 6 }}>
+        <View style={{ gap: 8 }}>
           <T size={13} muted>{progress !== null ? `A descarregar, ${Math.round(progress * 100)}%` : 'A descarregar'}</T>
           <Progress value={progress} />
         </View>
@@ -252,7 +252,7 @@ function PdfHome() {
       const f = await importFromPhone();
       if (f) { refresh(); go('pdf', 'ver', { uri: f.uri, title: f.title, id: f.id }); }
     } catch (e) {
-      Alert.alert('Não foi possível abrir', e instanceof Error ? e.message : 'Tente de novo.');
+      alerta('Não foi possível abrir', e instanceof Error ? e.message : 'Tente de novo.');
     } finally { setPicking(false); }
   };
   const subtitle = (d: Doc) => {
@@ -312,7 +312,7 @@ function PdfHome() {
           <Group>
             {list.slice(0, limit).map((d, i, arr) => (
               <Pressable key={d.file.id} onPress={() => { tap(); open(d); }} onLongPress={() => { tap('warn'); setSel(d); }} accessibilityRole="button" accessibilityLabel={`${d.file.title}, ${subtitle(d)}`} accessibilityHint="Mantenha premido para mais opções"
-                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, borderBottomWidth: i === arr.length - 1 ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.7 : 1 })}>
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 12, borderBottomWidth: i === arr.length - 1 ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.7 : 1 })}>
                 <PdfThumb uri={thumbs[d.file.id]?.uri} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <T size={16} weight="600" numberOfLines={2}>{d.file.title}</T>
@@ -365,8 +365,8 @@ function NewPdf() {
   };
   return (
     <Screen title="Novo PDF" scroll={false}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 24 }}>
-        {!ok && <Card><Dot size={18}>Precisa da versão actualizada</Dot><T size={14} muted style={{ marginTop: 6 }}>{PDF_MISSING}</T></Card>}
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 24 }}>
+        {!ok && <Card><Dot size={18}>Precisa da versão actualizada</Dot><T size={14} muted style={{ marginTop: 8 }}>{PDF_MISSING}</T></Card>}
         {recent.length > 0 && (
           <Labeled label="A partir de uma nota">
             <Chips>
@@ -381,7 +381,7 @@ function NewPdf() {
           style={{ minHeight: 240, fontSize: 16, lineHeight: 24 }} />
         <T size={12} muted>O PDF fica em A4, com o título, a data e o número de página, e abre logo aqui no NOTHING.</T>
       </ScrollView>
-      <View style={{ paddingHorizontal: 20, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.bg }}>
+      <View style={{ paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.bg }}>
         <Button kind="accent" label={busy ? 'A criar o PDF' : 'Criar PDF'} disabled={busy || !ok || (!title.trim() && !body.trim())} onPress={make} />
       </View>
     </Screen>

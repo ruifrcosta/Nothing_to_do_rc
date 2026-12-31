@@ -44,14 +44,13 @@ Os 42 temas anteriores continuam no catálogo, nas suas famílias (incluindo NOT
 
 ## Personalização
 
-Tudo em Temas, Editor de temas, com a pré-visualização fixa no topo (relógio, assinatura, etiquetas, cartão, ícones) e a grande por baixo:
+Tudo num só sítio, o Personalizar (docs/PERSONALIZAR.md): pré-visualização verdadeira do ecrã inicial e do bloqueio, e separadores Estilo, Cores, Letra, Fundo, Ícones, Widgets, Disposição, Teclado e Centro. Cada escolha vê-se logo; Aplicar escreve no telefone, com Desfazer.
 
-- letra do texto, letra dos títulos (Pontos liga a matriz de pontos), cantos, traço, densidade;
-- ícones, superfícies, movimento, modo claro ou escuro;
-- assinatura (Cursor, Ponto ou Nenhuma) e etiquetas (Mono ou Como o texto);
-- cor de destaque: 16 cores, qualquer matiz ou código, sempre ajustada ao contraste.
+- Estilos completos num toque e Afinar (cantos, superfícies, densidade, linhas, assinatura, movimento);
+- cor de destaque do tema, do fundo, 16 cores, qualquer matiz ou código, sempre ajustada ao contraste;
+- letra em quatro papéis (títulos, texto, mono, números), pares, tamanho, peso dos títulos, matriz de pontos e o lugar da letra própria do FDAIE.
 
-O código de partilha (`NT1-...`) passou a levar dez escolhas; os códigos antigos de oito continuam a ser aceites.
+O código de partilha de um estilo completo é `FD1-...`; os códigos de tema `NT1-...` continuam a ser aceites.
 
 ## Ecrã inicial
 

@@ -1,12 +1,12 @@
 // Visualizadores dos Ficheiros do NOTHING: fotografias com ampliação (dois dedos ou dois toques) e passagem entre
 // elas, vídeos no leitor interno (expo-video) e PDF no leitor nativo do Android. Nada abre noutra app.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Animated, FlatList, Image, PanResponder, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, FlatList, Image, PanResponder, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import type { ScreenProps } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Dot, Field, Screen, Sheet, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Dot, Field, Screen, Sheet, T, tap, alerta, MEDIA } from '@nothing/ui/componentes';
 import { GlyphButton } from '@nothing/services/productivity/taskUi';
 import { NativePdfViewer, nativePdfAvailable } from '@nothing/services/pdf/nativeViewer';
 import { NothingFicheiros, type MediaItem } from '@nothing/native/ficheiros';
@@ -81,12 +81,12 @@ export function InfoSheet({ item, onClose, onRenamed }: { item: MediaItem | null
   if (!item) return null;
   const rename = async () => {
     const clean = cleanName(name, item.name);
-    if (!clean) { Alert.alert('Nome inválido', 'O nome não pode ficar vazio nem ter barras.'); return; }
+    if (!clean) { alerta('Nome inválido', 'O nome não pode ficar vazio nem ter barras.'); return; }
     if (clean === item.name) { onClose(); return; }
     try {
       const done = await NothingFicheiros?.rename(item.uri, clean);
-      if (done) { tap('success'); onRenamed?.(done); onClose(); } else Alert.alert('Nome não mudou', 'O Android não autorizou a mudança.');
-    } catch { Alert.alert('Nome não mudou', 'O Android não deixou mudar o nome deste ficheiro.'); }
+      if (done) { tap('success'); onRenamed?.(done); onClose(); } else alerta('Nome não mudou', 'O Android não autorizou a mudança.');
+    } catch { alerta('Nome não mudou', 'O Android não deixou mudar o nome deste ficheiro.'); }
   };
   const when = new Date(item.taken > 0 ? item.taken : item.modified);
   return (
@@ -122,7 +122,7 @@ export function PhotoViewer({ params }: ScreenProps) {
     if (v && typeof v.index === 'number') setIndex(v.index);
   }).current;
   if (!item) return <Screen title="Fotografia"><T muted>Esta fotografia já não existe.</T></Screen>;
-  const remove = () => Alert.alert('Mandar para o lixo?', `${item.name}. No Android 11 ou seguinte fica 30 dias no lixo do Android.`, [
+  const remove = () => alerta('Mandar para o lixo?', `${item.name}. No Android 11 ou seguinte fica 30 dias no lixo do Android.`, [
     { text: 'Cancelar', style: 'cancel' },
     {
       text: 'Apagar', style: 'destructive', onPress: async () => {
@@ -134,12 +134,12 @@ export function PhotoViewer({ params }: ScreenProps) {
           if (!next.length) { back(); return; }
           setList(next);
           setIndex(Math.min(index, next.length - 1));
-        } catch { Alert.alert('Não apagou', 'O Android não deixou apagar este ficheiro.'); }
+        } catch { alerta('Não apagou', 'O Android não deixou apagar este ficheiro.'); }
       },
     },
   ]);
   return (
-    <View style={{ flex: 1, backgroundColor: '#000000' }}>
+    <View style={{ flex: 1, backgroundColor: MEDIA.fundo }}>
       <FlatList data={list} horizontal pagingEnabled scrollEnabled={!zoomed} initialScrollIndex={start} keyExtractor={(x) => x.uri}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })} showsHorizontalScrollIndicator={false}
         onViewableItemsChanged={onViewable} viewabilityConfig={{ itemVisiblePercentThreshold: 60 }} windowSize={3} maxToRenderPerBatch={2} initialNumToRender={1}
@@ -148,12 +148,12 @@ export function PhotoViewer({ params }: ScreenProps) {
         <>
           <View style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: 36, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.45)' }}>
             <Button kind="ghost" label="Voltar" onPress={back} />
-            <T size={14} style={{ color: '#FFFFFF', flex: 1, textAlign: 'center' }} numberOfLines={1}>{`${index + 1} de ${list.length}`}</T>
+            <T size={14} style={{ color: MEDIA.texto, flex: 1, textAlign: 'center' }} numberOfLines={1}>{`${index + 1} de ${list.length}`}</T>
             <View style={{ width: 72 }} />
           </View>
           <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, paddingBottom: 28, paddingTop: 8, flexDirection: 'row', justifyContent: 'space-around', backgroundColor: 'rgba(0,0,0,0.45)' }}>
-            <GlyphButton name="share" label="Partilhar" color="#FFFFFF" onPress={() => { NothingFicheiros?.share([item.uri], item.name); }} />
-            <GlyphButton name="more" label="Informação e mudar o nome" color="#FFFFFF" onPress={() => setInfo(item)} />
+            <GlyphButton name="share" label="Partilhar" color={MEDIA.texto} onPress={() => { NothingFicheiros?.share([item.uri], item.name); }} />
+            <GlyphButton name="more" label="Informação e mudar o nome" color={MEDIA.texto} onPress={() => setInfo(item)} />
             <GlyphButton name="close" label="Mandar para o lixo" color={theme.accent} onPress={remove} />
           </View>
         </>
@@ -170,7 +170,7 @@ export function VideoViewer({ params }: ScreenProps) {
   const player = useVideoPlayer(uri, (p) => { p.loop = false; p.play(); });
   return (
     <Screen title={title} scroll={false} padded={false} right={<AccaoTopo icon="share" label="Partilhar" onPress={() => { NothingFicheiros?.share([uri], title); }} />}>
-      <View style={{ flex: 1, backgroundColor: '#000000' }}>
+      <View style={{ flex: 1, backgroundColor: MEDIA.fundo }}>
         <VideoView player={player} style={StyleSheet.absoluteFill} nativeControls contentFit="contain" allowsPictureInPicture />
       </View>
     </Screen>

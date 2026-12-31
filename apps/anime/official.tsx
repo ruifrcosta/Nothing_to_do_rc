@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
 import { useResource } from '@nothing/core/useResource';
 import { useTheme } from '@nothing/core/theme';
-import { Button, EmptyState, ErrorState, Loading, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Button, EmptyState, ErrorState, Loading, SectionTitle, T, tap } from '@nothing/ui/componentes';
 import { useOpenInside } from '@nothing/services/ExternalAppSheet';
 import { Cover } from '@nothing/services/media/audioUi';
 import { ANIME_CHANNELS, channelSearchPage, episodesFor, getYoutubeKey, manyChannels, matchesTitle, searchChannel, type YtHit, type YtVideo } from '@nothing/services/media/youtube';
@@ -38,7 +38,7 @@ function Check({ on }: { on: boolean }) {
 function EpisodeLine({ v, seen, last, onPlay, onToggle }: { v: { title: string; thumb: string; channel: string; episode?: number | null }; seen: boolean; last: boolean; onPlay: () => void; onToggle?: () => void }) {
   const { theme } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 12, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line }}>
       <Pressable onPress={() => { tap(); onPlay(); }} accessibilityRole="button" accessibilityLabel={`Ver ${v.title}${seen ? ', já visto' : ''}`}
         style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}>
         <Cover uri={v.thumb} seed={v.title} width={88} ratio={16 / 9} radius={12} />
@@ -160,7 +160,7 @@ export function MangaOfficial() {
     <View>
       {MANGA_OFFICIAL.map((p, i) => (
         <Pressable key={p.name} onPress={() => { tap(); inside(p.url, { title: p.name }); }} accessibilityRole="link" accessibilityLabel={`Ler na fonte oficial: ${p.name}`}
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10, borderBottomWidth: i === MANGA_OFFICIAL.length - 1 ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 12, borderBottomWidth: i === MANGA_OFFICIAL.length - 1 ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
           <View style={{ flex: 1 }}>
             <T size={16} weight="600">{p.name}</T>

@@ -1,7 +1,7 @@
 import React, { memo, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
-import { Dot, T, tap } from '@nothing/ui/kit';
+import { Dot, T, tap } from '@nothing/ui/componentes';
 import { CITIES, cityLine, localOffset } from '@nothing/app-relogio/logic';
 import { fmtLeft, timerLeft, timerPaused, timerRunning, untilText } from '@nothing/services/relogio/logic';
 import { pauseTimer, resumeTimer } from '@nothing/services/relogio/clock';
@@ -28,7 +28,7 @@ const RelogioMatriz = memo(function RelogioMatriz({ w, h, width, height, opts }:
   const avail = height * (showDate ? 0.62 : 0.8);
   const dot = Math.max(2, Math.min((width - 24) / matrixWidth(text, 1, 0.35), avail / matrixHeight(1, 0.35)));
   return (
-    <View accessible accessibilityLabel={`São ${now.getHours()} e ${now.getMinutes()}`} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+    <View accessible accessibilityLabel={`São ${now.getHours()} e ${now.getMinutes()}`} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
       <Matrix text={text} dot={dot} accentColon dim={opts.dim !== false} />
       {showDate && <T size={13} muted style={{ letterSpacing: 0.4 }}>{capitalise(now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))}</T>}
     </View>
@@ -45,18 +45,18 @@ const RelogioMundial = memo(function RelogioMundial({ w, h, theme }: WProps) {
   const rows = cities.slice(0, w >= 4 ? (h >= 2 ? 4 : 2) : h >= 2 ? 3 : 1);
   if (w >= 4 && h < 2) {
     return (
-      <Tap onPress={() => go('clock')} label="Abrir o relógio mundial" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', padding: 10 }}>
+      <Tap onPress={() => go('clock')} label="Abrir o relógio mundial" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', padding: 12 }}>
         {rows.map((c) => { const l = cityLine(c, now, off); return <View key={c.id} style={{ alignItems: 'center' }}><Dot size={22}>{l?.time ?? '--:--'}</Dot><T size={11} muted numberOfLines={1}>{c.name}</T></View>; })}
       </Tap>
     );
   }
   return (
-    <Tap onPress={() => go('clock')} label="Abrir o relógio mundial" style={{ padding: 14, gap: 8, justifyContent: 'center' }}>
+    <Tap onPress={() => go('clock')} label="Abrir o relógio mundial" style={{ padding: 16, gap: 8, justifyContent: 'center' }}>
       {w >= 2 && h >= 2 && <Label accent>Mundo</Label>}
       {rows.map((c, i) => {
         const l = cityLine(c, now, off);
         return (
-          <View key={c.id} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, paddingTop: i ? 6 : 0, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: theme.line }}>
+          <View key={c.id} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingTop: i ? 6 : 0, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: theme.line }}>
             <View style={{ flex: 1 }}><T size={14} weight="600" numberOfLines={1}>{c.name}</T>{w >= 2 && <T size={11} muted numberOfLines={1}>{l ? `${l.day}, ${l.diff}` : 'Fuso desconhecido'}</T>}</View>
             <Dot size={w >= 2 ? 22 : 18}>{l?.time ?? '--:--'}</Dot>
           </View>
@@ -76,7 +76,7 @@ const Alarme = memo(function Alarme({ w, h, height, theme }: WProps) {
   if (!nx) return <View style={{ flex: 1 }} />;
   const d = new Date(nx.at);
   return (
-    <Tap onPress={() => go('clock')} label={`Próximo alarme às ${pad(d.getHours())}:${pad(d.getMinutes())}, ${untilText(nx.at, now)}`} style={{ padding: 14, justifyContent: 'space-between', alignItems: w >= 2 ? 'flex-start' : 'center' }}>
+    <Tap onPress={() => go('clock')} label={`Próximo alarme às ${pad(d.getHours())}:${pad(d.getMinutes())}, ${untilText(nx.at, now)}`} style={{ padding: 16, justifyContent: 'space-between', alignItems: w >= 2 ? 'flex-start' : 'center' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="alarme" size={16} color={theme.accent} />{w >= 2 && <Label>Próximo alarme</Label>}</View>
       <BigNum value={`${pad(d.getHours())}:${pad(d.getMinutes())}`} size={Math.min(34, height * (h >= 2 ? 0.26 : 0.36))} />
       <T size={12} muted numberOfLines={1}>{w >= 2 ? `${untilText(nx.at, now)}${nx.label ? `, ${nx.label}` : ''}` : untilText(nx.at, now)}</T>
@@ -96,7 +96,7 @@ const Temporizador = memo(function Temporizador({ w, h, width, height, theme }: 
     return (
       <View style={{ flex: 1, padding: 12, justifyContent: 'center', gap: 8, alignItems: w >= 2 ? 'flex-start' : 'center' }}>
         {w >= 2 && <Label accent>Temporizador</Label>}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
           {(w >= 2 ? [1, 5, 10, 25] : [5]).map((m) => <Pill key={m} label={`${m} min`} onPress={() => { tap('light'); openAgentPanel({ kind: 'passo', tool: 'relogio.temporizador.iniciar', args: { duracao: `${m} minutos` }, label: `Temporizador de ${m} minutos` }); }} />)}
         </View>
       </View>
@@ -114,7 +114,7 @@ const Temporizador = memo(function Temporizador({ w, h, width, height, theme }: 
           {h >= 2 && <T size={10} muted>{running ? 'toque para pausar' : 'em pausa'}</T>}
         </Ring>
       </Tap>
-      {w >= 4 && <View style={{ flex: 1, gap: 6 }}><Label accent>Temporizador</Label><T size={15} weight="600" numberOfLines={2}>{tm.label || 'Sem nome'}</T><Pill label="Abrir o Relógio" onPress={() => go('clock')} /></View>}
+      {w >= 4 && <View style={{ flex: 1, gap: 8 }}><Label accent>Temporizador</Label><T size={15} weight="600" numberOfLines={2}>{tm.label || 'Sem nome'}</T><Pill label="Abrir o Relógio" onPress={() => go('clock')} /></View>}
     </View>
   );
 });
@@ -129,7 +129,7 @@ const Cronometro = memo(function Cronometro({ w, h, height }: WProps) {
   const totalS = Math.floor(ms / 1000);
   const text = `${pad(Math.floor(totalS / 3600) ? Math.floor(totalS / 3600) : Math.floor(totalS / 60))}:${pad(Math.floor(totalS / 3600) ? Math.floor((totalS % 3600) / 60) : totalS % 60)}`;
   return (
-    <Tap onPress={() => go('clock')} label={running ? `Cronómetro a contar, ${text}` : 'Abrir o cronómetro'} style={{ padding: 14, justifyContent: 'space-between', alignItems: w >= 2 ? 'flex-start' : 'center' }}>
+    <Tap onPress={() => go('clock')} label={running ? `Cronómetro a contar, ${text}` : 'Abrir o cronómetro'} style={{ padding: 16, justifyContent: 'space-between', alignItems: w >= 2 ? 'flex-start' : 'center' }}>
       {w >= 2 && <Label accent={running}>Cronómetro</Label>}
       <BigNum value={text} size={Math.min(36, height * (h >= 2 ? 0.28 : 0.4))} />
       <T size={12} muted numberOfLines={1}>{running ? `${s!.laps.length} voltas` : ms ? 'Em pausa' : 'Parado'}</T>

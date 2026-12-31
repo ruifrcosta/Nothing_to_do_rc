@@ -74,3 +74,54 @@ Critérios: propósito claro no primeiro ecrã, tarefa principal a dois toques, 
 ## O que precisa do telefone
 
 Vibração ao tocar, folhas e gestos com o dedo, Correio, Ficheiros e Galeria, Calendário, alarmes e temporizador do Relógio, Centro de som, mapa e localização, Navegador completo, câmara das Calorias, criação de PDF e as Conversas com conta.
+
+## Sistema de desenho em todas as apps (31/12, tarde)
+
+Todas as apps passaram a importar de `@nothing/ui/componentes` (docs/COMPONENTES.md), com as mesmas peças, os mesmos espaços e as cores do tema. Auditoria (`node scripts/ui-auditoria.mjs`): antes 125 cores escritas à mão, 1 letra escrita à mão e 908 espaços fora da escala em 157 ficheiros; depois 0 nas apps (os 13 ficheiros que restam são do ecrã inicial em edição, personalização e teclado, noutra frente, na lista de permitidos). Capturas em `/tmp/refactor-shots` (`antes-*`, `depois-*`, `par-*` lado a lado).
+
+### Transversal
+
+| Problema | Mudança |
+|---|---|
+| Confirmações pelo `Alert` do Android: sem as cores nem a letra do tema e, na pré-visualização web, sem aparecer (apagar, sair, retirar não faziam nada) | `alerta()` do sistema de desenho em 202 chamadas de 61 ficheiros: diálogo com o tema, Cancelar à esquerda, acção destrutiva na cor de perigo, Voltar e tocar fora cancelam (par-fluxo-apagar-memoria) |
+| Seis interruptores diferentes (linha com "Ligado" em texto, chip como interruptor, pistas desenhadas à mão, Switch do Android com polegar branco) | `Switch` e `SwitchRow` únicos: Conversas (privacidade, conversa), Jejum, Relógio da Saúde, Saúde (Eu), Treino (aquecimento), Relógio (alarmes), Loja (ícones), Música (transferir favoritas), Bloqueio das apps, Anúncios |
+| Texto branco escrito à mão sobre a cor de destaque (ilegível com destaques claros como amarelo ou lima) | `accentInk` do tema em Relógio, Conversas, Bíblia, Jejum, Correio, Bem-estar, PDF, Música, Rádio, Filmes, Tarefas, Motivação e no leitor flutuante |
+| Conteúdo sobre vídeo, fotografia ou papel com cores soltas | `MEDIA` (texto, fundo, papel, tinta): Filmes, Ficheiros, PDF, Correio em HTML, código QR da Família, leitor de vídeo |
+| Distintivos e avatares com cópias locais | `Badge` (Estudo, Modelos do FDAIE) e `Avatar` (Conversas, Correio) |
+| Espaços de 3, 5, 6, 10, 14 e 18 misturados | Escala de 4 pontos em 813 valores; ritmo igual entre apps |
+| Acções destrutivas com o mesmo aspecto das outras linhas | `Row destructive`: título na cor de perigo e sem seta (Família, Conversas, Hábitos, Bloqueio, launcher) |
+
+### Por app
+
+| App | Mudança visível | Fluxo corrigido |
+|---|---|---|
+| Agenda | Confirmações no diálogo do tema; espaços na escala | Apagar evento confirma também na web |
+| Anime | Espaços na escala | Sem mudança de fluxo |
+| Bíblia | Número do capítulo actual com `accentInk` | Sem mudança de fluxo |
+| Carteira | Avisos de campos em falta e confirmações no diálogo | Apagar movimento, conta e registar pagamento confirmam também na web |
+| Catálogo | Espaços na escala | Sem mudança de fluxo |
+| Conversas | Interruptores únicos nas definições e na conversa (Ecrã protegido, Teclado incógnito, com o estado no interruptor e desligados no Cofre); avatar e cores dos autocolantes do tema; contraste do texto dos estados calculado pela cor de fundo | Apagar para todos passa a pedir confirmação; sair da conta e bloquear confirmam também na web |
+| Correio | Avatar do sistema; correio em HTML sobre papel | Enviar sem assunto e falhas de envio no diálogo do tema, também na web |
+| Estudo | Distintivo do sistema (Acesso aberto com `accentInk`) | Sem mudança de fluxo |
+| Família | Avatar com o texto do tema; código QR com cores de papel | Retirar membro, sair da família e SOS confirmam também na web |
+| Ficheiros | Visualizador com `MEDIA` | Avisos (nome inválido, falhas) no diálogo do tema |
+| Leitura, Navegador, Notícias, Notas, Catálogo | Espaços na escala, confirmações no diálogo | Sem mudança de fluxo |
+| Mapas | Seta do voltar do sistema (`BackGlyph`); halo dos pontos com o fundo do tema | Sem mudança de fluxo |
+| Motivação | Texto sobre destaque com `accentInk` | Sem mudança de fluxo |
+| Música | Transferir favoritas passa de dois chips a um interruptor; controlos activos com `accentInk` | Sem mudança de fluxo |
+| PDF | Miniaturas e páginas com cores de papel; número da nota activa com `accentInk` | Sem mudança de fluxo |
+| Rádio | Marca de favorita com `accentInk` | Sem mudança de fluxo |
+| Relógio | Separadores em texto (Alarmes, Mundial, Temporizador, Cronómetro) em vez de chips; acções do cabeçalho redondas (Novo alarme, Apagar o alarme); interruptores do sistema | Sem mudança de fluxo |
+| Saúde (Jejum, Bem-estar, Relógio, Eu, Calorias) | Interruptores e passos (`Stepper`) do sistema; marca de feito com `accentInk` | Sem mudança de fluxo |
+| Sons | Deslizadores do sistema com a parte cheia a partir de 0 dB, ajustáveis pelo TalkBack | Sem mudança de fluxo |
+| Loja | Interruptores do sistema nos ícones e na pega do painel | Sem mudança de fluxo |
+| Filmes e séries | Título sobre a capa com `MEDIA.texto`; botão de ver com `accentInk` | Sem mudança de fluxo |
+| Tarefas | Botão de juntar com `accentInk`; separadores e aviso com Desfazer do sistema | Sem mudança de fluxo |
+| Treino | Voltar do assistente inicial pelo `IconButton`; interruptor do aquecimento | Confirmações (apagar série, treino em curso) no diálogo |
+
+### O que precisa do telefone
+
+- Confirmar no Android que o diálogo aparece por cima de uma folha aberta (as duas são janelas modais; a última a abrir fica por cima).
+- Vibração dos interruptores, deslizadores e passos.
+- TalkBack: ler um interruptor (nome, estado), ajustar um deslizador e um passo com deslizar para cima e para baixo.
+

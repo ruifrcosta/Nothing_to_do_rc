@@ -5,7 +5,7 @@ import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { hasModule } from '@nothing/core/registry';
 import { usePlayerProgress, usePlayerState } from '@nothing/core/player';
-import { Glass, IconButton as MpIconButton, T, tap } from '@nothing/ui/kit';
+import { Glass, IconButton as MpIconButton, T, tap } from '@nothing/ui/componentes';
 import { DUR as mpDur, EASE_OUT as mpEase, SPRING as mpSpring, isReduced as mpReduced } from '@nothing/ui/motion';
 
 function MiniProgress({ color }: { color: string }) {
@@ -59,7 +59,7 @@ export function MiniPlayer({ homeOffset = 0 }: { homeOffset?: number }) {
     <Animated.View {...responder.panHandlers} accessibilityActions={[{ name: 'dismiss', label: 'Fechar o leitor' }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'dismiss') p.clear(); }}
       style={{ position: 'absolute', left: 12, right: 12, bottom: (onHome && homeOffset ? homeOffset : 16) + insets.bottom, maxWidth: 560, alignSelf: 'center', opacity, transform: [{ translateX: pan.x }, { translateY: pan.y }] }}>
       <Glass invert strong outside style={{ borderRadius: 999 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingLeft: 6, paddingRight: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingLeft: 8, paddingRight: 8 }}>
           <Pressable onPress={() => { tap(); if (hasModule('audio')) go('audio', 'player'); else p.toggle(); }} accessibilityRole="button" accessibilityLabel={hasModule('audio') ? `Abrir o leitor: ${p.track.title}` : `${p.playing ? 'Pausa' : 'Continuar'}: ${p.track.title}`} accessibilityHint="Arraste para baixo ou para o lado para fechar"
             style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingLeft: 12, borderRadius: 999, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: p.playing ? theme.accent : theme.muted }} />

@@ -1,26 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { Ponto } from '@nothing/native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
 import { ACCENTS, palettes, useTheme, type AccentName } from '@nothing/core/theme';
-import { DEFAULT_PREFS, ICON_SCALE, LABEL_PX, setPrefs, usePrefs, type DockBg, type IconSize, type InkPref, type LabelSize, type LauncherPrefs } from '@nothing/core/launcher';
-import {
-  INK_DARK, INK_LIGHT, MIN_CONTRAST, applyAssetImage, contrast, over, parseColor, pickWallpaper, reapply, reapplyLock, setWall, surfaceFor, underColor, useWall, wallTheme,
-  type WallPrefs, type WallTarget,
-} from '@nothing/core/wallpaper';
-import { READY_THEMES } from '../themes';
-import {
-  getMotionQuality, motionAutoReason, setMotionQuality, useMotionQuality, type MotionQuality,
-} from '@nothing/ui/motion';
+import { DEFAULT_PREFS, ICON_SCALE, LABEL_PX, setPrefs, usePrefs, type InkPref, type LauncherPrefs } from '@nothing/core/launcher';
+import { INK_DARK, INK_LIGHT, MIN_CONTRAST, contrast, over, parseColor, surfaceFor, underColor, useWall, wallTheme, type WallPrefs } from '@nothing/core/wallpaper';
+
+import { getMotionQuality, motionAutoReason, setMotionQuality, useMotionQuality, type MotionQuality } from '@nothing/ui/motion';
 import { Button, Card, Chip, Chips, Dot, Field, Row, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
 import { layoutBoxes, usePages, type Placed } from './widgets';
-import {
-  createProfile, deleteProfile, describeAuto, duplicateProfile, renameProfile, setProfileAuto, switchProfile, updateProfileSetup, useProfiles,
-  type AutoDays, type AutoRule, type Profile, type Setup,
-} from './profiles';
-import {
-  EXCLUDED, INCLUDED, accentName, clearPendingConfig, deleteConfigFile, importConfig, listConfigFiles, onPendingConfig, parseConfig, pendingConfig,
-  readConfigFile, readUri, saveConfigFile, shareConfig, undoImport, undoInfo, type Parsed,
-} from './config';
+import { createProfile, deleteProfile, describeAuto, duplicateProfile, renameProfile, setProfileAuto, switchProfile, updateProfileSetup, useProfiles, type AutoDays, type AutoRule, type Profile, type Setup } from './profiles';
+import { EXCLUDED, INCLUDED, accentName, clearPendingConfig, deleteConfigFile, importConfig, listConfigFiles, onPendingConfig, parseConfig, pendingConfig, readConfigFile, readUri, saveConfigFile, shareConfig, undoImport, undoInfo, type Parsed } from './config';
 
 /*
  * Definições do motor de personalização: ambientes, grelha e espaçamento, contraste dos widgets,
@@ -251,64 +240,6 @@ export function AmbientesSection() {
   );
 }
 
-// ---- grelha e espaçamento
-
-const ICON_SIZES: [IconSize, string][] = [['mini', 'Mini'], ['pequeno', 'Pequeno'], ['medio', 'Médio'], ['grande', 'Grande'], ['enorme', 'Enorme']];
-const LABEL_SIZES: [LabelSize, string][] = [['pequeno', 'Pequeno'], ['medio', 'Médio'], ['grande', 'Grande']];
-const DOCK_BGS: [DockBg, string][] = [['nenhum', 'Sem fundo'], ['vidro', 'Vidro'], ['cartao', 'Cartão']];
-const clampN = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-
-export function GridSection() {
-  const prefs = usePrefs();
-  const { width } = useWindowDimensions();
-  const tr = prefs.widgetTransparency;
-  return (
-    <>
-      <SectionTitle>Grelha e espaçamento</SectionTitle>
-      <T size={14} muted>As mudanças aparecem já na pré-visualização e no ecrã inicial.</T>
-      <View style={{ alignItems: 'center', paddingVertical: 8 }}>
-        <LiveHomePreview width={Math.min(200, width * 0.48)} />
-      </View>
-      <T size={14} muted>Colunas</T>
-      <Chips>{([0, 3, 4, 5, 6] as const).map((v) => <Chip key={v} label={v ? String(v) : 'Automáticas'} active={prefs.homeCols === v} onPress={() => setPrefs({ homeCols: v })} />)}</Chips>
-      <T size={14} muted>Linhas no ecrã</T>
-      <Chips>{([0, 4, 5, 6, 7, 8] as const).map((v) => <Chip key={v} label={v ? String(v) : 'Células quadradas'} active={(prefs.homeRows ?? 0) === v} onPress={() => setPrefs({ homeRows: v })} />)}</Chips>
-      <T size={12} muted>Com linhas escolhidas, a altura das células dos widgets reparte o ecrã por essas linhas.</T>
-      <T size={14} muted>Tamanho dos ícones</T>
-      <Chips>{ICON_SIZES.map(([v, l]) => <Chip key={v} label={l} active={prefs.iconSize === v} onPress={() => setPrefs({ iconSize: v })} />)}</Chips>
-      <T size={14} muted>Nomes das apps</T>
-      <Chips>
-        <Chip label="Com nomes" active={prefs.labels} onPress={() => setPrefs({ labels: true })} />
-        <Chip label="Só ícones" active={!prefs.labels} onPress={() => setPrefs({ labels: false })} />
-      </Chips>
-      {prefs.labels && <Chips>{LABEL_SIZES.map(([v, l]) => <Chip key={v} label={`Nome ${l.toLowerCase()}`} active={(prefs.labelSize ?? 'medio') === v} onPress={() => setPrefs({ labelSize: v })} />)}</Chips>}
-      <Stepper label="Margem das páginas" value={`${prefs.margin ?? 20}`} onMinus={() => setPrefs({ margin: clampN((prefs.margin ?? 20) - 4, 8, 40) })} onPlus={() => setPrefs({ margin: clampN((prefs.margin ?? 20) + 4, 8, 40) })} />
-      <T size={14} muted>Cantos dos widgets</T>
-      <Chips>{[0, 8, 16, 24, 32].map((v) => <Chip key={v} label={v ? String(v) : 'Automáticos'} active={(prefs.widgetRadius ?? 0) === v} onPress={() => setPrefs({ widgetRadius: v })} />)}</Chips>
-      <T size={14} muted>Transparência dos widgets</T>
-      <Chips>
-        <Chip label="Automática" active={tr === null || tr === undefined} onPress={() => setPrefs({ widgetTransparency: null })} />
-        <Chip label="Escolhida" active={tr !== null && tr !== undefined} onPress={() => setPrefs({ widgetTransparency: tr ?? 20 })} />
-      </Chips>
-      {tr === null || tr === undefined
-        ? <T size={12} muted>Automática segue o fundo e sobe a opacidade até o texto ter contraste suficiente.</T>
-        : <Stepper label="Transparência" value={`${tr}%`} onMinus={() => setPrefs({ widgetTransparency: clampN(tr - 10, 0, 100) })} onPlus={() => setPrefs({ widgetTransparency: clampN(tr + 10, 0, 100) })} />}
-      <T size={14} muted>Desfocagem atrás dos widgets</T>
-      <Chips>
-        <Chip label="Ligada" active={!!prefs.widgetBlur} onPress={() => setPrefs({ widgetBlur: true })} />
-        <Chip label="Desligada" active={!prefs.widgetBlur} onPress={() => setPrefs({ widgetBlur: false })} />
-      </Chips>
-      <T size={12} muted>A partir do Android 12. Sobre a imagem de fundo do Android a desfocagem não se vê; para isso use Desfocar em Fundo e widgets, Imagem de fundo.</T>
-      <SectionTitle>Barra inferior</SectionTitle>
-      <T size={14} muted>Apps na barra</T>
-      <Chips>{[3, 4, 5, 6].map((v) => <Chip key={v} label={String(v)} active={(prefs.dockCount ?? 5) === v} onPress={() => setPrefs({ dockCount: v })} />)}</Chips>
-      <T size={14} muted>Fundo da barra</T>
-      <Chips>{DOCK_BGS.map(([v, l]) => <Chip key={v} label={l} active={(prefs.dockBg ?? 'nenhum') === v} onPress={() => setPrefs({ dockBg: v })} />)}</Chips>
-      <T size={12} muted>Para escolher as apps da barra, toque sem largar numa app e escolha Juntar à barra.</T>
-    </>
-  );
-}
-
 // ---- contraste dos widgets
 
 export function ContrastSection() {
@@ -339,69 +270,6 @@ export function ContrastSection() {
         <T size={13} muted style={{ flex: 1 }}>{`Contraste actual: ${String(ratio).replace('.', ',')} para 1. ${sf.ratio >= MIN_CONTRAST ? 'Cumpre o mínimo para texto pequeno.' : 'Abaixo do mínimo: escolha Automático ou menos transparência.'}`}</T>
       </View>
       <T size={12} muted>Para um só widget, toque sem largar no widget e abra Definições do widget.</T>
-    </>
-  );
-}
-
-// ---- imagem de fundo
-
-export function WallImageSection() {
-  const { theme } = useTheme();
-  const wall = useWall();
-  const [target, setTarget] = useState<WallTarget>('home');
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
-  if (Platform.OS !== 'android' || !Ponto) return <T muted>Disponível na app instalada no Android.</T>;
-  const report = (r: string) => setMsg(r === 'ok' ? (target === 'lock' ? 'Imagem aplicada ao bloqueio.' : 'Imagem aplicada. Os widgets já seguem as cores dela.') : r === 'cancelled' ? null : r === 'unsupported' ? 'Disponível na app instalada no Android.' : 'O Android não deixou aplicar esta imagem. Tente outra ou tente de novo.');
-  const run = async (f: () => Promise<string>) => { setBusy(true); setMsg(null); try { report(await f()); } catch { setMsg('Não foi possível abrir a galeria. Tente de novo.'); } setBusy(false); };
-  const adjust = async (f: () => Promise<boolean>) => { setBusy(true); const ok = await f().catch(() => false); setBusy(false); setMsg(ok ? 'Ajuste aplicado.' : 'Ajuste guardado. Escolha uma imagem para o ver aplicado.'); };
-  return (
-    <>
-      <SectionTitle>Imagem de fundo</SectionTitle>
-      <T size={14} muted>Escolha uma fotografia ou um fundo dos temas. O NOTHING analisa a imagem no telefone (cores, luz e zonas com mais detalhe), aplica-a e adapta os widgets. A imagem não sai do aparelho.</T>
-      <T size={14} muted>Aplicar a</T>
-      <Chips>
-        {([['home', 'Início'], ['both', 'Início e bloqueio'], ['lock', 'Só bloqueio']] as [WallTarget, string][]).map(([v, l]) => <Chip key={v} label={l} active={target === v} onPress={() => setTarget(v)} />)}
-      </Chips>
-      <T size={14} muted>Recorte</T>
-      <Chips>
-        <Chip label="Ao centro" active={wall.crop !== 'manual'} onPress={() => setWall({ crop: 'centro' })} />
-        <Chip label="Escolher o recorte" active={wall.crop === 'manual'} onPress={() => setWall({ crop: 'manual' })} />
-      </Chips>
-      <T size={12} muted>{wall.crop === 'manual' ? 'Depois de escolher, o editor do Android mostra a proporção do ecrã: arraste e amplie para escolher a parte da imagem.' : 'A imagem é cortada ao centro com a proporção do ecrã.'}</T>
-      <Button kind="accent" label={busy ? 'A aplicar' : 'Escolher da galeria'} disabled={busy} onPress={() => run(() => pickWallpaper(target))} />
-      <T size={14} muted>Fundos dos temas</T>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }}>
-        {READY_THEMES.map((t) => (
-          <Pressable key={t.id} disabled={busy} onPress={() => { tap('select'); run(() => applyAssetImage(t.wallpaper, target)); }} accessibilityRole="button" accessibilityLabel={`Fundo ${t.name}`}
-            style={({ pressed }) => ({ width: 72, gap: 6, opacity: busy ? 0.5 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-            <Image source={t.wallpaper} style={{ width: 72, height: 144, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }} resizeMode="cover" />
-            <T size={12} numberOfLines={1}>{t.name}</T>
-          </Pressable>
-        ))}
-      </ScrollView>
-      <T size={12} muted>Só muda a imagem. Para mudar também cores e widgets, use os temas prontos em Aparência.</T>
-      {wall.source === 'imagem' && (
-        <>
-          <SectionTitle>Ajustes do início</SectionTitle>
-          <T size={14} muted>Escurecer</T>
-          <Chips>{[0, 0.2, 0.4, 0.6].map((v) => <Chip key={v} label={v ? `${Math.round(v * 100)}%` : 'Sem'} active={Math.abs(wall.dim - v) < 0.05} onPress={() => adjust(() => reapply({ dim: v }))} />)}</Chips>
-          <Chips>
-            <Chip label="Nítida" active={!wall.blur} onPress={() => adjust(() => reapply({ blur: false }))} />
-            <Chip label="Desfocada" active={wall.blur} onPress={() => adjust(() => reapply({ blur: true }))} />
-          </Chips>
-          <SectionTitle>Ajustes do bloqueio</SectionTitle>
-          <T size={13} muted>{wall.lockOwn ? 'O bloqueio usa uma imagem própria.' : 'O bloqueio usa a imagem do início, com ajustes próprios.'}</T>
-          <T size={14} muted>Escurecer</T>
-          <Chips>{[0, 0.2, 0.4, 0.6].map((v) => <Chip key={v} label={v ? `${Math.round(v * 100)}%` : 'Sem'} active={Math.abs((wall.lockDim ?? 0) - v) < 0.05} onPress={() => adjust(() => reapplyLock({ lockDim: v }))} />)}</Chips>
-          <Chips>
-            <Chip label="Nítida" active={!wall.lockBlur} onPress={() => adjust(() => reapplyLock({ lockBlur: false }))} />
-            <Chip label="Desfocada" active={!!wall.lockBlur} onPress={() => adjust(() => reapplyLock({ lockBlur: true }))} />
-          </Chips>
-          <T size={12} muted>Com o bloqueio dinâmico ligado (Bloqueio e fundos), o NOTHING redesenha o bloqueio e estes ajustes só contam no estilo Fotografia.</T>
-        </>
-      )}
-      {msg && <T size={13} muted accessibilityLiveRegion="polite">{msg}</T>}
     </>
   );
 }

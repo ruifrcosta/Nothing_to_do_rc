@@ -6,7 +6,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { stopGenerating } from '@nothing/core/llm';
 import { useTheme } from '@nothing/core/theme';
 import { askAbout, explain, learnFrom, summarize, useAi } from '@nothing/services/ai';
-import { Button, Chip, Chips, Dot, Field, Loading, Sheet, T, tap } from '@nothing/ui/kit';
+import { Button, Chip, Chips, Dot, Field, Loading, Sheet, T, tap } from '@nothing/ui/componentes';
 import { AI_MAX_PARTS, documentText, joinPassage, passageOptions, quickSummary, relevantPassages, sampleParts, splitChunks } from './logic';
 import { ModelHint, PdfError, Progress } from './ui';
 
@@ -23,7 +23,7 @@ function Output({ task, label }: { task: Task; label: string }) {
   const { theme } = useTheme();
   if (task.status === 'idle') return null;
   return (
-    <View style={{ gap: 8, paddingTop: 6 }}>
+    <View style={{ gap: 8, paddingTop: 8 }}>
       <T size={12} muted weight="600">{label}</T>
       {task.status === 'empty'
         ? <T size={14} muted>{task.note ?? 'O modelo não respondeu. Tente de novo.'}</T>
@@ -215,13 +215,13 @@ export function AiSheet({ visible, onClose, title, page, loadText, loadPage }: {
             {!options ? <Loading label="A ler a página" /> : options.list.length === 0 ? (
               <T size={14} muted>Esta página não tem texto que se possa explicar. Vá para outra página e volte a abrir.</T>
             ) : (
-              <View style={{ gap: 6 }}>
+              <View style={{ gap: 8 }}>
                 {options.list.map((s, i) => {
                   const on = picked.has(i);
                   return (
                     <Pressable key={i} onPress={() => { tap('select'); setPicked((p) => { const n = new Set(p); if (n.has(i)) n.delete(i); else n.add(i); return n; }); }}
                       accessibilityRole="checkbox" accessibilityState={{ checked: on }}
-                      style={{ padding: 10, borderRadius: 12, borderWidth: on ? 1.5 : 1, borderColor: on ? theme.accent : theme.line, backgroundColor: theme.card }}>
+                      style={{ padding: 12, borderRadius: 12, borderWidth: on ? 1.5 : 1, borderColor: on ? theme.accent : theme.line, backgroundColor: theme.card }}>
                       <T size={14} style={{ lineHeight: 20 }}>{s}</T>
                     </Pressable>
                   );

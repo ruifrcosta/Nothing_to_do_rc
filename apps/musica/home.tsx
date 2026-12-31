@@ -6,7 +6,7 @@ import { useResource, type ResourceState } from '@nothing/core/useResource';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { load, save } from '@nothing/core/storage';
 import { getListenHistory, getSavedPositions, usePlayerState, type Track } from '@nothing/core/player';
-import { Attribution, Button, Chip, Chips, EmptyState, ErrorState, Loading, Screen, SearchField, SectionTitle, SourceNote, T } from '@nothing/ui/kit';
+import { Attribution, Button, Chip, Chips, EmptyState, ErrorState, Loading, Screen, SearchField, SectionTitle, SourceNote, T } from '@nothing/ui/componentes';
 import { Cover, fmt, GenreTile, Grid, MediaRow, Shelf, Tile } from '@nothing/services/media/audioUi';
 import { TrackRows, useLibrary } from './library';
 import { withLocal } from './downloads';
@@ -146,12 +146,12 @@ export function HomeTab() {
         </Shelf>
       )}
 
-      <SectionTitle action={<Button kind="ghost" label={allGenres ? 'Menos' : 'Todos'} onPress={() => setAllGenres(!allGenres)} style={{ minHeight: 36, paddingHorizontal: 14 }} />}>Géneros</SectionTitle>
+      <SectionTitle action={<Button kind="ghost" label={allGenres ? 'Menos' : 'Todos'} onPress={() => setAllGenres(!allGenres)} style={{ minHeight: 36, paddingHorizontal: 16 }} />}>Géneros</SectionTitle>
       <Grid>
         {genres.map((g) => <GenreTile key={`${g.luso ? 'l' : 'g'}:${g.id}`} label={g.label} hint={g.luso ? 'Lusofonia' : undefined} onPress={() => go('audio', 'genero', { id: g.id, luso: g.luso, label: g.label })} />)}
       </Grid>
 
-      <SectionTitle action={hot.data?.length ? <Button kind="ghost" label="Tocar tudo" style={{ minHeight: 36, paddingHorizontal: 14 }} onPress={() => { player.playQueue(hot.data!, 0); go('audio', 'player'); }} /> : undefined}>
+      <SectionTitle action={hot.data?.length ? <Button kind="ghost" label="Tocar tudo" style={{ minHeight: 36, paddingHorizontal: 16 }} onPress={() => { player.playQueue(hot.data!, 0); go('audio', 'player'); }} /> : undefined}>
         Em alta esta semana
       </SectionTitle>
       <Status r={hot} label="A carregar as faixas em alta" />
@@ -225,7 +225,7 @@ function SearchResults({ term }: { term: string }) {
 
       {tracks.length > 0 && (
         <>
-          <SectionTitle action={tracks.length > 8 ? <Button kind="ghost" label={more ? 'Menos' : 'Ver mais'} style={{ minHeight: 36, paddingHorizontal: 14 }} onPress={() => setMore(!more)} /> : undefined}>Faixas completas</SectionTitle>
+          <SectionTitle action={tracks.length > 8 ? <Button kind="ghost" label={more ? 'Menos' : 'Ver mais'} style={{ minHeight: 36, paddingHorizontal: 16 }} onPress={() => setMore(!more)} /> : undefined}>Faixas completas</SectionTitle>
           <TrackRows tracks={tracks.slice(0, more ? 40 : 8)} />
           <Button kind="ghost" label="Todas as faixas, de todas as fontes" onPress={() => go('audio', 'cfaixas', { q: term })} />
         </>
@@ -312,7 +312,7 @@ export function SearchTab() {
         <>
           {recent.length > 0 && (
             <>
-              <SectionTitle action={<Button kind="ghost" label="Limpar" style={{ minHeight: 36, paddingHorizontal: 14 }} onPress={() => { setRecent([]); save(SEARCHES, []); }} />}>Pesquisas recentes</SectionTitle>
+              <SectionTitle action={<Button kind="ghost" label="Limpar" style={{ minHeight: 36, paddingHorizontal: 16 }} onPress={() => { setRecent([]); save(SEARCHES, []); }} />}>Pesquisas recentes</SectionTitle>
               <View>{recent.map((r, i) => <MediaRow key={r} title={r} last={i === recent.length - 1} onPress={() => pick(r)} />)}</View>
             </>
           )}

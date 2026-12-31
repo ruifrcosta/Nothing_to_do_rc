@@ -2,7 +2,7 @@
 // Linha do tempo com reacções, respostas, edições, apagar para todos, fixar, sondagens, autocolantes, anexos,
 // widgets partilhados e mensagens para depois. Tudo o que não é texto viaja dentro da mensagem cifrada.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, View, PanResponder, Animated } from 'react-native';
+import { AppState, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, View, PanResponder, Animated } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { type ScreenProps } from '@nothing/core/registry';
@@ -13,7 +13,7 @@ import { VideoView, useVideoPlayer } from 'expo-video';
 import { setSecure } from '@nothing/core/security';
 import { openInside } from '@nothing/core/openInside';
 import { chat as llmChat, useLlm } from '@nothing/core/llm';
-import { Button, Card, Chip, Chips, EmptyState, ErrorState, Field, IconButton, Loading, Row, Screen, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, EmptyState, ErrorState, Field, IconButton, Loading, Row, Screen, SectionTitle, Sheet, T, tap, alerta, MEDIA, SwitchRow } from '@nothing/ui/componentes';
 import { ChatError, OFFLINE_TEXT } from '@nothing/services/neon';
 import { takePhoto, PHOTO_ERROR } from '@nothing/services/camara';
 import {
@@ -421,7 +421,7 @@ function ConversationInner({ params }: ScreenProps) {
       const plan = planSend(otherIds, keys, pins);
       if (plan.kind === 'key-changed') {
         const names = plan.changed.map(nameOf).join(', ');
-        Alert.alert('A chave de segurança mudou', `A chave de ${names} já não é a mesma. Pode ter mudado de telefone ou reinstalado a app, ou alguém pode estar a tentar fazer-se passar por essa pessoa. Confirme o número de segurança antes de enviar.`, [
+        alerta('A chave de segurança mudou', `A chave de ${names} já não é a mesma. Pode ter mudado de telefone ou reinstalado a app, ou alguém pode estar a tentar fazer-se passar por essa pessoa. Confirme o número de segurança antes de enviar.`, [
           { text: 'Cancelar', style: 'cancel' },
           { text: 'Ver número', onPress: () => openSafety(plan.changed[0]) },
           { text: 'Aceitar e enviar', onPress: () => { acceptChanged(plan.changed); setTimeout(() => deliver(o, true), 0); } },
@@ -432,7 +432,7 @@ function ConversationInner({ params }: ScreenProps) {
         const c = parseContent(o.x);
         if (c && c.k !== 'texto') { setOutbox((cur) => cur.map((x) => (x.client_id === o.client_id ? { ...x, state: 'failed', error: 'Esta pessoa ainda não tem a versão com cifra: só pode receber texto.' } : x))); return; }
         const names = plan.missing.map(nameOf).join(', ');
-        Alert.alert('Enviar sem cifra?', `${names} ainda não tem a versão das Conversas com cifra ponta a ponta. Se enviar agora, o servidor guarda o texto desta mensagem sem cifra.`, [
+        alerta('Enviar sem cifra?', `${names} ainda não tem a versão das Conversas com cifra ponta a ponta. Se enviar agora, o servidor guarda o texto desta mensagem sem cifra.`, [
           { text: 'Cancelar', style: 'cancel' },
           { text: 'Enviar sem cifra', style: 'destructive', onPress: () => { const p = { ...o, plain: true, x: undefined }; setOutbox((cur) => cur.map((x) => (x.client_id === o.client_id ? p : x))); deliver(p); } },
         ]);
@@ -486,13 +486,13 @@ function ConversationInner({ params }: ScreenProps) {
 
   const deleteForAll = (it: Item) => {
     const sh = shownById.get(it.id);
-    Alert.alert('Apagar para todos?', 'A mensagem é apagada para todas as pessoas da conversa. Quem já a leu pode ter copiado o texto.', [
+    alerta('Apagar para todos?', 'A mensagem é apagada para todas as pessoas da conversa. Quem já a leu pode ter copiado o texto.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Apagar', style: 'destructive', onPress: async () => {
         if (secure && !it.inner.startsWith('s:')) sendControl({ k: 'apagar', alvo: it.inner });
         if (sh?.msg) {
           try { await deleteMessage(sh.msg.id); setMsgs((cur) => cur.map((x) => (x.id === sh.msg!.id ? { ...x, body: '', e2e: null, deleted_at: new Date().toISOString() } : x))); }
-          catch (e) { Alert.alert('Conversas', msgOf(e, 'Não foi possível apagar. Tente de novo.')); }
+          catch (e) { alerta('Conversas', msgOf(e, 'Não foi possível apagar. Tente de novo.')); }
         }
       } },
     ]);
@@ -514,9 +514,9 @@ function ConversationInner({ params }: ScreenProps) {
 
   const leave = () => {
     setSheet('none');
-    Alert.alert(conv?.is_group ? 'Sair do grupo?' : 'Sair da conversa?', 'Deixa de receber mensagens daqui.', [
+    alerta(conv?.is_group ? 'Sair do grupo?' : 'Sair da conversa?', 'Deixa de receber mensagens daqui.', [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Sair', style: 'destructive', onPress: async () => { try { await leaveConversation(id); back(); } catch (e) { Alert.alert('Conversas', msgOf(e, 'Não foi possível sair. Tente de novo.')); } } },
+      { text: 'Sair', style: 'destructive', onPress: async () => { try { await leaveConversation(id); back(); } catch (e) { alerta('Conversas', msgOf(e, 'Não foi possível sair. Tente de novo.')); } } },
     ]);
   };
   const block = () => {
@@ -524,15 +524,15 @@ function ConversationInner({ params }: ScreenProps) {
     const other = others[0];
     if (!other) return;
     const who = other.profiles?.display_name ?? 'esta pessoa';
-    Alert.alert(`Bloquear ${who}?`, 'Deixa de receber mensagens desta pessoa e a conversa sai da sua lista. Pode desbloquear na sua conta.', [
+    alerta(`Bloquear ${who}?`, 'Deixa de receber mensagens desta pessoa e a conversa sai da sua lista. Pode desbloquear na sua conta.', [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Bloquear', style: 'destructive', onPress: async () => { try { await blockUser(other.user_id, who); await hideConversation(id); back(); } catch (e) { Alert.alert('Conversas', msgOf(e, 'Não foi possível bloquear. Tente de novo.')); } } },
+      { text: 'Bloquear', style: 'destructive', onPress: async () => { try { await blockUser(other.user_id, who); await hideConversation(id); back(); } catch (e) { alerta('Conversas', msgOf(e, 'Não foi possível bloquear. Tente de novo.')); } } },
     ]);
   };
   const chooseTimer = async (seconds: number | null) => {
     setSheet('none');
     try { const v = await setDisappearing(id, seconds); setConv((c) => (c ? { ...c, disappear_seconds: v ?? null } : c)); }
-    catch (e) { Alert.alert('Conversas', msgOf(e, 'Não foi possível mudar as mensagens temporárias. Tente de novo.')); }
+    catch (e) { alerta('Conversas', msgOf(e, 'Não foi possível mudar as mensagens temporárias. Tente de novo.')); }
   };
   const openReport = () => {
     setSheet('none');
@@ -665,7 +665,7 @@ function ConversationInner({ params }: ScreenProps) {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {!!pinned && (
           <Pressable onPress={() => setSelected(pinned)} accessibilityRole="button" accessibilityLabel={`Mensagem fixada: ${summary(pinned.c)}`}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
             <View style={{ width: 3, alignSelf: 'stretch', borderRadius: 2, backgroundColor: theme.accent }} />
             <View style={{ flex: 1 }}>
               <T size={11} weight="700" style={{ color: theme.accent }}>{timeline.pinned.length > 1 ? `Fixadas (${timeline.pinned.length})` : 'Fixada'}</T>
@@ -713,7 +713,7 @@ function ConversationInner({ params }: ScreenProps) {
           {e2e.status === 'no-random' && <T size={13} muted>Este telefone ainda não consegue cifrar mensagens. Actualize o NOTHING.</T>}
           {!!conv?.disappear_seconds && <T size={13} muted style={{ alignSelf: 'center' }}>{`Mensagens temporárias ligadas: ${disappearLabel(conv.disappear_seconds)}.`}</T>}
           {conv?.is_group && unreadCount >= SUMMARY_MIN_MESSAGES && (
-            <Pressable onPress={runSummary} accessibilityRole="button" style={{ alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.accent, marginVertical: 6 }}>
+            <Pressable onPress={runSummary} accessibilityRole="button" style={{ alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.accent, marginVertical: 8 }}>
               <T size={13} weight="700" style={{ color: theme.accent }}>{`${unreadCount} por ler. Resumo do FDAIE, feito no telefone`}</T>
             </Pressable>
           )}
@@ -732,15 +732,15 @@ function ConversationInner({ params }: ScreenProps) {
               : `${hora(new Date(it.at).toISOString())}${it.edicoes.length ? ', editada' : ''}${sh?.msg?.expires_at ? ', temporária' : ''}${mine && !deleted ? `, ${receipt(it)}` : ''}`;
             return (
               <View key={it.id} style={{ gap: 2, marginTop: showName ? 8 : 2 }}>
-                {showDay && <T size={12} muted style={{ alignSelf: 'center', marginVertical: 10 }}>{d}</T>}
+                {showDay && <T size={12} muted style={{ alignSelf: 'center', marginVertical: 12 }}>{d}</T>}
                 {showName && (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 4 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 4 }}>
                     <Avatar name={nameOf(it.from)} colour={colourOf(it.from)} size={18} />
                     <T size={12} weight="600" muted>{nameOf(it.from)}</T>
                   </View>
                 )}
                 {deleted || sh?.fail ? (
-                  <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, paddingVertical: 8, paddingHorizontal: 14 }}>
+                  <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, paddingVertical: 8, paddingHorizontal: 16 }}>
                     <T size={14} muted style={{ fontStyle: 'italic' }}>{deleted ? 'Mensagem apagada' : (it.c.k === 'texto' ? it.c.t : '')}</T>
                   </View>
                 ) : (
@@ -761,7 +761,7 @@ function ConversationInner({ params }: ScreenProps) {
                       <Pressable key={emo} onPress={() => react(it, emo)} accessibilityLabel={`${emo}, ${who.map(nameOf).join(', ')}`}
                         style={{ flexDirection: 'row', gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 12, backgroundColor: who.includes(myId) ? theme.accent : theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
                         <T size={13}>{emo}</T>
-                        {who.length > 1 && <T size={12} style={{ color: who.includes(myId) ? '#FFFFFF' : theme.muted }}>{who.length}</T>}
+                        {who.length > 1 && <T size={12} style={{ color: who.includes(myId) ? theme.accentInk : theme.muted }}>{who.length}</T>}
                       </Pressable>
                     ))}
                   </View>
@@ -779,7 +779,7 @@ function ConversationInner({ params }: ScreenProps) {
             );
           })}
           {queue.map((j) => (
-            <View key={j.id} style={{ alignSelf: 'flex-end', width: 240, gap: 6, padding: 12, borderRadius: 18, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+            <View key={j.id} style={{ alignSelf: 'flex-end', width: 240, gap: 8, padding: 12, borderRadius: 18, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
               <T size={13} weight="600">{j.kind === 'foto' ? 'Fotografia' : j.kind === 'video' ? 'Vídeo' : j.kind === 'voz' ? 'Nota de voz' : j.nome ?? 'Ficheiro'}</T>
               <T size={12} muted>{j.estado === 'espera' ? (j.erro ? `À espera: ${j.erro}` : 'À espera') : j.estado === 'a-cifrar' ? 'A cifrar no telefone' : j.estado === 'a-enviar' ? 'A enviar cifrado' : j.estado === 'falhou' ? j.erro ?? 'Falhou' : ''}</T>
               <Progress value={j.progresso} />
@@ -790,7 +790,7 @@ function ConversationInner({ params }: ScreenProps) {
             </View>
           ))}
           {scheduled.map((x) => (
-            <View key={x.id} style={{ alignSelf: 'flex-end', maxWidth: '86%', borderRadius: 18, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.muted, paddingVertical: 8, paddingHorizontal: 14 }}>
+            <View key={x.id} style={{ alignSelf: 'flex-end', maxWidth: '86%', borderRadius: 18, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.muted, paddingVertical: 8, paddingHorizontal: 16 }}>
               <T size={14}>{x.text}</T>
               <T size={11} muted>{conditionText(x.cond, fmtWhen)}</T>
               <Pressable onPress={() => saveScheduled(myId, (cur) => cur.map((y) => (y.id === x.id ? { ...y, estado: 'cancelada' } : y)))} accessibilityRole="button"><T size={12} style={{ color: theme.accent }}>Cancelar</T></Pressable>
@@ -799,10 +799,10 @@ function ConversationInner({ params }: ScreenProps) {
         </ScrollView>
 
         {/* Compositor */}
-        <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, gap: 6, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+        <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
           {!!notice && <Pressable onPress={() => setNotice('')}><T size={13} accessibilityLiveRegion="polite">{notice}</T></Pressable>}
           {(replyTo || editing) && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View style={{ width: 3, alignSelf: 'stretch', borderRadius: 2, backgroundColor: theme.accent }} />
               <View style={{ flex: 1 }}>
                 <T size={12} weight="700" style={{ color: theme.accent }}>{editing ? 'A editar' : `Responder a ${nameOf(replyTo!.from)}`}</T>
@@ -828,10 +828,10 @@ function ConversationInner({ params }: ScreenProps) {
               spellCheck={!prefs.tecladoIncognito}
               autoComplete={prefs.tecladoIncognito ? 'off' : undefined}
               importantForAutofill={prefs.tecladoIncognito ? 'no' : undefined}
-              style={{ flex: 1, minHeight: 48, borderRadius: 24, paddingTop: 13, paddingBottom: 13 }}
+              style={{ flex: 1, minHeight: 48, borderRadius: 24, paddingTop: 12, paddingBottom: 12 }}
             />
             {text.trim() || editing ? (
-              <IconButton label={editing ? 'Guardar edição' : 'Enviar mensagem'} onPress={submit} active size={48}><Arrow color="#FFFFFF" /></IconButton>
+              <IconButton label={editing ? 'Guardar edição' : 'Enviar mensagem'} onPress={submit} active size={48}><Arrow color={theme.accentInk} /></IconButton>
             ) : secure && caps.media ? (
               <VoiceRecorder onDone={voiceDone} onError={setNotice} />
             ) : (
@@ -845,10 +845,10 @@ function ConversationInner({ params }: ScreenProps) {
       {/* Acções de uma mensagem */}
       <Sheet visible={!!selected} onClose={() => setSelected(null)}>
         {selected && (
-          <View style={{ gap: 6 }}>
+          <View style={{ gap: 8 }}>
             <T size={13} muted numberOfLines={2}>{summary(selected.c)}</T>
             {secure && !selected.id.startsWith('local-') && (
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }} accessibilityRole="radiogroup" accessibilityLabel="Reagir">
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }} accessibilityRole="radiogroup" accessibilityLabel="Reagir">
                 {QUICK_REACTIONS.map((e) => (
                   <Pressable key={e} onPress={() => { react(selected, e); setSelected(null); }} accessibilityRole="radio" accessibilityState={{ selected: myReaction === e }} accessibilityLabel={`Reagir com ${e}`}
                     style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: myReaction === e ? theme.accent : theme.card }}>
@@ -869,8 +869,8 @@ function ConversationInner({ params }: ScreenProps) {
               setSelected(null);
             }} />}
             {selected.edicoes.length > 0 && <Row title="Ver edições" subtitle={selected.edicoes.map((e) => e.t).join(' | ')} />}
-            {canDeleteForAll(selected, myId) && <Row title="Apagar para todos" onPress={() => { const it = selected; setSelected(null); deleteForAll(it); }} />}
-            <Row title="Apagar para mim" subtitle="Só neste telefone" onPress={() => { deleteForMe(selected); setSelected(null); }} />
+            {canDeleteForAll(selected, myId) && <Row title="Apagar para todos" destructive onPress={() => { const it = selected; setSelected(null); alerta('Apagar para todos?', 'A mensagem sai desta conversa em todos os telefones. Não pode ser desfeito.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => deleteForAll(it) }]); }} />}
+            <Row title="Apagar para mim" destructive subtitle="Só neste telefone" onPress={() => { deleteForMe(selected); setSelected(null); }} />
             <T size={12} muted>{`Enviada ${fmtWhen(selected.at)}${(() => { const r = decoded.get(selected.id); return r?.kind === 'e2e' ? (r.scheme === 'e2e2' ? '. Cifra com sigilo futuro (catraca dupla).' : r.scheme === 'e2g1' ? '. Cifra de grupo com chaves de remetente.' : '. Cifra ponta a ponta.') : r?.kind === 'plain' ? '. Sem cifra.' : ''; })()}`}</T>
           </View>
         )}
@@ -924,7 +924,7 @@ function ConversationInner({ params }: ScreenProps) {
           {packs.length === 0 ? <T size={14} muted>Ainda não tem autocolantes. Crie no estúdio a partir de texto, de pontos animados ou de fotografias.</T> : (
             <ScrollView style={{ maxHeight: 420 }}>
               {packs.map((p) => (
-                <View key={p.id} style={{ gap: 6, marginBottom: 12 }}>
+                <View key={p.id} style={{ gap: 8, marginBottom: 12 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                     <T size={13} weight="700" muted>{p.nome}</T>
                     <Pressable onPress={() => { setSheet('none'); sendControl({ k: 'pacote', nome: p.nome, id: p.id, dados: JSON.stringify(p) }); }} accessibilityRole="button"><T size={13} style={{ color: theme.accent }}>Partilhar pacote</T></Pressable>
@@ -957,7 +957,7 @@ function ConversationInner({ params }: ScreenProps) {
         }} />
 
       <Sheet visible={sheet === 'effects'} onClose={() => setSheet('none')}>
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 12 }}>
           <T weight="700" size={18}>Efeito</T>
           <T size={13} muted>Um efeito discreto quando a mensagem chega. Com o movimento reduzido, não aparece.</T>
           <Chips>
@@ -968,7 +968,7 @@ function ConversationInner({ params }: ScreenProps) {
       </Sheet>
 
       <Sheet visible={sheet === 'summary'} onClose={() => setSheet('none')}>
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 12 }}>
           <T weight="700" size={18}>Resumo do FDAIE</T>
           <T size={12} muted>Feito pelo modelo local, neste telefone. As mensagens não saem do aparelho.</T>
           {summaryBusy ? <Loading label="A resumir" /> : <T size={15} style={{ lineHeight: 24 }} selectable>{summaryText}</T>}
@@ -1002,10 +1002,10 @@ function ConversationInner({ params }: ScreenProps) {
             <SectionTitle>Privacidade desta conversa</SectionTitle>
             {secure && <Row title="Mensagens temporárias" subtitle={disappearLabel(conv?.disappear_seconds ?? null)} onPress={() => setSheet('timer')} />}
             <Row title={prefs.cofre ? 'Tirar do Cofre' : 'Mover para o Cofre'} subtitle="Conversas escondidas, abertas com a impressão digital" onPress={() => { setChatPrefs(myId, id, { cofre: !prefsAll[id]?.cofre }); setSheet('none'); }} />
-            <Row title={`Ecrã protegido: ${prefs.ecraProtegido ? 'ligado' : 'desligado'}`} subtitle={prefsAll[id]?.cofre ? 'Sempre ligado no Cofre' : 'Bloqueia capturas e esconde nas apps recentes'} onPress={prefsAll[id]?.cofre ? undefined : () => setChatPrefs(myId, id, { ecraProtegido: !prefs.ecraProtegido })} />
-            <Row title={`Teclado incógnito: ${prefs.tecladoIncognito ? 'ligado' : 'desligado'}`} subtitle={prefsAll[id]?.cofre ? 'Sempre ligado no Cofre' : 'O teclado não aprende nem sugere palavras'} onPress={prefsAll[id]?.cofre ? undefined : () => setChatPrefs(myId, id, { tecladoIncognito: !prefs.tecladoIncognito })} />
+            <SwitchRow title="Ecrã protegido" subtitle={prefsAll[id]?.cofre ? 'Sempre ligado no Cofre' : 'Bloqueia capturas e esconde nas apps recentes'} value={!!prefs.ecraProtegido || !!prefsAll[id]?.cofre} disabled={!!prefsAll[id]?.cofre} onValueChange={(v) => setChatPrefs(myId, id, { ecraProtegido: v })} />
+            <SwitchRow title="Teclado incógnito" subtitle={prefsAll[id]?.cofre ? 'Sempre ligado no Cofre' : 'O teclado não aprende nem sugere palavras'} value={!!prefs.tecladoIncognito || !!prefsAll[id]?.cofre} disabled={!!prefsAll[id]?.cofre} onValueChange={(v) => setChatPrefs(myId, id, { tecladoIncognito: v })} />
             <Row title="Silenciar" subtitle={isMuted(prefs) ? `Até ${fmtWhen(prefs.silenciadaAte!)}` : 'Notificações ligadas'} onPress={() => setSheet('mute')} />
-            <Row title="Tema desta conversa" subtitle={temaPorId(prefs.tema)?.nome ?? 'O do NOTHING'} onPress={() => setSheet('theme')} />
+            <Row title="Tema desta conversa" subtitle={temaPorId(prefs.tema)?.nome ?? 'O do FDAIE'} onPress={() => setSheet('theme')} />
             {!!text.trim() && <Row title="Enviar por SMS" subtitle="A SMS não é cifrada e é cobrada pelo operador." onPress={() => { setSheet('none'); openInside(smsUri(text.trim())); }} />}
             {!conv?.is_group && !!others[0] && secure && <Row title={`Denunciar ${others[0].profiles?.display_name ?? 'pessoa'}`} subtitle="Envia um aviso a quem gere o serviço" onPress={openReport} />}
             {!conv?.is_group && !!others[0] && <Row title={`Bloquear ${others[0].profiles?.display_name ?? 'pessoa'}`} onPress={block} />}
@@ -1014,14 +1014,14 @@ function ConversationInner({ params }: ScreenProps) {
         </ScrollView>
       </Sheet>
       <Sheet visible={sheet === 'timer'} onClose={() => setSheet('none')}>
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 12 }}>
           <T weight="700" size={18}>Mensagens temporárias</T>
           <T size={13} muted>As mensagens novas desaparecem para todas as pessoas passado o tempo escolhido. Quem as recebe pode copiar o texto ou fotografar o ecrã antes disso.</T>
           <Chips>{DISAPPEAR_OPTIONS.map((o) => <Chip key={String(o.value)} label={o.label} active={(conv?.disappear_seconds ?? null) === o.value} onPress={() => chooseTimer(o.value)} />)}</Chips>
         </View>
       </Sheet>
       <Sheet visible={sheet === 'mute'} onClose={() => setSheet('none')}>
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 12 }}>
           <T weight="700" size={18}>Silenciar</T>
           <Chips>{MUTE_OPTIONS.map((o) => <Chip key={o.label} label={o.label} onPress={() => { setChatPrefs(myId, id, { silenciadaAte: o.ms ? Date.now() + o.ms : null }); setSheet('none'); }} />)}</Chips>
         </View>
@@ -1064,13 +1064,13 @@ function MessageBody({ it, mine, meta, nameOf, myId, conversationId, onVote, onS
 }) {
   const { theme } = useTheme();
   const fg = mine ? theme.onInvert : theme.ink;
-  const bubble = { backgroundColor: mine ? theme.invert : theme.card, borderRadius: theme.rad(20), borderBottomRightRadius: theme.rad(mine ? 6 : 20), borderBottomLeftRadius: theme.rad(mine ? 20 : 6), paddingVertical: 10, paddingHorizontal: 14, borderWidth: mine ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line } as const;
+  const bubble = { backgroundColor: mine ? theme.invert : theme.card, borderRadius: theme.rad(20), borderBottomRightRadius: theme.rad(mine ? 6 : 20), borderBottomLeftRadius: theme.rad(mine ? 20 : 6), paddingVertical: 12, paddingHorizontal: 16, borderWidth: mine ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line } as const;
   const c = it.c;
   const fwd = forwardedLabel(c);
   const quote = 'q' in c && c.q ? c.q : undefined;
   const Meta = () => <T size={11} style={{ color: fg, opacity: 0.6, marginTop: 2, textAlign: 'right' }}>{meta}</T>;
   const Quote = () => quote ? (
-    <View style={{ borderLeftWidth: 3, borderColor: theme.accent, paddingLeft: 8, marginBottom: 6, opacity: 0.85 }}>
+    <View style={{ borderLeftWidth: 3, borderColor: theme.accent, paddingLeft: 8, marginBottom: 8, opacity: 0.85 }}>
       <T size={12} weight="700" style={{ color: fg }}>{nameOf(quote.de)}</T>
       <T size={13} numberOfLines={2} style={{ color: fg }}>{quote.resumo}</T>
     </View>
@@ -1086,12 +1086,12 @@ function MessageBody({ it, mine, meta, nameOf, myId, conversationId, onVote, onS
     return (
       <View style={[bubble, { minWidth: 240 }]}>
         <T weight="700" style={{ color: fg }}>{sv.pergunta}</T>
-        <T size={12} style={{ color: fg, opacity: 0.7, marginBottom: 6 }}>{sv.multipla ? 'Pode escolher várias' : 'Escolha uma'}, {sv.total} {sv.total === 1 ? 'voto' : 'votos'}</T>
+        <T size={12} style={{ color: fg, opacity: 0.7, marginBottom: 8 }}>{sv.multipla ? 'Pode escolher várias' : 'Escolha uma'}, {sv.total} {sv.total === 1 ? 'voto' : 'votos'}</T>
         {sv.opcoes.map((o, i) => {
           const chosen = mineVote.includes(i);
           const pct = sv.total ? sv.contagem[i] / sv.total : 0;
           return (
-            <Pressable key={i} onPress={() => onVote(sv.multipla ? (chosen ? mineVote.filter((x) => x !== i) : [...mineVote, i]) : (chosen ? [] : [i]))} accessibilityRole={sv.multipla ? 'checkbox' : 'radio'} accessibilityState={{ checked: chosen }} style={{ paddingVertical: 6, gap: 4 }}>
+            <Pressable key={i} onPress={() => onVote(sv.multipla ? (chosen ? mineVote.filter((x) => x !== i) : [...mineVote, i]) : (chosen ? [] : [i]))} accessibilityRole={sv.multipla ? 'checkbox' : 'radio'} accessibilityState={{ checked: chosen }} style={{ paddingVertical: 8, gap: 4 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <T size={14} weight={chosen ? '700' : '400'} style={{ color: fg }}>{`${chosen ? '● ' : '○ '}${o}`}</T>
                 <T size={12} style={{ color: fg, opacity: 0.7 }}>{sv.contagem[i]}</T>
@@ -1122,12 +1122,12 @@ function MessageBody({ it, mine, meta, nameOf, myId, conversationId, onVote, onS
         {(a.tipo === 'foto' || a.tipo === 'video') && <MediaThumb it={it} conversationId={conversationId} />}
         {a.tipo === 'voz' && <VoicePlayer a={a} conversationId={conversationId} color={fg} />}
         {a.tipo === 'ficheiro' && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ width: 40, height: 48, borderRadius: 8, borderWidth: 1.5, borderColor: fg, alignItems: 'center', justifyContent: 'center' }}><T size={10} weight="700" style={{ color: fg }}>{(a.nome?.split('.').pop() ?? 'FIC').slice(0, 4).toUpperCase()}</T></View>
             <View style={{ flex: 1 }}><T numberOfLines={2} style={{ color: fg }}>{a.nome ?? 'Ficheiro'}</T><T size={12} style={{ color: fg, opacity: 0.7 }}>{`${(a.tam / 1024 / 1024).toFixed(1).replace('.', ',')} MB, toque para abrir`}</T></View>
           </View>
         )}
-        {!!it.texto && <View style={{ paddingHorizontal: a.tipo === 'foto' || a.tipo === 'video' ? 10 : 0, paddingTop: 6 }}><Highlighted text={it.texto} color={fg} accent={theme.accent} /></View>}
+        {!!it.texto && <View style={{ paddingHorizontal: a.tipo === 'foto' || a.tipo === 'video' ? 10 : 0, paddingTop: 8 }}><Highlighted text={it.texto} color={fg} accent={theme.accent} /></View>}
         <View style={{ paddingHorizontal: 8 }}><Meta /></View>
       </View>
     );
@@ -1136,7 +1136,7 @@ function MessageBody({ it, mine, meta, nameOf, myId, conversationId, onVote, onS
     return (
       <View style={bubble}>
         <T weight="700" style={{ color: fg }}>{`Pacote de autocolantes: ${c.nome}`}</T>
-        {!mine && <Pressable onPress={() => onSavePack(c.dados)} accessibilityRole="button" style={{ marginTop: 6 }}><T weight="700" style={{ color: theme.accent }}>Guardar pacote</T></Pressable>}
+        {!mine && <Pressable onPress={() => onSavePack(c.dados)} accessibilityRole="button" style={{ marginTop: 8 }}><T weight="700" style={{ color: theme.accent }}>Guardar pacote</T></Pressable>}
         <Meta />
       </View>
     );
@@ -1174,8 +1174,8 @@ function MediaThumb({ it, conversationId }: { it: Item; conversationId: string }
       {uri && a.tipo === 'foto' ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={it.texto || 'Fotografia'} />
         : a.mini ? <Image source={{ uri: `data:image/jpeg;base64,${a.mini}` }} style={StyleSheet.absoluteFill} blurRadius={8} resizeMode="cover" /> : null}
       {(!uri || a.tipo === 'video') && (
-        <View style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.55)' }}>
-          <T size={12} weight="700" style={{ color: '#FFFFFF' }}>{a.tipo === 'video' ? `Vídeo ${a.dur ? duration(a.dur) : ''}` : p > 0 && p < 1 ? `${Math.round(p * 100)}%` : `Toque para ver, ${(a.tam / 1024 / 1024).toFixed(1).replace('.', ',')} MB`}</T>
+        <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.55)' }}>
+          <T size={12} weight="700" style={{ color: MEDIA.texto }}>{a.tipo === 'video' ? `Vídeo ${a.dur ? duration(a.dur) : ''}` : p > 0 && p < 1 ? `${Math.round(p * 100)}%` : `Toque para ver, ${(a.tam / 1024 / 1024).toFixed(1).replace('.', ',')} MB`}</T>
         </View>
       )}
     </View>
@@ -1203,7 +1203,7 @@ function ReactSheet({ visible, onClose, onPick }: { visible: boolean; onClose: (
   const ok = validReaction(v);
   return (
     <Sheet visible={visible} onClose={onClose}>
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: 12 }}>
         <T weight="700" size={18}>Reagir com qualquer emoji</T>
         <Field label="Emoji" placeholder="Escreva ou escolha no teclado" value={v} onChangeText={setV} maxLength={16} autoFocus />
         <Button label="Reagir" disabled={!ok} onPress={() => { onPick(v.trim()); setV(''); }} />
@@ -1218,7 +1218,7 @@ function ForwardSheet({ visible, onClose, onSend, myConversation }: { visible: b
   useEffect(() => { if (visible) { setChosen([]); cachedInbox().then((l) => setList(l.filter((i) => !i.blocked))); } }, [visible]);
   return (
     <Sheet visible={visible} onClose={onClose}>
-      <View style={{ gap: 6 }}>
+      <View style={{ gap: 8 }}>
         <T weight="700" size={18}>Reencaminhar</T>
         <T size={12} muted>{`Até ${FORWARD_LIMIT_CHATS} conversas. A mensagem é cifrada de novo para cada conversa.`}</T>
         <ScrollView style={{ maxHeight: 380 }}>
@@ -1244,7 +1244,7 @@ function PollSheet({ visible, onClose, onCreate }: { visible: boolean; onClose: 
   return (
     <Sheet visible={visible} onClose={onClose}>
       <ScrollView style={{ maxHeight: 520 }} keyboardShouldPersistTaps="handled">
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 12 }}>
           <T weight="700" size={18}>Sondagem</T>
           <Field label="Pergunta" value={q} onChangeText={setQ} maxLength={300} />
           {opts.map((o, i) => <Field key={i} label={`Opção ${i + 1}`} value={o} onChangeText={(v) => setOpts((cur) => { const n = [...cur]; n[i] = v; return i === n.length - 1 && v && n.length < 12 ? [...n, ''] : n; })} maxLength={100} />)}
@@ -1266,7 +1266,7 @@ function ScheduleSheet({ visible, onClose, onCreate, isGroup, initialText }: { v
   const cond: Condition | null = kind === 'hora' ? (at ? { tipo: 'hora', em: at } : null) : { tipo: kind, ...(at ? { depoisDe: at } : {}) };
   return (
     <Sheet visible={visible} onClose={onClose}>
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: 12 }}>
         <T weight="700" size={18}>Mensagem para depois</T>
         <Field label="Mensagem" value={t} onChangeText={setT} multiline maxLength={BODY_MAX} />
         <Chips>
@@ -1311,7 +1311,7 @@ function WidgetSheet({ visible, onClose, w, onOp, wid, now }: { visible: boolean
   const v = timerView(w, now);
   return (
     <Sheet visible={visible} onClose={onClose}>
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: 12 }}>
         <T weight="700" size={18}>{v.titulo}</T>
         <T size={32} weight="700">{v.inicio ? `${Math.floor(v.decorrido / 3600_000)}h ${String(Math.floor((v.decorrido % 3600_000) / 60_000)).padStart(2, '0')}m` : 'Parado'}</T>
         <Progress value={v.progresso} />

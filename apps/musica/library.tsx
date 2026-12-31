@@ -6,7 +6,7 @@ import { load, save } from '@nothing/core/storage';
 import { useResource } from '@nothing/core/useResource';
 import { useTheme } from '@nothing/core/theme';
 import { getListenHistory, usePlayer, usePlayerState, type Track } from '@nothing/core/player';
-import { Attribution, Button, Chip, Chips, Dot, EmptyState, ErrorState, Field, IconButton, Loading, Screen, SectionTitle, Sheet, SourceNote, T } from '@nothing/ui/kit';
+import { Attribution, Button, Chip, Chips, Dot, EmptyState, ErrorState, Field, IconButton, Loading, Screen, SectionTitle, Sheet, SourceNote, T } from '@nothing/ui/componentes';
 import { useExternalApp } from '@nothing/services/ExternalAppSheet';
 import { LastfmKeyCard } from './mbScreens';
 import { Cover, fmt, Hero, MediaRow, NowDot, PlayButton } from '@nothing/services/media/audioUi';
@@ -62,7 +62,7 @@ export function useLibrary() {
 
 function DotsGlyph() {
   const { theme } = useTheme();
-  return <View style={{ flexDirection: 'row', gap: 3 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: theme.ink }} />)}</View>;
+  return <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: theme.ink }} />)}</View>;
 }
 
 /** Rádio a partir de uma faixa; catalogo.tsx regista a função (evita importações circulares). */

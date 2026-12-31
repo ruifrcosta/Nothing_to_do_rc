@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useResource } from '@nothing/core/useResource';
 import { useTheme } from '@nothing/core/theme';
-import { Attribution, Button, Card, Chip, Chips, Dot, DotArt, EmptyState, ErrorState, Field, Loading, Screen, SearchField, SectionTitle, Sheet, SourceNote, T, tap } from '@nothing/ui/kit';
+import { Attribution, Button, Card, Chip, Chips, Dot, DotArt, EmptyState, ErrorState, Field, Loading, Screen, SearchField, SectionTitle, Sheet, SourceNote, T, tap } from '@nothing/ui/componentes';
 import { ago, cachedAt } from '@nothing/services/net/net';
 import { convert, money, useRates } from './store';
 import {
@@ -88,7 +88,7 @@ export function CryptoScreen() {
     <Screen title="Cripto" subtitle="Carteira" onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
       <Card>
         <T size={13} muted weight="600">{held.length ? 'Valor das quantidades registadas' : 'Acompanhamento de preços'}</T>
-        <Dot size={34} style={{ marginTop: 6 }}>{held.length ? money(total, fiat, { decimals: decimalsFor(total) }) : `${c.watch.length} moedas`}</Dot>
+        <Dot size={34} style={{ marginTop: 8 }}>{held.length ? money(total, fiat, { decimals: decimalsFor(total) }) : `${c.watch.length} moedas`}</Dot>
         <T size={14} muted style={{ marginTop: 4 }}>
           {held.length ? (totalChange !== undefined ? pct(totalChange) : '') : 'Toque numa moeda para registar quanto tem. Fica só neste telefone.'}
         </T>
@@ -96,7 +96,7 @@ export function CryptoScreen() {
 
       <Chips>{FIATS.map((f) => <Chip key={f} label={f === 'AOA' ? 'Kwanzas' : f === 'USD' ? 'Dólares' : 'Euros'} active={f === fiat} onPress={() => setFiat(f)} />)}</Chips>
 
-      <SectionTitle action={<Button kind="ghost" label="Juntar moeda" onPress={() => setAdding(true)} style={{ minHeight: 36, paddingHorizontal: 14 }} />}>A sua lista</SectionTitle>
+      <SectionTitle action={<Button kind="ghost" label="Juntar moeda" onPress={() => setAdding(true)} style={{ minHeight: 36, paddingHorizontal: 16 }} />}>A sua lista</SectionTitle>
       <SourceNote source={r.source} error={r.error} onRetry={r.reload} />
       {(!c.ready || (r.status === 'loading' && !r.data)) && <Loading label="A ler os preços" />}
       {r.status === 'error' && <ErrorState message={erroComDica(r.error, 'O CoinGecko não respondeu.', 'Verifique a ligação e tente de novo.')} onRetry={r.reload} />}
@@ -108,7 +108,7 @@ export function CryptoScreen() {
           return (
             <Pressable key={x.id} onPress={() => { tap(); openEdit(x); }} accessibilityRole="button"
               accessibilityLabel={`${x.name}, ${p !== null ? money(p, fiat, { decimals: decimalsFor(p) }) : 'sem preço'}, ${pct(x.change24h)}. Registar quantidade`}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10, borderBottomWidth: i === list.length - 1 ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 12, borderBottomWidth: i === list.length - 1 ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
               <CoinIcon coin={x} />
               <View style={{ flex: 1, gap: 2 }}>
                 <T size={16} weight="600" numberOfLines={1}>{`${x.name} (${x.symbol})`}</T>

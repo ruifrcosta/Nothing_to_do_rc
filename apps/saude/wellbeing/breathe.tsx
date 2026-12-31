@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Chip, Chips, Dot, Row, Screen, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, Row, Screen, SectionTitle, T, tap } from '@nothing/ui/componentes';
 import { EASE_IN_OUT, isReduced } from '@nothing/ui/motion';
 import { Bars } from './charts';
 import { KEYS, PATTERNS, WEEKDAY_ABBR, addDays, dayKey, fmtDay, pad2, todayKey, uid, useSettings, useStored, type BreathSession } from './store';
@@ -127,7 +127,7 @@ export function BreatheScreen() {
         <T size={14} muted style={{ textAlign: 'center' }}>
           {run ? (run.ending ? 'A terminar o último ciclo.' : `Faltam ${Math.floor(remaining / 60)}:${pad2(remaining % 60)}`) : finished ? `Sessão de ${Math.max(1, Math.round(finished / 60))} min guardada.` : pattern.hint}
         </T>
-        <Button kind={run ? 'ghost' : 'accent'} label={run ? 'Parar' : finished ? 'Outra sessão' : 'Começar'} onPress={() => (run ? finish(false) : start())} style={{ marginTop: 18, alignSelf: 'stretch' }} />
+        <Button kind={run ? 'ghost' : 'accent'} label={run ? 'Parar' : finished ? 'Outra sessão' : 'Começar'} onPress={() => (run ? finish(false) : start())} style={{ marginTop: 20, alignSelf: 'stretch' }} />
       </Card>
 
       {!run && (

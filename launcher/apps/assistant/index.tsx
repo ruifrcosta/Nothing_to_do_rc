@@ -32,7 +32,7 @@ import { READY_THEMES, applyReadyTheme } from '../../themes';
 import { LOCK_STYLES, getLockLook, setLockLook } from '../../system';
 import { readEvents } from '@nothing/app-agenda';
 import * as Calendar from 'expo-calendar/legacy';
-import { Bubble, Button, Card, Chip, Chips, Dot, Field, IconButton, Screen, T } from '@nothing/ui/kit';
+import { Bubble, Button, Card, Chip, Chips, Dot, Field, IconButton, Screen, T } from '@nothing/ui/componentes';
 import { type DeviceSpecs } from '@nothing/core/device';
 import { safeModeActive } from '../../safeMode';
 import { getSafeMode } from '@nothing/services/dados/saude-app';
@@ -1081,24 +1081,24 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
     <IconButton label={voiceOut ? 'Desligar respostas em voz' : 'Ligar respostas em voz'} active={voiceOut} size={40}
       onPress={() => { const v = !voiceOut; setVoiceOut(v); save('fdaie:voice', v); if (!v) try { Ponto?.silence(); } catch {} }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-        {[8, 14, 10].map((h, i) => <View key={i} style={{ width: 3, height: h, borderRadius: 2, backgroundColor: voiceOut ? '#FFFFFF' : theme.ink }} />)}
+        {[8, 14, 10].map((h, i) => <View key={i} style={{ width: 3, height: h, borderRadius: 2, backgroundColor: voiceOut ? theme.accentInk : theme.ink }} />)}
       </View>
     </IconButton>
   );
   return (
     <Screen title="FDAIE" scroll={false} right={voiceToggle}>
-      <ScrollView ref={scroll} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 16, gap: 14, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroll} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 16, gap: 16, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
         {llm.status !== 'ready' && <ModelCard state={llm} />}
         {control === 'off' && (
           <Pressable onPress={() => go('assistant', 'control')} accessibilityRole="button" accessibilityLabel="Ligar o controlo do telefone"
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
             <View style={{ width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: theme.muted }} />
             <T size={14} style={{ flex: 1 }}>Controlo do telefone desligado</T>
             <T size={13} muted>Como ligar</T>
           </Pressable>
         )}
         {taskRunning && !busy && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
             <T size={14} style={{ flex: 1 }}>Uma tarefa no telefone está a correr.</T>
             <Button kind="ghost" label="Parar" onPress={stopAll} />
@@ -1106,7 +1106,7 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
         )}
         {open.length > 0 && (
           <Pressable onPress={() => setShowTasks((v) => !v)} accessibilityRole="button" accessibilityLabel={`${open.length} tarefas por fazer`}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
             <T size={14} weight="600" style={{ flex: 1 }}>{`${open.length} ${open.length === 1 ? 'tarefa' : 'tarefas'} por fazer`}</T>
             <T size={13} muted>{showTasks ? 'Esconder' : 'Ver'}</T>
@@ -1114,19 +1114,19 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
         )}
         {showTasks && open.map((t) => (
           <Pressable key={t.id} onPress={() => updateTasks(tasks.map((x) => (x.id === t.id ? { ...x, done: true } : x)))} accessibilityRole="checkbox" accessibilityState={{ checked: false }} accessibilityLabel={`Marcar como feita: ${t.text}`}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 }}>
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
             <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: theme.muted }} />
             <T style={{ flex: 1 }}>{t.text}</T>
           </Pressable>
         ))}
         {empty ? (
-          <View style={{ flex: 1, justifyContent: 'center', gap: 18, paddingVertical: 24 }}>
-            <View style={{ gap: 6 }}>
+          <View style={{ flex: 1, justifyContent: 'center', gap: 20, paddingVertical: 24 }}>
+            <View style={{ gap: 8 }}>
               <Dot size={40}>{greeting()}</Dot>
               <T muted>Corro no seu telefone. Peça por escrito ou pela voz.</T>
             </View>
             <T size={13} muted>Sugestões do FDAIE</T>
-            <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, marginTop: -10 }}>
+            <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, marginTop: -12 }}>
               {picks.slice(0, 5).map((sug) => (
                 <Pressable key={sug.id} onPress={() => { sug.run(); }} accessibilityRole="button"
                   style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
@@ -1146,9 +1146,9 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
               : m.card
               ? <AgentCardView key={`${i}-k`} card={m.card} onSuggest={(s) => { runSuggestion(s).catch(() => {}); }} />
               : (
-                <View key={`${i}-a`} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', maxWidth: '92%' }}>
-                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent, marginTop: 9 }} />
-                  <View style={{ flex: 1, gap: 10 }}>
+                <View key={`${i}-a`} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start', maxWidth: '92%' }}>
+                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent, marginTop: 8 }} />
+                  <View style={{ flex: 1, gap: 12 }}>
                     {m.content === '...' ? <Thinking /> : <T style={{ lineHeight: 24 }} selectable>{m.content}</T>}
                     {m.confirm && !!m.warn && <T size={13} style={{ color: theme.accent }}>{m.warn}</T>}
                     {m.proposal && (m.proposal.state === 'ask' ? (
@@ -1180,7 +1180,7 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
               ))
         )}
       </ScrollView>
-      <View style={{ paddingHorizontal: 12, paddingTop: 6, paddingBottom: 12, gap: 8 }}>
+      <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, gap: 8 }}>
         {!empty && !text && !busy && (
           <Chips>
             {picks.slice(0, 4).map((sug) => <Chip key={sug.id} label={sug.label} onPress={() => { sug.run(); }} />)}
@@ -1191,10 +1191,10 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
             <Chip label="Limpar conversa" onPress={clearHistory} />
           </Chips>
         )}
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, padding: 6, borderRadius: 28, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, padding: 8, borderRadius: 28, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
           <TextInput ref={input} value={text} onChangeText={setText} placeholder="Pergunte ou peça algo" placeholderTextColor={theme.muted}
             onSubmitEditing={() => send()} returnKeyType="send" multiline blurOnSubmit
-            style={{ flex: 1, minHeight: 44, maxHeight: 120, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16, color: theme.ink }} accessibilityLabel="Mensagem para o FDAIE" />
+            style={{ flex: 1, minHeight: 44, maxHeight: 120, paddingHorizontal: 16, paddingVertical: 12, fontSize: 16, color: theme.ink }} accessibilityLabel="Mensagem para o FDAIE" />
           {!!Ponto && !text.trim() && (
             <IconButton label="Falar com o FDAIE" onPress={openVoice} size={44}>
               <View style={{ width: 10, height: 16, borderRadius: 5, backgroundColor: theme.ink }} />
@@ -1203,8 +1203,8 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
           {(!!text.trim() || busy) && (
             <IconButton label={busy ? 'Parar' : 'Enviar'} active onPress={() => (busy ? stopAll() : send())} size={44}>
               {busy
-                ? <View style={{ width: 12, height: 12, borderRadius: 2, backgroundColor: '#FFFFFF' }} />
-                : <View style={{ width: 10, height: 10, borderLeftWidth: 2.5, borderTopWidth: 2.5, borderColor: '#FFFFFF', transform: [{ rotate: '45deg' }], marginTop: 4 }} />}
+                ? <View style={{ width: 12, height: 12, borderRadius: 2, backgroundColor: theme.accentInk }} />
+                : <View style={{ width: 10, height: 10, borderLeftWidth: 2.5, borderTopWidth: 2.5, borderColor: theme.accentInk, transform: [{ rotate: '45deg' }], marginTop: 4 }} />}
             </IconButton>
           )}
         </View>
@@ -1245,7 +1245,7 @@ function Thinking() {
     return () => loop.stop();
   }, [vals]);
   return (
-    <View style={{ flexDirection: 'row', gap: 6, paddingVertical: 8 }} accessibilityLabel="A pensar">
+    <View style={{ flexDirection: 'row', gap: 8, paddingVertical: 8 }} accessibilityLabel="A pensar">
       {vals.map((v, i) => <Animated.View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.ink, opacity: v }} />)}
     </View>
   );
@@ -1258,14 +1258,14 @@ function StepsView({ title, steps, running, onStop }: { title: string; steps: St
   const word = (st: Step['status']) => (st === 'ok' ? 'feito' : st === 'run' ? 'a fazer' : st === 'wait' ? 'à espera da sua confirmação' : st === 'fail' ? 'falhou' : 'parado');
   return (
     <View style={{ borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, paddingHorizontal: 16, paddingVertical: 12, gap: 4 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 36 }}>
         <T weight="700" style={{ flex: 1 }} numberOfLines={2}>{title}</T>
         {running && <Button kind="ghost" label="Parar" onPress={onStop} />}
       </View>
       {steps.length === 0 && running && <Thinking />}
       {steps.map((st) => (
         <View key={st.n} accessible accessibilityLabel={`Passo ${st.n}: ${st.text}, ${word(st.status)}`}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: mark(st.status), opacity: st.status === 'stop' ? 0.5 : 1 }} />
           <T size={14} style={{ flex: 1 }}>{st.text}</T>
           <T size={12} muted>{word(st.status)}</T>
@@ -1296,11 +1296,11 @@ function ModelCard({ state }: { state: LlmState }) {
   return (
     <Card>
       <Dot size={20}>Modelo no telefone</Dot>
-      <T muted size={13} style={{ marginTop: 6 }}>{mgr.installed.length
+      <T muted size={13} style={{ marginTop: 8 }}>{mgr.installed.length
         ? 'Os modelos no telefone não cabem na memória deste aparelho, ou nenhum está escolhido. Escolha um em Modelos.'
         : 'O FDAIE conversa com um modelo de linguagem que corre no seu telefone, sem servidor nem conta. Em Modelos vê os que este telefone aguenta e o recomendado.'}</T>
       {dl ? (
-        <View style={{ marginTop: 14, gap: 10 }}>
+        <View style={{ marginTop: 16, gap: 12 }}>
           <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.line, overflow: 'hidden' }}>
             <View style={{ width: `${Math.round(dl.progress * 100)}%`, height: 6, backgroundColor: theme.accent }} />
           </View>
@@ -1321,12 +1321,13 @@ function ModelCard({ state }: { state: LlmState }) {
 
 function AssistantCard() {
   const { go } = useNav();
+  const { theme } = useTheme();
   const [open, setOpen] = useState<Task[]>([]);
   useEffect(() => { const f = () => loadTasks().then((t) => setOpen(t.filter((x) => !x.done))); f(); const i = setInterval(f, 15000); return () => clearInterval(i); }, []);
   return (
     <Card onPress={() => go('assistant')} tone="accent">
-      <T size={12} style={{ color: '#FFFFFF', opacity: 0.85 }} weight="600">FDAIE</T>
-      <Dot size={24} color="#FFFFFF" style={{ marginTop: 4 }}>{open.length ? `${open.length} tarefas por fazer` : 'Em que posso ajudar?'}</Dot>
+      <T size={12} tone="accentInk" style={{ opacity: 0.85 }} weight="600">FDAIE</T>
+      <Dot size={24} color={theme.accentInk} style={{ marginTop: 4 }}>{open.length ? `${open.length} tarefas por fazer` : 'Em que posso ajudar?'}</Dot>
     </Card>
   );
 }

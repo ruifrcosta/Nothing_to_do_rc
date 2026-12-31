@@ -4,7 +4,7 @@ import { PontoStore } from '@nothing/native';
 import { getJson } from '@nothing/core/http';
 import { useTheme } from '@nothing/core/theme';
 import { HairIcon } from '@nothing/ui/icons';
-import { Button, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, SectionTitle, T } from '@nothing/ui/componentes';
 import { Group, Line } from '@nothing/services/productivity/shared';
 import { RELEASES_URL, latestNothingApps, nothingStatus, type NothingRelease } from './nothingApps';
 import { canConfirmInstall, confirmInstall, openApp, openInstallPermission, useInstallState } from './data';

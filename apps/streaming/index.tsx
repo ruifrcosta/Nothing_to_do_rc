@@ -8,7 +8,7 @@ import { usePlayer } from '@nothing/core/player';
 import { useTheme } from '@nothing/core/theme';
 import { chat, useLlm } from '@nothing/core/llm';
 import { TV_CHANNELS, TV_GROUPS, type TvChannel } from '@nothing/services/offline';
-import { Attribution, Button, Chip, Chips, Dot, EmptyState, ErrorState, Field, IconButton, Loading, Screen, SearchField, SectionTitle, SourceNote, T } from '@nothing/ui/kit';
+import { Attribution, Button, Chip, Chips, Dot, EmptyState, ErrorState, Field, IconButton, Loading, Screen, SearchField, SectionTitle, SourceNote, T } from '@nothing/ui/componentes';
 import { useOpenInside } from '@nothing/services/ExternalAppSheet';
 import { cached } from '@nothing/services/net/net';
 import { Cover, fmt, fmtLong, MediaRow } from '@nothing/services/media/audioUi';
@@ -532,7 +532,7 @@ function TvLive() {
 function LiveMark() {
   const { theme } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessibilityLabel="Em directo no leitor do NOTHING">
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityLabel="Em directo no leitor do NOTHING">
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
       <T size={12} muted weight="600">Directo</T>
     </View>
@@ -787,7 +787,7 @@ function Film({ data, src, id, blender, startAt, autoplay }: { data: FilmData; s
           <BigPlay label={resume ? `Continuar a ver em ${fmt(resume)}` : `Ver ${data.title}`} onPress={() => play(resume)} />
         </Backdrop>
       )}
-      <View style={{ gap: 6 }}>
+      <View style={{ gap: 8 }}>
         <Dot size={30} accessibilityRole="header" style={{ letterSpacing: 0 }}>{data.title}</Dot>
         <T size={14} muted>{[data.year, fmtLong(data.duration), data.subjects.slice(0, 2).join(', ')].filter(Boolean).join(', ')}</T>
       </View>
@@ -891,7 +891,7 @@ function YtScreen({ params }: ScreenProps) {
       <Backdrop uri={v.thumb} seed={v.title}>
         <BigPlay label={resume ? `Continuar a ver em ${fmt(resume)}` : `Ver ${v.title}`} onPress={() => play(resume)} />
       </Backdrop>
-      <View style={{ gap: 6 }}>
+      <View style={{ gap: 8 }}>
         <Dot size={28} accessibilityRole="header" style={{ letterSpacing: 0 }}>{v.title}</Dot>
         <T size={14} muted>{[v.channel, ytYear(v), 'canal oficial'].filter(Boolean).join(', ')}</T>
       </View>
@@ -959,7 +959,7 @@ function ShowBody({ s }: { s: Show }) {
   return (
     <>
       <Backdrop uri={hit?.backdrop ?? s.image?.original ?? s.image?.medium} seed={s.name} />
-      <View style={{ gap: 6 }}>
+      <View style={{ gap: 8 }}>
         <Dot size={30} accessibilityRole="header" style={{ letterSpacing: 0 }}>{s.name}</Dot>
         <T size={14} muted>{[years, s.status === 'Running' ? 'Em exibição' : '', where, showGenres(s.genres).join(', '), s.rating?.average ? `Nota ${String(s.rating.average).replace('.', ',')}` : ''].filter(Boolean).join(', ')}</T>
       </View>
@@ -996,7 +996,7 @@ function TmdbScreen({ params }: ScreenProps) {
       {d && (
         <>
           <Backdrop uri={d.backdrop ?? d.poster} seed={d.title} />
-          <View style={{ gap: 6 }}>
+          <View style={{ gap: 8 }}>
             <Dot size={30} accessibilityRole="header" style={{ letterSpacing: 0 }}>{d.title || d.original}</Dot>
             <T size={14} muted>{[yearOf(d.date), d.genres.slice(0, 2).join(', '), d.runtime ? fmtLong(d.runtime * 60) : '', d.seasons ? `${d.seasons} temporadas` : ''].filter(Boolean).join(', ')}</T>
             {!!d.original && d.original !== d.title && <T size={13} muted>{`Título original: ${d.original}`}</T>}

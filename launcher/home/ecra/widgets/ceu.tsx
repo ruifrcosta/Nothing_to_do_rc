@@ -2,7 +2,7 @@ import React, { memo, useMemo } from 'react';
 import { View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { T } from '@nothing/ui/kit';
+import { T } from '@nothing/ui/componentes';
 import { describe } from '@nothing/services/geo/weather';
 import { registerWidget, type WProps } from '../../widgetRegistry';
 import { refreshFonte, useTick } from '../base';
@@ -23,7 +23,7 @@ const TempoHoras = memo(function TempoHoras({ w, h, width, height, theme }: WPro
   if (!sky.value) {
     return sky.error
       ? <Invite title="Tempo indisponível" hint="Toque para tentar de novo." icon="sol" compact={w < 2} onPress={() => refreshFonte('tempo')} />
-      : <View style={{ flex: 1, padding: 14 }}><T muted size={13}>A ler o tempo</T></View>;
+      : <View style={{ flex: 1, padding: 16 }}><T muted size={13}>A ler o tempo</T></View>;
   }
   const { now, hours, place } = sky.value;
   const t = Math.min(height * (h >= 2 ? 0.3 : 0.5), width * (w >= 2 ? 0.24 : 0.4));
@@ -32,7 +32,7 @@ const TempoHoras = memo(function TempoHoras({ w, h, width, height, theme }: WPro
   const temps = shown.map((x) => x.temp);
   const lo = Math.min(...temps), hi = Math.max(...temps);
   return (
-    <Tap onPress={() => go('assistant')} label={`${place.approximate ? place.label : 'Aqui'}: ${Math.round(now.temp)} graus, ${describe(now.code)}`} style={{ padding: 14, justifyContent: 'space-between' }}>
+    <Tap onPress={() => go('assistant')} label={`${place.approximate ? place.label : 'Aqui'}: ${Math.round(now.temp)} graus, ${describe(now.code)}`} style={{ padding: 16, justifyContent: 'space-between' }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <View><Label>{place.approximate ? place.label : 'Aqui'}</Label><BigNum value={`${Math.round(now.temp)}°`} size={t} /></View>
         <View style={{ alignItems: 'flex-end', flexShrink: 1 }}>
@@ -98,15 +98,15 @@ const SolLua = memo(function SolLua(p: WProps) {
   if (w >= 2 && h < 2) {
     return (
       <View accessible accessibilityLabel={`Nascer do sol às ${s.sunrise ? hm(s.sunrise) : 'sem nascer'}, pôr às ${s.sunset ? hm(s.sunset) : 'sem pôr'}. ${m.name}`} style={{ flex: 1, padding: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="sol" size={16} color={theme.accent} /><T size={13} weight="600">{s.sunrise ? hm(s.sunrise) : '--'}</T></View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="lua" size={16} /><T size={13} weight="600">{s.sunset ? hm(s.sunset) : '--'}</T></View>
-        {w >= 4 && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><MoonDisc size={16} fraction={m.fraction} /><T size={12} muted>{m.name}</T></View>}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="sol" size={16} color={theme.accent} /><T size={13} weight="600">{s.sunrise ? hm(s.sunrise) : '--'}</T></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="lua" size={16} /><T size={13} weight="600">{s.sunset ? hm(s.sunset) : '--'}</T></View>
+        {w >= 4 && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><MoonDisc size={16} fraction={m.fraction} /><T size={12} muted>{m.name}</T></View>}
       </View>
     );
   }
   if (w < 2) return <Lua {...p} />;
   return (
-    <View accessible accessibilityLabel={`Nascer do sol às ${s.sunrise ? hm(s.sunrise) : 'sem nascer'}, pôr às ${s.sunset ? hm(s.sunset) : 'sem pôr'}. ${m.name}`} style={{ flex: 1, padding: 14, justifyContent: 'space-between' }}>
+    <View accessible accessibilityLabel={`Nascer do sol às ${s.sunrise ? hm(s.sunrise) : 'sem nascer'}, pôr às ${s.sunset ? hm(s.sunset) : 'sem pôr'}. ${m.name}`} style={{ flex: 1, padding: 16, justifyContent: 'space-between' }}>
       <Label accent>Sol e lua</Label>
       <View style={{ height: arcW / 3.2, justifyContent: 'flex-end' }}>
         <View style={{ height: arcW / 3.2, width: arcW, borderTopLeftRadius: arcW, borderTopRightRadius: arcW, borderWidth: 1, borderBottomWidth: 0, borderColor: theme.line, borderStyle: 'dashed' }} />

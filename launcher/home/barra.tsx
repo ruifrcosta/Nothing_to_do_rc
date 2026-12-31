@@ -10,7 +10,7 @@ import { listTools } from '@nothing/services/agente/tools';
 import { loadToolWeights } from '@nothing/services/agente/feedback';
 import { getSafeMode } from '@nothing/services/dados/saude-app';
 import { cachedInbox } from '@nothing/app-chat/backend';
-import { Button, Dot, T, tap } from '@nothing/ui/kit';
+import { Button, Dot, T, tap } from '@nothing/ui/componentes';
 import { SPRING, isReduced } from '@nothing/ui/motion';
 import { AgentRunView } from '../apps/assistant/agentChat';
 import { MIC_TEXT, ensureMic, errorCode, hear, recognitionAvailable, voiceErrorText } from '../apps/assistant/voice';
@@ -250,13 +250,13 @@ function AgentPanel({ runner, q, setQ, focusSeq, voiceSeq }: { runner: Runner; q
       <Animated.View accessibilityViewIsModal style={{ position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center', opacity: enter, transform: [{ translateY }] }}>
         <View style={{ width: '100%', maxWidth: 640, paddingTop: insets.top + 10, paddingHorizontal: 12 }}>
           <View style={{ backgroundColor: theme.bg, borderRadius: 28, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, overflow: 'hidden', maxHeight: 640 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 16, paddingRight: 6, minHeight: 60, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16, paddingRight: 8, minHeight: 60, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
               <GlyphRing state={listening ? { kind: 'musica', progress: null, label: 'A ouvir' } : glyph} size={24} />
               <TextInput ref={input} value={q} onChangeText={(t) => { setQ(t); if (runner.trace && !runner.running) runner.reset(); }}
                 placeholder={listening ? 'A ouvir' : 'Peça ou descreva um objectivo'} placeholderTextColor={theme.muted}
                 returnKeyType="go" onSubmitEditing={() => submit(q)} blurOnSubmit={false} autoCorrect
                 accessibilityLabel="Pedido ao FDAIE"
-                style={{ flex: 1, minHeight: 48, fontSize: 17, color: theme.ink, paddingVertical: 10 }} />
+                style={{ flex: 1, minHeight: 48, fontSize: 17, color: theme.ink, paddingVertical: 12 }} />
               {micAvailable() && (
                 <Pressable onPress={() => { listen().catch(() => {}); }} accessibilityRole="button" accessibilityLabel={listening ? 'A ouvir' : 'Falar'} accessibilityState={{ busy: listening }}
                   style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed || listening ? theme.line : 'transparent' })}>
@@ -271,7 +271,7 @@ function AgentPanel({ runner, q, setQ, focusSeq, voiceSeq }: { runner: Runner; q
               </Pressable>
             </View>
 
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 12, gap: 10 }} style={{ flexGrow: 0 }}>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 12, gap: 12 }} style={{ flexGrow: 0 }}>
               {!!note && <T size={13} muted style={{ paddingHorizontal: 4 }}>{note}</T>}
 
               {showRun && runner.trace && (
@@ -280,7 +280,7 @@ function AgentPanel({ runner, q, setQ, focusSeq, voiceSeq }: { runner: Runner; q
                     onUndo={(id, n) => { runner.undo(id, n).catch(() => {}); }}
                     onSuggest={(s) => { runner.runStep(s.tool, s.args, s.label, { explicit: true }).catch(() => {}); }} />
                   {runner.ask && (
-                    <View style={{ borderRadius: 24, padding: 16, gap: 10, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.accent }} accessibilityLiveRegion="polite">
+                    <View style={{ borderRadius: 24, padding: 16, gap: 12, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.accent }} accessibilityLiveRegion="polite">
                       <T size={12} muted>Confirmação</T>
                       <T weight="600">{runner.ask.text}</T>
                       {!!runner.ask.warn && <T size={13} style={{ color: theme.accent }}>{runner.ask.warn}</T>}
@@ -291,7 +291,7 @@ function AgentPanel({ runner, q, setQ, focusSeq, voiceSeq }: { runner: Runner; q
                     </View>
                   )}
                   {!runner.running && !!runner.trace.final && (
-                    <View style={{ paddingHorizontal: 4, gap: 10 }}>
+                    <View style={{ paddingHorizontal: 4, gap: 12 }}>
                       <T style={{ lineHeight: 22 }} selectable>{runner.trace.final}</T>
                       <View style={{ flexDirection: 'row', gap: 8 }}>
                         <View style={{ flex: 1 }}><Button kind="ghost" label="Novo pedido" onPress={() => { runner.reset(); setQ(''); input.current?.focus(); }} /></View>
@@ -310,11 +310,11 @@ function AgentPanel({ runner, q, setQ, focusSeq, voiceSeq }: { runner: Runner; q
                   {next.map((a) => (
                     <BarRow key={a.id} item={{ id: a.id, kind: a.tool ? 'fazer' : 'app', title: a.label, subtitle: a.reason, score: a.score, risk: a.risk }} onPress={() => runAction(a)} />
                   ))}
-                  <Dot size={14} color={theme.muted} style={{ paddingHorizontal: 4, paddingTop: 6, letterSpacing: 2 }}>EXPERIMENTE</Dot>
+                  <Dot size={14} color={theme.muted} style={{ paddingHorizontal: 4, paddingTop: 8, letterSpacing: 2 }}>EXPERIMENTE</Dot>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {EXAMPLES.map((e) => (
                       <Pressable key={e} onPress={() => { tap('light'); setQ(e); input.current?.focus(); }} accessibilityRole="button" accessibilityLabel={`Escrever: ${e}`}
-                        style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 14, borderRadius: 22, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
+                        style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 16, borderRadius: 22, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
                         <T size={13}>{e}</T>
                       </Pressable>
                     ))}

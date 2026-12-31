@@ -3,7 +3,7 @@ import { Pressable, Share, View } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Dot, EmptyState, ErrorState, Loading, Row, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, Card, Dot, EmptyState, ErrorState, Loading, Row, Screen, SectionTitle, T } from '@nothing/ui/componentes';
 import { TYPE_LABEL, useInsights, type Insight, type LoadedSeries } from '@nothing/services/dados/insights';
 import { fillDays, forecast, startOfDay, summarize, trend } from '@nothing/services/dados/models';
 import { fmtValue } from '@nothing/services/dados/format';
@@ -23,7 +23,7 @@ function InsightCard({ i, onOpen, onDismiss }: { i: Insight; onOpen: () => void;
   const { theme } = useTheme();
   return (
     <Card onPress={onOpen} accessibilityLabel={`${TYPE_LABEL[i.type]}. ${i.text}`}>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
         <ToneDot tone={i.tone} />
         <View style={{ flex: 1, gap: 4 }}>
           <T size={12} muted>{`${TYPE_LABEL[i.type]}${i.byModel ? ', escrito pelo FDAIE' : ''}`}</T>
@@ -65,7 +65,7 @@ function MetricRow({ s, onPress }: { s: LoadedSeries; onPress: () => void }) {
         <Dot size={18} style={{ flex: 1 }} numberOfLines={1}>{s.metric.label}</Dot>
         <T size={12} muted>{moduleName(s.metric.app)}</T>
       </View>
-      <View style={{ marginVertical: 10 }}>
+      <View style={{ marginVertical: 12 }}>
         <Sparkline values={values} forecast={fc.ok ? fc.points : undefined} label={`Gráfico de ${s.metric.label}, últimos 28 dias${fc.ok ? ' e previsão de 7 dias' : ''}`} />
       </View>
       <T size={13} muted>{line}</T>
@@ -93,7 +93,7 @@ function SystemSummary({ onOpen }: { onOpen: () => void }) {
       <T size={14}>{r.overall >= 85 ? 'A app está estável.' : r.overall >= 60 ? 'Há partes da app que pedem atenção.' : 'A app tem tido falhas.'}</T>
       {worst.map((m) => <T key={m.module} size={13} muted>{`${moduleName(m.module)}: ${m.score} em 100, ${m.crashes7d} falhas em 7 dias`}</T>)}
       {!!safe.length && <T size={13} muted>{`Modo seguro ligado: ${safe.map(moduleName).join(', ')}`}</T>}
-      <T size={13} muted style={{ marginTop: 6 }}>Ver o estado completo</T>
+      <T size={13} muted style={{ marginTop: 8 }}>Ver o estado completo</T>
     </Card>
   );
 }

@@ -4,7 +4,7 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Chip, Chips, Sheet, T } from '@nothing/ui/kit';
+import { Button, Chip, Chips, Sheet, T } from '@nothing/ui/componentes';
 
 export type OpcaoFiltro = { id: string; label: string };
 export type GrupoFiltro = {
@@ -43,14 +43,14 @@ export function Filtros({ grupos, antes }: { grupos: GrupoFiltro[]; antes?: Reac
       <Sheet visible={aberto} onClose={() => setAberto(false)}>
         <T size={20} weight="700">Filtros</T>
         {visiveis.map((g) => (
-          <View key={g.titulo} style={{ gap: 8, marginTop: 6 }}>
+          <View key={g.titulo} style={{ gap: 8, marginTop: 8 }}>
             <T size={13} muted weight="600">{g.titulo}</T>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {g.opcoes.map((o) => <Chip key={o.id || 'omissao'} label={o.label} active={g.valor === o.id} onPress={() => g.onChange(o.id)} />)}
             </View>
           </View>
         ))}
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+        <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
           <Button kind="ghost" label="Limpar" onPress={limpar} disabled={!activos.length} style={{ flex: 1 }} />
           <Button label="Ver resultados" onPress={() => setAberto(false)} style={{ flex: 1, backgroundColor: theme.invert }} />
         </View>

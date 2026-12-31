@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Animated, Keyboard, Linking, PanResponder, Platform, Pressable, ScrollView, Share, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { Animated, Keyboard, Linking, PanResponder, Platform, Pressable, ScrollView, Share, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import * as Location from 'expo-location';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { registerModule, type ScreenProps } from '@nothing/core/registry';
@@ -8,7 +8,7 @@ import { useResource } from '@nothing/core/useResource';
 import { runBackInterceptors, useBackIntercept, useNav, useRouteState } from '@nothing/core/nav';
 import { load, save } from '@nothing/core/storage';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Dot, EmptyState, ErrorState, Glass, IconButton, Loading, Row, SectionTitle, T, tap, usePlayerInset, SoloSettingsButton, useSoloHome } from '@nothing/ui/kit';
+import { Button, Card, Dot, EmptyState, ErrorState, Glass, IconButton, Loading, Row, SectionTitle, T, tap, usePlayerInset, SoloSettingsButton, useSoloHome, alerta, BackGlyph } from '@nothing/ui/componentes';
 import { SPRING, isReduced, rubberband } from '@nothing/ui/motion';
 import { useExternalApp } from '@nothing/services/ExternalAppSheet';
 import { getPlace, LUANDA, resetPlace, type Place } from '@nothing/services/geo/location';
@@ -121,11 +121,11 @@ function MapChip({ label, active, onPress }: { label: string; active?: boolean; 
     <Pressable onPress={() => { tap('select'); onPress(); }} accessibilityRole="button" accessibilityState={{ selected: !!active }} hitSlop={4}
       style={({ pressed }) => ({ borderRadius: 999, overflow: 'hidden', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
       {active ? (
-        <View style={{ minHeight: 36, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: theme.invert, borderRadius: 999 }}>
+        <View style={{ minHeight: 36, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: theme.invert, borderRadius: 999 }}>
           <T size={14} style={{ color: theme.onInvert }}>{label}</T>
         </View>
       ) : (
-        <Glass style={{ minHeight: 36, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+        <Glass style={{ minHeight: 36, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
           <T size={14}>{label}</T>
         </Glass>
       )}
@@ -188,7 +188,7 @@ function MapSheet({ snaps, index, onIndex, header, children, floating }: {
         <View {...pan.panHandlers} accessibilityRole="adjustable" accessibilityLabel="Folha de resultados. Arraste para cima ou para baixo"
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={(e) => { const i = live.current.index; if (e.nativeEvent.actionName === 'increment') onIndex(Math.min(snaps.length - 1, i + 1)); else onIndex(Math.max(0, i - 1)); }}>
-          <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 6 }}>
+          <View style={{ alignItems: 'center', paddingTop: 12, paddingBottom: 8 }}>
             <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line }} />
           </View>
           {header}
@@ -216,18 +216,18 @@ function PlaceDetails({ hit, me, onRoute, onUseMine }: { hit: Hit; me: Place | n
   const osm = `https://www.openstreetmap.org/?mlat=${hit.lat}&mlon=${hit.lon}#map=17/${hit.lat}/${hit.lon}`;
   const partilhar = () => { Share.share({ message: `${name}\n${hit.display_name}\n${osm}` }).catch(() => {}); };
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: 16 }}>
       <T muted size={14} selectable>{hit.display_name}</T>
       <View style={{ gap: 4 }}>
         {precise ? (
           route.status === 'loading' ? <T size={15} muted>A calcular a rota de carro</T>
             : route.data ? (
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12 }}>
                 <Dot size={28}>{`${Math.max(1, Math.round(route.data.min))} min`}</Dot>
                 <T muted>{`de carro, ${km(route.data.km)}`}</T>
               </View>
             ) : (
-              <View style={{ gap: 6 }}>
+              <View style={{ gap: 8 }}>
                 <T size={15}>{`${km(distanceKm(precise, +hit.lat, +hit.lon))} em linha recta`}</T>
                 <T size={13} muted>Não consegui calcular a rota de carro agora. Verifique a ligação e tente de novo.</T>
                 <View style={{ flexDirection: 'row' }}><Button kind="ghost" label="Tentar de novo" onPress={route.reload} /></View>
@@ -342,12 +342,12 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
     if (!p.approximate) { center.current = null; map.current?.flyTo(p, 15); return; }
     const perm = await Location.getForegroundPermissionsAsync().catch(() => null);
     if (perm && perm.status !== 'granted' && perm.canAskAgain === false) {
-      Alert.alert('Localização recusada', 'Para usar a sua posição, abra as definições da app e autorize a Localização.', [
+      alerta('Localização recusada', 'Para usar a sua posição, abra as definições da app e autorize a Localização.', [
         { text: 'Agora não', style: 'cancel' },
         { text: 'Abrir definições', onPress: () => { Linking.openSettings().catch(() => {}); } },
       ]);
     } else if (perm?.status === 'granted') {
-      Alert.alert('Sem posição', 'Não consegui ler a posição do aparelho. Confirme que a localização está ligada e tente de novo.');
+      alerta('Sem posição', 'Não consegui ler a posição do aparelho. Confirme que a localização está ligada e tente de novo.');
     }
   };
 
@@ -414,15 +414,15 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
     ));
   } else {
     content = (
-      <View style={{ gap: 14 }}>
+      <View style={{ gap: 16 }}>
         {place?.approximate && (
           <Card>
             <T size={14} muted>{place === LUANDA ? 'Sem acesso à sua posição: o mapa e as pesquisas ficam à volta de Luanda.' : 'Posição aproximada.'}</T>
-            <View style={{ flexDirection: 'row', marginTop: 10 }}><Button kind="ghost" label="Usar a minha localização" onPress={useMine} /></View>
+            <View style={{ flexDirection: 'row', marginTop: 12 }}><Button kind="ghost" label="Usar a minha localização" onPress={useMine} /></View>
           </Card>
         )}
         {weather.data && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 4 }}>
             <Dot size={40}>{`${Math.round(weather.data.temp)}°`}</Dot>
             <View style={{ flex: 1 }}>
               <T weight="600">{describe(weather.data.code)}</T>
@@ -449,18 +449,18 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
         me={me} markers={markers} selected={sel} route={selected ? line : null} padding={padding}
         onSelect={(i) => pick(i)} onMove={(c) => { center.current = c; }} onTapMap={() => { Keyboard.dismiss(); if (snap > 0 && !selected) setSnap(0); }} />
 
-      <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 8, gap: 10 }}>
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 8, gap: 12 }}>
         <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, width: '100%', maxWidth: 680, alignSelf: 'center' }}>
           <SoloSettingsButton />
           {depth > 1 && !soloHome && (
             <Pressable onPress={() => { tap('select'); if (!runBackInterceptors()) back(); }} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={6}
               style={({ pressed }) => ({ width: 50, height: 50, borderRadius: 25, overflow: 'hidden', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
               <Glass strong style={{ flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 25, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
-                <View style={{ width: 10, height: 10, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: theme.ink, transform: [{ rotate: '45deg' }], marginLeft: 4 }} />
+                <BackGlyph color={theme.ink} />
               </Glass>
             </Pressable>
           )}
-          <Glass strong style={{ flex: 1, height: 50, borderRadius: 25, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 6, gap: 10 }}>
+          <Glass strong style={{ flex: 1, height: 50, borderRadius: 25, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 8, gap: 12 }}>
             <Lupa color={theme.muted} />
             <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => search(q)} placeholder="Procurar lugar ou morada" placeholderTextColor={theme.muted}
               returnKeyType="search" accessibilityLabel="Procurar lugar ou morada" autoCorrect={false}

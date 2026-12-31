@@ -2,14 +2,14 @@
 // preenchidos, mais e menos para o polegar, descanso automático com anel em pontos, vibração e aviso do sistema.
 // Em baixo, a tabela de todas as séries para saltar, corrigir ou juntar exercícios.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, Pressable, ScrollView, TextInput, Vibration, View, useWindowDimensions } from 'react-native';
+import { AppState, Pressable, ScrollView, TextInput, Vibration, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ScreenProps } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { load, save } from '@nothing/core/storage';
 import { Ponto } from '@nothing/native';
-import { Dot, EmptyState, Field, Screen, Sheet, T, tap, useLetra } from '@nothing/ui/kit';
+import { Dot, EmptyState, Field, Screen, Sheet, T, tap, useLetra, alerta } from '@nothing/ui/componentes';
 import { useReduceMotion } from '@nothing/ui/motion';
 import { withAlpha } from '@nothing/core/temas/cor';
 import {
@@ -162,7 +162,7 @@ export function LiveSession(_: ScreenProps) {
     cursor = null;
     if (s && s.exercises.length) replace('workout', 'resumo', { id: s.id }); else back();
   };
-  const discard = () => Alert.alert('Descartar o treino', 'As séries deste treino não ficam guardadas.', [
+  const discard = () => alerta('Descartar o treino', 'As séries deste treino não ficam guardadas.', [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Descartar', style: 'destructive', onPress: () => { setFinishOpen(false); setTimer(null, false); discardActive(); cursor = null; back(); } },
   ]);
@@ -175,7 +175,7 @@ export function LiveSession(_: ScreenProps) {
       {/* Barra de cima: minimizar, tempo, terminar. */}
       <View style={{ flexDirection: 'row', alignItems: 'center', height: 56, paddingHorizontal: 12 }}>
         <Pressable onPress={() => { tap('select'); back(); }} accessibilityRole="button" accessibilityLabel="Minimizar o treino" hitSlop={10} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ width: 12, height: 12, borderRightWidth: 2.5, borderBottomWidth: 2.5, borderColor: theme.ink, transform: [{ rotate: '45deg' }], marginTop: -6 }} />
+          <View style={{ width: 12, height: 12, borderRightWidth: 2.5, borderBottomWidth: 2.5, borderColor: theme.ink, transform: [{ rotate: '45deg' }], marginTop: -8 }} />
         </Pressable>
         <View style={{ flex: 1, alignItems: 'center' }}>
           <Dot size={22} accessibilityLabel={`Tempo de treino ${elapsed(a.startedAt, now)}`}>{elapsed(a.startedAt, now)}</Dot>
@@ -184,17 +184,17 @@ export function LiveSession(_: ScreenProps) {
           <T size={15} weight="700" style={{ color: theme.accent }}>Terminar</T>
         </Pressable>
       </View>
-      <View style={{ paddingHorizontal: 20, paddingBottom: 6 }}><DotRow total={Math.min(totalSets, 60)} done={Math.min(doneSets, 60)} size={6} /></View>
+      <View style={{ paddingHorizontal: 20, paddingBottom: 8 }}><DotRow total={Math.min(totalSets, 60)} done={Math.min(doneSets, 60)} size={6} /></View>
       {!!banner && (
-        <View style={{ marginHorizontal: 20, marginBottom: 6, borderRadius: theme.r.pill, backgroundColor: theme.accent, paddingHorizontal: 16, paddingVertical: 10 }} accessibilityLiveRegion="polite">
+        <View style={{ marginHorizontal: 20, marginBottom: 8, borderRadius: theme.r.pill, backgroundColor: theme.accent, paddingHorizontal: 16, paddingVertical: 12 }} accessibilityLiveRegion="polite">
           <T size={14} weight="700" style={{ color: theme.accentInk }}>{banner}</T>
         </View>
       )}
 
-      <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 190 + insets.bottom, gap: 16 }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 192 + insets.bottom, gap: 16 }} keyboardShouldPersistTaps="handled">
         {rest ? (
           /* Descanso: anel em pontos, o que vem a seguir e ajustes rápidos. */
-          <View style={{ alignItems: 'center', gap: 14, paddingTop: 8 }}>
+          <View style={{ alignItems: 'center', gap: 16, paddingTop: 8 }}>
             <Label>Descanso</Label>
             <DotRing progress={progressOf(rest, now)} size={Math.min(260, width - 80)}>
               <Dot size={64} accessibilityLabel={`Faltam ${left} segundos`}>{mmss(left)}</Dot>
@@ -204,14 +204,14 @@ export function LiveSession(_: ScreenProps) {
               <Pill label="Menos 15 s" onPress={() => setTimer(adjust(rest, -15), w.prefs.notifyRest !== false)} />
               <Pill label="Mais 15 s" onPress={() => setTimer(adjust(rest, 15), w.prefs.notifyRest !== false)} />
             </View>
-            <View style={{ alignSelf: 'stretch', gap: 4, marginTop: 6 }}>
+            <View style={{ alignSelf: 'stretch', gap: 4, marginTop: 8 }}>
               <Label>A seguir</Label>
               <T size={17} weight="600">{rest.label}</T>
             </View>
             {askNotif && (
-              <View style={{ alignSelf: 'stretch', borderWidth: 1, borderColor: theme.line, borderRadius: theme.r.m, padding: 14, gap: 10 }}>
+              <View style={{ alignSelf: 'stretch', borderWidth: 1, borderColor: theme.line, borderRadius: theme.r.m, padding: 16, gap: 12 }}>
                 <T size={14}>Quer um aviso quando o descanso acabar, mesmo com o ecrã apagado?</T>
-                <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flexDirection: 'row', gap: 12 }}>
                   <Pill tone="ink" label="Sim, avisar" onPress={async () => { setAskNotif(false); save('workout:notifAsked', true); const p = await askPermission(); if (p === 'granted' && timer) setTimer(timer, true); }} />
                   <Pill label="Agora não" onPress={() => { setAskNotif(false); save('workout:notifAsked', true); }} />
                 </View>
@@ -220,7 +220,7 @@ export function LiveSession(_: ScreenProps) {
           </View>
         ) : ex && st && focus ? (
           /* Série em foco. */
-          <View style={{ gap: 14 }}>
+          <View style={{ gap: 16 }}>
             <Pressable onPress={() => go('workout', 'exercicio', { id: ex.ex.id, ex: ex.ex })} accessibilityRole="button" accessibilityLabel={`Ver como se faz ${displayName(ex.ex)}`}>
               <ExImage images={cat?.img ?? [ex.ex.image]} seed={ex.ex.id} size={imgW} radius={theme.r.l} animate label={`Demonstração de ${displayName(ex.ex)}`} />
             </Pressable>
@@ -248,7 +248,7 @@ export function LiveSession(_: ScreenProps) {
                 <Stepper label="Distância" value={st.km} step={0.5} unit="km" onChange={(v) => patchSet(focus.ei, focus.si, { km: v })} />
               </View>
             ) : (
-              <View style={{ alignItems: 'center', gap: 10 }}>
+              <View style={{ alignItems: 'center', gap: 12 }}>
                 {work ? (
                   <Pressable onPress={() => { const sec = Math.max(1, Math.round((now - work) / 1000)); complete(focus, { seconds: sec }); }} accessibilityRole="button" accessibilityLabel="Parar e registar o tempo">
                     <DotRing progress={st.seconds ? Math.min(1, (now - work) / 1000 / st.seconds) : 0} size={200}>
@@ -289,7 +289,7 @@ export function LiveSession(_: ScreenProps) {
       </ScrollView>
 
       {/* Zona do polegar. */}
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 + insets.bottom, backgroundColor: withAlpha(theme.bg, 0.96), borderTopWidth: 1, borderColor: theme.line, gap: 10 }}>
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 + insets.bottom, backgroundColor: withAlpha(theme.bg, 0.96), borderTopWidth: 1, borderColor: theme.line, gap: 12 }}>
         {rest ? (
           <BigButton label="Começar já" onPress={() => setTimer(null, false)} />
         ) : ex && st && focus ? (
@@ -317,7 +317,7 @@ export function LiveSession(_: ScreenProps) {
             <Dot size={22} numberOfLines={2}>{displayName(a.exercises[menu].ex)}</Dot>
             <BigButton kind="ghost" label="Ver como se faz" onPress={() => { const e = a.exercises[menu]; setMenu(null); go('workout', 'exercicio', { id: e.ex.id, ex: e.ex }); }} />
             <BigButton kind="ghost" label="Trocar por outro" onPress={() => { const e = a.exercises[menu]; setMenu(null); go('workout', 'biblioteca', { pick: { kind: 'swap', exUid: e.uid }, muscle: e.ex.muscles[0] ?? '' }); }} />
-            <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 12 }}>
               <BigButton kind="ghost" label="Subir" disabled={menu === 0} onPress={() => { moveEx(menu, -1); setMenu(null); }} style={{ flex: 1 }} />
               <BigButton kind="ghost" label="Descer" disabled={menu === a.exercises.length - 1} onPress={() => { moveEx(menu, 1); setMenu(null); }} style={{ flex: 1 }} />
             </View>
@@ -333,7 +333,7 @@ export function LiveSession(_: ScreenProps) {
         {w.prefs.askWeight && (
           <TextInput defaultValue={a.bodyWeight ? fmtKg(a.bodyWeight) : ''} keyboardType="decimal-pad" placeholder="Peso de hoje em kg (opcional)" placeholderTextColor={theme.muted} accessibilityLabel="Peso de hoje"
             onEndEditing={(e) => { const v = parseNum(e.nativeEvent.text); setSession((cur) => ({ ...cur, bodyWeight: v > 0 ? v : null })); }}
-            style={[{ minHeight: 52, borderWidth: 1, borderColor: theme.line, borderRadius: theme.r.m, paddingHorizontal: 14, color: theme.ink, fontSize: 16 }, letra]} />
+            style={[{ minHeight: 52, borderWidth: 1, borderColor: theme.line, borderRadius: theme.r.m, paddingHorizontal: 16, color: theme.ink, fontSize: 16 }, letra]} />
         )}
         <BigButton label="Feito" onPress={() => setNoteOpen(false)} />
       </Sheet>
@@ -364,11 +364,11 @@ function ExerciseTable({ e, ei, focus, prev, grouped, onFocus, onToggle, onAdd, 
   const { theme } = useTheme();
   let n = 0;
   return (
-    <View style={{ gap: 6, paddingLeft: grouped ? 10 : 0, borderLeftWidth: grouped ? 2 : 0, borderColor: theme.accent }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+    <View style={{ gap: 8, paddingLeft: grouped ? 10 : 0, borderLeftWidth: grouped ? 2 : 0, borderColor: theme.accent }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <ExImage images={[e.ex.image]} seed={e.ex.id} size={36} radius={10} />
         <T size={15} weight="700" style={{ flex: 1 }} numberOfLines={1}>{displayName(e.ex)}</T>
-        <Pressable onPress={onMenu} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Opções de ${displayName(e.ex)}`} style={{ width: 44, height: 36, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 3 }}>
+        <Pressable onPress={onMenu} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Opções de ${displayName(e.ex)}`} style={{ width: 44, height: 36, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 4 }}>
           {[0, 1, 2].map((k) => <View key={k} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: theme.muted }} />)}
         </Pressable>
       </View>

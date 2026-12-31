@@ -16,6 +16,10 @@
     "1.0.0": {
       "pt-PT": "Primeira versão: família com consentimento, localização, lugares, SOS, tempo de ecrã e limites para crianças, tudo cifrado.",
       "en-US": "First release: consent-based family sharing, location, places, SOS, screen time and limits for kids, all encrypted."
+    },
+    "1.0.1": {
+      "pt-PT": "Interface revista no sistema de desenho do FDAIE: confirmações e avisos com as cores do tema, interruptores e controlos iguais em todas as apps, espaços na mesma escala e alvos de toque maiores.",
+      "en-US": "Interface rebuilt on the FDAIE design system: themed confirmations and notices, the same switches and controls in every app, consistent spacing and larger touch targets."
     }
   }
 }

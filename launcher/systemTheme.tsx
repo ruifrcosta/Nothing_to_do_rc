@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, AppState, Platform, View, useColorScheme } from 'react-native';
+import { AppState, Platform, View, useColorScheme } from 'react-native';
 import { Ponto, PontoSystem } from '@nothing/native';
 import { load, save } from '@nothing/core/storage';
 import { ACCENTS, useTheme, type AccentName, type Theme } from '@nothing/core/theme';
@@ -8,7 +8,7 @@ import { PontoFundos } from '@nothing/native/fundos';
 import { paletaDe } from '@nothing/core/temas/tokens';
 import { receitaDoTema } from '@nothing/core/fundos/modelo';
 import { aplicarReceita } from '@nothing/core/fundos/aplicar';
-import { Button, Chip, Chips, Row, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Button, Chip, Chips, Row, SectionTitle, T, tap, alerta } from '@nothing/ui/componentes';
 import { isMuted, nearestAccent, phoneSeed } from './systemColors';
 
 /*
@@ -143,7 +143,7 @@ export function SystemThemeSettings() {
       : 'O Android não deixa guardar uma cópia do fundo actual. Ao repor, volta a imagem escolhida no NOTHING ou, sem ela, o fundo de origem do telefone.');
     if (muted) warnings.push('Esta cor de destaque é pouco viva: o Android pode escolher outra cor para o sistema. Uma cor viva dá melhor resultado.');
     if (!warnings.length) { run(true).catch(() => {}); return; }
-    Alert.alert('Aplicar ao telefone?', warnings.join('\n\n'), [
+    alerta('Aplicar ao telefone?', warnings.join('\n\n'), [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Aplicar', onPress: () => { run(true).catch(() => {}); } },
     ]);
@@ -212,7 +212,7 @@ export function SystemThemeSettings() {
         <Chip label="Usar as cores do telefone" active={source === 'telefone'} onPress={() => { chooseSource('telefone').catch(() => {}); }} />
       </Chips>
       {source === 'telefone' && seed && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: seed, borderWidth: 1, borderColor: theme.line }} />
           <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: ACCENTS[accent] }} />
           <T size={13} muted style={{ flex: 1 }}>Cor do telefone e a cor do NOTHING mais próxima. Muda sozinha quando o fundo do telefone muda.</T>

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { Button, Card, EmptyState, ErrorState, Field, Loading, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, Card, EmptyState, ErrorState, Field, Loading, Screen, SectionTitle, T } from '@nothing/ui/componentes';
 import type { ScreenProps } from '@nothing/core/registry';
 import { getGoals, loadSeries, setGoal, type LoadedSeries } from '@nothing/services/dados/insights';
 import {

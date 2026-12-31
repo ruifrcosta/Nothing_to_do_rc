@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
 import { listTools } from '@nothing/services/agente/tools';
 import { loadToolWeights } from '@nothing/services/agente/feedback';
-import { Dot, T, tap } from '@nothing/ui/kit';
+import { Dot, T, tap } from '@nothing/ui/componentes';
 import { appActions, type ToolAction } from '../agentico/pesquisa';
 import { openAgentPanel } from '../agentico/store';
 
@@ -24,12 +24,12 @@ export function AgentActions({ apps, onClose, max = 4 }: { apps: string[]; onClo
     else openAgentPanel({ kind: 'escrever', text: a.example ?? '' });
   };
   return (
-    <View style={{ gap: 6, marginBottom: 6 }}>
+    <View style={{ gap: 8, marginBottom: 8 }}>
       <Dot size={13} color={theme.muted} style={{ letterSpacing: 2 }}>FDAIE</Dot>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {list.map((a) => (
           <Pressable key={a.id} onPress={() => { tap('light'); run(a); }} accessibilityRole="button" accessibilityLabel={`${a.title}. ${a.subtitle}`}
-            style={({ pressed }) => ({ minHeight: 44, maxWidth: '100%', paddingHorizontal: 14, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, opacity: pressed ? 0.6 : 1 })}>
+            style={({ pressed }) => ({ minHeight: 44, maxWidth: '100%', paddingHorizontal: 16, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, opacity: pressed ? 0.6 : 1 })}>
             <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: a.risk === 'external' ? 'transparent' : a.direct ? theme.accent : theme.muted, borderWidth: a.risk === 'external' ? 1.2 : 0, borderColor: theme.accent }} />
             <T size={13} weight="600" numberOfLines={1} style={{ flexShrink: 1 }}>{a.title}</T>
           </Pressable>

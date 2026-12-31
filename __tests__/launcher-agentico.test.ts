@@ -277,7 +277,8 @@ describe('cartões, Definições e categorias', () => {
   test('pesquisa nas Definições pelo título, descrição e palavras-chave', () => {
     expect(filterSections(SETTINGS_SECTIONS, 'tecl')[0].id).toBe('teclado');
     expect(filterSections(SETTINGS_SECTIONS, 'publicidade').map((s) => s.id)).toEqual(['anuncios']);
-    expect(filterSections(SETTINGS_SECTIONS, 'tema escuro')[0].id).toBe('aparencia');
+    expect(filterSections(SETTINGS_SECTIONS, 'tema escuro')[0].id).toBe('personalizar');
+    expect(filterSections(SETTINGS_SECTIONS, 'personalizar')[0].id).toBe('personalizar');
     expect(filterSections(SETTINGS_SECTIONS, 'zzzz')).toEqual([]);
     expect(filterSections(SETTINGS_SECTIONS, '')).toHaveLength(SETTINGS_SECTIONS.length);
   });

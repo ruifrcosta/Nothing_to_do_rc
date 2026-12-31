@@ -1,10 +1,11 @@
 // Ponte para as funções nativas de PDF e lista local dos PDF do NOTHING.
 // Os PDF abrem no visualizador interno (ecrã "ver" da app PDF); abrir noutra app é opcional.
-import { Alert, Share } from 'react-native';
+import { Share } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Ponto } from '@nothing/native';
 import { load, save } from '@nothing/core/storage';
 import { uid } from '../productivity/shared';
+import { alerta } from '@nothing/ui/componentes';
 
 type NativePdfFile = { name: string; uri: string; contentUri?: string; bytes?: number; modified?: number; pages?: number };
 type PdfNative = {
@@ -194,7 +195,7 @@ export function htmlToPlain(html: string): string {
  */
 export async function createPdf(title: string, html: string, source: PdfSource): Promise<PdfFile | null> {
   const fn = native().writePdf;
-  if (typeof fn !== 'function') { Alert.alert('PDF indisponível', PDF_MISSING); return null; }
+  if (typeof fn !== 'function') { alerta('PDF indisponível', PDF_MISSING); return null; }
   try {
     const name = title.trim() || 'Documento';
     const fileName = `${safeName(name)}-${Date.now().toString(36)}.pdf`;
@@ -207,7 +208,7 @@ export async function createPdf(title: string, html: string, source: PdfSource):
     changed();
     return file;
   } catch {
-    Alert.alert('Não foi possível criar o PDF', 'O telefone não conseguiu gravar o ficheiro. Verifique o espaço livre e tente de novo.');
+    alerta('Não foi possível criar o PDF', 'O telefone não conseguiu gravar o ficheiro. Verifique o espaço livre e tente de novo.');
     return null;
   }
 }
@@ -218,7 +219,7 @@ export async function openPdfOutside(uri: string) {
   try {
     if (typeof fn === 'function' && fn(uri)) return true;
   } catch {}
-  Alert.alert('Não foi possível abrir noutra app', 'Não foi encontrada outra app para ver PDF. Continue a ver o documento aqui no NOTHING.');
+  alerta('Não foi possível abrir noutra app', 'Não foi encontrada outra app para ver PDF. Continue a ver o documento aqui no NOTHING.');
   return false;
 }
 
@@ -244,7 +245,7 @@ export async function sharePdf(file: PdfFile) {
     if (typeof fn === 'function' && fn(file.uri)) return;
     await Share.share({ title: file.title, message: file.title, url: file.uri });
   } catch {
-    Alert.alert('Não foi possível partilhar', 'Tente de novo dentro de instantes.');
+    alerta('Não foi possível partilhar', 'Tente de novo dentro de instantes.');
   }
 }
 
@@ -252,7 +253,7 @@ export async function sharePdf(file: PdfFile) {
 export async function exportAndOffer(title: string, html: string, source: PdfSource, open?: (f: PdfFile) => void) {
   const f = await createPdf(title, html, source);
   if (!f) return;
-  Alert.alert('PDF criado', `${f.title} ficou guardado na app PDF.`, [
+  alerta('PDF criado', `${f.title} ficou guardado na app PDF.`, [
     { text: 'Fechar', style: 'cancel' },
     { text: 'Partilhar', onPress: () => { sharePdf(f); } },
     { text: 'Abrir', onPress: () => { if (open) open(f); else openPdf(f); } },

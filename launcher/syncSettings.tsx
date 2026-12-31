@@ -1,9 +1,8 @@
 // Definições: base de dados do telefone, sincronização opcional com a nuvem e cópias de segurança.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert } from 'react-native';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Chip, Chips, Row, SectionTitle, T } from '@nothing/ui/kit';
+import { Chip, Chips, Row, SectionTitle, T, alerta } from '@nothing/ui/componentes';
 import { createBackup, deleteBackup, exportBackup, lastDbError, listBackups, restoreBackup, tableCounts, type Backup } from '@nothing/core/db';
 import { AREAS, AREA_LABEL, type Area } from '@nothing/core/schema';
 import { getPrefs, getStatus, onStatus, resetCursor, setPrefs, startAutoSync, syncNow, wipeCloud, type SyncPrefs, type SyncStatus } from '@nothing/services/sync';
@@ -46,13 +45,13 @@ export function DataSyncSettings() {
 
   const turnOn = () => {
     if (!account) {
-      Alert.alert('Precisa de uma conta', 'A sincronização usa a conta das Conversas. Entre ou crie uma conta e volte aqui.', [
+      alerta('Precisa de uma conta', 'A sincronização usa a conta das Conversas. Entre ou crie uma conta e volte aqui.', [
         { text: 'Cancelar', style: 'cancel' }, { text: 'Abrir Conversas', onPress: () => go('chat', 'account') },
       ]);
       return;
     }
     const list = prefs.areas.map((a) => `${AREA_LABEL[a]}: ${SENT[a]}.`).join('\n');
-    Alert.alert('Ligar a sincronização?', `Fica uma cópia na nuvem do NOTHING (Neon, Frankfurt), ligada à conta ${account}. Só essa conta lhe tem acesso.\n\n${list}\n\nNão são enviadas palavras-passe nem chaves.`, [
+    alerta('Ligar a sincronização?', `Fica uma cópia na nuvem do NOTHING (Neon, Frankfurt), ligada à conta ${account}. Só essa conta lhe tem acesso.\n\n${list}\n\nNão são enviadas palavras-passe nem chaves.`, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Ligar', onPress: async () => { await update({ enabled: true }); syncNow(); } },
     ]);
@@ -63,12 +62,12 @@ export function DataSyncSettings() {
     update({ areas: AREAS.filter((x) => next.includes(x)) });
   };
 
-  const wipe = () => Alert.alert('Apagar os dados na nuvem?', 'Apaga tudo o que esta conta tem na nuvem e desliga a sincronização. Os dados no telefone ficam como estão.', [
+  const wipe = () => alerta('Apagar os dados na nuvem?', 'Apaga tudo o que esta conta tem na nuvem e desliga a sincronização. Os dados no telefone ficam como estão.', [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Apagar', style: 'destructive', onPress: async () => {
       setBusy('wipe');
-      try { const n = await wipeCloud(); Alert.alert('Dados apagados', n ? `Foram apagados ${n} registos da nuvem.` : 'Não havia dados desta conta na nuvem.'); }
-      catch { Alert.alert('Não foi possível apagar', 'Verifique a ligação e a sessão das Conversas e tente de novo.'); }
+      try { const n = await wipeCloud(); alerta('Dados apagados', n ? `Foram apagados ${n} registos da nuvem.` : 'Não havia dados desta conta na nuvem.'); }
+      catch { alerta('Não foi possível apagar', 'Verifique a ligação e a sessão das Conversas e tente de novo.'); }
       setBusy(null); refresh();
     } },
   ]);
@@ -76,28 +75,28 @@ export function DataSyncSettings() {
   const backupNow = async () => {
     setBusy('backup');
     try { await createBackup(); await refresh(); }
-    catch { Alert.alert('Não foi possível criar a cópia', 'A base de dados não respondeu. Tente de novo.'); }
+    catch { alerta('Não foi possível criar a cópia', 'A base de dados não respondeu. Tente de novo.'); }
     setBusy(null);
   };
 
-  const openBackup = (b: Backup) => Alert.alert(`Cópia de ${when(b.at)}`, 'Pode guardá-la numa pasta à escolha ou repor os dados desta cópia.', [
+  const openBackup = (b: Backup) => alerta(`Cópia de ${when(b.at)}`, 'Pode guardá-la numa pasta à escolha ou repor os dados desta cópia.', [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Guardar numa pasta', onPress: async () => {
-      try { const r = await exportBackup(b.name); if (r === 'ok') Alert.alert('Cópia guardada', 'O ficheiro ficou na pasta que escolheu.'); }
-      catch { Alert.alert('Não foi possível guardar', 'Escolha outra pasta e tente de novo.'); }
+      try { const r = await exportBackup(b.name); if (r === 'ok') alerta('Cópia guardada', 'O ficheiro ficou na pasta que escolheu.'); }
+      catch { alerta('Não foi possível guardar', 'Escolha outra pasta e tente de novo.'); }
     } },
-    { text: 'Repor', style: 'destructive', onPress: () => Alert.alert('Repor esta cópia?', 'Os dados actuais da Carteira, Tarefas, Notas, Bem-estar e Treino são substituídos pelos desta cópia. Antes disso, é criada uma cópia do estado actual.', [
+    { text: 'Repor', style: 'destructive', onPress: () => alerta('Repor esta cópia?', 'Os dados actuais da Carteira, Tarefas, Notas, Bem-estar e Treino são substituídos pelos desta cópia. Antes disso, é criada uma cópia do estado actual.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Repor', style: 'destructive', onPress: async () => {
         setBusy('restore');
-        try { await restoreBackup(b.name); await resetCursor(); Alert.alert('Cópia reposta', 'Os dados foram repostos.'); }
-        catch { Alert.alert('Não foi possível repor', 'A cópia pode estar danificada. Os dados actuais não foram alterados.'); }
+        try { await restoreBackup(b.name); await resetCursor(); alerta('Cópia reposta', 'Os dados foram repostos.'); }
+        catch { alerta('Não foi possível repor', 'A cópia pode estar danificada. Os dados actuais não foram alterados.'); }
         setBusy(null); refresh();
       } },
     ]) },
   ]);
 
-  const removeBackup = (b: Backup) => Alert.alert('Apagar esta cópia?', `Cópia de ${when(b.at)}.`, [
+  const removeBackup = (b: Backup) => alerta('Apagar esta cópia?', `Cópia de ${when(b.at)}.`, [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Apagar', style: 'destructive', onPress: async () => { await deleteBackup(b.name).catch(() => {}); refresh(); } },
   ]);
@@ -130,7 +129,7 @@ export function DataSyncSettings() {
       {!account && <Row title="Entrar nas Conversas" subtitle="A sincronização usa a mesma conta" onPress={() => go('chat', 'account')} />}
       {prefs.enabled && <Row title="Sincronizar agora" subtitle={statusLine} onPress={() => { if (!status.running) syncNow(); }} />}
       {!!status.lastError && <T size={14} style={{ marginTop: 8, color: theme.accent }}>{status.lastError}</T>}
-      {!!account && <Row title="Apagar dados na nuvem" subtitle={busy === 'wipe' ? 'A apagar.' : 'Apaga a cópia desta conta e desliga a sincronização'} onPress={busy ? undefined : wipe} />}
+      {!!account && <Row title="Apagar dados na nuvem" destructive subtitle={busy === 'wipe' ? 'A apagar.' : 'Apaga a cópia desta conta e desliga a sincronização'} onPress={busy ? undefined : wipe} />}
 
       <SectionTitle>Cópias de segurança</SectionTitle>
       <T size={14} muted>Cópias da base de dados guardadas na memória da app (ficam as cinco mais recentes). Toque numa cópia para a guardar numa pasta ou repor. Toque longo para apagar.</T>

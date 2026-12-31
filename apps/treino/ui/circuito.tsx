@@ -1,11 +1,11 @@
 // Circuitos guiados com cronómetro (planos curtos em casa). Os treinos ficam no histórico do Treino.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Vibration, View } from 'react-native';
+import { Vibration, View } from 'react-native';
 import type { ScreenProps } from '@nothing/core/registry';
 import { useBackIntercept, useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { EXERCISES, PLANS, type Exercise } from '@nothing/services/offline';
-import { Button, Card, Dot, EmptyState, Screen, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Dot, EmptyState, Screen, T, tap, alerta } from '@nothing/ui/componentes';
 import { logCircuit } from '../store';
 
 export function ExerciseScreen({ params }: ScreenProps) {
@@ -23,7 +23,7 @@ export function ExerciseScreen({ params }: ScreenProps) {
       <Card>
         <T size={13} muted weight="600">{e.muscles}</T>
         <T size={17} style={{ marginTop: 8 }}>{e.steps}</T>
-        {!!(e.reps || e.seconds) && <Dot size={26} style={{ marginTop: 14 }}>{e.reps ? `${e.reps} repetições` : `${e.seconds} segundos`}</Dot>}
+        {!!(e.reps || e.seconds) && <Dot size={26} style={{ marginTop: 16 }}>{e.reps ? `${e.reps} repetições` : `${e.seconds} segundos`}</Dot>}
       </Card>
     </Screen>
   );
@@ -89,7 +89,7 @@ export function SessionScreen({ params }: ScreenProps) {
   const askExit = () => {
     if (!hasProgress()) { handled.current = true; back(); return; }
     setPaused(true);
-    Alert.alert('Sair do treino?', 'O treino ainda não terminou. Pode guardar o que fez no histórico.', [
+    alerta('Sair do treino?', 'O treino ainda não terminou. Pode guardar o que fez no histórico.', [
       { text: 'Continuar', style: 'cancel', onPress: () => setPaused(false) },
       { text: 'Sair sem guardar', style: 'destructive', onPress: () => { handled.current = true; back(); } },
       { text: 'Guardar e sair', onPress: async () => { handled.current = true; await saveSession(plan.id, started.current, true); back(); } },
@@ -106,7 +106,7 @@ export function SessionScreen({ params }: ScreenProps) {
     if (handled.current || !steps.length || !hasProgress()) return;
     const planId = plan.id;
     const at = started.current;
-    Alert.alert('Treino interrompido', 'Quer guardar no histórico o que fez até agora?', [
+    alerta('Treino interrompido', 'Quer guardar no histórico o que fez até agora?', [
       { text: 'Descartar', style: 'cancel' },
       { text: 'Guardar', onPress: () => { saveSession(planId, at, true); } },
     ]);

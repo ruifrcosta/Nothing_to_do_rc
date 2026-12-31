@@ -1,6 +1,6 @@
 {
   "name": "@nothing/app-estudo",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
   "description": "Estudo com artigos científicos abertos, cartões de repetição espaçada e o modelo FDAIE do telefone.",
   "main": "index.tsx",

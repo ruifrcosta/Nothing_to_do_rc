@@ -9,7 +9,7 @@ import { applyImage, getWall, setWall, type WallPrefs } from '@nothing/core/wall
 import { getLockLook, lockEnabled, setLockLook, type LockLook } from '../system';
 import { getIconPrefs, setIconPrefs, type IconPrefs } from '@nothing/ui/themedIcons';
 import { EASE_OUT, motionDuration, motionQuality } from '@nothing/ui/motion';
-import { Dot } from '@nothing/ui/kit';
+import { Dot } from '@nothing/ui/componentes';
 import { getPageGrids, getPages, setPageGrids, setPages, validPages, type Placed } from './widgets';
 import type { GridId } from './ecra/grelha';
 
@@ -29,6 +29,8 @@ export type Setup = {
   estilo?: string | null; destaque?: string | null;
   /** Grelha própria de cada página do ecrã inicial. */
   pageGrids?: (string | null)[];
+  /** Letra (par, tamanho, peso, pontos) e ajustes ao tema escolhidos em Personalizar. */
+  letra?: unknown; ajustes?: unknown;
 };
 export type AutoDays = 'todos' | 'uteis' | 'fim';
 export type AutoRule = { from: number; to: number; days: AutoDays };
@@ -75,14 +77,15 @@ export function useProfiles() {
 
 /** Lê a configuração actual inteira. */
 export async function captureSetup(): Promise<Setup> {
-  const [theme, accent, prefs, pages, dock, wall, wallUri, lockUri, mono, lock, ready, estilo, destaque] = await Promise.all([
+  const [theme, accent, prefs, pages, dock, wall, wallUri, lockUri, mono, lock, ready, estilo, destaque, letra, ajustes] = await Promise.all([
     load<ThemePref>('theme', 'system'), load<AccentName>('accent', 'vermelho'), getPrefs(), getPages(), getDock(), getWall(),
     load<string | null>('wallpaper:uri', null), load<string | null>('wallpaper:lockUri', null), getMono(), getLockLook(), load<string | null>('theme:ready', null),
     load<string | null>('tema:estilo', null), load<string | null>('tema:destaque', null),
+    load<unknown>('tema:letra', null), load<unknown>('tema:ajustes', null),
   ]);
   return {
     theme, accent, prefs: { ...prefs }, pages: JSON.parse(JSON.stringify(pages)), dock: [...dock], wall: { ...wall }, wallUri, lockUri, icons: { ...getIconPrefs() }, mono, lock: { ...lock }, ready,
-    estilo, destaque, pageGrids: [...getPageGrids()],
+    estilo, destaque, pageGrids: [...getPageGrids()], letra, ajustes,
   };
 }
 
@@ -104,6 +107,9 @@ export async function applySetup(s: Setup): Promise<{ skipped: string[] }> {
   if (s.destaque !== undefined && (s.destaque !== cur.destaque || (s.estilo && s.estilo !== cur.estilo))) {
     if (themeControl.setAccentHex) themeControl.setAccentHex(s.destaque); else await save('tema:destaque', s.destaque);
   }
+  // Ajustes e letra depois do tema (escolher um tema repõe os ajustes).
+  if (s.ajustes !== undefined && s.ajustes !== null) { if (themeControl.setAjustes) themeControl.setAjustes(s.ajustes as any); else await save('tema:ajustes', s.ajustes); }
+  if (s.letra !== undefined && s.letra !== null) { if (themeControl.setLetra) themeControl.setLetra(s.letra as any); else await save('tema:letra', s.letra); }
   if (s.theme && (s.theme !== cur.theme || (s.estilo && s.estilo !== cur.estilo))) { if (themeControl.setPref) themeControl.setPref(s.theme); else await save('theme', s.theme); }
   if (s.destaque === undefined && s.accent && s.accent in ACCENTS && s.accent !== cur.accent) { if (themeControl.setAccent) themeControl.setAccent(s.accent); else await save('accent', s.accent); }
   if (s.prefs && typeof s.prefs === 'object') await setPrefs({ ...DEFAULT_PREFS, ...s.prefs });
@@ -171,8 +177,8 @@ export function ProfileVeil() {
   if (name === null) return null;
   return (
     <Animated.View pointerEvents="auto" accessibilityLiveRegion="polite" accessibilityLabel={`A mudar para o ambiente ${name}`}
-      style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, opacity: v, alignItems: 'center', justifyContent: 'center', gap: 14 }]}>
-      <View style={{ flexDirection: 'row', gap: 6 }}>
+      style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, opacity: v, alignItems: 'center', justifyContent: 'center', gap: 16 }]}>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
         {[0, 1, 2].map((i) => <View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === 2 ? theme.accent : theme.ink }} />)}
       </View>
       <Dot size={28}>{name}</Dot>

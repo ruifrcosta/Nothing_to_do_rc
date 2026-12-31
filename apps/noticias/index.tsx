@@ -5,7 +5,7 @@ import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { useResource } from '@nothing/core/useResource';
 import { chat, llmErrorText, stopGenerating, useLlm } from '@nothing/core/llm';
-import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, IconButton, Screen, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
+import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, IconButton, Screen, SectionTitle, Sheet, T, tap } from '@nothing/ui/componentes';
 import { DUR, EASE_OUT, isReduced } from '@nothing/ui/motion';
 import { ReaderView } from '@nothing/ui/reader';
 import { SOURCES, SOURCE_WEIGHTS } from './feeds';
@@ -46,9 +46,9 @@ function BookmarkGlyph({ filled, color }: { filled?: boolean; color: string }) {
 }
 function SourcesGlyph({ color }: { color: string }) {
   return (
-    <View style={{ gap: 3 }}>
+    <View style={{ gap: 4 }}>
       {[16, 12, 16].map((w, i) => (
-        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <View style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: color }} />
           <View style={{ width: w, height: 2, borderRadius: 1, backgroundColor: color }} />
         </View>
@@ -100,8 +100,8 @@ function NewsRow({ c, read, last, onPress, onLongPress, translate = false }: { c
   return (
     <Pressable onPress={() => { tap(); onPress(); }} onLongPress={() => { tap('warn'); onLongPress(); }} delayLongPress={350} onPressIn={() => to(0.97)} onPressOut={() => to(1)}
       accessibilityRole="button" accessibilityLabel={`${t.title}. ${meta}`} accessibilityHint="Toque longo para guardar, partilhar ou silenciar a fonte">
-      <Animated.View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', paddingVertical: 14, minHeight: 72, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: read ? 0.55 : 1, transform: [{ scale }] }}>
-        <View style={{ flex: 1, gap: 6 }}>
+      <Animated.View style={{ flexDirection: 'row', gap: 16, alignItems: 'center', paddingVertical: 16, minHeight: 72, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: read ? 0.55 : 1, transform: [{ scale }] }}>
+        <View style={{ flex: 1, gap: 8 }}>
           <T size={16} weight="600" numberOfLines={3} style={{ lineHeight: 22 }}>{t.title}</T>
           <T size={13} muted numberOfLines={1}>{meta}</T>
         </View>
@@ -158,10 +158,10 @@ function Skeleton() {
     <Animated.View style={{ gap: 16, opacity: pulse }} accessibilityLabel="A recolher notícias">
       <View style={{ borderRadius: 24, overflow: 'hidden', backgroundColor: theme.card }}>
         <View style={{ width: '100%', aspectRatio: 16 / 9, backgroundColor: theme.line }} />
-        <View style={{ padding: 20, gap: 10 }}>{bar('40%', 12)}{bar('92%', 20)}{bar('70%', 20)}</View>
+        <View style={{ padding: 20, gap: 12 }}>{bar('40%', 12)}{bar('92%', 20)}{bar('70%', 20)}</View>
       </View>
       {[0, 1, 2, 3].map((i) => (
-        <View key={i} style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+        <View key={i} style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
           <View style={{ flex: 1, gap: 8 }}>{bar('95%')}{bar('75%')}{bar('35%', 10)}</View>
           <View style={{ width: 72, height: 72, borderRadius: 14, backgroundColor: theme.line }} />
         </View>
@@ -348,7 +348,7 @@ function SummaryBox({ s }: { s: Summary }) {
   const { theme } = useTheme();
   if (s.status === 'idle') return null;
   return (
-    <View style={{ borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, padding: 16, gap: 10, marginBottom: 20 }} accessibilityLiveRegion="polite">
+    <View style={{ borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, padding: 16, gap: 12, marginBottom: 20 }} accessibilityLiveRegion="polite">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />
         <T size={13} muted weight="700">Resumo feito no telefone</T>
@@ -357,8 +357,8 @@ function SummaryBox({ s }: { s: Summary }) {
       {s.status === 'busy' && !s.text && <T size={15} muted>A resumir com o modelo do telefone</T>}
       {s.status === 'busy' && !!s.text && <T size={15} style={{ lineHeight: 23 }}>{s.text}</T>}
       {s.status === 'done' && (s.bullets.length ? s.bullets : [s.text]).map((b, i) => (
-        <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
-          <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: theme.ink, marginTop: 9 }} />
+        <View key={i} style={{ flexDirection: 'row', gap: 12 }}>
+          <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: theme.ink, marginTop: 8 }} />
           <T size={15} style={{ flex: 1, lineHeight: 23 }}>{b}</T>
         </View>
       ))}
@@ -585,7 +585,7 @@ function NewsCard() {
     <Card onPress={() => go('news')} accessibilityLabel="Abrir Notícias">
       <Dot size={18} style={{ letterSpacing: 0 }}>Notícias</Dot>
       {top.map((c) => <T key={c.id} size={15} numberOfLines={2} style={{ marginTop: 8 }}>{c.lead.title}</T>)}
-      {!top.length && <T muted size={15} style={{ marginTop: 6 }}>{s.loading || !s.ready ? 'A recolher notícias' : 'Abra para ver as notícias'}</T>}
+      {!top.length && <T muted size={15} style={{ marginTop: 8 }}>{s.loading || !s.ready ? 'A recolher notícias' : 'Abra para ver as notícias'}</T>}
       {!!s.at && <T muted size={12} style={{ marginTop: 8 }}>{`Actualizado ${timeAgo(s.at)}`}</T>}
     </Card>
   );

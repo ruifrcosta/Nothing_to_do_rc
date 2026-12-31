@@ -1,7 +1,7 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
-import { T, surfaceStyle, tap } from '@nothing/ui/kit';
+import { T, surfaceStyle, tap } from '@nothing/ui/componentes';
 import { isReduced } from '@nothing/ui/motion';
 import { eContentor, NOME_PECA, type Espec, type No } from '@nothing/services/gerador/espec';
 import { tamanhoMinimo } from '@nothing/services/gerador/validar';
@@ -133,7 +133,7 @@ const Folha = memo(function Folha({ no, valor, w, h, ctx, caminho }: { no: No; v
       return (
         <Animated.View accessible accessibilityLabel={a11y} style={[caixa, { justifyContent: 'space-between', opacity: opac }]}>
           {comRotulo ? <Rotulo>{rotulo}</Rotulo> : <View />}
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
             <Matriz texto={texto} altura={Math.min(altNum, 64)} largura={w - (unidade ? 28 : 0)} />
             {unidade && texto !== 'Sem dados' ? <T size={12} muted style={{ marginBottom: 1 }}>{unidade}</T> : null}
           </View>
@@ -251,7 +251,7 @@ function Botao({ rotulo, accao, w, h, ctx }: { rotulo: string; accao: { ferramen
     <View style={{ width: w, height: h, justifyContent: 'center', gap: 4 }}>
       <Pressable onPress={() => correr(accao, rotulo)} onLongPress={ctx.aoTocarSemLargar} delayLongPress={350} disabled={estado.k === 'a fazer'}
         accessibilityRole="button" accessibilityLabel={rotulo} accessibilityHint={fim ? fim.texto : undefined} accessibilityState={{ busy: estado.k === 'a fazer' }}
-        style={({ pressed }) => ({ height: alt, borderRadius: theme.r.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, backgroundColor: fim?.estado === 'feito' ? theme.accent : theme.invert, opacity: estado.k === 'a fazer' ? 0.6 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+        style={({ pressed }) => ({ height: alt, borderRadius: theme.r.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, backgroundColor: fim?.estado === 'feito' ? theme.accent : theme.invert, opacity: estado.k === 'a fazer' ? 0.6 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
         <T size={13.5} weight="600" numberOfLines={1} style={{ color: fim?.estado === 'feito' ? theme.accentInk : theme.onInvert }}>{label}</T>
       </Pressable>
       {fim?.estado === 'feito' && fim.desfazer && h >= alt + 22 ? (
@@ -275,12 +275,12 @@ function Interruptor({ no, valor, w, h, ctx }: { no: Extract<No, { t: 'interrupt
     <Pressable disabled={!disponivel || ocupado} onPress={() => (ligado ? correr(no.desligar, `${no.rotulo}: desligar`) : correr(no.ligar, `${no.rotulo}: ligar`))}
       onLongPress={ctx.aoTocarSemLargar} delayLongPress={350}
       accessibilityRole="switch" accessibilityLabel={no.rotulo} accessibilityState={{ checked: ligado, disabled: !disponivel, busy: ocupado }} accessibilityHint={!disponivel && est ? est.texto : fim?.texto}
-      style={{ width: w, height: h, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+      style={{ width: w, height: h, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
       <View style={{ flex: 1 }}>
         <T size={14} weight="500" numberOfLines={1}>{no.rotulo}</T>
         {h >= 44 ? <T size={11.5} muted numberOfLines={1}>{fim ? textoFim(fim) : !est ? 'A ler' : !disponivel ? est.texto : ligado ? 'Ligado' : 'Desligado'}</T> : null}
       </View>
-      <View style={{ width: 46, height: 28, borderRadius: 14, padding: 3, justifyContent: 'center', backgroundColor: ligado ? theme.accent : 'transparent', borderWidth: Math.max(1, theme.stroke), borderColor: ligado ? theme.accent : theme.line, opacity: disponivel ? (ocupado ? 0.6 : 1) : 0.35 }}>
+      <View style={{ width: 46, height: 28, borderRadius: 14, padding: 4, justifyContent: 'center', backgroundColor: ligado ? theme.accent : 'transparent', borderWidth: Math.max(1, theme.stroke), borderColor: ligado ? theme.accent : theme.line, opacity: disponivel ? (ocupado ? 0.6 : 1) : 0.35 }}>
         <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: ligado ? theme.accentInk : theme.ink, alignSelf: ligado ? 'flex-end' : 'flex-start' }} />
       </View>
     </Pressable>
@@ -324,7 +324,7 @@ function Temporizador({ no, w, h, ctx, chave }: { no: Extract<No, { t: 'temporiz
             <T size={13} weight="600" style={{ color: st.fim ? theme.ink : theme.onInvert }}>{st.fim ? 'Pausar' : resta < total ? 'Continuar' : 'Começar'}</T>
           </Pressable>
           {resta < total && w >= 150 ? (
-            <Pressable onPress={repor} accessibilityRole="button" accessibilityLabel="Repor" style={{ minHeight: 36, paddingHorizontal: 14, borderRadius: theme.r.pill, alignItems: 'center', justifyContent: 'center', borderWidth: Math.max(1, theme.stroke), borderColor: theme.line }}>
+            <Pressable onPress={repor} accessibilityRole="button" accessibilityLabel="Repor" style={{ minHeight: 36, paddingHorizontal: 16, borderRadius: theme.r.pill, alignItems: 'center', justifyContent: 'center', borderWidth: Math.max(1, theme.stroke), borderColor: theme.line }}>
               <T size={13}>Repor</T>
             </Pressable>
           ) : null}
@@ -348,7 +348,7 @@ export const GeneratedWidget = memo(function GeneratedWidget({ spec, size, modo 
   return (
     <View accessibilityLabel={spec.titulo} style={[semFundo ? null : surfaceStyle(theme), { width: size.width, height: size.height, borderRadius: theme.r.l, padding: pad, overflow: 'hidden' }]}>
       {mostraTitulo ? (
-        <View style={{ height: altTitulo, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <View style={{ height: altTitulo, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: theme.accent }} />
           <T size={11} muted numberOfLines={1} style={caps} accessibilityRole="header">{spec.titulo}</T>
         </View>

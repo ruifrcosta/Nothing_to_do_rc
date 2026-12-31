@@ -1,7 +1,7 @@
 // Família: pedidos de autorização. A criança pede uma app ou mais tempo; um adulto aprova ou recusa.
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { Button, Card, Chip, Chips, EmptyState, Field, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, EmptyState, Field, Screen, SectionTitle, T } from '@nothing/ui/componentes';
 import { activa } from '@nothing/services/familia/consentimento';
 import { decidirPedido, familiaActual, meusConsentimentos, pedirAutorizacao, responsavel, useFamilia } from '@nothing/services/familia/familia';
 import type { Pedido } from '@nothing/services/familia/tipos';
@@ -16,11 +16,11 @@ function CartaoPedido({ fid, p, nome, decidir }: { fid: string; p: Pedido; nome:
     <Card>
       <T weight="700">{titulo}</T>
       <T size={13} muted style={{ marginTop: 4 }}>{`${nome}, ${haQuanto(p.em)}. ${estado}.`}</T>
-      {!!p.nota && <T size={14} style={{ marginTop: 6 }}>{`"${p.nota}"`}</T>}
+      {!!p.nota && <T size={14} style={{ marginTop: 8 }}>{`"${p.nota}"`}</T>}
       {decidir && p.aprovado === null && (
         <>
           {p.tipo === 'tempo' && <Chips>{[15, 30, 60].map((m) => <Chip key={m} label={`${m} min`} active={min === m} onPress={() => setMin(m)} />)}</Chips>}
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
             <Button label="Aprovar" disabled={a.ocupado} onPress={() => a.correr(async () => { await decidirPedido(fid, p, true, min); })} />
             <Button kind="ghost" label="Recusar" disabled={a.ocupado} onPress={() => a.correr(async () => { await decidirPedido(fid, p, false); })} />
           </View>
@@ -61,7 +61,7 @@ export function PedidosScreen() {
                 return 'Pedido enviado à família.';
               })} />
             </>
-          ) : <T size={14} muted style={{ marginTop: 6 }}>Para pedir, aceite primeiro "Pedidos de autorização" em O que partilho.</T>}
+          ) : <T size={14} muted style={{ marginTop: 8 }}>Para pedir, aceite primeiro "Pedidos de autorização" em O que partilho.</T>}
         </Card>
       )}
       {responsavel(f.papel) && (

@@ -1,18 +1,15 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { LOCK_STYLES, getLockLook, lockPreview, setLockLook, type LockLook, type LockStyle } from '../../system';
+import React, { useEffect, useRef, useState } from 'react';
+import { AppState, Image, View } from 'react-native';
 import { registerModule } from '@nothing/core/registry';
-import { useNav, useRouteState } from '@nothing/core/nav';
-import { ACCENTS, useTheme } from '@nothing/core/theme';
-import { READY_THEMES, applyReadyTheme, applyStyleFull, currentReadyTheme, filterThemes, undoReadyTheme, type ReadyTheme, type ThemeFilter } from '../../themes';
-import { TEMAS } from '@nothing/core/temas/catalogo';
-import { TemaGaleria } from '@nothing/services/temas/ui';
+import { useNav } from '@nothing/core/nav';
+import { useTheme } from '@nothing/core/theme';
 import { load, save } from '@nothing/core/storage';
 import { Ponto } from '@nothing/native';
 import { isDefaultLauncher, setMono, openHomeSettings } from '@nothing/core/launcher';
-import { Button, Card, Chip, Chips, Dot, EmptyState, Loading, Row, Screen, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
-import { KeyboardScreen, KeyboardSettings } from './keyboardSettings';
+import { Button, Card, Chip, Chips, Dot, EmptyState, Row, Screen, SectionTitle, Sheet, T } from '@nothing/ui/kit';
+import { KeyboardScreen } from './keyboardSettings';
 import { CentroScreen } from '../../centroProprio';
+import { PersonalizarScreen } from '../../personalizar';
 
 const WIDGETS = [
   { id: 'clock', name: 'relógio' },
@@ -36,7 +33,11 @@ const PREVIEW = {
 type Choice = { label: string; value: string; kind?: 'solid' | 'ghost' | 'accent' };
 type Ask = { title: string; body: string; choices: Choice[] };
 
-function PontoHome() {
+/**
+ * Tema Ponto: fundos em pontos, ícones e widgets nativos do Android para quem usa outro ecrã inicial. O aspecto do
+ * próprio FDAIE muda-se no Personalizar; este ecrã só trata do que o Android pede para confirmar.
+ */
+function PontoClassico() {
   const { theme } = useTheme();
   const [dark, setDark] = useState(true);
   const [style, setStyle] = useState<'grelha' | 'horizonte'>('grelha');
@@ -47,30 +48,11 @@ function PontoHome() {
   const answer = useRef<(v: string) => void>(() => {});
   const resume = useRef<() => void>(() => {});
 
-  const [active, setActive] = useState<string | null>(null);
-  const [tab, setTab] = useRouteState<'estilos' | 'inicio' | 'bloqueio' | 'teclado' | 'classico'>('tab', 'estilos');
-  const [filter, setFilter] = useRouteState<ThemeFilter>('filtro', 'todos');
-  const [preview, setPreview] = useState<ReadyTheme | null>(null);
-  const [applying, setApplying] = useState(false);
-  const refresh = useCallback(() => { currentReadyTheme().then(setActive); }, []);
   const flash = (m: string) => { setStatus(m); setTimeout(() => setStatus(''), 5000); };
-  const applyTheme = async (t: ReadyTheme, lock: boolean) => {
-    setApplying(true);
-    try {
-      const r = await applyReadyTheme(t, { lock });
-      setActive(t.id); setPreview(null);
-      flash(r.ok ? `Tema ${t.name} aplicado.` : `Tema ${t.name} aplicado, sem o fundo do Android neste aparelho.`);
-    } catch { flash('Não consegui aplicar o tema. Tente de novo.'); }
-    finally { setApplying(false); }
-  };
-
   useEffect(() => {
     load('ponto:dark', true).then(setDark);
     load<'grelha' | 'horizonte'>('ponto:style', 'grelha').then(setStyle);
-    refresh();
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') refresh(); });
-    return () => sub.remove();
-  }, [refresh]);
+  }, []);
 
   const choose = (d: boolean) => { setDark(d); save('ponto:dark', d); Ponto?.setWidgetTheme(d); };
   const pick = (s: 'grelha' | 'horizonte') => { setStyle(s); save('ponto:style', s); };
@@ -133,7 +115,6 @@ function PontoHome() {
     } finally {
       setBusy(false);
       setWaiting(false);
-      refresh();
     }
   };
 
@@ -142,30 +123,8 @@ function PontoHome() {
   const [lockImg, homeImg] = PREVIEW[style][t];
 
   return (
-    <Screen title="Temas" subtitle={`${TEMAS.length} estilos completos e ${READY_THEMES.length} fundos, sem outras apps`}>
-      <Segmented value={tab} onChange={setTab} options={[['estilos', 'Estilos'], ['inicio', 'Fundos'], ['bloqueio', 'Bloqueio'], ['teclado', 'Teclado'], ['classico', 'Ponto']]} />
-      {tab === 'estilos' && (
-        <>
-          <TemaGaleria onApplyFull={applyStyleFull} onMsg={flash} />
-          {!!status && <T size={14} muted>{status}</T>}
-        </>
-      )}
-      {tab === 'inicio' && (
-        <>
-          <Chips>
-            {([['todos', 'Todos'], ['escuros', 'Escuros'], ['claros', 'Claros'], ['coloridos', 'Coloridos']] as [ThemeFilter, string][]).map(([k, label]) => (
-              <Chip key={k} label={`${label} ${filterThemes(k).length}`} active={filter === k} onPress={() => setFilter(k)} />
-            ))}
-          </Chips>
-          <ThemePager key={filter} themes={filterThemes(filter)} active={active} onPick={setPreview} />
-          {!!status && <T size={14} muted>{status}</T>}
-          <Row title="Desfazer o último tema" subtitle="Volta às cores, ao ecrã inicial e aos widgets de antes" onPress={async () => flash((await undoReadyTheme()) ? 'Voltei ao que tinha antes.' : 'Não há tema para desfazer.')} />
-        </>
-      )}
-      {tab === 'teclado' && <KeyboardSettings />}
-      {tab === 'bloqueio' && (Ponto ? <><LockThemes onDone={flash} />{!!status && <T size={14} muted>{status}</T>}</> : <EmptyState title="Só no Android" hint="Os temas do bloqueio são desenhados pela app instalada no telefone." />)}
-
-      {tab !== 'classico' || !Ponto ? null : <>
+    <Screen title="Tema Ponto" subtitle="Fundos em pontos, ícones e widgets do Android, para quem usa outro ecrã inicial">
+      {!Ponto ? <EmptyState title="Só no Android" hint="Os fundos e os widgets do Android são aplicados pela app instalada no telefone." /> : <>
       <SectionTitle>Tema Ponto clássico</SectionTitle>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         {[lockImg, homeImg].map((src, i) => (
@@ -198,24 +157,6 @@ function PontoHome() {
       </Card>
       </>}
 
-      <Sheet visible={!!preview} onClose={() => setPreview(null)} style={{ paddingHorizontal: 24, gap: 12 }}>
-        {preview && (<>
-            <View style={{ flexDirection: 'row', gap: 16 }}>
-              <Image source={preview.wallpaper} style={{ width: 96, aspectRatio: 1080 / 2340, borderRadius: 16, borderWidth: 1, borderColor: theme.line }} />
-              <View style={{ flex: 1, gap: 6 }}>
-                <Dot size={24}>{preview.name}</Dot>
-                <T size={14} muted>{preview.note}</T>
-                <T size={13}>{`${preview.mode === 'dark' ? 'Escuro' : 'Claro'}, ecrã ${preview.style}, ${preview.pages.reduce((n, p) => n + p.length, 0)} widgets em ${preview.pages.length} ${preview.pages.length > 1 ? 'páginas' : 'página'}.`}</T>
-                <T size={13} muted>{`Bloqueio: ${LOCK_STYLES.find((x) => x.id === preview.lock)?.name ?? preview.lock}.`}</T>
-              </View>
-            </View>
-            <T size={13} muted>Os seus widgets e o estilo do ecrã inicial são substituídos pelos do tema. Pode desfazer a seguir.</T>
-            <Button kind="accent" label={applying ? 'A aplicar' : 'Aplicar ao início e ao bloqueio'} disabled={applying} onPress={() => applyTheme(preview, true)} />
-            <Button label="Só ao ecrã inicial" disabled={applying} onPress={() => applyTheme(preview, false)} />
-            <Button kind="ghost" label="Cancelar" onPress={() => setPreview(null)} />
-        </>)}
-    </Sheet>
-
       <Sheet visible={!!ask} onClose={() => answer.current('cancel')} style={{ paddingHorizontal: 24, gap: 12 }}>
         {ask && (<>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -232,160 +173,24 @@ function PontoHome() {
   );
 }
 
-/** Selector de separadores com linha fina e o activo em destaque. */
-function Segmented<K extends string>({ value, onChange, options }: { value: K; onChange: (k: K) => void; options: [K, string][] }) {
-  const { theme } = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }} accessibilityRole="tablist">
-      {options.map(([k, label]) => (
-        <Pressable key={k} onPress={() => { tap('select'); onChange(k); }} accessibilityRole="tab" accessibilityState={{ selected: value === k }}
-          style={{ flex: 1, minHeight: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: value === k ? theme.invert : 'transparent' }}>
-          <T size={14} weight="600" style={{ color: value === k ? theme.onInvert : theme.ink }}>{label}</T>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
-/**
- * Galeria dos temas prontos: um telefone grande por tema, deslizando na horizontal, com o fundo,
- * o desenho dos widgets da primeira página e a cor de destaque. Toque abre a confirmação.
- */
-function ThemePager({ themes, active, onPick }: { themes: ReadyTheme[]; active: string | null; onPick: (t: ReadyTheme) => void }) {
-  const { theme } = useTheme();
-  const { width } = useWindowDimensions();
-  const cardW = Math.min(260, width * 0.62);
-  const [index, setIndex] = useState(0);
-  const cur = themes[Math.min(index, themes.length - 1)];
-  if (!cur) return <EmptyState title="Sem temas neste filtro" hint="Escolha outro filtro." />;
-  return (
-    <>
-      <ScrollView horizontal snapToInterval={cardW + 16} decelerationRate="fast" showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 16, paddingHorizontal: (width - 40 - cardW) / 2 }}
-        onMomentumScrollEnd={(e) => setIndex(Math.max(0, Math.min(themes.length - 1, Math.round(e.nativeEvent.contentOffset.x / (cardW + 16)))))}>
-        {themes.map((t, i) => (
-          <Pressable key={t.id} onPress={() => onPick(t)} accessibilityRole="button" accessibilityLabel={`Tema ${t.name}${active === t.id ? ', activo' : ''}`}
-            style={({ pressed }) => ({ width: cardW, transform: [{ scale: pressed ? 0.97 : i === index ? 1 : 0.94 }], opacity: i === index ? 1 : 0.6 })}>
-            <View style={{ width: cardW, aspectRatio: 9 / 19.5, borderRadius: 32, overflow: 'hidden', borderWidth: active === t.id ? 2 : StyleSheet.hairlineWidth, borderColor: active === t.id ? ACCENTS[t.accent] : theme.line }}>
-              <Image source={t.wallpaper} style={StyleSheet.absoluteFill} resizeMode="cover" />
-              <PhoneMock t={t} w={cardW} />
-            </View>
-          </Pressable>
-        ))}
-      </ScrollView>
-      <View style={{ alignItems: 'center', gap: 4 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: ACCENTS[cur.accent] }} />
-          <Dot size={26}>{cur.name}</Dot>
-        </View>
-        <T size={14} muted style={{ textAlign: 'center' }}>{cur.note}</T>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 6, paddingHorizontal: 20 }}>
-          {themes.map((t, i) => <View key={t.id} style={{ width: i === index ? 16 : 6, height: 6, borderRadius: 3, backgroundColor: i === index ? theme.ink : theme.line }} />)}
-        </View>
-      </View>
-      <Button kind="accent" label={active === cur.id ? 'Tema activo, aplicar de novo' : `Aplicar ${cur.name}`} onPress={() => onPick(cur)} />
-    </>
-  );
-}
-
-/** Desenho simplificado do ecrã inicial do tema: relógio, widgets em linhas finas e a barra das apps. */
-function PhoneMock({ t, w }: { t: ReadyTheme; w: number }) {
-  const light = t.surface === 'claro' || t.surface === 'vidro-claro';
-  const fg = light ? 'rgba(17,17,17,0.85)' : 'rgba(242,242,239,0.9)';
-  const box = light ? `rgba(255,255,255,${t.opacity * 0.85})` : `rgba(10,10,10,${t.opacity * 0.75})`;
-  const u = w / 9;
-  const first = t.pages[0] ?? [];
-  return (
-    <View style={{ flex: 1, padding: u * 0.6, paddingTop: u * 1.2, justifyContent: t.placement === 'baixo' ? 'flex-end' : 'flex-start' }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: u * 0.3 }}>
-        {first.slice(0, 6).map((x) => {
-          const big = x.size === 'l', mid = x.size === 'm';
-          return (
-            <View key={x.id} style={{ width: big || mid ? '100%' : '48%', height: big ? u * 3.2 : u * 1.6, borderRadius: u * 0.6, backgroundColor: box, padding: u * 0.35, justifyContent: 'center' }}>
-              <View style={{ width: big ? '40%' : '55%', height: u * 0.22, borderRadius: 2, backgroundColor: fg }} />
-              <View style={{ width: '30%', height: u * 0.14, borderRadius: 2, backgroundColor: fg, opacity: 0.5, marginTop: u * 0.2 }} />
-              {x.type === 'clock' && <View style={{ position: 'absolute', right: u * 0.5, width: u * 2, height: u * 2, borderRadius: u, borderWidth: 1.5, borderColor: ACCENTS[t.accent] }} />}
-            </View>
-          );
-        })}
-      </View>
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: u * 0.8, flexDirection: 'row', justifyContent: 'center', gap: u * 0.45 }}>
-        {[0, 1, 2, 3].map((i) => <View key={i} style={{ width: u * 0.95, height: u * 0.95, borderRadius: u, backgroundColor: i === 3 ? ACCENTS[t.accent] : box }} />)}
-      </View>
-    </View>
-  );
-}
-
-/** Temas do ecrã de bloqueio: pré-visualizações desenhadas no telefone, aplicadas num toque. */
-function LockThemes({ onDone }: { onDone: (m: string) => void }) {
-  const { theme } = useTheme();
-  const [look, setLook] = useState<LockLook | null>(null);
-  const [previews, setPreviews] = useState<Record<string, string | null>>({});
-  const [busy, setBusy] = useState<string | null>(null);
-  useEffect(() => { getLockLook().then(setLook); }, []);
-  const dark = look?.dark ?? true;
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      for (const st of LOCK_STYLES) {
-        const uri = await lockPreview({ style: st.id, dark, accent: theme.accent }).catch(() => null);
-        if (!alive) return;
-        setPreviews((p) => ({ ...p, [st.id]: uri }));
-      }
-    })();
-    return () => { alive = false; };
-  }, [dark, theme.accent]);
-  const apply = async (style: LockStyle) => {
-    setBusy(style);
-    const next = { style, dark, accent: theme.accent };
-    try { await setLockLook(next); setLook(next); onDone(`Bloqueio com o tema ${LOCK_STYLES.find((x) => x.id === style)?.name}.`); }
-    catch { onDone('O Android não deixou mudar o fundo do bloqueio.'); }
-    finally { setBusy(null); }
-  };
-  return (
-    <>
-      <SectionTitle>Temas do ecrã de bloqueio</SectionTitle>
-      <T size={13} muted>O NOTHING desenha o fundo do bloqueio com a sua agenda, o tempo e a frase do dia, e refaz-o quando mudam. O relógio e o desbloqueio continuam a ser os do Android.</T>
-      <Chips>
-        <Chip label="Escuro" active={dark} onPress={() => setLook((l) => ({ ...(l ?? { style: 'semana', accent: theme.accent }), dark: true }))} />
-        <Chip label="Claro" active={!dark} onPress={() => setLook((l) => ({ ...(l ?? { style: 'semana', accent: theme.accent }), dark: false }))} />
-      </Chips>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 4 }}>
-        {LOCK_STYLES.map((st) => {
-          const on = look?.style === st.id;
-          return (
-            <Pressable key={st.id} onPress={() => apply(st.id)} disabled={!!busy} accessibilityRole="button" accessibilityLabel={`Bloqueio ${st.name}${on ? ', activo' : ''}`}
-              style={({ pressed }) => ({ width: 124, transform: [{ scale: pressed ? 0.97 : 1 }], opacity: busy && busy !== st.id ? 0.5 : 1 })}>
-              <View style={{ width: 124, aspectRatio: 9 / 19.5, borderRadius: 20, overflow: 'hidden', borderWidth: on ? 2 : StyleSheet.hairlineWidth, borderColor: on ? theme.accent : theme.line, backgroundColor: theme.card }}>
-                {previews[st.id] ? <Image source={{ uri: previews[st.id]! }} style={{ width: '100%', height: '100%' }} /> : <Loading label="" />}
-              </View>
-              <T size={14} weight="700" style={{ marginTop: 6 }}>{busy === st.id ? 'A aplicar' : st.name}</T>
-              <T size={12} muted numberOfLines={2}>{st.note}</T>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-    </>
-  );
-}
-
 function PontoCard() {
   const { go } = useNav();
   return (
-    <Card onPress={() => go('ponto')} accessibilityLabel="Abrir os temas">
-      <Dot size={22}>Temas</Dot>
-      <T size={14} muted style={{ marginTop: 6 }}>{`${TEMAS.length} estilos e ${READY_THEMES.length} fundos: cores, letras, widgets, bloqueio e teclado.`}</T>
+    <Card onPress={() => go('ponto')} accessibilityLabel="Abrir o Personalizar">
+      <Dot size={22}>Personalizar</Dot>
+      <T size={14} muted style={{ marginTop: 6 }}>Estilo, cores, letra, fundo, ícones, widgets e disposição, com pré-visualização.</T>
     </Card>
   );
 }
 
 registerModule({
   id: 'ponto',
-  title: 'Temas',
+  // O id continua 'ponto' para as ligações antigas (go('ponto'), atalhos, agente) chegarem ao Personalizar.
+  title: 'Personalizar',
   glyph: 'P',
-  tagline: `${TEMAS.length} estilos, ${READY_THEMES.length} fundos, editor e teclado, sem outras apps`,
+  tagline: 'Estilo, cores, letra, fundo, ícones, widgets, disposição, teclado e centro num só sítio',
   order: 11,
-  screens: { index: PontoHome, teclado: KeyboardScreen, centro: CentroScreen },
+  screens: { index: PersonalizarScreen, classico: PontoClassico, teclado: KeyboardScreen, centro: CentroScreen },
   HomeCard: PontoCard,
   sources: [
     { name: 'Doto', url: 'https://fonts.google.com/specimen/Doto', licence: 'SIL Open Font License 1.1' },

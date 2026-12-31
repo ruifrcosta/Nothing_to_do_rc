@@ -2,7 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
 import { getModule } from '@nothing/core/registry';
-import { T } from '@nothing/ui/kit';
+import { T } from '@nothing/ui/componentes';
 import type { Tone } from '@nothing/services/dados/insights';
 import type { ForecastPoint } from '@nothing/services/dados/models';
 
@@ -39,7 +39,7 @@ export function Sparkline({ values, forecast, height = 44, label, highlight }: {
 export function ToneDot({ tone }: { tone: Tone }) {
   const { theme } = useTheme();
   const color = tone === 'bom' ? theme.success : tone === 'mau' ? theme.accent : theme.muted;
-  return <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color, marginTop: 6 }} />;
+  return <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color, marginTop: 8 }} />;
 }
 
 const SYSTEM_NAMES: Record<string, string> = {

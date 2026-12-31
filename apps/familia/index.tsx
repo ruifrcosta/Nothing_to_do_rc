@@ -4,7 +4,7 @@
 import React from 'react';
 import { registerModule } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
-import { Card, T } from '@nothing/ui/kit';
+import { Card, T } from '@nothing/ui/componentes';
 import { efectivo } from '@nothing/services/familia/consentimento';
 import { arrancar, familiaActual, meusConsentimentos, useFamilia } from '@nothing/services/familia/familia';
 import { InicioScreen } from './inicio';

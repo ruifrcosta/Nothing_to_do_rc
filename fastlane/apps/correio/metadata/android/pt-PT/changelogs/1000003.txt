@@ -1,1 +1,0 @@
-Versão 1.0.3. Correio com contas IMAP e SMTP reais.

@@ -3,7 +3,7 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { useNav } from '@nothing/core/nav';
 import { hasModule } from '@nothing/core/registry';
 import { openInside } from '@nothing/core/openInside';
-import { Button, T } from '@nothing/ui/kit';
+import { Button, T } from '@nothing/ui/componentes';
 
 /** Página dos lançamentos do NOTHING (launcher e apps), aberta dentro da app. */
 export const NOTHING_RELEASES = 'https://github.com/ruifrcosta/Nothing_to_do_rc/releases';

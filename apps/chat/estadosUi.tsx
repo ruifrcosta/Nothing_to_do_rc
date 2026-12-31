@@ -1,13 +1,14 @@
 // Conversas: estados de 24 horas (fila no topo da lista, visualizador e criação).
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { type ScreenProps } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
+import { inkOn } from '@nothing/core/temas/cor';
 import { FONTE_PONTOS } from '@nothing/core/temas';
-import { Button, Card, Chip, Chips, EmptyState, Field, Loading, Row, Screen, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, EmptyState, Field, Loading, Row, Screen, SectionTitle, Sheet, T, tap, alerta, MEDIA } from '@nothing/ui/componentes';
 import { useReduceMotion } from '@nothing/ui/motion';
 import { cachedInbox, deleteStatus, markStatusViewed, postStatus, startDirect, statusFeed, statusViewers, type InboxItem } from './backend';
 import { MAX_RECIPIENTS, openMessage, sealMessage } from './crypto';
@@ -79,7 +80,7 @@ export function StatusStrip({ myId, myName, myColour, items }: { myId: string; m
   if (!enabled) return null;
   const r = rings(data.posts, seen, muted, myId);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingVertical: 4 }} accessibilityLabel="Estados">
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 16, paddingVertical: 4 }} accessibilityLabel="Estados">
       <Pressable onPress={() => go('chat', r.mine ? 'statusView' : 'statusNew', r.mine ? { author: myId } : {})} onLongPress={() => go('chat', 'statusNew')} accessibilityRole="button" accessibilityLabel={r.mine ? 'Ver o seu estado' : 'Publicar um estado'} style={{ alignItems: 'center', width: 64, gap: 4 }}>
         <Ring unseen={0} total={r.mine?.posts.length ?? 1}><Avatar name={myName} colour={myColour} size={50} /></Ring>
         <T size={11} numberOfLines={1}>{r.mine ? 'O meu estado' : 'Publicar'}</T>
@@ -180,23 +181,23 @@ export function StatusViewer({ params }: ScreenProps) {
     try {
       const conv = await startDirect(author);
       await sendContentTo(conv, { k: 'estado', estado: post.id, t });
-      Alert.alert('Conversas', 'Resposta enviada em privado.', [{ text: 'Ver conversa', onPress: () => replace('chat', 'conversation', { id: conv }) }, { text: 'Continuar' }]);
+      alerta('Conversas', 'Resposta enviada em privado.', [{ text: 'Ver conversa', onPress: () => replace('chat', 'conversation', { id: conv }) }, { text: 'Continuar' }]);
     } catch (e) { setErr(msgOf(e, 'Não foi possível responder.')); }
   };
 
   return (
     <Screen title={name} subtitle={`há ${Math.max(1, Math.round((Date.now() - post.at) / 3600_000))} h, expira em ${Math.ceil(expiresIn(post) / 3600_000)} h`} scroll={false}>
-      <View style={{ flexDirection: 'row', gap: 4, paddingHorizontal: 16, paddingTop: 6 }}>
+      <View style={{ flexDirection: 'row', gap: 4, paddingHorizontal: 16, paddingTop: 8 }}>
         {ring.posts.map((p, k) => <View key={p.id} style={{ flex: 1 }}><Progress value={k < (i ?? 0) ? 1 : k === i ? elapsed / statusDuration(post) : 0} /></View>)}
       </View>
-      <Pressable style={{ flex: 1, margin: 16, borderRadius: 24, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: post.body.tipo === 'texto' ? swatch(post.body.fundo) : '#000000' }}
+      <Pressable style={{ flex: 1, margin: 16, borderRadius: 24, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: post.body.tipo === 'texto' ? swatch(post.body.fundo) : MEDIA.fundo }}
         onPress={(e) => { const x = e.nativeEvent.locationX; if (x < 80 && i! > 0) setI(i! - 1); else next(); }}
         onLongPress={() => setPaused(true)} onPressOut={() => setPaused(false)}
         accessibilityRole="button" accessibilityHint="Toque à direita para o seguinte, à esquerda para o anterior; toque sem soltar para pausar">
-        {post.body.tipo === 'texto' && <T size={post.body.t.length > 120 ? 22 : 32} weight="700" style={{ color: '#FFFFFF', textAlign: 'center', padding: 24, fontFamily: post.body.letra === 'pontos' ? FONTE_PONTOS : undefined }}>{post.body.t}</T>}
+        {post.body.tipo === 'texto' && <T size={post.body.t.length > 120 ? 22 : 32} weight="700" style={{ color: inkOn(swatch(post.body.fundo)), textAlign: 'center', padding: 24, fontFamily: post.body.letra === 'pontos' ? FONTE_PONTOS : undefined }}>{post.body.t}</T>}
         {post.body.tipo === 'foto' && (mediaUri ? <Image source={{ uri: mediaUri }} style={StyleSheet.absoluteFill} resizeMode="contain" accessibilityLabel={post.body.legenda || 'Fotografia'} /> : <Loading label="A decifrar" />)}
         {post.body.tipo === 'video' && (mediaUri ? <VideoView player={player} style={StyleSheet.absoluteFill} nativeControls={false} /> : <Loading label="A decifrar" />)}
-        {post.body.tipo !== 'texto' && !!post.body.legenda && <View style={{ position: 'absolute', bottom: 16, left: 16, right: 16 }}><T style={{ color: '#FFFFFF', textAlign: 'center' }}>{post.body.legenda}</T></View>}
+        {post.body.tipo !== 'texto' && !!post.body.legenda && <View style={{ position: 'absolute', bottom: 16, left: 16, right: 16 }}><T style={{ color: MEDIA.texto, textAlign: 'center' }}>{post.body.legenda}</T></View>}
         {reduce && <View />}
       </Pressable>
       {!!err && <T size={13} style={{ paddingHorizontal: 16 }}>{err}</T>}
@@ -204,7 +205,7 @@ export function StatusViewer({ params }: ScreenProps) {
         {author === myId ? (
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
             {post.views && <Button kind="ghost" label={viewers ? `${viewers.length} viram` : 'Quem viu'} onPress={async () => { try { setViewers(await statusViewers(post.id)); } catch { setViewers([]); } }} />}
-            <Button kind="ghost" label="Apagar" onPress={() => Alert.alert('Apagar este estado?', '', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: async () => { await deleteStatus(post.id).catch(() => {}); cache = { ...cache, posts: cache.posts.filter((p) => p.id !== post.id) }; emit(); back(); } }])} />
+            <Button kind="ghost" label="Apagar" onPress={() => alerta('Apagar este estado?', '', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: async () => { await deleteStatus(post.id).catch(() => {}); cache = { ...cache, posts: cache.posts.filter((p) => p.id !== post.id) }; emit(); back(); } }])} />
             <Button kind="ghost" label="Publicar outro" onPress={() => go('chat', 'statusNew')} />
           </View>
         ) : (
@@ -313,10 +314,10 @@ export function StatusComposer() {
       {mode === 'texto' ? (
         <>
           <View style={{ minHeight: 220, borderRadius: 24, backgroundColor: swatch(fundo), alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-            <T size={t.length > 120 ? 20 : 28} weight="700" style={{ color: '#FFFFFF', textAlign: 'center', fontFamily: letra === 'pontos' ? FONTE_PONTOS : undefined }}>{t || 'O que quer partilhar?'}</T>
+            <T size={t.length > 120 ? 20 : 28} weight="700" style={{ color: inkOn(swatch(fundo)), textAlign: 'center', fontFamily: letra === 'pontos' ? FONTE_PONTOS : undefined }}>{t || 'O que quer partilhar?'}</T>
           </View>
           <Field value={t} onChangeText={setT} placeholder="Texto do estado" multiline maxLength={STATUS_TEXT_MAX} counter />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
             {Array.from({ length: 12 }, (_, k) => <Pressable key={k} onPress={() => setFundo(k)} accessibilityRole="radio" accessibilityState={{ selected: fundo === k }} accessibilityLabel={`Fundo ${k + 1}`} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: swatch(k), borderWidth: fundo === k ? 3 : 0, borderColor: theme.ink }} />)}
           </ScrollView>
           <Chips><Chip label="Letra normal" active={letra === 'normal'} onPress={() => setLetra('normal')} /><Chip label="Letra de pontos" active={letra === 'pontos'} onPress={() => setLetra('pontos')} /></Chips>
@@ -336,7 +337,7 @@ export function StatusComposer() {
       {!!error && <T size={14}>{error}</T>}
       <Button label={busy ? 'A publicar' : 'Publicar'} onPress={publish} disabled={busy} />
       <Sheet visible={pick !== 'none'} onClose={() => setPick('none')}>
-        <View style={{ gap: 6 }}>
+        <View style={{ gap: 8 }}>
           <T weight="700" size={18}>{pick === 'proximos' ? 'Próximos' : pick === 'escolher' ? 'Só estas pessoas' : 'Excluir'}</T>
           <ScrollView style={{ maxHeight: 420 }}>
             {contacts.length === 0 ? <T muted>Ainda não tem conversas a dois.</T> : contacts.map((c) => <Row key={c.id} title={c.name} right={<T weight="700">{listFor.includes(c.id) ? '●' : '○'}</T>} onPress={() => toggle(c.id)} />)}

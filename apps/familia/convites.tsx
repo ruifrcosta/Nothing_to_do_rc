@@ -4,7 +4,7 @@ import { Share, View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
 import type { ScreenProps } from '@nothing/core/registry';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Chip, Chips, Field, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Field, Screen, SectionTitle, T, MEDIA } from '@nothing/ui/componentes';
 import { lerConvite, resumoConvite, type Convite } from '@nothing/services/familia/convite';
 import { aceitarConvite, codigoCom, convidar, familiaActual, useFamilia } from '@nothing/services/familia/familia';
 import { qrMatriz } from '@nothing/services/familia/qr';
@@ -18,7 +18,7 @@ export function CodigoQR({ texto, lado = 260 }: { texto: string; lado?: number }
   const n = m.length + 8; // margem de 4 módulos
   const px = lado / n;
   return (
-    <View accessible accessibilityLabel="Código QR do convite" style={{ width: lado, height: lado, backgroundColor: '#FFFFFF', borderRadius: 12, alignSelf: 'center' }}>
+    <View accessible accessibilityLabel="Código QR do convite" style={{ width: lado, height: lado, backgroundColor: MEDIA.papel, borderRadius: 12, alignSelf: 'center' }}>
       {m.map((linha, y) => {
         const blocos: { x: number; w: number }[] = [];
         for (let x = 0; x < linha.length; x++) {
@@ -29,7 +29,7 @@ export function CodigoQR({ texto, lado = 260 }: { texto: string; lado?: number }
           x += w - 1;
         }
         return blocos.map((b) => (
-          <View key={`${y}-${b.x}`} style={{ position: 'absolute', left: (b.x + 4) * px, top: (y + 4) * px, width: b.w * px + 0.5, height: px + 0.5, backgroundColor: '#000000' }} />
+          <View key={`${y}-${b.x}`} style={{ position: 'absolute', left: (b.x + 4) * px, top: (y + 4) * px, width: b.w * px + 0.5, height: px + 0.5, backgroundColor: MEDIA.tinta }} />
         ));
       })}
       <View style={{ position: 'absolute', inset: 0, borderRadius: 12, borderWidth: 1, borderColor: theme.line }} pointerEvents="none" />
@@ -50,7 +50,7 @@ export function ConvidarScreen() {
         <>
           <Card>
             <T weight="700">Quem vai entrar?</T>
-            <T size={14} muted style={{ marginTop: 6, lineHeight: 20 }}>A pessoa lê o código com a câmara do telefone dela, ou abre a ligação. Ao entrar não partilha nada: escolhe depois, função a função.</T>
+            <T size={14} muted style={{ marginTop: 8, lineHeight: 20 }}>A pessoa lê o código com a câmara do telefone dela, ou abre a ligação. Ao entrar não partilha nada: escolhe depois, função a função.</T>
           </Card>
           <Chips>
             <Chip label="Criança" active={papel === 'crianca'} onPress={() => setPapel('crianca')} />
@@ -70,7 +70,7 @@ export function ConvidarScreen() {
           <Button kind="ghost" label="Criar outro convite" onPress={() => setConv(null)} />
           <Card>
             <T weight="700">Depois de a pessoa entrar</T>
-            <T size={14} muted style={{ marginTop: 6, lineHeight: 20 }}>Abra o perfil dela e comparem o código de verificação de 6 algarismos. Se for igual nos dois telefones, as chaves de cifra são as certas.</T>
+            <T size={14} muted style={{ marginTop: 8, lineHeight: 20 }}>Abra o perfil dela e comparem o código de verificação de 6 algarismos. Se for igual nos dois telefones, as chaves de cifra são as certas.</T>
           </Card>
         </>
       )}
@@ -100,13 +100,13 @@ export function EntrarScreen({ params }: ScreenProps) {
       <Screen title="Bem-vindo">
         <Card>
           <T weight="700">{`Entrou na família "${feito.n}".`}</T>
-          <T size={14} muted style={{ marginTop: 6, lineHeight: 20 }}>Ainda não está a partilhar nada. A seguir escolhe o que aceita partilhar.</T>
+          <T size={14} muted style={{ marginTop: 8, lineHeight: 20 }}>Ainda não está a partilhar nada. A seguir escolhe o que aceita partilhar.</T>
         </Card>
         {codigo && (
           <Card>
             <SectionTitle>Código de verificação</SectionTitle>
             <T size={32} weight="700" style={{ letterSpacing: 6, textAlign: 'center', marginTop: 8 }}>{`${codigo.slice(0, 3)} ${codigo.slice(3)}`}</T>
-            <T size={14} muted style={{ marginTop: 6 }}>{`Compare com o que ${feito.o} vê no seu perfil. Se for igual, ninguém trocou as chaves pelo caminho.`}</T>
+            <T size={14} muted style={{ marginTop: 8 }}>{`Compare com o que ${feito.o} vê no seu perfil. Se for igual, ninguém trocou as chaves pelo caminho.`}</T>
           </Card>
         )}
         <Button label="Escolher o que partilho" onPress={() => replace('family', 'partilha')} />
@@ -121,7 +121,7 @@ export function EntrarScreen({ params }: ScreenProps) {
         <>
           <Card>
             <T weight="700">{lido.n}</T>
-            <T size={14} style={{ marginTop: 6, lineHeight: 20 }}>{resumoConvite(lido)}</T>
+            <T size={14} style={{ marginTop: 8, lineHeight: 20 }}>{resumoConvite(lido)}</T>
             {lido.r === 'crianca' && <T size={14} muted style={{ marginTop: 8, lineHeight: 20 }}>Como criança, a família pode pedir-lhe limites de tempo e outras regras. Vê sempre o que está activo, pode pausar ou sair, e a família é avisada quando o faz.</T>}
           </Card>
           <Principios compacto />

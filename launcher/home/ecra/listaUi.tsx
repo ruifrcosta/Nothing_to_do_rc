@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Image, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Image, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ponto } from '@nothing/native';
 import { useTheme } from '@nothing/core/theme';
 import { load, save } from '@nothing/core/storage';
 import { getModule } from '@nothing/core/registry';
-import { Sheet, T, tap } from '@nothing/ui/kit';
+import { Sheet, T, tap, Switch } from '@nothing/ui/componentes';
 import { Cursor, Etiqueta, Numeral } from '@nothing/ui/assinatura';
 import { useMotionQuality } from '@nothing/ui/motion';
 import { capitalise } from '@nothing/services/dados/format';
@@ -67,10 +67,10 @@ function Linha({ it, icones, notif, onMenu, onTirar, largura, size }: { it: List
       <Pressable onPress={() => { tap('light'); it.open(); }} onLongPress={() => { tap('warn'); onMenu(); }} delayLongPress={380}
         accessibilityRole="button" accessibilityLabel={`${it.label}${notif ? `, ${notif.n} ${notif.n === 1 ? 'notificação' : 'notificações'}` : ''}`}
         accessibilityHint="Deslize para a direita para os atalhos, para a esquerda para tirar das favoritas"
-        style={({ pressed }) => ({ paddingVertical: size * 0.22, opacity: pressed ? 0.5 : 1, flexDirection: 'row', alignItems: 'center', gap: 14 })}>
+        style={({ pressed }) => ({ paddingVertical: size * 0.22, opacity: pressed ? 0.5 : 1, flexDirection: 'row', alignItems: 'center', gap: 16 })}>
         {icones && <IconFace size={Math.round(size * 0.82)} image={it.image} glyph={it.glyph} label={it.label} moduleId={moduleId} />}
         <View style={{ flex: 1 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: theme.numeral ?? theme.font, fontSize: size, lineHeight: Math.round(size * 1.18), letterSpacing: -size * 0.02, color: theme.ink }}>{it.label}</Text>
             {notif && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent, marginTop: 4 }} />}
           </View>
@@ -172,7 +172,7 @@ export function ListaHome({ items, suggested, onMenu, onEdit, openDrawer }: Prop
             ))}
             {lista.length === 0 && <T muted>Sem favoritas. Use o índice à direita para encontrar uma app e toque sem largar para a juntar.</T>}
             <Pressable onPress={() => { tap('light'); setTodas(true); }} onLongPress={openDrawer} accessibilityRole="button" accessibilityLabel="Todas as apps"
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 18, opacity: pressed ? 0.5 : 1 })}>
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 20, opacity: pressed ? 0.5 : 1 })}>
               <Cursor size={18} />
               <T muted size={15}>Todas as apps</T>
             </Pressable>
@@ -202,7 +202,7 @@ export function ListaHome({ items, suggested, onMenu, onEdit, openDrawer }: Prop
       {/* Índice alfabético na beira direita, com efeito de onda. */}
       <View {...indice.panHandlers} onLayout={(e) => { indexH.current = e.nativeEvent.layout.height; }}
         accessibilityRole="adjustable" accessibilityLabel="Índice alfabético. Arraste para ir a uma letra"
-        style={{ position: 'absolute', right: 0, top: insets.top + 96, bottom: insets.bottom + 120, width: 40, paddingRight: 10 }}>
+        style={{ position: 'absolute', right: 0, top: insets.top + 96, bottom: insets.bottom + 120, width: 40, paddingRight: 12 }}>
         <View pointerEvents="none" style={{ flex: 1, justifyContent: 'space-between', alignItems: 'flex-end' }}>
         {LETRAS.map((l, i) => {
           const o = onda(i, activo);
@@ -221,7 +221,7 @@ export function ListaHome({ items, suggested, onMenu, onEdit, openDrawer }: Prop
       )}
 
       {desfazer && (
-        <View style={{ position: 'absolute', left: 20, right: 20, bottom: insets.bottom + 96, borderRadius: theme.r.pill, backgroundColor: theme.invert, paddingHorizontal: 18, height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View style={{ position: 'absolute', left: 20, right: 20, bottom: insets.bottom + 96, borderRadius: theme.r.pill, backgroundColor: theme.invert, paddingHorizontal: 20, height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <T size={14} style={{ color: theme.onInvert, flexShrink: 1 }} numberOfLines={1}>{`${desfazer.label} saiu das favoritas`}</T>
           <Pressable onPress={() => { tap('success'); guardarFavs(reporFavorita(lista.map((x) => x.key), desfazer.d)); setDesfazer(null); }} accessibilityRole="button" hitSlop={10}>
             <T size={14} weight="700" style={{ color: theme.onInvert }}>Desfazer</T>
@@ -234,7 +234,7 @@ export function ListaHome({ items, suggested, onMenu, onEdit, openDrawer }: Prop
         {([['icones', 'Ícones pequenos ao lado dos nomes'], ['widget', 'Um widget no topo (o primeiro da página 1)'], ['notificacoes', 'Pontos e pré-visualização das notificações']] as [keyof Opcoes, string][]).map(([k, l]) => (
           <View key={k} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, gap: 12 }}>
             <T size={15} style={{ flex: 1 }}>{l}</T>
-            <Switch value={opc[k]} onValueChange={(v) => { tap('select'); mudarOpc({ [k]: v } as Partial<Opcoes>); }} trackColor={{ true: theme.accent, false: theme.line }} accessibilityLabel={l} />
+            <Switch value={opc[k]} onValueChange={(v) => { mudarOpc({ [k]: v } as Partial<Opcoes>); }} label={l} />
           </View>
         ))}
         <Pressable onPress={() => { setOpcoesAbertas(false); onEdit(); }} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center' }}><T size={15}>Editar o ecrã inicial</T></Pressable>
@@ -251,9 +251,9 @@ export function ListaPreview({ items, width }: { items: { key: string; label: st
   const k = width / 360;
   const nomes = items.slice(0, 6);
   return (
-    <View style={{ width, padding: 20 * k, borderRadius: 26, backgroundColor: theme.bg === 'transparent' ? theme.card : theme.bg, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, gap: 6 * k }}>
+    <View style={{ width, padding: 20 * k, borderRadius: 26, backgroundColor: theme.bg === 'transparent' ? theme.card : theme.bg, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, gap: 8 * k }}>
       <Numeral hh={hh(now)} mm={mm(now)} size={44 * k} />
-      <Etiqueta size={11} upper={false} style={{ marginBottom: 10 * k }}>{capitalise(now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))}</Etiqueta>
+      <Etiqueta size={11} upper={false} style={{ marginBottom: 12 * k }}>{capitalise(now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))}</Etiqueta>
       <View style={{ flexDirection: 'row' }}>
         <View style={{ flex: 1, gap: 4 * k }}>
           {nomes.map((n, i) => (

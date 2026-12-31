@@ -15,6 +15,10 @@
     "2.0.0": {
       "pt-PT": "O Treino passa a app própria: planos por objectivo, sessão guiada, recordes, progressão e treinador no telefone.",
       "en-US": "Workout becomes its own app: goal based plans, guided sessions, records, progress and an on-device coach."
+    },
+    "2.0.2": {
+      "pt-PT": "Interface revista no sistema de desenho do FDAIE: confirmações e avisos com as cores do tema, interruptores e controlos iguais em todas as apps, espaços na mesma escala e alvos de toque maiores.",
+      "en-US": "Interface rebuilt on the FDAIE design system: themed confirmations and notices, the same switches and controls in every app, consistent spacing and larger touch targets."
     }
   }
 }

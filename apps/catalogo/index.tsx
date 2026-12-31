@@ -7,7 +7,7 @@ import { load, save } from '@nothing/core/storage';
 import { useResource } from '@nothing/core/useResource';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, Loading, Row, Screen, SearchField, SectionTitle, SourceNote, T } from '@nothing/ui/kit';
+import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, Loading, Row, Screen, SearchField, SectionTitle, SourceNote, T } from '@nothing/ui/componentes';
 import { useExternalApp } from '@nothing/services/ExternalAppSheet';
 import snapshot from './snapshot.json';
 import './tools';
@@ -210,7 +210,7 @@ function ApiScreen({ params }: ScreenProps) {
     <Screen title={a.name}>
       <ApiDescription text={a.desc} />
       <Card>
-        <View style={{ gap: 6 }}>
+        <View style={{ gap: 8 }}>
           {facts.map(([k, v]) => (
             <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
               <T size={14} muted>{k}</T><T size={14} weight="600">{v}</T>

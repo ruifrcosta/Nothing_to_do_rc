@@ -1,6 +1,6 @@
 {
   "name": "@nothing/app-ficheiros",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Ficheiros e Galeria: fotografias, vídeos, áudio, documentos e transferências do telefone.",
   "main": "index.tsx",

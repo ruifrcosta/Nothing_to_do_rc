@@ -1,6 +1,6 @@
 // Conversas: definições, galeria de cada conversa, perfil de um contacto e introdução à cifra.
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as FS from 'expo-file-system/legacy';
 import * as DocumentPicker from 'expo-document-picker';
 import { type ScreenProps } from '@nothing/core/registry';
@@ -8,7 +8,7 @@ import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { TEMAS, temaPorId } from '@nothing/core/temas';
 import { openInside } from '@nothing/core/openInside';
-import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Row, Screen, SectionTitle, Sheet, T } from '@nothing/ui/kit';
+import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Row, Screen, SectionTitle, Sheet, T, alerta } from '@nothing/ui/componentes';
 import { cachedInbox, serverCaps } from './backend';
 import { useE2E } from './e2e';
 import { Interruptor } from './pecas';
@@ -68,13 +68,13 @@ export function SettingsScreen() {
       <SectionTitle>Cofre</SectionTitle>
       <Card>
         <Row title={vaultOpen ? 'Fechar o Cofre' : 'Abrir o Cofre'} subtitle={`${vaultCount} ${vaultCount === 1 ? 'conversa escondida' : 'conversas escondidas'}. Abre com a impressão digital ou o PIN do NOTHING.`}
-          onPress={async () => { if (vaultOpen) closeVault(); else { const r = await openVault(); if (!r.ok && r.message) Alert.alert('Cofre', r.message); } }} />
+          onPress={async () => { if (vaultOpen) closeVault(); else { const r = await openVault(); if (!r.ok && r.message) alerta('Cofre', r.message); } }} />
         <T size={12} muted style={{ paddingVertical: 8 }}>As conversas do Cofre saem da lista e da pesquisa, têm sempre ecrã protegido e teclado incógnito, e as notificações não dizem de quem são.</T>
       </Card>
 
       <SectionTitle>Notificações</SectionTitle>
       <Card>
-        <Interruptor title="Notificações" subtitle="Avisos locais, feitos no telefone. Sem serviços Google e sem o texto das mensagens." value={settings.notificacoes.activas} onChange={async (v) => { if (v && !(await askNotificationPermission())) Alert.alert('Notificações', 'Autorize as notificações do NOTHING nas definições do Android.'); set((x) => ({ ...x, notificacoes: { ...x.notificacoes, activas: v } })); }} />
+        <Interruptor title="Notificações" subtitle="Avisos locais, feitos no telefone. Sem serviços Google e sem o texto das mensagens." value={settings.notificacoes.activas} onChange={async (v) => { if (v && !(await askNotificationPermission())) alerta('Notificações', 'Autorize as notificações do NOTHING nas definições do Android.'); set((x) => ({ ...x, notificacoes: { ...x.notificacoes, activas: v } })); }} />
         <Interruptor title="Mostrar o nome de quem escreve" subtitle="O texto das mensagens nunca aparece na notificação. Com o telefone bloqueado, nunca mostra o nome." value={settings.notificacoes.mostrarNome} onChange={(v) => set((x) => ({ ...x, notificacoes: { ...x.notificacoes, mostrarNome: v } }))} />
         <Interruptor title="Vibrar" value={settings.notificacoes.vibrar} onChange={(v) => set((x) => ({ ...x, notificacoes: { ...x.notificacoes, vibrar: v } }))} />
         <Interruptor title="Receber em segundo plano" subtitle="Sem os serviços Google, a app tem de ficar ligada para saber de mensagens novas. Mantém uma notificação fixa e gasta mais bateria. Liga-se na próxima versão do NOTHING com o serviço em segundo plano." value={settings.notificacoes.segundoPlano} onChange={(v) => set((x) => ({ ...x, notificacoes: { ...x.notificacoes, segundoPlano: v } }))} />
@@ -83,19 +83,19 @@ export function SettingsScreen() {
       <SectionTitle>Armazenamento e dados</SectionTitle>
       <Card>
         {(['foto', 'video', 'voz', 'ficheiro'] as const).map((k) => (
-          <View key={k} style={{ paddingVertical: 8, gap: 6 }}>
+          <View key={k} style={{ paddingVertical: 8, gap: 8 }}>
             <T size={14} weight="600">{`Transferir ${k === 'foto' ? 'fotografias' : k === 'video' ? 'vídeos' : k === 'voz' ? 'notas de voz' : 'ficheiros'} sozinho`}</T>
             <Chips>{AUTO.map((a) => <Chip key={a.id} label={a.nome} active={settings.armazenamento[k] === a.id} onPress={() => set((x) => ({ ...x, armazenamento: { ...x.armazenamento, [k]: a.id } }))} />)}</Chips>
           </View>
         ))}
-        <View style={{ paddingVertical: 8, gap: 6 }}>
+        <View style={{ paddingVertical: 8, gap: 8 }}>
           <T size={14} weight="600">Qualidade ao enviar fotografias e vídeos</T>
           <Chips>
             <Chip label="Optimizada" active={settings.armazenamento.qualidade === 'optimizada'} onPress={() => set((x) => ({ ...x, armazenamento: { ...x.armazenamento, qualidade: 'optimizada' } }))} />
             <Chip label="Original" active={settings.armazenamento.qualidade === 'original'} onPress={() => set((x) => ({ ...x, armazenamento: { ...x.armazenamento, qualidade: 'original' } }))} />
           </Chips>
         </View>
-        <Row title="Anexos decifrados neste telefone" subtitle={usage ? `${usage.files} ficheiros, ${formatBytes(usage.bytes)}` : 'A calcular'} right={<Button kind="ghost" label="Limpar" onPress={() => Alert.alert('Limpar anexos?', 'Os anexos voltam a ser descarregados quando os abrir (enquanto estiverem no servidor).', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Limpar', style: 'destructive', onPress: async () => { await clearCache(); setUsage(await cacheUsage()); } }])} />} />
+        <Row title="Anexos decifrados neste telefone" subtitle={usage ? `${usage.files} ficheiros, ${formatBytes(usage.bytes)}` : 'A calcular'} right={<Button kind="ghost" label="Limpar" onPress={() => alerta('Limpar anexos?', 'Os anexos voltam a ser descarregados quando os abrir (enquanto estiverem no servidor).', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Limpar', style: 'destructive', onPress: async () => { await clearCache(); setUsage(await cacheUsage()); } }])} />} />
         {caps && !caps.media && <T size={12} muted style={{ paddingVertical: 8 }}>Os anexos ficam disponíveis quando o servidor for actualizado (migração 009 e função chatmedia).</T>}
       </Card>
 
@@ -108,7 +108,7 @@ export function SettingsScreen() {
 
       <SectionTitle>Aparência</SectionTitle>
       <Card>
-        <View style={{ paddingVertical: 8, gap: 6 }}>
+        <View style={{ paddingVertical: 8, gap: 8 }}>
           <T size={14} weight="600">Tema das conversas</T>
           <T size={12} muted>Cada conversa também pode ter o seu tema, nas opções da conversa.</T>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -129,7 +129,7 @@ export function SettingsScreen() {
       <BackupSheet mode={backup} onClose={() => setBackup('none')} myId={myId} />
       <Sheet visible={devices} onClose={() => setDevices(false)}>
         <ScrollView style={{ maxHeight: 520 }}>
-          <View style={{ gap: 10 }}>
+          <View style={{ gap: 12 }}>
             <T weight="700" size={18}>Dispositivos ligados (plano)</T>
             <T size={14} style={{ lineHeight: 22 }}>Cada aparelho terá a sua própria chave de identidade, gerada nele e que nunca sai dele, como no WhatsApp e no Signal.</T>
             <T size={14} style={{ lineHeight: 22 }}>Para ligar um aparelho novo, o telefone principal lê um código QR mostrado no aparelho novo. O código leva uma chave temporária; os dois aparelhos combinam um segredo por X25519 e o telefone principal assina a chave do aparelho novo com a sua.</T>
@@ -198,7 +198,7 @@ function BackupSheet({ mode, onClose, myId }: { mode: 'none' | 'create' | 'resto
 
   return (
     <Sheet visible={mode !== 'none'} onClose={onClose}>
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: 12 }}>
         <T weight="700" size={18}>{mode === 'create' ? 'Criar cópia cifrada' : 'Repor de uma cópia'}</T>
         <Field label="Frase-passe" value={p1} onChangeText={setP1} secureTextEntry autoCapitalize="none" autoCorrect={false} helper={mode === 'create' ? 'Pelo menos 12 caracteres. Uma frase com várias palavras é fácil de lembrar.' : undefined} />
         {mode === 'create' && <Field label="Repetir" value={p2} onChangeText={setP2} secureTextEntry autoCapitalize="none" autoCorrect={false} error={problem && p1.length > 0 ? problem : null} />}
@@ -298,7 +298,7 @@ export function ContactScreen({ params }: ScreenProps) {
   }, [myId, userId, conversationId]);
   return (
     <Screen title={name}>
-      <View style={{ alignItems: 'center', gap: 10, paddingVertical: 12 }}>
+      <View style={{ alignItems: 'center', gap: 12, paddingVertical: 12 }}>
         <Avatar name={name} colour={colour} size={96} />
         <Dot size={28}>{name}</Dot>
       </View>
@@ -322,15 +322,15 @@ export function IntroScreen() {
   const { back } = useNav();
   const done = async () => { await updateSettings((x) => ({ ...x, introVista: true })); back(); };
   const Item = ({ n, t, d }: { n: string; t: string; d: string }) => (
-    <View style={{ flexDirection: 'row', gap: 14, alignItems: 'flex-start' }}>
-      <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center' }}><T weight="700" style={{ color: '#FFFFFF' }}>{n}</T></View>
+    <View style={{ flexDirection: 'row', gap: 16, alignItems: 'flex-start' }}>
+      <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center' }}><T weight="700" style={{ color: theme.accentInk }}>{n}</T></View>
       <View style={{ flex: 1 }}><T weight="700">{t}</T><T size={14} muted style={{ lineHeight: 21 }}>{d}</T></View>
     </View>
   );
   return (
     <Screen title="As suas conversas">
       <Dot size={30}>Só quem conversa lê.</Dot>
-      <View style={{ gap: 18, marginTop: 8 }}>
+      <View style={{ gap: 20, marginTop: 8 }}>
         <Item n="1" t="Cifradas no telefone" d="Cada mensagem, fotografia, nota de voz, reacção ou voto é cifrado no seu telefone antes de sair. O servidor guarda apenas texto cifrado." />
         <Item n="2" t="Chaves que mudam a cada mensagem" d="Com a catraca dupla, cada mensagem usa uma chave nova que é apagada depois de usada. Mesmo que alguém roube o telefone amanhã, não lê o que já passou." />
         <Item n="3" t="Confirme com quem fala" d="O número de segurança compara-se ao vivo. Se a chave de alguém mudar, a app avisa antes de enviar." />

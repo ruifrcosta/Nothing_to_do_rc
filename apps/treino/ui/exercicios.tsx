@@ -1,10 +1,10 @@
 // Biblioteca em português (catálogo próprio), escolha de exercícios para treinos e rotinas, e ficha do exercício.
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, View, useWindowDimensions } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import type { ScreenProps } from '@nothing/core/registry';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Chip, Chips, Dot, EmptyState, Field, Screen, SearchField, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
+import { Chip, Chips, Dot, EmptyState, Field, Screen, SearchField, SectionTitle, Sheet, T, tap, alerta } from '@nothing/ui/componentes';
 import { uid } from '@nothing/services/productivity/shared';
 import { CATALOGO, PADRAO_LABEL, catById, fitsPlace, fold, refOfCat, type CatEx, type Padrao } from '../catalogo';
 import { displayName, pickExercise, quickLog, removeCustom, saveCustom, useWorkout, type ExKind, type ExRef, type PickTarget } from '../store';
@@ -36,7 +36,7 @@ function ExRow({ e, onPress, right, first }: { e: CatEx | ExRef; onPress: () => 
   const img = cat ? (e as CatEx).img?.[0] : (e as ExRef).image;
   return (
     <Pressable onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={`${name}, ${musclesPt(musc)}`}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10, borderTopWidth: first ? 0 : 1, borderColor: theme.line, opacity: pressed ? 0.7 : 1 })}>
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderColor: theme.line, opacity: pressed ? 0.7 : 1 })}>
       <ExImage images={[img]} seed={e.id} size={52} radius={12} />
       <View style={{ flex: 1 }}>
         <T size={15} weight="600" numberOfLines={1}>{name}</T>
@@ -108,7 +108,7 @@ function Library({ onPick, pickLabel, swapFor, initialMuscle = '', basePick }: {
           {list.map((e, i) => <ExRow key={e.id} e={e} first={i === 0} onPress={() => onPick(e)} right={pickLabel ? <Pill label={pickLabel} /> : undefined} />)}
         </View>
       )}
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 12, marginTop: 8 }}>
         {!mine.length && <BigButton kind="ghost" label="Criar exercício" onPress={() => setCustom(null)} style={{ flex: 1 }} />}
         <BigButton kind="ghost" label="Base completa" sub="mais de 800, em inglês" onPress={() => go('workout', 'base', basePick ? { pick: basePick } : {})} style={{ flex: 1 }} />
       </View>
@@ -174,7 +174,7 @@ export function ExercicioScreen({ params }: ScreenProps) {
         <View style={{ gap: 12, marginTop: 4 }}>
           <Label>Como se faz</Label>
           {cat.passos.map((p, i) => (
-            <View key={i} style={{ flexDirection: 'row', gap: 14 }}>
+            <View key={i} style={{ flexDirection: 'row', gap: 16 }}>
               <Dot size={20} color={theme.accent}>{String(i + 1)}</Dot>
               <T size={16} style={{ flex: 1, lineHeight: 24 }}>{p}</T>
             </View>
@@ -186,7 +186,7 @@ export function ExercicioScreen({ params }: ScreenProps) {
       {history > 0 && (
         <View style={{ gap: 12, marginTop: 8 }}>
           <Label>Os seus números</Label>
-          <View style={{ flexDirection: 'row', gap: 22, flexWrap: 'wrap' }}>
+          <View style={{ flexDirection: 'row', gap: 24, flexWrap: 'wrap' }}>
             {rec.kg > 0 && <Num value={fmtKg(rec.kg)} unit="kg" size={34} label="Melhor carga" />}
             {rec.rm > 0 && <Num value={fmtKg(Math.round(rec.rm))} unit="kg" size={34} label="1RM estimado" color={theme.accent} />}
             {rec.kg === 0 && rec.reps > 0 && <Num value={String(rec.reps)} size={34} label="Mais repetições" />}
@@ -194,7 +194,7 @@ export function ExercicioScreen({ params }: ScreenProps) {
             <Num value={String(history)} size={34} label="Treinos" />
           </View>
           {series.length > 1 && series.some((s) => s.rm > 0) && (
-            <View style={{ gap: 6 }}>
+            <View style={{ gap: 8 }}>
               <Label>1RM estimado por treino</Label>
               <DotColumns values={series.map((s) => s.rm)} labels={series.map((s) => { const d = new Date(s.t); return `${d.getDate()}/${d.getMonth() + 1}`; })} format={(v) => `${fmtKg(Math.round(v))} kg`} />
             </View>
@@ -203,8 +203,8 @@ export function ExercicioScreen({ params }: ScreenProps) {
       )}
 
       <BigButton label={w.active ? 'Juntar ao treino em curso' : 'Começar um treino com este'} onPress={toSession} style={{ marginTop: 8 }} />
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <BigButton kind="ghost" label="Pôr numa rotina" onPress={() => (w.routines.length ? setRoutinePick(true) : Alert.alert('Sem rotinas', 'Crie primeiro uma rotina no separador Planos.'))} style={{ flex: 1 }} />
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <BigButton kind="ghost" label="Pôr numa rotina" onPress={() => (w.routines.length ? setRoutinePick(true) : alerta('Sem rotinas', 'Crie primeiro uma rotina no separador Planos.'))} style={{ flex: 1 }} />
         {ref.kind === 'forca' && <BigButton kind="ghost" label="Registar série" onPress={() => setLog({ reps: 10, kg: rec.kg || 0 })} style={{ flex: 1 }} />}
       </View>
       <HealthNote />
@@ -225,7 +225,7 @@ export function ExercicioScreen({ params }: ScreenProps) {
           if (!log || !log.reps) return;
           const pr = quickLog(ref, { reps: log.reps, kg: log.kg, seconds: 0, km: 0 });
           tap('success'); setLog(null);
-          if (pr) Alert.alert('Novo recorde', `${displayName(ref)}: ${log.reps} repetições${log.kg ? ` com ${fmtKg(log.kg)} kg` : ''}.`);
+          if (pr) alerta('Novo recorde', `${displayName(ref)}: ${log.reps} repetições${log.kg ? ` com ${fmtKg(log.kg)} kg` : ''}.`);
         }} />
       </Sheet>
     </Screen>
@@ -246,7 +246,7 @@ function CustomSheet({ visible, onClose, initial }: { visible: boolean; onClose:
     setName(initial?.name ?? ''); setMuscle(initial?.muscles[0] ?? 'chest'); setKind(initial?.kind ?? 'forca'); setEquip(initial?.equipment ?? 'body only'); setDesc(initial?.description ?? '');
   }
   const commit = () => {
-    if (!name.trim()) { Alert.alert('Falta o nome', 'Dê um nome ao exercício.'); return; }
+    if (!name.trim()) { alerta('Falta o nome', 'Dê um nome ao exercício.'); return; }
     saveCustom({ id: initial?.id ?? `custom-${uid()}`, name: name.trim(), muscles: [muscle], equipment: equip, kind, custom: true, description: desc.trim(), image: null });
     setSeen(NONE);
     onClose();

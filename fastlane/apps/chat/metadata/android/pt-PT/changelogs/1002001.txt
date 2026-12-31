@@ -1,1 +1,0 @@
-Versão 1.2.1. Conversas cifradas ponta a ponta com sigilo futuro, anexos, estados, autocolantes e Cofre.

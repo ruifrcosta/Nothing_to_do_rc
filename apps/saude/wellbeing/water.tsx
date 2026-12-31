@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, CountUp, Field, Row, Screen, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Button, Card, CountUp, Field, Row, Screen, SectionTitle, T, tap } from '@nothing/ui/componentes';
 import { useUndo } from '@nothing/services/undo';
 import { hcWriteWater } from '../health/connect';
 import { Bars, DotRing } from './charts';
@@ -63,7 +63,7 @@ export function WaterScreen() {
         <T size={14} muted style={{ marginTop: 12, textAlign: 'center' }}>
           {today >= goal ? 'Meta de hoje cumprida.' : `Faltam ${fmtMl(goal - today)}, cerca de ${Math.ceil((goal - today) / 250)} copos.`}
         </T>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 18, alignSelf: 'stretch' }}>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 20, alignSelf: 'stretch' }}>
           <Button kind="accent" label="Copo 250 ml" onPress={() => quick(250)} style={{ flex: 1 }} />
           <Button label="Garrafa 500 ml" onPress={() => quick(500)} style={{ flex: 1 }} />
         </View>

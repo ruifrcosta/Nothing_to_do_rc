@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@nothing/core/theme';
 import { useNav } from '@nothing/core/nav';
 import { isFrontRoot } from '@nothing/core/tasks';
-import { Button, Card, Dot, Row, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, Card, Dot, Row, SectionTitle, T } from '@nothing/ui/componentes';
 import {
   ITEMS, bannerVisible, deviceHints, finishMemory, importanceOf, markConfirmed, markSkipped, markTried, restrictedGuide,
   shouldAutoRun, stateLabel, wizardSteps, type GuideStep, type ItemState, type SetupId,
@@ -31,8 +31,8 @@ function MiniScreen({ step, n }: { step: GuideStep; n: number }) {
   const { theme } = useTheme();
   const dots = step.tap.startsWith('Três pontos');
   return (
-    <View style={{ width: 150, gap: 6 }}>
-      <View style={{ borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, padding: 10, height: 168, gap: 8 }}>
+    <View style={{ width: 150, gap: 8 }}>
+      <View style={{ borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, padding: 12, height: 168, gap: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <T size={12} weight="700" numberOfLines={1} style={{ flex: 1 }}>{step.screen}</T>
           {dots && (
@@ -44,13 +44,13 @@ function MiniScreen({ step, n }: { step: GuideStep; n: number }) {
         {[0, 1, 2, 3].map((i) => {
           const hit = !dots && i === 1;
           return (
-            <View key={i} style={{ height: 24, borderRadius: 8, justifyContent: 'center', paddingHorizontal: 6, backgroundColor: hit ? theme.bg : 'transparent', borderWidth: hit ? 1.5 : 0, borderColor: theme.accent }}>
+            <View key={i} style={{ height: 24, borderRadius: 8, justifyContent: 'center', paddingHorizontal: 8, backgroundColor: hit ? theme.bg : 'transparent', borderWidth: hit ? 1.5 : 0, borderColor: theme.accent }}>
               {hit ? <T size={11} weight="600" numberOfLines={1}>{step.tap}</T> : <View style={{ height: 4, width: `${60 - i * 8}%` as `${number}%`, borderRadius: 2, backgroundColor: theme.line }} />}
             </View>
           );
         })}
       </View>
-      <View style={{ flexDirection: 'row', gap: 6 }}>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
         <T size={12} weight="700" style={{ color: theme.accent }}>{n}</T>
         <T size={12} style={{ flex: 1 }}>{dots ? step.tap : `${step.screen}: ${step.tap}`}{step.note ? `. ${step.note}` : ''}</T>
       </View>
@@ -162,7 +162,7 @@ export function SetupWizard({ start, auto, onClose }: WizardProps) {
     if (done || !id) {
       const h = v.health;
       return (
-        <View style={{ gap: 14 }}>
+        <View style={{ gap: 16 }}>
           <Dot size={32}>{h.missing.length ? 'Quase pronto' : 'Tudo pronto'}</Dot>
           <T muted>{`${h.ready} de ${h.total} prontas.`}</T>
           <T>{h.missing.length
@@ -178,7 +178,7 @@ export function SetupWizard({ start, auto, onClose }: WizardProps) {
     const restricted = id === 'definicoes_restritas';
     const triedService = v.memory.tried.includes('acessibilidade') || v.memory.tried.includes('acesso_notificacoes') || v.status?.restricted === 'restricted';
     return (
-      <View style={{ gap: 14 }}>
+      <View style={{ gap: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <StateDot state={state} />
           <T size={13} muted>{state ? stateLabel(state) : 'A ler'}{opt ? ', opcional' : ''}</T>
@@ -191,7 +191,7 @@ export function SetupWizard({ start, auto, onClose }: WizardProps) {
         )}
         {hints.map((h) => <T key={h} size={14} muted>{h}</T>)}
         {msg && <T size={14} style={{ color: theme.accent }}>{msg}</T>}
-        <View style={{ gap: 10, marginTop: 4 }}>
+        <View style={{ gap: 12, marginTop: 4 }}>
           {state === 'ok' ? (
             <Button kind="accent" label="Seguinte" onPress={next} />
           ) : restricted ? (
@@ -220,7 +220,7 @@ export function SetupWizard({ start, auto, onClose }: WizardProps) {
       <View style={{ paddingHorizontal: 24, gap: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <T size={13} muted>{done ? 'Configurar o NOTHING' : `Passo ${index + 1} de ${steps.length}`}</T>
-          <Button kind="ghost" label="Fechar" onPress={onClose} style={{ minHeight: 36, paddingHorizontal: 14 }} />
+          <Button kind="ghost" label="Fechar" onPress={onClose} style={{ minHeight: 36, paddingHorizontal: 16 }} />
         </View>
         <View style={{ flexDirection: 'row', gap: 4 }} accessibilityElementsHidden>
           {steps.map((s, i) => (
@@ -228,7 +228,7 @@ export function SetupWizard({ start, auto, onClose }: WizardProps) {
           ))}
         </View>
       </View>
-      <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 28, gap: 14, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
+      <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 28, gap: 16, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
         {body()}
       </ScrollView>
     </View>
@@ -293,7 +293,7 @@ export function SetupStatusSection({ title = 'Estado das autorizações' }: { ti
   return (
     <>
       {title && <SectionTitle>{title}</SectionTitle>}
-      <Card style={{ gap: 10 }}>
+      <Card style={{ gap: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
           <Dot size={34} color={h.missing.length ? theme.ink : theme.accent}>{`${h.ready}/${h.total}`}</Dot>
           <T muted>{h.missing.length ? `${h.ready} de ${h.total} prontas` : 'Todas prontas'}</T>
@@ -311,7 +311,7 @@ export function SetupStatusSection({ title = 'Estado das autorizações' }: { ti
             <Row key={id} title={ITEMS[id].title}
               subtitle={s === 'ok' ? 'Pronto' : `${stateLabel(s ?? 'falta')}${opt ? ', opcional' : ''}. ${ITEMS[id].reason}`}
               left={<StateDot state={s} />}
-              right={s === 'ok' ? undefined : <Button kind="ghost" label="Configurar" onPress={() => openSetup(id)} style={{ minHeight: 36, paddingHorizontal: 14 }} />}
+              right={s === 'ok' ? undefined : <Button kind="ghost" label="Configurar" onPress={() => openSetup(id)} style={{ minHeight: 36, paddingHorizontal: 16 }} />}
               onPress={() => openSetup(id)} />
           );
         })}

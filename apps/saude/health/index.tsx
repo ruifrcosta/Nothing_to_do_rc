@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { registerModule } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Card, Chip, Dot, Screen, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Card, Chip, Dot, Screen, SectionTitle, T, tap } from '@nothing/ui/componentes';
 import { Group, Line, Stat } from '@nothing/services/productivity/shared';
 import { DotRing } from '../wellbeing/charts';
 import { useHabits } from '../wellbeing/habits';

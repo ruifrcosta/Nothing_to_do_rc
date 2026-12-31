@@ -3,7 +3,7 @@ import { AppState, StyleSheet, View } from 'react-native';
 import { Ponto } from '@nothing/native';
 import { fold, useInstalledApps } from '@nothing/core/launcher';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Dot, EmptyState, Row, Screen, SearchField, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, Card, Dot, EmptyState, Row, Screen, SearchField, SectionTitle, T } from '@nothing/ui/componentes';
 import { openSetup } from '@nothing/services/setup';
 
 /*
@@ -57,7 +57,7 @@ export function ControlScreen() {
   return (
     <Screen title="Controlo do telefone">
       <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: on ? theme.accent : theme.line }} />
           <Dot size={28} style={{ flex: 1 }}>{on ? 'Ligado' : 'Desligado'}</Dot>
         </View>
@@ -67,12 +67,12 @@ export function ControlScreen() {
             : 'Ligue o serviço nas definições do Android para o FDAIE fazer tarefas nas apps por si, por exemplo escrever uma mensagem ou mudar uma definição.'}
         </T>
         {/* Desligado: o assistente de configuração trata das definições restritas antes da Acessibilidade. */}
-        <Button label={on ? 'Desligar nas definições' : 'Configurar'} kind={on ? 'ghost' : 'accent'} style={{ marginTop: 14 }}
+        <Button label={on ? 'Desligar nas definições' : 'Configurar'} kind={on ? 'ghost' : 'accent'} style={{ marginTop: 16 }}
           onPress={() => { if (on || !openSetup('acessibilidade')) Ponto?.openControlSettings(); }} />
       </Card>
 
       <SectionTitle>Como ligar</SectionTitle>
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: 12 }}>
         {[
           'Toque em Configurar. O NOTHING abre o ecrã certo do Android.',
           'Procure Apps instaladas ou Serviços transferidos (o nome muda com a marca do telefone).',
@@ -129,7 +129,7 @@ function Line({ text }: { text: string }) {
   const { theme } = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
-      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.ink, marginTop: 9 }} />
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.ink, marginTop: 8 }} />
       <T style={{ flex: 1 }}>{text}</T>
     </View>
   );

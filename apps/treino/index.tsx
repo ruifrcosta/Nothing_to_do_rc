@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { registerModule } from '@nothing/core/registry';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Card, Dot, Screen, T } from '@nothing/ui/kit';
+import { Card, Dot, Screen, T } from '@nothing/ui/componentes';
 import { PLANS } from '@nothing/services/offline';
 import { todayISO } from '@nothing/services/productivity/shared';
 import { getWorkout, plannedFor, useWorkout, displayName } from './store';

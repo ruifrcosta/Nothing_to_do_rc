@@ -10,7 +10,7 @@ import { getJson } from '@nothing/core/http';
 import { openInside } from '@nothing/core/openInside';
 import { clearErrorLog, getErrorLog, type ErrorEntry } from '@nothing/core/errors';
 import { getConsent, onConsent, setConsent, type Consent } from '@nothing/core/telemetry';
-import { Button, Card, Chip, Chips, Row, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Row, Screen, SectionTitle, T } from '@nothing/ui/componentes';
 import { RELEASES_URL, codeOf, latestNothingApps, type NothingRelease } from '../net/releases';
 import { NOTHING_RELEASES } from './launcherOnly';
 import { SetupStatusSection } from '../setup/ui';
@@ -88,12 +88,12 @@ function UpdatesSection() {
   return (
     <>
       <SectionTitle>Actualizações</SectionTitle>
-      <Card style={{ gap: 10 }}>
+      <Card style={{ gap: 12 }}>
         <T size={14}>Versão instalada: {appVersion()}</T>
         {u.state === 'current' && <T size={14} muted>Tem a versão mais recente.</T>}
         {u.state === 'error' && <T size={14} muted>{u.message}</T>}
         {u.state === 'available' && (
-          <View style={{ gap: 6 }}>
+          <View style={{ gap: 8 }}>
             <T size={14} weight="600">Nova versão {u.rel.version}</T>
             {!!u.rel.notes && <T size={13} muted>{u.rel.notes}</T>}
             <T size={12} muted selectable>SHA-256 publicado pelo GitHub: {u.rel.sha256}</T>
@@ -119,7 +119,7 @@ function PrivacySection() {
   return (
     <>
       <SectionTitle>Privacidade</SectionTitle>
-      <Card style={{ gap: 10 }}>
+      <Card style={{ gap: 12 }}>
         <T size={14} muted>Sem anúncios. Os relatórios de erros só saem do telefone com a sua autorização.</T>
         <T weight="600">Relatórios de erros</T>
         <T size={13} muted>Com autorização, os erros e as medidas de desempenho seguem sem dados pessoais, para serem corrigidos.</T>
@@ -129,7 +129,7 @@ function PrivacySection() {
         </Chips>
         <T weight="600">Erros registados</T>
         {log.length === 0 ? <T size={13} muted>Sem erros registados.</T> : (
-          <View style={{ gap: 6 }}>
+          <View style={{ gap: 8 }}>
             {log.slice(0, 5).map((e) => (
               <T key={`${e.at}-${e.message}`} size={12} muted numberOfLines={2} selectable>{new Date(e.at).toLocaleString('pt-PT')}: {e.message}</T>
             ))}
@@ -149,7 +149,7 @@ function AboutSection() {
   return (
     <>
       <SectionTitle>Sobre</SectionTitle>
-      <Card style={{ gap: 6 }}>
+      <Card style={{ gap: 8 }}>
         <T weight="600">{appName()}</T>
         <T size={13} muted>Versão {appVersion()}, pacote {appPackage()}</T>
         <T size={13} muted>App do NOTHING que funciona sozinha, sem o ecrã inicial do NOTHING. Código aberto, licença MIT.</T>

@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 import { openInside } from '@nothing/core/openInside';
 import { chat, llmErrorText, useLlm } from '@nothing/core/llm';
 import { load, save } from '@nothing/core/storage';
-import { Button, T } from '@nothing/ui/kit';
+import { Button, T, alerta } from '@nothing/ui/componentes';
 
 /** Abre o serviço ou a página oficial dentro do NOTHING. */
 export function openOfficial(url?: string) {
   if (!url) return;
-  if (!openInside(url)) Alert.alert('Não foi possível abrir', 'A página não abriu. Tente de novo dentro de momentos.');
+  if (!openInside(url)) alerta('Não foi possível abrir', 'A página não abriu. Tente de novo dentro de momentos.');
 }
 
 /**

@@ -1,7 +1,7 @@
 import React, { memo, useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
-import { Dot, T } from '@nothing/ui/kit';
+import { Dot, T } from '@nothing/ui/componentes';
 import { isReduced } from '@nothing/ui/motion';
 import { usePress } from './base';
 
@@ -16,7 +16,7 @@ export const caps = { textTransform: 'uppercase' as const, letterSpacing: 1.2 };
 export function Label({ children, accent, style }: { children: string; accent?: boolean; style?: StyleProp<any> }) {
   const { theme } = useTheme();
   return (
-    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 6 }, style]}>
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 8 }, style]}>
       {accent && <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: theme.accent }} />}
       <T size={11} muted numberOfLines={1} style={caps}>{children}</T>
     </View>
@@ -189,7 +189,7 @@ export function Invite({ title, hint, icon, onPress, compact }: { title: string;
   const tiny = boxH > 0 && boxH < 84;
   return (
     <Pressable onPress={onPress} {...press} onLayout={(e) => setBoxH(e.nativeEvent.layout.height)} accessibilityRole="button" accessibilityLabel={hint ? `${title}. ${hint}` : title}
-      style={({ pressed }) => ({ flex: 1, padding: compact ? 10 : 16, justifyContent: 'center', alignItems: compact ? 'center' : 'flex-start', gap: 6, opacity: pressed ? 0.6 : 1 })}>
+      style={({ pressed }) => ({ flex: 1, padding: compact ? 10 : 16, justifyContent: 'center', alignItems: compact ? 'center' : 'flex-start', gap: 8, opacity: pressed ? 0.6 : 1 })}>
       {!tiny && (
         <View style={{ width: compact ? 30 : 34, height: compact ? 30 : 34, borderRadius: 17, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' }}>
           <Icon name={icon ?? 'mais'} size={compact ? 14 : 16} color={theme.muted} />

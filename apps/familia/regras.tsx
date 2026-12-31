@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import type { ScreenProps } from '@nothing/core/registry';
-import { Button, Card, Chip, Chips, Field, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Field, Screen, SectionTitle, T } from '@nothing/ui/componentes';
 import { activa } from '@nothing/services/familia/consentimento';
 import { consentimentosDe, familiaActual, guardarPolitica, responsavel, useFamilia } from '@nothing/services/familia/familia';
 import { agregar, decidir, inicioDoDia, politicaVazia, textoMinutos, textoMotivo } from '@nothing/services/familia/tempo';
@@ -44,7 +44,7 @@ export function RegrasScreen({ params }: ScreenProps) {
         <T size={14} style={{ lineHeight: 20 }}>{podeEditar
           ? `${crianca.nome} vê estas regras no telefone dela. Só valem as partes que aceitou; o resto fica guardado até aceitar.`
           : 'Estas são as regras que a família combinou consigo. Só valem as partes que aceitou em O que partilho.'}</T>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
           <Pastilha texto={`Limites: ${aceites.limites ? 'aceites' : 'não aceites'}`} tom={aceites.limites ? 'destaque' : 'neutro'} />
           <Pastilha texto={`Hora de deitar: ${aceites.deitar ? 'aceite' : 'não aceite'}`} tom={aceites.deitar ? 'destaque' : 'neutro'} />
           <Pastilha texto={`Autorizações: ${aceites.aprovacoes ? 'aceites' : 'não aceites'}`} tom={aceites.aprovacoes ? 'destaque' : 'neutro'} />
@@ -58,7 +58,7 @@ export function RegrasScreen({ params }: ScreenProps) {
 
       <SectionTitle>Por tipo de app</SectionTitle>
       {CATEGORIAS.filter((c) => c !== 'outras').map((c) => (
-        <View key={c} style={{ gap: 6 }}>
+        <View key={c} style={{ gap: 8 }}>
           <T size={14} weight="600">{NOME_CATEGORIA[c]}</T>
           {podeEditar
             ? <Escolha valor={p.porCategoria[c]} onChange={(v) => { const n = { ...p.porCategoria }; if (v === null) delete n[c]; else n[c] = v; mudar({ porCategoria: n }); }} />
@@ -69,7 +69,7 @@ export function RegrasScreen({ params }: ScreenProps) {
       <SectionTitle>Por app</SectionTitle>
       {!apps.length && <T size={14} muted>{podeEditar ? `As apps aparecem aqui quando ${crianca.nome} partilhar o tempo de ecrã.` : 'Sem limites por app.'}</T>}
       {apps.map((x) => (
-        <View key={x.pacote} style={{ gap: 6 }}>
+        <View key={x.pacote} style={{ gap: 8 }}>
           <T size={14} weight="600">{x.nome}</T>
           {podeEditar ? <Escolha valor={p.porApp[x.pacote]} onChange={(v) => { const n = { ...p.porApp }; if (v === null) delete n[x.pacote]; else n[x.pacote] = v; mudar({ porApp: n }); }} /> : <T size={14} muted>{rotulo(p.porApp[x.pacote] ?? null)}</T>}
           {podeEditar && (
@@ -90,7 +90,7 @@ export function RegrasScreen({ params }: ScreenProps) {
           </Chips>
           {p.deitar && (
             <>
-              <View style={{ flexDirection: 'row', gap: 10 }}>
+              <View style={{ flexDirection: 'row', gap: 12 }}>
                 <View style={{ flex: 1 }}><Field label="Começa" value={p.deitar.inicio} onChangeText={(v) => mudar({ deitar: { ...p.deitar!, inicio: v } })} keyboardType="numbers-and-punctuation" maxLength={5} placeholder="21:30" /></View>
                 <View style={{ flex: 1 }}><Field label="Acaba" value={p.deitar.fim} onChangeText={(v) => mudar({ deitar: { ...p.deitar!, fim: v } })} keyboardType="numbers-and-punctuation" maxLength={5} placeholder="07:00" /></View>
               </View>
@@ -137,7 +137,7 @@ function TempoRestante({ politica }: { politica: Politica }) {
   return (
     <Card>
       <T weight="700">{`Hoje: ${textoMinutos(total)} de ecrã`}</T>
-      {linhas.map((l) => <T key={l.p} size={14} style={{ marginTop: 6 }}>{`${l.nome}: ${textoMotivo(l.d, l.nome)}`}</T>)}
+      {linhas.map((l) => <T key={l.p} size={14} style={{ marginTop: 8 }}>{`${l.nome}: ${textoMotivo(l.d, l.nome)}`}</T>)}
     </Card>
   );
 }

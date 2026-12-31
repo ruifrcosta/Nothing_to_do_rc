@@ -17,8 +17,9 @@ export const CHAVES_PALETA: (keyof Paleta)[] = ['bg', 'card', 'ink', 'soft', 'mu
 
 export type Modo = 'light' | 'dark';
 
-export type FonteId = 'sistema' | 'grotesca' | 'outfit' | 'plex' | 'mono';
-export type Titulos = 'pontos' | 'grotesca' | 'sistema' | 'corpo';
+/** 'propria' é a letra própria do FDAIE (assets/fonts/Propria-*, docs/PERSONALIZAR.md); sem ficheiros, cai na do sistema. */
+export type FonteId = 'sistema' | 'grotesca' | 'outfit' | 'plex' | 'mono' | 'propria';
+export type Titulos = 'pontos' | 'grotesca' | 'sistema' | 'corpo' | 'propria';
 export type Raio = 'recto' | 'suave' | 'redondo' | 'amplo';
 export type Traco = 'fino' | 'normal' | 'forte';
 export type Densidade = 'compacta' | 'normal' | 'espacosa';
@@ -57,8 +58,8 @@ export const FAMILIAS: { id: Familia; nome: string }[] = [
 ];
 
 export const OPCOES = {
-  fonte: [['sistema', 'Sistema'], ['grotesca', 'Space Grotesk'], ['outfit', 'Outfit'], ['plex', 'IBM Plex Sans'], ['mono', 'JetBrains Mono']] as [FonteId, string][],
-  titulos: [['pontos', 'Pontos'], ['grotesca', 'Grotesca'], ['sistema', 'Sistema'], ['corpo', 'Igual ao texto']] as [Titulos, string][],
+  fonte: [['sistema', 'Sistema'], ['grotesca', 'Space Grotesk'], ['outfit', 'Outfit'], ['plex', 'IBM Plex Sans'], ['mono', 'JetBrains Mono'], ['propria', 'Letra própria']] as [FonteId, string][],
+  titulos: [['pontos', 'Pontos'], ['grotesca', 'Grotesca'], ['sistema', 'Sistema'], ['corpo', 'Igual ao texto'], ['propria', 'Letra própria']] as [Titulos, string][],
   raio: [['recto', 'Recto'], ['suave', 'Suave'], ['redondo', 'Redondo'], ['amplo', 'Amplo']] as [Raio, string][],
   traco: [['fino', 'Fino'], ['normal', 'Normal'], ['forte', 'Forte']] as [Traco, string][],
   densidade: [['compacta', 'Compacta'], ['normal', 'Normal'], ['espacosa', 'Espaçosa']] as [Densidade, string][],

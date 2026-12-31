@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Pressable, Share, StyleSheet, View } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Ponto, type InstalledApp } from '@nothing/native';
 import { useTheme } from '@nothing/core/theme';
@@ -18,7 +18,7 @@ import { deleteFact, editFact, memory, removeLearned, acceptPattern, setMemory, 
 import { AppIcon, useGridColumns } from './launcherUi';
 import { PerfilSection } from './apps/assistant/PerfilSection';
 import { forgetInterests, topInterests, useInterests } from '@nothing/services/ai';
-import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Row, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Row, Screen, SectionTitle, T, alerta, SwitchRow } from '@nothing/ui/componentes';
 
 /*
  * Ecrãs e peças da aprendizagem do FDAIE: Próximas apps, Sugestões do FDAIE e o ecrã
@@ -132,7 +132,7 @@ export function NextApps({ entries, onOpen, refreshKey, title = 'Próximas apps'
   return (
     <View accessibilityLabel={title}>
       <T size={13} muted>{title}</T>
-      <View style={{ flexDirection: 'row', marginTop: 6, paddingBottom: 8 }}>
+      <View style={{ flexDirection: 'row', marginTop: 8, paddingBottom: 8 }}>
         {items.map((e) => (
           <AppIcon key={e.key} label={e.label} image={e.app?.icon} app={e.app ?? null} glyph={e.module?.glyph} moduleId={e.module?.id} accent={e.module?.id === 'assistant'}
             size={icon} width={cell} showLabel={labels} onPress={() => open(e)} />
@@ -147,7 +147,7 @@ export function LearnSearchEmpty() {
   return (
     <View style={{ gap: 12, marginTop: 8 }}>
       <NextApps />
-      <View style={{ gap: 6 }}>
+      <View style={{ gap: 8 }}>
         <T size={13} muted>Sugestões do FDAIE</T>
         <FdaieChips />
       </View>
@@ -161,7 +161,7 @@ export function LearnSearchEmpty() {
  */
 export function LearnWidget({ height }: { height?: number }) {
   return (
-    <View style={{ flex: 1, paddingHorizontal: 12, paddingTop: 10, gap: 8, justifyContent: 'center' }}>
+    <View style={{ flex: 1, paddingHorizontal: 12, paddingTop: 12, gap: 8, justifyContent: 'center' }}>
       <NextApps title="Próximas apps" />
       {(height ?? 0) > 170 && <FdaieChips n={3} />}
     </View>
@@ -222,7 +222,7 @@ export function LearnedScreen() {
     try { await Share.share({ message: await exportJson({ factos: await memory() }) }); } catch {}
   };
 
-  const eraseAll = () => Alert.alert(
+  const eraseAll = () => alerta(
     'Apagar tudo o que o FDAIE aprendeu?',
     'Apaga os factos que lhe disse, as preferências, as rotinas aprendidas e o registo de utilização deste telefone. Não se pode desfazer.',
     [{ text: 'Cancelar', style: 'cancel' }, {
@@ -254,7 +254,7 @@ export function LearnedScreen() {
     <Screen title="O que o FDAIE aprendeu" subtitle="Fica só neste telefone">
       <Card>
         <Dot size={28}>{learning ? 'A aprender' : 'Em pausa'}</Dot>
-        <T size={14} muted style={{ marginTop: 6 }}>
+        <T size={14} muted style={{ marginTop: 8 }}>
           {st && st.events ? `${st.events} registos${since ? ` desde ${since}` : ''}. ` : 'Ainda sem registos. '}
           O FDAIE aprende com as apps que abre, as pesquisas, os pedidos e a música, para prever a próxima app e sugerir rotinas. Nada disto sai do telefone.
         </T>
@@ -263,9 +263,8 @@ export function LearnedScreen() {
         <Chip label="Aprender" active={learning} onPress={async () => { await setLearning(true); refresh(); }} />
         <Chip label="Pausar" active={!learning} onPress={async () => { await setLearning(false); refresh(); }} />
       </Chips>
-      <Row title="Guardar o texto das pesquisas" subtitle={st?.keepQueryText ? 'Ligado: o texto fica no telefone' : 'Desligado: guarda só um código e a categoria'}
-        right={<T size={14} weight="600" style={{ color: st?.keepQueryText ? theme.accent : theme.muted }}>{st?.keepQueryText ? 'Ligado' : 'Desligado'}</T>}
-        onPress={async () => { await setKeepQueryText(!st?.keepQueryText); refresh(); }} />
+      <SwitchRow title="Guardar o texto das pesquisas" subtitle={st?.keepQueryText ? 'O texto fica no telefone' : 'Guarda só um código e a categoria'}
+        value={!!st?.keepQueryText} onValueChange={async (v) => { await setKeepQueryText(v); refresh(); }} />
 
       <PerfilSection />
       <SectionTitle>Factos que me disse</SectionTitle>
@@ -273,7 +272,7 @@ export function LearnedScreen() {
         edit?.kind === 'fact' && edit.id === f.id ? <View key={f.id}>{editor}</View> : (
           <Row key={f.id} title={f.text} subtitle="Toque para corrigir, toque sem largar para apagar"
             onPress={() => setEdit({ kind: 'fact', id: f.id, text: f.text })}
-            onLongPress={() => Alert.alert('Apagar este facto?', f.text, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: async () => { await deleteFact(f.id); refresh(); } }])} />
+            onLongPress={() => alerta('Apagar este facto?', f.text, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: async () => { await deleteFact(f.id); refresh(); } }])} />
         )
       ))}
 
@@ -324,7 +323,7 @@ export function LearnedScreen() {
       {!st?.top.length ? <EmptyState title="Ainda sem dados" hint="Use o telefone normalmente: as apps que abre aparecem aqui." /> : st.top.map((t) => (
         <Row key={t.id} title={nameOf(t.id, apps) ?? 'App removida'} subtitle={`${t.n} ${t.n === 1 ? 'abertura' : 'aberturas'}`}
           right={<T size={14} weight="600" style={{ color: theme.accent }}>Esquecer</T>}
-          onPress={() => Alert.alert('Esquecer esta app?', 'O FDAIE deixa de a prever e de a sugerir até voltar a usá-la.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Esquecer', style: 'destructive', onPress: async () => { await forgetTarget(t.id); refresh(); } }])} />
+          onPress={() => alerta('Esquecer esta app?', 'O FDAIE deixa de a prever e de a sugerir até voltar a usá-la.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Esquecer', style: 'destructive', onPress: async () => { await forgetTarget(t.id); refresh(); } }])} />
       ))}
       {!!st && (
         <T size={14} muted>
@@ -337,7 +336,7 @@ export function LearnedScreen() {
       <SectionTitle>Os seus dados</SectionTitle>
       <Row title="Exportar em JSON" subtitle="Grava um ficheiro na pasta da app, neste telefone" onPress={doExport} />
       <Row title="Partilhar a exportação" subtitle="Escolhe para onde enviar o texto" onPress={doShare} />
-      <Row title="Apagar tudo" subtitle="Factos, preferências, rotinas aprendidas e registo" onPress={eraseAll} />
+      <Row title="Apagar tudo" destructive subtitle="Factos, preferências, rotinas aprendidas e registo" onPress={eraseAll} />
       {msg && <T size={13} muted>{msg}</T>}
     </Screen>
   );
@@ -354,7 +353,7 @@ function InterestsSection() {
         <>
           <T size={13} muted>O que lê, estuda e regista nas apps NOTHING ajusta a ordem das notícias, os artigos sugeridos e os alimentos frequentes. O peso de cada tema cai para metade a cada três semanas sem uso. Toque num tema para o esquecer.</T>
           <Chips>{top.map((t) => <Chip key={t} label={t} onPress={() => { forgetInterests(undefined, t).catch(() => {}); }} />)}</Chips>
-          <Button kind="ghost" label="Esquecer todos os temas" onPress={() => Alert.alert('Esquecer os temas?', 'As apps deixam de usar os temas aprendidos até voltar a usá-las.', [
+          <Button kind="ghost" label="Esquecer todos os temas" onPress={() => alerta('Esquecer os temas?', 'As apps deixam de usar os temas aprendidos até voltar a usá-las.', [
             { text: 'Cancelar', style: 'cancel' },
             { text: 'Esquecer', style: 'destructive', onPress: () => { forgetInterests().catch(() => {}); } },
           ])} />

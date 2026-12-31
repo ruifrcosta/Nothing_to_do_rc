@@ -23,11 +23,12 @@ import { FloatingVideo } from '@nothing/services/media/float';
 import { Intro } from '@nothing/ui/intro';
 import { useWall } from '@nothing/core/wallpaper';
 import { BlurTargetView } from 'expo-blur';
-import { Button, Dot, T, blurTarget } from '@nothing/ui/kit';
+import { Button, CamadaUi, Dot, T, blurTarget } from '@nothing/ui/componentes';
 import { getModule } from '@nothing/core/registry';
 import { startAutoSync } from '@nothing/services/sync';
 import { LockGate, LockLayer } from '@nothing/services/lock';
 import { SOLO } from '@nothing/core/solo';
+import { FICHEIROS_LETRA_PROPRIA } from '@nothing/core/temas/letraPropriaFicheiros';
 // Configuração inicial (launcher e apps autónomas): abre sozinha na primeira vez e a pedido dos botões Configurar.
 import { SetupHost } from '@nothing/services/setup/ui';
 
@@ -325,6 +326,7 @@ function Shell() {
       {/* Por cima das apps e por baixo da abertura animada: o assistente aparece quando a abertura acaba. */}
       {rootApp === null && <Boundary moduleId="configuracao"><SetupHost /></Boundary>}
       {!bare && <Boundary moduleId="intro"><Intro /></Boundary>}
+      <Boundary moduleId="camada-ui"><CamadaUi /></Boundary>
       <Boundary moduleId="diagnostico"><DiagLayer /></Boundary>
       <Boundary moduleId="seguranca"><LockLayer /></Boundary>
     </View>
@@ -362,6 +364,9 @@ const FONTS = {
   'IBMPlexSans-Bold': require('./assets/fonts/IBMPlexSans-Bold.ttf'),
   JetBrainsMono: require('./assets/fonts/JetBrainsMono-Regular.ttf'),
   'JetBrainsMono-Bold': require('./assets/fonts/JetBrainsMono-Bold.ttf'),
+  // Letra própria do FDAIE (Propria-Regular, Propria-Bold, Propria-Display, Propria-Mono), escrita por
+  // scripts/letra-propria.mjs. Vazia enquanto não houver ficheiros: docs/PERSONALIZAR.md, secção Letra própria.
+  ...FICHEIROS_LETRA_PROPRIA,
 };
 
 /** Numa tarefa própria dona do áudio: enquanto toca, o Android não a fecha por haver apps a mais abertas. */

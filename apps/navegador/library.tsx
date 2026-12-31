@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Pressable, Share, StyleSheet, View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
 import { useNav } from '@nothing/core/nav';
-import { Button, Card, Chip, EmptyState, Row, Screen, SearchField, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, EmptyState, Row, Screen, SearchField, SectionTitle, T, tap, alerta } from '@nothing/ui/componentes';
 import { ENGINES, hostOf } from '@nothing/services/web/engine';
 import { ZOOMS, dayLabel, favourites, history, prefs, type Visit } from './store';
 
@@ -39,7 +39,7 @@ export function HistoryPanel({ open }: { open: OpenFn }) {
     });
     return out;
   }, [shown]);
-  const clear = () => Alert.alert('Limpar histórico', 'Apagar todas as páginas visitadas deste telefone?', [
+  const clear = () => alerta('Limpar histórico', 'Apagar todas as páginas visitadas deste telefone?', [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Limpar', style: 'destructive', onPress: () => history.set([]) },
   ]);
@@ -116,7 +116,7 @@ export function SettingsPanel() {
       <SectionTitle>Privacidade</SectionTitle>
       <Card style={{ paddingVertical: 4 }}>
         <Row title="Limpar histórico" subtitle={hist.length === 1 ? '1 página guardada' : `${hist.length} páginas guardadas`}
-          onPress={() => Alert.alert('Limpar histórico', 'Apagar todas as páginas visitadas deste telefone?', [
+          onPress={() => alerta('Limpar histórico', 'Apagar todas as páginas visitadas deste telefone?', [
             { text: 'Cancelar', style: 'cancel' },
             { text: 'Limpar', style: 'destructive', onPress: () => history.set([]) },
           ])} />

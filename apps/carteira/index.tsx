@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Share, StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import { registerModule, type ScreenProps } from '@nothing/core/registry';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Screen, SearchField, SectionTitle, Sheet, T } from '@nothing/ui/kit';
+import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Screen, SearchField, SectionTitle, Sheet, T, alerta } from '@nothing/ui/componentes';
 import { useUndo } from '@nothing/services/undo';
 import { exportAndOffer, tableHtml } from '@nothing/services/pdf/native';
 import { Bars, DateField, Group, HBars, Labeled, Line, Progress, addMonths, fmtDateTime, fmtDay, monthKey, monthLabel, MES_CURTO, todayISO, uid } from '@nothing/services/productivity/shared';
@@ -93,7 +93,7 @@ function WalletHome() {
         <T size={12} style={{ color: theme.onInvert, opacity: 0.7 }}>{`Património em ${base}`}</T>
         <Dot size={36} numberOfLines={1} adjustsFontSizeToFit color={theme.onInvert} style={{ marginTop: 4 }}>{money(worth.total, base)}</Dot>
         {worth.missing.length > 0 && <T size={12} style={{ color: theme.accent, marginTop: 4 }}>{`Sem taxa para ${worth.missing.join(', ')}: essas contas não entram no total.`}</T>}
-        <View style={{ flexDirection: 'row', gap: 20, marginTop: 14 }}>
+        <View style={{ flexDirection: 'row', gap: 20, marginTop: 16 }}>
           <View><T size={12} style={{ color: theme.onInvert, opacity: 0.7 }}>{`Entradas em ${MES_CURTO[parseInt(mk.slice(5), 10) - 1]}`}</T><T size={16} weight="700" style={{ color: theme.onInvert }}>{money(m.income, base)}</T></View>
           <View><T size={12} style={{ color: theme.onInvert, opacity: 0.7 }}>Saídas</T><T size={16} weight="700" style={{ color: theme.accent }}>{money(m.expense, base)}</T></View>
         </View>
@@ -197,17 +197,17 @@ function TxForm({ initial, isNew }: { initial: Tx; isNew: boolean }) {
   const suggestion = diffCur && v ? convert(v, acc!.currency, toAcc!.currency, r.rates) : null;
 
   const commit = () => {
-    if (!v) { Alert.alert('Falta o valor', 'Escreva um valor maior do que zero.'); return; }
-    if (t.type === 'transferencia' && (!t.toAccountId || t.toAccountId === t.accountId)) { Alert.alert('Falta a conta de destino', 'Escolha uma conta diferente da de origem.'); return; }
+    if (!v) { alerta('Falta o valor', 'Escreva um valor maior do que zero.'); return; }
+    if (t.type === 'transferencia' && (!t.toAccountId || t.toAccountId === t.accountId)) { alerta('Falta a conta de destino', 'Escolha uma conta diferente da de origem.'); return; }
     let ta: number | null = null;
     if (diffCur) {
       ta = parseAmount(toAmount) ?? (suggestion ? Math.round(suggestion * 100) / 100 : null);
-      if (!ta) { Alert.alert('Falta o valor recebido', `Escreva quanto entrou na conta ${toAcc!.name}, em ${toAcc!.currency}.`); return; }
+      if (!ta) { alerta('Falta o valor recebido', `Escreva quanto entrou na conta ${toAcc!.name}, em ${toAcc!.currency}.`); return; }
     }
     saveTx({ ...t, amount: v, toAmount: ta, category: t.type === 'transferencia' ? 'Transferência' : t.category, toAccountId: t.type === 'transferencia' ? t.toAccountId : null });
     back();
   };
-  const del = () => Alert.alert('Apagar movimento?', 'O saldo da conta volta a ser calculado sem este movimento.', [
+  const del = () => alerta('Apagar movimento?', 'O saldo da conta volta a ser calculado sem este movimento.', [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Apagar', style: 'destructive', onPress: () => { removeTx(t.id); back(); } },
   ]);
@@ -243,7 +243,7 @@ function TxForm({ initial, isNew }: { initial: Tx; isNew: boolean }) {
       )}
       <Labeled label="Data"><DateField label="Data" value={t.date} onChange={(d) => set({ date: d ?? todayISO() })} /></Labeled>
       <Labeled label="Descrição"><Field value={t.note} onChangeText={(x) => set({ note: x })} placeholder="Por exemplo, mercado do bairro" accessibilityLabel="Descrição" /></Labeled>
-      <Button kind="accent" label="Guardar" onPress={commit} style={{ marginTop: 6 }} />
+      <Button kind="accent" label="Guardar" onPress={commit} style={{ marginTop: 8 }} />
       {!isNew && <Button kind="ghost" label="Apagar" onPress={del} />}
     </Screen>
   );
@@ -295,7 +295,7 @@ function TxList({ params }: ScreenProps) {
         ? <EmptyState title="Nenhum movimento encontrado" hint="Experimente outra palavra ou retire um filtro." action={{ label: 'Limpar filtros', onPress: () => { setQ(''); setType(''); setAccount(''); setCat(''); setMonth(''); } }} />
         : <EmptyState title="Ainda sem movimentos" hint="Os movimentos registados aparecem aqui, do mais recente para o mais antigo." />)}
       {groups.map((g) => (
-        <View key={g.key} style={{ gap: 10 }}>
+        <View key={g.key} style={{ gap: 12 }}>
           <SectionTitle>{monthLabel(g.key)}</SectionTitle>
           <TxLines items={g.items} accounts={w.accounts} />
         </View>
@@ -318,11 +318,11 @@ function AccountForm({ initial, isNew, back, count }: { initial: Account; isNew:
   const [a, setA] = useState(initial);
   const [opening, setOpening] = useState(initial.opening ? String(initial.opening).replace('.', ',') : '');
   const commit = () => {
-    if (!a.name.trim()) { Alert.alert('Falta o nome', 'Dê um nome à conta, por exemplo BAI ou Unitel Money.'); return; }
+    if (!a.name.trim()) { alerta('Falta o nome', 'Dê um nome à conta, por exemplo BAI ou Unitel Money.'); return; }
     saveAccount({ ...a, name: a.name.trim(), opening: parseAmount(opening) ?? 0 });
     back();
   };
-  const del = () => Alert.alert(`Apagar a conta ${a.name}?`, count ? `Apaga também ${count} movimentos desta conta. Não pode ser desfeito.` : 'Não pode ser desfeito.', [
+  const del = () => alerta(`Apagar a conta ${a.name}?`, count ? `Apaga também ${count} movimentos desta conta. Não pode ser desfeito.` : 'Não pode ser desfeito.', [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Apagar', style: 'destructive', onPress: () => { removeAccount(a.id); back(); } },
   ]);
@@ -408,15 +408,15 @@ function BillsScreen() {
     if (!form) return;
     const v = parseAmount(amount);
     const d = parseInt(day, 10);
-    if (!form.name.trim() || !v) { Alert.alert('Faltam dados', 'Escreva o nome e o valor da despesa fixa.'); return; }
-    if (!(d >= 1 && d <= 31)) { Alert.alert('Dia inválido', 'Escreva um dia do mês entre 1 e 31.'); return; }
-    if (!form.accountId) { Alert.alert('Falta a conta', 'Crie uma conta primeiro.'); return; }
+    if (!form.name.trim() || !v) { alerta('Faltam dados', 'Escreva o nome e o valor da despesa fixa.'); return; }
+    if (!(d >= 1 && d <= 31)) { alerta('Dia inválido', 'Escreva um dia do mês entre 1 e 31.'); return; }
+    if (!form.accountId) { alerta('Falta a conta', 'Crie uma conta primeiro.'); return; }
     saveBill({ ...form, name: form.name.trim(), amount: v, day: d });
     setForm(null);
   };
   const record = (b: Bill) => {
     const a = w.accounts.find((x) => x.id === b.accountId);
-    Alert.alert('Registar como pago?', `Regista uma despesa de ${money(b.amount, a?.currency ?? 'AOA')} na conta ${a?.name ?? ''}. Não faz nenhum pagamento.`, [
+    alerta('Registar como pago?', `Regista uma despesa de ${money(b.amount, a?.currency ?? 'AOA')} na conta ${a?.name ?? ''}. Não faz nenhum pagamento.`, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Registar', onPress: () => { recordBill(b); } },
     ]);

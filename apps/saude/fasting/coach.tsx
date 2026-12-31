@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native';
 import { chat, llmErrorText, stopGenerating, type ChatMsg } from '@nothing/core/llm';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Bubble, Button, Card, Chip, Chips, Dot, Field, Screen, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Bubble, Button, Card, Chip, Chips, Dot, Field, Screen, SectionTitle, T, tap } from '@nothing/ui/componentes';
 import { learnFrom, useAi } from '@nothing/services/ai';
 import { useTreino } from '@nothing/services/treino/ponte';
 import { useKcal, useWaterToday } from './hooks';
@@ -125,7 +125,7 @@ export function CoachScreen() {
         </Card>
 
         {suggestion && (
-          <Card style={{ gap: 10 }}>
+          <Card style={{ gap: 12 }}>
             <T size={12} muted weight="600">Sugestão de plano</T>
             <T size={15} style={{ lineHeight: 23 }}>{suggestion.reason}</T>
             <Button kind="accent" label={`Usar ${planOf(suggestion.plan).name}`} onPress={() => { setPlan(suggestion.plan); tap('success'); }} />
@@ -134,7 +134,7 @@ export function CoachScreen() {
 
         <SectionTitle action={s.coach.length ? <Button kind="ghost" label="Limpar" onPress={clearCoach} style={{ minHeight: 36 }} /> : undefined}>Perguntas</SectionTitle>
         {!ai.ready ? (
-          <Card style={{ gap: 10 }}>
+          <Card style={{ gap: 12 }}>
             <Dot size={22}>Modelo local em falta</Dot>
             <T size={15} muted style={{ lineHeight: 22 }}>As respostas usam o modelo do FDAIE no próprio telefone, sem internet e sem enviar nada. Descarregue um modelo para fazer perguntas sobre o jejum em curso.</T>
             <ModelLink kind="solid" label="Descarregar modelo" />
@@ -151,7 +151,7 @@ export function CoachScreen() {
         <T size={12} muted>Informação geral, não substitui aconselhamento médico.</T>
       </ScrollView>
       {ai.ready && (
-        <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingVertical: 10, alignItems: 'flex-end', borderTopWidth: 0.5, borderColor: theme.line }}>
+        <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingVertical: 12, alignItems: 'flex-end', borderTopWidth: 0.5, borderColor: theme.line }}>
           <Field value={text} onChangeText={setText} placeholder="Escreva a sua pergunta" multiline maxHeight={120} containerStyle={{ flex: 1 }} accessibilityLabel="Pergunta ao FDAIE" />
           {busy ? <Button kind="ghost" label="Parar" onPress={() => stopGenerating()} /> : <Button kind="accent" label="Enviar" disabled={!text.trim()} onPress={() => ask(text)} />}
         </View>

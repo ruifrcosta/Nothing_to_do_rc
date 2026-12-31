@@ -3,7 +3,7 @@ import { Share, View } from 'react-native';
 import { Ponto } from '@nothing/native';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Chip, Chips, Field, Row, Screen, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Field, Row, Screen, SectionTitle, T, tap } from '@nothing/ui/componentes';
 import { Stepper } from './charts';
 import { useHabits } from './habits';
 import { canLock } from './journal';

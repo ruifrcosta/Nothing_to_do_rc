@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, Platform, View } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
 import { Ponto, type SysNotification } from '@nothing/native';
 import { PontoMail, mailErrorMessage, type MailFolder } from '@nothing/native/mail';
 import { registerModule } from '@nothing/core/registry';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, IconButton, Loading, Row, Screen, SearchField, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, IconButton, Loading, Row, Screen, SearchField, SectionTitle, T, alerta } from '@nothing/ui/componentes';
 import { NotificationAccessCard, NotificationList, usePoll } from '@nothing/services/central';
 import { actionOptions, folderLabel, runAction, type MailAction } from './actions';
 import {
@@ -52,7 +52,7 @@ const abrirEmail = () => {
   try {
     if (!Ponto?.openEmail()) throw new Error('sem app');
   } catch {
-    Alert.alert('Não foi possível abrir', 'Não encontrei uma app de email neste aparelho.');
+    alerta('Não foi possível abrir', 'Não encontrei uma app de email neste aparelho.');
   }
 };
 
@@ -66,7 +66,7 @@ function Avisos({ params }: { params: Record<string, any> }) {
 
   const shown = app && groups.some((g) => g.pkg === app) ? groups.filter((g) => g.pkg === app) : groups;
   const clearable = shown.flatMap((g) => g.items).filter((n) => n.clearable);
-  const limparTudo = () => Alert.alert('Limpar mensagens', `Retirar ${clearable.length === 1 ? 'a notificação' : `as ${clearable.length} notificações`} de email da barra? As mensagens continuam na app de email.`, [
+  const limparTudo = () => alerta('Limpar mensagens', `Retirar ${clearable.length === 1 ? 'a notificação' : `as ${clearable.length} notificações`} de email da barra? As mensagens continuam na app de email.`, [
     { text: 'Cancelar', style: 'cancel' },
     {
       text: 'Limpar', style: 'destructive', onPress: () => {
@@ -82,7 +82,7 @@ function Avisos({ params }: { params: Record<string, any> }) {
       {old && (
         <Card>
           <Dot size={20}>Actualize o NOTHING</Dot>
-          <T size={14} muted style={{ marginTop: 6 }}>Esta instalação ainda não tem o motor de correio para ligar as suas contas. Instale a versão mais recente do NOTHING. Até lá, o Correio mostra as notificações das apps de email deste telefone.</T>
+          <T size={14} muted style={{ marginTop: 8 }}>Esta instalação ainda não tem o motor de correio para ligar as suas contas. Instale a versão mais recente do NOTHING. Até lá, o Correio mostra as notificações das apps de email deste telefone.</T>
         </Card>
       )}
       {items === null ? (
@@ -173,7 +173,7 @@ function Correio() {
       await Promise.all(ids.map((id) => loadMoreInbox(id)));
       setLimit((l) => l + 60);
     } catch (e) {
-      Alert.alert('Não foi possível carregar', mailErrorMessage(e));
+      alerta('Não foi possível carregar', mailErrorMessage(e));
     }
   };
 
@@ -256,7 +256,7 @@ function Correio() {
 function Rascunhos() {
   const { go } = useNav();
   const drafts = useDrafts();
-  const remove = (id: string) => Alert.alert('Apagar rascunho', 'Apagar este rascunho deste telefone?', [
+  const remove = (id: string) => alerta('Apagar rascunho', 'Apagar este rascunho deste telefone?', [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Apagar', style: 'destructive', onPress: () => deleteDraft(id) },
   ]);
@@ -375,7 +375,7 @@ function Pasta({ params }: { params: Record<string, any> }) {
       setItems([...items, ...toItems(id, path, res.items).filter((i) => !seen.has(i.key))]);
       setTotal(res.total);
     } catch (e) {
-      Alert.alert('Não foi possível carregar', mailErrorMessage(e));
+      alerta('Não foi possível carregar', mailErrorMessage(e));
     } finally {
       loadingMore.current = false;
     }

@@ -3,7 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@nothing/core/theme';
-import { Dot, SoloSettingsButton, T, tap, useSoloHome } from '@nothing/ui/kit';
+import { Dot, SoloSettingsButton, T, tap, useSoloHome, IconButton, BackGlyph } from '@nothing/ui/componentes';
 import { useNav } from '@nothing/core/nav';
 import { uid } from '@nothing/services/productivity/shared';
 import { adoptProgram, setPerfil, useWorkout } from '../store';
@@ -42,11 +42,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const titles = ['Qual é o objectivo?', 'Onde vai treinar?', 'Como é a sua semana?', 'O seu plano'];
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg, paddingTop: insets.top }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, height: 56, gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, height: 60, gap: 12 }}>
         {step > 0 || !soloHome ? (
-          <Pressable onPress={() => { tap('select'); if (step > 0) setStep(step - 1); else nav.back(); }} accessibilityRole="button" accessibilityLabel={step > 0 ? 'Pergunta anterior' : 'Voltar'} hitSlop={12} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.card, alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ width: 10, height: 10, borderLeftWidth: 2.5, borderBottomWidth: 2.5, borderColor: theme.ink, transform: [{ rotate: '45deg' }], marginLeft: 4 }} />
-          </Pressable>
+          <IconButton label={step > 0 ? 'Pergunta anterior' : 'Voltar'} haptic="select" onPress={() => { if (step > 0) setStep(step - 1); else nav.back(); }}>
+            <BackGlyph color={theme.ink} />
+          </IconButton>
         ) : <SoloSettingsButton />}
         <View style={{ flex: 1, alignItems: 'center' }}><DotRow total={4} done={step + 1} size={8} /></View>
         <Pressable onPress={skip} accessibilityRole="button" accessibilityLabel="Saltar as perguntas" hitSlop={12} style={{ minWidth: 44, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' }}><T size={14} muted>Saltar</T></Pressable>
@@ -57,8 +57,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         {step === 0 && OBJECTIVOS.map((o) => <Choice key={o} title={OBJECTIVO_LABEL[o]} sub={SUB[o]} on={p.objectivo === o} onPress={() => set({ objectivo: o })} />)}
         {step === 1 && (Object.keys(LOCAL_LABEL) as Local[]).map((l) => <Choice key={l} title={LOCAL_LABEL[l]} sub={LOCAL_SUB[l]} on={p.local === l} onPress={() => set({ local: l })} />)}
         {step === 2 && (
-          <View style={{ gap: 22, marginTop: 8 }}>
-            <View style={{ gap: 10 }}>
+          <View style={{ gap: 24, marginTop: 8 }}>
+            <View style={{ gap: 12 }}>
               <Label>Dias por semana</Label>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 {[1, 2, 3, 4, 5, 6].map((d) => (
@@ -69,11 +69,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                 ))}
               </View>
             </View>
-            <View style={{ gap: 10 }}>
+            <View style={{ gap: 12 }}>
               <Label>Tempo por treino</Label>
               <Seg value={String(p.minutos) as '30' | '45' | '60' | '75'} options={[{ key: '30', label: '30 min' }, { key: '45', label: '45 min' }, { key: '60', label: '60 min' }, { key: '75', label: '75 min' }]} onChange={(k) => set({ minutos: parseInt(k, 10) })} />
             </View>
-            <View style={{ gap: 10 }}>
+            <View style={{ gap: 12 }}>
               <Label>Experiência</Label>
               <Seg value={p.nivel} options={(Object.keys(NIVEL_LABEL) as Nivel[]).map((k) => ({ key: k, label: NIVEL_LABEL[k] }))} onChange={(k) => set({ nivel: k })} />
             </View>
@@ -92,7 +92,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           </View>
         )}
       </ScrollView>
-      <View style={{ position: 'absolute', left: 20, right: 20, bottom: 16 + insets.bottom, gap: 10 }}>
+      <View style={{ position: 'absolute', left: 20, right: 20, bottom: 16 + insets.bottom, gap: 12 }}>
         {step < 3 ? <BigButton label="Continuar" onPress={next} />
           : (
             <>

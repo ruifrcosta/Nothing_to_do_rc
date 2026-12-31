@@ -1,10 +1,10 @@
 // Separador Planos, programas por objectivo e plano semanal.
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import type { ScreenProps } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Dot, Field, Screen, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
+import { Dot, Field, Screen, SectionTitle, Sheet, T, tap, alerta } from '@nothing/ui/componentes';
 import { PLANS } from '@nothing/services/offline';
 import { DIAS, Group, Line, addDays, fmtDay, todayISO, uid } from '@nothing/services/productivity/shared';
 import { adoptProgram, createFromTemplate, displayName, duplicateRoutine, plannedFor, removeRoutine, saveRoutine, setOverride, setPlanDay, templateNames, useWorkout, type Routine } from '../store';
@@ -46,20 +46,20 @@ export function Planos() {
   };
 
   return (
-    <View style={{ gap: 18 }}>
+    <View style={{ gap: 20 }}>
       {/* O plano da semana, numa linha. */}
       <Panel onPress={() => go('workout', 'plano')} label="Editar o plano semanal">
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Label>{hasPlan ? 'O seu plano semanal' : 'Plano semanal'}</Label>
           <T size={13} muted>Editar</T>
         </View>
-        <View style={{ flexDirection: 'row', marginTop: 14 }}>
+        <View style={{ flexDirection: 'row', marginTop: 16 }}>
           {WEEK.map((d) => {
             const date = addDays(today, ((d - new Date().getDay()) + 7) % 7);
             const r = plannedFor(date, w);
             const isToday = d === new Date().getDay();
             return (
-              <View key={d} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+              <View key={d} style={{ flex: 1, alignItems: 'center', gap: 8 }}>
                 <T size={11} weight={isToday ? '700' : '400'} style={{ color: isToday ? theme.ink : theme.muted }}>{SHORT[d]}</T>
                 <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: r ? (isToday ? theme.accent : theme.invert) : 'transparent', borderWidth: r ? 0 : 1, borderColor: theme.line }}>
                   <T size={13} weight="700" style={{ color: r ? (isToday ? theme.accentInk : theme.onInvert) : theme.muted }}>{r ? r.name.trim().charAt(0).toUpperCase() : ''}</T>
@@ -78,7 +78,7 @@ export function Planos() {
         <View>
           {w.routines.map((r, i) => (
             <Pressable key={r.id} onPress={() => { tap(); go('workout', 'rotina', { id: r.id }); }} onLongPress={() => { tap('warn'); setMenu(r); }} accessibilityRole="button" accessibilityHint="Toque longo para mais opções"
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderTopWidth: i ? 1 : 0, borderColor: theme.line, opacity: pressed ? 0.7 : 1 })}>
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16, borderTopWidth: i ? 1 : 0, borderColor: theme.line, opacity: pressed ? 0.7 : 1 })}>
               <View style={{ flex: 1, gap: 2 }}>
                 <T size={16} weight="700" numberOfLines={1}>{r.name}</T>
                 <T size={13} muted numberOfLines={1}>{r.items.length ? `${r.items.length} exercícios, ${estimateMin(r.items)} min. ${musclesOf(r)}` : 'Sem exercícios'}</T>
@@ -93,7 +93,7 @@ export function Planos() {
       <View>
         {OBJECTIVOS.map((o, i) => (
           <Pressable key={o} onPress={() => { tap(); go('workout', 'programa', { objectivo: o }); }} accessibilityRole="button"
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderTopWidth: i ? 1 : 0, borderColor: theme.line, opacity: pressed ? 0.7 : 1 })}>
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16, borderTopWidth: i ? 1 : 0, borderColor: theme.line, opacity: pressed ? 0.7 : 1 })}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: w.perfil.objectivo === o ? theme.accent : theme.line }} />
             <View style={{ flex: 1 }}>
               <T size={16} weight="600">{OBJECTIVO_LABEL[o]}</T>
@@ -126,7 +126,7 @@ export function Planos() {
         <BigButton kind="ghost" label="Duplicar" onPress={() => { const r = menu && duplicateRoutine(menu.id); setMenu(null); if (r) go('workout', 'rotina', { id: r.id }); }} />
         <BigButton kind="ghost" label="Apagar rotina" onPress={() => {
           const r = menu; setMenu(null);
-          if (r) Alert.alert('Apagar rotina', `${r.name} sai das rotinas e do plano. Os treinos feitos ficam no histórico.`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => removeRoutine(r.id) }]);
+          if (r) alerta('Apagar rotina', `${r.name} sai das rotinas e do plano. Os treinos feitos ficam no histórico.`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => removeRoutine(r.id) }]);
         }} />
       </Sheet>
     </View>
@@ -145,7 +145,7 @@ export function ProgramaScreen({ params }: ScreenProps) {
   const use = (startNow: boolean) => {
     const run = () => { const res = adoptProgram(p); if (startNow) start(res.today ?? res.routines[0] ?? null); else back(); };
     if (Object.values(w.plan.days).some(Boolean)) {
-      Alert.alert('Trocar de plano', 'O plano semanal passa a ser este. As rotinas antigas e o histórico ficam.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Trocar', onPress: run }]);
+      alerta('Trocar de plano', 'O plano semanal passa a ser este. As rotinas antigas e o histórico ficam.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Trocar', onPress: run }]);
     } else run();
   };
   return (
@@ -161,7 +161,7 @@ export function ProgramaScreen({ params }: ScreenProps) {
       <Seg value={String(p.minutos) as any} options={['30', '45', '60', '75'].map((k) => ({ key: k, label: k }))} onChange={(k) => set({ minutos: parseInt(k, 10) })} />
       <SectionTitle>{`${prog.routines.length} ${prog.routines.length === 1 ? 'rotina' : 'rotinas'}`}</SectionTitle>
       {prog.routines.map((r) => (
-        <View key={r.id} style={{ gap: 6, paddingVertical: 10, borderTopWidth: 1, borderColor: theme.line }}>
+        <View key={r.id} style={{ gap: 8, paddingVertical: 12, borderTopWidth: 1, borderColor: theme.line }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <T size={16} weight="700">{r.name}</T>
             <T size={13} muted>{`${estimateMin(r.items)} min`}</T>

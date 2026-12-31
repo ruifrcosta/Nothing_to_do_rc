@@ -5,7 +5,7 @@ import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { usePlayerProgress, usePlayerState, useQueueExtender, type Track } from '@nothing/core/player';
 import { hasModule } from '@nothing/core/registry';
-import { Attribution, Button, Dot, EmptyState, ErrorState, HeroFade, IconButton, Screen, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
+import { Attribution, Button, Dot, EmptyState, ErrorState, HeroFade, IconButton, Screen, SectionTitle, Sheet, T, tap } from '@nothing/ui/componentes';
 import { fullTrackQuery, SAMPLE_LABEL } from './sources';
 import { TrackActions, useLibrary } from './library';
 import { maxRetries, minutesLeft } from '@nothing/core/playerLogic';
@@ -61,7 +61,7 @@ const FADES = [0, 3, 6, 10];
 /** Botão secundário com legenda por baixo. */
 function Secondary({ label, caption, onPress, active, children }: { label: string; caption: string; onPress: () => void; active?: boolean; children: React.ReactNode }) {
   return (
-    <View style={{ alignItems: 'center', gap: 6, flex: 1 }}>
+    <View style={{ alignItems: 'center', gap: 8, flex: 1 }}>
       <IconButton label={label} onPress={onPress} active={active} size={48}>{children}</IconButton>
       <T size={12} muted numberOfLines={1}>{caption}</T>
     </View>
@@ -197,7 +197,7 @@ export function PlayerScreen({ params }: ScreenProps) {
         </View>
         {live ? <View style={{ width: 44 }} /> : (
           <IconButton label="Mais opções" onPress={() => setSheet('menu')}>
-            <View style={{ flexDirection: 'row', gap: 3 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: fg }} />)}</View>
+            <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: fg }} />)}</View>
           </IconButton>
         )}
       </View>
@@ -214,13 +214,13 @@ export function PlayerScreen({ params }: ScreenProps) {
         </View>
         {!live && (
           <IconButton label={fav ? 'Tirar das favoritas' : 'Guardar nas favoritas'} active={fav} onPress={() => { tap('success'); L.toggleFav(t); }}>
-            <FavGlyph on={fav} color={fg} fill="#FFFFFF" />
+            <FavGlyph on={fav} color={fg} fill={theme.accentInk} />
           </IconButton>
         )}
       </View>
 
       {live ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10 }} accessibilityLiveRegion="polite">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 }} accessibilityLiveRegion="polite">
           <LiveDot on={p.playing} />
           <T size={14} weight="600">{status}</T>
         </View>
@@ -232,7 +232,7 @@ export function PlayerScreen({ params }: ScreenProps) {
         </IconButton>
         <Pressable onPress={() => { tap(); p.toggle(); }} accessibilityRole="button" accessibilityLabel={p.playing ? 'Pausa' : 'Tocar'} hitSlop={8}
           style={({ pressed }) => ({ width: 84, height: 84, borderRadius: 42, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-          {p.playing ? <PauseGlyph size={28} color="#FFFFFF" /> : <PlayGlyph size={30} color="#FFFFFF" />}
+          {p.playing ? <PauseGlyph size={28} color={theme.accentInk} /> : <PlayGlyph size={30} color={theme.accentInk} />}
         </Pressable>
         <View style={{ opacity: upcoming.length ? 1 : 0.35 }}>
           <IconButton label={upcoming.length ? 'Faixa seguinte' : 'Não há faixa seguinte'} onPress={() => { if (upcoming.length) p.next(); }} size={56}>
@@ -255,11 +255,11 @@ export function PlayerScreen({ params }: ScreenProps) {
         )}
         <Secondary label={p.sleepAt ? `Temporizador ligado, faltam ${left} minutos` : p.sleepEndOfTrack ? 'Temporizador: pára no fim da faixa' : 'Temporizador para parar'} caption={sleepCaption}
           active={!!p.sleepAt || p.sleepEndOfTrack} onPress={() => setSheet('sleep')}>
-          {p.sleepAt ? <T size={13} weight="700" style={{ color: '#FFFFFF' }}>{left}</T> : <ClockGlyph color={p.sleepEndOfTrack ? '#FFFFFF' : fg} />}
+          {p.sleepAt ? <T size={13} weight="700" tone="accentInk">{left}</T> : <ClockGlyph color={p.sleepEndOfTrack ? theme.accentInk : fg} />}
         </Secondary>
         {!live && !long && (
           <Secondary label={p.fade ? `Transição suave de ${p.fade} segundos` : 'Transição suave entre faixas'} caption={p.fade ? `${p.fade} s` : 'Transição'} active={!!p.fade} onPress={() => setSheet('fade')}>
-            <FadeGlyph color={p.fade ? '#FFFFFF' : fg} />
+            <FadeGlyph color={p.fade ? theme.accentInk : fg} />
           </Secondary>
         )}
         {!live && (
@@ -283,7 +283,7 @@ export function PlayerScreen({ params }: ScreenProps) {
 
       {!live && (
         <>
-          <SectionTitle action={upcoming.length > 3 ? <Button kind="ghost" label="Ver tudo" style={{ minHeight: 36, paddingHorizontal: 14 }} onPress={() => setSheet('queue')} /> : undefined}>A seguir</SectionTitle>
+          <SectionTitle action={upcoming.length > 3 ? <Button kind="ghost" label="Ver tudo" style={{ minHeight: 36, paddingHorizontal: 16 }} onPress={() => setSheet('queue')} /> : undefined}>A seguir</SectionTitle>
           {upcoming.length ? (
             <View>
               {upcoming.slice(0, 3).map((q, i, arr) => (

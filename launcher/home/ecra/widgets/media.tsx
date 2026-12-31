@@ -4,7 +4,7 @@ import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { usePlayer, usePlayerProgress } from '@nothing/core/player';
 import { Ponto } from '@nothing/native';
-import { T, tap } from '@nothing/ui/kit';
+import { T, tap } from '@nothing/ui/componentes';
 import { isReduced } from '@nothing/ui/motion';
 import { toTrack } from '@nothing/app-radio';
 import { useNews } from '@nothing/app-noticias/store';
@@ -57,8 +57,8 @@ const MusicaAgora = memo(function MusicaAgora({ w, h, width, height, theme }: WP
     </View>
   );
   return (
-    <Pressable onPress={() => go('audio', p.track ? 'player' : 'index')} accessibilityRole="button" accessibilityLabel={`${title}. Abrir o leitor`} style={{ flex: 1, padding: 12, gap: 10, flexDirection: h >= 2 && w < 4 ? 'column' : 'row', alignItems: h >= 2 && w < 4 ? 'stretch' : 'center' }}>
-      {h >= 2 && w < 4 ? <View style={{ flexDirection: 'row', gap: 10 }}>{cover}{text}</View> : <>{cover}{text}</>}
+    <Pressable onPress={() => go('audio', p.track ? 'player' : 'index')} accessibilityRole="button" accessibilityLabel={`${title}. Abrir o leitor`} style={{ flex: 1, padding: 12, gap: 12, flexDirection: h >= 2 && w < 4 ? 'column' : 'row', alignItems: h >= 2 && w < 4 ? 'stretch' : 'center' }}>
+      {h >= 2 && w < 4 ? <View style={{ flexDirection: 'row', gap: 12 }}>{cover}{text}</View> : <>{cover}{text}</>}
       <View style={{ gap: 8, alignItems: h >= 2 && w < 4 ? 'stretch' : 'flex-end' }}>
         {h >= 2 && frac !== null && <Progress value={frac} height={3} />}
         <View style={{ alignItems: h >= 2 && w < 4 ? 'center' : 'flex-end' }}>{controls}</View>
@@ -80,7 +80,7 @@ function EqBars({ playing }: { playing: boolean }) {
     loop.start();
     return () => loop.stop();
   }, [playing, vals]);
-  return <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 12 }}>{vals.map((v, i) => <Animated.View key={i} style={{ width: 3, height: 12, borderRadius: 1.5, backgroundColor: theme.accent, transform: [{ scaleY: v }] }} />)}</View>;
+  return <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 12 }}>{vals.map((v, i) => <Animated.View key={i} style={{ width: 3, height: 12, borderRadius: 1.5, backgroundColor: theme.accent, transform: [{ scaleY: v }] }} />)}</View>;
 }
 
 const RadioFavorita = memo(function RadioFavorita({ w, h, theme }: WProps) {
@@ -98,17 +98,17 @@ const RadioFavorita = memo(function RadioFavorita({ w, h, theme }: WProps) {
   };
   if (w < 2) {
     const on = playingId === list[0].stationuuid && p.playing;
-    return <Tap onPress={() => play(0)} label={`${on ? 'Pausar' : 'Tocar'} ${list[0].name}`} style={{ alignItems: 'center', justifyContent: 'center', gap: 4, padding: 6 }}><Icon name={on ? 'pausa' : 'play'} size={22} color={theme.accent} /><T size={10} numberOfLines={1}>{list[0].name.trim()}</T></Tap>;
+    return <Tap onPress={() => play(0)} label={`${on ? 'Pausar' : 'Tocar'} ${list[0].name}`} style={{ alignItems: 'center', justifyContent: 'center', gap: 4, padding: 8 }}><Icon name={on ? 'pausa' : 'play'} size={22} color={theme.accent} /><T size={10} numberOfLines={1}>{list[0].name.trim()}</T></Tap>;
   }
   return (
-    <View style={{ flex: 1, padding: 12, gap: 6 }}>
+    <View style={{ flex: 1, padding: 12, gap: 8 }}>
       <Pressable onPress={() => go('music')} accessibilityRole="button" accessibilityLabel="Abrir a Rádio"><Label accent>Rádio</Label></Pressable>
-      <View style={{ flex: 1, flexDirection: w >= 4 ? 'row' : 'column', flexWrap: 'wrap', gap: 6 }}>
+      <View style={{ flex: 1, flexDirection: w >= 4 ? 'row' : 'column', flexWrap: 'wrap', gap: 8 }}>
         {list.map((st, i) => {
           const on = playingId === st.stationuuid && p.playing;
           return (
             <Pressable key={st.stationuuid} onPress={() => play(i)} accessibilityRole="button" accessibilityLabel={`${on ? 'Pausar' : 'Tocar'} ${st.name}`}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36, paddingHorizontal: 10, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: on ? theme.invert : 'transparent', opacity: pressed ? 0.6 : 1, width: w >= 4 ? '48%' : undefined })}>
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: on ? theme.invert : 'transparent', opacity: pressed ? 0.6 : 1, width: w >= 4 ? '48%' : undefined })}>
               <Icon name={on ? 'pausa' : 'play'} size={12} color={on ? theme.onInvert : theme.accent} />
               <T size={13} numberOfLines={1} style={{ flex: 1, color: on ? theme.onInvert : theme.ink }}>{st.name.trim()}</T>
             </Pressable>
@@ -132,7 +132,7 @@ const NoticiasIA = memo(function NoticiasIA({ w, h, theme }: WProps) {
   const rows = Math.max(1, h * 2 - 1);
   const shown = Array.from({ length: Math.min(rows, items.length) }, (_, k) => items[(i0 + k) % items.length]);
   return (
-    <View style={{ flex: 1, padding: 14, gap: 8 }}>
+    <View style={{ flex: 1, padding: 16, gap: 8 }}>
       <Pressable onPress={() => go('news')} accessibilityRole="button" accessibilityLabel="Abrir as Notícias" style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <Label accent>{ai.length ? 'Inteligência artificial' : 'Notícias'}</Label>
         <T size={11} muted>{news.offline ? 'guardadas' : `${items.length}`}</T>
@@ -175,7 +175,7 @@ const EstudoArtigo = memo(function EstudoArtigo({ w, h }: WProps) {
   const s = lib.value[day % lib.value.length];
   const paper = s.paper as any;
   return (
-    <Tap onPress={() => go('study', 'biblioteca')} label={`Artigo do dia: ${paper.title}`} style={{ padding: 14, gap: 6 }}>
+    <Tap onPress={() => go('study', 'biblioteca')} label={`Artigo do dia: ${paper.title}`} style={{ padding: 16, gap: 8 }}>
       <Label accent>Artigo do dia</Label>
       <T size={h >= 2 ? 16 : 14} weight="600" numberOfLines={h >= 2 ? 3 : 2}>{paper.title ?? 'Sem título'}</T>
       {h >= 2 && <T size={12} muted numberOfLines={2}>{[Array.isArray(paper.authors) ? paper.authors.slice(0, 2).join(', ') : paper.authors, paper.year].filter(Boolean).join(', ')}</T>}
@@ -192,7 +192,7 @@ const BibliaVersiculo = memo(function BibliaVersiculo({ w, h, theme }: WProps) {
   return (
     <Tap onPress={() => go('bible')} label={`${v.value.text}. ${v.value.ref}`} style={{ padding: 16, justifyContent: 'space-between' }}>
       <T size={size} numberOfLines={Math.max(2, h * 3)} style={{ lineHeight: size * 1.4 }}>{v.value.text}</T>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 12, height: 1, backgroundColor: theme.accent }} /><T size={12} muted numberOfLines={1}>{v.value.ref}</T></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ width: 12, height: 1, backgroundColor: theme.accent }} /><T size={12} muted numberOfLines={1}>{v.value.ref}</T></View>
     </Tap>
   );
 });
@@ -205,7 +205,7 @@ const BibliaLeitura = memo(function BibliaLeitura({ w }: WProps) {
   const l = last.value;
   const book = l.bookId.charAt(0).toUpperCase() + l.bookId.slice(1);
   return (
-    <Tap onPress={() => go('bible', 'chapter', { bookId: l.bookId, chapter: l.chapter })} label={`Continuar a ler ${book}, capítulo ${l.chapter}`} style={{ padding: 14, justifyContent: 'center', gap: 4 }}>
+    <Tap onPress={() => go('bible', 'chapter', { bookId: l.bookId, chapter: l.chapter })} label={`Continuar a ler ${book}, capítulo ${l.chapter}`} style={{ padding: 16, justifyContent: 'center', gap: 4 }}>
       <Label accent>Continuar a ler</Label>
       <T size={16} weight="600" numberOfLines={1}>{`${book} ${l.chapter}`}</T>
       {w >= 2 && <T size={12} muted>Toque para abrir o capítulo</T>}

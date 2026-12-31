@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, Image, Keyboard, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native';
+import { AppState, Image, Keyboard, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import { registerModule, type ScreenProps } from '@nothing/core/registry';
 import { useBackIntercept, useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { load, save } from '@nothing/core/storage';
-import { BigTitle, ScreenBar, Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Screen, SearchField, Sheet, T, tap } from '@nothing/ui/kit';
+import { BigTitle, ScreenBar, Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Screen, SearchField, Sheet, T, tap, alerta } from '@nothing/ui/componentes';
 import { exportAndOffer, textToHtml } from '@nothing/services/pdf/native';
 import { usePdfViewerLink } from '@nothing/services/pdf/useViewer';
 import { PHOTO_ERROR, takePhoto } from '@nothing/services/camara';
@@ -64,12 +64,12 @@ function Rich({ body, onToggle }: { body: string; onToggle?: (line: number) => v
           );
         }
         const h = /^(#{1,3}) (.*)$/.exec(raw);
-        if (h) return <Inline key={i} text={h[2]} style={{ fontSize: h[1].length === 1 ? 23 : 19, lineHeight: h[1].length === 1 ? 31 : 27, fontWeight: '700', marginTop: 10 }} />;
+        if (h) return <Inline key={i} text={h[2]} style={{ fontSize: h[1].length === 1 ? 23 : 19, lineHeight: h[1].length === 1 ? 31 : 27, fontWeight: '700', marginTop: 12 }} />;
         const bullet = /^\s*[-*] (.*)$/.exec(raw);
         if (bullet) {
           return (
             <View key={i} style={{ flexDirection: 'row', gap: 12, paddingLeft: 4 }}>
-              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent, marginTop: 11 }} />
+              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent, marginTop: 12 }} />
               <View style={{ flex: 1 }}><Inline text={bullet[1]} /></View>
             </View>
           );
@@ -77,7 +77,7 @@ function Rich({ body, onToggle }: { body: string; onToggle?: (line: number) => v
         const num = /^\s*(\d+)\. (.*)$/.exec(raw);
         if (num) {
           return (
-            <View key={i} style={{ flexDirection: 'row', gap: 10, paddingLeft: 2 }}>
+            <View key={i} style={{ flexDirection: 'row', gap: 12, paddingLeft: 2 }}>
               <T size={17} muted style={{ lineHeight: 28, minWidth: 20 }}>{`${num[1]}.`}</T>
               <View style={{ flex: 1 }}><Inline text={num[2]} /></View>
             </View>
@@ -101,14 +101,14 @@ function TilePreview({ body, q }: { body: string; q: string }) {
   const { theme } = useTheme();
   const lines = body.split('\n').filter((l) => l.trim()).slice(0, 6);
   return (
-    <View style={{ gap: 3 }}>
+    <View style={{ gap: 4 }}>
       {lines.map((raw, i) => {
         const check = /^\s*(?:- )?\[( |x|X)\] ?(.*)$/.exec(raw);
         const bullet = /^\s*(?:[-*]|\d+\.) (.*)$/.exec(raw);
         const h = /^#{1,3} (.*)$/.exec(raw);
         const text = (check?.[2] ?? bullet?.[1] ?? h?.[1] ?? raw).replace(/\*\*/g, '');
         return (
-          <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
+          <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
             {check && <View style={{ width: 11, height: 11, borderRadius: 6, marginTop: 4, borderWidth: check[1] === ' ' ? 1 : 0, borderColor: theme.muted, backgroundColor: check[1] === ' ' ? 'transparent' : theme.accent }} />}
             {bullet && !check && <View style={{ width: 4, height: 4, borderRadius: 2, marginTop: 8, backgroundColor: theme.muted }} />}
             <View style={{ flex: 1 }}><HL text={text} q={q} size={13} muted={!h} weight={h ? '600' : undefined} lines={3} /></View>
@@ -126,12 +126,12 @@ function NoteTile({ n, q, folders, onOpen, onMenu }: { n: Note; q: string; folde
   const folder = n.folderId ? folders.find((f) => f.id === n.folderId) : undefined;
   return (
     <Pressable onPress={() => { tap(); onOpen(); }} onLongPress={() => { tap('warn'); onMenu(); }} accessibilityRole="button" accessibilityLabel={`${titleOf(n)}${n.pinned ? ', fixada' : ''}`} accessibilityHint="Mantenha premido para mais opções"
-      style={({ pressed }) => ({ borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: n.color === 'none' ? theme.line : color(n.color), backgroundColor: theme.card, padding: 14, gap: 8, marginBottom: 10, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+      style={({ pressed }) => ({ borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: n.color === 'none' ? theme.line : color(n.color), backgroundColor: theme.card, padding: 16, gap: 8, marginBottom: 12, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
       {(n.title || n.pinned || n.color !== 'none') && (
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
           {n.title ? <View style={{ flex: 1 }}><HL text={n.title} q={q} size={16} weight="600" lines={3} /></View> : <View style={{ flex: 1 }} />}
           {n.pinned && <Glyph name="pin" size={14} color={theme.accent} />}
-          {!n.pinned && n.color !== 'none' && <View style={{ width: 8, height: 8, borderRadius: 4, marginTop: 6, backgroundColor: color(n.color) }} />}
+          {!n.pinned && n.color !== 'none' && <View style={{ width: 8, height: 8, borderRadius: 4, marginTop: 8, backgroundColor: color(n.color) }} />}
         </View>
       )}
       {q && !matches(n.title, q) && matches(n.body, q) ? <HL text={snippet(n.body, q, 120)} q={q} size={13} muted lines={5} /> : <TilePreview body={n.body} q={q} />}
@@ -153,7 +153,7 @@ function NoteLine({ n, q, folders, last, onOpen, onMenu, onPin, onDelete }: { n:
   return (
     <SwipeRow onRight={onPin} rightLabel={n.pinned ? 'Desafixar' : 'Fixar'} onLeft={onDelete}>
       <Pressable onPress={() => { tap(); onOpen(); }} onLongPress={() => { tap('warn'); onMenu(); }} accessibilityRole="button" accessibilityLabel={titleOf(n)} accessibilityHint="Arraste para a direita para fixar e para a esquerda para apagar"
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 14, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.7 : 1 })}>
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 16, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.7 : 1 })}>
         <View style={{ width: 8, height: 8, borderRadius: 4, marginTop: 8, backgroundColor: n.color === 'none' ? theme.line : color(n.color) }} />
         <View style={{ flex: 1, gap: 2 }}>
           <HL text={titleOf(n)} q={q} size={16} weight="600" lines={2} />
@@ -177,7 +177,7 @@ function NoteSheet({ note, folders, onClose, onDelete }: { note: Note | null; fo
         <>
           <Dot size={22} numberOfLines={2}>{titleOf(note)}</Dot>
           <T size={13} muted>{`Editada ${fmtDateTime(note.updatedAt)}, ${wordCount(note.body)} palavras`}</T>
-          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 4 }}>
+          <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', marginTop: 4 }}>
             {(Object.keys(COLOR_LABEL) as NoteColor[]).map((c) => (
               <Pressable key={c} onPress={() => { tap('select'); upsertNote({ ...note, color: c, updatedAt: Date.now() }); onClose(); }} accessibilityRole="button" accessibilityLabel={`Cor: ${COLOR_LABEL[c]}`} accessibilityState={{ selected: note.color === c }}
                 style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: note.color === c ? 1.5 : StyleSheet.hairlineWidth, borderColor: note.color === c ? theme.ink : theme.line }}>
@@ -235,7 +235,7 @@ function NotesHome() {
   const open = (n: Note) => go('notes', 'ver', { id: n.id });
 
   const block = (items: Note[]) => grid ? (
-    <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+    <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
       {masonry(items, (n) => noteWeight(n.title, n.body), cols).map((col, ci) => (
         <View key={ci} style={{ flex: 1 }}>
           {col.map((n) => <NoteTile key={n.id} n={n} q={q} folders={folders} onOpen={() => open(n)} onMenu={() => setSel(n)} />)}
@@ -248,7 +248,7 @@ function NotesHome() {
     </Group>
   );
   const label = (t: string, count: number) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }} accessibilityRole="header">
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }} accessibilityRole="header">
       <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />
       <T size={13} weight="700" muted>{`${t}  ${count}`}</T>
     </View>
@@ -377,7 +377,7 @@ function NoteEditor({ initial, isNew, startEditing }: { initial: Note; isNew: bo
   };
   const startEdit = () => { setEditing(true); setTimeout(() => body.current?.focus(), 60); };
   const finishEdit = () => { Keyboard.dismiss(); persist(latest.current); setEditing(false); };
-  const del = () => Alert.alert('Apagar nota?', titleOf(n), [
+  const del = () => alerta('Apagar nota?', titleOf(n), [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Apagar', style: 'destructive', onPress: () => { removeNote(n.id); latest.current = { ...latest.current, title: '', body: '' }; created.current = false; back(); } },
   ]);
@@ -388,12 +388,12 @@ function NoteEditor({ initial, isNew, startEditing }: { initial: Note; isNew: bo
   const shoot = async () => {
     setMenu(false);
     const r = await takePhoto({ maxSide: 2000, quality: 85 });
-    if (!r.ok) { if (r.reason !== 'cancelada') Alert.alert('Sem câmara', PHOTO_ERROR[r.reason]); return; }
+    if (!r.ok) { if (r.reason !== 'cancelada') alerta('Sem câmara', PHOTO_ERROR[r.reason]); return; }
     const kept = await keepPhoto(r.photo.uri, n.id);
     tap('success');
     setN((cur) => ({ ...cur, photos: cleanPhotos([...(cur.photos ?? []), kept]) }));
   };
-  const dropPhoto = (uri: string) => Alert.alert('Tirar a fotografia da nota?', undefined, [
+  const dropPhoto = (uri: string) => alerta('Tirar a fotografia da nota?', undefined, [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Tirar', style: 'destructive', onPress: () => { setN((cur) => ({ ...cur, photos: cleanPhotos(cur.photos).filter((x) => x !== uri) })); if (uri.startsWith('file://')) FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {}); } },
   ]);
@@ -408,8 +408,8 @@ function NoteEditor({ initial, isNew, startEditing }: { initial: Note; isNew: bo
 
   return (
     <Screen title="" scroll={false} right={right}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40, gap: 10, maxWidth: 720, width: '100%', alignSelf: 'center' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40, gap: 12, maxWidth: 720, width: '100%', alignSelf: 'center' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           {n.color !== 'none' && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color(n.color) }} />}
           {editing ? (
             <TextInput value={n.title} onChangeText={(v) => set({ title: v.replace(/\n/g, ' ') })} placeholder="Título" placeholderTextColor={theme.muted} multiline returnKeyType="next" blurOnSubmit autoFocus={isNew}
@@ -453,7 +453,7 @@ function NoteEditor({ initial, isNew, startEditing }: { initial: Note; isNew: bo
       )}
       <Sheet visible={menu} onClose={() => setMenu(false)}>
         <Dot size={22} numberOfLines={2}>{titleOf(n)}</Dot>
-        <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
           {(Object.keys(COLOR_LABEL) as NoteColor[]).map((k) => (
             <Pressable key={k} onPress={() => { tap('select'); set({ color: k }); }} accessibilityRole="button" accessibilityLabel={`Cor: ${COLOR_LABEL[k]}`} accessibilityState={{ selected: n.color === k }}
               style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: n.color === k ? 1.5 : StyleSheet.hairlineWidth, borderColor: n.color === k ? theme.ink : theme.line }}>
@@ -487,17 +487,17 @@ function FoldersScreen() {
   const add = () => {
     const v = name.trim();
     if (!v) return;
-    if (folders.some((f) => f.name.toLowerCase() === v.toLowerCase())) { Alert.alert('Essa pasta já existe', 'Escolha outro nome.'); return; }
+    if (folders.some((f) => f.name.toLowerCase() === v.toLowerCase())) { alerta('Essa pasta já existe', 'Escolha outro nome.'); return; }
     saveFolders([...folders, { id: uid(), name: v }]);
     setName('');
   };
-  const remove = (f: Folder) => Alert.alert(`Apagar a pasta ${f.name}?`, 'As notas desta pasta ficam sem pasta. Não são apagadas.', [
+  const remove = (f: Folder) => alerta(`Apagar a pasta ${f.name}?`, 'As notas desta pasta ficam sem pasta. Não são apagadas.', [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Apagar pasta', style: 'destructive', onPress: () => saveFolders(folders.filter((x) => x.id !== f.id)) },
   ]);
   return (
     <Screen title="Pastas" scroll={false}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 14 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 16 }}>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <Field value={name} onChangeText={setName} placeholder="Nova pasta, por exemplo Receitas" onSubmitEditing={add} returnKeyType="done" accessibilityLabel="Nome da nova pasta" style={{ flex: 1 }} />
           <Button label="Criar" disabled={!name.trim()} onPress={add} />
@@ -506,7 +506,7 @@ function FoldersScreen() {
         {folders.length > 0 && (
           <Group>
             {folders.map((f, i) => editing === f.id ? (
-              <View key={f.id} style={{ paddingVertical: 10, gap: 8, borderBottomWidth: i === folders.length - 1 ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line }}>
+              <View key={f.id} style={{ paddingVertical: 12, gap: 8, borderBottomWidth: i === folders.length - 1 ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line }}>
                 <Field value={editName} onChangeText={setEditName} autoFocus accessibilityLabel="Novo nome da pasta" />
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   <Button kind="ghost" label="Cancelar" onPress={() => setEditing(null)} style={{ flex: 1 }} />

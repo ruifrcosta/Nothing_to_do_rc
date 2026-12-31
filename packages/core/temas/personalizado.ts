@@ -157,3 +157,29 @@ export function gerarEspec(semente = Date.now()): EspecPersonalizado {
 export function todosTemas(meus: TemaPersonalizado[]): Tema[] {
   return [...TEMAS, ...meus.map((m) => resolverEspec(m.espec, m.id, m.nome))];
 }
+
+/* ---------------------------------------------------------------- ajustes ao tema activo */
+
+const CHAVES_AJUSTE: (keyof Estilo)[] = ['fonte', 'titulos', 'raio', 'traco', 'densidade', 'icones', 'superficie', 'movimento', 'assinatura', 'etiquetas'];
+
+/**
+ * Ajustes que a pessoa faz ao tema escolhido em Personalizar (cantos, superfícies, densidade, traço, assinatura),
+ * sem criar um tema novo. Só ficam as chaves e os valores conhecidos.
+ */
+export function normalizarAjustes(x: unknown): Partial<Estilo> {
+  const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+  const out: Partial<Estilo> = {};
+  for (const k of CHAVES_AJUSTE) {
+    const v = o[k];
+    if (typeof v === 'string' && (OPCOES[k] as readonly (readonly [string, string])[]).some(([x]) => x === v)) (out as Record<string, string>)[k] = v;
+  }
+  return out;
+}
+
+/** Tema com os ajustes da pessoa por cima. Sem ajustes devolve o mesmo objecto (as memorizações não mudam). */
+export function comAjustes(t: Tema, ajustes: Partial<Estilo> | null | undefined): Tema {
+  const a = normalizarAjustes(ajustes);
+  const ks = Object.keys(a) as (keyof Estilo)[];
+  if (!ks.length || ks.every((k) => t[k] === a[k])) return t;
+  return { ...t, ...a };
+}

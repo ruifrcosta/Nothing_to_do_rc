@@ -1,6 +1,6 @@
 {
   "name": "@nothing/app-leitura",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
   "description": "Livros e textos de domínio público.",
   "main": "index.tsx",

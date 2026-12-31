@@ -1,0 +1,49 @@
+{
+  "_nota": "Ficheiros que ainda não passaram ao sistema de desenho. Os números só podem descer: depois de corrigir, corra node scripts/ui-auditoria.mjs --actualizar. As pastas em _emCurso são de outra frente ainda a meio e não falham; saem daqui quando esse trabalho fechar. Ver docs/COMPONENTES.md.",
+  "_emCurso": [],
+  "launcher/apps/ponto/index.tsx": {
+    "cor": 0,
+    "letra": 0,
+    "espaco": 3
+  },
+  "launcher/apps/ponto/keyboardSettings.tsx": {
+    "cor": 0,
+    "letra": 0,
+    "espaco": 2
+  },
+  "launcher/home/ecra/adicionar.tsx": {
+    "cor": 0,
+    "letra": 0,
+    "espaco": 4
+  },
+  "launcher/home/ecra/definicoesWidget.tsx": {
+    "cor": 0,
+    "letra": 0,
+    "espaco": 4
+  },
+  "launcher/home/ecra/disposicoesUi.tsx": {
+    "cor": 1,
+    "letra": 0,
+    "espaco": 15
+  },
+  "launcher/home/personalise.tsx": {
+    "cor": 3,
+    "letra": 0,
+    "espaco": 6
+  },
+  "launcher/home/widgets.tsx": {
+    "cor": 7,
+    "letra": 0,
+    "espaco": 4
+  },
+  "launcher/screens.tsx": {
+    "cor": 0,
+    "letra": 0,
+    "espaco": 5
+  },
+  "packages/services/temas/ui.tsx": {
+    "cor": 1,
+    "letra": 0,
+    "espaco": 17
+  }
+}

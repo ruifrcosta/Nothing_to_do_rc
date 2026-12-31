@@ -17,7 +17,8 @@ export type CentroTemaPayload = {
   destaque: string; sobreDestaque: string; perigo: string;
   raioS: number; raioM: number; raioL: number; pilula: boolean;
   traco: number; densidade: number;
-  fonte: 'sistema' | 'grotesca' | 'outfit' | 'plex' | 'mono';
+  /** 'propria': a letra própria do FDAIE (ficheiros Propria-Regular e Propria-Bold), docs/PERSONALIZAR.md. */
+  fonte: 'sistema' | 'grotesca' | 'outfit' | 'plex' | 'mono' | 'propria';
   titulosPontos: boolean; pontos: boolean;
   superficie: 'cartao' | 'plano' | 'contorno' | 'vidro';
   movimento: 'completo' | 'reduzido' | 'nenhum';

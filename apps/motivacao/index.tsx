@@ -10,7 +10,7 @@ import { learnFrom, topInterests, useAi, useInterests } from '@nothing/services/
 import { Check } from '@nothing/services/productivity/shared';
 import { useUndo } from '@nothing/services/undo';
 import { HairIcon } from '@nothing/ui/hairline';
-import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, Field, HeroFade, Row, Screen, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
+import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, Field, HeroFade, Row, Screen, SectionTitle, Sheet, T, tap } from '@nothing/ui/componentes';
 import {
   ALL_QUOTES, CATEGORIES, DEFAULT_PREFS, getQuoteOfDay, getQuotePrefs, onQuotePrefs, quoteText, quotesIn, setQuotePrefs,
   type Category, type Quote, type QuoteBg, type QuoteFont, type QuotePrefs,
@@ -82,7 +82,7 @@ function IconAction({ icon, label, onPress, active, ink }: { icon: string; label
   const [n, setN] = useState(0);
   return (
     <Pressable onPress={() => { setN((x) => x + 1); onPress(); }} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!active }} hitSlop={6}
-      style={({ pressed }) => ({ minHeight: 44, minWidth: 44, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.6 : 1 })}>
+      style={({ pressed }) => ({ minHeight: 44, minWidth: 44, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.6 : 1 })}>
       <HairIcon id={icon} size={24} color={ink} accent={active ? theme.accent : ink} play={n} autoPlay={false} />
       <T size={14} weight="600" style={{ color: ink }}>{label}</T>
     </Pressable>
@@ -104,20 +104,20 @@ function QuoteHero({ q, prefs, label, saved, onSave, onShare, onAnother }: {
 }) {
   const { theme } = useTheme();
   const tone = prefs.bg === 'invertido' ? 'invert' : prefs.bg === 'destaque' ? 'accent' : 'card';
-  const ink = tone === 'invert' ? theme.onInvert : tone === 'accent' ? '#FFFFFF' : theme.ink;
+  const ink = tone === 'invert' ? theme.onInvert : tone === 'accent' ? theme.accentInk : theme.ink;
   const sub = tone === 'card' ? theme.muted : ink;
   const size = quoteSize(q.text);
   return (
-    <Card tone={tone} style={{ paddingTop: 26, paddingBottom: 14, paddingHorizontal: 22, overflow: 'hidden' }}>
+    <Card tone={tone} style={{ paddingTop: 28, paddingBottom: 16, paddingHorizontal: 24, overflow: 'hidden' }}>
       {prefs.bg === 'pontos' && <DotsBackdrop color={theme.ink} />}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
         <Dot size={15} color={tone === 'card' ? theme.accent : ink}>{label}</Dot>
         {!!q.category && <T size={12} style={{ color: sub, opacity: 0.8 }}>{q.category}</T>}
       </View>
       <T size={size} weight={prefs.font === 'sans' ? '600' : '400'} selectable accessibilityRole="header"
         style={{ color: ink, fontFamily: fontFamily(prefs.font), lineHeight: Math.round(size * 1.28), letterSpacing: prefs.font === 'sans' ? -0.5 : 0 }}>{q.text}</T>
-      <T size={15} style={{ color: sub, opacity: tone === 'card' ? 1 : 0.85, marginTop: 18 }}>{q.author}</T>
-      <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: tone === 'card' ? theme.line : ink, opacity: tone === 'card' ? 1 : 0.3, marginTop: 22, marginBottom: 6 }} />
+      <T size={15} style={{ color: sub, opacity: tone === 'card' ? 1 : 0.85, marginTop: 20 }}>{q.author}</T>
+      <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: tone === 'card' ? theme.line : ink, opacity: tone === 'card' ? 1 : 0.3, marginTop: 24, marginBottom: 8 }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <IconAction icon="heart" label={saved ? 'Guardada' : 'Guardar'} active={saved} onPress={onSave} ink={ink} />
         <IconAction icon="share" label="Partilhar" onPress={onShare} ink={ink} />
@@ -134,7 +134,7 @@ function Rhythm({ cells, run }: { cells: DayCell[]; run: number }) {
     <View style={{ gap: 12 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }} accessibilityLabel={`Últimos sete dias: abriu a Motivação em ${cells.filter((c) => c.opened).length}`}>
         {cells.map((c) => (
-          <View key={c.key} style={{ alignItems: 'center', gap: 6, width: 32 }} accessibilityLabel={`${WEEKDAY_NAME[c.weekday]}, ${c.done ? 'intenção cumprida' : c.opened ? 'abriu' : 'não abriu'}`}>
+          <View key={c.key} style={{ alignItems: 'center', gap: 8, width: 32 }} accessibilityLabel={`${WEEKDAY_NAME[c.weekday]}, ${c.done ? 'intenção cumprida' : c.opened ? 'abriu' : 'não abriu'}`}>
             <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: c.done ? theme.accent : c.opened ? theme.ink : 'transparent', borderWidth: c.opened || c.done ? 0 : 1, borderColor: theme.line }} />
             <T size={11} muted weight={c.isToday ? '700' : undefined}>{WEEKDAY_SHORT[c.weekday]}</T>
           </View>
@@ -155,11 +155,11 @@ function IntentCard({ intent, onSet, onToggle, suggestion }: { intent: Intent | 
   if (intent && !editing) {
     return (
       <Card>
-        <View style={{ flexDirection: 'row', gap: 14, alignItems: 'flex-start' }}>
+        <View style={{ flexDirection: 'row', gap: 16, alignItems: 'flex-start' }}>
           <View style={{ paddingTop: 2 }}><Check on={intent.done} onPress={onToggle} label={intent.done ? 'Marcar a intenção como por cumprir' : 'Marcar a intenção como cumprida'} /></View>
           <T size={19} weight="600" style={{ flex: 1, lineHeight: 27, textDecorationLine: intent.done ? 'line-through' : 'none', color: intent.done ? theme.muted : theme.ink }}>{intent.text}</T>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 }}>
           <T size={13} muted style={{ flex: 1 }}>{intent.done ? 'Cumprida. Bom trabalho.' : 'Toque no círculo quando a cumprir.'}</T>
           <Pressable onPress={() => { tap('select'); start(); }} accessibilityRole="button" accessibilityLabel="Mudar a intenção" hitSlop={8} style={{ minHeight: 44, justifyContent: 'center', paddingLeft: 12 }}>
             <T size={14} weight="600" style={{ color: theme.accent }}>Mudar</T>
@@ -170,15 +170,15 @@ function IntentCard({ intent, onSet, onToggle, suggestion }: { intent: Intent | 
   }
   return (
     <Card>
-      <T size={15} muted style={{ marginBottom: 10 }}>O que quer fazer hoje, numa frase?</T>
+      <T size={15} muted style={{ marginBottom: 12 }}>O que quer fazer hoje, numa frase?</T>
       <Field value={draft} onChangeText={setDraft} placeholder="Por exemplo: acabar o relatório antes do almoço" maxLength={INTENT_MAX}
         returnKeyType="done" onSubmitEditing={commit} accessibilityLabel="Intenção para hoje" autoFocus={editing} />
       <Pressable onPress={() => { tap('select'); setDraft(suggestion); }} accessibilityRole="button" accessibilityLabel={`Usar a sugestão: ${suggestion}`}
-        style={({ pressed }) => ({ marginTop: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: theme.line, opacity: pressed ? 0.7 : 1 })}>
+        style={({ pressed }) => ({ marginTop: 12, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1, borderColor: theme.line, opacity: pressed ? 0.7 : 1 })}>
         <T size={12} muted weight="600">Sugestão</T>
         <T size={14} style={{ marginTop: 2 }}>{suggestion}</T>
       </Pressable>
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
         {editing && <Button kind="ghost" label="Cancelar" onPress={() => setEditing(false)} style={{ flex: 1 }} />}
         <Button kind="accent" label="Guardar intenção" disabled={!cleanIntentText(draft)} onPress={commit} style={{ flex: 2 }} />
       </View>
@@ -225,12 +225,12 @@ function WordCard({ day, intent }: { day: string; intent: Intent | null }) {
     <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <Dot size={34} style={{ flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit>{busy ? '...' : shown.word}</Dot>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           {shown.byModel && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />}
           <T size={12} muted>{shown.byModel ? 'FDAIE, no telefone' : 'Escrita para o NOTHING'}</T>
         </View>
       </View>
-      <T size={16} style={{ marginTop: 10, lineHeight: 24 }}>{busy ? 'A pensar na sua palavra.' : shown.line}</T>
+      <T size={16} style={{ marginTop: 12, lineHeight: 24 }}>{busy ? 'A pensar na sua palavra.' : shown.line}</T>
       {failed && <T size={13} muted style={{ marginTop: 8 }}>O modelo não respondeu desta vez. Fica a palavra escrita do dia.</T>}
       {ai.ready ? (
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
@@ -239,7 +239,7 @@ function WordCard({ day, intent }: { day: string; intent: Intent | null }) {
             : <Button kind={stored?.byModel ? 'ghost' : 'solid'} label={stored?.byModel ? 'Pedir outra' : intent ? 'Pedir a partir da intenção' : 'Pedir ao FDAIE'} onPress={generate} style={{ flex: 1 }} />}
         </View>
       ) : (
-        <View style={{ marginTop: 14, gap: 10 }}>
+        <View style={{ marginTop: 16, gap: 12 }}>
           <T size={13} muted>
             {hasManager ? 'Com o modelo FDAIE, a palavra parte da sua intenção e do que tem lido. Corre no telefone e nada sai do aparelho.' : 'Nesta versão autónoma, a palavra é escrita para o NOTHING. Com o NOTHING completo, o FDAIE escreve-a a partir da sua intenção.'}
           </T>
@@ -351,7 +351,7 @@ function MotivationHome() {
       <SectionTitle>Uma palavra para hoje</SectionTitle>
       <WordCard day={day} intent={intent} />
 
-      <Card style={{ paddingVertical: 18 }}><Rhythm cells={cells} run={run} /></Card>
+      <Card style={{ paddingVertical: 20 }}><Rhythm cells={cells} run={run} /></Card>
 
       <SectionTitle>Categoria</SectionTitle>
       <Chips>
@@ -406,7 +406,7 @@ function QuoteHomeCard() {
   return (
     <Card onPress={() => go('motivation')} accessibilityLabel={`Frase do dia: ${q.text}. ${q.author}`}>
       <Dot size={13} color={theme.accent}>Frase do dia</Dot>
-      <T size={18} weight="600" style={{ lineHeight: 25, marginTop: 10, fontFamily: fontFamily(prefs.font) }} numberOfLines={5}>{q.text}</T>
+      <T size={18} weight="600" style={{ lineHeight: 25, marginTop: 12, fontFamily: fontFamily(prefs.font) }} numberOfLines={5}>{q.text}</T>
       <T size={14} muted style={{ marginTop: 8 }}>{q.author}</T>
     </Card>
   );

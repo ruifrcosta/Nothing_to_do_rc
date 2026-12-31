@@ -5,7 +5,7 @@ import { getJson } from '@nothing/core/http';
 import { useResource } from '@nothing/core/useResource';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { usePlayer, usePlayerState, type Track } from '@nothing/core/player';
-import { Attribution, Button, Card, EmptyState, ErrorState, IconButton, Loading, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Attribution, Button, Card, EmptyState, ErrorState, IconButton, Loading, Screen, SectionTitle, T } from '@nothing/ui/componentes';
 import { useTheme } from '@nothing/core/theme';
 import { Cover, fmt, Hero, MediaRow, NowDot, PlayButton } from '@nothing/services/media/audioUi';
 import { PlayerScreen } from './player';
@@ -210,7 +210,7 @@ function AudioCard() {
   const t = player.track && player.track.kind !== 'radio' ? player.track : null;
   return (
     <Card onPress={() => go('audio', t ? 'player' : 'index')} accessibilityLabel={t ? `A tocar: ${t.title}. Abrir o leitor` : 'Abrir a Música'}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         <Cover uri={t?.artwork} seed={t?.title ?? 'NOTHING Música'} width={56} radius={14} />
         <View style={{ flex: 1 }}>
           <T size={13} muted weight="600">{t ? 'A tocar' : 'Música'}</T>

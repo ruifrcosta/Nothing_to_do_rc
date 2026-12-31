@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Image, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { registerModule, getModules, type ScreenProps } from '@nothing/core/registry';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { openInside } from '@nothing/core/openInside';
 import { HairIcon } from '@nothing/ui/icons';
-import { Button, Card, Dot, DotArt, EmptyState, ErrorState, Screen, SearchField, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, Card, Dot, DotArt, EmptyState, ErrorState, Screen, SearchField, SectionTitle, T, alerta, Switch } from '@nothing/ui/componentes';
 import { Group, Line } from '@nothing/services/productivity/shared';
 import { OriginalText } from '@nothing/services/net/translateUi';
 import {
@@ -84,10 +84,10 @@ function CatalogGate({ children }: { children: (c: Catalog) => React.ReactNode }
     return (
       <Card>
         <T weight="700">A preparar a lista de apps</T>
-        <T size={13} muted style={{ marginTop: 6 }}>
+        <T size={13} muted style={{ marginTop: 8 }}>
           {s.apps > 0 ? `${s.apps} apps lidas, ${fmtBytes(s.bytes)} recebidos.` : s.bytes > 0 ? `${fmtBytes(s.bytes)} recebidos.` : 'A ligar ao F-Droid.'}
         </T>
-        <T size={13} muted style={{ marginTop: 6 }}>Da primeira vez demora um pouco: o índice tem milhares de apps. Depois actualiza uma vez por dia.</T>
+        <T size={13} muted style={{ marginTop: 8 }}>Da primeira vez demora um pouco: o índice tem milhares de apps. Depois actualiza uma vez por dia.</T>
       </Card>
     );
   }
@@ -124,7 +124,7 @@ function StoreHome() {
       right={<AccaoTopo icon="ajustes" label="Definições da loja" onPress={() => go('store', 'definicoes')} />}>
       <Card tone="invert">
         <Dot size={34} color={theme.onInvert}>{c ? String(apps.length) : 'F-Droid'}</Dot>
-        <T size={14} style={{ color: theme.onInvert, opacity: 0.75, marginTop: 6 }}>
+        <T size={14} style={{ color: theme.onInvert, opacity: 0.75, marginTop: 8 }}>
           {c ? `apps para este telefone, de ${c.repos.map((r) => REPOS.find((x) => x.id === r)?.name).join(' e ')}. Instaladas pelo instalador do Android, com o ficheiro verificado.` : 'Apps de software livre do F-Droid, instaladas pelo instalador do Android.'}
         </T>
       </Card>
@@ -244,25 +244,25 @@ function InstallArea({ app }: { app: StoreApp }) {
   const run = () => {
     const r = startInstall(target);
     if (r === 'permission') {
-      Alert.alert('Autorizar instalações', 'Para instalar apps, o Android pede que autorize o NOTHING em Instalar apps desconhecidas. Depois volte e toque em Instalar outra vez.', [
+      alerta('Autorizar instalações', 'Para instalar apps, o Android pede que autorize o NOTHING em Instalar apps desconhecidas. Depois volte e toque em Instalar outra vez.', [
         { text: 'Agora não', style: 'cancel' },
         { text: 'Abrir definição', onPress: openInstallPermission },
       ]);
     } else if (r === 'busy') {
-      Alert.alert('Outra instalação em curso', 'Espere que a instalação actual termine e tente de novo.');
+      alerta('Outra instalação em curso', 'Espere que a instalação actual termine e tente de novo.');
     } else if (r === 'unavailable') {
-      Alert.alert('Instalação indisponível', 'Esta versão do NOTHING ainda não instala apps. Actualize o NOTHING.');
+      alerta('Instalação indisponível', 'Esta versão do NOTHING ainda não instala apps. Actualize o NOTHING.');
     }
   };
   const remove = () => {
-    Alert.alert(`Desinstalar ${app.n}?`, 'O Android pede a confirmação. Os dados desta app são apagados.', [
+    alerta(`Desinstalar ${app.n}?`, 'O Android pede a confirmação. Os dados desta app são apagados.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Desinstalar', style: 'destructive', onPress: () => { uninstallApp(app.p); } },
     ]);
   };
 
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 12 }}>
       {busy ? (
         <View style={{ gap: 8 }}>
           <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.line, overflow: 'hidden' }}>
@@ -275,10 +275,10 @@ function InstallArea({ app }: { app: StoreApp }) {
           </View>
         </View>
       ) : (
-        <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+        <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
           {st.kind === 'not-installed' && <Button kind="accent" label={`Instalar, ${formatSize(app.z)}`} onPress={run} disabled={!app.ok} />}
           {st.kind === 'update' && <Button kind="accent" label={`Actualizar para ${st.to}`} onPress={run} />}
-          {st.kind !== 'not-installed' && <Button label="Abrir" onPress={() => { if (!openApp(app.p)) Alert.alert('Não abriu', 'Esta app não tem ecrã para abrir.'); }} />}
+          {st.kind !== 'not-installed' && <Button label="Abrir" onPress={() => { if (!openApp(app.p)) alerta('Não abriu', 'Esta app não tem ecrã para abrir.'); }} />}
           {st.kind !== 'not-installed' && <Button kind="ghost" label="Desinstalar" onPress={remove} />}
         </View>
       )}
@@ -342,7 +342,7 @@ function StoreAppPage({ params }: ScreenProps) {
 
       <InstallArea app={app} />
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
         <Fact label="Versão" value={app.v || String(app.vc)} />
         <Fact label="Tamanho" value={formatSize(app.z)} />
         <Fact label="Licença" value={licenceLabel(app.l)} />
@@ -383,7 +383,7 @@ function StoreAppPage({ params }: ScreenProps) {
           <Group>
             {[details?.w ? { k: 'w', t: 'Página do projecto', u: details.w } : null, details?.src ? { k: 's', t: 'Código-fonte', u: details.src } : null, details?.it ? { k: 'i', t: 'Problemas e sugestões', u: details.it } : null]
               .filter((x): x is { k: string; t: string; u: string } => !!x && /^https:\/\//.test(x.u))
-              .map((x, i, arr) => <Line key={x.k} last={i === arr.length - 1} title={x.t} subtitle={x.u.replace(/^https:\/\//, '')} onPress={() => { if (!openInside(x.u, { title: app.n })) Alert.alert('Não abriu', 'A página não abriu. Tente de novo.'); }} />)}
+              .map((x, i, arr) => <Line key={x.k} last={i === arr.length - 1} title={x.t} subtitle={x.u.replace(/^https:\/\//, '')} onPress={() => { if (!openInside(x.u, { title: app.n })) alerta('Não abriu', 'A página não abriu. Tente de novo.'); }} />)}
           </Group>
         </>
       )}
@@ -449,7 +449,7 @@ function StoreSettings() {
     setStorePrefs({ repos: REPOS.map((r) => r.id).filter((r) => next.includes(r)) }).then(() => loadCatalog());
   };
   const sw = (value: boolean, onChange: (v: boolean) => void, label: string) => (
-    <Switch value={value} onValueChange={onChange} trackColor={{ true: theme.accent, false: theme.line }} thumbColor={theme.card} accessibilityLabel={label} />
+    <Switch value={value} onValueChange={onChange} label={label} />
   );
   return (
     <Screen title="Definições da Loja">

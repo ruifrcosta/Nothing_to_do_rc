@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Alert, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 import { WebView as RNWebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ScreenProps } from '@nothing/core/registry';
@@ -7,7 +7,7 @@ import { useBackIntercept, useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { parseYouTube, rememberStay, routeUrl, shouldAskLeave } from '@nothing/core/openInside';
 import { useAskApp, useOpenInside } from '../ExternalAppSheet';
-import { Button, Card, Dot, EmptyState, Screen, Sheet, T, tap, usePlayerInset } from '@nothing/ui/kit';
+import { Button, Card, Dot, EmptyState, Screen, Sheet, T, tap, usePlayerInset, alerta } from '@nothing/ui/componentes';
 import { copyText } from '@nothing/native/mail';
 import { READER, hostOf, isSecure, isWeb } from './engine';
 import { adblockPageScript, webBlocked } from '../adblock/web';
@@ -33,7 +33,7 @@ export function CrossGlyph({ color, size = 12 }: { color: string; size?: number 
   );
 }
 export function DotsGlyph({ color }: { color: string }) {
-  return <View style={{ flexDirection: 'row', gap: 3 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: color }} />)}</View>;
+  return <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: color }} />)}</View>;
 }
 
 /** Cabeçalho compacto: fechar, título com o domínio por baixo e um botão à direita. */
@@ -150,7 +150,7 @@ export function PageScreen({ params }: ScreenProps) {
     try { m = JSON.parse(raw); } catch { return; }
     if (m?.type !== 'reader') return;
     const paras: string[] = Array.isArray(m.paras) ? m.paras.map(String) : [];
-    if (paras.length < 3) { Alert.alert('Sem artigo nesta página', 'O modo de leitura funciona em páginas com um texto longo, como notícias e artigos.'); return; }
+    if (paras.length < 3) { alerta('Sem artigo nesta página', 'O modo de leitura funciona em páginas com um texto longo, como notícias e artigos.'); return; }
     setReader({ title: String(m.title || title || ''), byline: String(m.byline || ''), paras, site: String(m.site || hostOf(url)), url: String(m.url || url) });
   };
 
@@ -210,8 +210,8 @@ export function PageScreen({ params }: ScreenProps) {
           <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, padding: 20, justifyContent: 'center' }]}>
             <Card>
               <Dot size={22}>Página indisponível</Dot>
-              <T muted size={14} style={{ marginTop: 6 }}>{`${hostOf(failed)} não respondeu. Confirme a ligação à Internet e tente de novo.`}</T>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
+              <T muted size={14} style={{ marginTop: 8 }}>{`${hostOf(failed)} não respondeu. Confirme a ligação à Internet e tente de novo.`}</T>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
                 <Button label="Tentar de novo" onPress={() => load(failed)} />
                 <Button kind="ghost" label="Voltar" onPress={back} />
               </View>

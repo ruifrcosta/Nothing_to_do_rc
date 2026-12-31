@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
-import { Dot, T, tap } from '@nothing/ui/kit';
+import { Dot, T, tap, Stepper as UiStepper } from '@nothing/ui/componentes';
 
 /**
  * Gráficos da app Bem-estar, desenhados com Views: anel de pontos, barras, mapa de dias e linha de pontos.
@@ -40,7 +40,7 @@ export function Bars({ data, height = 120, goal, format }: { data: { label: stri
   const goalY = goal ? height - (goal / max) * height : null;
   return (
     <View accessible accessibilityLabel={data.map((d) => `${d.label}: ${format ? format(d.value) : Math.round(d.value)}`).join(', ')}>
-      <View style={{ height, flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
+      <View style={{ height, flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
         {goalY !== null && <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: goalY, height: 0, borderTopWidth: 1, borderStyle: 'dashed', borderColor: theme.muted, opacity: 0.6 }} />}
         {data.map((d, i) => (
           <View key={i} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height }}>
@@ -49,7 +49,7 @@ export function Bars({ data, height = 120, goal, format }: { data: { label: stri
           </View>
         ))}
       </View>
-      <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
         {data.map((d, i) => <T key={i} size={11} muted={!d.highlight} weight={d.highlight ? '700' : undefined} numberOfLines={1} style={{ flex: 1, textAlign: 'center' }}>{d.label}</T>)}
       </View>
     </View>
@@ -60,7 +60,7 @@ export function Bars({ data, height = 120, goal, format }: { data: { label: stri
 export function ProgressRows({ rows }: { rows: { label: string; done: number; expected: number }[] }) {
   const { theme } = useTheme();
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 12 }}>
       {rows.map((r, i) => {
         const f = r.expected > 0 ? Math.min(1, r.done / r.expected) : 0;
         return (
@@ -143,13 +143,13 @@ export function LevelDots({ level, size = 8 }: { level: number; size?: number })
 export function LevelPicker({ value, onChange, names }: { value: number; onChange: (v: number) => void; names: string[] }) {
   const { theme } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', gap: 6 }}>
+    <View style={{ flexDirection: 'row', gap: 8 }}>
       {names.map((n, i) => {
         const v = i + 1;
         const on = value === v;
         return (
           <Pressable key={n} onPress={() => { tap('select'); onChange(v); }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={n}
-            style={({ pressed }) => ({ flex: 1, minHeight: 64, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 2,
+            style={({ pressed }) => ({ flex: 1, minHeight: 64, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 2,
               backgroundColor: on ? theme.invert : 'transparent', borderWidth: on ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
             <View style={{ flexDirection: 'row', gap: 2 }}>
               {[1, 2, 3, 4, 5].map((j) => <View key={j} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: j <= v ? (on ? theme.onInvert : theme.ink) : on ? 'rgba(127,127,127,0.5)' : theme.line }} />)}
@@ -162,28 +162,9 @@ export function LevelPicker({ value, onChange, names }: { value: number; onChang
   );
 }
 
-/** Valor com botões de menos e mais (horas, metas, quantidades). */
+/** Valor com botões de menos e mais (horas, metas, quantidades): o Stepper do sistema de desenho. */
 export function Stepper({ value, onChange, step = 1, min = 0, max = 100000, format, label }: { value: number; onChange: (v: number) => void; step?: number; min?: number; max?: number; format?: (v: number) => string; label: string }) {
-  const { theme } = useTheme();
-  const btn = (sign: 1 | -1) => {
-    const next = Math.max(min, Math.min(max, value + sign * step));
-    const disabled = next === value;
-    return (
-      <Pressable onPress={() => { if (disabled) return; tap('select'); onChange(next); }} disabled={disabled} accessibilityRole="button"
-        accessibilityLabel={`${sign > 0 ? 'Aumentar' : 'Diminuir'} ${label.toLowerCase()}`} hitSlop={6}
-        style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.line, opacity: disabled ? 0.35 : 1, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
-        <View style={{ width: 14, height: 2, borderRadius: 1, backgroundColor: theme.ink }} />
-        {sign > 0 && <View style={{ position: 'absolute', width: 2, height: 14, borderRadius: 1, backgroundColor: theme.ink }} />}
-      </Pressable>
-    );
-  };
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }} accessibilityLabel={label}>
-      {btn(-1)}
-      <Dot size={26} style={{ minWidth: 88, textAlign: 'center' }} accessibilityLiveRegion="polite">{format ? format(value) : String(value)}</Dot>
-      {btn(1)}
-    </View>
-  );
+  return <UiStepper value={value} onChange={onChange} step={step} min={min} max={max} format={format} label={label} />;
 }
 
 /** Botão redondo de marcar (hábitos): vazio, parcial (arco de pontos) ou feito. */
@@ -195,7 +176,7 @@ export function CheckDot({ f, onPress, onLongPress, label, text }: { f: number; 
       style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
         backgroundColor: done ? theme.accent : 'transparent', borderWidth: done ? 0 : 1.5, borderColor: f > 0 ? theme.accent : theme.line, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
       {done ? (
-        <View style={{ width: 14, height: 8, borderLeftWidth: 2.5, borderBottomWidth: 2.5, borderColor: '#FFFFFF', transform: [{ rotate: '-45deg' }], marginTop: -3 }} />
+        <View style={{ width: 14, height: 8, borderLeftWidth: 2.5, borderBottomWidth: 2.5, borderColor: theme.accentInk, transform: [{ rotate: '-45deg' }], marginTop: -4 }} />
       ) : text ? <T size={11} weight="700">{text}</T> : null}
     </Pressable>
   );

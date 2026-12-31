@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { Button, Card, Chip, Chips, Dot, ErrorState, Loading, Row, Screen, SectionTitle, Sheet, T } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, ErrorState, Loading, Row, Screen, SectionTitle, Sheet, T } from '@nothing/ui/componentes';
 import {
   CRASHES_FOR_SAFE_MODE, SAFE_MODE_AUTO_OFF_DAYS, SYSTEM_MODULES, listRemediations, onSafeModeChange, runSelfCheck, safeModes, setSafeMode,
   undoRemediation, type HealthReport, type ModuleHealth, type Remediation, type SafeState,
@@ -23,7 +23,7 @@ function ModuleSheet({ h, safe, onClose, onChange }: { h: ModuleHealth | null; s
   return (
     <Sheet visible onClose={onClose}>
       <Dot size={22}>{moduleName(h.module)}</Dot>
-      <T size={14} style={{ marginTop: 6 }}>{`Estabilidade ${h.score} em 100 (${h.label}).`}</T>
+      <T size={14} style={{ marginTop: 8 }}>{`Estabilidade ${h.score} em 100 (${h.label}).`}</T>
       <T size={13} muted>{[
         `Falhas: ${h.crashes24h} nas últimas 24 horas, ${h.crashes7d} em 7 dias.`,
         `Erros tratados: ${h.errors7d}. App sem resposta (ANR): ${h.anr7d}.`,

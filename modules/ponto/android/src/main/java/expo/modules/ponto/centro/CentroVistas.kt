@@ -37,6 +37,8 @@ object Letras {
         "outfit" to Pair("Outfit-Regular", "Outfit-Bold"),
         "plex" to Pair("IBMPlexSans-Regular", "IBMPlexSans-Bold"),
         "mono" to Pair("JetBrainsMono-Regular", "JetBrainsMono-Bold"),
+        // Letra própria do FDAIE (docs/PERSONALIZAR.md). Sem os ficheiros na app, cai na letra do sistema.
+        "propria" to Pair("Propria-Regular", "Propria-Bold"),
     )
 
     /**
@@ -45,6 +47,7 @@ object Letras {
      */
     private fun daApp(ctx: Context, nome: String): Typeface? {
         try { return Typeface.createFromAsset(ctx.assets, "fonts/$nome.ttf") } catch (e: Throwable) {}
+        try { return Typeface.createFromAsset(ctx.assets, "fonts/$nome.otf") } catch (e: Throwable) {}
         return try {
             val raw = "assets_fonts_" + nome.lowercase().replace("-", "")
             val id = ctx.resources.getIdentifier(raw, "raw", ctx.packageName)

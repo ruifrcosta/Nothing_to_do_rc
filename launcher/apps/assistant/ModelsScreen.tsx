@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { openInside } from '@nothing/core/openInside';
 import { useTheme } from '@nothing/core/theme';
 import { formatBytes, thermalLabel, useDeviceSpecs, type DeviceSpecs } from '@nothing/core/device';
@@ -7,7 +7,7 @@ import {
   MODELS, assess, cancelDownload, clearModelError, downloadModel, fastModel, recommend, removeModel, selectModel, slowForAgent, useModelManager,
   type Assessment, type ManagerState, type ModelInfo,
 } from '@nothing/core/llm';
-import { Button, Card, Dot, EmptyState, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, Card, Dot, EmptyState, Screen, SectionTitle, T, alerta, Badge as UiBadge } from '@nothing/ui/componentes';
 
 /*
  * Gestor de modelos do FDAIE: ficha do telefone e lista de modelos com o que cabe neste aparelho.
@@ -30,12 +30,12 @@ function cpuLine(d: DeviceSpecs): string {
 export function DeviceSummary({ specs }: { specs: DeviceSpecs | null }) {
   const { theme } = useTheme();
   const line = (label: string, value: string, warn = false) => (
-    <View key={label} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+    <View key={label} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
       <T size={14} muted style={{ width: 112 }}>{label}</T>
       <T size={14} style={{ flex: 1, color: warn ? theme.accent : theme.ink }}>{value}</T>
     </View>
   );
-  if (!specs) return <Card><Dot size={22}>Este telefone</Dot><T size={13} muted style={{ marginTop: 6 }}>A ler a ficha do telefone.</T></Card>;
+  if (!specs) return <Card><Dot size={22}>Este telefone</Dot><T size={13} muted style={{ marginTop: 8 }}>A ler a ficha do telefone.</T></Card>;
   const ram = specs.totalRam != null
     ? `${formatBytes(specs.totalRam)}${specs.availRam != null ? `, ${formatBytes(specs.availRam)} livres agora` : ''}${specs.lowRamDevice ? ', aparelho de pouca memória' : ''}`
     : 'Sem leitura';
@@ -44,8 +44,8 @@ export function DeviceSummary({ specs }: { specs: DeviceSpecs | null }) {
   return (
     <Card>
       <Dot size={22}>Este telefone</Dot>
-      {!specs.native && <T size={13} muted style={{ marginTop: 6 }}>Esta versão da app não lê a memória nem o processador. Só os modelos leves ficam disponíveis até actualizar o NOTHING.</T>}
-      <View style={{ marginTop: 10 }}>
+      {!specs.native && <T size={13} muted style={{ marginTop: 8 }}>Esta versão da app não lê a memória nem o processador. Só os modelos leves ficam disponíveis até actualizar o NOTHING.</T>}
+      <View style={{ marginTop: 12 }}>
         {line('Memória', ram, specs.lowMemory)}
         {line('Processador', [specs.soc, cpuLine(specs)].filter(Boolean).join('. '))}
         {line('Espaço livre', formatBytes(specs.freeStorage))}
@@ -56,13 +56,7 @@ export function DeviceSummary({ specs }: { specs: DeviceSpecs | null }) {
 }
 
 function Badge({ verdict }: { verdict: Assessment['verdict'] }) {
-  const { theme } = useTheme();
-  const strong = verdict === 'recomendado';
-  return (
-    <View style={{ paddingHorizontal: 10, paddingVertical: 3, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: strong ? theme.accent : theme.line, backgroundColor: strong ? theme.accent : 'transparent' }}>
-      <T size={12} weight="600" style={{ color: strong ? '#FFFFFF' : verdict === 'compativel' ? theme.ink : theme.muted }}>{BADGE[verdict]}</T>
-    </View>
-  );
+  return <UiBadge label={BADGE[verdict]} tone={verdict === 'recomendado' ? 'accent' : 'neutral'} />;
 }
 
 function ModelLine({ m, a, st, fast }: { m: ModelInfo; a: Assessment; st: ManagerState; fast?: boolean }) {
@@ -77,23 +71,23 @@ function ModelLine({ m, a, st, fast }: { m: ModelInfo; a: Assessment; st: Manage
     const go = () => { downloadModel(m.id); };
     const intro = `${m.label} ocupa ${formatBytes(m.bytes)}. Descarregue por Wi-Fi de preferência.`;
     if (m.terms) {
-      Alert.alert(`Licença ${m.licence}`, `${m.terms}\n\n${intro}`, [
+      alerta(`Licença ${m.licence}`, `${m.terms}\n\n${intro}`, [
         { text: 'Cancelar', style: 'cancel' },
-        { text: 'Ver os termos', onPress: () => { if (!openInside(m.licenceUrl, { title: 'Termos do modelo' })) Alert.alert('Não consegui abrir a página', 'Tente de novo dentro de momentos.'); } },
+        { text: 'Ver os termos', onPress: () => { if (!openInside(m.licenceUrl, { title: 'Termos do modelo' })) alerta('Não consegui abrir a página', 'Tente de novo dentro de momentos.'); } },
         { text: 'Aceitar e descarregar', onPress: go },
       ]);
     } else if (m.bytes > 1e9) {
-      Alert.alert('Descarregar o modelo?', intro, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Descarregar', onPress: go }]);
+      alerta('Descarregar o modelo?', intro, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Descarregar', onPress: go }]);
     } else go();
   };
-  const remove = () => Alert.alert('Apagar o modelo?', `Liberta ${formatBytes(m.bytes)}. Pode voltar a descarregar quando quiser.`, [
+  const remove = () => alerta('Apagar o modelo?', `Liberta ${formatBytes(m.bytes)}. Pode voltar a descarregar quando quiser.`, [
     { text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => { removeModel(m.id); } },
   ]);
 
   const meta = `${formatBytes(m.bytes)}, ${m.strengths.join(', ')}`;
   return (
-    <View style={{ paddingVertical: 14, gap: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: blocked && !installed ? 0.55 : 1 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+    <View style={{ paddingVertical: 16, gap: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: blocked && !installed ? 0.55 : 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         {active && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />}
         <T weight="700" style={{ flex: 1 }} numberOfLines={1}>{m.label}</T>
         <Badge verdict={a.verdict} />
@@ -106,7 +100,7 @@ function ModelLine({ m, a, st, fast }: { m: ModelInfo; a: Assessment; st: Manage
       {!!a.reason && <T size={13} style={{ color: a.verdict === 'pesado' ? theme.ink : theme.accent }}>{a.reason}</T>}
       {!a.reason && !!a.note && <T size={13} muted>{a.note}</T>}
       {dl ? (
-        <View style={{ gap: 8, marginTop: 6 }}>
+        <View style={{ gap: 8, marginTop: 8 }}>
           <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.line, overflow: 'hidden' }} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(dl.progress * 100) }}>
             <View style={{ width: `${Math.round(dl.progress * 100)}%`, height: 6, backgroundColor: theme.accent }} />
           </View>
@@ -116,7 +110,7 @@ function ModelLine({ m, a, st, fast }: { m: ModelInfo; a: Assessment; st: Manage
           </View>
         </View>
       ) : (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
           {installed && active && <T size={13} weight="600" style={{ alignSelf: 'center', marginRight: 4 }}>Em uso</T>}
           {installed && !active && a.verdict !== 'pesado' && <Button kind="accent" label="Usar" onPress={() => { selectModel(m.id); }} />}
           {installed && <Button kind="ghost" label="Apagar" onPress={remove} />}
@@ -149,7 +143,7 @@ export function ModelManager({ specs, refresh }: { specs: DeviceSpecs | null; re
         ? `Em uso: ${active.label}${st.loaded === active.id ? ', carregado em memória' : ''}. Nada sai do aparelho.`
         : 'Nenhum modelo em uso. Escolha um da lista: só aparecem activos os que este telefone aguenta.'}</T>
       {!!st.error && (
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
           <T size={13} style={{ flex: 1, color: theme.accent }}>{st.error}</T>
           <Button kind="ghost" label="Fechar" onPress={clearModelError} />
         </View>

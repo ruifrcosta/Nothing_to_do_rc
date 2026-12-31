@@ -1,1 +1,0 @@
-Versão 1.0.5. Mapas abertos, pesquisa de lugares e tempo.

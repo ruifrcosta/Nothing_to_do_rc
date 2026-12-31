@@ -1,6 +1,6 @@
 import React from 'react';
 import { hasModule, registerModule, type ScreenProps } from '@nothing/core/registry';
-import { Card, Screen, T } from '@nothing/ui/kit';
+import { Card, Screen, T } from '@nothing/ui/componentes';
 import { NativePdfViewer, nativePdfAvailable } from './nativeViewer';
 
 /**

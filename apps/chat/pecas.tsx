@@ -1,20 +1,22 @@
 // Conversas: peças visuais (matriz de pontos, autocolantes, forma de onda, linha deslizante, progresso).
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Image, PanResponder, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
-import { useTheme } from '@nothing/core/theme';
+import { ACCENTS, useTheme } from '@nothing/core/theme';
+import { inkOn } from '@nothing/core/temas/cor';
 import { FONTES, FONTE_PONTOS } from '@nothing/core/temas';
-import { T, tap } from '@nothing/ui/kit';
+import { T, tap, SwitchRow } from '@nothing/ui/componentes';
 import { useReduceMotion } from '@nothing/ui/motion';
 import { unpackGrid, type Grid, type Sticker } from './stickers';
 
 /** Cores dos autocolantes e estados: tiradas do tema (0 = destaque, 1 = tinta, 2 = invertida, depois tons). */
 export function useSwatch() {
   const { theme } = useTheme();
-  const list = [theme.accent, theme.ink, theme.invert, '#E5322D', '#2F6BEA', '#1E9A5A', '#D9A21B', '#7A4FE0', '#E0457B', '#1BA3B8', '#EE6A1F', '#9CA3AF'];
+  // A ordem é guardada nos autocolantes: não mudar.
+  const list = [theme.accent, theme.ink, theme.invert, ACCENTS.vermelho, ACCENTS.azul, ACCENTS.verde, ACCENTS.amarelo, ACCENTS.violeta, ACCENTS.rosa, ACCENTS.ciano, ACCENTS.laranja, ACCENTS.grafite];
   return (i: number) => list[((i % list.length) + list.length) % list.length];
 }
 
-/** Desenha uma grelha de pontos (acesos e apagados), como os mostradores NOTHING. */
+/** Desenha uma grelha de pontos (acesos e apagados), como os mostradores do FDAIE. */
 export function DotGrid({ grid, size, color, dim = 0.08 }: { grid: Grid; size: number; color: string; dim?: number }) {
   const { theme } = useTheme();
   const cell = size / Math.max(grid.w, grid.h);
@@ -51,8 +53,8 @@ export function StickerView({ s, size = 140, label }: { s: Sticker; size?: numbe
     const font = s.letra === FONTE_PONTOS ? FONTE_PONTOS : (Object.values(FONTES).find((f) => f.regular === s.letra)?.negrito ?? undefined);
     const c = swatch(s.cor);
     return (
-      <View accessible accessibilityRole="image" accessibilityLabel={a11y} style={{ width: size, minHeight: size * 0.5, alignItems: 'center', justifyContent: 'center', padding: 10, borderRadius: 18, backgroundColor: s.fundo ? c : 'transparent' }}>
-        <T size={Math.max(16, Math.min(40, (size * 1.6) / Math.max(4, s.t.length)))} weight="800" style={{ textAlign: 'center', color: s.fundo ? '#FFFFFF' : c, fontFamily: font }}>{s.t}</T>
+      <View accessible accessibilityRole="image" accessibilityLabel={a11y} style={{ width: size, minHeight: size * 0.5, alignItems: 'center', justifyContent: 'center', padding: 12, borderRadius: 18, backgroundColor: s.fundo ? c : 'transparent' }}>
+        <T size={Math.max(16, Math.min(40, (size * 1.6) / Math.max(4, s.t.length)))} weight="800" style={{ textAlign: 'center', color: s.fundo ? inkOn(c) : c, fontFamily: font }}>{s.t}</T>
       </View>
     );
   }
@@ -117,10 +119,10 @@ export function SwipeRow({ children, left = [], right = [], style }: { children:
       onAccessibilityAction={(e) => { const a = all.find((z) => z.label === e.nativeEvent.actionName); if (a) a.onPress(); }}>
       <View style={[StyleSheet.absoluteFill, { flexDirection: 'row', justifyContent: 'space-between' }]}>
         <View style={{ flexDirection: 'row' }}>
-          {left.map((a) => <Pressable key={a.label} onPress={() => run(a)} style={{ width: W, alignItems: 'center', justifyContent: 'center', backgroundColor: a.tone === 'accent' ? theme.accent : theme.invert }}><T size={12} weight="700" style={{ color: a.tone === 'accent' ? '#FFFFFF' : theme.onInvert, textAlign: 'center' }}>{a.label}</T></Pressable>)}
+          {left.map((a) => <Pressable key={a.label} onPress={() => run(a)} style={{ width: W, alignItems: 'center', justifyContent: 'center', backgroundColor: a.tone === 'accent' ? theme.accent : theme.invert }}><T size={12} weight="700" style={{ color: a.tone === 'accent' ? theme.accentInk : theme.onInvert, textAlign: 'center' }}>{a.label}</T></Pressable>)}
         </View>
         <View style={{ flexDirection: 'row' }}>
-          {right.map((a) => <Pressable key={a.label} onPress={() => run(a)} style={{ width: W, alignItems: 'center', justifyContent: 'center', backgroundColor: a.tone === 'accent' ? theme.accent : theme.invert }}><T size={12} weight="700" style={{ color: a.tone === 'accent' ? '#FFFFFF' : theme.onInvert, textAlign: 'center' }}>{a.label}</T></Pressable>)}
+          {right.map((a) => <Pressable key={a.label} onPress={() => run(a)} style={{ width: W, alignItems: 'center', justifyContent: 'center', backgroundColor: a.tone === 'accent' ? theme.accent : theme.invert }}><T size={12} weight="700" style={{ color: a.tone === 'accent' ? theme.accentInk : theme.onInvert, textAlign: 'center' }}>{a.label}</T></Pressable>)}
         </View>
       </View>
       <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: x }], backgroundColor: theme.bg }}>{children}</Animated.View>
@@ -128,21 +130,9 @@ export function SwipeRow({ children, left = [], right = [], style }: { children:
   );
 }
 
-/** Interruptor em linha (definições). */
+/** Interruptor em linha (definições): a linha com interruptor do sistema de desenho. */
 export function Interruptor({ title, subtitle, value, onChange, disabled }: { title: string; subtitle?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
-  const { theme } = useTheme();
-  return (
-    <Pressable onPress={disabled ? undefined : () => { tap('select'); onChange(!value); }} accessibilityRole="switch" accessibilityState={{ checked: value, disabled }} accessibilityLabel={title} accessibilityHint={subtitle}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: disabled ? 0.5 : 1 }}>
-      <View style={{ flex: 1 }}>
-        <T size={16} weight="600">{title}</T>
-        {!!subtitle && <T size={13} muted>{subtitle}</T>}
-      </View>
-      <View style={{ width: 46, height: 28, borderRadius: 14, padding: 3, backgroundColor: value ? theme.accent : theme.line, alignItems: value ? 'flex-end' : 'flex-start' }}>
-        <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#FFFFFF' }} />
-      </View>
-    </Pressable>
-  );
+  return <SwitchRow title={title} subtitle={subtitle} value={value} onValueChange={onChange} disabled={disabled} />;
 }
 
 /** Anel de pontos à volta do avatar nos estados (aceso = por ver). */

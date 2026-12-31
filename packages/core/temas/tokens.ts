@@ -1,4 +1,6 @@
 import type { Assinatura, Densidade, Estilo, FonteId, Modo, Paleta, Raio, Tema, Titulos, Traco } from './modelo';
+import { LETRA_BASE, type Letra, type PesoLetra } from './letra';
+import { LETRA_PROPRIA } from './letraPropria';
 
 /*
  * Tradução de um tema em valores para os ecrãs: cores do modo activo, cantos, traço, espaços, letras,
@@ -12,7 +14,17 @@ export const FONTES: Record<FonteId, { nome: string; regular?: string; negrito?:
   outfit: { nome: 'Outfit', regular: 'Outfit', negrito: 'Outfit-Bold' },
   plex: { nome: 'IBM Plex Sans', regular: 'IBMPlexSans', negrito: 'IBMPlexSans-Bold' },
   mono: { nome: 'JetBrains Mono', regular: 'JetBrainsMono', negrito: 'JetBrainsMono-Bold' },
+  // Letra própria (docs/PERSONALIZAR.md): nomes fixos dos ficheiros, registados em App.tsx a partir de
+  // letraPropriaFicheiros.ts. Sem ficheiros, fica sem nome de família e os textos usam a letra do sistema.
+  propria: {
+    nome: LETRA_PROPRIA?.nome ?? 'Letra própria',
+    regular: LETRA_PROPRIA?.regular ? 'Propria-Regular' : undefined,
+    negrito: LETRA_PROPRIA?.negrito ? 'Propria-Bold' : LETRA_PROPRIA?.regular ? 'Propria-Regular' : undefined,
+  },
 };
+/** Títulos e números da letra própria: o ficheiro Display quando existe, senão o negrito ou o normal. */
+const PROPRIA_DISPLAY = LETRA_PROPRIA?.display ? 'Propria-Display' : undefined;
+const PROPRIA_MONO = LETRA_PROPRIA?.mono ? 'Propria-Mono' : undefined;
 export const FONTE_PONTOS = 'DotoRedondo';
 /** Letra das etiquetas em mono (identidade FDAIE). */
 export const FONTE_ETIQUETA = 'JetBrainsMono';
@@ -45,14 +57,23 @@ export type Tokens = {
   label?: string;
   /** Letra dos números grandes (relógio): a dos títulos em peso normal, para ficar leve e calma. */
   numeral?: string;
+  /** Papéis da letra (letra.ts): títulos (o mesmo que `dot`), mono e números (o mesmo que `numeral`). */
+  display?: string;
+  mono: string;
+  /** Escala do texto escolhida em Personalizar, Letra (1 é o tamanho de origem). */
+  fontScale: number;
+  /** Peso dos títulos escolhido em Personalizar, Letra. */
+  displayWeight: PesoLetra;
 };
 
-export function tokensDe(e: Estilo, hairline = 0.5): Tokens {
+export function tokensDe(e: Estilo, hairline = 0.5, letra: Letra = LETRA_BASE): Tokens {
   const k = RAIO_FACTOR[e.raio] ?? 1;
   const d = DENSIDADE_FACTOR[e.densidade] ?? 1;
   const t = TRACO_LARGURA[e.traco] ?? 1;
   const f = FONTES[e.fonte] ?? FONTES.sistema;
-  const titulo = familiaTitulos(e.titulos, e.fonte);
+  // Títulos leves: o ficheiro normal da família dos títulos (a matriz de pontos só tem um peso).
+  const titulo = letra.peso === 'leve' && e.titulos !== 'pontos' ? familiaNumeros(e.titulos, e.fonte) ?? familiaTitulos(e.titulos, e.fonte) : familiaTitulos(e.titulos, e.fonte);
+  const mono = e.fonte === 'propria' && PROPRIA_MONO ? PROPRIA_MONO : FONTE_ETIQUETA;
   return {
     r: { s: Math.round(10 * k), m: Math.round(16 * k), l: Math.round(28 * k), xl: Math.round(28 * Math.min(k, 1.1)), pill: e.raio === 'recto' ? 6 : 999 },
     rad: (base: number) => (base >= 999 ? (e.raio === 'recto' ? 6 : 999) : Math.round(base * k)),
@@ -61,11 +82,15 @@ export function tokensDe(e: Estilo, hairline = 0.5): Tokens {
     touch: (base: number) => Math.max(44, Math.round(base * Math.max(0.9, d))),
     font: f.regular, fontBold: f.negrito ?? f.regular,
     dot: titulo,
-    dotSpacing: e.titulos === 'pontos' ? 0.5 : e.titulos === 'grotesca' ? -0.4 : 0,
+    dotSpacing: e.titulos === 'pontos' ? 0.5 : e.titulos === 'grotesca' || e.titulos === 'propria' ? -0.4 : 0,
     dotIsMatrix: e.titulos === 'pontos',
     signature: e.assinatura ?? 'ponto',
-    label: e.etiquetas === 'mono' ? FONTE_ETIQUETA : undefined,
+    label: e.etiquetas === 'mono' ? mono : undefined,
     numeral: familiaNumeros(e.titulos, e.fonte),
+    display: titulo,
+    mono,
+    fontScale: letra.escala || 1,
+    displayWeight: letra.peso,
   };
 }
 
@@ -74,6 +99,7 @@ export function familiaNumeros(t: Titulos, corpo: FonteId): string | undefined {
   if (t === 'pontos') return FONTE_PONTOS;
   if (t === 'grotesca') return FONTES.grotesca.regular;
   if (t === 'corpo') return FONTES[corpo]?.regular;
+  if (t === 'propria') return PROPRIA_DISPLAY ?? FONTES.propria.regular;
   return undefined;
 }
 
@@ -81,6 +107,7 @@ export function familiaTitulos(t: Titulos, corpo: FonteId): string | undefined {
   if (t === 'pontos') return FONTE_PONTOS;
   if (t === 'grotesca') return FONTES.grotesca.negrito;
   if (t === 'corpo') return FONTES[corpo]?.negrito;
+  if (t === 'propria') return PROPRIA_DISPLAY ?? FONTES.propria.negrito;
   return undefined;
 }
 

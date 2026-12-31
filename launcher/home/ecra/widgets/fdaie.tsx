@@ -2,7 +2,7 @@ import React, { memo, useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Dot, T, tap } from '@nothing/ui/kit';
+import { Dot, T, tap } from '@nothing/ui/componentes';
 import { useGlyph, useNextActions, useRunAction } from '../../accoes';
 import { GlyphRing } from '../../glifo';
 import { emptySignals } from '../../../agentico/contexto';
@@ -31,7 +31,7 @@ const FdaieSugestoes = memo(function FdaieSugestoes({ w, h, theme }: WProps) {
   return (
     <View style={{ flex: 1, padding: 12, gap: 8, justifyContent: 'center' }}>
       {vertical && <Label accent>Para agora</Label>}
-      <View style={{ flexDirection: vertical ? 'column' : 'row', gap: 6, flexWrap: vertical ? 'nowrap' : 'wrap' }}>
+      <View style={{ flexDirection: vertical ? 'column' : 'row', gap: 8, flexWrap: vertical ? 'nowrap' : 'wrap' }}>
         {actions.map((a, i) => (
           <Pressable key={a.id} onPress={() => run(a)} onLongPress={press.onLongPress ? press.onLongPress : () => { tap('warn'); recordActionFb(a.id, 'dispensa').catch(() => {}); }} delayLongPress={press.delayLongPress ?? 450}
             accessibilityRole="button" accessibilityLabel={a.label} accessibilityHint={a.reason}
@@ -53,7 +53,7 @@ const Agente = memo(function Agente({ w, h, width, height }: WProps) {
   const d = Math.min(height - (h >= 2 ? 40 : 16), w >= 2 && h < 2 ? height - 16 : width - 24);
   return (
     <Pressable onPress={() => { tap('light'); openAgentPanel({ kind: 'escrever' }); }} onLongPress={press.onLongPress ?? (() => go('agentes'))} delayLongPress={press.delayLongPress ?? 450}
-      accessibilityRole="button" accessibilityLabel={`${glyph.label}. Abrir a barra FDAIE`} style={{ flex: 1, padding: 12, flexDirection: w >= 2 && h < 2 ? 'row' : 'column', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+      accessibilityRole="button" accessibilityLabel={`${glyph.label}. Abrir a barra FDAIE`} style={{ flex: 1, padding: 12, flexDirection: w >= 2 && h < 2 ? 'row' : 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
       <GlyphRing state={glyph} size={Math.max(24, d)} />
       {(w >= 2) && (
         <View style={{ flexShrink: 1, alignItems: h >= 2 ? 'center' : 'flex-start' }}>
@@ -72,12 +72,12 @@ const Leituras = memo(function Leituras({ w, h, theme }: WProps) {
   if (!ins.value.length) return <Invite title="Leituras dos seus dados" hint="Com alguns dias de registos, o NOTHING encontra padrões." icon="estrela" compact={w < 2} onPress={() => go('dados')} />;
   const list = ins.value.slice(0, Math.max(1, h * 2 - 1));
   return (
-    <View style={{ flex: 1, padding: 14, gap: 8 }}>
+    <View style={{ flex: 1, padding: 16, gap: 8 }}>
       <Pressable onPress={() => go('dados')} accessibilityRole="button" accessibilityLabel="Abrir os Dados"><Label accent>Leituras</Label></Pressable>
       {list.map((it, i) => (
         <Pressable key={it.id} onPress={() => go('dados', 'metrica', { id: it.metricIds[0], outra: it.metricIds[1] ?? null })} accessibilityRole="button" accessibilityLabel={it.title || it.text}
           style={{ flexDirection: 'row', gap: 8, paddingTop: i ? 6 : 0, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: theme.line }}>
-          <View style={{ width: 6, height: 6, borderRadius: 3, marginTop: 6, backgroundColor: it.tone === 'bom' ? theme.accent : it.tone === 'mau' ? theme.ink : theme.line }} />
+          <View style={{ width: 6, height: 6, borderRadius: 3, marginTop: 8, backgroundColor: it.tone === 'bom' ? theme.accent : it.tone === 'mau' ? theme.ink : theme.line }} />
           <T size={13} numberOfLines={w >= 4 ? 2 : 3} style={{ flex: 1 }}>{it.title || it.text}</T>
         </Pressable>
       ))}
@@ -93,7 +93,7 @@ const Calculadora = memo(function Calculadora({ w, h, width, height, theme }: WP
   const rows = h >= 3 ? KEYS : KEYS.slice(1);
   const kh = Math.max(28, Math.min(48, (height - (h >= 2 ? 70 : 50)) / rows.length - 4));
   return (
-    <View style={{ flex: 1, padding: 10, gap: 4 }}>
+    <View style={{ flex: 1, padding: 12, gap: 4 }}>
       <View accessible accessibilityLabel={expr ? `Conta ${expr}${result !== null ? `, igual a ${fmtCalc(result)}` : ''}` : 'Calculadora'} style={{ alignItems: 'flex-end', minHeight: 40, justifyContent: 'flex-end' }}>
         <T size={12} muted numberOfLines={1}>{expr || ' '}</T>
         <Dot size={Math.min(26, height * 0.12)} numberOfLines={1} adjustsFontSizeToFit>{result !== null ? fmtCalc(result) : expr ? '...' : '0'}</Dot>

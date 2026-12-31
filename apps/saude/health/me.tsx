@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Share, Switch, View } from 'react-native';
+import { Share, View } from 'react-native';
 import { clearLearning } from '@nothing/core/learn';
 import { chat, useLlm } from '@nothing/core/llm';
 import { LockScreen } from '@nothing/services/lock';
 import { useNav } from '@nothing/core/nav';
 import { hasUnlockMethod, securityAvailable, securityInfo, usePolicy, useSession } from '@nothing/core/security';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Dot, ErrorState, Loading, Screen, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Dot, ErrorState, Loading, Screen, SectionTitle, T, tap, alerta, Switch } from '@nothing/ui/componentes';
 import { Group, Line } from '@nothing/services/productivity/shared';
 import { Bars } from '../wellbeing/charts';
 import { removeReminder } from '../wellbeing/reminders';
@@ -35,7 +35,7 @@ function usePrefs(): [MePrefs, (p: MePrefs) => void] {
 
 function ToneDot({ tone }: { tone: Insight['tone'] }) {
   const { theme } = useTheme();
-  return <View style={{ width: 10, height: 10, borderRadius: 5, marginTop: 6, backgroundColor: tone === 'atencao' ? theme.accent : tone === 'bom' ? theme.ink : theme.line }} />;
+  return <View style={{ width: 10, height: 10, borderRadius: 5, marginTop: 8, backgroundColor: tone === 'atencao' ? theme.accent : tone === 'bom' ? theme.ink : theme.line }} />;
 }
 
 /** Eu: visão 360 dos próprios dados no NOTHING, calculada e guardada só no telefone. */
@@ -80,7 +80,7 @@ export function MeScreen() {
     <Screen title="Eu" subtitle="Visão 360, só neste telefone" onRefresh={reload} refreshing={loading}>
       {error ? <ErrorState message="Não foi possível juntar os dados. Tente de novo." onRetry={reload} /> : !snap ? <Loading label="A juntar os seus dados" /> : (
         <>
-          <Card style={{ gap: 12, paddingVertical: 22 }}>
+          <Card style={{ gap: 12, paddingVertical: 24 }}>
             <T size={12} muted weight="600">Esta semana</T>
             {list.length === 0 ? (
               <T size={15} muted style={{ lineHeight: 22 }}>Ainda há poucos dados. À medida que regista passos, sono, treinos, jejuns ou hábitos, as observações aparecem aqui.</T>
@@ -145,14 +145,14 @@ export function PrivacyScreen() {
   const [done, setDone] = useState<string | null>(null);
   const toggle = (a: MeArea, v: boolean) => setPrefs({ ...prefs, areas: v ? [...prefs.areas, a] : prefs.areas.filter((x) => x !== a) });
 
-  const confirm = (title: string, text: string, run: () => Promise<void> | void) => Alert.alert(title, `${text} Não se pode desfazer.`, [
+  const confirm = (title: string, text: string, run: () => Promise<void> | void) => alerta(title, `${text} Não se pode desfazer.`, [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Apagar', style: 'destructive', onPress: async () => { try { await run(); setDone(`${title}: feito.`); tap('success'); } catch { setDone('Não foi possível apagar. Tente de novo.'); } } },
   ]);
 
   return (
     <Screen title="Privacidade">
-      <Card style={{ gap: 10 }}>
+      <Card style={{ gap: 12 }}>
         <Dot size={24}>Fica no telefone</Dot>
         <T size={15} style={{ lineHeight: 23 }}>A Saúde, o Jejum e a Visão 360 calculam tudo neste telefone. Nada é enviado para servidores, vendido ou usado para publicidade. O modelo do FDAIE também corre no telefone.</T>
         <T size={15} style={{ lineHeight: 23 }}>O Jejum, o que vem do Health Connect e a Visão 360 nunca entram na cópia na nuvem do NOTHING. O Bem-estar e o Treino só vão para a nuvem se ligar a sincronização nas Definições.</T>
@@ -166,7 +166,7 @@ export function PrivacyScreen() {
               <T size={16}>{ME_AREA_LABEL[a]}</T>
               <T size={13} muted>{ME_AREA_SOURCE[a]}</T>
             </View>
-            <Switch value={prefs.areas.includes(a)} onValueChange={(v) => toggle(a, v)} trackColor={{ true: theme.accent, false: theme.line }} thumbColor="#FFFFFF" accessibilityLabel={ME_AREA_LABEL[a]} />
+            <Switch value={prefs.areas.includes(a)} onValueChange={(v) => toggle(a, v)} label={ME_AREA_LABEL[a]} />
           </View>
         ))}
       </Card>

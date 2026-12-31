@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
 import { withAlpha } from '@nothing/core/temas/cor';
-import { T } from '@nothing/ui/kit';
+import { T } from '@nothing/ui/componentes';
 import { BODY_COLS, LEVEL_LABEL, bodyCells } from '../logica/volume';
 import { Label } from './estilo';
 
@@ -27,14 +27,14 @@ export function BodyMap({ levels, size = 6 }: { levels: Record<string, number>; 
   );
   const width = BODY_COLS * size * 1.45;
   return (
-    <View accessibilityLabel="Mapa do corpo com o volume de treino por músculo" style={{ gap: 14 }}>
+    <View accessibilityLabel="Mapa do corpo com o volume de treino por músculo" style={{ gap: 16 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: Math.max(24, width * 0.25) }}>
         {side('frente')}
         {side('costas')}
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 12 }}>
         {[0, 1, 2, 3, 4].map((l) => (
-          <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colorOf(l) }} />
             <T size={11} muted>{LEVEL_LABEL[l]}</T>
           </View>
@@ -59,7 +59,7 @@ export function DotColumns({ values, labels, rows = 8, format }: { values: numbe
         {w > 0 && values.map((v, i) => {
           const lit = v > 0 ? Math.max(1, Math.round((v / max) * rows)) : 0;
           return (
-            <View key={i} style={{ width: colW, alignItems: 'center', gap: 3 }}>
+            <View key={i} style={{ width: colW, alignItems: 'center', gap: 4 }}>
               {Array.from({ length: rows }, (_, r) => {
                 const on = rows - r <= lit;
                 return <View key={r} style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: on ? (i === values.length - 1 ? theme.accent : theme.ink) : withAlpha(theme.ink, 0.08) }} />;
@@ -69,7 +69,7 @@ export function DotColumns({ values, labels, rows = 8, format }: { values: numbe
         })}
       </View>
       {!!labels?.length && (
-        <View style={{ flexDirection: 'row', marginTop: 6 }}>
+        <View style={{ flexDirection: 'row', marginTop: 8 }}>
           {labels.map((l, i) => <T key={i} size={10} muted style={{ width: colW || undefined, flex: colW ? undefined : 1, textAlign: 'center' }} numberOfLines={1}>{l}</T>)}
         </View>
       )}

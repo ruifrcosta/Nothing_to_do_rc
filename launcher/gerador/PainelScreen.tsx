@@ -4,7 +4,7 @@ import { useTheme } from '@nothing/core/theme';
 import { useLlm, structured, type ChatMsg } from '@nothing/core/llm';
 import { useNav } from '@nothing/core/nav';
 import type { ScreenProps } from '@nothing/core/registry';
-import { Button, EmptyState, Field, Screen, T, tap } from '@nothing/ui/kit';
+import { Button, EmptyState, Field, Screen, T, tap } from '@nothing/ui/componentes';
 import { catalogoActual } from '@nothing/services/gerador/catalogo';
 import { comporPorRegras } from '@nothing/services/gerador/compor';
 import { gerar, type Geracao } from '@nothing/services/gerador/modelo';
@@ -67,7 +67,7 @@ export function PainelScreen({ params }: ScreenProps) {
 
   return (
     <Screen title={espec?.titulo ?? 'Painel por pedido'} subtitle="Painel por pedido, com os seus dados">
-      <View style={{ gap: 14 }}>
+      <View style={{ gap: 16 }}>
         <Field value={texto} onChangeText={setTexto} placeholder="Mostra-me o meu dia" returnKeyType="go" accessibilityLabel="Pedir outro painel"
           onSubmitEditing={() => { if (texto.trim() && texto.trim() !== pedido) setParams({ pedido: texto.trim() }); }} />
         {espec ? blocosDoPainel(espec).map((b, i) => (

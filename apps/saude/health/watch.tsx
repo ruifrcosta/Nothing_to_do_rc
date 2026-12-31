@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { featureSupport, useCapabilities } from '@nothing/core/capabilities';
-import { Button, Card, Dot, Loading, Screen, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Dot, Loading, Screen, SectionTitle, T, tap, SwitchRow, Switch } from '@nothing/ui/componentes';
 import { Group, Line } from '@nothing/services/productivity/shared';
 import { fmtDuration, fmtInt } from '../wellbeing/store';
 import { canWrite, isConnected, openHealthInstall, openHealthSettings, refreshHealth, requestAccess, setHcPrefs, useHealth } from './connect';
@@ -13,16 +13,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const when = (ms: number) => { const d = new Date(ms); return `${d.getDate()}/${d.getMonth() + 1}, ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 
 function PrefSwitch({ label, hint, value, onChange, disabled }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
-  const { theme } = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8, opacity: disabled ? 0.45 : 1 }}>
-      <View style={{ flex: 1 }}>
-        <T size={16}>{label}</T>
-        {!!hint && <T size={13} muted>{hint}</T>}
-      </View>
-      <Switch value={value} onValueChange={onChange} disabled={disabled} trackColor={{ true: theme.accent, false: theme.line }} thumbColor="#FFFFFF" accessibilityLabel={label} />
-    </View>
-  );
+  return <SwitchRow title={label} subtitle={hint} value={value} onValueChange={onChange} disabled={disabled} />;
 }
 
 /** Ligação ao relógio pelo Health Connect: estado, autorizações, origens, escrita e últimas leituras. */
@@ -95,8 +86,8 @@ export function WatchScreen() {
       <>
         <T size={12} muted weight="600">Ligado ao Health Connect</T>
         <Dot size={28} style={{ marginTop: 4 }}>{sourcesText(h.sources) || 'Sem origens ainda'}</Dot>
-        <T muted size={14} style={{ marginTop: 6 }}>{`${readCount} de ${READ_KEYS.length} tipos autorizados${h.readAt ? `, lido às ${pad(new Date(h.readAt).getHours())}:${pad(new Date(h.readAt).getMinutes())}` : ''}.`}</T>
-        {!h.sources.length && <T size={13} muted style={{ marginTop: 6 }}>Abra a app do relógio e active a partilha com o Health Connect nas definições dela.</T>}
+        <T muted size={14} style={{ marginTop: 8 }}>{`${readCount} de ${READ_KEYS.length} tipos autorizados${h.readAt ? `, lido às ${pad(new Date(h.readAt).getHours())}:${pad(new Date(h.readAt).getMinutes())}` : ''}.`}</T>
+        {!h.sources.length && <T size={13} muted style={{ marginTop: 8 }}>Abra a app do relógio e active a partilha com o Health Connect nas definições dela.</T>}
       </>
     );
   }

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { openInside } from '@nothing/core/openInside';
 import { useTheme } from '@nothing/core/theme';
-import { Card, Dot, DotArt, T, tap } from '@nothing/ui/kit';
+import { Card, Dot, DotArt, T, tap } from '@nothing/ui/componentes';
 import { isReduced } from '@nothing/ui/motion';
 import { dotCells } from '@nothing/core/playerLogic';
 
@@ -54,7 +54,7 @@ export function MediaRow({ title, subtitle, left, right, onPress, onLongPress, a
   return (
     <Pressable onPress={onPress ? () => { tap(); onPress(); } : undefined} onLongPress={onLongPress ? () => { tap('warn'); onLongPress(); } : undefined} disabled={!onPress && !onLongPress} accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={accessibilityLabel ?? [title, subtitle].filter(Boolean).join(', ')} accessibilityState={{ selected: !!active }}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingVertical: 10, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 64, paddingVertical: 12, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
       {left}
       <View style={{ flex: 1, gap: 2 }}>
         <T size={16} weight="600" numberOfLines={1} style={active ? { color: theme.accent } : undefined}>{title}</T>
@@ -80,7 +80,7 @@ export function Hero({ label, title, subtitle, art, onPress, children, accessibi
     <Card onPress={onPress} accessibilityLabel={accessibilityLabel}>
       <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
         {art}
-        <View style={{ flex: 1, gap: 6 }}>
+        <View style={{ flex: 1, gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />
             <T size={13} muted weight="600">{label}</T>
@@ -113,7 +113,7 @@ export function SkipGlyph({ size = 16, color, back }: { size?: number; color: st
 
 export function QueueGlyph({ color }: { color: string }) {
   return (
-    <View style={{ gap: 3 }}>
+    <View style={{ gap: 4 }}>
       {[16, 16, 10].map((w, i) => <View key={i} style={{ width: w, height: 2, borderRadius: 1, backgroundColor: color }} />)}
     </View>
   );
@@ -177,7 +177,7 @@ export function GenreTile({ label, hint, onPress, half = true }: { label: string
   const { theme } = useTheme();
   return (
     <Pressable onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={hint ? `${label}, ${hint}` : label}
-      style={({ pressed }) => ({ width: half ? '48.5%' : '100%', minHeight: 84, borderRadius: 20, padding: 14, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, justifyContent: 'space-between', overflow: 'hidden', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+      style={({ pressed }) => ({ width: half ? '48.5%' : '100%', minHeight: 84, borderRadius: 20, padding: 16, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, justifyContent: 'space-between', overflow: 'hidden', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
       <Dot size={18} numberOfLines={2} style={{ letterSpacing: 0, maxWidth: '78%' }}>{label}</Dot>
       {!!hint && <T size={12} muted numberOfLines={1}>{hint}</T>}
       <View pointerEvents="none" style={{ position: 'absolute', right: -6, bottom: -6, opacity: 0.55 }}><DotArt seed={label} size={48} dots={4} /></View>
@@ -187,7 +187,7 @@ export function GenreTile({ label, hint, onPress, half = true }: { label: string
 
 /** Grelha de dois em dois. */
 export function Grid({ children }: { children: React.ReactNode }) {
-  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>{children}</View>;
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 }}>{children}</View>;
 }
 
 /** Barra de progresso em pontos: tocar ou arrastar salta para essa parte. */

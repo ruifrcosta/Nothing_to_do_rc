@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as Calendar from 'expo-calendar/legacy';
 import { registerModule } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, Field, IconButton, Loading, Row, Screen, SectionTitle, Sheet, T } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, Field, IconButton, Loading, Row, Screen, SectionTitle, Sheet, T, alerta } from '@nothing/ui/componentes';
 import './tools';
 
 /*
@@ -346,7 +346,7 @@ function Editor({ open, ev, day, calendars, writable, onClose, onSaved }: {
             {!allDay && (
               <>
                 <Chips>{HORAS.map((h) => <Chip key={h} label={h} active={start === h} onPress={() => pickStart(h)} />)}</Chips>
-                <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flexDirection: 'row', gap: 12 }}>
                   <View style={{ flex: 1, gap: 4 }}>
                     <T size={13} muted weight="600">Início</T>
                     <Field value={start} onChangeText={setStart} placeholder="09:30" keyboardType="numbers-and-punctuation" accessibilityLabel="Hora de início" />
@@ -363,7 +363,7 @@ function Editor({ open, ev, day, calendars, writable, onClose, onSaved }: {
         )}
         {recurringAndroid && <T size={13} muted>Este evento repete-se. Aqui pode mudar o título, o local, as notas e o aviso; o dia e a hora mudam-se na app de calendário.</T>}
         <Field placeholder="Local (opcional)" value={location} onChangeText={setLocation} accessibilityLabel="Local do evento" />
-        <Field placeholder="Notas (opcional)" value={notes} onChangeText={setNotes} multiline accessibilityLabel="Notas do evento" style={{ minHeight: 80, paddingTop: 14, textAlignVertical: 'top' }} />
+        <Field placeholder="Notas (opcional)" value={notes} onChangeText={setNotes} multiline accessibilityLabel="Notas do evento" style={{ minHeight: 80, paddingTop: 16, textAlignVertical: 'top' }} />
         <T size={13} muted weight="600">Aviso</T>
         <Chips>{AVISOS.map((a) => <Chip key={a.label} label={a.label} active={aviso === a.min} onPress={() => setAviso(a.min)} />)}</Chips>
         {!ev && calendars.length > 1 && (
@@ -389,7 +389,7 @@ function Detalhe({ ev, onClose, onEdit, onDeleted }: { ev: Ev | null; onClose: (
   const apagar = () => {
     if (!ev) return;
     const aviso = ev.recurring ? ' Este evento repete-se: só esta ocorrência é apagada.' : '';
-    Alert.alert('Apagar evento', `Apagar "${ev.title}" do calendário do aparelho? Não é possível desfazer.${aviso}`, [
+    alerta('Apagar evento', `Apagar "${ev.title}" do calendário do aparelho? Não é possível desfazer.${aviso}`, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Apagar', style: 'destructive', onPress: async () => {
@@ -399,7 +399,7 @@ function Detalhe({ ev, onClose, onEdit, onDeleted }: { ev: Ev | null; onClose: (
             onDeleted();
           } catch {
             setBusy(false);
-            Alert.alert('Não foi possível apagar', 'O calendário do aparelho recusou a alteração. Tente de novo ou apague o evento na app de calendário.');
+            alerta('Não foi possível apagar', 'O calendário do aparelho recusou a alteração. Tente de novo ou apague o evento na app de calendário.');
           }
         },
       },
@@ -408,7 +408,7 @@ function Detalhe({ ev, onClose, onEdit, onDeleted }: { ev: Ev | null; onClose: (
   return (
     <Sheet visible={!!ev} onClose={onClose} style={{ gap: 12, maxHeight: '85%' }}>
       {ev && (<>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: ev.color || theme.accent }} />
           <Dot size={22} style={{ flex: 1 }} numberOfLines={2}>{ev.title}</Dot>
         </View>
@@ -432,7 +432,7 @@ function Detalhe({ ev, onClose, onEdit, onDeleted }: { ev: Ev | null; onClose: (
           )}
           {!ev.editable && <T size={13} muted>Este calendário só permite leitura.</T>}
         </ScrollView>
-        <View style={{ gap: 8, marginTop: 6 }}>
+        <View style={{ gap: 8, marginTop: 8 }}>
           {ev.editable && <Button kind="solid" label="Editar" onPress={() => onEdit(ev)} disabled={busy} />}
           {ev.editable && <Button kind="accent" label={busy ? 'A apagar' : ev.recurring ? 'Apagar esta ocorrência' : 'Apagar evento'} onPress={apagar} disabled={busy} />}
           <Button kind="ghost" label="Fechar" onPress={onClose} />

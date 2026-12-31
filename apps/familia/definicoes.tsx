@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
-import { Button, Card, Chip, Chips, Field, Row, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Field, Row, Screen, SectionTitle, T } from '@nothing/ui/componentes';
 import { familiaActual, mudarNomeFamilia, mudarRetencao, useFamilia } from '@nothing/services/familia/familia';
 import { Mensagens, Principios, useAccao } from './comum';
 

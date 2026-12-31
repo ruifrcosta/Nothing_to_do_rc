@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Image, View, useWindowDimensions } from 'react-native';
+import { Image, View, useWindowDimensions } from 'react-native';
 import type { ScreenProps } from '@nothing/core/registry';
 import { getJson } from '@nothing/core/http';
 import { chat, useLlm } from '@nothing/core/llm';
@@ -7,7 +7,7 @@ import { load, save } from '@nothing/core/storage';
 import { useResource } from '@nothing/core/useResource';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, Field, Loading, Row, Screen, SearchField, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
+import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, Field, Loading, Row, Screen, SearchField, SectionTitle, Sheet, T, tap, alerta } from '@nothing/ui/componentes';
 import { Group, Labeled, Line, fmtDay, isoOf, uid } from '@nothing/services/productivity/shared';
 import { displayName, pickExercise, quickLog, removeLoggedSet, useWorkout, type ExKind, type ExRef, type PickTarget } from '../store';
 import { recordsFor } from '../logica/progressao';
@@ -184,10 +184,10 @@ export function ExercicioLivre({ params }: ScreenProps) {
   const add = () => {
     const r = Math.max(0, parseInt(reps, 10) || 0);
     const k = Math.max(0, parseFloat(kg.replace(',', '.')) || 0);
-    if (!r) { Alert.alert('Faltam as repetições', 'Escreva quantas repetições fez.'); return; }
+    if (!r) { alerta('Faltam as repetições', 'Escreva quantas repetições fez.'); return; }
     const pr = quickLog(ref, { reps: r, kg: k, seconds: 0, km: 0 });
     tap('success');
-    if (pr) Alert.alert('Novo recorde', `${displayName(ex)}: ${r} repetições${k ? ` com ${String(k).replace('.', ',')} kg` : ''}.`);
+    if (pr) alerta('Novo recorde', `${displayName(ex)}: ${r} repetições${k ? ` com ${String(k).replace('.', ',')} kg` : ''}.`);
   };
   const fav = favs.includes(ex.id);
   const toSession = () => { pickExercise({ kind: 'session' }, ref); go('workout', 'agora'); };
@@ -200,18 +200,18 @@ export function ExercicioLivre({ params }: ScreenProps) {
       {!!ex.secondaryMuscles.length && <T size={13} muted>{`Também trabalha: ${ex.secondaryMuscles.map(musc).join(', ')}`}</T>}
       <Button label={w.active ? 'Juntar ao treino em curso' : 'Começar treino com este'} onPress={toSession} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button kind="ghost" label="Pôr numa rotina" onPress={() => (w.routines.length ? setRoutinePick(true) : Alert.alert('Sem rotinas', 'Crie primeiro uma rotina no separador Planos.'))} style={{ flex: 1 }} />
+        <Button kind="ghost" label="Pôr numa rotina" onPress={() => (w.routines.length ? setRoutinePick(true) : alerta('Sem rotinas', 'Crie primeiro uma rotina no separador Planos.'))} style={{ flex: 1 }} />
         <Button kind="ghost" label={fav ? 'Tirar dos favoritos' : 'Favorito'} onPress={() => toggle(ex.id)} style={{ flex: 1 }} />
       </View>
       <Card>
         <Dot size={18}>Registar série</Dot>
         <T size={12} muted style={{ marginTop: 4 }}>Fica no treino livre de hoje, com o histórico e os recordes.</T>
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+        <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
           <View style={{ flex: 1 }}><T size={12} muted>Repetições</T><Field value={reps} onChangeText={setReps} keyboardType="number-pad" accessibilityLabel="Repetições" /></View>
           <View style={{ flex: 1 }}><T size={12} muted>Carga (kg)</T><Field value={kg} onChangeText={setKg} keyboardType="decimal-pad" accessibilityLabel="Carga em quilos" /></View>
         </View>
-        <Button kind="accent" label="Guardar série" onPress={add} style={{ marginTop: 10 }} />
-        {(records.kg > 0 || records.reps > 0) && <T size={13} muted style={{ marginTop: 10 }}>{records.kg ? `Melhor carga: ${String(records.kg).replace('.', ',')} kg${records.rm ? `, 1RM estimado ${String(Math.round(records.rm * 10) / 10).replace('.', ',')} kg` : ''}` : `Mais repetições: ${records.reps}`}</T>}
+        <Button kind="accent" label="Guardar série" onPress={add} style={{ marginTop: 12 }} />
+        {(records.kg > 0 || records.reps > 0) && <T size={13} muted style={{ marginTop: 12 }}>{records.kg ? `Melhor carga: ${String(records.kg).replace('.', ',')} kg${records.rm ? `, 1RM estimado ${String(Math.round(records.rm * 10) / 10).replace('.', ',')} kg` : ''}` : `Mais repetições: ${records.reps}`}</T>}
       </Card>
       {logged.length > 0 && (
         <>
@@ -220,7 +220,7 @@ export function ExercicioLivre({ params }: ScreenProps) {
             {logged.slice(0, 10).map(({ s, e, st, i }, n, arr) => (
               <Line key={`${s.id}-${e.uid}-${i}`} last={n === arr.length - 1} title={`${st.reps} repetições${st.kg ? `, ${String(st.kg).replace('.', ',')} kg` : ''}`} subtitle={`${fmtDay(isoOf(new Date(s.startedAt)))}, ${s.name}`}
                 right={st.pr ? <T size={12} weight="700" style={{ color: theme.accent }}>recorde</T> : undefined}
-                onLongPress={() => Alert.alert('Apagar esta série?', 'Sai do histórico e dos recordes.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => removeLoggedSet(s.id, e.uid, i) }])} />
+                onLongPress={() => alerta('Apagar esta série?', 'Sai do histórico e dos recordes.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => removeLoggedSet(s.id, e.uid, i) }])} />
             ))}
           </Group>
           <T size={12} muted>Mantenha uma série premida para a apagar.</T>

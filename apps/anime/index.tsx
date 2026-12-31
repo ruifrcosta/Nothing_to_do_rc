@@ -4,7 +4,7 @@ import { registerModule, type ScreenProps } from '@nothing/core/registry';
 import { useResource, type ResourceState } from '@nothing/core/useResource';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Attribution, Button, Card, Chip, Chips, Dot, DotArt, EmptyState, ErrorState, IconButton, Loading, Screen, SearchField, SectionTitle, SourceNote, T, tap } from '@nothing/ui/kit';
+import { Attribution, Button, Card, Chip, Chips, Dot, DotArt, EmptyState, ErrorState, IconButton, Loading, Screen, SearchField, SectionTitle, SourceNote, T, tap } from '@nothing/ui/componentes';
 import {
   alSchedule, alSearch, currentSeason, detail, mdOfficialFor, search, SEASON_PT, seasonal, shiftSeason, topList, trending,
   type Airing, type Kind, type LinkItem, type Media, type Season,
@@ -71,7 +71,7 @@ function MediaLine({ m, subtitle, right, last, onPress }: { m: { title: string; 
   const { theme } = useTheme();
   return (
     <Pressable onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={[m.title, subtitle].filter(Boolean).join(', ')}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10, minHeight: 64, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 12, minHeight: 64, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
       <Poster uri={m.cover} seed={m.title} width={48} radius={10} />
       <View style={{ flex: 1, gap: 2 }}>
         <T size={16} weight="600" numberOfLines={2}>{m.title}</T>
@@ -228,7 +228,7 @@ function NextHero({ entries }: { entries: Record<string, Entry> }) {
     <Card onPress={() => go('anime', 'ficha', { id: e.id, title: e.title })} accessibilityLabel={`${e.title}. Abrir a ficha`}>
       <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
         <Poster uri={e.cover} seed={e.title} width={88} radius={16} />
-        <View style={{ flex: 1, gap: 6 }}>
+        <View style={{ flex: 1, gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />
             <T size={13} muted weight="600">{next ? 'Próximo episódio' : e.kind === 'anime' ? 'Continuar a ver' : 'Continuar a ler'}</T>
@@ -388,7 +388,7 @@ function LinkRows({ items, empty }: { items: LinkItem[]; empty: string }) {
     <View>
       {items.map((l, i) => (
         <Pressable key={`${l.site}${l.url}`} onPress={() => { tap(); openOfficial(l.url); }} accessibilityRole="link" accessibilityLabel={`Abrir ${l.site}`}
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 10, borderBottomWidth: i === items.length - 1 ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 12, borderBottomWidth: i === items.length - 1 ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
           <View style={{ flex: 1 }}>
             <T size={16} weight="600">{l.site}</T>
@@ -466,7 +466,7 @@ function Detail({ params }: ScreenProps) {
           <Card>
             <View style={{ flexDirection: 'row', gap: 16 }}>
               <Poster uri={m.cover} seed={m.title} width={116} radius={18} />
-              <View style={{ flex: 1, gap: 6, justifyContent: 'center' }}>
+              <View style={{ flex: 1, gap: 8, justifyContent: 'center' }}>
                 <Dot size={28} numberOfLines={4} style={{ letterSpacing: 0 }}>{m.title}</Dot>
                 {!!m.native && m.native !== m.title && <T size={14} muted numberOfLines={2}>{m.native}</T>}
                 <T size={14} muted>{[m.format, m.season && m.year ? `${m.season} ${m.year}` : m.year ? String(m.year) : '', m.status].filter(Boolean).join(', ')}</T>
@@ -576,8 +576,8 @@ function AnimeCard() {
     <Card onPress={() => go('anime')} accessibilityLabel="Abrir Anime e manga">
       <T size={13} muted weight="600">Próximos episódios</T>
       {next.length ? next.map((e) => (
-        <T key={e.id} size={15} numberOfLines={1} style={{ marginTop: 6 }}>{`${e.title}: episódio ${e.next!.episode}, ${whenLabel(e.next!.at)}`}</T>
-      )) : <T size={15} muted style={{ marginTop: 6 }}>Junte séries à lista A ver para saber quando estreiam.</T>}
+        <T key={e.id} size={15} numberOfLines={1} style={{ marginTop: 8 }}>{`${e.title}: episódio ${e.next!.episode}, ${whenLabel(e.next!.at)}`}</T>
+      )) : <T size={15} muted style={{ marginTop: 8 }}>Junte séries à lista A ver para saber quando estreiam.</T>}
     </Card>
   );
 }

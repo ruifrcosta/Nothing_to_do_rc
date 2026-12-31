@@ -2,7 +2,7 @@ import React, { memo, useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
 import { Ponto } from '@nothing/native';
-import { Dot, T, tap } from '@nothing/ui/kit';
+import { Dot, T, tap, MEDIA } from '@nothing/ui/componentes';
 import { openSetup } from '@nothing/services/setup/store';
 import { useWallet, balanceOf, money } from '@nothing/app-carteira/store';
 import { setViewerList } from '@nothing/app-ficheiros/media';
@@ -35,13 +35,13 @@ const PorLer = memo(function PorLer({ w, h, height, theme }: WProps) {
     );
   }
   return (
-    <View style={{ flex: 1, padding: 14, gap: 6 }}>
+    <View style={{ flex: 1, padding: 16, gap: 8 }}>
       <Pressable onPress={() => go('chat')} accessibilityRole="button" accessibilityLabel="Abrir as Conversas" style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <Label accent={total > 0}>Por ler</Label><T size={12} muted>{String(total)}</T>
       </Pressable>
       {!unread.length && <T size={13} muted>Está tudo lido.</T>}
       {unread.slice(0, h * 2 - 1).map((c) => (
-        <Pressable key={c.conversation_id} onPress={() => go('chat')} accessibilityRole="button" accessibilityLabel={`${c.title ?? c.other_name ?? 'Conversa'}, ${c.unread} por ler`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Pressable key={c.conversation_id} onPress={() => go('chat')} accessibilityRole="button" accessibilityLabel={`${c.title ?? c.other_name ?? 'Conversa'}, ${c.unread} por ler`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: theme.invert, alignItems: 'center', justifyContent: 'center' }}><T size={11} weight="700" style={{ color: theme.onInvert }}>{initials(c.title ?? c.other_name ?? '')}</T></View>
           <View style={{ flex: 1 }}>
             <T size={13} weight="600" numberOfLines={1}>{c.title ?? c.other_name ?? 'Conversa'}</T>
@@ -96,7 +96,7 @@ const CarteiraMes = memo(function CarteiraMes({ w, h, height, theme }: WProps) {
   if (!wl.ready) return <View style={{ flex: 1 }} />;
   if (!wl.accounts.length) return <Invite title="Carteira" hint="Crie uma conta para ver o saldo aqui." icon="carteira" compact={w < 2} onPress={() => go('wallet')} />;
   return (
-    <Tap onPress={() => go('wallet')} label={`Saldo ${money(data.total, data.base)}, despesas do mês ${money(data.spent, data.base)}`} style={{ padding: 14, justifyContent: 'space-between', gap: 4 }}>
+    <Tap onPress={() => go('wallet')} label={`Saldo ${money(data.total, data.base)}, despesas do mês ${money(data.spent, data.base)}`} style={{ padding: 16, justifyContent: 'space-between', gap: 4 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Label accent>Carteira</Label>{data.others > 0 && <T size={11} muted>{`+${data.others} noutras moedas`}</T>}</View>
       <BigNum value={money(data.total, data.base)} size={Math.min(26, height * (h >= 2 ? 0.17 : 0.3))} />
       <T size={12} muted numberOfLines={1}>{`Gasto este mês: ${money(data.spent, data.base)}`}</T>
@@ -115,10 +115,10 @@ const FicheirosRecentes = memo(function FicheirosRecentes({ w, h, theme }: WProp
   if (!files.value) return <Invite title="Ficheiros recentes" hint="Autorize o acesso aos ficheiros." icon="ficheiro" compact={w < 2} onPress={() => { if (!openSetup('multimedia')) go('files'); }} />;
   if (!files.value.length) return <Invite title="Sem documentos recentes" icon="ficheiro" compact={w < 2} onPress={() => go('files')} />;
   return (
-    <View style={{ flex: 1, padding: 14, gap: 6 }}>
+    <View style={{ flex: 1, padding: 16, gap: 8 }}>
       <Pressable onPress={() => go('files')} accessibilityRole="button" accessibilityLabel="Abrir os Ficheiros"><Label accent>Recentes</Label></Pressable>
       {files.value.slice(0, Math.max(1, h * 2 - 1)).map((f) => (
-        <Pressable key={f.id} onPress={() => go('files', f.mime === 'application/pdf' ? 'pdf' : 'index', f.mime === 'application/pdf' ? { uri: f.uri, title: f.name.replace(/\.pdf$/i, '') } : {})} accessibilityRole="button" accessibilityLabel={f.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 30 }}>
+        <Pressable key={f.id} onPress={() => go('files', f.mime === 'application/pdf' ? 'pdf' : 'index', f.mime === 'application/pdf' ? { uri: f.uri, title: f.name.replace(/\.pdf$/i, '') } : {})} accessibilityRole="button" accessibilityLabel={f.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 30 }}>
           <Icon name="ficheiro" size={16} color={theme.muted} />
           <T size={13} numberOfLines={1} style={{ flex: 1 }}>{f.name}</T>
           {w >= 4 && <T size={11} muted>{new Date(f.modified).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' })}</T>}
@@ -144,7 +144,7 @@ const FotoDia = memo(function FotoDia({ w, width, height }: WProps) {
   return (
     <Tap onPress={() => { setViewerList(list ?? [pick]); go('files', 'foto', { uri: pick.uri }); }} label="Fotografia do dia. Abrir na Galeria" style={{ padding: 0 }}>
       <Image source={{ uri: pick.uri }} style={{ width, height }} resizeMode="cover" accessibilityIgnoresInvertColors />
-      {w >= 2 && <View style={{ position: 'absolute', left: 12, bottom: 10, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.45)' }}><T size={11} style={{ color: '#FFFFFF' }}>{new Date(pick.taken || pick.modified).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' })}</T></View>}
+      {w >= 2 && <View style={{ position: 'absolute', left: 12, bottom: 10, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.45)' }}><T size={11} style={{ color: MEDIA.texto }}>{new Date(pick.taken || pick.modified).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' })}</T></View>}
     </Tap>
   );
 });
@@ -193,7 +193,7 @@ const Atalhos = memo(function Atalhos({ w, h, width, theme }: WProps) {
   const cols = w >= 4 ? 4 : 2;
   const size = Math.min(56, (width - 24) / cols - 12);
   return (
-    <View style={{ flex: 1, padding: 10, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'space-around', rowGap: 6 }}>
+    <View style={{ flex: 1, padding: 12, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'space-around', rowGap: 8 }}>
       {toggles.slice(0, n).map((t) => (
         <Pressable key={t.id} onPress={() => { tap('light'); t.run(); }} {...press} accessibilityRole="switch" accessibilityState={{ checked: !!t.on }} accessibilityLabel={t.label}
           style={{ width: (width - 20) / cols, alignItems: 'center', gap: 4 }}>
@@ -212,7 +212,7 @@ const Rede = memo(function Rede({ w, theme }: WProps) {
   const kind = s?.network ?? 'unknown';
   const label = kind === 'wifi' ? 'Wi-Fi' : kind === 'mobile' ? 'Dados móveis' : kind === 'ethernet' ? 'Cabo' : kind === 'none' ? 'Sem rede' : s?.airplane ? 'Modo de avião' : 'Rede';
   return (
-    <Tap onPress={() => { try { Ponto?.openPanel('internet'); } catch {} }} label={`Ligação: ${label}`} style={{ padding: 12, flexDirection: w >= 2 ? 'row' : 'column', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+    <Tap onPress={() => { try { Ponto?.openPanel('internet'); } catch {} }} label={`Ligação: ${label}`} style={{ padding: 12, flexDirection: w >= 2 ? 'row' : 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
       <Icon name="rede" size={22} color={kind === 'none' ? theme.accent : theme.ink} />
       <View style={{ alignItems: w >= 2 ? 'flex-start' : 'center' }}>
         <T size={w >= 2 ? 14 : 11} weight="600" numberOfLines={1}>{label}</T>
@@ -230,7 +230,7 @@ const Espaco = memo(function Espaco({ w, h, theme }: WProps) {
   if (!st.value) return <Invite title="Espaço do NOTHING" hint="Disponível na app instalada no Android." icon="disco" compact={w < 2} />;
   const total = st.value.cache + st.value.data;
   return (
-    <Tap onPress={() => go(null, 'settings', { section: 'desempenho' })} label={`O NOTHING ocupa ${mb(total)}, ${mb(st.value.cache)} em cache`} style={{ padding: 14, justifyContent: 'space-between' }}>
+    <Tap onPress={() => go(null, 'settings', { section: 'desempenho' })} label={`O NOTHING ocupa ${mb(total)}, ${mb(st.value.cache)} em cache`} style={{ padding: 16, justifyContent: 'space-between' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="disco" size={16} />{w >= 2 && <Label>Espaço do NOTHING</Label>}</View>
       <BigNum value={mb(total)} size={h >= 2 ? 26 : 20} />
       {w >= 2 && <><Progress value={total ? st.value.cache / total : 0} color={theme.ink} /><T size={11} muted>{`${mb(st.value.cache)} em cache, ${mb(st.value.data)} em dados`}</T></>}
@@ -245,7 +245,7 @@ const Anuncios = memo(function Anuncios({ w, h, height, theme }: WProps) {
   if (!ad.value) return <Invite title="Bloqueio de anúncios" hint="Disponível na app instalada no Android." icon="escudo" compact={w < 2} />;
   if (!ad.value.running) return <Invite title="Bloqueio desligado" hint="Toque para o ligar nas definições." icon="escudo" compact={w < 2} onPress={() => { if (!openSetup('vpn')) go(null, 'settings', { section: 'anuncios' }); }} />;
   return (
-    <Tap onPress={() => go(null, 'settings', { section: 'anuncios' })} label={`${ad.value.today} anúncios bloqueados hoje`} style={{ padding: 14, justifyContent: 'space-between', alignItems: w >= 2 ? 'flex-start' : 'center' }}>
+    <Tap onPress={() => go(null, 'settings', { section: 'anuncios' })} label={`${ad.value.today} anúncios bloqueados hoje`} style={{ padding: 16, justifyContent: 'space-between', alignItems: w >= 2 ? 'flex-start' : 'center' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="escudo" size={16} color={theme.accent} />{w >= 2 && <Label>Anúncios bloqueados</Label>}</View>
       <BigNum value={ad.value.today.toLocaleString('pt-PT')} size={Math.min(32, height * (h >= 2 ? 0.26 : 0.36))} />
       <T size={11} muted numberOfLines={1}>{w >= 2 ? `hoje, ${ad.value.total.toLocaleString('pt-PT')} no total` : 'hoje'}</T>

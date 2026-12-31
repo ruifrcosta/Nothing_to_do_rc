@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, AppState, Text, View } from 'react-native';
+import { AppState, Text, View } from 'react-native';
 import { shade, type CentroEstadoNative, type CentroOpcoes, type CentroTemaPayload, type CentroZona } from '@nothing/native/centro';
 import { useTheme } from '@nothing/core/theme';
 import { useNav } from '@nothing/core/nav';
@@ -8,7 +8,7 @@ import { registerSetupProvider } from '@nothing/services/setup';
 import {
   MODO_TEXTO, centroPronto, definirPaletaSegueTema, iniciarTemaDoCentro, paletaSegueTema, reenviarTemaDoCentro, resumoCentro, temaParaCentro,
 } from '@nothing/services/centro';
-import { Button, Card, Chip, Chips, Row, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Row, Screen, SectionTitle, T, alerta, SwitchRow } from '@nothing/ui/componentes';
 
 /*
  * Centro do NOTHING nas Definições (Notificações e atalhos) e em nothingapp://m/ponto/centro (botão das
@@ -41,9 +41,9 @@ function useEstado(): [CentroEstadoNative | null, () => void] {
 
 const ZONAS: [CentroZona, string][] = [['toda', 'Toda a largura'], ['esquerda', 'Metade esquerda'], ['direita', 'Metade direita']];
 
-/** Linha com um interruptor em forma de etiqueta. */
+/** Linha com interruptor. */
 function Interruptor({ title, subtitle, value, onChange }: { title: string; subtitle?: string; value: boolean; onChange: (v: boolean) => void }) {
-  return <Row title={title} subtitle={subtitle} right={<Chip label={value ? 'Ligado' : 'Desligado'} active={value} onPress={() => onChange(!value)} />} onPress={() => onChange(!value)} />;
+  return <SwitchRow title={title} subtitle={subtitle} value={value} onValueChange={onChange} />;
 }
 
 /**
@@ -72,21 +72,21 @@ export function CentroPreview({ p }: { p: CentroTemaPayload }) {
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
         <View>
           <Text style={{ color: p.tinta, fontSize: 30, fontFamily: titulo, fontWeight: titulo ? undefined : '700' }}>09:41</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text style={{ color: p.apagado, fontSize: 11 }}>segunda-feira</Text>
             <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: p.destaque }} />
             <Text style={{ color: p.apagado, fontSize: 11 }}>87 %</Text>
           </View>
         </View>
-        <View style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: p.pilula ? 999 : p.raioS, borderWidth: 1, borderColor: p.linha }}>
+        <View style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: p.pilula ? 999 : p.raioS, borderWidth: 1, borderColor: p.linha }}>
           <Text style={{ color: p.tinta, fontSize: 10, fontWeight: '700' }}>Android</Text>
         </View>
       </View>
-      <View style={{ flexDirection: 'row', gap: 6 }}>{mosaico('Wi-Fi', true, true)}{mosaico('Dados', false, true)}{mosaico('Lanterna', false, false)}</View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>{mosaico('Wi-Fi', true, true)}{mosaico('Dados', false, true)}{mosaico('Lanterna', false, false)}</View>
       <View style={{ height: 22 * k, borderRadius: p.pilula ? 999 : p.raioS, backgroundColor: p.superficie === 'cartao' || p.superficie === 'vidro' ? p.cartao : p.linha, overflow: 'hidden' }}>
         <View style={{ width: '62%', height: '100%', backgroundColor: p.destaque, borderRadius: p.pilula ? 999 : p.raioS }} />
       </View>
-      <View style={[{ borderRadius: raio(p.raioL), padding: 10 * k, gap: 3 }, cartao]}>
+      <View style={[{ borderRadius: raio(p.raioL), padding: 12 * k, gap: 4 }, cartao]}>
         <Text style={{ color: p.suave, fontSize: 10, fontWeight: '700' }}>Conversas, Ana</Text>
         <Text style={{ color: p.tinta, fontSize: 12, fontWeight: '700' }}>Ana</Text>
         <Text style={{ color: p.suave, fontSize: 11 }}>Chego às oito.</Text>
@@ -123,7 +123,7 @@ export function CentroProprioSettings() {
     reenviarTemaDoCentro();
     ler();
     if (!shade.status()?.servico) {
-      Alert.alert(
+      alerta(
         'Ligar o centro do NOTHING',
         'O Android só deixa uma app desenhar por cima das outras com um serviço de acessibilidade. O serviço do centro não lê o ecrã nem toca em nada. Na lista, escolha NOTHING, centro de notificações e controlo, e ligue o interruptor.',
         [{ text: 'Agora não', style: 'cancel' }, { text: 'Abrir a acessibilidade', onPress: () => shade.openSetup() }],
@@ -144,8 +144,8 @@ export function CentroProprioSettings() {
       <T size={13} muted>{resumoCentro(e)}</T>
       <Card style={{ gap: 0 }}>
         <Interruptor title="Centro do NOTHING" subtitle="Puxar do topo abre o centro do NOTHING em vez do painel do telefone" value={e.ligado} onChange={ligar} />
-        <Row title={e.servico ? 'Serviço na acessibilidade: ligado' : 'Serviço na acessibilidade: desligado'} subtitle="NOTHING, centro de notificações e controlo. Não lê o ecrã." onPress={() => shade.openSetup()} />
-        <Row title={e.acessoNotificacoes ? 'Acesso às notificações: ligado' : 'Acesso às notificações: desligado'} subtitle="Sem ele, o centro mostra só os controlos e a música" onPress={() => shade.openNotificationAccess()} />
+        <Row title="Serviço na acessibilidade" value={e.servico ? 'Ligado' : 'Desligado'} subtitle="FDAIE, centro de notificações e controlo. Não lê o ecrã." onPress={() => shade.openSetup()} />
+        <Row title="Acesso às notificações" value={e.acessoNotificacoes ? 'Ligado' : 'Desligado'} subtitle="Sem ele, o centro mostra só os controlos e a música" onPress={() => shade.openNotificationAccess()} />
         <Row title={e.escreverDefinicoes ? 'Brilho e rotação: autorizados' : 'Brilho e rotação: por autorizar'} subtitle="Modificar definições do sistema" onPress={() => shade.openWriteSettings()} />
         <Row title={e.dndAutorizado ? 'Não incomodar: autorizado' : 'Não incomodar: por autorizar'} subtitle="Para ligar o Não incomodar no centro" onPress={() => shade.openDndAccess()} />
       </Card>

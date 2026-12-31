@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
-import { Button, Field, Row, SectionTitle, T } from '@nothing/ui/kit';
+import { View } from 'react-native';
+import { Button, Field, Row, SectionTitle, T, alerta } from '@nothing/ui/componentes';
 import { carregarPerfil, comLinha, guardarPerfil, lerDeclaracao, perfilLinhas, semLinha, type Perfil } from '@nothing/services/agente/perfil';
 
 /*
@@ -43,7 +43,7 @@ export function PerfilSection() {
         ) : (
           <Row key={l.chave} title={l.texto} subtitle="Toque para corrigir, toque sem largar para apagar"
             onPress={() => setEdit({ chave: l.chave, texto: l.texto.replace(/^[^:]+:\s*/, '').replace(/^Prefere /, '') })}
-            onLongPress={() => Alert.alert('Apagar do perfil?', l.texto, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => { guardar(semLinha(p, l.chave), 'Apagado.').catch(() => {}); } }])} />
+            onLongPress={() => alerta('Apagar do perfil?', l.texto, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => { guardar(semLinha(p, l.chave), 'Apagado.').catch(() => {}); } }])} />
         )
       ))}
       <View style={{ gap: 8, paddingTop: 8 }}>

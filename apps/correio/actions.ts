@@ -1,6 +1,6 @@
-import { Alert } from 'react-native';
 import { PontoMail, mailErrorMessage } from '@nothing/native/mail';
 import { patchItem, refreshInboxes, ROLE_LABEL, type Item } from './store';
+import { alerta } from '@nothing/ui/componentes';
 
 export type MailAction = 'archive' | 'delete' | 'seen' | 'unseen' | 'flag' | 'unflag';
 
@@ -21,7 +21,7 @@ export async function runAction(item: Item, kind: MailAction, local?: (patch: Pa
     else await PontoMail.flag(item.accountId, item.folder, uids, kind === 'flag');
     return true;
   } catch (e) {
-    Alert.alert('Não foi possível concluir', mailErrorMessage(e));
+    alerta('Não foi possível concluir', mailErrorMessage(e));
     // Repõe a verdade do servidor.
     refreshInboxes({ only: item.accountId });
     local?.({ ...item });

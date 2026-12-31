@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { openInside } from '@nothing/core/openInside';
 import { WebView as RNWebView } from 'react-native-webview';
 import { PontoMail, mailErrorMessage, type MailAttachment, type MailMessage } from '@nothing/native/mail';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Dot, EmptyState, ErrorState, Loading, Screen, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Dot, EmptyState, ErrorState, Loading, Screen, T, tap, alerta, MEDIA } from '@nothing/ui/componentes';
 import { runAction } from './actions';
 import { accountById, isTrusted, longDate, patchItem, personFull, personName, sizeLabel, trust, type Item } from './store';
 import { Avatar, confirmForever } from './ui';
@@ -82,7 +82,7 @@ export function MessageScreen({ params }: { params: Record<string, any> }) {
       return;
     }
     // Ligações do email abrem dentro do NOTHING; chamadas seguem para o telefone; outras apps só com escolha.
-    if (!openInside(url)) Alert.alert('Ligação não suportada', 'Esta ligação não abriu. Tente de novo.');
+    if (!openInside(url)) alerta('Ligação não suportada', 'Esta ligação não abriu. Tente de novo.');
   };
 
   const archive = async () => { if (await runAction(ref, 'archive')) back(); };
@@ -106,9 +106,9 @@ export function MessageScreen({ params }: { params: Record<string, any> }) {
     try {
       const r = await PontoMail.saveAttachment(id, path, uid, a.index);
       const opened = await PontoMail.openFile(r.uri, r.mime).catch(() => false);
-      if (!opened) Alert.alert('Anexo guardado', `${r.name} ficou em ${r.place}. Nenhuma app deste telefone abre este tipo de ficheiro; procure-o na app Ficheiros.`);
+      if (!opened) alerta('Anexo guardado', `${r.name} ficou em ${r.place}. Nenhuma app deste telefone abre este tipo de ficheiro; procure-o na app Ficheiros.`);
     } catch (e) {
-      Alert.alert('Não foi possível guardar o anexo', mailErrorMessage(e));
+      alerta('Não foi possível guardar o anexo', mailErrorMessage(e));
     } finally {
       setSaving(null);
     }
@@ -149,10 +149,10 @@ export function MessageScreen({ params }: { params: Record<string, any> }) {
           </View>
 
           {msg.hasRemote && !allow && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
               <T size={13} style={{ flex: 1 }}>As imagens remotas estão bloqueadas. Assim o remetente não sabe quando abriu a mensagem.</T>
-              <View style={{ gap: 6 }}>
+              <View style={{ gap: 8 }}>
                 <Pressable onPress={() => { tap(); setAllow(true); }} accessibilityRole="button" hitSlop={8} style={{ minHeight: 32, justifyContent: 'center' }}>
                   <T size={13} weight="700">Mostrar imagens</T>
                 </Pressable>
@@ -166,7 +166,7 @@ export function MessageScreen({ params }: { params: Record<string, any> }) {
           )}
 
           {doc ? (
-            <View style={{ marginHorizontal: -20, height, backgroundColor: '#FFFFFF', borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+            <View style={{ marginHorizontal: -20, height, backgroundColor: MEDIA.papel, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
               <WebView
                 onRenderProcessGone={() => {}}
                 originWhitelist={['*']}
@@ -186,7 +186,7 @@ export function MessageScreen({ params }: { params: Record<string, any> }) {
                 cacheEnabled={false}
                 thirdPartyCookiesEnabled={false}
                 domStorageEnabled={false}
-                style={{ flex: 1, backgroundColor: '#FFFFFF' }}
+                style={{ flex: 1, backgroundColor: MEDIA.papel }}
               />
             </View>
           ) : (

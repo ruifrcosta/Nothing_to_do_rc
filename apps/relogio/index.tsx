@@ -1,12 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, AppState, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { registerModule, type ScreenProps } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { load, save } from '@nothing/core/storage';
-import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Screen, SearchField, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Screen, SearchField, SectionTitle, Sheet, T, tap, alerta, Switch, Tabs } from '@nothing/ui/componentes';
 import { Group, Line } from '@nothing/services/productivity/shared';
-import { GlyphButton } from '@nothing/services/productivity/taskUi';
 import { ConfigureButton } from '@nothing/services/setup/ui';
 import { NothingRelogio } from '@nothing/native/relogio';
 import { registerSetupProvider } from '@nothing/services/setup/native';
@@ -23,6 +22,7 @@ import {
   localOffset, parseTimerInput, pauseSw, resetSw, startSw, type Stopwatch,
 } from './logic';
 import './tools';
+import { AccaoTopo } from '@nothing/services/ui-apps/topo';
 
 /*
  * Relógio do NOTHING: alarmes que tocam pelo próprio NOTHING (AlarmManager do Android, ecrã completo por cima do
@@ -80,12 +80,12 @@ function ClockWarnings() {
   if (!st.fullScreen) items.push({ title: 'Ecrã completo', text: 'Para o alarme aparecer por cima do ecrã de bloqueio, permita notificações em ecrã completo.', action: <Button kind="accent" label="Permitir" onPress={() => { NothingRelogio?.openFullScreenSettings(); }} /> });
   if (!items.length) return null;
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 12 }}>
       {items.map((x) => (
         <Card key={x.title}>
           <T size={15} weight="600">{x.title}</T>
           <T size={13} muted style={{ marginTop: 4, lineHeight: 20 }}>{x.text}</T>
-          <View style={{ flexDirection: 'row', marginTop: 10 }}>{x.action}</View>
+          <View style={{ flexDirection: 'row', marginTop: 12 }}>{x.action}</View>
         </Card>
       ))}
     </View>
@@ -103,10 +103,10 @@ function AlarmsTab() {
   const toggle = async (a: Alarm, on: boolean) => {
     tap('select');
     setAlarms((l) => (l ? l.map((x) => (x.id === a.id ? { ...x, enabled: on } : x)) : l));
-    try { setAlarms(await setAlarmEnabled(a.id, on)); } catch { Alert.alert('Não foi possível', 'O relógio não respondeu. Tente de novo.'); }
+    try { setAlarms(await setAlarmEnabled(a.id, on)); } catch { alerta('Não foi possível', 'O relógio não respondeu. Tente de novo.'); }
   };
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: 16 }}>
       <ClockWarnings />
       {/* Sem alarmes, o estado vazio já diz o que fazer; o cartão "Próximo alarme: Nenhum" repetia-o. */}
       {next && (
@@ -129,7 +129,7 @@ function AlarmsTab() {
                 tap('warn');
                 try { setAlarms(await skipNextAlarm(a.id, !a.skipAt)); } catch {}
               }}
-              right={<Switch value={a.enabled} onValueChange={(v) => toggle(a, v)} trackColor={{ true: theme.accent, false: theme.line }} thumbColor="#FFFFFF" accessibilityLabel={`Alarme das ${hhmm(a.hour, a.minute)}`} />} />
+              right={<Switch value={a.enabled} onValueChange={(v) => toggle(a, v)} label={`Alarme das ${hhmm(a.hour, a.minute)}`} />} />
           ))}
         </Group>
       )}
@@ -155,7 +155,7 @@ function TimePicker({ hour, minute, onChange }: { hour: number; minute: number; 
     </View>
   );
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 18 }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 20 }}>
       {col(String(hour).padStart(2, '0'), () => onChange((hour + 1) % 24, minute), () => onChange((hour + 23) % 24, minute), undefined, undefined, 'hora')}
       <Dot size={48}>:</Dot>
       {col(String(minute).padStart(2, '0'), () => onChange(hour, (minute + 5) % 60), () => onChange(hour, (minute + 55) % 60), () => onChange(hour, (minute + 1) % 60), () => onChange(hour, (minute + 59) % 60), 'minutos')}
@@ -193,24 +193,24 @@ function AlarmEditor({ params }: ScreenProps) {
   };
   const commit = async () => {
     setBusy(true);
-    try { await saveAlarm(a); tap('success'); back(); } catch (e) { Alert.alert('Não foi possível guardar', e instanceof Error ? e.message : 'Tente de novo.'); } finally { setBusy(false); }
+    try { await saveAlarm(a); tap('success'); back(); } catch (e) { alerta('Não foi possível guardar', e instanceof Error ? e.message : 'Tente de novo.'); } finally { setBusy(false); }
   };
-  const remove = () => Alert.alert('Apagar o alarme?', `Alarme das ${hhmm(a.hour, a.minute)}.`, [
+  const remove = () => alerta('Apagar o alarme?', `Alarme das ${hhmm(a.hour, a.minute)}.`, [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Apagar', style: 'destructive', onPress: async () => { try { await removeAlarm(a.id); } catch {} back(); } },
   ]);
   const applyTyped = () => {
     const m = /^(\d{1,2})[:h.]?(\d{2})$/.exec(typed.trim());
-    if (!m || +m[1] > 23 || +m[2] > 59) { Alert.alert('Hora inválida', 'Escreva a hora como 07:30.'); return; }
+    if (!m || +m[1] > 23 || +m[2] > 59) { alerta('Hora inválida', 'Escreva a hora como 07:30.'); return; }
     set({ hour: +m[1], minute: +m[2] });
     setTyped('');
   };
   return (
-    <Screen title={id ? 'Editar alarme' : 'Novo alarme'} right={id ? <GlyphButton name="close" label="Apagar o alarme" onPress={remove} /> : undefined}>
+    <Screen title={id ? 'Editar alarme' : 'Novo alarme'} right={id ? <AccaoTopo icon="apagar" label="Apagar o alarme" onPress={remove} /> : undefined}>
       <Card>
         <TimePicker hour={a.hour} minute={a.minute} onChange={(hour, minute) => set({ hour, minute })} />
-        <T size={13} muted style={{ textAlign: 'center', marginTop: 10 }}>{preview ? `Toca ${untilText(preview.at, now)}` : ''}</T>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, alignItems: 'center' }}>
+        <T size={13} muted style={{ textAlign: 'center', marginTop: 12 }}>{preview ? `Toca ${untilText(preview.at, now)}` : ''}</T>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, alignItems: 'center' }}>
           <Field value={typed} onChangeText={(v) => setTyped(v.replace(/[^0-9:h.]/g, '').slice(0, 5))} placeholder="Escrever a hora, 07:30" keyboardType="numbers-and-punctuation" returnKeyType="done" onSubmitEditing={applyTyped} containerStyle={{ flex: 1 }} accessibilityLabel="Escrever a hora" />
           <Button label="Usar" disabled={!typed} onPress={applyTyped} />
         </View>
@@ -222,7 +222,7 @@ function AlarmEditor({ params }: ScreenProps) {
           return (
             <Pressable key={i} onPress={() => { tap('select'); set({ days: toggleDay(a.days, i) }); }} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'][i]}
               style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? theme.accent : 'transparent', borderWidth: on ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line }}>
-              <T size={15} weight="600" style={{ color: on ? '#FFFFFF' : theme.ink }}>{d}</T>
+              <T size={15} weight="600" style={{ color: on ? theme.accentInk : theme.ink }}>{d}</T>
             </Pressable>
           );
         })}
@@ -237,8 +237,8 @@ function AlarmEditor({ params }: ScreenProps) {
       <SectionTitle>Som e vibração</SectionTitle>
       <Group>
         <Line title="Toque" subtitle={soundName} onPress={openSounds} />
-        <Line title="Vibrar" right={<Switch value={a.vibrate} onValueChange={(v) => setA({ ...a, vibrate: v })} trackColor={{ true: theme.accent, false: theme.line }} thumbColor="#FFFFFF" accessibilityLabel="Vibrar" />} />
-        <Line last title="Volume a subir aos poucos" subtitle="Começa baixo e chega ao máximo em 30 segundos" right={<Switch value={a.gradual} onValueChange={(v) => setA({ ...a, gradual: v })} trackColor={{ true: theme.accent, false: theme.line }} thumbColor="#FFFFFF" accessibilityLabel="Volume a subir aos poucos" />} />
+        <Line title="Vibrar" right={<Switch value={a.vibrate} onValueChange={(v) => setA({ ...a, vibrate: v })} label="Vibrar" />} />
+        <Line last title="Volume a subir aos poucos" subtitle="Começa baixo e chega ao máximo em 30 segundos" right={<Switch value={a.gradual} onValueChange={(v) => setA({ ...a, gradual: v })} label="Volume a subir aos poucos" />} />
       </Group>
       <SectionTitle>Adiar</SectionTitle>
       <Chips>
@@ -276,7 +276,7 @@ function WorldTab() {
   const off = localOffset(now);
   const cities = (ids ?? []).map((id) => CITIES.find((c) => c.id === id)).filter((c): c is NonNullable<typeof c> => !!c);
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: 16 }}>
       <Card>
         <Dot size={56}>{hhmm(local.getHours(), local.getMinutes())}</Dot>
         <T size={14} muted style={{ marginTop: 4 }}>{local.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}</T>
@@ -289,7 +289,7 @@ function WorldTab() {
             return (
               <Line key={c.id} last={i === cities.length - 1} title={c.name} subtitle={line ? `${line.day}, ${line.diff}` : 'Fuso desconhecido neste telefone'}
                 right={<Dot size={24}>{line?.time ?? ''}</Dot>}
-                onLongPress={() => Alert.alert('Tirar a cidade?', c.name, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Tirar', style: 'destructive', onPress: () => store((ids ?? []).filter((x) => x !== c.id)) }])} />
+                onLongPress={() => alerta('Tirar a cidade?', c.name, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Tirar', style: 'destructive', onPress: () => store((ids ?? []).filter((x) => x !== c.id)) }])} />
             );
           })}
         </Group>
@@ -331,17 +331,17 @@ function TimerTab() {
   const idle = !running && !timerPaused(t);
   const go = async (seconds: number) => {
     tap('success');
-    try { setT(await startTimer(seconds, label)); } catch { Alert.alert('Não foi possível', 'O relógio não respondeu. Tente de novo.'); }
+    try { setT(await startTimer(seconds, label)); } catch { alerta('Não foi possível', 'O relógio não respondeu. Tente de novo.'); }
   };
   const startTyped = () => {
     const s = parseTimerInput(typed);
-    if (!s) { Alert.alert('Tempo inválido', 'Escreva os minutos (10), minutos e segundos (4:30) ou horas, minutos e segundos (1:15:00).'); return; }
+    if (!s) { alerta('Tempo inválido', 'Escreva os minutos (10), minutos e segundos (4:30) ou horas, minutos e segundos (1:15:00).'); return; }
     setTyped('');
     go(s);
   };
   const frac = t.totalMs ? left / t.totalMs : 0;
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: 16 }}>
       {!clockNative() && <Card><T size={14} style={{ lineHeight: 21 }}>{NO_NATIVE}</T></Card>}
       <Card>
         <Dot size={64} style={{ textAlign: 'center', fontVariant: ['tabular-nums'] }} accessibilityLiveRegion="polite">{idle ? '0:00' : fmtLeft(left)}</Dot>
@@ -352,7 +352,7 @@ function TimerTab() {
         )}
         <T size={13} muted style={{ textAlign: 'center', marginTop: 8 }}>{running ? `${t.label ? `${t.label}, t` : 'T'}ermina às ${timeOf(t.endAt)}` : timerPaused(t) ? 'Em pausa' : 'Escolha um tempo'}</T>
         {!idle && (
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
             {running
               ? <Button label="Pausa" onPress={async () => setT(await pauseTimer())} style={{ flex: 1 }} />
               : <Button kind="accent" label="Retomar" onPress={async () => setT(await resumeTimer())} style={{ flex: 1 }} />}
@@ -385,11 +385,11 @@ function StopwatchTab() {
   const total = elapsed(s, now);
   const current = total - (s.laps.length ? s.laps[s.laps.length - 1] : 0);
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: 16 }}>
       <Card>
         <Dot size={60} style={{ textAlign: 'center', fontVariant: ['tabular-nums'] }}>{fmtStopwatch(total)}</Dot>
         {s.laps.length > 0 && <T size={14} muted style={{ textAlign: 'center', marginTop: 4, fontVariant: ['tabular-nums'] }}>{`Volta ${s.laps.length + 1}: ${fmtStopwatch(current)}`}</T>}
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
           {s.running
             ? <Button label="Volta" onPress={() => { tap('select'); store(lapSw(s, Date.now())); }} style={{ flex: 1 }} />
             : <Button kind="ghost" label="Repor" disabled={total === 0} onPress={() => { tap('warn'); store(resetSw()); }} style={{ flex: 1 }} />}
@@ -421,8 +421,8 @@ function ClockHome({ params }: ScreenProps) {
   const [tab, setTab] = useState<Tab>(initial);
   useEffect(() => { if (TABS.some((x) => x.id === params.tab)) setTab(params.tab as Tab); }, [params.tab]);
   return (
-    <Screen title="Relógio" right={tab === 'alarmes' ? <GlyphButton name="plus" label="Novo alarme" onPress={() => go('clock', 'alarme')} /> : undefined}>
-      <Chips>{TABS.map((x) => <Chip key={x.id} label={x.label} active={tab === x.id} onPress={() => setTab(x.id)} />)}</Chips>
+    <Screen title="Relógio" right={tab === 'alarmes' ? <AccaoTopo icon="plus" label="Novo alarme" onPress={() => go('clock', 'alarme')} /> : undefined}>
+      <Tabs scroll tabs={TABS.map((x) => [x.id, x.label] as [Tab, string])} value={tab} onChange={setTab} />
       {tab === 'alarmes' && <AlarmsTab />}
       {tab === 'mundial' && <WorldTab />}
       {tab === 'temporizador' && <TimerTab />}

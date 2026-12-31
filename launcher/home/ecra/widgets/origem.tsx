@@ -7,7 +7,7 @@ import { openSetup } from '@nothing/services/setup/store';
 import { useNav } from '@nothing/core/nav';
 import { usePlayer } from '@nothing/core/player';
 import { Ponto } from '@nothing/native';
-import { Dot, T, tap } from '@nothing/ui/kit';
+import { Dot, MEDIA, T, tap } from '@nothing/ui/componentes';
 import { motionReduced } from '@nothing/ui/motion';
 import { getPlace } from '@nothing/services/geo/location';
 import { describe, getWeather, type Weather } from '@nothing/services/geo/weather';
@@ -31,7 +31,8 @@ const AnalogClock = memo(function AnalogClock({ width, height, theme, opts }: WP
   const seconds = opts.seconds !== false;
   const now = useTick(seconds ? 1000 : 60000);
   const d = Math.min(width, height) - (opts.bg && opts.bg !== 'transparente' ? 16 : 0);
-  const face = theme.mode === 'dark' ? '#F2F2EF' : '#FFFFFF';
+  // Mostrador de papel com tinta escura, em qualquer tema (como um relógio de parede).
+  const face = MEDIA.papel;
   const hand = (deg: number, len: number, w: number, color: string) => (
     <View style={{ position: 'absolute', left: d / 2 - w / 2, top: d / 2 - len, width: w, height: len * 2, transform: [{ rotate: `${deg}deg` }] }}>
       <View style={{ width: w, height: len, borderRadius: w / 2, backgroundColor: color }} />
@@ -44,10 +45,10 @@ const AnalogClock = memo(function AnalogClock({ width, height, theme, opts }: WP
         {Array.from({ length: 12 }).map((_, i) => {
           const a = (i * 30 * Math.PI) / 180, r = d / 2 - d * 0.08;
           const dd = i % 3 === 0 ? d * 0.035 : d * 0.02;
-          return <View key={i} style={{ position: 'absolute', width: dd, height: dd, borderRadius: dd / 2, backgroundColor: '#111111', left: d / 2 + r * Math.sin(a) - dd / 2, top: d / 2 - r * Math.cos(a) - dd / 2 }} />;
+          return <View key={i} style={{ position: 'absolute', width: dd, height: dd, borderRadius: dd / 2, backgroundColor: MEDIA.tinta, left: d / 2 + r * Math.sin(a) - dd / 2, top: d / 2 - r * Math.cos(a) - dd / 2 }} />;
         })}
-        {hand(h * 30, d * 0.24, d * 0.035, '#111111')}
-        {hand(m * 6, d * 0.36, d * 0.025, '#111111')}
+        {hand(h * 30, d * 0.24, d * 0.035, MEDIA.tinta)}
+        {hand(m * 6, d * 0.36, d * 0.025, MEDIA.tinta)}
         {seconds && hand(s * 6, d * 0.4, Math.max(1.5, d * 0.008), theme.accent)}
         <View style={{ position: 'absolute', left: d / 2 - d * 0.03, top: d / 2 - d * 0.03, width: d * 0.06, height: d * 0.06, borderRadius: d * 0.03, backgroundColor: theme.accent }} />
       </View>
@@ -97,7 +98,7 @@ const WeatherW = memo(function WeatherW({ w, h, width, height }: WProps) {
   if (!wx && err) return <Invite title="Tempo indisponível" hint="Toque para tentar de novo." icon="sol" compact={w < 2} onPress={() => setN((x) => x + 1)} />;
   if (!wx) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', padding: 14 }}>
+      <View style={{ flex: 1, justifyContent: 'center', padding: 16 }}>
         <T muted size={13}>A ler o tempo</T>
       </View>
     );
@@ -146,10 +147,10 @@ const TorchW = memo(function TorchW({ w, width, height, theme }: WProps) {
   return (
     <Pressable onPress={() => { if (!Ponto) return; tap('light'); try { Ponto.setTorch(!on); } catch {} controlPoll.read(); }} {...press} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel="Lanterna"
       style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, borderRadius: d, backgroundColor: on ? theme.accent : 'transparent' }}>
-      <View style={{ width: d * 0.3, height: d * 0.3, borderRadius: d * 0.15, borderWidth: d * 0.04, borderColor: on ? '#FFFFFF' : theme.accent, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ width: d * 0.08, height: d * 0.08, borderRadius: d * 0.04, backgroundColor: on ? '#FFFFFF' : theme.accent }} />
+      <View style={{ width: d * 0.3, height: d * 0.3, borderRadius: d * 0.15, borderWidth: d * 0.04, borderColor: on ? theme.accentInk : theme.accent, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: d * 0.08, height: d * 0.08, borderRadius: d * 0.04, backgroundColor: on ? theme.accentInk : theme.accent }} />
       </View>
-      {w >= 2 && <T weight="600" style={{ color: on ? '#FFFFFF' : theme.ink }}>{on ? 'Lanterna ligada' : 'Lanterna'}</T>}
+      {w >= 2 && <T weight="600" style={{ color: on ? theme.accentInk : theme.ink }}>{on ? 'Lanterna ligada' : 'Lanterna'}</T>}
     </Pressable>
   );
 });
@@ -172,7 +173,7 @@ const MusicW = memo(function MusicW({ h, theme }: WProps) {
   );
   const playIcon = playing
     ? <View style={{ flexDirection: 'row', gap: 4 }}><View style={{ width: 4, height: 14, backgroundColor: theme.onInvert, borderRadius: 1 }} /><View style={{ width: 4, height: 14, backgroundColor: theme.onInvert, borderRadius: 1 }} /></View>
-    : <View style={{ marginLeft: 3, width: 0, height: 0, borderTopWidth: 8, borderBottomWidth: 8, borderLeftWidth: 13, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: theme.onInvert }} />;
+    : <View style={{ marginLeft: 4, width: 0, height: 0, borderTopWidth: 8, borderBottomWidth: 8, borderLeftWidth: 13, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: theme.onInvert }} />;
   const skip = (next: boolean) => (
     <View style={{ flexDirection: next ? 'row' : 'row-reverse', alignItems: 'center' }}>
       <View style={next
@@ -182,10 +183,10 @@ const MusicW = memo(function MusicW({ h, theme }: WProps) {
     </View>
   );
   return (
-    <Pressable onPress={() => (p.track ? go('audio', 'player') : go('audio'))} {...press} style={{ flex: 1, padding: 14, flexDirection: tall ? 'column' : 'row', alignItems: tall ? 'stretch' : 'center', justifyContent: 'space-between', gap: 10 }} accessibilityRole="button" accessibilityLabel={`${title}. Abrir a Música`}>
+    <Pressable onPress={() => (p.track ? go('audio', 'player') : go('audio'))} {...press} style={{ flex: 1, padding: 16, flexDirection: tall ? 'column' : 'row', alignItems: tall ? 'stretch' : 'center', justifyContent: 'space-between', gap: 12 }} accessibilityRole="button" accessibilityLabel={`${title}. Abrir a Música`}>
       <View style={{ flex: tall ? 0 : 1 }}>
         <Bars playing={playing} color={theme.accent} />
-        <T size={tall ? 17 : 14} weight="600" numberOfLines={tall ? 2 : 1} style={{ marginTop: 6 }}>{title}</T>
+        <T size={tall ? 17 : 14} weight="600" numberOfLines={tall ? 2 : 1} style={{ marginTop: 8 }}>{title}</T>
         <T size={12} muted numberOfLines={1}>{sub}</T>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: tall ? 'flex-end' : 'center', gap: 4 }}>
@@ -214,7 +215,7 @@ function Bars({ playing, color }: { playing: boolean; color: string }) {
     return () => { alive = false; loop?.stop(); };
   }, [playing, vals]);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 16 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 16 }}>
       {vals.map((v, i) => <Animated.View key={i} style={{ width: 4, height: 16, borderRadius: 2, backgroundColor: color, transform: [{ scaleY: v }] }} />)}
     </View>
   );
@@ -258,7 +259,7 @@ const EventW = memo(function EventW({ h, theme }: WProps) {
       <T size={12} muted style={caps}>{st.kind === 'ok' && !many ? first!.when : 'Agenda'}</T>
       {many ? (
         st.list!.slice(0, show).map((e, i, arr) => (
-          <View key={i} style={{ flexDirection: 'row', gap: 10, alignItems: 'baseline', paddingBottom: 6, borderBottomWidth: i < arr.length - 1 ? StyleSheet.hairlineWidth : 0, borderColor: theme.line }}>
+          <View key={i} style={{ flexDirection: 'row', gap: 12, alignItems: 'baseline', paddingBottom: 8, borderBottomWidth: i < arr.length - 1 ? StyleSheet.hairlineWidth : 0, borderColor: theme.line }}>
             <T size={12} muted style={{ width: 86 }} numberOfLines={1}>{e.when}</T>
             <T size={15} weight="600" numberOfLines={1} style={{ flex: 1 }}>{e.title}</T>
           </View>
@@ -338,7 +339,7 @@ const SearchW = memo(function SearchW({ theme }: WProps) {
   const { go } = useNav();
   const press = usePress();
   return (
-    <Pressable onPress={() => go(null, 'search')} {...press} accessibilityRole="search" accessibilityLabel="Pesquisar" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 10 }}>
+    <Pressable onPress={() => go(null, 'search')} {...press} accessibilityRole="search" accessibilityLabel="Pesquisar" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, gap: 12 }}>
       <View style={{ width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: theme.ink }} />
       <T muted>Pesquisar</T>
     </Pressable>

@@ -7,7 +7,7 @@ import { Animated, PanResponder, Pressable, View } from 'react-native';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import * as FS from 'expo-file-system/legacy';
 import { useTheme } from '@nothing/core/theme';
-import { T, tap } from '@nothing/ui/kit';
+import { T, tap } from '@nothing/ui/componentes';
 import { useReduceMotion } from '@nothing/ui/motion';
 import { duration, levelFromDb, recordGesture, waveform, MAX_VOICE_SECONDS, type RecordGesture } from './anexos';
 import { downloadAttachment, localCopy } from './media';
@@ -82,7 +82,7 @@ export function VoiceRecorder({ onDone, onError }: { onDone: (v: { uri: string; 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       {mode !== 'idle' && (
-        <View style={{ position: 'absolute', right: 56, bottom: 4, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.bg, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 22, borderWidth: 1, borderColor: theme.line, minWidth: 220 }} accessibilityLiveRegion="polite">
+        <View style={{ position: 'absolute', right: 56, bottom: 4, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.bg, paddingHorizontal: 12, paddingVertical: 12, borderRadius: 22, borderWidth: 1, borderColor: theme.line, minWidth: 220 }} accessibilityLiveRegion="polite">
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
           <T size={14} weight="700">{duration(secs)}</T>
           {mode === 'holding' ? (
@@ -100,8 +100,8 @@ export function VoiceRecorder({ onDone, onError }: { onDone: (v: { uri: string; 
         accessibilityActions={[{ name: 'activate', label: 'Começar a gravar com as mãos livres' }]}
         onAccessibilityAction={async () => { if (mode === 'idle') { setMode('locked'); await start(); } }}>
         <View style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: mode !== 'idle' ? theme.accent : theme.card, borderWidth: 1, borderColor: theme.line }}>
-          <View style={{ width: 12, height: 18, borderRadius: 6, borderWidth: 2, borderColor: mode !== 'idle' ? '#FFFFFF' : theme.ink }} />
-          <View style={{ width: 16, height: 2, marginTop: 2, backgroundColor: mode !== 'idle' ? '#FFFFFF' : theme.ink }} />
+          <View style={{ width: 12, height: 18, borderRadius: 6, borderWidth: 2, borderColor: mode !== 'idle' ? theme.accentInk : theme.ink }} />
+          <View style={{ width: 16, height: 2, marginTop: 2, backgroundColor: mode !== 'idle' ? theme.accentInk : theme.ink }} />
         </View>
       </Animated.View>
     </View>
@@ -130,9 +130,9 @@ export function VoicePlayer({ a, conversationId, color }: { a: Attachment; conve
   const total = a.dur ?? st.duration ?? 0;
   const progress = total ? (st.currentTime ?? 0) / total : 0;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 220 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minWidth: 220 }}>
       <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={st.playing ? 'Pausa' : 'Ouvir nota de voz'} hitSlop={6} style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.accent }}>
-        <T size={14} weight="700" style={{ color: '#FFFFFF' }}>{busy ? '...' : st.playing ? 'II' : '▶'}</T>
+        <T size={14} weight="700" style={{ color: theme.accentInk }}>{busy ? '...' : st.playing ? 'II' : '▶'}</T>
       </Pressable>
       <View style={{ flex: 1, gap: 2 }}>
         <Waveform bars={a.onda ?? []} progress={progress} color={color} />

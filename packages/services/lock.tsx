@@ -5,7 +5,7 @@ import type { SecurityInfo } from '@nothing/native';
 import { useTheme } from '@nothing/core/theme';
 import { useNav } from '@nothing/core/nav';
 import { getModule, getModules } from '@nothing/core/registry';
-import { Button, Card, Chip, Chips, Dot, Row, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, Row, SectionTitle, Sheet, T, tap, SwitchRow } from '@nothing/ui/componentes';
 import { isReduced } from '@nothing/ui/motion';
 import {
   PIN_MAX, PIN_MIN, SUGGESTED_APPS, TIMEOUTS, authenticate, hasUnlockMethod, lockNow, markUnlocked, onAppState, onLeaveProtected,
@@ -57,7 +57,7 @@ function PinKey({ label, onPress, disabled, accessibilityLabel, children }: { la
 function PinDots({ count, filled, error }: { count: number; filled: number; error: boolean }) {
   const { theme } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', gap: 14, justifyContent: 'center', minHeight: 16 }} accessibilityLabel={`${filled} de ${count} algarismos`}>
+    <View style={{ flexDirection: 'row', gap: 16, justifyContent: 'center', minHeight: 16 }} accessibilityLabel={`${filled} de ${count} algarismos`}>
       {Array.from({ length: count }, (_, i) => (
         <View key={i} style={{ width: 14, height: 14, borderRadius: 7, borderWidth: 1.5, borderColor: error ? theme.accent : i < filled ? theme.ink : theme.line, backgroundColor: i < filled ? (error ? theme.accent : theme.ink) : 'transparent' }} />
       ))}
@@ -197,7 +197,7 @@ export function LockScreen({ scope }: { scope: string }) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg, paddingTop: insets.top + 32, paddingBottom: insets.bottom + 24, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'space-between' }}>
       <View style={{ alignItems: 'center', gap: 12 }}>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
           {[0, 1, 2].map((i) => <View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === 1 ? theme.accent : theme.line }} />)}
         </View>
         <Dot size={36} accessibilityRole="header">Bloqueado</Dot>
@@ -216,7 +216,7 @@ export function LockScreen({ scope }: { scope: string }) {
           extra={canBio ? { label: bioLabel(info), onPress: bio, glyph: <PrintGlyph /> } : undefined}
         />
       ) : <View />}
-      <View style={{ alignSelf: 'stretch', gap: 10, maxWidth: 420, width: '100%' }}>
+      <View style={{ alignSelf: 'stretch', gap: 12, maxWidth: 420, width: '100%' }}>
         {canBio && <Button kind={pinSetNow ? 'ghost' : 'accent'} label={bioLabel(info)} onPress={bio} />}
         {depth > 1 && <Button kind="ghost" label="Voltar" onPress={back} />}
       </View>
@@ -278,7 +278,7 @@ export function LockLayer() {
   if (!scope || !policy.hidePreview || !session.background || session.authBusy) return null;
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', gap: 12 }]}>
-      <View style={{ flexDirection: 'row', gap: 6 }}>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
         {[0, 1, 2].map((i) => <View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === 1 ? theme.accent : theme.line }} />)}
       </View>
       <Dot size={28}>NOTHING</Dot>
@@ -414,11 +414,8 @@ export function SecuritySettings() {
   return (
     <>
       <SectionTitle>Bloqueio das apps</SectionTitle>
-      <T size={14} muted>Pede o PIN do NOTHING ou a impressão digital ao abrir as apps escolhidas e as Definições. O ecrã de bloqueio do Android continua a ser o do telefone.</T>
-      <Chips>
-        <Chip label="Ligado" active={policy.enabled} onPress={() => toggleEnabled(true)} />
-        <Chip label="Desligado" active={!policy.enabled} onPress={() => toggleEnabled(false)} />
-      </Chips>
+      <T size={14} muted>Pede o PIN do FDAIE ou a impressão digital ao abrir as apps escolhidas e as Definições. O ecrã de bloqueio do Android continua a ser o do telefone.</T>
+      <SwitchRow title="Bloquear as apps escolhidas" value={policy.enabled} onValueChange={toggleEnabled} />
       {policy.enabled && !method() && <T size={13} style={{ color: theme.accent }}>Sem PIN nem bloqueio do telefone, as apps não ficam bloqueadas. Defina um PIN abaixo.</T>}
 
       <Card>
@@ -432,7 +429,7 @@ export function SecuritySettings() {
       {info.pinSet ? (
         <Card>
           <Row title="Mudar o PIN" onPress={() => startFlow('change')} />
-          <Row title="Apagar o PIN" onPress={() => startFlow('remove')} />
+          <Row title="Apagar o PIN" destructive onPress={() => startFlow('remove')} />
         </Card>
       ) : <Button kind="accent" label="Definir PIN" onPress={() => startFlow('set')} />}
 
@@ -487,7 +484,7 @@ export function SecuritySettings() {
           <T size={14} muted style={{ textAlign: 'center' }}>{flowHint}</T>
           <T size={14} style={{ color: flowErr ? theme.accent : theme.muted, minHeight: 20, textAlign: 'center' }}>{busy ? 'A guardar' : flowMsg ?? ''}</T>
           <PinPad onSubmit={onPin} disabled={busy} error={flowErr} resetKey={round} />
-          <View style={{ alignSelf: 'stretch', gap: 10 }}>
+          <View style={{ alignSelf: 'stretch', gap: 12 }}>
             {flow?.step === 'old' && (info.deviceSecure || info.biometric === 'available') && <Button kind="ghost" label="Esqueci o PIN" onPress={forgot} />}
             <Button kind="ghost" label="Cancelar" onPress={closeFlow} />
           </View>

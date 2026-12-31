@@ -1,12 +1,12 @@
 // Conversas: estúdio de autocolantes (pontos animados, texto com as letras NOTHING e fotografias recortadas).
 // Tudo é feito e guardado no telefone, cifrado (loja.ts). Partilha-se um pacote dentro de uma conversa.
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as FS from 'expo-file-system/legacy';
 import { useTheme } from '@nothing/core/theme';
 import { FONTES, FONTE_PONTOS } from '@nothing/core/temas';
-import { Button, Card, Chip, Chips, EmptyState, Field, Row, Screen, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, EmptyState, Field, Row, Screen, SectionTitle, T, tap, alerta } from '@nothing/ui/componentes';
 import { takePhoto, PHOTO_ERROR } from '@nothing/services/camara';
 import { DOT_ANIMATIONS, SHAPES, STICKER_IMAGE_MAX, makeDotSticker, makePack, type DotAnimation, type Shape, type Sticker } from './stickers';
 import { removePack, savePack, usePacks } from './loja';
@@ -68,7 +68,7 @@ export function StickerStudio() {
     await savePack(myId, pack, target?.id);
     setPackId(pack.id); setNewPack('');
     tap('success');
-    Alert.alert('Autocolantes', `Guardado em "${pack.nome}".`);
+    alerta('Autocolantes', `Guardado em "${pack.nome}".`);
   };
 
   return (
@@ -97,7 +97,7 @@ export function StickerStudio() {
         </>
       )}
       {kind !== 'imagem' && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
           {Array.from({ length: 12 }, (_, k) => <Pressable key={k} onPress={() => setCor(k)} accessibilityRole="radio" accessibilityState={{ selected: cor === k }} accessibilityLabel={`Cor ${k + 1}`} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: swatch(k), borderWidth: cor === k ? 3 : 1, borderColor: theme.ink }} />)}
         </ScrollView>
       )}
@@ -122,7 +122,7 @@ export function StickerStudio() {
       <SectionTitle>Os seus pacotes</SectionTitle>
       {packs.length === 0 ? <EmptyState title="Ainda sem pacotes" hint="Os autocolantes ficam guardados cifrados neste telefone. Partilhe um pacote numa conversa pelo botão Mais." /> : packs.map((p) => (
         <Card key={p.id}>
-          <Row title={p.nome} subtitle={`${p.itens.length} autocolantes`} right={<Button kind="ghost" label="Apagar" onPress={() => Alert.alert('Apagar pacote?', p.nome, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => removePack(myId, p.id) }])} />} />
+          <Row title={p.nome} subtitle={`${p.itens.length} autocolantes`} right={<Button kind="ghost" label="Apagar" onPress={() => alerta('Apagar pacote?', p.nome, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => removePack(myId, p.id) }])} />} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
             {p.itens.map((st, i) => <StickerView key={i} s={st} size={64} />)}
           </View>

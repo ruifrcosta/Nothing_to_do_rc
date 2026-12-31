@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
-import { T, tap } from '@nothing/ui/kit';
+import { T, tap, Avatar as UiAvatar } from '@nothing/ui/componentes';
 import { ChatError } from '@nothing/services/neon';
 import type { Session } from './backend';
 
@@ -61,27 +61,15 @@ export const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.
 // Peças visuais
 // ---------------------------------------------------------------------------
 
-const TONES = [0.12, 0.2, 0.28, 0.36, 0.44, 0.52];
-
+/** Avatar das Conversas: o do sistema de desenho, com a cor escolhida pela pessoa (0 a 7). */
 export function Avatar({ name, colour = 0, size = 44, group = false }: { name: string; colour?: number | null; size?: number; group?: boolean }) {
-  const { theme } = useTheme();
-  const c = Math.max(0, Math.min(7, colour ?? 0));
-  const initials = (name || '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
-  const bg = c === 0 ? theme.accent : c === 1 ? theme.invert : theme.ink;
-  const fg = c === 0 ? '#FFFFFF' : c === 1 ? theme.onInvert : theme.ink;
-  return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: bg, opacity: c >= 2 ? TONES[c - 2] : 1 }]} />
-      {!!initials && <T size={Math.round(size * 0.36)} weight="700" style={{ color: fg }}>{initials}</T>}
-      {group && <View style={{ position: 'absolute', right: 2, bottom: 2, width: size * 0.22, height: size * 0.22, borderRadius: size, backgroundColor: theme.bg, borderWidth: 2, borderColor: theme.ink }} />}
-    </View>
-  );
+  return <UiAvatar name={name} tone={colour ?? 0} size={size} group={group} />;
 }
 
 export function ColourPicker({ value, onChange }: { value: number; onChange: (c: number) => void }) {
   const { theme } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }} accessibilityRole="radiogroup" accessibilityLabel="Cor das iniciais">
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }} accessibilityRole="radiogroup" accessibilityLabel="Cor das iniciais">
       {[0, 1, 2, 3, 4, 5, 6, 7].map((c) => (
         <Pressable key={c} onPress={() => { tap('select'); onChange(c); }} accessibilityRole="radio" accessibilityState={{ selected: value === c }} accessibilityLabel={`Cor ${c + 1}`} hitSlop={4}
           style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: value === c ? 2 : 0, borderColor: theme.accent }}>
@@ -101,7 +89,7 @@ export function Plus({ color }: { color: string }) {
   );
 }
 export function Dots({ color }: { color: string }) {
-  return <View style={{ flexDirection: 'row', gap: 3 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: color }} />)}</View>;
+  return <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: color }} />)}</View>;
 }
 export function Arrow({ color }: { color: string }) {
   return (

@@ -4,7 +4,7 @@ import { openInside } from '@nothing/core/openInside';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CentralScreen, beginCentralPull, centralDrag, useCentralPrefs, setCentralPrefs } from '@nothing/services/central';
 import { migrateToSystemShade, openNotificationShade, openQuickSettings, pullOpensSystem, shadeFor, systemShadeSupported } from './shade';
-import { SystemThemeSettings, usePhoneAccentSync } from './systemTheme';
+import { usePhoneAccentSync } from './systemTheme';
 import { CentroProprioSettings } from './centroProprio';
 import { shade } from '@nothing/native/centro';
 import { SafeModeNote, startSafeModeWatch } from './safeMode';
@@ -14,41 +14,36 @@ import { pinToPhone } from './recents';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getModule, getModules } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
-import { ACCENTS, ThemeOverride, useTheme, type AccentName, type ThemePref } from '@nothing/core/theme';
-import { TEMAS } from '@nothing/core/temas/catalogo';
+import { ThemeOverride, useTheme } from '@nothing/core/theme';
 import { usePlayer } from '@nothing/core/player';
 import { globalSearch, searchActions, type GroupedResults } from '@nothing/core/search';
 import { LearnSearchEmpty } from './learnUi';
 import { Ponto } from '@nothing/native';
 import { clearErrorLog, getErrorLog, type ErrorEntry } from '@nothing/core/errors';
 import { DiagSettings } from './diagUi';
-import { IconSettings } from './home/iconSettings';
-import { AmbientesSection, ConfigSection, ContrastSection, GridSection, MotionSection, WallImageSection } from './home/personalise';
+import { ConfigSection, MotionSection } from './home/personalise';
 import { DataSyncSettings } from './syncSettings';
 import { AdBlockPanel } from './adblock';
 import { limitations, useCapabilities } from '@nothing/core/capabilities';
 import { WidgetGrid, WidgetPicker, addPage, redoPages, removePage, undoPages, useHistoryState, useTick, usePages } from './home/widgets';
-import { BAR_POSITIONS, CLOCK_POSITIONS, DOCK_POSITIONS, LAYOUTS, isNewLayout, positionsOf } from './home/ecra/disposicoes';
+import { isNewLayout, positionsOf } from './home/ecra/disposicoes';
 import { ClockBlock, DockRail, FloatingBar, HiddenDock, NewLayoutHome } from './home/ecra/disposicoesUi';
-import { FundosGerados, useFundoSegueTema, useToqueNoFundo } from './home/fundosUi';
+import { useFundoSegueTema, useToqueNoFundo } from './home/fundosUi';
 import { Etiqueta, Marca, Numeral } from '@nothing/ui/assinatura';
-import { HomeGallery } from './home/ecra/galeria';
+import { AbrirPersonalizar, AmbientesSettings, IrPersonalizar, LinhaPersonalizar } from './personalizar/definicoes';
 import { WidgetFeeders } from './home/ecra/dados';
 import { DrawerOverlay, DrawerPanel, homeStyleFor, useDrawerEntries, useDrawerMotion } from './home/drawer';
 import { deleteFolder, moduleKey, removeDuplicate, useDrawer, type SortMode } from '@nothing/core/launcher';
 import { useBackIntercept } from '@nothing/core/nav';
 import { SPRING as homeSpring, isReduced as homeReduced } from '@nothing/ui/motion';
-import { applySystemWallpaper, placementFor, setWall, useWall, wallTheme } from '@nothing/core/wallpaper';
+import { placementFor, useWall, wallTheme } from '@nothing/core/wallpaper';
 import { CANAL } from '@nothing/core/solo';
 import { checkUpdate, currentVersion, lockEnabled, refreshLockScreen, setLockEnabled, useInstaller, useUpdate } from './system';
 import { clearUsage, learningEnabled, scoreNow, setLearning } from '@nothing/core/usage';
 import { isPreview } from '@nothing/core/preview';
-import { Button, Card, Chip, Chips, Dot, Field, Loading, Row, Screen, SectionTitle, Stagger, T, Glass, Sheet, setBlur, setHaptics, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, Field, Loading, Row, Screen, SectionTitle, Stagger, T, Glass, Sheet, setBlur, setHaptics, tap, alerta, aviso, Segmented, SwitchRow } from '@nothing/ui/componentes';
 import { AppIcon, AppMenu, DOCK_SPACE, Dock, ModuleIcon, useGridColumns, type MenuTarget } from './launcherUi';
-import {
-  currentHome, device, fold, isHuaweiChina, getMono, launcherAvailable, openHomeSettings, openInstalled, setMono, setPrefs, storeName, toggleHidden,
-  useInstalledApps, useIsDefaultLauncher, usePrefs, type HomeStyle,
-} from '@nothing/core/launcher';
+import { currentHome, device, fold, isHuaweiChina, getMono, launcherAvailable, openHomeSettings, openInstalled, setMono, setPrefs, storeName, toggleHidden, useInstalledApps, useIsDefaultLauncher, usePrefs, type HomeStyle } from '@nothing/core/launcher';
 import { load, save } from '@nothing/core/storage';
 import { useFadeIn } from '@nothing/ui/motion';
 import { Animated } from 'react-native';
@@ -78,23 +73,6 @@ function Clock({ big }: { big?: boolean }) {
   const hh = String(now.getHours()).padStart(2, '0'), mm = String(now.getMinutes()).padStart(2, '0');
   // Relógio da identidade: números leves e o Cursor do FDAIE entre horas e minutos (ou os dois pontos do tema).
   return <Numeral hh={hh} mm={mm} size={size} blink />;
-}
-
-const STYLES: { id: HomeStyle; label: string; desc: string }[] = LAYOUTS.map((l) => ({ id: l.id, label: l.label, desc: l.novo ? `${l.desc} ${l.umaMao}` : l.desc }));
-
-/** Escolha do estilo do ecrã inicial, ao tocar sem largar no relógio. */
-function StylePicker({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { theme } = useTheme();
-  const prefs = usePrefs();
-  if (!open) return null;
-  return (
-    <Sheet visible onClose={onClose}>
-        <Dot size={22}>Estilo do ecrã</Dot>
-        {STYLES.map((st) => (
-          <Row key={st.id} title={st.label} subtitle={st.desc} right={prefs.style === st.id ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: theme.accent }} /> : undefined} onPress={() => { setPrefs({ style: st.id }); onClose(); }} />
-        ))}
-    </Sheet>
-  );
 }
 
 type Item = { key: string; label: string; glyph?: string; image?: string | null; accent?: boolean; open: () => void; menu: MenuTarget };
@@ -129,7 +107,7 @@ function Cards() {
   const cardCols = width > 720 ? 2 : 1;
   const cards = getModules().filter((m) => m.HomeCard);
   return (
-    <View style={{ flexDirection: cardCols === 2 ? 'row' : 'column', flexWrap: 'wrap', gap: 14 }}>
+    <View style={{ flexDirection: cardCols === 2 ? 'row' : 'column', flexWrap: 'wrap', gap: 16 }}>
       {cards.map((m) => {
         const C = m.HomeCard!;
         return <View key={m.id} style={{ width: cardCols === 2 ? '48.5%' : '100%' }}><C /></View>;
@@ -503,7 +481,7 @@ function HomeInner() {
             canUndo={hist.canUndo} canRedo={hist.canRedo}
             onUndo={() => { tap('light'); undoPages(); }} onRedo={() => { tap('light'); redoPages(); }}
             onWidgets={() => { if (style !== 'widgets' && !isNewLayout(style)) setPrefs({ style: 'widgets' }); setWidgetPicker(true); }}
-            onWall={() => { setEdit(false); go(null, 'settings', { section: 'fundo' }); }}
+            onWall={() => { setEdit(false); go('ponto', 'index', { sep: 'fundo' }); }}
             onThemes={() => { setEdit(false); go('ponto'); }}
             onSettings={() => { setEdit(false); go(null, 'settings', { section: 'inicio' }); }}
             onDone={() => setEdit(false)}
@@ -511,9 +489,9 @@ function HomeInner() {
         )}
       </Animated.View>
       <AppMenu target={menu} onClose={() => setMenu(null)} />
-      <StylePicker open={picker} onClose={() => setPicker(false)} />
       <WidgetPicker open={widgetPicker} onClose={() => setWidgetPicker(false)} page={style === 'widgets' ? page : 0} />
-      <HomeGallery open={!!gallery} initial={gallery ?? 'predefinicoes'} key={gallery ?? 'fechada'} onClose={() => setGallery(null)} page={style === 'widgets' ? page : 0} />
+      {/* O estilo, a disposição, a grelha e as predefinições vivem no Personalizar (docs/PERSONALIZAR.md). */}
+      <AbrirPersonalizar pedido={gallery ?? (picker ? 'disposicao' : null)} onAberto={() => { setGallery(null); setPicker(false); setEdit(false); }} />
       <WidgetFeeders />
       <DrawerOverlay motion={motion} />
     </View>
@@ -530,7 +508,7 @@ function EditPill({ label, onPress, accent, disabled }: { label: string; onPress
   );
 }
 
-/** Barra de edição do ecrã inicial, como no One UI: fundos, temas, widgets e definições. */
+/** Barra de edição do ecrã inicial: páginas e widgets no sítio; o resto do aspecto abre o Personalizar. */
 function EditBar({ widgets, pageCount, onNewPage, onRemovePage, onStyle, onGallery, onGrid, canUndo, canRedo, onUndo, onRedo, onWidgets, onWall, onThemes, onSettings, onDone }: {
   widgets: boolean; pageCount: number; onNewPage: () => void; onRemovePage: () => void; onStyle: () => void; onGallery: () => void; onGrid: () => void;
   canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void;
@@ -545,9 +523,10 @@ function EditBar({ widgets, pageCount, onNewPage, onRemovePage, onStyle, onGalle
     if (kind === 2) return <View style={{ width: 22, flexDirection: 'row', flexWrap: 'wrap', gap: 3 }}>{[0, 1, 2, 3].map((i) => <View key={i} style={{ width: 9.5, height: 9.5, borderRadius: 3, backgroundColor: i === 3 ? theme.accent : theme.ink }} />)}</View>;
     return <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === 2 ? theme.accent : theme.ink }} />)}</View>;
   };
+  // Uma só entrada para o aspecto: Personalizar (estilo, cores, letra, fundo, ícones, widgets e disposição).
   const items = [
-    { label: 'Fundos e estilo', on: onWall },
-    { label: 'Temas', on: onThemes },
+    { label: 'Personalizar', on: onThemes },
+    { label: 'Fundo', on: onWall },
     { label: 'Widgets', on: onWidgets },
     { label: 'Definições', on: onSettings },
   ];
@@ -558,9 +537,6 @@ function EditBar({ widgets, pageCount, onNewPage, onRemovePage, onStyle, onGalle
         <EditPill label="Refazer" onPress={onRedo} disabled={!canRedo} />
         {widgets && <EditPill label="Nova página" onPress={onNewPage} />}
         {widgets && pageCount > 1 && <EditPill label="Apagar esta página" onPress={onRemovePage} />}
-        <EditPill label="Grelha e posições" onPress={onGrid} />
-        <EditPill label="Disposição" onPress={onStyle} />
-        <EditPill label="Predefinições" onPress={onGallery} />
         <EditPill label="Concluído" accent onPress={onDone} />
       </View>
       <Glass strong style={{ borderRadius: 28, width: '100%', maxWidth: 560 }}>
@@ -681,9 +657,9 @@ function UpdateBanner() {
   return (
     <Card>
       <Dot size={20}>Versão {u.version}</Dot>
-      <T size={14} muted style={{ marginTop: 6 }}>{text}</T>
-      {st === 'error' && <T size={13} style={{ marginTop: 6, color: theme.danger }}>{updateErrorText(progress.error)}</T>}
-      {note && <T size={13} muted style={{ marginTop: 6 }}>{note}</T>}
+      <T size={14} muted style={{ marginTop: 8 }}>{text}</T>
+      {st === 'error' && <T size={13} style={{ marginTop: 8, color: theme.danger }}>{updateErrorText(progress.error)}</T>}
+      {note && <T size={13} muted style={{ marginTop: 8 }}>{note}</T>}
       {st === 'confirm' && !!Ponto?.confirmUpdate && <View style={{ marginTop: 12 }}><Button kind="accent" label="Confirmar instalação" onPress={() => { if (!Ponto?.confirmUpdate?.()) setNote('O Android não abriu a confirmação. Toque em Actualizar para descarregar de novo.'); }} /></View>}
       {(st === 'idle' || st === 'error' || st === 'confirm') && <View style={{ marginTop: 12 }}><Button kind={st === 'confirm' ? 'ghost' : 'accent'} label={st === 'confirm' ? 'Descarregar de novo' : 'Actualizar'} onPress={start} /></View>}
       {st === 'installing' && <View style={{ marginTop: 12 }}><Button kind="ghost" label="Tentar de novo" onPress={start} /></View>}
@@ -734,23 +710,14 @@ const DRAWER_SORTS: { id: SortMode; label: string }[] = [{ id: 'az', label: 'A a
 function HomeSettings() {
   const { theme } = useTheme();
   const prefs = usePrefs();
+  const { go } = useNav();
   const { base, hiddenList, folders } = useDrawerEntries();
   const drawer = useDrawer();
   const showLabel = <T size={14} weight="600" style={{ color: theme.accent }}>Mostrar</T>;
   return (
     <>
-      <SectionTitle>Ecrã inicial, estilo</SectionTitle>
-      <Chips>{STYLES.map((st) => <Chip key={st.id} label={st.label} active={prefs.style === st.id} onPress={() => setPrefs({ style: st.id })} />)}</Chips>
-      <T size={13} muted>{STYLES.find((x) => x.id === prefs.style)?.desc}</T>
-      <T size={13} muted>Toque sem largar num espaço vazio do ecrã inicial para editar páginas, widgets, fundo e temas. Toque sem largar num widget para o mover, redimensionar ou remover.</T>
-      <SectionTitle>Posições</SectionTitle>
-      <T size={14} muted>Relógio</T>
-      <Chips>{CLOCK_POSITIONS.map((c) => <Chip key={c.id} label={c.label} active={positionsOf(prefs).clock === c.id} onPress={() => setPrefs({ clockPos: c.id })} />)}</Chips>
-      <T size={14} muted>Barra FDAIE</T>
-      <Chips>{BAR_POSITIONS.map((c) => <Chip key={c.id} label={c.label} active={positionsOf(prefs).bar === c.id} onPress={() => setPrefs({ barPos: c.id })} />)}</Chips>
-      <T size={14} muted>Barra de apps</T>
-      <Chips>{DOCK_POSITIONS.map((c) => <Chip key={c.id} label={c.label} active={positionsOf(prefs).dock === c.id} onPress={() => setPrefs({ dockPos: c.id })} />)}</Chips>
-      <GridSection />
+      <Row title="Disposição, grelha, posições e ícones" subtitle="No Personalizar, com pré-visualização" onPress={() => go('ponto', 'index', { sep: 'disposicao' })} />
+      <T size={13} muted>Toque sem largar num espaço vazio do ecrã inicial para editar páginas e widgets no sítio. Toque sem largar num widget para o mover, redimensionar ou remover.</T>
       <T size={14} muted>Colunas de apps na gaveta e nas grelhas</T>
       <Chips>{([0, 4, 5, 6] as const).map((v) => <Chip key={v} label={v ? String(v) : 'Automático'} active={prefs.columns === v} onPress={() => setPrefs({ columns: v })} />)}</Chips>
 
@@ -759,10 +726,7 @@ function HomeSettings() {
       <Chips>{DRAWER_SORTS.map((s) => <Chip key={s.id} label={s.label} active={prefs.sort === s.id} onPress={() => setPrefs({ sort: s.id })} />)}</Chips>
       {prefs.sort === 'recentes' && <T size={13} muted>O Android não dá a data de instalação a esta lista: conta a partir do momento em que o NOTHING viu a app pela primeira vez.</T>}
       {launcherAvailable() && (
-        <Chips>
-          <Chip label="Com separadores" active={prefs.drawerTabs} onPress={() => setPrefs({ drawerTabs: true })} />
-          <Chip label="Sem separadores" active={!prefs.drawerTabs} onPress={() => setPrefs({ drawerTabs: false })} />
-        </Chips>
+        <Segmented label="Separadores da gaveta" options={[['sim', 'Com separadores'], ['nao', 'Sem separadores']] as const} value={prefs.drawerTabs ? 'sim' : 'nao'} onChange={(k) => setPrefs({ drawerTabs: k === 'sim' })} />
       )}
       <T size={13} muted>Deslize para cima no ecrã inicial para abrir a gaveta e para baixo, no topo da lista, para a fechar. Toque sem largar numa app para a esconder, duplicar ou juntar numa pasta; arraste uma app para cima de outra para criar uma pasta.</T>
 
@@ -826,18 +790,18 @@ function LauncherSettings() {
           {isHuaweiChina(d) && (
             <Card>
               <T weight="600">{`${d?.model ?? 'Este Huawei'}: versão chinesa`}</T>
-              <T size={14} muted style={{ marginTop: 6 }}>Nos Huawei e Honor vendidos na China, a Huawei bloqueia a escolha de outro ecrã inicial desde o EMUI 9, e o HarmonyOS 4 mantém esse bloqueio. Não é uma falha do NOTHING e não há forma oficial de o contornar sem mexer no sistema.</T>
-              <T size={14} muted style={{ marginTop: 6 }}>Neste telefone, o NOTHING funciona como app: ponha o ícone do NOTHING na barra do ecrã inicial da Huawei, junte os widgets do NOTHING (toque sem largar no ecrã da Huawei, Widgets) e use os atalhos FDAIE e Música nas Definições rápidas.</T>
+              <T size={14} muted style={{ marginTop: 8 }}>Nos Huawei e Honor vendidos na China, a Huawei bloqueia a escolha de outro ecrã inicial desde o EMUI 9, e o HarmonyOS 4 mantém esse bloqueio. Não é uma falha do NOTHING e não há forma oficial de o contornar sem mexer no sistema.</T>
+              <T size={14} muted style={{ marginTop: 8 }}>Neste telefone, o NOTHING funciona como app: ponha o ícone do NOTHING na barra do ecrã inicial da Huawei, junte os widgets do NOTHING (toque sem largar no ecrã da Huawei, Widgets) e use os atalhos FDAIE e Música nas Definições rápidas.</T>
             </Card>
           )}
           {d?.isHuawei && !isHuaweiChina(d) && (
             <Card>
               <T weight="600">No Huawei</T>
-              <T size={14} muted style={{ marginTop: 6 }}>1. Definições, Apps, Apps predefinidas, Iniciador (ou Ecrã inicial): escolha NOTHING.</T>
+              <T size={14} muted style={{ marginTop: 8 }}>1. Definições, Apps, Apps predefinidas, Iniciador (ou Ecrã inicial): escolha NOTHING.</T>
               <T size={14} muted>2. Definições, Bateria, Arranque de apps: em NOTHING, desligue Gerir automaticamente e ligue as três opções.</T>
               <T size={14} muted>3. Se o Iniciador não mostrar o NOTHING, reinicie o telefone depois de instalar e volte a ver.</T>
               <T size={14} muted>4. Em alguns EMUI, a navegação por gestos só funciona com o ecrã inicial da Huawei; use os três botões.</T>
-              <T size={13} muted style={{ marginTop: 6 }}>O HarmonyOS NEXT (5.0 e seguintes) não instala APKs, por isso não pode usar o NOTHING.</T>
+              <T size={13} muted style={{ marginTop: 8 }}>O HarmonyOS NEXT (5.0 e seguintes) não instala APKs, por isso não pode usar o NOTHING.</T>
             </Card>
           )}
         </>
@@ -857,7 +821,7 @@ function DeviceLimits() {
   return (
     <Card>
       <T weight="600">{caps.hasGms ? 'Neste telefone' : 'Neste telefone, sem serviços Google'}</T>
-      {list.map((x) => <T key={x.feature} size={14} muted style={{ marginTop: 6 }}>{x.support.reason}</T>)}
+      {list.map((x) => <T key={x.feature} size={14} muted style={{ marginTop: 8 }}>{x.support.reason}</T>)}
     </Card>
   );
 }
@@ -869,95 +833,6 @@ function InternalAccess() {
     <Pressable onLongPress={() => go('catalog')} delayLongPress={2000} accessible={false}>
       <T size={12} muted>NOTHING, edição Ponto</T>
     </Pressable>
-  );
-}
-
-
-function WallpaperSettings() {
-  const { theme } = useTheme();
-  const wall = useWall();
-  const [msg, setMsg] = useState<string | null>(null);
-  const patch = wallTheme(theme, { ...wall, enabled: true });
-  if (!Ponto) return <><FundosGerados />{wall.enabled && <Button kind="ghost" label="Tirar o fundo" onPress={() => setWall({ enabled: false, local: false })} />}</>;
-  const a = wall.analysis;
-  return (
-    <>
-      <FundosGerados />
-      <WallImageSection />
-      <Button kind="ghost" label="Usar o fundo actual do Android" onPress={async () => { const ok = await applySystemWallpaper(); setMsg(ok ? 'A usar o fundo actual, com as cores que o Android extrai dele.' : 'A usar o fundo actual. Este Android não dá as cores do fundo, por isso use o modo Manual.'); }} />
-      <Chips>
-        <Chip label="Fundo visível no início" active={wall.enabled} onPress={() => setWall({ enabled: true })} />
-        <Chip label="Fundo do tema" active={!wall.enabled} onPress={() => setWall({ enabled: false })} />
-      </Chips>
-      {a && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          {[a.dominant, a.secondary, a.vivid].map((c, i) => <View key={i} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: c, borderWidth: 1, borderColor: theme.line }} />)}
-          <T size={13} muted style={{ flex: 1 }}>{`Luz ${Math.round(a.luminance * 100)}%. Widgets ${placementFor(wall) === 'baixo' ? 'em baixo, para não tapar o motivo da imagem' : 'em cima'}.`}</T>
-        </View>
-      )}
-      <SectionTitle>Cores dos widgets</SectionTitle>
-      <Chips>
-        <Chip label="Automático" active={wall.mode === 'auto'} onPress={() => setWall({ mode: 'auto' })} />
-        <Chip label="Manual" active={wall.mode === 'manual'} onPress={() => setWall({ mode: 'manual' })} />
-      </Chips>
-      {wall.mode === 'manual' && (
-        <>
-          <T size={14} muted>Superfície</T>
-          <Chips>{([['claro', 'Claro'], ['escuro', 'Escuro'], ['vidro-claro', 'Vidro claro'], ['vidro-escuro', 'Vidro escuro']] as const).map(([k, l]) => <Chip key={k} label={l} active={wall.surface === k} onPress={() => setWall({ surface: k })} />)}</Chips>
-          <T size={14} muted>Opacidade do vidro</T>
-          <Chips>{[0.4, 0.6, 0.8, 0.95].map((v) => <Chip key={v} label={`${Math.round(v * 100)}%`} active={Math.abs(wall.opacity - v) < 0.05} onPress={() => setWall({ opacity: v })} />)}</Chips>
-          <T size={14} muted>Posição dos widgets</T>
-          <Chips>{([['auto', 'Automática'], ['topo', 'Em cima'], ['baixo', 'Em baixo']] as const).map(([k, l]) => <Chip key={k} label={l} active={wall.placement === k} onPress={() => setWall({ placement: k })} />)}</Chips>
-        </>
-      )}
-      <Chips>
-        <Chip label="Destaque do tema" active={!wall.tintAccent} onPress={() => setWall({ tintAccent: false })} />
-        <Chip label="Destaque da imagem" active={wall.tintAccent} onPress={() => setWall({ tintAccent: true })} />
-      </Chips>
-      <View style={{ padding: 16, borderRadius: 24, backgroundColor: a?.dominant ?? theme.line }}>
-        <View style={{ padding: 16, borderRadius: 20, backgroundColor: patch?.card }}>
-          <T weight="600" style={{ color: patch?.ink }}>Pré-visualização</T>
-          <T size={13} style={{ color: patch?.muted }}>Assim ficam os widgets sobre esta imagem.</T>
-          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: patch?.accent, marginTop: 8 }} />
-        </View>
-      </View>
-      <ContrastSection />
-      {msg && <T size={13} muted>{msg}</T>}
-    </>
-  );
-}
-
-function AppearanceSettings() {
-  const { theme, tema, pref, setPref, accentHex, setAccentHex } = useTheme();
-  const { go } = useNav();
-  const opts: [ThemePref, string][] = [['system', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']];
-  return (
-    <>
-      <AmbientesSection />
-      <SectionTitle>Tema e estilo</SectionTitle>
-      <Row title={tema.nome} subtitle={`${TEMAS.length} temas: cores, letras, cantos, ícones, widgets e teclado`} onPress={() => go('ponto')}
-        left={<View style={{ flexDirection: 'row', gap: 3 }}>{[theme.bg, theme.card, theme.ink, theme.accent].map((c, i) => <View key={i} style={{ width: 14, height: 28, borderRadius: theme.rad(4), backgroundColor: c, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }} />)}</View>} />
-      <SectionTitle>Modo</SectionTitle>
-      <Chips>{opts.map(([v, l]) => <Chip key={v} label={l} active={pref === v} onPress={() => setPref(v)} />)}</Chips>
-      <T size={13} muted>{tema.modo === 'livre' ? 'Automático segue o modo claro ou escuro do Android.' : `O tema ${tema.nome} foi desenhado para o modo ${tema.modo}. Pode mudar o modo na mesma.`}</T>
-      <SectionTitle>Cor de destaque</SectionTitle>
-      <View style={{ flexDirection: 'row', gap: 14, flexWrap: 'wrap' }}>
-        <Pressable onPress={() => setAccentHex(null)} accessibilityRole="radio" accessibilityState={{ selected: !accentHex }} accessibilityLabel="Cor do tema"
-          style={{ width: 48, height: 48, borderRadius: 24, borderWidth: !accentHex ? 3 : 1, borderColor: !accentHex ? theme.ink : theme.line, alignItems: 'center', justifyContent: 'center' }}>
-          <T size={11} weight="600">Tema</T>
-        </Pressable>
-        {(Object.keys(ACCENTS) as AccentName[]).map((a) => (
-          <Pressable key={a} onPress={() => setAccentHex(ACCENTS[a])} accessibilityRole="radio" accessibilityState={{ selected: accentHex === ACCENTS[a] }} accessibilityLabel={a}
-            style={{ width: 48, height: 48, borderRadius: 24, borderWidth: accentHex === ACCENTS[a] ? 3 : 0, borderColor: theme.ink, alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: ACCENTS[a] }} />
-          </Pressable>
-        ))}
-      </View>
-      <T size={13} muted>A cor muda em todo o NOTHING e no teclado, ajustada para se ler bem sobre o fundo do tema. Para escolher qualquer outra cor, abra o editor em Temas. Para usar as cores do telefone, veja Aplicar ao telefone, abaixo.</T>
-      <SystemThemeSettings />
-      <SectionTitle>Fundos, ícones e widgets do Android</SectionTitle>
-      <Row title="Tema Ponto" subtitle="Fundos em pontos, ícones e widgets nativos" onPress={() => go('ponto', 'index', { tab: 'classico' })} />
-    </>
   );
 }
 
@@ -991,9 +866,9 @@ function NotificationSettings() {
       <SectionTitle>Central do NOTHING</SectionTitle>
       <T size={14} muted>Fica disponível aqui para o que o painel do telefone não tem: histórico das notificações, adiar uma notificação e o FDAIE junto da música. Já não tem botão no ecrã inicial.</T>
       <Row title="Abrir a Central" onPress={() => go(null, 'central')} />
-      <Row title={cp.edge ? 'Puxar do topo nas apps: ligado' : 'Puxar do topo nas apps: desligado'} subtitle="Abre a Central a partir da faixa logo abaixo da barra de estado, dentro das apps do NOTHING" onPress={() => setCentralPrefs({ edge: !cp.edge })} />
-      <Row title={st?.notificationAccess ? 'Acesso às notificações: ligado' : 'Acesso às notificações: desligado'} subtitle="Necessário para ver e limpar notificações e controlar a música de outras apps" onPress={() => { if (!openSetup('acesso_notificacoes')) Ponto?.openNotificationAccess(); }} />
-      <Row title={st?.dndAccess ? 'Não incomodar: autorizado' : 'Não incomodar: por autorizar'} subtitle="Permite ligar o Não incomodar a partir da Central" onPress={() => Ponto?.openDndAccess()} />
+      <SwitchRow title="Puxar do topo nas apps" subtitle="Abre a Central a partir da faixa logo abaixo da barra de estado, dentro das apps do FDAIE" value={!!cp.edge} onValueChange={(v) => setCentralPrefs({ edge: v })} />
+      <Row title="Acesso às notificações" value={st?.notificationAccess ? 'Ligado' : 'Desligado'} subtitle="Necessário para ver e limpar notificações e controlar a música de outras apps" onPress={() => { if (!openSetup('acesso_notificacoes')) Ponto?.openNotificationAccess(); }} />
+      <Row title="Não incomodar" value={st?.dndAccess ? 'Autorizado' : 'Por autorizar'} subtitle="Permite ligar o Não incomodar a partir da Central" onPress={() => Ponto?.openDndAccess()} />
       <Row title="Notificações do NOTHING" subtitle="Leitor de música e avisos da app, nas definições do Android" onPress={() => Ponto?.openAppNotifications()} />
       <SectionTitle>Definições rápidas do Android</SectionTitle>
       <T size={14} muted>Dois atalhos para o painel do Android: FDAIE e Música. Abrem o NOTHING no ecrã certo.</T>
@@ -1160,14 +1035,11 @@ function AssistantSettings() {
       <ModelManager specs={specs} refresh={refresh} />
       <Row title="Abrir o ecrã Modelos" subtitle="A mesma lista, em ecrã próprio" onPress={() => go('assistant', 'models')} />
       <SectionTitle>Voz</SectionTitle>
-      <Chips>
-        <Chip label="Respostas em voz" active={voice} onPress={() => { setVoice(true); save('fdaie:voice', true); }} />
-        <Chip label="Só texto" active={!voice} onPress={() => { setVoice(false); save('fdaie:voice', false); }} />
-      </Chips>
+      <SwitchRow title="Respostas em voz" subtitle="O FDAIE lê as respostas em voz alta. Desligado, responde só em texto." value={voice} onValueChange={(v) => { setVoice(v); save('fdaie:voice', v); }} />
       <SectionTitle>Memória</SectionTitle>
       <Row title="O que o FDAIE aprendeu" subtitle="Factos, preferências, rotinas e uso: ver, corrigir, apagar, pausar, exportar" onPress={() => go('assistant', 'aprendeu')} />
-      <Row title="Apagar a memória do FDAIE" subtitle="Esquece o que lhe pediu para lembrar" onPress={() => Alert.alert('Apagar a memória?', 'O FDAIE esquece tudo o que lhe pediu para lembrar.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => { save('fdaie:memory', []); } }])} />
-      <Row title="Apagar a conversa" subtitle="Limpa o histórico guardado no telefone" onPress={() => { save('fdaie:history', []); }} />
+      <Row title="Apagar a memória do FDAIE" destructive subtitle="Esquece o que lhe pediu para lembrar" onPress={() => alerta('Apagar a memória?', 'O FDAIE esquece tudo o que lhe pediu para lembrar.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => { save('fdaie:memory', []); } }])} />
+      <Row title="Apagar a conversa" destructive subtitle="Limpa o histórico guardado no telefone" onPress={() => alerta('Apagar a conversa?', 'O histórico da conversa com o FDAIE sai deste telefone. A memória fica.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => { save('fdaie:history', []); aviso('Conversa apagada'); } }])} />
     </>
   );
 }
@@ -1176,14 +1048,16 @@ export function SettingsScreen({ params }: { params?: { section?: string } }) {
   const { go } = useNav();
   // O diagnóstico guarda a secção aberta: um fecho nas Definições diz em que secção estava a pessoa.
   useEffect(() => { if (params?.section) markSubScreen(null, 'settings', params.section); }, [params?.section]);
+  // Aparência e Fundo e widgets passaram para o Personalizar: as ligações antigas abrem-no no separador certo.
+  if (params?.section === 'aparencia' || params?.section === 'personalizar') return <IrPersonalizar sep="estilo" />;
+  if (params?.section === 'fundo') return <IrPersonalizar sep="fundo" />;
   const section = SETTINGS_SECTIONS.find((x) => x.id === params?.section);
   if (!section) return <SettingsIndex />;
   return (
     <Screen title={section.title}>
       {section.id === 'autorizacoes' && <SetupStatusSection title={null} />}
-      {section.id === 'aparencia' && <AppearanceSettings />}
-      {section.id === 'fundo' && <WallpaperSettings />}
-      {section.id === 'inicio' && <><LauncherSettings /><AgentHomeSettings /><IconSettings /><HomeSettings /><ModuleIconSettings /></>}
+      {section.id === 'ambientes' && <AmbientesSettings />}
+      {section.id === 'inicio' && <><LauncherSettings /><AgentHomeSettings /><HomeSettings /><ModuleIconSettings /></>}
       {section.id === 'bloqueio' && <LockSettings />}
       {section.id === 'notificacoes' && <><CentroProprioSettings /><NotificationSettings />{!shade.available() && <PanelHandleSettings />}</>}
       {section.id === 'desempenho' && <PerformanceSettings />}
@@ -1202,16 +1076,17 @@ export function SettingsScreen({ params }: { params?: { section?: string } }) {
 function SettingsIndex() {
   const { go } = useNav();
   const [q, setQ] = useState('');
-  const open = (id: string) => { if (id === 'agentes') go('agentes'); else go(null, 'settings', { section: id }); };
+  const open = (id: string) => { if (id === 'agentes') go('agentes'); else if (id === 'personalizar') go('ponto'); else go(null, 'settings', { section: id }); };
   const found = q.trim() ? filterSections(SETTINGS_SECTIONS, q) : null;
   return (
     <Screen title="Definições">
       <Field placeholder="Procurar nas Definições" value={q} onChangeText={setQ} returnKeyType="search" accessibilityLabel="Procurar nas Definições" />
+      {!found && <LinhaPersonalizar />}
       {found ? (
         found.length ? (
           <Card>{found.map((x) => <Row key={x.id} title={x.title} subtitle={`${x.group}. ${x.desc}`} onPress={() => open(x.id)} />)}</Card>
         ) : <T muted>{`Nada nas Definições com "${q.trim()}". Peça ao FDAIE na barra do ecrã inicial.`}</T>
-      ) : groupSections(SETTINGS_SECTIONS, SETTINGS_GROUPS).map((g) => (
+      ) : groupSections(SETTINGS_SECTIONS.filter((x) => x.id !== 'personalizar'), SETTINGS_GROUPS).map((g) => (
         <View key={g.group} style={{ gap: 8 }}>
           {/* Mesmo título de secção que o resto das apps; os pontos cinzentos de 13 px quase não se liam.
               Um grupo com uma só linha do mesmo nome ("Sobre") dispensa o título, que só repetia a linha. */}

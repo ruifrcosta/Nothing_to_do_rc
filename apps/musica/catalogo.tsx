@@ -4,7 +4,7 @@ import type { ScreenProps } from '@nothing/core/registry';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { setQueueExtender, usePlayerState, type Track } from '@nothing/core/player';
 import { useTheme } from '@nothing/core/theme';
-import { Attribution, Button, Chip, Chips, EmptyState, ErrorState, Loading, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Attribution, Button, Chip, Chips, EmptyState, ErrorState, Loading, Screen, SectionTitle, T, SwitchRow } from '@nothing/ui/componentes';
 import { Cover, fmt, GenreTile, Grid, Hero, MediaRow, PlayButton, Shelf, Tile } from '@nothing/services/media/audioUi';
 import * as cat from '@nothing/services/musica/catalogo';
 import { toPlayerTrack, type CatAlbum, type CatTrack, type Page } from '@nothing/services/musica/esquema';
@@ -125,13 +125,13 @@ export function ExploreScreen() {
       <SectionTitle>Estados de espírito</SectionTitle>
       <Chips>{MOODS.map((m) => <Chip key={m.id} label={m.label} onPress={() => go('audio', 'cgenero', { mood: m.id })} />)}</Chips>
 
-      <SectionTitle action={<Button kind="ghost" label={allGenres ? 'Menos' : 'Todos'} onPress={() => setAllGenres(!allGenres)} style={{ minHeight: 36, paddingHorizontal: 14 }} />}>Géneros</SectionTitle>
+      <SectionTitle action={<Button kind="ghost" label={allGenres ? 'Menos' : 'Todos'} onPress={() => setAllGenres(!allGenres)} style={{ minHeight: 36, paddingHorizontal: 16 }} />}>Géneros</SectionTitle>
       <Grid>{genres.map((g) => <GenreTile key={g.id} label={g.label} hint={g.luso ? 'Lusofonia' : undefined} onPress={() => go('audio', 'cgenero', { genre: g.id })} />)}</Grid>
 
       <SectionTitle>Álbuns livres por colecção</SectionTitle>
       <Shelf>{IA_COLLECTIONS.map((c) => <Tile key={c.id} title={c.label} subtitle="Internet Archive" seed={c.label} width={140} onPress={() => go('audio', 'colecao', { collection: c.id })} />)}</Shelf>
 
-      <SectionTitle action={tops.items.length ? <Button kind="ghost" label="Tocar tudo" style={{ minHeight: 36, paddingHorizontal: 14 }} onPress={() => { playEndless(player, toTracks(tops.items), 0, (c) => cat.charts({ time: 'week' }, c), tops.next); go('audio', 'player'); }} /> : undefined}>
+      <SectionTitle action={tops.items.length ? <Button kind="ghost" label="Tocar tudo" style={{ minHeight: 36, paddingHorizontal: 16 }} onPress={() => { playEndless(player, toTracks(tops.items), 0, (c) => cat.charts({ time: 'week' }, c), tops.next); go('audio', 'player'); }} /> : undefined}>
         Em alta esta semana
       </SectionTitle>
       {!!tops.items.length && <TrackRows tracks={toTracks(tops.items.slice(0, 12))} numbered />}
@@ -342,7 +342,7 @@ const STATUS_LABEL: Record<string, string> = { fila: 'Na fila', transferir: 'A t
 function Bar({ value }: { value: number }) {
   const { theme } = useTheme();
   return (
-    <View style={{ height: 4, borderRadius: 2, backgroundColor: theme.line, overflow: 'hidden', marginTop: 6 }}>
+    <View style={{ height: 4, borderRadius: 2, backgroundColor: theme.line, overflow: 'hidden', marginTop: 8 }}>
       <View style={{ width: `${Math.max(2, value)}%`, height: 4, backgroundColor: theme.accent }} />
     </View>
   );
@@ -380,7 +380,7 @@ export function DownloadsScreen() {
         </>
       )}
 
-      <SectionTitle action={saved.length ? <Button kind="ghost" label="Tocar tudo" style={{ minHeight: 36, paddingHorizontal: 14 }} onPress={() => { player.playQueue(withLocal(saved.map((x) => x.track)), 0); go('audio', 'player'); }} /> : undefined}>No telefone</SectionTitle>
+      <SectionTitle action={saved.length ? <Button kind="ghost" label="Tocar tudo" style={{ minHeight: 36, paddingHorizontal: 16 }} onPress={() => { player.playQueue(withLocal(saved.map((x) => x.track)), 0); go('audio', 'player'); }} /> : undefined}>No telefone</SectionTitle>
       {saved.length ? (
         <View>
           {saved.map((it, i) => (
@@ -403,11 +403,7 @@ export function DownloadsScreen() {
       ) : <EmptyState title="Nada no telefone" hint="Nos três pontos de uma faixa com licença livre, escolha Transferir. Num álbum, use Transferir o álbum." action={{ label: 'Explorar o catálogo', onPress: () => go('audio', 'explorar') }} />}
 
       <SectionTitle>Opções</SectionTitle>
-      <T size={15} weight="600">Transferir as favoritas sozinho</T>
-      <Chips>
-        <Chip label="Ligado" active={s.autoLiked} onPress={() => setDownloadSettings({ autoLiked: true })} />
-        <Chip label="Desligado" active={!s.autoLiked} onPress={() => setDownloadSettings({ autoLiked: false })} />
-      </Chips>
+      <SwitchRow title="Transferir as favoritas sozinho" subtitle="As faixas com licença livre que marcar como favoritas ficam no telefone" value={s.autoLiked} onValueChange={(v) => setDownloadSettings({ autoLiked: v })} />
       <T size={15} weight="600">Transferências automáticas</T>
       <Chips>
         <Chip label="Só em Wi-Fi" active={s.wifiOnly} onPress={() => setDownloadSettings({ wifiOnly: true })} />

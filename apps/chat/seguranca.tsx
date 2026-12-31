@@ -1,11 +1,11 @@
 // Conversas: privacidade e segurança, número de segurança, telefone e denúncias.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 import type { ScreenProps } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { hasUnlockMethod, securityAvailable, securityInfo, setPolicy, usePolicy } from '@nothing/core/security';
-import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Row, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Row, Screen, SectionTitle, T, alerta, SwitchRow } from '@nothing/ui/componentes';
 import { ChatError } from '@nothing/services/neon';
 import {
   REPORT_REASONS, blockUser, clearPhone, hideConversation, isMissing, localPhone, myPhone, reportUser, serverCaps, setPhone,
@@ -21,7 +21,7 @@ import { isOffline, msgOf, useSessionValue } from './ui';
 function Digits({ lines }: { lines: string[] }) {
   const { theme } = useTheme();
   return (
-    <View style={{ gap: 6, alignItems: 'center', paddingVertical: 8 }} accessible accessibilityLabel={`Algarismos: ${lines.join(' ')}`}>
+    <View style={{ gap: 8, alignItems: 'center', paddingVertical: 8 }} accessible accessibilityLabel={`Algarismos: ${lines.join(' ')}`}>
       {lines.map((l, i) => (
         <T key={i} size={20} weight="600" selectable style={{ letterSpacing: 2, color: theme.ink, fontVariant: ['tabular-nums'] }}>{l}</T>
       ))}
@@ -30,11 +30,7 @@ function Digits({ lines }: { lines: string[] }) {
 }
 
 function Toggle({ title, subtitle, value, onChange, disabled }: { title: string; subtitle?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
-  const { theme } = useTheme();
-  return (
-    <Row title={title} subtitle={subtitle} onPress={disabled ? undefined : () => onChange(!value)}
-      right={<T size={14} weight="600" style={{ color: value ? theme.accent : theme.muted }}>{value ? 'Ligado' : 'Desligado'}</T>} />
-  );
+  return <SwitchRow title={title} subtitle={subtitle} value={value} onValueChange={onChange} disabled={disabled} />;
 }
 
 // ---------------------------------------------------------------------------
@@ -97,7 +93,7 @@ export function SecurityScreen() {
           </T>
         )}
         {(e2e.status === 'error' || e2e.status === 'off-server') && (
-          <View style={{ marginTop: 10, flexDirection: 'row' }}><Button kind="ghost" label={busy ? 'A verificar' : 'Tentar de novo'} onPress={retry} disabled={busy} /></View>
+          <View style={{ marginTop: 12, flexDirection: 'row' }}><Button kind="ghost" label={busy ? 'A verificar' : 'Tentar de novo'} onPress={retry} disabled={busy} /></View>
         )}
       </Card>
 
@@ -118,8 +114,8 @@ export function SecurityScreen() {
         ) : !ready ? <Loading /> : (
           <>
             <Toggle title="Pedir PIN ou impressão digital" subtitle="Ao abrir as Conversas e ao voltar a elas" value={locked} onChange={setLock} disabled={!canUnlock && !locked} />
-            {!canUnlock && <T size={13} muted style={{ marginTop: 6 }}>Para ligar, defina primeiro um PIN nas definições do NOTHING, em Privacidade, ou um bloqueio de ecrã no Android.</T>}
-            {locked && <T size={13} muted style={{ marginTop: 6 }}>Com o bloqueio ligado, as Conversas não aparecem nas apps recentes e não é possível fazer capturas de ecrã.</T>}
+            {!canUnlock && <T size={13} muted style={{ marginTop: 8 }}>Para ligar, defina primeiro um PIN nas definições do NOTHING, em Privacidade, ou um bloqueio de ecrã no Android.</T>}
+            {locked && <T size={13} muted style={{ marginTop: 8 }}>Com o bloqueio ligado, as Conversas não aparecem nas apps recentes e não é possível fazer capturas de ecrã.</T>}
           </>
         )}
       </Card>
@@ -263,7 +259,7 @@ export function PhoneScreen() {
     finally { setBusy(false); }
   };
   const remove = () => {
-    Alert.alert('Apagar o número?', 'Deixa de o poderem encontrar pelo número. O número é apagado deste telefone e o resumo é apagado do servidor.', [
+    alerta('Apagar o número?', 'Deixa de o poderem encontrar pelo número. O número é apagado deste telefone e o resumo é apagado do servidor.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Apagar', style: 'destructive', onPress: async () => {
         setBusy(true); setError('');
@@ -331,7 +327,7 @@ export function ReportScreen({ params }: ScreenProps) {
         await blockUser(userId, name);
         if (conversationId) await hideConversation(conversationId);
       }
-      Alert.alert('Denúncia enviada', alsoBlock ? `Obrigado. Bloqueámos esta pessoa e a conversa saiu da sua lista.` : 'Obrigado. Quem gere o serviço vai analisar.');
+      alerta('Denúncia enviada', alsoBlock ? `Obrigado. Bloqueámos esta pessoa e a conversa saiu da sua lista.` : 'Obrigado. Quem gere o serviço vai analisar.');
       back();
     } catch (e) {
       if (e instanceof ChatError && e.code === 'rate_limited') setError('Enviou muitas denúncias hoje. Tente amanhã.');

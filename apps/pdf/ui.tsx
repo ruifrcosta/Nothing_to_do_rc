@@ -1,10 +1,10 @@
 // Peças de interface da app PDF (só usadas dentro desta app).
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
 import { hasModule } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
-import { Button, Card, Dot, Field, Sheet, T } from '@nothing/ui/kit';
+import { Button, Card, Dot, Field, Sheet, T, alerta, MEDIA } from '@nothing/ui/componentes';
 import { Group } from '@nothing/services/productivity/shared';
 import { SOURCE_LABEL, deletePdf, renamePdf, type PdfFile } from '@nothing/services/pdf/native';
 import { removeLocal, renameLocal } from './files';
@@ -23,7 +23,7 @@ export async function renameDoc(d: Doc, title: string): Promise<Doc> {
 }
 
 export function confirmDelete(d: Doc, after: () => void) {
-  Alert.alert('Apagar este PDF?', `${d.file.title} sai do telefone. Esta acção não se pode desfazer.`, [
+  alerta('Apagar este PDF?', `${d.file.title} sai do telefone. Esta acção não se pode desfazer.`, [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Apagar', style: 'destructive', onPress: async () => { if (d.local) await removeLocal(d.local); else await deletePdf(d.file); after(); } },
   ]);
@@ -36,7 +36,7 @@ export function PdfThumb({ uri, size = 44 }: { uri?: string | null; size?: numbe
   const h = Math.round(size * 1.3);
   const show = !!uri && !broken;
   return (
-    <View style={{ width: size, height: h, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: show ? '#FFFFFF' : theme.bg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: size, height: h, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: show ? MEDIA.papel : theme.bg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
       {show ? <Image source={{ uri: uri! }} style={{ width: size, height: h }} resizeMode="cover" onError={() => setBroken(true)} /> : <Dot size={Math.max(10, Math.round(size / 4.2))} color={theme.accent}>PDF</Dot>}
     </View>
   );
@@ -48,7 +48,7 @@ export function SkeletonRows({ n = 3 }: { n?: number }) {
   return (
     <Group>
       {Array.from({ length: n }, (_, i) => (
-        <View key={i} style={{ flexDirection: 'row', gap: 14, alignItems: 'center', paddingVertical: 14, borderBottomWidth: i < n - 1 ? StyleSheet.hairlineWidth : 0, borderColor: theme.line }}>
+        <View key={i} style={{ flexDirection: 'row', gap: 16, alignItems: 'center', paddingVertical: 16, borderBottomWidth: i < n - 1 ? StyleSheet.hairlineWidth : 0, borderColor: theme.line }}>
           <View style={{ width: 44, height: 57, borderRadius: 8, backgroundColor: theme.line, opacity: 0.6 }} />
           <View style={{ flex: 1, gap: 8 }}>
             <View style={{ height: 12, width: '60%', borderRadius: 6, backgroundColor: theme.line }} />
@@ -65,8 +65,8 @@ export function PdfError({ title = 'Não foi possível abrir', message, onRetry,
   return (
     <Card>
       <Dot size={20}>{title}</Dot>
-      <T muted size={14} style={{ marginTop: 6, lineHeight: 21 }}>{message}</T>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
+      <T muted size={14} style={{ marginTop: 8, lineHeight: 21 }}>{message}</T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
         {onRetry && <Button label={retryLabel} onPress={onRetry} />}
         {children}
       </View>
@@ -79,7 +79,7 @@ export function ModelHint({ what }: { what: string }) {
   const { go } = useNav();
   const hasManager = hasModule('assistant');
   return (
-    <View style={{ gap: 10, paddingTop: 4 }}>
+    <View style={{ gap: 12, paddingTop: 4 }}>
       <T size={13} muted style={{ lineHeight: 20 }}>
         {hasManager
           ? `${what} com o modelo FDAIE, que corre no telefone: o documento não sai do aparelho.`
@@ -97,7 +97,7 @@ export function RenameSheet({ doc, onClose, onDone }: { doc: Doc | null; onClose
   const ok = async () => {
     if (!doc || !name.trim() || busy) return;
     setBusy(true);
-    try { onDone?.(await renameDoc(doc, name)); onClose(); } catch { Alert.alert('Não foi possível mudar o nome', 'Tente de novo dentro de instantes.'); } finally { setBusy(false); }
+    try { onDone?.(await renameDoc(doc, name)); onClose(); } catch { alerta('Não foi possível mudar o nome', 'Tente de novo dentro de instantes.'); } finally { setBusy(false); }
   };
   return (
     <Sheet visible={!!doc} onClose={onClose}>

@@ -7,7 +7,7 @@ import { getListenHistory, usePlayer, usePlayerState, type Track } from '@nothin
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { load, save } from '@nothing/core/storage';
 import { useTheme } from '@nothing/core/theme';
-import { Attribution, Button, Card, Chip, Chips, EmptyState, ErrorState, IconButton, Loading, Screen, SearchField, SectionTitle, SourceNote, T } from '@nothing/ui/kit';
+import { Attribution, Button, Card, Chip, Chips, EmptyState, ErrorState, IconButton, Loading, Screen, SearchField, SectionTitle, SourceNote, T } from '@nothing/ui/componentes';
 import { Cover, GenreTile, Grid, MediaRow, NowDot, Shelf, Tile } from '@nothing/services/media/audioUi';
 import { distinctRecent, maxRetries, orderCountries } from '@nothing/core/playerLogic';
 import { usePlayerBridge } from './tools';
@@ -88,7 +88,7 @@ const playStation = (player: { play: (t: Track) => void }, st: Station) => { pla
 
 function FavMark({ on }: { on: boolean }) {
   const { theme } = useTheme();
-  return <View style={{ width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: on ? '#FFFFFF' : theme.ink, backgroundColor: on ? '#FFFFFF' : 'transparent' }} />;
+  return <View style={{ width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: on ? theme.accentInk : theme.ink, backgroundColor: on ? theme.accentInk : 'transparent' }} />;
 }
 
 function StationList({ stations, isFav, toggleFav, showCountry = true }: { stations: Station[]; isFav: (id: string) => boolean; toggleFav: (s: Station) => void; showCountry?: boolean }) {
@@ -246,7 +246,7 @@ function MusicHome({ params }: ScreenProps) {
             </>
           )}
 
-          <SectionTitle action={country ? <Button kind="ghost" label="Ver mais" style={{ minHeight: 36, paddingHorizontal: 14 }} onPress={() => go('music', 'lista', { kind: 'country', id: country, label: COUNTRY[country] ?? country })} /> : undefined}>
+          <SectionTitle action={country ? <Button kind="ghost" label="Ver mais" style={{ minHeight: 36, paddingHorizontal: 16 }} onPress={() => go('music', 'lista', { kind: 'country', id: country, label: COUNTRY[country] ?? country })} /> : undefined}>
             Perto de si
           </SectionTitle>
           <Chips>{NEAR.map((c) => <Chip key={c} label={COUNTRY[c] ?? c} active={country === c} onPress={() => setCountry(c)} />)}</Chips>
@@ -305,7 +305,7 @@ function NowPlayingCard() {
             accessibilityLabel={`Ouvir ${s.name.trim()}`} onPress={() => playStation(player, s)} />
         ))}
       </View>
-      {!top.data && <T size={15} muted style={{ marginTop: 6 }}>{top.status === 'loading' ? 'A sintonizar' : 'Abra para procurar estações'}</T>}
+      {!top.data && <T size={15} muted style={{ marginTop: 8 }}>{top.status === 'loading' ? 'A sintonizar' : 'Abra para procurar estações'}</T>}
     </Card>
   );
 }

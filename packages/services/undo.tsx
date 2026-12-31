@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
-import { T, tap } from '@nothing/ui/kit';
+import { T, tap } from '@nothing/ui/componentes';
 
 /** Aviso curto depois de apagar alguma coisa, com botão para desfazer durante alguns segundos. */
 export function useUndo(ms = 5000) {
@@ -17,7 +17,7 @@ export function useUndo(ms = 5000) {
   }, [ms]);
 
   const bar = u ? (
-    <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 18, paddingRight: 8, minHeight: 52, borderRadius: 20, backgroundColor: theme.invert }}>
+    <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 20, paddingRight: 8, minHeight: 52, borderRadius: 20, backgroundColor: theme.invert }}>
       <T size={14} style={{ flex: 1, color: theme.onInvert }}>{u.label}</T>
       <Pressable
         onPress={() => { tap('select'); clearTimeout(timer.current); u.restore(); setU(null); }}

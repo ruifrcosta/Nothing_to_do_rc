@@ -1,13 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { registerModule, type ScreenProps, type SearchResult } from '@nothing/core/registry';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { useResource } from '@nothing/core/useResource';
 import { openInside } from '@nothing/core/openInside';
 import {
-  Attribution, Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, Field, Loading, Screen, SearchField, SectionTitle, Sheet, T, tap,
-} from '@nothing/ui/kit';
+  Attribution, Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, Field, Loading, Screen, SearchField, SectionTitle, Sheet, T, tap, alerta } from '@nothing/ui/componentes';
 import { Group, Line } from '@nothing/services/productivity/shared';
 import {
   askAbout, explain, forgetInterests, learnFrom, quiz, summarize, topInterests, translatePt, useAi, useInterests, type QuizItem,
@@ -259,28 +258,28 @@ function PaperScreen({ params }: ScreenProps) {
 
   const toggleSave = async () => {
     if (saved) {
-      Alert.alert('Retirar da biblioteca?', 'A nota deste artigo também é apagada. Os cartões ficam.', [
+      alerta('Retirar da biblioteca?', 'A nota deste artigo também é apagada. Os cartões ficam.', [
         { text: 'Cancelar', style: 'cancel' },
         { text: 'Retirar', style: 'destructive', onPress: () => { removePaper(paper.key); setNoteText(null); } },
       ]);
       return;
     }
     if (await savePaper(paper)) { tap('success'); learnFrom(LEARN, 'guardado', `${paper.title} ${paper.keywords.join(' ')}`, paperTopics(paper)).catch(() => {}); }
-    else Alert.alert('Não foi possível guardar', 'A base de dados do telefone não respondeu. Tente de novo.');
+    else alerta('Não foi possível guardar', 'A base de dados do telefone não respondeu. Tente de novo.');
   };
 
   const openText = async () => {
     setOpening(true);
     const r = await openFullText(paper, go).catch(() => 'none' as const);
     setOpening(false);
-    if (r === 'none') Alert.alert('Texto completo indisponível', 'Esta fonte não indica onde ler o artigo completo.');
+    if (r === 'none') alerta('Texto completo indisponível', 'Esta fonte não indica onde ler o artigo completo.');
     else markStudied();
   };
 
   const makeCards = async (list: { front: string; back: string }[], what: string) => {
-    if (!list.length) { Alert.alert('Sem cartões', `Não foi possível criar cartões ${what}.`); return; }
+    if (!list.length) { alerta('Sem cartões', `Não foi possível criar cartões ${what}.`); return; }
     const n = await addCards(list, paper.key);
-    Alert.alert(n ? 'Cartões criados' : 'Sem cartões', n ? `${n} ${n === 1 ? 'cartão novo' : 'cartões novos'} em Cartões. A primeira revisão é hoje.` : 'A base de dados do telefone não respondeu. Tente de novo.', n ? [
+    alerta(n ? 'Cartões criados' : 'Sem cartões', n ? `${n} ${n === 1 ? 'cartão novo' : 'cartões novos'} em Cartões. A primeira revisão é hoje.` : 'A base de dados do telefone não respondeu. Tente de novo.', n ? [
       { text: 'Fechar', style: 'cancel' },
       { text: 'Rever agora', onPress: () => go(APP, 'rever') },
     ] : undefined);
@@ -338,40 +337,40 @@ function PaperScreen({ params }: ScreenProps) {
           <Card>
             <T weight="700">Resumir</T>
             <T size={13} muted style={{ marginTop: 2 }}>{ready ? 'Três frases em português.' : 'Sem modelo, escolhe as frases mais importantes do texto original.'}</T>
-            <Button kind="ghost" label="Resumir" disabled={isBusy} style={{ marginTop: 10, alignSelf: 'flex-start' }} onPress={() => sum.run(async (onText) => {
+            <Button kind="ghost" label="Resumir" disabled={isBusy} style={{ marginTop: 12, alignSelf: 'flex-start' }} onPress={() => sum.run(async (onText) => {
               const r = await summarize(text, { title: paper.title, sentences: 3, onText });
               setSumByModel(r.byModel); markStudied();
               return r.text;
             })} />
             <AiOutput status={sum.status} text={sum.text} label={sum.status === 'done' ? (sumByModel ? 'Resumo pelo modelo FDAIE' : 'Resumo por extracção, sem modelo') : undefined} />
-            {sum.status === 'done' && <Button kind="ghost" label="Criar cartões deste resumo" style={{ marginTop: 10, alignSelf: 'flex-start' }} onPress={() => makeCards(clozeCards(sum.text, 4, paper.title), 'deste resumo')} />}
+            {sum.status === 'done' && <Button kind="ghost" label="Criar cartões deste resumo" style={{ marginTop: 12, alignSelf: 'flex-start' }} onPress={() => makeCards(clozeCards(sum.text, 4, paper.title), 'deste resumo')} />}
           </Card>
 
           {ready && (
             <>
               <Card>
                 <T weight="700">Explicar</T>
-                <View style={{ marginTop: 10 }}><Chips>{(Object.keys(LEVEL_LABEL) as Level[]).map((l) => <Chip key={l} label={LEVEL_LABEL[l]} active={level === l} onPress={() => setLevel(l)} />)}</Chips></View>
-                <Button kind="ghost" label="Explicar" disabled={isBusy} style={{ marginTop: 10, alignSelf: 'flex-start' }} onPress={() => { markStudied(); exp.run((onText) => explain(text, level, onText)); }} />
+                <View style={{ marginTop: 12 }}><Chips>{(Object.keys(LEVEL_LABEL) as Level[]).map((l) => <Chip key={l} label={LEVEL_LABEL[l]} active={level === l} onPress={() => setLevel(l)} />)}</Chips></View>
+                <Button kind="ghost" label="Explicar" disabled={isBusy} style={{ marginTop: 12, alignSelf: 'flex-start' }} onPress={() => { markStudied(); exp.run((onText) => explain(text, level, onText)); }} />
                 <AiOutput status={exp.status} text={exp.text} label={exp.status === 'done' ? `Explicação, nível ${LEVEL_LABEL[level].toLowerCase()}` : undefined} />
-                {exp.status === 'done' && <Button kind="ghost" label="Criar cartões desta explicação" style={{ marginTop: 10, alignSelf: 'flex-start' }} onPress={() => makeCards(clozeCards(exp.text, 4, paper.title), 'desta explicação')} />}
+                {exp.status === 'done' && <Button kind="ghost" label="Criar cartões desta explicação" style={{ marginTop: 12, alignSelf: 'flex-start' }} onPress={() => makeCards(clozeCards(exp.text, 4, paper.title), 'desta explicação')} />}
               </Card>
 
               <Card>
                 <T weight="700">Perguntar</T>
-                <Field value={question} onChangeText={setQuestion} placeholder="Por exemplo: que método usaram?" containerStyle={{ marginTop: 10 }} returnKeyType="send"
+                <Field value={question} onChangeText={setQuestion} placeholder="Por exemplo: que método usaram?" containerStyle={{ marginTop: 12 }} returnKeyType="send"
                   onSubmitEditing={() => { if (question.trim() && !isBusy) { markStudied(); ans.run((onText) => askAbout(text, question.trim(), onText)); } }} />
-                <Button kind="ghost" label="Perguntar" disabled={isBusy || !question.trim()} style={{ marginTop: 10, alignSelf: 'flex-start' }} onPress={() => { markStudied(); ans.run((onText) => askAbout(text, question.trim(), onText)); }} />
+                <Button kind="ghost" label="Perguntar" disabled={isBusy || !question.trim()} style={{ marginTop: 12, alignSelf: 'flex-start' }} onPress={() => { markStudied(); ans.run((onText) => askAbout(text, question.trim(), onText)); }} />
                 <AiOutput status={ans.status} text={ans.text} label={ans.status === 'done' ? 'Resposta com base no resumo' : undefined} />
               </Card>
 
               <Card>
                 <T weight="700">Testar-me</T>
                 <T size={13} muted style={{ marginTop: 2 }}>Quatro perguntas de escolha múltipla sobre o resumo.</T>
-                <Button kind="ghost" label={quizItems ? 'Novo teste' : 'Começar o teste'} disabled={isBusy} style={{ marginTop: 10, alignSelf: 'flex-start' }} onPress={runQuiz} />
+                <Button kind="ghost" label={quizItems ? 'Novo teste' : 'Começar o teste'} disabled={isBusy} style={{ marginTop: 12, alignSelf: 'flex-start' }} onPress={runQuiz} />
                 {quizState === 'working' && <Loading label="A preparar as perguntas" />}
                 {quizState === 'empty' && <T size={14} muted style={{ marginTop: 8 }}>O modelo não conseguiu criar perguntas. Tente de novo.</T>}
-                {quizItems && <View style={{ marginTop: 14 }}><QuizView items={quizItems} onMakeCards={() => makeCards(quizToCards(quizItems), 'deste teste')} /></View>}
+                {quizItems && <View style={{ marginTop: 16 }}><QuizView items={quizItems} onMakeCards={() => makeCards(quizToCards(quizItems), 'deste teste')} /></View>}
               </Card>
             </>
           )}
@@ -480,7 +479,7 @@ function EditCardSheet({ card, onClose }: { card: StudyCard | null; onClose: () 
           <Button label="Guardar" disabled={!front.trim() || !backText.trim()} onPress={async () => { if (card) await updateCard(card, front, backText); onClose(); }} />
           <Button kind="ghost" label="Apagar" onPress={() => {
             if (!card) return;
-            Alert.alert('Apagar cartão?', card.front.slice(0, 120), [
+            alerta('Apagar cartão?', card.front.slice(0, 120), [
               { text: 'Cancelar', style: 'cancel' },
               { text: 'Apagar', style: 'destructive', onPress: async () => { await deleteCard(card.id); onClose(); } },
             ]);
@@ -501,7 +500,7 @@ function NewCardScreen({ params }: ScreenProps) {
     setSaving(true);
     const n = await addCards([{ front, back: backText }], paperKey);
     setSaving(false);
-    if (!n) { Alert.alert('Não foi possível guardar', 'A base de dados do telefone não respondeu. Tente de novo.'); return; }
+    if (!n) { alerta('Não foi possível guardar', 'A base de dados do telefone não respondeu. Tente de novo.'); return; }
     tap('success');
     if (again) { setFront(''); setBack(''); } else back();
   };
@@ -539,8 +538,8 @@ function ReviewScreen() {
         {done ? (
           <Card>
             <Dot size={24}>Revisão concluída</Dot>
-            <T muted style={{ marginTop: 6 }}>{`${done} ${done === 1 ? 'resposta' : 'respostas'} nesta sessão. Os próximos cartões aparecem nos dias marcados.`}</T>
-            <Button label="Voltar" onPress={back} style={{ marginTop: 14, alignSelf: 'flex-start' }} />
+            <T muted style={{ marginTop: 8 }}>{`${done} ${done === 1 ? 'resposta' : 'respostas'} nesta sessão. Os próximos cartões aparecem nos dias marcados.`}</T>
+            <Button label="Voltar" onPress={back} style={{ marginTop: 16, alignSelf: 'flex-start' }} />
           </Card>
         ) : (
           <EmptyState title="Nada para rever hoje" hint="Os cartões aparecem aqui no dia da revisão." action={{ label: 'Ver cartões', onPress: () => go(APP, 'cartoes') }} />
@@ -564,11 +563,11 @@ function ReviewScreen() {
       <T size={13} muted>{`${queue.length} ${queue.length === 1 ? 'cartão' : 'cartões'} por rever`}</T>
       <Card>
         <T size={12} muted weight="600">Pergunta</T>
-        <T size={19} weight="600" selectable style={{ marginTop: 6, lineHeight: 28 }}>{card.front}</T>
+        <T size={19} weight="600" selectable style={{ marginTop: 8, lineHeight: 28 }}>{card.front}</T>
         {shown && (
           <View style={{ marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderColor: theme.line }}>
             <T size={12} muted weight="600">Resposta</T>
-            <T size={17} selectable style={{ marginTop: 6, lineHeight: 26 }}>{card.back}</T>
+            <T size={17} selectable style={{ marginTop: 8, lineHeight: 26 }}>{card.back}</T>
           </View>
         )}
       </Card>
@@ -601,7 +600,7 @@ function TopicsScreen() {
     const v = draft.trim();
     if (v.length < 2) return;
     const ok = await addStudyTopic(v);
-    if (ok) { setDraft(''); tap('success'); } else Alert.alert('Tema repetido', 'Esse tema já está na lista.');
+    if (ok) { setDraft(''); tap('success'); } else alerta('Tema repetido', 'Esse tema já está na lista.');
   };
   return (
     <Screen title="Temas">
@@ -627,7 +626,7 @@ function TopicsScreen() {
                 right={<Pressable onPress={() => { tap('select'); forgetInterests(LEARN, t); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Esquecer ${t}`}><T size={13} weight="600" muted>Esquecer</T></Pressable>} />
             ))}
           </Group>
-          <Button kind="ghost" label="Apagar tudo o que aprendeu" style={{ alignSelf: 'flex-start' }} onPress={() => Alert.alert('Apagar o que o Estudo aprendeu?', 'As sugestões voltam ao início. A biblioteca, os cartões e os temas ficam.', [
+          <Button kind="ghost" label="Apagar tudo o que aprendeu" style={{ alignSelf: 'flex-start' }} onPress={() => alerta('Apagar o que o Estudo aprendeu?', 'As sugestões voltam ao início. A biblioteca, os cartões e os temas ficam.', [
             { text: 'Cancelar', style: 'cancel' },
             { text: 'Apagar', style: 'destructive', onPress: () => { forgetInterests(LEARN); } },
           ])} />

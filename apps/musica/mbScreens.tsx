@@ -4,7 +4,7 @@ import { openInside } from '@nothing/core/openInside';
 import type { ScreenProps } from '@nothing/core/registry';
 import { useResource } from '@nothing/core/useResource';
 import { useNav } from '@nothing/core/nav';
-import { Attribution, Button, Card, Chip, Chips, EmptyState, ErrorState, Field, Loading, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Attribution, Button, Card, Chip, Chips, EmptyState, ErrorState, Field, Loading, Screen, SectionTitle, T } from '@nothing/ui/componentes';
 import { isoLabel } from '@nothing/services/net/net';
 import { Cover, fmt, Hero, MediaRow } from '@nothing/services/media/audioUi';
 import {
@@ -171,7 +171,7 @@ export function MbAlbumScreen({ params }: ScreenProps) {
               ['Lançamento', isoLabel(a.date)], ['Editora', a.label ?? ''],
               ['Faixas', String(a.tracks.reduce((n, d) => n + d.items.length, 0))], ['Duração total', totalMs ? fmt(totalMs / 1000) : ''],
             ].filter(([, v]) => v && v !== '0').map(([k, v]) => (
-              <View key={k} style={{ flexDirection: 'row', gap: 12, paddingVertical: 6 }}>
+              <View key={k} style={{ flexDirection: 'row', gap: 12, paddingVertical: 8 }}>
                 <T size={14} muted style={{ width: 110 }}>{k}</T>
                 <T size={15} style={{ flex: 1 }}>{v}</T>
               </View>

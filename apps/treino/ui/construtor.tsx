@@ -1,10 +1,10 @@
 // Construtor de rotinas: nome, progressão, exercícios com arrastar para reordenar, superconjuntos e circuitos.
 import React, { useMemo, useRef, useState } from 'react';
-import { Alert, Animated, PanResponder, Pressable, Switch, TextInput, View } from 'react-native';
+import { Animated, PanResponder, Pressable, TextInput, View } from 'react-native';
 import type { ScreenProps } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { EmptyState, Field, Screen, SectionTitle, Sheet, T, tap, useLetra, Dot } from '@nothing/ui/kit';
+import { EmptyState, Field, Screen, SectionTitle, Sheet, T, tap, useLetra, Dot, alerta, Switch } from '@nothing/ui/componentes';
 import { uid } from '@nothing/services/productivity/shared';
 import { displayName, removeRoutine, saveRoutine, useWorkout, type Routine, type RoutineItem } from '../store';
 import { PROGRESSION_LABEL, type Progression } from '../logica/tipos';
@@ -83,7 +83,7 @@ export function RoutineScreen({ params }: ScreenProps) {
   };
 
   return (
-    <Screen title="Rotina" right={<AccaoTopo icon="apagar" label="Apagar a rotina" onPress={() => Alert.alert('Apagar rotina', `${r.name} sai das rotinas e do plano. Os treinos feitos ficam.`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => { removeRoutine(r.id); back(); } }])} />}>
+    <Screen title="Rotina" right={<AccaoTopo icon="apagar" label="Apagar a rotina" onPress={() => alerta('Apagar rotina', `${r.name} sai das rotinas e do plano. Os treinos feitos ficam.`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => { removeRoutine(r.id); back(); } }])} />}>
       <TextInput value={r.name} onChangeText={(t) => save({ name: t })} accessibilityLabel="Nome da rotina" placeholder="Nome da rotina" placeholderTextColor={theme.muted}
         style={[{ fontFamily: theme.dot, fontSize: 32, color: theme.ink, paddingVertical: 4 }, theme.dot ? null : letra]} />
       <T size={13} muted>{r.items.length ? `${r.items.length} exercícios, cerca de ${estimateMin(r.items)} minutos` : 'Junte exercícios da biblioteca.'}</T>
@@ -100,7 +100,7 @@ export function RoutineScreen({ params }: ScreenProps) {
           }
           return (
             <View key={it.uid}>
-              {label && <Label color={theme.accent} style={{ marginTop: 10, marginBottom: 2 }}>{label}</Label>}
+              {label && <Label color={theme.accent} style={{ marginTop: 12, marginBottom: 2 }}>{label}</Label>}
               <DragRow index={i} count={r.items.length} dy={dy} dragged={isDragged} shift={shift}
                 onStart={() => setDrag({ from: i, to: i })} onMove={(to) => setDrag((d) => (d && d.to !== to ? { ...d, to } : d))}
                 onEnd={(to) => { setDrag(null); move(i, to); }}>
@@ -115,7 +115,7 @@ export function RoutineScreen({ params }: ScreenProps) {
               </DragRow>
               {i < r.items.length - 1 && (
                 <Pressable onPress={() => { tap('select'); toggleLink(i); }} hitSlop={6} accessibilityRole="button" accessibilityLabel={inGroup && r.items[i + 1].group === it.group ? 'Separar do seguinte' : 'Juntar ao seguinte em superconjunto'}
-                  style={{ alignSelf: 'flex-start', marginLeft: 14, height: 22, justifyContent: 'center' }}>
+                  style={{ alignSelf: 'flex-start', marginLeft: 16, height: 22, justifyContent: 'center' }}>
                   <T size={11} style={{ color: inGroup && r.items[i + 1].group === it.group ? theme.accent : theme.muted }}>{inGroup && r.items[i + 1].group === it.group ? 'ligado ao seguinte' : '+ ligar ao seguinte'}</T>
                 </Pressable>
               )}
@@ -207,7 +207,7 @@ function ItemSheet({ item, onClose, onSave, onRemove }: { item: RoutineItem | nu
       {forca && (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 }}>
           <T size={15} style={{ flex: 1 }}>Séries de aquecimento antes</T>
-          <Switch value={(it.warmup ?? 0) > 0} onValueChange={(v) => p({ warmup: v ? 2 : 0 })} trackColor={{ true: theme.accent, false: theme.line }} thumbColor="#FFFFFF" accessibilityLabel="Séries de aquecimento" />
+          <Switch value={(it.warmup ?? 0) > 0} onValueChange={(v) => p({ warmup: v ? 2 : 0 })} label="Séries de aquecimento" />
         </View>
       )}
       <Field value={it.note ?? ''} onChangeText={(t) => p({ note: t })} placeholder="Nota (pega, banco, técnica)" accessibilityLabel="Nota" />

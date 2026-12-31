@@ -3,13 +3,13 @@
 // (NearbyFallback.kt), com os mesmos acontecimentos. Protocolo e cifra: nearbyProto.ts e crypto.ts.
 // As mensagens ficam só em memória: desaparecem ao sair deste ecrã.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, PermissionsAndroid, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { PermissionsAndroid, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useBackIntercept, useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { openInside } from '@nothing/core/openInside';
 import { PontoNearby, nearbyErrorMessage, nearbyTransport, type NearbyTransport } from '@nothing/native/nearby';
 import { featureSupport, useCapabilities } from '@nothing/core/capabilities';
-import { Attribution, Bubble, Button, Card, Dot, EmptyState, Field, IconButton, Row, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Attribution, Bubble, Button, Card, Dot, EmptyState, Field, IconButton, Row, Screen, SectionTitle, T, alerta } from '@nothing/ui/componentes';
 import { checkKey, formatSafetyNumber, safetyNumber, toBase64, type KeyPair, type Pins } from './crypto';
 import { ensureIdentity, initRandom, loadIdentity, loadPins } from './keys';
 import {
@@ -203,7 +203,7 @@ export function NearbyScreen() {
     const list = lines[current.endpointId] ?? [];
     return (
       <Screen title={current.name} subtitle="Perto de mim, cifrada ponta a ponta" scroll={false}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 12, gap: 6 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 12, gap: 8 }} keyboardShouldPersistTaps="handled">
           {!current.key && <T size={13} muted>A trocar chaves com o outro telefone.</T>}
           {known === 'verified' || known === 'same' ? <T size={13} muted>É a mesma chave que conhece desta pessoa nas Conversas.</T> : null}
           {known === 'changed' || known === 'old' ? <T size={13} style={{ color: theme.accent }}>Atenção: esta chave é diferente da que conhece desta pessoa nas Conversas. Confirme o número de segurança.</T> : null}
@@ -218,13 +218,13 @@ export function NearbyScreen() {
             <Bubble key={l.id} mine={l.mine} text={l.text} meta={`${hora(new Date(l.at).toISOString())}${l.mine ? (l.state === 'sending' ? ', a enviar' : l.state === 'failed' ? ', não enviada' : ', entregue') : ''}`} />
           ))}
         </ScrollView>
-        <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, gap: 6, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+        <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
           {!!error && <T size={13} accessibilityLiveRegion="polite">{error}</T>}
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
             <Field value={text} onChangeText={setText} placeholder="Mensagem cifrada" multiline maxHeight={140} maxLength={NEARBY_TEXT_MAX} accessibilityLabel="Mensagem"
-              style={{ flex: 1, minHeight: 48, borderRadius: 24, paddingTop: 13, paddingBottom: 13 }} />
+              style={{ flex: 1, minHeight: 48, borderRadius: 24, paddingTop: 12, paddingBottom: 12 }} />
             <IconButton label="Enviar mensagem" onPress={submit} active={!!text.trim() && !!current.key} size={48}>
-              <Arrow color={text.trim() ? '#FFFFFF' : theme.muted} />
+              <Arrow color={text.trim() && current.key ? theme.accentInk : theme.muted} />
             </IconButton>
           </View>
         </View>
@@ -239,8 +239,8 @@ export function NearbyScreen() {
     <Screen title="Perto de mim">
       <Card>
         <Dot size={22}>Sem internet e sem custo</Dot>
-        <T size={14} style={{ marginTop: 6, lineHeight: 21 }}>As mensagens vão directamente de telefone para telefone, por Bluetooth e Wi-Fi, até algumas dezenas de metros, e são cifradas ponta a ponta. Os dois telefones precisam do NOTHING e de estar com este ecrã aberto.</T>
-        <T size={13} muted style={{ marginTop: 6, lineHeight: 20 }}>Para longe e sem internet, só há a SMS, que passa pelo operador e é cobrada conforme o tarifário.</T>
+        <T size={14} style={{ marginTop: 8, lineHeight: 21 }}>As mensagens vão directamente de telefone para telefone, por Bluetooth e Wi-Fi, até algumas dezenas de metros, e são cifradas ponta a ponta. Os dois telefones precisam do NOTHING e de estar com este ecrã aberto.</T>
+        <T size={13} muted style={{ marginTop: 8, lineHeight: 20 }}>Para longe e sem internet, só há a SMS, que passa pelo operador e é cobrada conforme o tarifário.</T>
       </Card>
       {!running ? (
         <>
@@ -291,7 +291,7 @@ export function NearbyScreen() {
       )}
       <Card>
         <Row title="Enviar uma SMS" subtitle="Abre as mensagens do telefone. A SMS não é cifrada e é cobrada pelo operador." onPress={() => {
-          Alert.alert('Enviar uma SMS?', 'A SMS passa pelo operador, não é cifrada e é cobrada conforme o seu tarifário.', [
+          alerta('Enviar uma SMS?', 'A SMS passa pelo operador, não é cifrada e é cobrada conforme o seu tarifário.', [
             { text: 'Cancelar', style: 'cancel' },
             { text: 'Abrir as mensagens', onPress: () => openInside(smsUri('')) },
           ]);

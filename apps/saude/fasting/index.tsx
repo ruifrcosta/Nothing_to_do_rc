@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Platform, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { hasModule, registerModule } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Chip, Dot, Loading, Screen, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Dot, Loading, Screen, SectionTitle, T, tap, alerta } from '@nothing/ui/componentes';
 import { Group, Line, Stat } from '@nothing/services/productivity/shared';
 import { learnFrom } from '@nothing/services/ai';
 import { Bars } from '../wellbeing/charts';
@@ -57,7 +57,7 @@ function FastingHome() {
     if (s.prefs.notifAsked || (!s.prefs.stageNotifs && !s.prefs.goalNotif) || Platform.OS === 'web') return;
     const p = await permission();
     if (p === 'granted' || p === 'unavailable') { setPrefs({ notifAsked: true }); return; }
-    Alert.alert(
+    alerta(
       'Avisos das fases',
       'O Jejum pode avisar quando entra numa nova fase e quando chega à meta. Os avisos são preparados no telefone, sem internet, e pode desligá-los nas definições do Jejum.',
       [
@@ -78,7 +78,7 @@ function FastingHome() {
       if (isComplete(f)) learnFrom('saude', 'lido', `jejum ${f.plan}`, ['jejum']).catch(() => {});
     };
     if (sn.reached) { done(); return; }
-    Alert.alert('Terminar o jejum?', `Fez ${fmtHours(sn.elapsedH)}. O jejum fica guardado com as horas feitas. Terminar antes da meta é sempre uma opção válida.`, [
+    alerta('Terminar o jejum?', `Fez ${fmtHours(sn.elapsedH)}. O jejum fica guardado com as horas feitas. Terminar antes da meta é sempre uma opção válida.`, [
       { text: 'Continuar', style: 'cancel' }, { text: 'Terminar', onPress: done }, { text: 'Descartar', style: 'destructive', onPress: () => cancelFast() },
     ]);
   };
@@ -87,7 +87,7 @@ function FastingHome() {
   return (
     <Screen title="Jejum" subtitle={`Plano ${plan.name}`} right={<AccaoTopo icon="ajustes" label="Ajustes do jejum" onPress={() => go('fasting', 'definicoes')} />}>
       {saved && !a && (
-        <Card style={{ gap: 6 }}>
+        <Card style={{ gap: 8 }}>
           <T size={12} muted weight="600">Jejum guardado</T>
           <T size={16} style={{ lineHeight: 23 }}>
             {`${fmtHours((saved.end - saved.start) / 3600000)} de jejum${isComplete(saved) ? ', meta cumprida.' : '.'}${showPoints && fastPoints(saved) > 0 ? ` Mais ${fastPoints(saved)} pontos.` : ''}`}
@@ -105,7 +105,7 @@ function FastingHome() {
         </StageRing>
 
         {a && sn && (
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch', marginTop: 14, paddingHorizontal: 4 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch', marginTop: 16, paddingHorizontal: 4 }}>
             <View style={{ flex: 1 }}><T size={12} muted>Início</T><T size={14} weight="600">{fmtWhen(a.start, now)}</T></View>
             <View style={{ flex: 1, alignItems: 'flex-end' }}><T size={12} muted>Meta</T><T size={14} weight="600">{fmtWhen(sn.goalAt, now)}</T></View>
           </View>
@@ -115,13 +115,13 @@ function FastingHome() {
           {a ? <Button kind="accent" label={sn?.reached ? 'Terminar jejum' : 'Terminar antes'} onPress={finish} style={{ flex: 1 }} />
             : <Button kind="accent" label="Começar agora" onPress={() => start()} style={{ flex: 1 }} />}
         </View>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
           {a ? <Chip label="Editar início" onPress={() => setEditStart('move')} /> : <Chip label="Já comecei mais cedo" onPress={() => setEditStart('new')} />}
           <Chip label="Água + 250 ml" onPress={addWater} />
         </View>
-        {fiveTwoToday && !a && <T size={13} muted style={{ marginTop: 10, textAlign: 'center' }}>Hoje é um dos seus dias de 5:2: cerca de um quarto da alimentação habitual.</T>}
+        {fiveTwoToday && !a && <T size={13} muted style={{ marginTop: 12, textAlign: 'center' }}>Hoje é um dos seus dias de 5:2: cerca de um quarto da alimentação habitual.</T>}
         {!a && win && (
-          <T size={13} muted style={{ marginTop: 10, textAlign: 'center' }}>{`Próxima janela sugerida: ${fmtWhen(win.start, now)} até ${fmtWhen(win.end, now)}.`}</T>
+          <T size={13} muted style={{ marginTop: 12, textAlign: 'center' }}>{`Próxima janela sugerida: ${fmtWhen(win.start, now)} até ${fmtWhen(win.end, now)}.`}</T>
         )}
       </Card>
 
@@ -150,7 +150,7 @@ function FastingHome() {
       </Group>
 
       {showPoints && (
-        <Card onPress={() => go('fasting', 'pontos')} accessibilityLabel={`Nível ${lv.level.name}, ${total} pontos. Ver pontos`} style={{ gap: 10 }}>
+        <Card onPress={() => go('fasting', 'pontos')} accessibilityLabel={`Nível ${lv.level.name}, ${total} pontos. Ver pontos`} style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
             <View>
               <T size={12} muted weight="600">Nível</T>

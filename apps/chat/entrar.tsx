@@ -1,7 +1,7 @@
 // Conversas: entrar, criar conta, código por email e perfil.
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { Attribution, Button, Card, Chip, Chips, Dot, Field, T } from '@nothing/ui/kit';
+import { Attribution, Button, Card, Chip, Chips, Dot, Field, T } from '@nothing/ui/componentes';
 import { sendEmailCode, signIn, signInWithCode, signUp } from '@nothing/services/neon';
 import { saveProfile, type Profile } from './backend';
 import { Avatar, ColourPicker, msgOf, validEmail } from './ui';
@@ -50,7 +50,7 @@ export function AuthForm({ onDone }: { onDone: () => void }) {
     <>
       <Card>
         <Dot size={28}>Conversas</Dot>
-        <T muted size={14} style={{ marginTop: 6 }}>Mensagens entre pessoas que usam o NOTHING. Precisa de uma conta só para isto.</T>
+        <T muted size={14} style={{ marginTop: 8 }}>Mensagens entre pessoas que usam o NOTHING. Precisa de uma conta só para isto.</T>
       </Card>
       <Chips>
         <Chip label="Entrar" active={mode === 'entrar'} onPress={() => switchMode('entrar')} />
@@ -90,8 +90,8 @@ export function ProfileForm({ initialName, initialColour, onSaved, onCancel }: {
     try { onSaved(await saveProfile(name, colour)); } catch (e) { setError(msgOf(e, 'Não foi possível guardar o perfil. Tente de novo.')); } finally { setBusy(false); }
   };
   return (
-    <View style={{ gap: 14 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+    <View style={{ gap: 16 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         <Avatar name={name} colour={colour} size={64} />
         <View style={{ flex: 1 }}>
           <T weight="700" numberOfLines={1}>{name.trim() || 'O seu nome'}</T>

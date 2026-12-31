@@ -1,11 +1,11 @@
 // Família: "O que partilho". Cada pessoa vê exactamente o que partilha, aceita ou recusa cada pedido, pausa, pára
 // ou sai. Também mostra as autorizações do Android que cada função precisa, com o caminho para as dar.
 import React, { useEffect, useState } from 'react';
-import { Alert, AppState, View } from 'react-native';
+import { AppState, View } from 'react-native';
 import * as Location from 'expo-location';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Row, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, Card, Row, Screen, SectionTitle, T, alerta } from '@nothing/ui/componentes';
 import { efectivo, funcaoPermitida } from '@nothing/services/familia/consentimento';
 import { familiaActual, meusConsentimentos, mudarConsentimento, sairDaFamilia, useFamilia } from '@nothing/services/familia/familia';
 import { estadoFiltro, ligarFiltro } from '@nothing/services/familia/filtro';
@@ -47,7 +47,7 @@ function Requisito({ funcao, req }: { funcao: Funcao; req: ReturnType<typeof use
   const { n, filtro } = req;
   if (!nativoDisponivel()) return funcao === 'checkin' || funcao === 'aprovacoes' ? null : <T size={13} muted>Esta versão do NOTHING ainda não tem esta função no telefone. Actualize a app.</T>;
   const linha = (texto: string, botao: string, f: () => Promise<string | void> | void) => (
-    <View style={{ gap: 6, marginTop: 8 }}>
+    <View style={{ gap: 8, marginTop: 8 }}>
       <T size={13} muted>{texto}</T>
       <Button kind="ghost" label={botao} disabled={a.ocupado} onPress={() => a.correr(async () => { const r = await f(); req.actualizar(); return r; })} />
       <Mensagens erro={a.erro} info={a.info} />
@@ -84,11 +84,11 @@ function CartaoFuncao({ fid, c, crianca, req }: { fid: string; c: Consentimento;
   const est2 = ESTADO[e] ?? ESTADO.nao_pedido;
   return (
     <Card>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <T weight="700" style={{ flex: 1 }}>{NOME_FUNCAO[c.funcao]}</T>
         <Pastilha texto={e === 'pausado' && c.ate ? `Em pausa até às ${hora(c.ate)}` : est2.texto} tom={est2.tom} />
       </View>
-      <T size={14} muted style={{ marginTop: 6, lineHeight: 20 }}>{EXPLICA_FUNCAO[c.funcao]}</T>
+      <T size={14} muted style={{ marginTop: 8, lineHeight: 20 }}>{EXPLICA_FUNCAO[c.funcao]}</T>
       {e === 'pedido' && quem && <T size={14} style={{ marginTop: 8 }}>{`${quem} pediu-lhe para partilhar isto.`}</T>}
       {(e === 'aceite' || e === 'pausado') && crianca && <T size={13} muted style={{ marginTop: 8 }}>Se pausar ou parar, a família é avisada.</T>}
       {(e === 'aceite' || e === 'pedido') && <Requisito funcao={c.funcao} req={req} />}
@@ -123,7 +123,7 @@ export function PartilhaScreen() {
     <Screen title="O que partilho">
       <Card tone={activas.length ? 'invert' : 'card'}>
         <T weight="700" style={activas.length ? { color: theme.onInvert } : undefined}>{activas.length ? `A partilhar ${activas.length === 1 ? '1 coisa' : `${activas.length} coisas`} com ${est.dados[f.id]?.nome ?? 'a família'}` : 'Não está a partilhar nada'}</T>
-        <T size={14} style={{ marginTop: 6, lineHeight: 20, color: activas.length ? theme.onInvert : theme.muted }}>
+        <T size={14} style={{ marginTop: 8, lineHeight: 20, color: activas.length ? theme.onInvert : theme.muted }}>
           {activas.length ? `${activas.map((c) => NOME_FUNCAO[c.funcao]).join(', ')}. A notificação "Família" fica visível enquanto partilha.` : 'Escolha abaixo o que quer partilhar. Pode mudar de ideias a qualquer momento.'}
         </T>
       </Card>
@@ -142,8 +142,8 @@ export function PartilhaScreen() {
           ? 'Pode sair da família. Os responsáveis são avisados e o que partilhou é apagado do servidor.'
           : 'Ao sair, o que partilhou é apagado do servidor e deixa de ver a família.'}</T>
         <Mensagens erro={sair.erro} />
-        <Button kind="ghost" label={sair.ocupado ? 'A sair' : 'Sair da família'} style={{ marginTop: 10 }} disabled={sair.ocupado}
-          onPress={() => Alert.alert('Sair da família?', 'Deixa de partilhar tudo e de ver a família. Pode voltar com um convite novo.', [
+        <Button kind="ghost" label={sair.ocupado ? 'A sair' : 'Sair da família'} style={{ marginTop: 12 }} disabled={sair.ocupado}
+          onPress={() => alerta('Sair da família?', 'Deixa de partilhar tudo e de ver a família. Pode voltar com um convite novo.', [
             { text: 'Cancelar', style: 'cancel' },
             { text: 'Sair', style: 'destructive', onPress: () => sair.correr(async () => { await sairDaFamilia(f.id); reset(); }) },
           ])} />

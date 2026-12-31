@@ -6,7 +6,7 @@ import { useResource } from '@nothing/core/useResource';
 import { load, save } from '@nothing/core/storage';
 import { useTheme } from '@nothing/core/theme';
 import { VERSES, dayIndex } from '@nothing/services/offline';
-import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, Field, Loading, Row, Screen, SectionTitle, SourceNote, T, tap } from '@nothing/ui/kit';
+import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, Field, Loading, Row, Screen, SectionTitle, SourceNote, T, tap } from '@nothing/ui/componentes';
 import { ReaderView } from '@nothing/ui/reader';
 import { useExternalApp } from '@nothing/services/ExternalAppSheet';
 import { BOOKS, parseRef } from './books';
@@ -193,17 +193,17 @@ function BookScreen({ params }: ScreenProps) {
   const lastHere = last?.bookId === book[1] ? last.chapter : 0;
   return (
     <Screen title={book[0]}>
-      <View style={{ gap: 6, paddingTop: 4 }}>
+      <View style={{ gap: 8, paddingTop: 4 }}>
         <Dot size={32}>{book[0]}</Dot>
         <T size={14} muted>{lastHere ? `${chaptersLabel(book[2])}. Parou no capítulo ${lastHere}.` : chaptersLabel(book[2])}</T>
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 }}>
         {Array.from({ length: book[2] }, (_, i) => i + 1).map((n) => {
           const isLast = n === lastHere;
           return (
             <Pressable key={n} onPress={() => { tap('select'); go('bible', 'chapter', { bookId: book[1], chapter: n }); }} accessibilityRole="button" accessibilityLabel={`${book[0]}, capítulo ${n}`}
               style={({ pressed }) => ({ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: isLast ? theme.accent : theme.line, backgroundColor: pressed ? theme.line : isLast ? theme.accent : 'transparent', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-              <T size={15} weight={isLast ? '700' : undefined} style={isLast ? { color: '#FFFFFF' } : undefined}>{String(n)}</T>
+              <T size={15} weight={isLast ? '700' : undefined} style={isLast ? { color: theme.accentInk } : undefined}>{String(n)}</T>
             </Pressable>
           );
         })}

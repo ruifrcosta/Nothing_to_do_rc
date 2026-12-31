@@ -2,10 +2,10 @@
 // Filtros (Todas, Por ler, Grupos, Cofre), estados no topo, deslizar para fixar, silenciar, arquivar ou esconder
 // no Cofre, e pesquisa no que está decifrado neste telefone (nunca no servidor).
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, AppState, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Attribution, Card, Chip, Chips, Dot, EmptyState, ErrorState, IconButton, Loading, Row, Screen, SearchField, Sheet, T, tap } from '@nothing/ui/kit';
+import { Attribution, Card, Chip, Chips, Dot, EmptyState, ErrorState, IconButton, Loading, Row, Screen, SearchField, Sheet, T, tap, alerta } from '@nothing/ui/componentes';
 import {
   POLL_INBOX_MS, blockUser, cachedInbox, cachedMe, hiddenConversations, hideConversation, inbox, leaveConversation, loadSession, watch, type InboxItem,
 } from './backend';
@@ -90,7 +90,7 @@ export function ChatHome() {
     } catch (e) {
       if (isOffline(e)) setOffline(true);
       else if (isAuth(e)) { setSession(null); setPhase('signedOut'); }
-      else if (manual) Alert.alert('Conversas', msgOf(e, 'Não foi possível actualizar.'));
+      else if (manual) alerta('Conversas', msgOf(e, 'Não foi possível actualizar.'));
     } finally { if (manual) setRefreshing(false); }
   }, [boot, offline]);
 
@@ -138,18 +138,18 @@ export function ChatHome() {
   const chooseFilter = async (f: ListFilter) => {
     if (f === 'cofre' && !vaultOpen) {
       const r = await openVault();
-      if (!r.ok) { if (r.message) Alert.alert('Cofre', r.message); return; }
+      if (!r.ok) { if (r.message) alerta('Cofre', r.message); return; }
     }
     tap('select');
     setFilter(f);
   };
 
   const leave = (i: InboxItem) => {
-    Alert.alert(i.is_group ? 'Sair do grupo?' : 'Sair da conversa?', i.is_group ? 'Deixa de receber mensagens deste grupo.' : 'A conversa desaparece da sua lista. A outra pessoa continua a ver o histórico.', [
+    alerta(i.is_group ? 'Sair do grupo?' : 'Sair da conversa?', i.is_group ? 'Deixa de receber mensagens deste grupo.' : 'A conversa desaparece da sua lista. A outra pessoa continua a ver o histórico.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Sair', style: 'destructive', onPress: async () => {
         try { await leaveConversation(i.conversation_id); setItems((cur) => cur.filter((x) => x.conversation_id !== i.conversation_id)); }
-        catch (e) { Alert.alert('Conversas', msgOf(e, 'Não foi possível sair da conversa. Tente de novo.')); }
+        catch (e) { alerta('Conversas', msgOf(e, 'Não foi possível sair da conversa. Tente de novo.')); }
       } },
     ]);
   };
@@ -157,11 +157,11 @@ export function ChatHome() {
     const otherId = i.other_id;
     if (!otherId) return;
     const who = i.other_name || 'esta pessoa';
-    Alert.alert(`Bloquear ${who}?`, 'Deixa de receber mensagens desta pessoa e a conversa sai da sua lista. Pode desbloquear na sua conta.', [
+    alerta(`Bloquear ${who}?`, 'Deixa de receber mensagens desta pessoa e a conversa sai da sua lista. Pode desbloquear na sua conta.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Bloquear', style: 'destructive', onPress: async () => {
         try { await blockUser(otherId, who); setHidden(await hideConversation(i.conversation_id)); }
-        catch (e) { Alert.alert('Conversas', msgOf(e, 'Não foi possível bloquear. Tente de novo.')); }
+        catch (e) { alerta('Conversas', msgOf(e, 'Não foi possível bloquear. Tente de novo.')); }
       } },
     ]);
   };
@@ -181,7 +181,7 @@ export function ChatHome() {
       <Screen title="Conversas">
         <Card>
           <Dot size={24}>Como quer aparecer?</Dot>
-          <T muted size={14} style={{ marginTop: 6 }}>O nome e as iniciais ficam visíveis para quem conversar consigo.</T>
+          <T muted size={14} style={{ marginTop: 8 }}>O nome e as iniciais ficam visíveis para quem conversar consigo.</T>
         </Card>
         <ProfileForm initialName={s.user.name} initialColour={0} onSaved={(p) => { setSession({ user: s.user, profile: p }); setPhase('ready'); go('chat', 'intro'); }} />
       </Screen>
@@ -212,7 +212,7 @@ export function ChatHome() {
         </Card>
       )}
       <Pressable onPress={() => go('chat', 'search')} accessibilityRole="search" accessibilityLabel="Pesquisar nas mensagens deste telefone"
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, height: 46, borderRadius: 23, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, height: 46, borderRadius: 23, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
         <View style={{ width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: theme.muted }} />
         <T muted>Pesquisar mensagens</T>
       </Pressable>
@@ -244,13 +244,13 @@ export function ChatHome() {
                   onPress={() => { touchVault(); go('chat', 'conversation', { id: i.conversation_id, title: titleOf(i) }); }}
                   onLongPress={() => setMenu(i)}
                   right={
-                    <View style={{ alignItems: 'flex-end', gap: 6, minWidth: 44 }}>
+                    <View style={{ alignItems: 'flex-end', gap: 8, minWidth: 44 }}>
                       <T size={12} muted={!i.unread} style={i.unread ? { color: theme.accent } : undefined}>{quando(i.last_at)}</T>
                       <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
                         {muted && <T size={11} muted accessibilityLabel="Silenciada">sem som</T>}
                         {i.unread > 0 && (
-                          <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: muted ? theme.muted : theme.accent, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={`${i.unread} por ler`}>
-                            <T size={12} weight="700" style={{ color: '#FFFFFF' }}>{i.unread > 99 ? '99+' : String(i.unread)}</T>
+                          <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 8, backgroundColor: muted ? theme.muted : theme.accent, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={`${i.unread} por ler`}>
+                            <T size={12} weight="700" style={{ color: theme.accentInk }}>{i.unread > 99 ? '99+' : String(i.unread)}</T>
                           </View>
                         )}
                       </View>

@@ -10,4 +10,6 @@
 - Apps externas só por useExternalApp (packages/services/ExternalAppSheet.tsx). Nunca simular instalação.
 - Instalar pacotes com `npx expo install <pacote>`. Verificar com `npx tsc --noEmit` e `npx expo export -p web`.
 - Nenhuma chave secreta no código. Variáveis em .env.example.
+- Interface só pelo sistema de desenho (`@nothing/ui/componentes`, docs/COMPONENTES.md): cores do tema, letra do tema, espaços na escala de 4, confirmações com `alerta`, avisos com `aviso`, interruptores com `SwitchRow`. `node scripts/ui-auditoria.mjs` (também no jest) falha com cores, letras e espaços escritos à mão.
 - Escrita da interface: português de Angola, ortografia anterior ao Acordo de 1990, sem travessões.
+- Aspecto (tema, cor, letra, fundo, ícones, widgets, disposição, teclado, centro): só pelo Personalizar (launcher/personalizar, lógica pura em packages/core/personalizar, docs/PERSONALIZAR.md). Letra: papéis em packages/core/temas/letra.ts e tokens.ts; letra própria com `node scripts/letra-propria.mjs`.

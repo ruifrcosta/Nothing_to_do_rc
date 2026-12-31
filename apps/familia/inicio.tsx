@@ -1,10 +1,10 @@
 // Família: ecrã principal. Sem conta: entrar. Sem família: criar ou entrar com convite. Com família: quem está
 // onde (só o que cada um partilha), pedidos à espera, SOS e "cheguei bem".
 import React, { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Chip, Chips, Field, Loading, Row, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Field, Loading, Row, Screen, SectionTitle, T, alerta } from '@nothing/ui/componentes';
 import { activa, efectivo } from '@nothing/services/familia/consentimento';
 import { lugaresActivos } from '@nothing/services/familia/carga';
 import {
@@ -25,7 +25,7 @@ function BoasVindas() {
     <>
       <Card>
         <T weight="700">Uma família, com acordo de todos</T>
-        <T size={14} muted style={{ marginTop: 6, lineHeight: 20 }}>Crie a família e convide as pessoas. Cada uma decide no seu telefone o que partilha: localização, bateria, avisos de lugares e, nas crianças, tempo de ecrã e limites.</T>
+        <T size={14} muted style={{ marginTop: 8, lineHeight: 20 }}>Crie a família e convide as pessoas. Cada uma decide no seu telefone o que partilha: localização, bateria, avisos de lugares e, nas crianças, tempo de ecrã e limites.</T>
       </Card>
       <Field label="Nome da família" placeholder="Por exemplo, Família Costa" value={nome} onChangeText={setNome} maxLength={40} />
       <Mensagens erro={a.erro} />
@@ -75,7 +75,7 @@ function Casa() {
   const pedidosCheckin = d?.pedidosCheckin ?? [];
   const activos = f.membros.filter((m) => m.activo);
   const pontos = activos.flatMap((m) => (d?.ultimas[m.userId] ? [{ id: m.userId, nome: m.userId === eu ? 'Eu' : m.nome, p: d.ultimas[m.userId], alerta: d.sos.some((x) => x.de === m.userId && Date.now() - x.t < 6 * 3600_000) }] : []));
-  const enviarSos = () => Alert.alert('Enviar SOS?', 'A família recebe um aviso urgente com a sua posição actual, mesmo que não partilhe a localização.', [
+  const enviarSos = () => alerta('Enviar SOS?', 'A família recebe um aviso urgente com a sua posição actual, mesmo que não partilhe a localização.', [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Enviar SOS', style: 'destructive', onPress: () => a.correr(async () => { const n = await sos(); if (!n) throw new Error('O SOS não foi enviado. Se for urgente, ligue para os serviços de emergência.'); return 'SOS enviado à família.'; }) },
   ]);
@@ -99,7 +99,7 @@ function Casa() {
         </Card>
       )}
 
-      <View style={{ flexDirection: 'row', gap: 10 }}>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
         <Button kind="accent" label="SOS" style={{ flex: 1 }} onPress={enviarSos} />
         <Button label="Cheguei bem" style={{ flex: 2 }} disabled={a.ocupado} onPress={() => a.correr(async () => { await checkin(f.id, '', false); return 'A família sabe que chegou bem.'; })} />
       </View>

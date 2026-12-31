@@ -1,6 +1,6 @@
 // Estados comuns das apps NOTHING, com o mesmo texto em todas: o que só existe na app instalada no Android.
 import React from 'react';
-import { EmptyState } from '@nothing/ui/kit';
+import { EmptyState } from '@nothing/ui/componentes';
 
 /**
  * Funcionalidade que só existe na app instalada (efeitos de som, ficheiros, correio, alarmes). Título igual em

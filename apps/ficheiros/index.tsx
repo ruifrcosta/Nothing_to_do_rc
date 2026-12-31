@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Image, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppState, Image, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { hasModule, registerModule, type ScreenProps } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { usePlayer } from '@nothing/core/player';
-import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Screen, SearchField, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Screen, SearchField, SectionTitle, Sheet, T, tap, alerta, MEDIA } from '@nothing/ui/componentes';
 import { Group, Line } from '@nothing/services/productivity/shared';
 import { GlyphButton } from '@nothing/services/productivity/taskUi';
 import { NothingFicheiros, type Album, type DocEntry, type FolderGrant, type MediaItem, type MediaKind } from '@nothing/native/ficheiros';
@@ -39,7 +39,7 @@ function useOpenFile() {
     const track = { id: `ficheiro:${it.uri}`, title: it.name.replace(/\.[^.]+$/, ''), subtitle: 'Ficheiro do telefone', uri: it.uri, kind: 'track' as const };
     if (t === 'musica' && hasModule('audio')) { go('audio', 'player', { track }); return; }
     if (t === 'audio-interno') { player.play(track); return; }
-    if (!NothingFicheiros?.share([it.uri], it.name)) Alert.alert('Não abriu', 'O NOTHING ainda não abre este tipo de ficheiro.');
+    if (!NothingFicheiros?.share([it.uri], it.name)) alerta('Não abriu', 'O NOTHING ainda não abre este tipo de ficheiro.');
   }, [go, player]);
 }
 
@@ -56,8 +56,8 @@ function Thumb({ item, size }: { item: MediaItem; size: number }) {
     <View style={{ width: size, height: size, backgroundColor: theme.card }}>
       {uri ? <Image source={{ uri }} style={{ width: size, height: size }} resizeMode="cover" resizeMethod="resize" fadeDuration={0} /> : null}
       {item.kind === 'videos' && (
-        <View style={{ position: 'absolute', right: 4, bottom: 4, paddingHorizontal: 6, borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.6)' }}>
-          <T size={11} style={{ color: '#FFFFFF', fontVariant: ['tabular-nums'] }}>{fmtDuration(item.duration)}</T>
+        <View style={{ position: 'absolute', right: 4, bottom: 4, paddingHorizontal: 8, borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.6)' }}>
+          <T size={11} style={{ color: MEDIA.texto, fontVariant: ['tabular-nums'] }}>{fmtDuration(item.duration)}</T>
         </View>
       )}
     </View>
@@ -71,8 +71,8 @@ function AccessCard({ onGranted }: { onGranted: () => void }) {
     <Card>
       <T size={15} weight="600">Acesso aos ficheiros</T>
       <T size={13} muted style={{ marginTop: 4, lineHeight: 20 }}>Para mostrar as fotografias, os vídeos e o áudio do telefone, o NOTHING precisa da sua autorização. Nada sai do telefone.</T>
-      {blocked && <T size={13} style={{ marginTop: 6 }}>O Android já não pergunta. Abra as informações da app, Autorizações, e permita Fotografias e vídeos e Música e áudio.</T>}
-      <View style={{ flexDirection: 'row', marginTop: 10 }}>
+      {blocked && <T size={13} style={{ marginTop: 8 }}>O Android já não pergunta. Abra as informações da app, Autorizações, e permita Fotografias e vídeos e Música e áudio.</T>}
+      <View style={{ flexDirection: 'row', marginTop: 12 }}>
         <Button kind="accent" label="Permitir" onPress={async () => { const r = await requestMediaAccess(); if (r === 'granted') onGranted(); else setBlocked(r === 'blocked'); }} />
       </View>
     </Card>
@@ -87,17 +87,17 @@ function SelectionBar({ selected, items, onDone }: { selected: Sel; items: Media
   const [moving, setMoving] = useState(false);
   const [folder, setFolder] = useState('');
   const uris = items.filter((x) => selected.has(x.uri)).map((x) => x.uri);
-  const remove = () => Alert.alert(`Apagar ${uris.length} ${uris.length === 1 ? 'item' : 'itens'}?`, 'No Android 11 ou seguinte ficam 30 dias no lixo do Android. O Android confirma antes.', [
+  const remove = () => alerta(`Apagar ${uris.length} ${uris.length === 1 ? 'item' : 'itens'}?`, 'No Android 11 ou seguinte ficam 30 dias no lixo do Android. O Android confirma antes.', [
     { text: 'Cancelar', style: 'cancel' },
-    { text: 'Apagar', style: 'destructive', onPress: async () => { try { const n = (await NothingFicheiros?.remove(uris, true)) ?? 0; if (n) tap('success'); onDone(n > 0); } catch { Alert.alert('Não apagou', 'O Android não deixou apagar.'); } } },
+    { text: 'Apagar', style: 'destructive', onPress: async () => { try { const n = (await NothingFicheiros?.remove(uris, true)) ?? 0; if (n) tap('success'); onDone(n > 0); } catch { alerta('Não apagou', 'O Android não deixou apagar.'); } } },
   ]);
   const move = async () => {
     const name = folderName(folder);
-    if (!name) { Alert.alert('Nome inválido', 'Use letras, números e espaços.'); return; }
-    try { const n = (await NothingFicheiros?.move(uris, name)) ?? 0; setMoving(false); setFolder(''); if (n) { tap('success'); Alert.alert('Movidos', `${n} para a pasta NOTHING/${name}.`); } onDone(n > 0); } catch { Alert.alert('Não moveu', 'O Android não deixou mover estes ficheiros.'); }
+    if (!name) { alerta('Nome inválido', 'Use letras, números e espaços.'); return; }
+    try { const n = (await NothingFicheiros?.move(uris, name)) ?? 0; setMoving(false); setFolder(''); if (n) { tap('success'); alerta('Movidos', `${n} para a pasta NOTHING/${name}.`); } onDone(n > 0); } catch { alerta('Não moveu', 'O Android não deixou mover estes ficheiros.'); }
   };
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 8, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card }}>
       <T size={14} weight="600" style={{ flex: 1, paddingLeft: 8 }}>{`${uris.length} ${uris.length === 1 ? 'escolhido' : 'escolhidos'}`}</T>
       <GlyphButton name="share" label="Partilhar" disabled={!uris.length} onPress={() => { NothingFicheiros?.share(uris, 'Partilhar'); }} />
       <GlyphButton name="folder" label="Mover para uma pasta do NOTHING" disabled={!uris.length || Platform.OS !== 'android'} onPress={() => setMoving(true)} />
@@ -197,10 +197,10 @@ function MediaTab({ kind, grid }: { kind: MediaKind; grid: boolean }) {
             : kind === 'downloads' ? 'O Android só deixa listar as transferências feitas pelo NOTHING. Use Abrir ficheiro para as outras.' : 'Nada para mostrar aqui.'} />
       )}
       {grid ? groupByDay(items, now).map((g) => (
-        <View key={g.title} style={{ gap: 6 }}>
+        <View key={g.title} style={{ gap: 8 }}>
           <SectionTitle>{g.title}</SectionTitle>
           {rows(g.items, cols).map((r, ri) => (
-            <View key={ri} style={{ flexDirection: 'row', gap: 3 }}>
+            <View key={ri} style={{ flexDirection: 'row', gap: 4 }}>
               {r.map((it) => {
                 const on = selected.has(it.uri);
                 return (
@@ -208,7 +208,7 @@ function MediaTab({ kind, grid }: { kind: MediaKind; grid: boolean }) {
                     accessibilityRole="imagebutton" accessibilityLabel={`${it.name}, ${dayTitle(it.taken || it.modified, now)}`} accessibilityState={{ selected: on }}
                     style={{ borderRadius: 6, overflow: 'hidden', opacity: selecting && !on ? 0.6 : 1 }}>
                     <Thumb item={it} size={cell} />
-                    {on && <View style={{ position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: theme.accent, borderWidth: 2, borderColor: '#FFFFFF' }} />}
+                    {on && <View style={{ position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: theme.accent, borderWidth: 2, borderColor: MEDIA.texto }} />}
                   </Pressable>
                 );
               })}
@@ -257,7 +257,7 @@ function FoldersTab() {
           {list.map((f, i) => (
             <Line key={f.uri} last={i === list.length - 1} title={f.name} subtitle={f.write ? 'Ler e escrever' : 'Só ler'}
               onPress={() => go('files', 'pasta', { tree: f.uri, name: f.name })}
-              onLongPress={() => Alert.alert('Esquecer a pasta?', `${f.name}. Os ficheiros ficam no telefone; o NOTHING deixa de os ver.`, [
+              onLongPress={() => alerta('Esquecer a pasta?', `${f.name}. Os ficheiros ficam no telefone; o NOTHING deixa de os ver.`, [
                 { text: 'Cancelar', style: 'cancel' }, { text: 'Esquecer', style: 'destructive', onPress: () => { NothingFicheiros?.forgetFolder(f.uri); reload(); } },
               ])} />
           ))}
@@ -289,11 +289,11 @@ function FolderScreen({ params }: ScreenProps) {
     const opts: { text: string; style?: 'cancel' | 'destructive'; onPress?: () => void }[] = [];
     if (e.canRename) opts.push({ text: 'Mudar o nome', onPress: () => { setRenaming(e); setName(e.name); } });
     if (!e.dir) opts.push({ text: 'Partilhar', onPress: () => { NothingFicheiros?.share([e.uri], e.name); } });
-    if (e.canDelete) opts.push({ text: 'Apagar', style: 'destructive', onPress: () => Alert.alert('Apagar de vez?', `${e.name}. Nas pastas escolhidas não há lixo: não se pode desfazer.`, [
-      { text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: async () => { if (await NothingFicheiros?.deleteDocument(e.uri)) { tap('success'); reload(); } else Alert.alert('Não apagou', 'O Android não deixou apagar.'); } },
+    if (e.canDelete) opts.push({ text: 'Apagar', style: 'destructive', onPress: () => alerta('Apagar de vez?', `${e.name}. Nas pastas escolhidas não há lixo: não se pode desfazer.`, [
+      { text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: async () => { if (await NothingFicheiros?.deleteDocument(e.uri)) { tap('success'); reload(); } else alerta('Não apagou', 'O Android não deixou apagar.'); } },
     ]) });
     opts.push({ text: 'Cancelar', style: 'cancel' });
-    Alert.alert(e.name, undefined, opts);
+    alerta(e.name, undefined, opts);
   };
   return (
     <Screen title={title}>
@@ -316,7 +316,7 @@ function FolderScreen({ params }: ScreenProps) {
           if (!e) return;
           const r = await NothingFicheiros?.renameDocument(e.uri, name).catch(() => null);
           setRenaming(null);
-          if (r) { tap('success'); reload(); } else Alert.alert('Nome não mudou', 'O nome não é válido ou o Android não deixou.');
+          if (r) { tap('success'); reload(); } else alerta('Nome não mudou', 'O nome não é válido ou o Android não deixou.');
         }} />
       </Sheet>
     </Screen>

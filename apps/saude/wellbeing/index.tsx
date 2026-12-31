@@ -2,7 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { registerModule } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
-import { Card, Chip, Dot, Row, Screen, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Card, Chip, Dot, Row, Screen, SectionTitle, T, tap } from '@nothing/ui/componentes';
 import { BreatheScreen, minutesOn, useBreath } from './breathe';
 import { CheckDot, DotRing } from './charts';
 import { HabitEditScreen, HabitScreen, HabitsScreen, checkIn, useHabits } from './habits';
@@ -63,7 +63,7 @@ function TodayScreen() {
           <Dot size={40}>{`${Math.round(overall * 100)}%`}</Dot>
           <T muted size={13}>das metas de hoje</T>
         </DotRing>
-        <T size={14} muted style={{ marginTop: 10, textAlign: 'center' }}>
+        <T size={14} muted style={{ marginTop: 12, textAlign: 'center' }}>
           {overall >= 1 ? 'Todas as metas de hoje estão cumpridas.' : 'Média de passos, água, hábitos, sono e cinco minutos de respiração.'}
         </T>
       </Card>

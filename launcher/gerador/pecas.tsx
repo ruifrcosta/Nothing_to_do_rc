@@ -1,7 +1,7 @@
 import React, { memo, useEffect, useRef } from 'react';
 import { Animated, Easing, View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
-import { Dot, T } from '@nothing/ui/kit';
+import { Dot, T } from '@nothing/ui/componentes';
 import { isReduced } from '@nothing/ui/motion';
 
 /*
@@ -16,7 +16,7 @@ export function Rotulo({ children, destaque }: { children?: string; destaque?: b
   const { theme } = useTheme();
   if (!children) return null;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 14 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 14 }}>
       {destaque && <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: theme.accent }} />}
       <T size={10.5} muted numberOfLines={1} style={[caps, { lineHeight: 14 }]}>{children}</T>
     </View>

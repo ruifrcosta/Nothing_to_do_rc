@@ -1,6 +1,6 @@
 import React from 'react';
 import { Share, View } from 'react-native';
-import { Button } from '@nothing/ui/kit';
+import { Button } from '@nothing/ui/componentes';
 import { ReaderView } from '@nothing/ui/reader';
 
 export type Article = { title: string; byline: string; paras: string[]; site: string; url: string };

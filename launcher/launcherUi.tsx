@@ -6,7 +6,7 @@ import { inkOn, withAlpha } from '@nothing/core/temas/cor';
 import { useWall } from '@nothing/core/wallpaper';
 
 /** Cor do pormenor de destaque de um ícone desenhado sobre um mosaico na cor de destaque. */
-const markOn = (ink: string) => (ink.toUpperCase() === '#FFFFFF' ? '#111111' : '#FFFFFF');
+const markOn = (ink: string) => inkOn(ink);
 import { useNav } from '@nothing/core/nav';
 import { canPinShortcuts } from '@nothing/core/appShortcuts';
 import { pinToPhone } from './recents';
@@ -17,7 +17,7 @@ import {
   ICON_SCALE, LABEL_PX, prefsNow, type DockItem, type Duplicate, type FolderColor,
 } from '@nothing/core/launcher';
 import type { InstalledApp } from '@nothing/native';
-import { Button, Dot, Field, Glass, Row, Sheet, T, tap } from '@nothing/ui/kit';
+import { Button, Dot, Field, Glass, Row, Sheet, T, tap } from '@nothing/ui/componentes';
 import { HairIcon, hasHairline, MODULE_ICONS } from '@nothing/ui/icons';
 import { DUR, EASE_OUT, isReduced, setLaunchOrigin } from '@nothing/ui/motion';
 import { IconPlayContext, appFromIconUri, iconPlate, useAppIconLook, useIconShape, type AppRef } from '@nothing/ui/themedIcons';
@@ -187,11 +187,11 @@ export const AppIcon = memo(function AppIcon({ label, size, width, image, glyph,
       accessibilityHint={onLongPress ? 'Toque sem largar para mais opções' : undefined}
       style={{ width, alignItems: 'center', paddingVertical: 8, opacity: lifted ? 0.3 : 1, transform: [{ scale: hover ? 1.12 : 1 }] }}
     >
-      <Animated.View style={{ borderRadius: ringR, padding: 3, borderWidth: 2, borderColor: hover ? theme.accent : 'transparent', margin: -5, transform: [{ scale: press.scale }] }}>
+      <Animated.View style={{ borderRadius: ringR, padding: 4, borderWidth: 2, borderColor: hover ? theme.accent : 'transparent', margin: -4, transform: [{ scale: press.scale }] }}>
         <IconFace size={size} image={image} glyph={glyph} label={label} accent={accent} moduleId={moduleId} badge={badge} app={app} />
       </Animated.View>
       {selected !== undefined && <SelectMark on={selected} size={size} />}
-      {showLabel && <T size={lp} numberOfLines={1} style={{ marginTop: 6, maxWidth: width - 6, textAlign: 'center' }}>{label}</T>}
+      {showLabel && <T size={lp} numberOfLines={1} style={{ marginTop: 8, maxWidth: width - 6, textAlign: 'center' }}>{label}</T>}
     </Pressable>
   );
 });
@@ -245,10 +245,10 @@ export const FolderIcon = memo(function FolderIcon({ label, size, width, color, 
     <Pressable onPress={onPress} onLongPress={onLongPress ? () => { tap('warn'); onLongPress(); } : undefined} onPressIn={press.pressIn} onPressOut={() => { press.pressOut(); onPressOut?.(); }} delayLongPress={350}
       accessibilityRole="button" accessibilityLabel={`Pasta ${label}, ${items.length} apps`}
       style={{ width, alignItems: 'center', paddingVertical: 8, opacity: lifted ? 0.3 : 1, transform: [{ scale: hover ? 1.12 : 1 }] }}>
-      <Animated.View style={{ borderRadius: ringR, padding: 3, borderWidth: 2, borderColor: hover ? theme.accent : 'transparent', margin: -5, transform: [{ scale: press.scale }] }}>
+      <Animated.View style={{ borderRadius: ringR, padding: 4, borderWidth: 2, borderColor: hover ? theme.accent : 'transparent', margin: -4, transform: [{ scale: press.scale }] }}>
         <FolderFace size={size} color={color} items={items} />
       </Animated.View>
-      {showLabel && <T size={LABEL_PX[prefsNow().labelSize] ?? 12} numberOfLines={1} style={{ marginTop: 6, maxWidth: width - 6, textAlign: 'center' }}>{label}</T>}
+      {showLabel && <T size={LABEL_PX[prefsNow().labelSize] ?? 12} numberOfLines={1} style={{ marginTop: 8, maxWidth: width - 6, textAlign: 'center' }}>{label}</T>}
     </Pressable>
   );
 });
@@ -303,7 +303,7 @@ function AppMenuInner({ target, onClose, onSelectForFolder }: { target: MenuTarg
 
   return (
     <Sheet visible onClose={onClose} style={{ paddingHorizontal: 24, gap: 4 }} maxWidth={560}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 }}>
         <IconFace size={40} image={target.kind === 'app' ? target.app.icon : null} app={target.kind === 'app' ? target.app : null} glyph={target.kind === 'module' ? target.m.glyph : undefined} moduleId={target.kind === 'module' ? target.m.id : undefined} label={title} badge={!!target.dup} />
         <View style={{ flex: 1 }}>
           <Dot size={22} numberOfLines={1}>{title}</Dot>
@@ -318,11 +318,11 @@ function AppMenuInner({ target, onClose, onSelectForFolder }: { target: MenuTarg
           <Row title="Abrir" onPress={act(open)} />
           <Row title={pinned ? 'Retirar da barra inferior' : 'Fixar na barra inferior'} onPress={act(() => toggleDock(item))} />
           <Row title="Juntar numa pasta" subtitle={others.length ? `${others.length} pastas na gaveta, ou uma nova` : 'Escolha as apps da pasta nova'} onPress={() => show('pasta')} />
-          {inFolder && <Row title="Retirar da pasta" subtitle={`Volta para a gaveta, fora de ${inFolder.name}`} onPress={act(() => removeFromFolder(inFolder.id, key))} />}
+          {inFolder && <Row title="Retirar da pasta" destructive subtitle={`Volta para a gaveta, fora de ${inFolder.name}`} onPress={act(() => removeFromFolder(inFolder.id, key))} />}
           <Row title="Duplicar" subtitle="Cria um segundo atalho com outro nome" onPress={() => show('duplicar', `${baseTitle} 2`)} />
           {target.dup && <Row title="Mudar o nome" onPress={() => show('nome', title)} />}
           <Row title={hidden ? 'Mostrar na gaveta' : 'Esconder'} subtitle={hidden ? undefined : 'Sai da gaveta e do ecrã inicial. Volta em Definições, Ecrã inicial'} onPress={act(() => toggleHidden(hKey))} />
-          {target.dup && <Row title="Apagar este atalho" subtitle="A app continua instalada" onPress={act(() => removeDuplicate(target.dup!.id))} />}
+          {target.dup && <Row title="Apagar este atalho" destructive subtitle="A app continua instalada" onPress={act(() => removeDuplicate(target.dup!.id))} />}
           {target.kind === 'module' && canPinShortcuts() && <Row title="Pôr no ecrã do telefone" subtitle="Ícone próprio no ecrã inicial do Android, que abre esta app no NOTHING" onPress={act(() => pinToPhone(target.m.id, theme.accent))} />}
           {target.kind === 'app' && <Row title="Informações da app" onPress={act(() => openAppInfo(target.app.package))} />}
           {target.kind === 'app' && !target.dup && <Row title="Desinstalar" subtitle="O Android pede confirmação" onPress={act(() => uninstall(target.app.package))} />}
@@ -330,7 +330,7 @@ function AppMenuInner({ target, onClose, onSelectForFolder }: { target: MenuTarg
       )}
 
       {view === 'pasta' && (
-        <View style={{ gap: 6 }}>
+        <View style={{ gap: 8 }}>
           {others.map((f) => (
             <Row key={f.id} title={`Juntar a ${f.name}`} subtitle={`${f.items.length} apps`} onPress={act(() => addToFolder(f.id, key))} />
           ))}
@@ -342,7 +342,7 @@ function AppMenuInner({ target, onClose, onSelectForFolder }: { target: MenuTarg
       )}
 
       {view === 'duplicar' && (
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 12 }}>
           <T size={14} muted>O atalho abre a mesma app. Pode pô-lo noutra pasta ou dar-lhe outro nome.</T>
           <Field value={text} onChangeText={setText} placeholder="Nome do atalho" accessibilityLabel="Nome do atalho" maxLength={30} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -353,7 +353,7 @@ function AppMenuInner({ target, onClose, onSelectForFolder }: { target: MenuTarg
       )}
 
       {view === 'nome' && target.dup && (
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 12 }}>
           <Field value={text} onChangeText={setText} placeholder="Nome do atalho" accessibilityLabel="Novo nome do atalho" maxLength={30} autoFocus />
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ flex: 1 }}><Button kind="ghost" label="Voltar" onPress={() => setView('main')} /></View>
@@ -396,7 +396,7 @@ export function Dock({ onOpenDrawer }: { onOpenDrawer?: () => void }) {
   const bg = prefs.dockBg ?? 'nenhum';
   const wall = useWall();
   const row = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, maxWidth: 560, paddingHorizontal: bg === 'nenhum' ? 0 : 8 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, maxWidth: 560, paddingHorizontal: bg === 'nenhum' ? 0 : 8 }}>
       {items.map((it) => (
         <AppIcon key={it.key} label={it.label} glyph={it.glyph} moduleId={it.key.startsWith('m:') ? it.key.slice(2) : undefined} image={it.image} app={it.app} size={size} width={size + 12} showLabel={false} onPress={it.open} onLongPress={() => setMenu(it.menu)} />
       ))}
@@ -407,9 +407,9 @@ export function Dock({ onOpenDrawer }: { onOpenDrawer?: () => void }) {
             <View style={{ width: 22, gap: 4 }}>
               <View style={{ width: 22, height: 2.4, borderRadius: 1.2, backgroundColor: theme.onInvert }} />
               <View style={{ width: 16, height: 2.4, borderRadius: 1.2, backgroundColor: theme.onInvert }} />
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <View style={{ width: 10, height: 2.4, borderRadius: 1.2, backgroundColor: theme.onInvert }} />
-                <View style={{ width: 2.6, height: 9, borderRadius: 1.3, backgroundColor: theme.accent, marginTop: -6 }} />
+                <View style={{ width: 2.6, height: 9, borderRadius: 1.3, backgroundColor: theme.accent, marginTop: -8 }} />
               </View>
             </View>
           ) : (

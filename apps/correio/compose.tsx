@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { PontoMail, mailErrorMessage, type MailMessage } from '@nothing/native/mail';
 import { useNav } from '@nothing/core/nav';
-import { Button, Chip, Chips, EmptyState, Field, Screen, T, tap } from '@nothing/ui/kit';
+import { Button, Chip, Chips, EmptyState, Field, Screen, T, tap, alerta } from '@nothing/ui/componentes';
 import { addressList, bodyText, deleteDraft, getDraft, longDate, newId, personFull, saveDraft, useAccounts, type Draft } from './store';
 
 type Mode = 'new' | 'reply' | 'replyAll' | 'forward';
@@ -121,16 +121,16 @@ export function ComposeScreen({ params }: { params: Record<string, any> }) {
       tap('success');
       back();
     } catch (e) {
-      Alert.alert('A mensagem não foi enviada', `${mailErrorMessage(e)} O texto ficou guardado nos rascunhos.`);
+      alerta('A mensagem não foi enviada', `${mailErrorMessage(e)} O texto ficou guardado nos rascunhos.`);
       if (latest.current) saveDraft(latest.current);
     } finally {
       setSending(false);
     }
   };
   const send = () => {
-    if (!(to.trim() || cc.trim() || bcc.trim())) { Alert.alert('Falta o destinatário', 'Escreva pelo menos um endereço em Para.'); return; }
+    if (!(to.trim() || cc.trim() || bcc.trim())) { alerta('Falta o destinatário', 'Escreva pelo menos um endereço em Para.'); return; }
     if (!subject.trim()) {
-      Alert.alert('Enviar sem assunto?', 'A mensagem não tem assunto.', [
+      alerta('Enviar sem assunto?', 'A mensagem não tem assunto.', [
         { text: 'Escrever assunto', style: 'cancel' },
         { text: 'Enviar', onPress: doSend },
       ]);
@@ -138,7 +138,7 @@ export function ComposeScreen({ params }: { params: Record<string, any> }) {
     }
     doSend();
   };
-  const discard = () => Alert.alert('Descartar mensagem', 'Apagar este texto e o rascunho guardado?', [
+  const discard = () => alerta('Descartar mensagem', 'Apagar este texto e o rascunho guardado?', [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Descartar', style: 'destructive', onPress: () => { sent.current = true; deleteDraft(meta.current.id); back(); } },
   ]);
@@ -150,7 +150,7 @@ export function ComposeScreen({ params }: { params: Record<string, any> }) {
       </Pressable>
     }>
       {accounts.length > 1 ? (
-        <View style={{ gap: 6 }}>
+        <View style={{ gap: 8 }}>
           <T size={13} muted>De</T>
           <Chips>
             {accounts.map((a) => <Chip key={a.id} label={a.email} active={a.id === account.id} onPress={() => setAccountId(a.id)} />)}
@@ -171,7 +171,7 @@ export function ComposeScreen({ params }: { params: Record<string, any> }) {
       )}
       <Field value={subject} onChangeText={setSubject} placeholder="Assunto" accessibilityLabel="Assunto" />
       <Field value={body} onChangeText={setBody} placeholder="Escreva a mensagem" multiline textAlignVertical="top" accessibilityLabel="Mensagem"
-        style={{ minHeight: 260, paddingTop: 14, paddingBottom: 14, lineHeight: 24 }} />
+        style={{ minHeight: 260, paddingTop: 16, paddingBottom: 16, lineHeight: 24 }} />
       {mode === 'forward' && source && source.attachments.length > 0 && (
         <T size={12} muted>Os anexos da mensagem original não seguem no reencaminhamento.</T>
       )}

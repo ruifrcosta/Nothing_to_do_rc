@@ -30,7 +30,7 @@ data class CentroTema(
     val traco: Float,
     /** Factor dos espaços (0,82 a 1,2). */
     val densidade: Float,
-    /** sistema, grotesca, outfit, plex ou mono. */
+    /** sistema, grotesca, outfit, plex, mono ou propria (letra própria do FDAIE, ficheiros Propria-*). */
     val fonte: String,
     /** Títulos e relógio na letra de pontos. */
     val titulosPontos: Boolean,
@@ -49,7 +49,7 @@ data class CentroTema(
     val duracao: Long get() = when (movimento) { "nenhum" -> 0L; "reduzido" -> 120L; else -> 240L }
 
     companion object {
-        val FONTES = setOf("sistema", "grotesca", "outfit", "plex", "mono")
+        val FONTES = setOf("sistema", "grotesca", "outfit", "plex", "mono", "propria")
         val SUPERFICIES = setOf("cartao", "plano", "contorno", "vidro")
         val MOVIMENTOS = setOf("completo", "reduzido", "nenhum")
 

@@ -2,7 +2,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import { Animated, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { isPictureInPictureSupported, useVideoPlayer, VideoView, type SubtitleTrack, type AudioTrack, type VideoPlayer } from 'expo-video';
 import { useTheme } from '@nothing/core/theme';
-import { Dot, Sheet, T, tap } from '@nothing/ui/kit';
+import { Dot, Sheet, T, tap, MEDIA } from '@nothing/ui/componentes';
 import { DUR, EASE_OUT, isReduced } from '@nothing/ui/motion';
 import { fmt, MediaRow, PauseGlyph, PlayGlyph } from '@nothing/services/media/audioUi';
 
@@ -64,7 +64,7 @@ function LockGlyph({ color, open }: { color: string; open?: boolean }) {
 function CtrlButton({ label, onPress, children, size = 40 }: { label: string; onPress: () => void; children: React.ReactNode; size?: number }) {
   return (
     <Pressable onPress={() => { tap('select'); onPress(); }} accessibilityRole="button" accessibilityLabel={label} hitSlop={6}
-      style={({ pressed }) => ({ minWidth: size, height: size, paddingHorizontal: 6, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+      style={({ pressed }) => ({ minWidth: size, height: size, paddingHorizontal: 8, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
       {children}
     </Pressable>
   );
@@ -211,10 +211,10 @@ export const VideoPlayerView = forwardRef<VideoHandle, Props>(function VideoPlay
   const at = (x: number) => Math.max(0, Math.min(1, x / (w || 1)));
   const frac = drag ?? (duration ? Math.min(1, time / duration) : 0);
   const bufFrac = duration ? Math.min(1, buffered / duration) : 0;
-  const white = '#FFFFFF';
+  const white = MEDIA.texto;
 
   return (
-    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ borderRadius: 20, overflow: 'hidden', backgroundColor: '#000', aspectRatio: 16 / 9 }}>
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ borderRadius: 20, overflow: 'hidden', backgroundColor: MEDIA.fundo, aspectRatio: 16 / 9 }}>
       <VideoView ref={view} player={player} style={StyleSheet.absoluteFill} nativeControls={false} contentFit="contain"
         allowsPictureInPicture={pip} startsPictureInPictureAutomatically={pip} fullscreenOptions={{ enable: true, orientation: 'landscape' }}
         onFullscreenEnter={() => { isFull.current = true; }} onFullscreenExit={() => { isFull.current = false; }} />

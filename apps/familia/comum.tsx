@@ -2,7 +2,7 @@
 import React, { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
-import { Card, T, tap } from '@nothing/ui/kit';
+import { Card, T, tap } from '@nothing/ui/componentes';
 import { radar, textoDistancia, distanciaM } from '@nothing/services/familia/geo';
 import type { Ponto } from '@nothing/services/familia/tipos';
 
@@ -28,7 +28,7 @@ export function Iniciais({ nome, tamanho = 40, alerta }: { nome: string; tamanho
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={{ width: tamanho, height: tamanho, borderRadius: tamanho / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: alerta ? theme.danger : theme.invert }}>
-      <T size={tamanho * 0.38} weight="700" style={{ color: alerta ? '#FFFFFF' : theme.onInvert }}>{ini}</T>
+      <T size={tamanho * 0.38} weight="700" style={{ color: alerta ? theme.onInvert : theme.onInvert }}>{ini}</T>
     </View>
   );
 }
@@ -38,7 +38,7 @@ export function Pastilha({ texto, tom = 'neutro' }: { texto: string; tom?: 'neut
   const { theme } = useTheme();
   const cor = tom === 'destaque' ? theme.accent : tom === 'aviso' ? theme.warning : tom === 'perigo' ? theme.danger : theme.muted;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, minHeight: 26, borderRadius: 13, borderWidth: Math.max(1, theme.stroke), borderColor: theme.line }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, minHeight: 26, borderRadius: 13, borderWidth: Math.max(1, theme.stroke), borderColor: theme.line }}>
       <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: cor }} />
       <T size={12.5}>{texto}</T>
     </View>
@@ -121,9 +121,9 @@ export function Principios({ compacto }: { compacto?: boolean }) {
   return (
     <Card>
       <T weight="700">Como funciona</T>
-      <View style={{ gap: 8, marginTop: 10 }}>
+      <View style={{ gap: 8, marginTop: 12 }}>
         {(compacto ? linhas.slice(0, 3) : linhas).map((l) => (
-          <View key={l} style={{ flexDirection: 'row', gap: 10 }}>
+          <View key={l} style={{ flexDirection: 'row', gap: 12 }}>
             <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: theme.accent, marginTop: 8 }} />
             <T size={14} style={{ flex: 1, lineHeight: 20 }}>{l}</T>
           </View>

@@ -7,7 +7,7 @@ import { useResource } from '@nothing/core/useResource';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { READINGS } from '@nothing/services/offline';
-import { Attribution, Button, Card, Chip, Chips, DotArt, Dot, EmptyState, ErrorState, Loading, Row, Screen, SearchField, SectionTitle, SourceNote, T } from '@nothing/ui/kit';
+import { Attribution, Button, Card, Chip, Chips, DotArt, Dot, EmptyState, ErrorState, Loading, Row, Screen, SearchField, SectionTitle, SourceNote, T } from '@nothing/ui/componentes';
 import { ReaderView } from '@nothing/ui/reader';
 import { IaTextsPanel, LibrivoxPanel, loadRecentTexts, OpenLibraryPanel, StandardEbooksPanel, TextScreen, WikisourcePanel, type RecentText } from './texts';
 import { wikisourceSearch } from './sources';
@@ -104,12 +104,12 @@ function ReadingHome() {
         <Card onPress={() => go('reading', 'book', { id: hero.id, title: hero.title })} accessibilityLabel={`Continuar a ler ${hero.title}`}>
           <View style={{ flexDirection: 'row', gap: 16 }}>
             <Cover uri={hero.cover} seed={hero.title} width={92} />
-            <View style={{ flex: 1, gap: 6, justifyContent: 'center' }}>
+            <View style={{ flex: 1, gap: 8, justifyContent: 'center' }}>
               <T size={13} muted>Continuar a ler</T>
               <Dot size={24} numberOfLines={3} style={{ letterSpacing: 0 }}>{hero.title}</Dot>
               {!!hero.author && <T size={14} muted numberOfLines={1}>{hero.author}</T>}
               {!!hero.total && (
-                <View style={{ marginTop: 6, gap: 6 }}>
+                <View style={{ marginTop: 8, gap: 8 }}>
                   <ProgressLine value={(hero.page + 1) / hero.total} />
                   <T size={13} muted>{`Página ${hero.page + 1} de ${hero.total}`}</T>
                 </View>
@@ -122,7 +122,7 @@ function ReadingHome() {
         <Card onPress={() => open(starter)} accessibilityLabel={`Começar a ler ${starter.title}`}>
           <View style={{ flexDirection: 'row', gap: 16 }}>
             <Cover uri={coverOf(starter)} seed={starter.title} width={92} />
-            <View style={{ flex: 1, gap: 6, justifyContent: 'center' }}>
+            <View style={{ flex: 1, gap: 8, justifyContent: 'center' }}>
               <T size={13} muted>Para começar</T>
               <Dot size={24} numberOfLines={3} style={{ letterSpacing: 0 }}>{starter.title}</Dot>
               <T size={14} muted numberOfLines={1}>{author(starter)}</T>
@@ -194,7 +194,7 @@ function ReadingHome() {
         </>
       ) : (
         <>
-          <SectionTitle action={<Button kind="ghost" label="Outro artigo" onPress={art.reload} style={{ minHeight: 36, paddingHorizontal: 14 }} />}>Wikipédia</SectionTitle>
+          <SectionTitle action={<Button kind="ghost" label="Outro artigo" onPress={art.reload} style={{ minHeight: 36, paddingHorizontal: 16 }} />}>Wikipédia</SectionTitle>
           {art.status === 'loading' && !art.data && <Loading label="A escolher um artigo" />}
           {art.status === 'error' && <ErrorState message={erroComDica(art.error, 'O artigo não carregou.', 'Verifique a ligação e tente de novo.')} onRetry={art.reload} />}
           {art.data && <List><Row title={art.data.title} subtitle={art.data.extract} onPress={() => art.data && go('reading', 'article', { title: art.data.title })} /></List>}

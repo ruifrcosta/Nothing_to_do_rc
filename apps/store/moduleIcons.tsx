@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AppState, Switch, View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { Ponto, PontoStore } from '@nothing/native';
 import { getModules } from '@nothing/core/registry';
 import { useTheme } from '@nothing/core/theme';
 import { HairIcon } from '@nothing/ui/icons';
-import { Button, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, SectionTitle, T, Switch } from '@nothing/ui/componentes';
 import { Group, Line } from '@nothing/services/productivity/shared';
 import { loadIconPrefs, setTaskIcon, setTaskIconsGlobal, taskIconsAvailable } from '@nothing/services/appsReais';
 import { standaloneInstalled, taskOwner } from '@nothing/core/tasks';
@@ -87,7 +87,7 @@ export function ModuleIconSettings({ compact }: { compact?: boolean }) {
         <Group>
           <Line last title="Apps do NOTHING na gaveta do telefone" subtitle={global ? 'Cada app aparece como app própria, com entrada própria nos Recentes' : 'Escondidas: abrem só pelo NOTHING'}
             onPress={() => toggleGlobal(!global)}
-            right={<Switch value={global} onValueChange={toggleGlobal} trackColor={{ true: theme.accent, false: theme.line }} thumbColor={theme.card} accessibilityLabel="Apps do NOTHING na gaveta do telefone" />} />
+            right={<Switch value={global} onValueChange={toggleGlobal} label="Apps do NOTHING na gaveta do telefone" />} />
         </Group>
       )}
       {mods.length === 0 ? <T size={13} muted>Esta versão da app ainda não tem ícones próprios. Actualize o NOTHING.</T> : (
@@ -96,7 +96,7 @@ export function ModuleIconSettings({ compact }: { compact?: boolean }) {
             <Line key={m.id} last={i === mods.length - 1} title={m.title} subtitle={subtitleOf(m.id, m.tagline)}
               left={<HairIcon id={m.id} size={26} color={theme.ink} accent={theme.accent} autoPlay={false} />}
               onPress={() => toggle(m.id, !states[m.id])}
-              right={<Switch value={!!states[m.id]} onValueChange={(v) => toggle(m.id, v)} trackColor={{ true: theme.accent, false: theme.line }} thumbColor={theme.card} accessibilityLabel={`Ícone próprio de ${m.title}`} />} />
+              right={<Switch value={!!states[m.id]} onValueChange={(v) => toggle(m.id, v)} label={`Ícone próprio de ${m.title}`} />} />
           ))}
         </Group>
       )}
@@ -139,7 +139,7 @@ export function PanelHandleSettings() {
       <Group>
         <Line last title="Pega do painel" subtitle={st.on ? (st.service ? 'Ligada' : 'Ligada, à espera do serviço de acessibilidade') : 'Desligada'}
           onPress={() => toggle(!st.on)}
-          right={<Switch value={st.on} onValueChange={toggle} trackColor={{ true: theme.accent, false: theme.line }} thumbColor={theme.card} accessibilityLabel="Pega do painel do NOTHING" />} />
+          right={<Switch value={st.on} onValueChange={toggle} label="Pega do painel do NOTHING" />} />
       </Group>
       {st.on && !st.service && (
         <View style={{ gap: 8 }}>

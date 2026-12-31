@@ -4,7 +4,7 @@ import { Ponto, type VoiceInfo } from '@nothing/native';
 import { useNav } from '@nothing/core/nav';
 import { load, save } from '@nothing/core/storage';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Chip, Chips, Row, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Row, Screen, SectionTitle, T } from '@nothing/ui/componentes';
 import { MIC_TEXT, ensureMic, setVoicePrefs, speakNow, useVoicePrefs, voiceSupported } from './voice';
 
 /*
@@ -93,16 +93,16 @@ export function VoiceSettings() {
     <Screen title="Voz do FDAIE" subtitle="Conversar, controlar o telefone e responder em voz alta">
       <SectionTitle>Assistente do telefone</SectionTitle>
       <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: assistant ? theme.accent : theme.muted }} />
           <T style={{ flex: 1 }}>{assistantText}</T>
         </View>
         {assistant !== true && (
-          <T size={13} muted style={{ marginTop: 10, lineHeight: 20 }}>
+          <T size={13} muted style={{ marginTop: 12, lineHeight: 20 }}>
             Para o escolher: Definições do Android, Apps, Apps predefinidas, App de assistente digital, e escolha NOTHING. Nos Samsung: Definições, Aplicações, Escolher aplicações predefinidas, Aplicação de assistente digital.
           </T>
         )}
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
           {assistant !== true && <Button label="Abrir as definições" onPress={() => { if (!Ponto!.openAssistantSettings()) setMsg('Não consegui abrir as definições. Procure App de assistente digital nas definições do Android.'); }} />}
           <Button kind="ghost" label="Experimentar agora" onPress={() => go('assistant', 'voice')} />
         </View>
@@ -127,7 +127,7 @@ export function VoiceSettings() {
       <SectionTitle>Olá NOTHING</SectionTitle>
       <Card>
         <Row title="Frase de activação" subtitle='Diga "Olá NOTHING" para abrir o modo de voz.' right={<T muted>{prefs.wake ? 'Ligada' : 'Desligada'}</T>} onPress={toggleWake} />
-        <T size={13} muted style={{ marginTop: 10, lineHeight: 20 }}>
+        <T size={13} muted style={{ marginTop: 12, lineHeight: 20 }}>
           Só ouve com o NOTHING à frente e o ecrã ligado, fora do FDAIE. Gasta mais bateria enquanto está ligada, o indicador de microfone do Android fica aceso e, em alguns telefones, ouve-se um som curto sempre que volta a ouvir.
         </T>
       </Card>
@@ -144,7 +144,7 @@ export function VoiceSettings() {
           onPress={() => { speakNow('Olá, sou o FDAIE. Em que posso ajudar?').then((r) => { if (r === 'unavailable') setMsg('Este telefone não tem voz em português. Instale-a nas definições de saída de texto para voz.'); }); }} />
         <Row title="Definições de texto para voz" subtitle="Instalar vozes e escolher o motor de voz." onPress={openTts} />
       </Card>
-      {!!msg && <T size={14} style={{ marginTop: 14, color: theme.accent }}>{msg}</T>}
+      {!!msg && <T size={14} style={{ marginTop: 16, color: theme.accent }}>{msg}</T>}
     </Screen>
   );
 }

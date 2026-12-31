@@ -4,7 +4,7 @@ import { useNav } from '@nothing/core/nav';
 import { soloRoot } from '@nothing/core/solo';
 import { hasModule } from '@nothing/core/registry';
 import { recordError } from '@nothing/core/errors';
-import { Button, Screen, T } from '@nothing/ui/kit';
+import { Button, Screen, T } from '@nothing/ui/componentes';
 
 /**
  * Ecrã para um destino que este pacote não tem (outra app, ou um ecrã que deixou de existir). Nunca fica em branco:
@@ -22,7 +22,7 @@ export function MissingScreen() {
     <Screen title="Indisponível">
       <T>{otherApp ? 'Esta função pertence a outra app do NOTHING e não faz parte desta.' : 'Este ecrã não existe nesta versão da app.'}</T>
       <T size={13} muted>Referência: {what}</T>
-      <View style={{ gap: 10, marginTop: 8 }}>
+      <View style={{ gap: 12, marginTop: 8 }}>
         {depth > 1 && <Button kind="accent" label="Voltar" onPress={back} />}
         {root && root !== route.moduleId && <Button kind="ghost" label="Ir ao início da app" onPress={() => go(root)} />}
       </View>

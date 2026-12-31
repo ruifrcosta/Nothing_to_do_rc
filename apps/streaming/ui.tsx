@@ -1,7 +1,7 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, FlatList, Image, Platform, Pressable, StyleSheet, View, useWindowDimensions, type ListRenderItem } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
-import { Dot, DotArt, T, tap } from '@nothing/ui/kit';
+import { Dot, DotArt, T, tap, MEDIA } from '@nothing/ui/componentes';
 import { DUR, EASE_OUT, isReduced } from '@nothing/ui/motion';
 import { PlayGlyph } from '@nothing/services/media/audioUi';
 import type { Person } from './sources';
@@ -61,7 +61,7 @@ const TileView = memo(function TileView({ t, wide }: { t: Tile; wide: boolean })
       <View>
         <Art uri={t.image} seed={t.title} width={w} height={h} />
         {!!t.badge && (
-          <View style={{ position: 'absolute', left: 8, top: 8, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: theme.invert }}>
+          <View style={{ position: 'absolute', left: 8, top: 8, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: theme.invert }}>
             <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />
             <T size={11} weight="700" style={{ color: theme.onInvert }}>{t.badge}</T>
           </View>
@@ -102,8 +102,8 @@ export function PosterRow({ title, tiles, wide = false, loading, error, onRetry,
   const layout = useCallback((_: ArrayLike<Tile> | null | undefined, index: number) => ({ length: step, offset: SIDE + step * index, index }), [step]);
   if (!loading && !tiles.length && !error) return null;
   return (
-    <View style={{ gap: 10 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }} accessibilityRole="header">
+    <View style={{ gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }} accessibilityRole="header">
         <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />
         <T size={17} weight="700" style={{ flex: 1, letterSpacing: -0.2 }} numberOfLines={1}>{title}</T>
       </View>
@@ -166,7 +166,7 @@ export function HeroCarousel({ slides }: { slides: Slide[] }) {
 
   if (!count) return null;
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 12 }}>
       <FlatList
         ref={list}
         horizontal
@@ -187,20 +187,20 @@ export function HeroCarousel({ slides }: { slides: Slide[] }) {
           <Pressable onPress={() => { tap(); item.onPress(); }} accessibilityRole="button" accessibilityLabel={`${item.label}: ${item.title}. Abrir`}
             style={({ pressed }) => ({ width: w, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
             <Art uri={item.image} seed={item.title} width={w} height={h} radius={24} />
-            <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, gap: 6, borderBottomLeftRadius: 24, borderBottomRightRadius: 24, backgroundColor: 'rgba(0,0,0,0.55)' }}>
+            <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, gap: 8, borderBottomLeftRadius: 24, borderBottomRightRadius: 24, backgroundColor: 'rgba(0,0,0,0.55)' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />
-                <T size={12} weight="700" style={{ color: '#FFFFFF', opacity: 0.9 }} numberOfLines={1}>{item.label}</T>
+                <T size={12} weight="700" style={{ color: MEDIA.texto, opacity: 0.9 }} numberOfLines={1}>{item.label}</T>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Dot size={24} numberOfLines={2} color="#FFFFFF" style={{ letterSpacing: 0 }}>{item.title}</Dot>
-                  {!!item.meta && <T size={13} style={{ color: '#FFFFFF', opacity: 0.8 }} numberOfLines={1}>{item.meta}</T>}
+                  <Dot size={24} numberOfLines={2} color={MEDIA.texto} style={{ letterSpacing: 0 }}>{item.title}</Dot>
+                  {!!item.meta && <T size={13} style={{ color: MEDIA.texto, opacity: 0.8 }} numberOfLines={1}>{item.meta}</T>}
                 </View>
                 {!!item.onPlay && (
                   <Pressable onPress={() => { tap(); item.onPlay?.(); }} accessibilityRole="button" accessibilityLabel={`Ver ${item.title}`} hitSlop={8}
                     style={({ pressed }) => ({ width: 52, height: 52, borderRadius: 26, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-                    <PlayGlyph size={20} color="#FFFFFF" />
+                    <PlayGlyph size={20} color={theme.accentInk} />
                   </Pressable>
                 )}
               </View>
@@ -209,7 +209,7 @@ export function HeroCarousel({ slides }: { slides: Slide[] }) {
         )}
       />
       {count > 1 && (
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 }} accessibilityLabel={`Destaque ${index + 1} de ${count}`}>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }} accessibilityLabel={`Destaque ${index + 1} de ${count}`}>
           {slides.map((s, i) => <View key={s.key} style={{ width: i === index ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === index ? theme.accent : theme.line }} />)}
         </View>
       )}
@@ -241,7 +241,7 @@ export function BigPlay({ label, onPress }: { label: string; onPress: () => void
   return (
     <Pressable onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={label} hitSlop={10}
       style={({ pressed }) => ({ width: 72, height: 72, borderRadius: 36, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-      <PlayGlyph size={26} color="#FFFFFF" />
+      <PlayGlyph size={26} color={theme.accentInk} />
     </Pressable>
   );
 }
@@ -256,10 +256,10 @@ export function CastRow({ people }: { people: Person[] }) {
       keyExtractor={(p, i) => `${p.name}-${i}`}
       showsHorizontalScrollIndicator={false}
       style={{ marginHorizontal: -SIDE }}
-      contentContainerStyle={{ paddingHorizontal: SIDE, gap: 14 }}
+      contentContainerStyle={{ paddingHorizontal: SIDE, gap: 16 }}
       getItemLayout={(_, i) => ({ length: 86, offset: SIDE + 86 * i, index: i })}
       renderItem={({ item }) => (
-        <View style={{ width: 72, gap: 6, alignItems: 'center' }} accessible accessibilityLabel={[item.name, item.role].filter(Boolean).join(', ')}>
+        <View style={{ width: 72, gap: 8, alignItems: 'center' }} accessible accessibilityLabel={[item.name, item.role].filter(Boolean).join(', ')}>
           <Art uri={item.photo} seed={item.name} width={64} height={64} radius={32} />
           <T size={12} weight="600" numberOfLines={2} style={{ textAlign: 'center' }}>{item.name}</T>
           {!!item.role && <T size={11} muted numberOfLines={1} style={{ textAlign: 'center' }}>{item.role}</T>}

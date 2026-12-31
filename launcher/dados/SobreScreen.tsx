@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Button, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, Screen, SectionTitle, T } from '@nothing/ui/componentes';
 import { clearInsightFeedback } from '@nothing/services/dados/insights';
 import { CORRELATION_CAUTION } from '@nothing/services/dados/models';
 import { PRIVACY } from './DadosScreen';

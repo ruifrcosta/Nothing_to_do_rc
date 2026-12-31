@@ -5,7 +5,7 @@ import { useNav } from '@nothing/core/nav';
 import { load, save } from '@nothing/core/storage';
 import { useResource, type ResourceState } from '@nothing/core/useResource';
 import { useTheme } from '@nothing/core/theme';
-import { Attribution, Button, Card, Chip, Chips, DotArt, EmptyState, ErrorState, Loading, Row, Screen, SectionTitle, SourceNote, T } from '@nothing/ui/kit';
+import { Attribution, Button, Card, Chip, Chips, DotArt, EmptyState, ErrorState, Loading, Row, Screen, SectionTitle, SourceNote, T } from '@nothing/ui/componentes';
 import { ReaderView } from '@nothing/ui/reader';
 import { useExternalApp, useOpenInside } from '@nothing/services/ExternalAppSheet';
 import {

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Share, View, useWindowDimensions } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
 import { useLlm, structured, type ChatMsg } from '@nothing/core/llm';
-import { Button, Chip, Chips, Field, Sheet, T, tap } from '@nothing/ui/kit';
+import { Button, Chip, Chips, Field, Sheet, T, tap } from '@nothing/ui/componentes';
 import { catalogoActual } from '@nothing/services/gerador/catalogo';
 import { comporPorRegras, EXEMPLOS } from '@nothing/services/gerador/compor';
 import { gerar, type Geracao } from '@nothing/services/gerador/modelo';
@@ -149,13 +149,13 @@ export function CriarSheet({ visivel, aoFechar, pedidoInicial, guardado }: Props
 
   return (
     <Sheet visible={visivel} onClose={aoFechar}>
-      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingBottom: 8 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 16, paddingBottom: 8 }}>
         <View style={{ gap: 2 }}>
           <T size={20} weight="600" accessibilityRole="header">{guardado ? 'Ajustar widget' : 'Criar widget por pedido'}</T>
           <T size={13} muted>Descreva o que quer ver. O widget usa os seus dados, no telefone.</T>
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
           <Field containerStyle={{ flex: 1 }} value={pedido} onChangeText={escrever} placeholder={aOuvir ? 'A ouvir' : 'Por exemplo: jejum e água lado a lado'} multiline maxLength={300}
             returnKeyType="done" blurOnSubmit onSubmitEditing={() => { if (!espec && modeloPronto) comModelo(); }} accessibilityLabel="O que quer ver no widget" />
           <Pressable onPress={() => { ouvir().catch(() => {}); }} accessibilityRole="button" accessibilityLabel={aOuvir ? 'A ouvir' : 'Dizer o pedido'} accessibilityState={{ busy: aOuvir }}
@@ -165,7 +165,7 @@ export function CriarSheet({ visivel, aoFechar, pedidoInicial, guardado }: Props
         </View>
 
         {!pedido.trim() && sugestoes.map((s) => (
-          <View key={s.chave} style={{ borderRadius: theme.r.m, borderWidth: 1, borderColor: theme.accent, padding: 14, gap: 8 }}>
+          <View key={s.chave} style={{ borderRadius: theme.r.m, borderWidth: 1, borderColor: theme.accent, padding: 16, gap: 8 }}>
             <T size={11} style={[caps, { color: theme.accent }]}>Sugestão para si</T>
             <T size={14}>{s.motivo}</T>
             <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -183,7 +183,7 @@ export function CriarSheet({ visivel, aoFechar, pedidoInicial, guardado }: Props
         ) : null}
 
         {espec && dim ? (
-          <View style={{ gap: 10 }}>
+          <View style={{ gap: 12 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <T size={11} muted style={caps}>{ajustar ? 'Toque numa peça para a ajustar' : `Pré-visualização, ${espec.tamanho.w} x ${espec.tamanho.h}`}</T>
               <Pressable onPress={() => { tap('select'); setAjustar((a) => !a); setSel(null); }} accessibilityRole="button" accessibilityState={{ selected: ajustar }} hitSlop={8} style={{ minHeight: 32, justifyContent: 'center' }}>
@@ -209,7 +209,7 @@ export function CriarSheet({ visivel, aoFechar, pedidoInicial, guardado }: Props
         ) : null}
 
         {ajustar && espec && cat ? (
-          <View style={{ gap: 10, borderTopWidth: 1, borderColor: theme.line, paddingTop: 12 }}>
+          <View style={{ gap: 12, borderTopWidth: 1, borderColor: theme.line, paddingTop: 12 }}>
             {peca ? (
               <>
                 <T size={14} weight="600">{NOME_PECA[peca.t]}</T>

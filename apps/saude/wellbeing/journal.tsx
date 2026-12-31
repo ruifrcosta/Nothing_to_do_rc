@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, AppState, View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { Ponto } from '@nothing/native';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import type { ScreenProps } from '@nothing/core/registry';
-import { Button, Card, Chip, Chips, Dot, EmptyState, Field, IconButton, Row, Screen, SearchField, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, EmptyState, Field, IconButton, Row, Screen, SearchField, SectionTitle, T, tap, alerta } from '@nothing/ui/componentes';
 import { Bars, LevelDots, LevelPicker } from './charts';
 import { Plus } from './habits';
 import { KEYS, MOODS, addDays, dayKey, fmtDay, pad2, todayKey, uid, useSettings, useStored, type Entry } from './store';
@@ -55,7 +55,7 @@ function Locked({ ask, msg }: { ask: () => void; msg: string | null }) {
         <Dot size={28}>Diário bloqueado</Dot>
         <T muted size={14} style={{ marginTop: 8 }}>Use o bloqueio do telefone para abrir.</T>
         {!!msg && <T size={14} style={{ marginTop: 8 }}>{msg}</T>}
-        <Button kind="accent" label="Desbloquear" onPress={ask} style={{ marginTop: 18 }} />
+        <Button kind="accent" label="Desbloquear" onPress={ask} style={{ marginTop: 20 }} />
       </Card>
     </Screen>
   );
@@ -97,7 +97,7 @@ export function JournalScreen() {
         <T size={13} weight="600" style={{ color: theme.accent }}>{todays.length ? 'Hoje' : 'Como está hoje?'}</T>
         {todays.length ? (
           <>
-            <Dot size={28} style={{ marginTop: 6 }}>{MOODS[todays[0].mood - 1]}</Dot>
+            <Dot size={28} style={{ marginTop: 8 }}>{MOODS[todays[0].mood - 1]}</Dot>
             <T muted size={14} numberOfLines={2}>{titleOf(todays[0])}</T>
             <Button kind="ghost" label="Escrever outra entrada" onPress={() => go('wellbeing', 'entrada')} style={{ marginTop: 16 }} />
           </>
@@ -179,7 +179,7 @@ export function EntryScreen({ params }: ScreenProps) {
     tap('success');
     back();
   };
-  const remove = () => editing && Alert.alert('Apagar entrada', 'Apagar esta entrada do diário? Não é possível desfazer.', [
+  const remove = () => editing && alerta('Apagar entrada', 'Apagar esta entrada do diário? Não é possível desfazer.', [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Apagar', style: 'destructive', onPress: () => { setEntries(entries.filter((x) => x.id !== editing.id)); back(); } },
   ]);

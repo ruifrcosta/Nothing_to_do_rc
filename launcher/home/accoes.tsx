@@ -14,7 +14,7 @@ import { todayISO } from '@nothing/services/productivity/shared';
 import { getFasting } from '@nothing/app-saude/fasting/store';
 import { getTasks } from '@nothing/app-tarefas/store';
 import { readEvents } from '@nothing/app-agenda';
-import { Dot, T, tap } from '@nothing/ui/kit';
+import { Dot, T, tap } from '@nothing/ui/componentes';
 import { actionWeights, candidateActions, emptySignals, glyphState, rankActions, snoozed, type HomeSignals, type NextAction } from '../agentico/contexto';
 import { homeCards } from '../agentico/organizar';
 import { dismissCard, getDismissedCards, openAgentPanel, recordActionFb, useActionFb, useAgentBusy } from '../agentico/store';
@@ -195,7 +195,7 @@ export function AgentCardStack() {
   return (
     <View style={{ gap: 8 }}>
       {shown.map((c, i) => (
-        <View key={c.id} style={{ borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, paddingHorizontal: 16, paddingVertical: 12, gap: 6 }}>
+        <View key={c.id} style={{ borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, paddingHorizontal: 16, paddingVertical: 12, gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />
             <T size={12} muted style={{ flex: 1 }} numberOfLines={1}>{`${c.title}, ${new Date(c.at).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`}</T>
@@ -218,7 +218,7 @@ export function AgentCardStack() {
               {c.suggestions.slice(0, 2).map((s, k) => (
                 <Pressable key={`${s.tool}-${k}`} onPress={() => { tap('light'); openAgentPanel({ kind: 'passo', tool: s.tool, args: s.args, label: s.label }); }}
                   accessibilityRole="button" accessibilityLabel={s.label}
-                  style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 14, borderRadius: 22, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
+                  style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 16, borderRadius: 22, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
                   <T size={13} weight="600" numberOfLines={1}>{s.label}</T>
                 </Pressable>
               ))}

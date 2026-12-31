@@ -1,14 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Alert, Animated, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, Share, StyleSheet, TextInput, View,
-} from 'react-native';
+import { Animated, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 import { WebView as RNWebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { registerModule } from '@nothing/core/registry';
 import { SOLO } from '@nothing/core/solo';
 import { useBackIntercept, useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Chip, Chips, Dot, Field, Screen, SectionTitle, Sheet, T, tap, usePlayerInset } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, Field, Screen, SectionTitle, Sheet, T, tap, usePlayerInset, alerta } from '@nothing/ui/componentes';
 import { DUR, EASE_OUT, isReduced } from '@nothing/ui/motion';
 import { copyText } from '@nothing/native/mail';
 import {
@@ -80,7 +78,7 @@ function TabsGlyph({ color, count }: { color: string; count: number }) {
   );
 }
 function DotsGlyph({ color }: { color: string }) {
-  return <View style={{ flexDirection: 'row', gap: 3 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: color }} />)}</View>;
+  return <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: color }} />)}</View>;
 }
 function ReloadGlyph({ color }: { color: string }) {
   return <View style={{ width: 14, height: 14, borderRadius: 7, borderWidth: 1.6, borderColor: color, borderTopColor: 'transparent', transform: [{ rotate: '45deg' }] }} />;
@@ -130,7 +128,7 @@ function StartPage({ priv, engine, onSearch, onOpen, onPanel }: { priv: boolean;
   const { theme } = useTheme();
   const favs = favourites.use();
   const hist = history.use();
-  const removeFav = (url: string, title: string) => Alert.alert('Retirar favorito', `Retirar "${title}" dos favoritos?`, [
+  const removeFav = (url: string, title: string) => alerta('Retirar favorito', `Retirar "${title}" dos favoritos?`, [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Retirar', style: 'destructive', onPress: () => favourites.set(favourites.get().filter((f) => f.url !== url)) },
   ]);
@@ -152,7 +150,7 @@ function StartPage({ priv, engine, onSearch, onOpen, onPanel }: { priv: boolean;
           {favs.slice(0, 12).map((f) => (
             <Pressable key={f.url} onPress={() => { tap(); onOpen(f.url); }} onLongPress={() => { tap('warn'); removeFav(f.url, f.title); }}
               accessibilityRole="link" accessibilityLabel={f.title} accessibilityHint="Toque longo para retirar dos favoritos"
-              style={({ pressed }) => ({ width: '25%', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 4, gap: 6, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+              style={({ pressed }) => ({ width: '25%', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 4, gap: 8, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
               <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, alignItems: 'center', justifyContent: 'center' }}>
                 <Dot size={24}>{(f.title || hostOf(f.url)).slice(0, 1).toUpperCase()}</Dot>
               </View>
@@ -168,7 +166,7 @@ function StartPage({ priv, engine, onSearch, onOpen, onPanel }: { priv: boolean;
           <View>
             {hist.slice(0, 6).map((h) => (
               <Pressable key={h.url} onPress={() => { tap(); onOpen(h.url); }} accessibilityRole="link"
-                style={({ pressed }) => ({ paddingVertical: 10, minHeight: 52, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
+                style={({ pressed }) => ({ paddingVertical: 12, minHeight: 52, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
                 <T size={15} numberOfLines={1}>{h.title}</T>
                 <T size={12} muted numberOfLines={1}>{hostOf(h.url)}</T>
               </Pressable>
@@ -309,7 +307,7 @@ function Navegador({ params }: { params: Record<string, any> }) {
       touch(prevId);
     }
   };
-  const closeAll = () => Alert.alert('Fechar separadores', 'Fechar todos os separadores abertos?', [
+  const closeAll = () => alerta('Fechar separadores', 'Fechar todos os separadores abertos?', [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Fechar todos', style: 'destructive', onPress: () => { const t = makeTab(HOME); setTabs([t]); setActive(t.id); lru.current = [t.id]; webs.current = {}; setPanel(null); } },
   ]);
@@ -362,7 +360,7 @@ function Navegador({ params }: { params: Record<string, any> }) {
     if (m?.type === 'press' && (m.href || m.img)) { tap('warn'); setPress({ href: String(m.href || ''), text: String(m.text || ''), img: String(m.img || ''), priv: t.private }); }
     else if (m?.type === 'reader') {
       const paras: string[] = Array.isArray(m.paras) ? m.paras.map(String) : [];
-      if (paras.length < 3) { Alert.alert('Sem artigo nesta página', 'O modo de leitura funciona em páginas com um texto longo, como notícias e artigos.'); return; }
+      if (paras.length < 3) { alerta('Sem artigo nesta página', 'O modo de leitura funciona em páginas com um texto longo, como notícias e artigos.'); return; }
       setPanel({ reader: { title: String(m.title || t.title || ''), byline: String(m.byline || ''), paras, site: String(m.site || hostOf(t.url)), url: String(m.url || t.url) } });
     } else if (m?.type === 'find') setFound({ count: Number(m.count) || 0, index: Number(m.index) || 0 });
   };
@@ -465,8 +463,8 @@ function Navegador({ params }: { params: Record<string, any> }) {
                   <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, padding: 20, justifyContent: 'center' }]}>
                     <Card>
                       <Dot size={22}>Página indisponível</Dot>
-                      <T muted size={14} style={{ marginTop: 6 }}>{`${hostOf(t.failed.url)} não respondeu. Confirme a ligação à Internet e o endereço, e tente de novo.`}</T>
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
+                      <T muted size={14} style={{ marginTop: 8 }}>{`${hostOf(t.failed.url)} não respondeu. Confirme a ligação à Internet e o endereço, e tente de novo.`}</T>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
                         <Button label="Tentar de novo" onPress={() => updateTab(t.id, { failed: null, src: t.failed?.url ?? t.url, key: t.key + 1, loading: true })} />
                         <Button kind="ghost" label="Página inicial" onPress={() => navigate('')} />
                       </View>
@@ -544,11 +542,11 @@ function Navegador({ params }: { params: Record<string, any> }) {
                   placeholder={`Pesquisar com ${engineById(p.engine).label} ou escrever endereço`}
                   placeholderTextColor={theme.muted}
                   accessibilityLabel="Endereço"
-                  style={{ minHeight: 48, paddingHorizontal: 18, fontSize: 16, color: theme.ink }}
+                  style={{ minHeight: 48, paddingHorizontal: 20, fontSize: 16, color: theme.ink }}
                 />
               ) : (
                 <Pressable onPress={() => { tap(); startEdit(); }} accessibilityRole="button" accessibilityLabel={atHome ? 'Pesquisar ou escrever endereço' : `Endereço: ${tab?.url ?? ''}. Toque para mudar`}
-                  style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', paddingLeft: 18, paddingRight: 6, gap: 8 }}>
+                  style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 8, gap: 8 }}>
                   {!atHome && tab && isSecure(tab.url) && <Padlock color={theme.muted} />}
                   {tab?.private && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} accessibilityLabel="Separador privado" />}
                   <T size={15} weight="600" numberOfLines={1} style={{ flex: 1, textAlign: atHome ? 'left' : 'center', color: atHome ? theme.muted : theme.ink }}>
@@ -603,15 +601,15 @@ function Navegador({ params }: { params: Record<string, any> }) {
             <Dot size={28} style={{ flex: 1 }} accessibilityRole="header">Separadores</Dot>
             <T size={14} muted>{tabs.length === 1 ? '1 aberto' : `${tabs.length} abertos`}</T>
           </View>
-          <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 24, flexDirection: 'row', flexWrap: 'wrap' }}>
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, flexDirection: 'row', flexWrap: 'wrap' }}>
             {tabs.map((t) => {
               const sel = t.id === tab?.id;
               const name = t.src === HOME ? (t.private ? 'Separador privado' : 'Página inicial') : t.title || hostOf(t.url);
               return (
-                <View key={t.id} style={{ width: '50%', padding: 6 }}>
+                <View key={t.id} style={{ width: '50%', padding: 8 }}>
                   <Pressable onPress={() => { tap('select'); activate(t.id); }} accessibilityRole="button" accessibilityLabel={`${name}${sel ? ', aberto' : ''}`}
-                    style={({ pressed }) => ({ height: 168, borderRadius: 22, padding: 14, backgroundColor: theme.card, borderWidth: sel ? 1.5 : StyleSheet.hairlineWidth, borderColor: sel ? theme.accent : theme.line, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-                    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
+                    style={({ pressed }) => ({ height: 168, borderRadius: 22, padding: 16, backgroundColor: theme.card, borderWidth: sel ? 1.5 : StyleSheet.hairlineWidth, borderColor: sel ? theme.accent : theme.line, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
                       <T size={13} weight="600" numberOfLines={2} style={{ flex: 1 }}>{name}</T>
                       <Pressable onPress={() => { tap('select'); closeTab(t.id); }} accessibilityRole="button" accessibilityLabel={`Fechar ${name}`} hitSlop={10} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}>
                         <CrossGlyph color={theme.muted} size={11} />
@@ -622,7 +620,7 @@ function Navegador({ params }: { params: Record<string, any> }) {
                         <Dot size={22}>{t.src === HOME ? 'N' : (t.title || hostOf(t.url)).slice(0, 1).toUpperCase()}</Dot>
                       </View>
                     </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       {t.private && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />}
                       <T size={11} muted numberOfLines={1} style={{ flex: 1 }}>{t.src === HOME ? (t.private ? 'Privado' : 'NOTHING') : hostOf(t.url)}</T>
                     </View>

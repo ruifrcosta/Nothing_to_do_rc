@@ -4,7 +4,7 @@ import { Animated, PanResponder, Pressable, StyleSheet, View, type LayoutChangeE
 import { useTheme } from '@nothing/core/theme';
 import { newId } from '@nothing/core/schema';
 import { DUR, EASE_OUT, isReduced } from '@nothing/ui/motion';
-import { Button, Chip, Chips, Dot, Field, Sheet, T, tap } from '@nothing/ui/kit';
+import { Button, Chip, Chips, Dot, Field, Sheet, T, tap } from '@nothing/ui/componentes';
 
 /** Identificador estável e curto, para chaves de listas e registos guardados. */
 /** Identificador novo (UUID v4 em texto). Os ids antigos continuam válidos: as tabelas guardam o id como texto. */
@@ -76,7 +76,7 @@ export function Check({ on, onPress, label }: { on: boolean; onPress: () => void
     <Pressable onPress={() => { tap(on ? 'select' : 'success'); onPress(); }} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label}
       style={({ pressed }) => ({ width: 28, height: 28, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.9 : 1 }] })}>
       <Animated.View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: on ? 0 : 1.5, borderColor: theme.muted, backgroundColor: on ? theme.accent : 'transparent', alignItems: 'center', justifyContent: 'center', transform: [{ scale: pop }] }}>
-        {on && <View style={{ width: 12, height: 7, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: theme.accentInk, transform: [{ rotate: '-45deg' }], marginTop: -3 }} />}
+        {on && <View style={{ width: 12, height: 7, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: theme.accentInk, transform: [{ rotate: '-45deg' }], marginTop: -4 }} />}
       </Animated.View>
     </Pressable>
   );
@@ -144,7 +144,7 @@ export function Line({ left, title, subtitle, right, onPress, onLongPress, strik
   const { theme } = useTheme();
   return (
     <Pressable onPress={onPress ? () => { tap(); onPress(); } : undefined} onLongPress={onLongPress ? () => { tap('warn'); onLongPress(); } : undefined} disabled={!onPress && !onLongPress} accessibilityRole={onPress ? 'button' : undefined}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingVertical: 12, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.7 : 1 })}>
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 60, paddingVertical: 12, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.7 : 1 })}>
       {left}
       <View style={{ flex: 1 }}>
         <T size={16} weight="600" numberOfLines={2} style={strike ? { textDecorationLine: 'line-through', color: theme.muted } : undefined}>{title}</T>
@@ -176,7 +176,7 @@ export function DateSheet({ visible, value, onPick, onClose, allowNone, title = 
         <Chip label="Daqui a uma semana" onPress={() => pick(addDays(today, 7))} />
         {allowNone && <Chip label="Sem data" active={!value} onPress={() => pick(null)} />}
       </Chips>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
         <Button kind="ghost" label="Anterior" onPress={() => setCursor(addMonths(cursor, -1))} />
         <T weight="700">{monthLabel(cursor.slice(0, 7))}</T>
         <Button kind="ghost" label="Seguinte" onPress={() => setCursor(addMonths(cursor, 1))} />
@@ -217,7 +217,7 @@ export function DateField({ value, onChange, allowNone, placeholder = 'Sem data'
 
 /** Campo com etiqueta curta por cima. */
 export function Labeled({ label, children }: { label: string; children: React.ReactNode }) {
-  return <View style={{ gap: 6 }}><T size={13} muted weight="600">{label}</T>{children}</View>;
+  return <View style={{ gap: 8 }}><T size={13} muted weight="600">{label}</T>{children}</View>;
 }
 
 export { Field };
@@ -230,7 +230,7 @@ export function Bars({ data, height = 120, format = (v: number) => String(Math.r
   const max = Math.max(1, ...data.map((d) => d.value));
   return (
     <View accessibilityLabel={data.map((d) => `${d.label}: ${format(d.value)}`).join(', ')}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', height, gap: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', height, gap: 8 }}>
         {data.map((d, i) => (
           <View key={`${d.label}-${i}`} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height }}>
             {d.value > 0 && <T size={10} muted numberOfLines={1}>{format(d.value)}</T>}
@@ -238,7 +238,7 @@ export function Bars({ data, height = 120, format = (v: number) => String(Math.r
           </View>
         ))}
       </View>
-      <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
         {data.map((d, i) => <T key={`${d.label}-l${i}`} size={10} muted numberOfLines={1} style={{ flex: 1, textAlign: 'center' }}>{d.label}</T>)}
       </View>
     </View>
@@ -305,7 +305,7 @@ export function LineChart({ values, labels, height = 140, goal, format = (v: num
         ))}
       </View>
       {!!labels?.length && (
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
           <T size={11} muted>{labels[0]}</T>
           {labels.length > 1 && <T size={11} muted>{labels[labels.length - 1]}</T>}
         </View>

@@ -4,7 +4,7 @@ import { useNav } from '@nothing/core/nav';
 import { hasModule } from '@nothing/core/registry';
 import { stopGenerating } from '@nothing/core/llm';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Dot, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Dot, T, tap, Badge as UiBadge } from '@nothing/ui/componentes';
 import { Group, Line } from '@nothing/services/productivity/shared';
 import type { QuizItem } from '@nothing/services/ai';
 import { SOURCE_LABEL, formatAuthors, paperMeta, type Paper } from './logic';
@@ -12,17 +12,12 @@ import { SOURCE_LABEL, formatAuthors, paperMeta, type Paper } from './logic';
 /* ---------- etiquetas ---------- */
 
 export function Badge({ label, strong }: { label: string; strong?: boolean }) {
-  const { theme } = useTheme();
-  return (
-    <View style={{ paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: strong ? theme.accent : 'transparent', borderWidth: strong ? 0 : 1, borderColor: theme.line }}>
-      <T size={12} weight="600" style={strong ? { color: '#FFFFFF' } : undefined}>{label}</T>
-    </View>
-  );
+  return <UiBadge label={label} tone={strong ? 'accent' : 'neutral'} />;
 }
 
 export function PaperBadges({ p }: { p: Paper }) {
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {p.oa && <Badge label="Acesso aberto" strong />}
       {p.sources.map((s) => <Badge key={s} label={SOURCE_LABEL[s]} />)}
     </View>
@@ -114,7 +109,7 @@ export function AiOutput({ status, text, label, emptyText = 'O modelo não respo
         <T size={15} selectable style={{ lineHeight: 24 }}>{text || 'A pensar...'}</T>
       )}
       {status === 'working' && (
-        <Pressable onPress={() => { tap('select'); stopGenerating(); }} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: 6 }}>
+        <Pressable onPress={() => { tap('select'); stopGenerating(); }} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
           <T size={13} weight="600" style={{ color: theme.accent }}>Parar</T>
         </Pressable>
       )}
@@ -155,7 +150,7 @@ export function QuizView({ items, onMakeCards }: { items: QuizItem[]; onMakeCard
         );
       })}
       {done === items.length && items.length > 0 && (
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 12 }}>
           <Dot size={20}>{`${right} de ${items.length} certas`}</Dot>
           {onMakeCards && <Button kind="ghost" label="Criar cartões com estas perguntas" onPress={onMakeCards} />}
         </View>

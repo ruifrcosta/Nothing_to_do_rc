@@ -5,7 +5,7 @@ import { ScrollView, View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { chat, structured } from '@nothing/core/llm';
-import { Bubble, Dot, Field, Screen, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Bubble, Dot, Field, Screen, SectionTitle, T, tap } from '@nothing/ui/componentes';
 import { useAi } from '@nothing/services/ai';
 import { ModelLink } from '@nothing/services/solo/launcherOnly';
 import { todayISO, uid } from '@nothing/services/productivity/shared';
@@ -101,8 +101,8 @@ export function TreinadorScreen() {
           <SectionTitle>{`Próximo treino: ${r.name}`}</SectionTitle>
           <View>
             {adj.map((a, i) => (
-              <View key={a.uid} style={{ flexDirection: 'row', gap: 12, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderColor: theme.line }}>
-                <View style={{ width: 8, height: 8, borderRadius: 4, marginTop: 7, backgroundColor: a.target.kind === 'subir' ? theme.accent : a.target.kind === 'aliviar' ? theme.ink : theme.line }} />
+              <View key={a.uid} style={{ flexDirection: 'row', gap: 12, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderColor: theme.line }}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, marginTop: 8, backgroundColor: a.target.kind === 'subir' ? theme.accent : a.target.kind === 'aliviar' ? theme.ink : theme.line }} />
                 <View style={{ flex: 1 }}>
                   <T size={15} weight="600">{displayName(r.items.find((x) => x.uid === a.uid)?.ex ?? { id: '', name: a.name })}</T>
                   <T size={13} muted>{a.target.reason}</T>
@@ -118,12 +118,12 @@ export function TreinadorScreen() {
 
       <SectionTitle>Plano</SectionTitle>
       <T size={14} muted>Um plano novo a partir das suas respostas. Pode sempre ajustar no separador Planos.</T>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
         <BigButton kind="ghost" label="Plano pelas regras" onPress={() => go('workout', 'programa', { objectivo: w.perfil.objectivo })} style={{ flex: 1 }} />
         {ai.ready && <BigButton kind="solid" label={busy === 'plan' ? 'A pensar' : 'Proposta do modelo'} disabled={!!busy} onPress={runPlan} style={{ flex: 1 }} />}
       </View>
       {proposal && (
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 12 }}>
           {!!planErr && <T size={13} muted>{planErr}</T>}
           {proposal.map((x) => (
             <View key={x.id} style={{ paddingVertical: 8, borderTopWidth: 1, borderColor: theme.line }}>

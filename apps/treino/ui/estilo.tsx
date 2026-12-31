@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Pressable, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@nothing/core/theme';
-import { Dot, DotArt, T, surfaceStyle, tap, useLetra } from '@nothing/ui/kit';
+import { Dot, DotArt, T, surfaceStyle, tap, useLetra } from '@nothing/ui/componentes';
 import { useReduceMotion } from '@nothing/ui/motion';
 import { withAlpha } from '@nothing/core/temas/cor';
 
@@ -46,7 +46,7 @@ export function Pill({ label, tone = 'line', onPress }: { label: string; tone?: 
   const bg = tone === 'accent' ? theme.accent : tone === 'ink' ? theme.invert : 'transparent';
   const fg = tone === 'accent' ? theme.accentInk : tone === 'ink' ? theme.onInvert : theme.ink;
   const body = (
-    <View style={{ paddingHorizontal: 10, height: 26, borderRadius: theme.r.pill, backgroundColor: bg, borderWidth: tone === 'line' ? 1 : 0, borderColor: theme.line, justifyContent: 'center' }}>
+    <View style={{ paddingHorizontal: 12, height: 26, borderRadius: theme.r.pill, backgroundColor: bg, borderWidth: tone === 'line' ? 1 : 0, borderColor: theme.line, justifyContent: 'center' }}>
       <T size={12} weight="600" style={{ color: fg }}>{label}</T>
     </View>
   );
@@ -57,7 +57,7 @@ export function Pill({ label, tone = 'line', onPress }: { label: string; tone?: 
 export function Seg<K extends string>({ value, options, onChange }: { value: K; options: { key: K; label: string }[]; onChange: (k: K) => void }) {
   const { theme } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', padding: 3, borderRadius: theme.r.pill, borderWidth: 1, borderColor: theme.line }} accessibilityRole="tablist">
+    <View style={{ flexDirection: 'row', padding: 4, borderRadius: theme.r.pill, borderWidth: 1, borderColor: theme.line }} accessibilityRole="tablist">
       {options.map((o) => {
         const on = o.key === value;
         return (
@@ -79,7 +79,7 @@ export function BigButton({ label, onPress, kind = 'accent', disabled, sub, styl
   const fg = kind === 'accent' ? theme.accentInk : kind === 'solid' ? theme.onInvert : theme.ink;
   return (
     <Pressable onPress={() => { tap(kind === 'accent' ? 'success' : 'light'); onPress(); }} disabled={disabled} accessibilityRole="button" accessibilityLabel={sub ? `${label}, ${sub}` : label} accessibilityState={{ disabled: !!disabled }}
-      style={({ pressed }) => [{ minHeight: 60, borderRadius: theme.r.pill, backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: theme.line, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22, opacity: disabled ? 0.4 : 1, transform: [{ scale: pressed && !disabled ? 0.98 : 1 }] }, style]}>
+      style={({ pressed }) => [{ minHeight: 60, borderRadius: theme.r.pill, backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: theme.line, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, opacity: disabled ? 0.4 : 1, transform: [{ scale: pressed && !disabled ? 0.98 : 1 }] }, style]}>
       <T size={17} weight="700" style={[{ color: fg }, letra]}>{label}</T>
       {!!sub && <T size={12} style={{ color: fg, opacity: 0.75 }}>{sub}</T>}
     </Pressable>
@@ -101,7 +101,7 @@ export function Stepper({ label, value, step, unit, onChange, min = 0, decimals 
     </Pressable>
   );
   return (
-    <View style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+    <View style={{ flex: 1, alignItems: 'center', gap: 8 }}>
       <Label>{label}</Label>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {btn(-step)}
@@ -125,7 +125,7 @@ export function Stepper({ label, value, step, unit, onChange, min = 0, decimals 
 export function DotRow({ total, done, current, size = 7 }: { total: number; done: number; current?: number; size?: number }) {
   const { theme } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }} accessibilityLabel={`${done} de ${total} séries feitas`}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }} accessibilityLabel={`${done} de ${total} séries feitas`}>
       {Array.from({ length: total }, (_, i) => (
         <View key={i} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: i < done ? theme.accent : i === current ? theme.ink : withAlpha(theme.ink, 0.16) }} />
       ))}
@@ -184,10 +184,10 @@ export function Skeleton({ h = 18, w = '100%', r, style }: { h?: number; w?: num
 }
 export function SkeletonList({ rows = 4 }: { rows?: number }) {
   return (
-    <View style={{ gap: 18 }} accessibilityLabel="A carregar">
+    <View style={{ gap: 20 }} accessibilityLabel="A carregar">
       <Skeleton h={120} r={24} />
       {Array.from({ length: rows }, (_, i) => (
-        <View key={i} style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+        <View key={i} style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
           <Skeleton h={48} w={48} r={14} />
           <View style={{ flex: 1, gap: 8 }}><Skeleton h={14} w="60%" /><Skeleton h={12} w="40%" /></View>
         </View>
@@ -199,7 +199,7 @@ export function SkeletonList({ rows = 4 }: { rows?: number }) {
 /** Bloco com a superfície do tema, sem sombra. Para o essencial; o resto vive em listas com linhas finas. */
 export function Panel({ children, style, onPress, label }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; label?: string }) {
   const { theme } = useTheme();
-  const box = [surfaceStyle(theme), { borderRadius: theme.r.l, padding: theme.sp(18) }, style];
+  const box = [surfaceStyle(theme), { borderRadius: theme.r.l, padding: theme.sp(20) }, style];
   if (!onPress) return <View style={box}>{children}</View>;
   return <Pressable onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [...box, { transform: [{ scale: pressed ? 0.985 : 1 }] }]}>{children}</Pressable>;
 }
@@ -220,7 +220,7 @@ export function TabBar({ value, onChange }: { value: TabKey; onChange: (k: TabKe
         const on = t.key === value;
         return (
           <Pressable key={t.key} onPress={() => { if (!on) { tap('select'); onChange(t.key); } }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t.label}
-            style={{ flex: 1, height: TAB_H - 8, alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+            style={{ flex: 1, height: TAB_H - 8, alignItems: 'center', justifyContent: 'center', gap: 8 }}>
             <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: on ? theme.accent : 'transparent' }} />
             <T size={13} weight={on ? '700' : '500'} style={{ color: on ? theme.ink : theme.muted }}>{t.label}</T>
           </Pressable>

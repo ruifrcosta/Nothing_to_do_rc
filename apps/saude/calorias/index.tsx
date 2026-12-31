@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Platform, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { PHOTO_ERROR, takePhoto } from '@nothing/services/camara';
 import { hasModule, registerModule } from '@nothing/core/registry';
@@ -7,7 +7,7 @@ import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { formatBytes } from '@nothing/core/device';
 import { useVisionManager, visionBytes, visionOf } from '@nothing/core/vision';
-import { Button, Card, Chip, Chips, Dot, Loading, Screen, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, Loading, Screen, SectionTitle, T, tap, alerta } from '@nothing/ui/componentes';
 import { Group, Line, Stat } from '@nothing/services/productivity/shared';
 import { Bars, DotRing } from '../wellbeing/charts';
 import { WEEKDAY_ABBR, parseDay } from '../wellbeing/store';
@@ -35,7 +35,7 @@ async function pickPhoto(source: 'camera' | 'galeria', go: (m: string, s?: strin
       const r = await takePhoto({ maxSide: 1600, quality: 70 });
       if (!r.ok) {
         if (r.reason === 'cancelada') return;
-        Alert.alert('Sem câmara', `${PHOTO_ERROR[r.reason]} Também pode escolher uma fotografia da galeria.`, [
+        alerta('Sem câmara', `${PHOTO_ERROR[r.reason]} Também pode escolher uma fotografia da galeria.`, [
           { text: 'Fechar', style: 'cancel' },
           { text: 'Abrir a galeria', onPress: () => pickPhoto('galeria', go) },
         ]);
@@ -51,7 +51,7 @@ async function pickPhoto(source: 'camera' | 'galeria', go: (m: string, s?: strin
     startDraft(r.assets[0].uri);
     go('calories', 'refeicao', { analyse: true });
   } catch {
-    Alert.alert('Não consegui abrir a câmara', 'Tente de novo ou escolha uma fotografia da galeria.');
+    alerta('Não consegui abrir a câmara', 'Tente de novo ou escolha uma fotografia da galeria.');
   }
 }
 
@@ -80,8 +80,8 @@ function CaloriesHome() {
       {!settings.introSeen && (
         <Card>
           <T size={15} weight="600">Como funciona</T>
-          <T size={14} style={{ marginTop: 6, lineHeight: 21 }}>Fotografe a refeição. O modelo de visão, no próprio telefone, propõe os alimentos e as porções; confirme ou corrija antes de guardar. A fotografia não sai do telefone.</T>
-          <T size={13} muted style={{ marginTop: 6, lineHeight: 20 }}>Os valores são estimativas a partir de uma fotografia e de uma tabela de alimentos. Não são aconselhamento médico. Se tem ou já teve uma perturbação alimentar, contar calorias pode não ajudar: um profissional de saúde pode orientar. Nas definições pode esconder os números.</T>
+          <T size={14} style={{ marginTop: 8, lineHeight: 21 }}>Fotografe a refeição. O modelo de visão, no próprio telefone, propõe os alimentos e as porções; confirme ou corrija antes de guardar. A fotografia não sai do telefone.</T>
+          <T size={13} muted style={{ marginTop: 8, lineHeight: 20 }}>Os valores são estimativas a partir de uma fotografia e de uma tabela de alimentos. Não são aconselhamento médico. Se tem ou já teve uma perturbação alimentar, contar calorias pode não ajudar: um profissional de saúde pode orientar. Nas definições pode esconder os números.</T>
           <View style={{ flexDirection: 'row', marginTop: 12 }}><Button label="Percebi" onPress={() => update({ introSeen: true })} /></View>
         </Card>
       )}
@@ -110,7 +110,7 @@ function CaloriesHome() {
             </>
           )}
           {show && (
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch', marginTop: 14 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch', marginTop: 16 }}>
               <Stat value={fmtG(t.protein)} label="proteína" />
               <Stat value={fmtG(t.carbs)} label="hidratos" />
               <Stat value={fmtG(t.fat)} label="gordura" />

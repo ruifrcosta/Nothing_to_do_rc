@@ -7,7 +7,7 @@ import { useBackIntercept, useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { EMBED_ORIGIN, parseYouTube, youtubeEmbed, youtubeErrorText, youtubeHtml, youtubePage, type YouTubeRef } from '@nothing/core/openInside';
 import { useOpenInside } from '../ExternalAppSheet';
-import { Button, Card, Dot, EmptyState, Screen, T, tap, usePlayerInset } from '@nothing/ui/kit';
+import { Button, Card, Dot, EmptyState, Screen, T, tap, usePlayerInset, MEDIA } from '@nothing/ui/componentes';
 import { PauseGlyph, PlayGlyph } from '../media/audioUi';
 import { floatAvailable, openFloat } from '../media/float';
 import { forgetProgress, recordProgress, resumeOf } from '../media/library';
@@ -213,11 +213,11 @@ function VideoBody({ params, start }: { params: Record<string, any>; start: numb
   const f = fullFrame(width, height);
   // O leitor é sempre o mesmo elemento (só muda de medida), para o vídeo não recomeçar ao entrar em ecrã inteiro.
   const playerStyle = full
-    ? { position: 'absolute' as const, zIndex: 10, left: f.left, top: f.top, width: f.width, height: f.height, backgroundColor: '#000', transform: f.rotate ? [{ rotate: '90deg' }] : [] }
-    : { position: 'absolute' as const, zIndex: 10, left: 0, top: insets.top + headerH, width, height: h, backgroundColor: '#000', transform: [] };
+    ? { position: 'absolute' as const, zIndex: 10, left: f.left, top: f.top, width: f.width, height: f.height, backgroundColor: MEDIA.fundo, transform: f.rotate ? [{ rotate: '90deg' }] : [] }
+    : { position: 'absolute' as const, zIndex: 10, left: 0, top: insets.top + headerH, width, height: h, backgroundColor: MEDIA.fundo, transform: [] };
 
   return (
-    <View style={{ flex: 1, backgroundColor: full ? '#000' : theme.bg }}>
+    <View style={{ flex: 1, backgroundColor: full ? MEDIA.fundo : theme.bg }}>
       {!full ? (
         <View style={{ paddingTop: insets.top }} onLayout={(e) => setHeaderH(Math.max(0, e.nativeEvent.layout.height - insets.top))}>
           <CompactHeader
@@ -235,9 +235,9 @@ function VideoBody({ params, start }: { params: Record<string, any>; start: numb
       ) : null}
       {!full ? (
         <ScrollView contentContainerStyle={{ paddingTop: h, paddingBottom: insets.bottom + playerInset + 24 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
             {!live && <Ctrl label="Recuar 10 segundos" onPress={() => seek(-10)}><T size={13} weight="700">-10</T></Ctrl>}
-            <Ctrl label={playing ? 'Pausa' : 'Tocar'} onPress={toggle} accent>{playing ? <PauseGlyph size={20} color="#FFFFFF" /> : <PlayGlyph size={22} color="#FFFFFF" />}</Ctrl>
+            <Ctrl label={playing ? 'Pausa' : 'Tocar'} onPress={toggle} accent>{playing ? <PauseGlyph size={20} color={theme.accentInk} /> : <PlayGlyph size={22} color={theme.accentInk} />}</Ctrl>
             {!live && <Ctrl label="Avançar 10 segundos" onPress={() => seek(10)}><T size={13} weight="700">+10</T></Ctrl>}
             <Ctrl label="Ecrã inteiro na horizontal" onPress={() => setFull(true)}><FullGlyph color={theme.ink} /></Ctrl>
           </View>
@@ -248,8 +248,8 @@ function VideoBody({ params, start }: { params: Record<string, any>; start: numb
             {error != null && (
               <Card>
                 <Dot size={20}>O vídeo não abriu</Dot>
-                <T muted size={14} style={{ marginTop: 6 }}>{youtubeErrorText(error, live)}</T>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
+                <T muted size={14} style={{ marginTop: 8 }}>{youtubeErrorText(error, live)}</T>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
                   <Button label="Tentar de novo" onPress={() => { setError(null); setKey((k) => k + 1); }} />
                   {!!watch && <Button kind="ghost" label={live ? 'Ver a página do canal' : 'Ver a página do vídeo'} onPress={openPage} />}
                 </View>
@@ -281,13 +281,13 @@ function VideoBody({ params, start }: { params: Record<string, any>; start: numb
             javaScriptEnabled
             setSupportMultipleWindows
             scrollEnabled={false}
-            style={{ flex: 1, backgroundColor: '#000' }}
+            style={{ flex: 1, backgroundColor: MEDIA.fundo }}
           />
         )}
         {full && (
           <Pressable onPress={() => { tap('select'); setFull(false); }} accessibilityRole="button" accessibilityLabel="Sair do ecrã inteiro" hitSlop={8}
             style={({ pressed }) => ({ position: 'absolute', right: 16, top: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-            <FullGlyph color="#FFFFFF" exit />
+            <FullGlyph color={MEDIA.texto} exit />
           </Pressable>
         )}
       </View>

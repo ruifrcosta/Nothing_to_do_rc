@@ -87,6 +87,13 @@ async function chooseImage(crop: WallPrefs['crop']): Promise<string | null> {
   return r.assets[0].uri;
 }
 
+/** Escolher uma imagem da galeria sem a aplicar (o Personalizar guarda-a no rascunho e só a aplica em Aplicar). */
+export async function escolherImagem(): Promise<string | null> {
+  if (Platform.OS === 'web') return null;
+  const p = await get();
+  return chooseImage(p.crop);
+}
+
 /** Último resultado detalhado do Android (para a mensagem de sucesso ou de falha). */
 let lastResult: FundoNativo | null = null;
 export const lastWallResult = () => lastResult;

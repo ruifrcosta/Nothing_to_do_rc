@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Linking, Pressable, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Chip, Chips, Dot, EmptyState, Loading, Screen, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, EmptyState, Loading, Screen, SectionTitle, T, tap, alerta } from '@nothing/ui/componentes';
 import { Group, Line, Stat } from '@nothing/services/productivity/shared';
 import { useUndo } from '@nothing/services/undo';
 import { Bars, Stepper } from '../wellbeing/charts';
@@ -26,9 +26,9 @@ function CheckLine({ label, on, onToggle }: { label: string; on: boolean; onTogg
   const { theme } = useTheme();
   return (
     <Pressable onPress={() => { tap('select'); onToggle(); }} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, paddingVertical: 10, opacity: pressed ? 0.7 : 1 })}>
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 56, paddingVertical: 12, opacity: pressed ? 0.7 : 1 })}>
       <View style={{ width: 24, height: 24, borderRadius: 8, borderWidth: on ? 0 : 1.5, borderColor: theme.line, backgroundColor: on ? theme.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-        {on && <View style={{ width: 11, height: 6, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: '#FFFFFF', transform: [{ rotate: '-45deg' }], marginTop: -2 }} />}
+        {on && <View style={{ width: 11, height: 6, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: theme.accentInk, transform: [{ rotate: '-45deg' }], marginTop: -2 }} />}
       </View>
       <T size={16} style={{ flex: 1 }}>{label}</T>
     </Pressable>
@@ -98,7 +98,7 @@ export function PlansScreen() {
     const p = planOf(id, customH);
     const apply = () => { setPlan(id, id === 'custom' ? customH : undefined); tap('success'); back(); };
     if (p.level === 'Avançado') {
-      Alert.alert('Plano avançado', `${p.hint} Se sentir tonturas, fraqueza ou mal-estar, termine o jejum. Informação geral, não substitui aconselhamento médico.`, [
+      alerta('Plano avançado', `${p.hint} Se sentir tonturas, fraqueza ou mal-estar, termine o jejum. Informação geral, não substitui aconselhamento médico.`, [
         { text: 'Cancelar', style: 'cancel' }, { text: 'Escolher', onPress: apply },
       ]);
     } else apply();
@@ -151,8 +151,8 @@ export function StagesScreen() {
         const at = a ? a.start + st.from * 3600000 : null;
         const range = st.to === null ? `A partir das ${st.from} horas` : `Das ${st.from} às ${st.to} horas`;
         return (
-          <Card key={st.id} accessibilityLabel={`${range}: ${st.title}${on ? ', fase actual' : ''}`} style={on ? { gap: 6, borderColor: theme.accent, borderWidth: 1.5 } : { gap: 6 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Card key={st.id} accessibilityLabel={`${range}: ${st.title}${on ? ', fase actual' : ''}`} style={on ? { gap: 8, borderColor: theme.accent, borderWidth: 1.5 } : { gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: on ? theme.accent : i < cur ? theme.ink : theme.line }} />
               <T size={12} muted weight="600" style={{ flex: 1 }}>{range}{on ? ', fase actual' : ''}</T>
               {a && at && i > cur && st.from <= a.targetH && <T size={12} muted>{`às ${pad(new Date(at).getHours())}:${pad(new Date(at).getMinutes())}`}</T>}
@@ -274,7 +274,7 @@ export function PointsScreen() {
   const last = days.filter((d) => d.day >= shiftDay(dayKey(now), 13)).reverse();
   return (
     <Screen title="Pontos">
-      <Card style={{ gap: 10 }}>
+      <Card style={{ gap: 12 }}>
         <T size={12} muted weight="600">Nível</T>
         <Dot size={30}>{lv.level.name}</Dot>
         <T size={15}>{`${total} pontos acumulados`}</T>
@@ -284,13 +284,13 @@ export function PointsScreen() {
       </Card>
 
       <SectionTitle>Últimos 7 dias</SectionTitle>
-      <Card style={{ gap: 6 }}>
+      <Card style={{ gap: 8 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <Stat value={String(wk.points)} label="pontos" accent />
           <Stat value={`${wk.completed}/${wk.fasts}`} label="jejuns com meta" />
           <Stat value={`${wk.waterDays}/7`} label="dias com água" />
         </View>
-        <T size={14} style={{ marginTop: 6, lineHeight: 21 }}>
+        <T size={14} style={{ marginTop: 8, lineHeight: 21 }}>
           {wk.fasts
             ? `${wk.fasts} ${wk.fasts === 1 ? 'jejum' : 'jejuns'}, ${fmtHours(wk.totalH)} no total, média de ${fmtHours(wk.avgH)}, o mais longo com ${fmtHours(wk.longestH)}.`
             : 'Sem jejuns terminados nos últimos 7 dias.'}
@@ -299,7 +299,7 @@ export function PointsScreen() {
       </Card>
 
       <SectionTitle>Como se ganham pontos</SectionTitle>
-      <Card style={{ gap: 6 }}>
+      <Card style={{ gap: 8 }}>
         <T size={14} style={{ lineHeight: 21 }}>{`Jejum: até ${POINTS.fastMax} pontos, proporcionais à parte da meta feita. Conta o melhor jejum de cada dia; passar da meta não dá mais pontos.`}</T>
         <T size={14} style={{ lineHeight: 21 }}>{`Água: ${POINTS.water} pontos por dia com a meta cumprida.`}</T>
         <T size={14} style={{ lineHeight: 21 }}>{`Regularidade: ${POINTS.consistency} pontos por dia com meta cumprida logo a seguir a outro.`}</T>
@@ -358,7 +358,7 @@ export function FastingSettings() {
     tap('success');
   };
   const clearReminder = async () => { await removeReminder(s.reminder?.ids); setReminder(null); setMsg('Lembrete removido.'); };
-  const wipe = () => Alert.alert('Apagar dados do Jejum', 'Apaga o histórico, o plano, a conversa com o FDAIE, as preferências, os avisos agendados e as respostas de segurança. Não se pode desfazer.', [
+  const wipe = () => alerta('Apagar dados do Jejum', 'Apaga o histórico, o plano, a conversa com o FDAIE, as preferências, os avisos agendados e as respostas de segurança. Não se pode desfazer.', [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Apagar', style: 'destructive', onPress: async () => { await removeReminder(s.reminder?.ids); wipeFasting(); back(); } },
   ]);

@@ -7,7 +7,7 @@ import { useInstalledApps } from '@nothing/core/launcher';
 import { useBackIntercept, useNav, type CentralTab } from '@nothing/core/nav';
 import { canExpandStatusBar, expandStatusBar } from '@nothing/core/appShortcuts';
 import { load, save } from '@nothing/core/storage';
-import { Button, Card, Chip, Dot, DotArt, EmptyState, Field, Glass, HeroFade, IconButton, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Dot, DotArt, EmptyState, Field, Glass, HeroFade, IconButton, SectionTitle, T, tap } from '@nothing/ui/componentes';
 import { DUR, EASE_OUT, SPRING, isReduced, rubberband, useFadeIn, usePressScale } from '@nothing/ui/motion';
 import { HAIRLINE, HairIcon, type HairDef } from '@nothing/ui/hairline';
 import { openSetup } from './setup/store';
@@ -190,7 +190,7 @@ export function NotificationAccessCard({ why }: { why: string }) {
   return (
     <Card>
       <Dot size={20}>Acesso às notificações</Dot>
-      <T size={14} muted style={{ marginTop: 6 }}>{why} O Android pede que active o NOTHING em Acesso às notificações. Pode retirar o acesso quando quiser.</T>
+      <T size={14} muted style={{ marginTop: 8 }}>{why} O Android pede que active o NOTHING em Acesso às notificações. Pode retirar o acesso quando quiser.</T>
       <Button kind="accent" label="Configurar" onPress={setupAccess} style={{ marginTop: 12 }} />
     </Card>
   );
@@ -203,7 +203,7 @@ function AccessRow() {
   const [granted] = usePoll(hasAccess, 1500);
   const openAccess = () => { tap('select'); if (granted) safe(() => Ponto?.openMediaAccess(), false); else setupAccess(); };
   return (
-    <View style={{ borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, padding: 16, gap: 10 }}>
+    <View style={{ borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, padding: 16, gap: 12 }}>
       <Pressable onPress={openAccess} accessibilityRole="button" accessibilityLabel={granted ? 'A ligar às notificações. Abrir a definição' : 'Dar acesso às notificações'}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
         <Ico id="cc-bell" size={24} />
@@ -318,7 +318,7 @@ function NotifRow({ n, icon, showApp, first, act }: { n: SysNotification; icon?:
             else if (e.nativeEvent.actionName === 'longpress') setOpen((v) => !v);
             else act.open(n);
           }}
-          style={({ pressed }) => ({ paddingHorizontal: 16, paddingVertical: 14, gap: 10, opacity: pressed ? 0.85 : 1 })}
+          style={({ pressed }) => ({ paddingHorizontal: 16, paddingVertical: 16, gap: 12, opacity: pressed ? 0.85 : 1 })}
         >
           <View style={{ flexDirection: 'row', gap: 12 }}>
             {showApp && <AppGlyph uri={icon} seed={n.package} size={32} />}
@@ -346,7 +346,7 @@ function NotifRow({ n, icon, showApp, first, act }: { n: SysNotification; icon?:
           </View>
 
           {open && (
-            <View style={{ gap: 10 }}>
+            <View style={{ gap: 12 }}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {replyAction && <Chip label={replyAction.title || 'Responder'} active={mode === 'reply'} onPress={() => setMode(mode === 'reply' ? 'none' : 'reply')} />}
                 {buttons.map((a) => <Chip key={a.index} label={a.title} onPress={() => runAction(a.index)} />)}
@@ -399,10 +399,10 @@ function AppGroup({ items, icon, expanded, onToggle, act, index }: { items: SysN
   return (
     <Box index={index}>
       <Pressable onPress={toggle} accessibilityRole="button" accessibilityState={{ expanded }} accessibilityLabel={`${head.app}, ${items.length} notificações`}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 4, minHeight: 44 }}>
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4, minHeight: 44 }}>
         <AppGlyph uri={icon} seed={head.package} size={28} />
         <T size={14} weight="600" numberOfLines={1} style={{ flex: 1 }}>{head.app}</T>
-        <View style={{ minWidth: 24, height: 22, paddingHorizontal: 7, borderRadius: 11, backgroundColor: theme.invert, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ minWidth: 24, height: 22, paddingHorizontal: 8, borderRadius: 11, backgroundColor: theme.invert, alignItems: 'center', justifyContent: 'center' }}>
           <T size={12} weight="700" style={{ color: theme.onInvert }}>{String(items.length)}</T>
         </View>
         <Chevron open={expanded} />
@@ -495,7 +495,7 @@ function NotificationsSection({ mediaActive, onOpened }: { mediaActive: boolean;
   const toggle = (k: string) => setExpanded((e) => ({ ...e, [k]: !e[k] }));
   const sectionHead = (labelText: string, open: boolean, onPress: () => void, icon?: string) => (
     <Pressable onPress={() => { tap('select'); animateLayout(); onPress(); }} accessibilityRole="button" accessibilityState={{ expanded: open }}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
       {!!icon && <Ico id={icon} size={18} color={theme.muted} />}
       <T size={13} muted weight="600" style={{ flex: 1 }}>{labelText}</T>
       <Chevron open={open} />
@@ -523,7 +523,7 @@ function NotificationsSection({ mediaActive, onOpened }: { mediaActive: boolean;
       )}
 
       {alertGroups.length > 0 && (
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 12 }}>
           {convs.length > 0 && <T size={13} muted weight="600">Alertas</T>}
           {alertGroups.map(([pkg, list]) => (
             <AppGroup key={pkg} items={list} icon={icons.get(pkg)} expanded={!!expanded[pkg]} onToggle={() => toggle(pkg)} act={act} index={idx++} />
@@ -532,7 +532,7 @@ function NotificationsSection({ mediaActive, onOpened }: { mediaActive: boolean;
       )}
 
       {silent.length > 0 && (
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 12 }}>
           {sectionHead(`Silenciosas (${silent.length})`, silentOpen, () => setSilentOpen((v) => !v))}
           {silentOpen && silentGroups.map(([pkg, list]) => (
             <AppGroup key={`s:${pkg}`} items={list} icon={icons.get(pkg)} expanded={!!expanded[`s:${pkg}`]} onToggle={() => toggle(`s:${pkg}`)} act={act} index={0} />
@@ -541,7 +541,7 @@ function NotificationsSection({ mediaActive, onOpened }: { mediaActive: boolean;
       )}
 
       {histAvailable && (
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 12 }}>
           {sectionHead('Histórico das últimas 24 horas', histOpen, () => { if (!histOpen) loadHist(); setHistOpen((v) => !v); }, 'cc-bell')}
           {histOpen && (hist.length === 0 ? (
             <EmptyState title="Histórico vazio" hint="As notificações que chegarem a partir de agora ficam aqui durante 24 horas, só no telefone." />
@@ -665,7 +665,7 @@ function Tile({ v, size, index, onPress, onLongPress, toggle }: { v: TileView; s
   const press = usePressScale(0.94);
   const h = Math.round(size * 0.86);
   return (
-    <Animated.View style={[fade, { width: size, alignItems: 'center', gap: 6 }]}>
+    <Animated.View style={[fade, { width: size, alignItems: 'center', gap: 8 }]}>
       <Pressable onPress={() => { tap(toggle ? 'select' : 'light'); onPress(); }} onLongPress={() => { tap('warn'); onLongPress(); }} delayLongPress={380}
         onPressIn={press.onPressIn} onPressOut={press.onPressOut}
         accessibilityRole={toggle ? 'switch' : 'button'} accessibilityState={toggle ? { checked: v.on } : undefined}
@@ -692,7 +692,7 @@ function TileGrid({ ids, s, ctl, expanded, width, refresh, closeThen }: { ids: T
   const cols = width >= 520 ? 5 : 4;
   const size = Math.max(60, Math.floor((width - gap * (cols - 1)) / cols));
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: gap, rowGap: 14 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: gap, rowGap: 16 }}>
       {shown.map(({ id, v }, i) => (
         <Tile key={id} v={v} size={size} index={i} toggle={TOGGLES.has(id)}
           onPress={() => pressTile(id, s, ctl, { refresh, closeThen })}
@@ -716,7 +716,7 @@ function TileEditor({ ids, onChange, onDone }: { ids: TileId[]; onChange: (ids: 
     animateLayout();
     onChange(next);
   };
-  const rowStyle = (i: number) => ({ flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10, paddingHorizontal: 16, paddingVertical: 8, minHeight: 60, borderTopWidth: i === 0 ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line });
+  const rowStyle = (i: number) => ({ flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12, paddingHorizontal: 16, paddingVertical: 8, minHeight: 60, borderTopWidth: i === 0 ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line });
   return (
     <View style={{ gap: 12 }}>
       <T size={14} muted>{`Os primeiros ${COMPACT} aparecem com o painel recolhido. Toque longo num mosaico abre as definições do Android.`}</T>
@@ -750,7 +750,7 @@ function TileEditor({ ids, onChange, onDone }: { ids: TileId[]; onChange: (ids: 
           </Box>
         </>
       )}
-      <View style={{ flexDirection: 'row', gap: 10 }}>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
         <Button kind="ghost" label="Repor" onPress={() => { animateLayout(); onChange(DEFAULT_TILES); }} style={{ flex: 1 }} />
         <Button kind="accent" label="Concluído" onPress={onDone} style={{ flex: 1 }} />
       </View>
@@ -829,7 +829,7 @@ function BigSlider({ label, icon, value, max, onChange, disabled, onDisabledPres
       style={{ height: H, borderRadius: H / 2, overflow: 'hidden', backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: disabled ? 0.55 : 1 }}
     >
       <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: full, borderRadius: H / 2, backgroundColor: theme.invert, transform: [{ translateX: tx }] }} />
-      <View pointerEvents="none" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingRight: 18 }}>
+      <View pointerEvents="none" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingRight: 20 }}>
         <View style={{ width: H, height: H, alignItems: 'center', justifyContent: 'center' }}>
           <Ico id={icon} size={24} color={theme.onInvert} />
         </View>
@@ -871,9 +871,9 @@ function MediaCard({ onActive }: { onActive: (active: boolean) => void }) {
   const run = (a: 'previous' | 'toggle' | 'next') => { safe(() => Ponto?.mediaAction(a), false); setTimeout(refresh, 300); };
   return (
     <HeroFade id={m.title}>
-      <View style={{ borderRadius: 28, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, padding: 16, gap: 14 }}>
+      <View style={{ borderRadius: 28, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, padding: 16, gap: 16 }}>
         <Pressable onPress={() => { if (m.package) safe(() => Ponto?.openApp(m.package), false); }} accessibilityRole="button"
-          accessibilityLabel={`A tocar: ${m.title}${m.artist ? `, ${m.artist}` : ''}. Abrir a app`} style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+          accessibilityLabel={`A tocar: ${m.title}${m.artist ? `, ${m.artist}` : ''}. Abrir a app`} style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
           {m.art ? <Image source={{ uri: m.art }} style={{ width: 72, height: 72, borderRadius: 16 }} /> : <DotArt seed={m.title || 'musica'} size={72} />}
           <View style={{ flex: 1, gap: 2 }}>
             <T size={13} muted numberOfLines={1}>{m.app ? `A tocar em ${m.app}` : 'A tocar'}</T>
@@ -882,7 +882,7 @@ function MediaCard({ onActive }: { onActive: (active: boolean) => void }) {
           </View>
         </Pressable>
         {dur > 0 && (
-          <View style={{ gap: 6 }}>
+          <View style={{ gap: 8 }}>
             <View onLayout={(e) => setBarW(e.nativeEvent.layout.width)} {...seekPan.panHandlers} style={{ height: 24, justifyContent: 'center' }}
               accessibilityLabel="Posição" accessibilityValue={{ text: `${clock(pos)} de ${clock(dur)}` }}>
               <View style={{ height: 3, borderRadius: 2, backgroundColor: theme.line, overflow: 'hidden' }}>
@@ -970,7 +970,7 @@ const NET_LABEL: Record<string, string> = { wifi: 'Wi-Fi', mobile: 'Dados móvei
 function StatusPill({ text, accent }: { text: string; accent?: boolean }) {
   const { theme } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 30, borderRadius: 15, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 30, borderRadius: 15, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
       {accent && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />}
       <T size={13}>{text}</T>
     </View>
@@ -1129,13 +1129,13 @@ export function CentralPanel({ initialTab = 'notificacoes', onClose, dragged = f
                 <TileGrid ids={tiles} s={s} ctl={ctl} expanded={expanded} width={contentW} refresh={refresh} closeThen={(fn) => close(fn)} />
                 {tiles.length > COMPACT && (
                   <Pressable onPress={() => { tap('select'); animateLayout(); setExpanded((v) => !v); }} accessibilityRole="button" accessibilityState={{ expanded }}
-                    style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14 }}>
+                    style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 16 }}>
                     <T size={13} muted>{expanded ? 'Mostrar menos' : 'Mostrar todos'}</T>
                     <Chevron open={expanded} size={14} />
                   </Pressable>
                 )}
 
-                <View style={{ gap: 10 }}>
+                <View style={{ gap: 12 }}>
                   <BigSlider label="Brilho" icon="cc-sun" value={Math.max(s.brightness, 0)} max={255} disabled={!s.canWriteSettings}
                     onDisabledPress={() => safe(() => Ponto?.openWriteSettings(), false)}
                     onChange={(v, final) => { safe(() => Ponto?.setBrightness(Math.max(1, v)), false); if (final) setTimeout(refresh, 200); }} />
@@ -1166,7 +1166,7 @@ export function CentralPanel({ initialTab = 'notificacoes', onClose, dragged = f
           <Glass strong style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top }} />
           <View {...pull.panHandlers} accessible accessibilityRole="button" accessibilityLabel="Fechar a central" accessibilityHint="Arraste para cima ou toque para fechar"
             style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: handleH }}>
-            <Glass strong style={{ flex: 1, alignItems: 'center', paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+            <Glass strong style={{ flex: 1, alignItems: 'center', paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
               <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: theme.muted, opacity: 0.6 }} />
             </Glass>
           </View>

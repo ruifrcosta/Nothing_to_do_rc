@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Animated, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { registerModule, type ScreenProps } from '@nothing/core/registry';
 import { useBackIntercept, useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { BigTitle, ScreenBar, Button, Card, Dot, EmptyState, Field, Loading, Screen, SearchField, Sheet, T, tap } from '@nothing/ui/kit';
+import { BigTitle, ScreenBar, Button, Card, Dot, EmptyState, Field, Loading, Screen, SearchField, Sheet, T, tap, alerta } from '@nothing/ui/componentes';
 import { EASE_OUT, isReduced } from '@nothing/ui/motion';
 import { exportAndOffer, textToHtml } from '@nothing/services/pdf/native';
 import { usePdfViewerLink } from '@nothing/services/pdf/useViewer';
@@ -27,7 +27,7 @@ function PriorityDots({ p }: { p: Priority }) {
   const { theme } = useTheme();
   if (!p) return null;
   return (
-    <View style={{ flexDirection: 'row', gap: 3 }} accessibilityLabel={`Prioridade ${PRIORITY_LABEL[p].toLowerCase()}`}>
+    <View style={{ flexDirection: 'row', gap: 4 }} accessibilityLabel={`Prioridade ${PRIORITY_LABEL[p].toLowerCase()}`}>
       {Array.from({ length: p }, (_, i) => <View key={i} style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: p === 3 ? theme.accent : theme.ink }} />)}
     </View>
   );
@@ -69,7 +69,7 @@ function TaskRow({ t, lists, showList, last, today, onDone, onDelete }: { t: Tas
       <Animated.View style={{ opacity: fade, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line }}>
         <Pressable onPress={() => { tap(); go('tasks', 'editar', { id: t.id }); }} accessibilityRole="button" accessibilityLabel={`${t.title}${meta.length ? `, ${meta.map((m) => m.text).join(', ')}` : ''}`}
           accessibilityHint="Abre a tarefa. Arraste para a direita para concluir e para a esquerda para apagar."
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingVertical: 14, opacity: pressed ? 0.7 : 1 })}>
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'flex-start', gap: 16, paddingVertical: 16, opacity: pressed ? 0.7 : 1 })}>
           <View style={{ paddingTop: 1 }}><Check on={on} onPress={complete} label={t.done ? `Reabrir ${t.title}` : `Concluir ${t.title}`} /></View>
           <View style={{ flex: 1, gap: 4 }}>
             <T size={16} weight="500" numberOfLines={3} style={on ? { textDecorationLine: 'line-through', color: theme.muted } : undefined}>{t.title}</T>
@@ -92,13 +92,13 @@ function TaskRow({ t, lists, showList, last, today, onDone, onDelete }: { t: Tas
               </Pressable>
             )}
             {open && t.subtasks.map((s) => (
-              <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40 }}>
+              <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40 }}>
                 <View style={{ transform: [{ scale: 0.8 }] }}><Check on={s.done} onPress={() => toggleSubtask(t.id, s.id)} label={s.done ? `Reabrir ${s.title}` : `Concluir ${s.title}`} /></View>
                 <T size={14} style={s.done ? { textDecorationLine: 'line-through', color: theme.muted } : undefined}>{s.title}</T>
               </View>
             ))}
           </View>
-          <View style={{ paddingTop: 7 }}><PriorityDots p={t.priority} /></View>
+          <View style={{ paddingTop: 8 }}><PriorityDots p={t.priority} /></View>
         </Pressable>
       </Animated.View>
     </SwipeRow>
@@ -177,15 +177,15 @@ function QuickAdd({ lists, defaults, onAdded }: { lists: TaskList[]; defaults: P
     go('tasks', 'editar', t ? { draft: t } : { listId: defaults.listId ?? null, due: defaults.due ?? null });
   };
   const chip = (k: QuickToken, i: number) => (
-    <View key={`${k.kind}${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, minHeight: 28, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card }}>
+    <View key={`${k.kind}${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, minHeight: 28, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card }}>
       <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: k.kind === 'priority' || k.kind === 'date' ? theme.accent : theme.ink }} />
       <T size={13}>{k.label}</T>
     </View>
   );
   return (
-    <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.bg, gap: 8 }}>
+    <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.bg, gap: 8 }}>
       {focused && p && p.tokens.length > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={{ gap: 6 }} accessibilityLabel={`Percebido: ${p.tokens.map((x) => x.label).join(', ')}`}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={{ gap: 8 }} accessibilityLabel={`Percebido: ${p.tokens.map((x) => x.label).join(', ')}`}>
           {p.tokens.map(chip)}
         </ScrollView>
       )}
@@ -193,11 +193,11 @@ function QuickAdd({ lists, defaults, onAdded }: { lists: TaskList[]; defaults: P
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <TextInput value={text} onChangeText={setText} onSubmitEditing={submit} blurOnSubmit={false} returnKeyType="done" onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
           placeholder="Nova tarefa" placeholderTextColor={theme.muted} selectionColor={theme.accent} cursorColor={theme.accent} accessibilityLabel="Nova tarefa. Pode escrever a data, a hora, !prioridade e #lista"
-          style={{ flex: 1, minHeight: 48, fontSize: 16, color: theme.ink, paddingHorizontal: 18, borderRadius: 24, backgroundColor: theme.card, borderWidth: focused ? 1 : StyleSheet.hairlineWidth, borderColor: focused ? theme.accent : theme.line }} />
+          style={{ flex: 1, minHeight: 48, fontSize: 16, color: theme.ink, paddingHorizontal: 20, borderRadius: 24, backgroundColor: theme.card, borderWidth: focused ? 1 : StyleSheet.hairlineWidth, borderColor: focused ? theme.accent : theme.line }} />
         {focused && !!text.trim() && <GlyphButton name="more" label="Abrir com mais detalhes" onPress={details} />}
         <Pressable onPress={text.trim() ? submit : details} accessibilityRole="button" accessibilityLabel={text.trim() ? 'Adicionar tarefa' : 'Nova tarefa com detalhes'}
           style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-          <Glyph name={text.trim() ? 'send' : 'plus'} size={22} color="#FFFFFF" />
+          <Glyph name={text.trim() ? 'send' : 'plus'} size={22} color={theme.accentInk} />
         </Pressable>
       </View>
     </View>
@@ -283,7 +283,7 @@ function TasksHome() {
         <Button kind="ghost" label="Exportar esta vista em PDF" disabled={!sections.length} onPress={() => { setMenu(false); exportTasks(`Tarefas, ${tab === 'hoje' ? 'hoje' : 'próximos dias'}`, sections); }} />
         <Button kind="ghost" label="Limpar todas as concluídas" disabled={!tasks.some((t) => t.done)} onPress={() => {
           setMenu(false);
-          Alert.alert('Limpar concluídas?', 'As tarefas concluídas saem de vez. Esta acção não se pode desfazer.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Limpar', style: 'destructive', onPress: () => { clearDone(); } }]);
+          alerta('Limpar concluídas?', 'As tarefas concluídas saem de vez. Esta acção não se pode desfazer.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Limpar', style: 'destructive', onPress: () => { clearDone(); } }]);
         }} />
       </Sheet>
     </Screen>
@@ -303,13 +303,13 @@ function ListsOverview({ tasks, lists }: { tasks: Task[]; lists: TaskList[] }) {
             const p = listProgress(tasks, r.id);
             return (
               <Pressable key={r.id ?? '~'} onPress={() => { tap(); go('tasks', 'lista', { id: r.id }); }} accessibilityRole="button" accessibilityLabel={`${r.name}, ${p.open} por fazer, ${p.done} feitas`}
-                style={({ pressed }) => ({ paddingVertical: 14, gap: 8, borderBottomWidth: i === rows.length - 1 ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.7 : 1 })}>
+                style={({ pressed }) => ({ paddingVertical: 16, gap: 8, borderBottomWidth: i === rows.length - 1 ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.7 : 1 })}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                   <Glyph name="folder" size={18} color={theme.muted} />
                   <T size={16} weight="600" style={{ flex: 1 }} numberOfLines={1}>{r.name}</T>
                   <T size={13} muted>{p.total ? `${p.open} por fazer` : 'vazia'}</T>
                 </View>
-                {p.total > 0 && <View style={{ paddingLeft: 30 }}><Meter value={p.ratio} /></View>}
+                {p.total > 0 && <View style={{ paddingLeft: 32 }}><Meter value={p.ratio} /></View>}
               </Pressable>
             );
           })}
@@ -373,7 +373,7 @@ function PropRow({ glyph, label, value, onPress, accent, last, onClear }: { glyp
   const { theme } = useTheme();
   return (
     <Pressable onPress={() => { tap('select'); onPress(); }} accessibilityRole="button" accessibilityLabel={`${label}: ${value}`}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 54, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.7 : 1 })}>
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 54, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.7 : 1 })}>
       <Glyph name={glyph} size={18} color={accent ? theme.accent : theme.muted} />
       <T size={15} style={{ flex: 1 }}>{label}</T>
       <T size={15} muted={!accent} style={accent ? { color: theme.accent } : undefined} numberOfLines={1}>{value}</T>
@@ -416,7 +416,7 @@ function TaskForm({ initial, isNew }: { initial: Task; isNew: boolean }) {
   useBackIntercept(() => {
     if (pick) { setPick(null); return true; }
     if (saved.current || !dirty()) return false;
-    Alert.alert('Guardar alterações?', 'Fez alterações a esta tarefa.', [
+    alerta('Guardar alterações?', 'Fez alterações a esta tarefa.', [
       { text: 'Descartar', style: 'destructive', onPress: () => { saved.current = true; back(); } },
       { text: 'Guardar', onPress: () => { commit(); } },
     ]);
@@ -425,9 +425,9 @@ function TaskForm({ initial, isNew }: { initial: Task; isNew: boolean }) {
 
   async function commit() {
     const title = t.title.trim();
-    if (!title) { Alert.alert('Falta o título', 'Escreva o que tem de fazer.'); return; }
+    if (!title) { alerta('Falta o título', 'Escreva o que tem de fazer.'); return; }
     const time = t.time ? cleanTime(t.time) : null;
-    if (t.remind !== 'none' && !t.due) { Alert.alert('Falta a data', 'Um lembrete precisa de uma data. Escolha a data ou retire o lembrete.'); return; }
+    if (t.remind !== 'none' && !t.due) { alerta('Falta a data', 'Um lembrete precisa de uma data. Escolha a data ou retire o lembrete.'); return; }
     setBusy(true);
     const next = { ...t, title, time, tags: parseTags(tagsText) };
     let warn: string | undefined;
@@ -438,7 +438,7 @@ function TaskForm({ initial, isNew }: { initial: Task; isNew: boolean }) {
     } else warn = await saveTask(next);
     setBusy(false);
     saved.current = true;
-    if (warn) Alert.alert('Tarefa guardada sem lembrete', warn, [{ text: 'Fechar', onPress: back }]);
+    if (warn) alerta('Tarefa guardada sem lembrete', warn, [{ text: 'Fechar', onPress: back }]);
     else back();
   }
   const addSub = () => {
@@ -447,7 +447,7 @@ function TaskForm({ initial, isNew }: { initial: Task; isNew: boolean }) {
     set({ subtasks: [...t.subtasks, { id: uid(), title, done: false }] });
     setSubText('');
   };
-  const del = () => Alert.alert('Apagar tarefa?', t.title || 'Esta tarefa', [
+  const del = () => alerta('Apagar tarefa?', t.title || 'Esta tarefa', [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Apagar', style: 'destructive', onPress: async () => { saved.current = true; await removeTask(t.id); back(); } },
   ]);
@@ -457,11 +457,11 @@ function TaskForm({ initial, isNew }: { initial: Task; isNew: boolean }) {
   return (
     <Screen title={isNew ? 'Nova tarefa' : 'Tarefa'} scroll={false} right={!isNew ? <AccaoTopo icon="apagar" label="Apagar tarefa" onPress={del} /> : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24, gap: 16 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingTop: 8 }}>
-          {!isNew && <View style={{ paddingTop: 10 }}><Check on={t.done} onPress={() => set({ done: !t.done, doneAt: !t.done ? Date.now() : undefined })} label={t.done ? 'Reabrir' : 'Concluir'} /></View>}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 16, paddingTop: 8 }}>
+          {!isNew && <View style={{ paddingTop: 12 }}><Check on={t.done} onPress={() => set({ done: !t.done, doneAt: !t.done ? Date.now() : undefined })} label={t.done ? 'Reabrir' : 'Concluir'} /></View>}
           <TextInput value={t.title} onChangeText={(v) => set({ title: v.replace(/\n/g, ' ') })} placeholder="O que tem de fazer" placeholderTextColor={theme.muted} autoFocus={isNew} multiline
             selectionColor={theme.accent} cursorColor={theme.accent} accessibilityLabel="Título"
-            style={{ flex: 1, fontSize: 24, lineHeight: 31, fontWeight: '600', color: theme.ink, paddingVertical: 6, textDecorationLine: t.done ? 'line-through' : 'none' }} />
+            style={{ flex: 1, fontSize: 24, lineHeight: 31, fontWeight: '600', color: theme.ink, paddingVertical: 8, textDecorationLine: t.done ? 'line-through' : 'none' }} />
         </View>
         <TextInput value={t.notes} onChangeText={(v) => set({ notes: v })} placeholder="Notas" placeholderTextColor={theme.muted} multiline selectionColor={theme.accent} cursorColor={theme.accent} accessibilityLabel="Notas"
           style={{ fontSize: 16, lineHeight: 24, color: theme.ink, minHeight: 48, textAlignVertical: 'top', paddingVertical: 4 }} />
@@ -499,7 +499,7 @@ function TaskForm({ initial, isNew }: { initial: Task; isNew: boolean }) {
         </View>
         {!isNew && <T size={12} muted>{`Criada ${fmtDay(isoOf(new Date(t.createdAt)))}.`}</T>}
       </ScrollView>
-      <View style={{ paddingHorizontal: 20, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.bg }}>
+      <View style={{ paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.bg }}>
         <Button kind="accent" label={busy ? 'A guardar' : 'Guardar'} disabled={busy || !t.title.trim()} onPress={commit} />
       </View>
       <DateSheet visible={pick === 'date'} value={t.due} onPick={(v) => set({ due: v, remind: v ? t.remind : 'none' })} onClose={() => setPick(null)} allowNone title="Data" />
@@ -523,11 +523,11 @@ function ListsScreen() {
   const add = () => {
     const n = name.trim();
     if (!n) return;
-    if (lists.some((l) => l.name.toLowerCase() === n.toLowerCase())) { Alert.alert('Essa lista já existe', 'Escolha outro nome.'); return; }
+    if (lists.some((l) => l.name.toLowerCase() === n.toLowerCase())) { alerta('Essa lista já existe', 'Escolha outro nome.'); return; }
     saveLists([...lists, { id: uid(), name: n }]);
     setName('');
   };
-  const remove = (l: TaskList) => Alert.alert(`Apagar a lista ${l.name}?`, 'As tarefas desta lista ficam sem lista. Não são apagadas.', [
+  const remove = (l: TaskList) => alerta(`Apagar a lista ${l.name}?`, 'As tarefas desta lista ficam sem lista. Não são apagadas.', [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Apagar lista', style: 'destructive', onPress: () => saveLists(lists.filter((x) => x.id !== l.id)) },
   ]);
@@ -540,7 +540,7 @@ function ListsScreen() {
   };
   return (
     <Screen title="Listas" scroll={false}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 14 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 16 }}>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <Field value={name} onChangeText={setName} placeholder="Nova lista, por exemplo Casa" onSubmitEditing={add} returnKeyType="done" accessibilityLabel="Nome da nova lista" style={{ flex: 1 }} />
           <Button label="Criar" disabled={!name.trim()} onPress={add} />
@@ -549,7 +549,7 @@ function ListsScreen() {
         {lists.length > 0 && (
           <Group>
             {lists.map((l, i) => editing === l.id ? (
-              <View key={l.id} style={{ paddingVertical: 10, gap: 8, borderBottomWidth: i === lists.length - 1 ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line }}>
+              <View key={l.id} style={{ paddingVertical: 12, gap: 8, borderBottomWidth: i === lists.length - 1 ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line }}>
                 <Field value={editName} onChangeText={setEditName} autoFocus accessibilityLabel="Novo nome da lista" />
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   <Button kind="ghost" label="Cancelar" onPress={() => setEditing(null)} style={{ flex: 1 }} />
@@ -583,7 +583,7 @@ function TasksCard() {
       <T size={12} muted weight="600">Tarefas</T>
       <Dot size={26} style={{ marginTop: 4 }}>{open.length ? `${open.length} para hoje` : prog.doneToday ? 'Tudo feito' : 'Dia livre'}</Dot>
       {prog.total > 0 && <View style={{ marginTop: 8 }}><Meter value={prog.ratio} /></View>}
-      {open.slice(0, 3).map((t) => <T key={t.id} size={14} numberOfLines={1} style={{ marginTop: 6 }}>{t.title}</T>)}
+      {open.slice(0, 3).map((t) => <T key={t.id} size={14} numberOfLines={1} style={{ marginTop: 8 }}>{t.title}</T>)}
     </Card>
   );
 }

@@ -1,17 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { openInside } from '@nothing/core/openInside';
 import { PontoMail, mailErrorMessage, type MailConfig, type MailSecurity } from '@nothing/native/mail';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Chip, Dot, EmptyState, Field, Loading, Row, Screen, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Dot, EmptyState, Field, Loading, Row, Screen, SectionTitle, T, tap, alerta } from '@nothing/ui/componentes';
 import { PROVIDERS, guessProvider, guessServers, providerById, type ProviderId } from './providers';
 import { refreshInboxes, removeAccountLocal, setAccountLocal } from './store';
 
 const SECURITY: { id: MailSecurity; label: string }[] = [{ id: 'ssl', label: 'SSL' }, { id: 'starttls', label: 'STARTTLS' }];
 
 function Label({ children }: { children: string }) {
-  return <T size={13} muted style={{ marginBottom: -6 }}>{children}</T>;
+  return <T size={13} muted style={{ marginBottom: -8 }}>{children}</T>;
 }
 
 export function SetupScreen({ params }: { params: Record<string, any> }) {
@@ -103,9 +103,9 @@ export function SetupScreen({ params }: { params: Record<string, any> }) {
   const save = async () => {
     if (!PontoMail || busy) return;
     const c = config();
-    if (!c.email.includes('@')) { Alert.alert('Endereço em falta', 'Escreva o seu endereço de correio completo.'); return; }
-    if (!editId && !password) { Alert.alert('Palavra-passe em falta', `Escreva a ${p.passwordLabel.toLowerCase()}.`); return; }
-    if (!c.imapHost || !c.smtpHost) { Alert.alert('Servidores em falta', 'Preencha o servidor de entrada (IMAP) e o de saída (SMTP).'); setAdvanced(true); return; }
+    if (!c.email.includes('@')) { alerta('Endereço em falta', 'Escreva o seu endereço de correio completo.'); return; }
+    if (!editId && !password) { alerta('Palavra-passe em falta', `Escreva a ${p.passwordLabel.toLowerCase()}.`); return; }
+    if (!c.imapHost || !c.smtpHost) { alerta('Servidores em falta', 'Preencha o servidor de entrada (IMAP) e o de saída (SMTP).'); setAdvanced(true); return; }
     try {
       if (password) {
         setBusy('A testar a ligação');
@@ -118,7 +118,7 @@ export function SetupScreen({ params }: { params: Record<string, any> }) {
       refreshInboxes({ only: saved.id });
       back();
     } catch (e) {
-      Alert.alert('Não foi possível ligar a conta', mailErrorMessage(e));
+      alerta('Não foi possível ligar a conta', mailErrorMessage(e));
     } finally {
       setBusy(null);
     }
@@ -126,7 +126,7 @@ export function SetupScreen({ params }: { params: Record<string, any> }) {
 
   const remove = () => {
     if (!editId) return;
-    Alert.alert('Retirar conta', `Retirar ${email} do NOTHING? As mensagens continuam no servidor; só a ligação e a palavra-passe são apagadas deste telefone.`, [
+    alerta('Retirar conta', `Retirar ${email} do NOTHING? As mensagens continuam no servidor; só a ligação e a palavra-passe são apagadas deste telefone.`, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Retirar', style: 'destructive', onPress: async () => {
@@ -135,7 +135,7 @@ export function SetupScreen({ params }: { params: Record<string, any> }) {
             removeAccountLocal(editId);
             back();
           } catch (e) {
-            Alert.alert('Não foi possível retirar', mailErrorMessage(e));
+            alerta('Não foi possível retirar', mailErrorMessage(e));
           }
         },
       },
@@ -144,7 +144,7 @@ export function SetupScreen({ params }: { params: Record<string, any> }) {
 
   const openHelp = () => {
     if (!p.helpUrl) return;
-    if (!openInside(p.helpUrl, { title: 'Ajuda do fornecedor' })) Alert.alert('Não foi possível abrir', `Abra ${p.helpUrl} no Navegador do NOTHING.`);
+    if (!openInside(p.helpUrl, { title: 'Ajuda do fornecedor' })) alerta('Não foi possível abrir', `Abra ${p.helpUrl} no Navegador do NOTHING.`);
   };
 
   return (
@@ -172,7 +172,7 @@ export function SetupScreen({ params }: { params: Record<string, any> }) {
       {p.steps.length > 0 && (
         <Card>
           <SectionTitle>{provider === 'outro' ? 'Dados do servidor' : 'Como obter a palavra-passe'}</SectionTitle>
-          <View style={{ gap: 10, marginTop: 10 }}>
+          <View style={{ gap: 12, marginTop: 12 }}>
             {p.steps.map((s, i) => (
               <View key={i} style={{ flexDirection: 'row', gap: 12 }}>
                 <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>
@@ -183,7 +183,7 @@ export function SetupScreen({ params }: { params: Record<string, any> }) {
             ))}
           </View>
           {!!p.note && <T size={13} muted style={{ marginTop: 12 }}>{p.note}</T>}
-          {!!p.helpUrl && <Button kind="ghost" label={p.helpLabel ?? 'Abrir a página da conta'} onPress={openHelp} style={{ marginTop: 14 }} />}
+          {!!p.helpUrl && <Button kind="ghost" label={p.helpLabel ?? 'Abrir a página da conta'} onPress={openHelp} style={{ marginTop: 16 }} />}
         </Card>
       )}
 

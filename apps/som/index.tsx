@@ -1,11 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { registerModule } from '@nothing/core/registry';
 import { useTheme } from '@nothing/core/theme';
 import { load, save } from '@nothing/core/storage';
 import { fold } from '@nothing/core/launcher';
 import { Ponto, type SoundInfo } from '@nothing/native';
-import { Button, Card, Chip, Chips, Dot, ErrorState, Loading, Row, Screen, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, ErrorState, Loading, Row, Screen, SectionTitle, T, tap, Slider as UiSlider } from '@nothing/ui/componentes';
 import { SOUND_PRESETS, applySoundPreset, type Preset } from './presets';
 import './tools';
 import { SoNaApp } from '@nothing/services/ui-apps/estados';
@@ -28,54 +28,12 @@ const systemName = (n: string) => SYSTEM_NAMES[fold(n).trim()] ?? null;
 const fmtHz = (hz: number) => (hz >= 1000 ? `${(hz / 1000).toFixed(hz >= 10000 ? 0 : 1).replace('.', ',')} kHz` : `${hz} Hz`);
 const fmtDb = (mb: number) => `${mb > 0 ? '+' : ''}${(mb / 100).toFixed(1).replace('.', ',')} dB`;
 
-/** Barra deslizante feita com PanResponder (não há biblioteca de sliders instalada). */
+/** Barra deslizante com nome e valor: a do sistema de desenho, com a parte cheia a partir do zero nos dB. */
 function Slider({ label, value, min, max, step = 1, format, onChange, onDone, disabled }: {
   label: string; value: number; min: number; max: number; step?: number; format: (v: number) => string;
   onChange: (v: number) => void; onDone?: (v: number) => void; disabled?: boolean;
 }) {
-  const { theme } = useTheme();
-  const [w, setW] = useState(1);
-  const start = useRef(0);
-  const last = useRef(value);
-  const cb = useRef({ onChange, onDone });
-  cb.current = { onChange, onDone };
-  const range = Math.max(1, max - min);
-  const toValue = useCallback((x: number) => {
-    const r = Math.max(0, Math.min(1, x / Math.max(1, w)));
-    return Math.round((min + r * range) / step) * step;
-  }, [w, min, range, step]);
-  const pr = useMemo(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => !disabled,
-    onMoveShouldSetPanResponder: () => !disabled,
-    onPanResponderTerminationRequest: () => false,
-    onPanResponderGrant: (e) => { start.current = e.nativeEvent.locationX; last.current = toValue(start.current); cb.current.onChange(last.current); },
-    onPanResponderMove: (_, g) => { const v = toValue(start.current + g.dx); if (v !== last.current) { last.current = v; cb.current.onChange(v); } },
-    onPanResponderRelease: () => { tap('select'); cb.current.onDone?.(last.current); },
-  }), [toValue, disabled]);
-  const ratio = (value - min) / range;
-  const zero = min < 0 && max > 0 ? (0 - min) / range : 0;
-  const fillLeft = Math.min(ratio, zero), fillWidth = Math.abs(ratio - zero);
-  const bump = (d: number) => { const v = Math.max(min, Math.min(max, value + d)); onChange(v); onDone?.(v); };
-  return (
-    <View style={{ gap: 6, opacity: disabled ? 0.4 : 1 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <T size={14}>{label}</T>
-        <T size={14} muted>{format(value)}</T>
-      </View>
-      <View
-        {...pr.panHandlers}
-        onLayout={(e) => setW(e.nativeEvent.layout.width)}
-        accessible accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ text: format(value) }}
-        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-        onAccessibilityAction={(e) => bump(e.nativeEvent.actionName === 'increment' ? Math.max(step, range / 20) : -Math.max(step, range / 20))}
-        style={{ height: 44, justifyContent: 'center' }}>
-        <View pointerEvents="none" style={{ height: 4, borderRadius: 2, backgroundColor: theme.line }}>
-          <View style={{ position: 'absolute', left: fillLeft * w, width: fillWidth * w, height: 4, borderRadius: 2, backgroundColor: theme.accent }} />
-        </View>
-        <View pointerEvents="none" style={{ position: 'absolute', left: Math.max(0, Math.min(w - 22, ratio * w - 11)), width: 22, height: 22, borderRadius: 11, backgroundColor: theme.ink, borderWidth: 3, borderColor: theme.bg }} />
-      </View>
-    </View>
-  );
+  return <UiSlider heading label={label} value={value} min={min} max={max} step={step} format={format} onChange={onChange} onCommit={onDone} disabled={disabled} origin={min < 0 && max > 0 ? 0 : undefined} />;
 }
 
 function SoundHome() {
@@ -124,7 +82,7 @@ function SoundHome() {
       </Chips>
 
       <SectionTitle>Equalizador</SectionTitle>
-      <View style={{ gap: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, paddingTop: 10 }}>
+      <View style={{ gap: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, paddingTop: 12 }}>
         {info.bands.length === 0 && <T muted size={14}>Este telefone não tem equalizador por bandas.</T>}
         {info.bands.map((b) => (
           <Slider key={b.index} label={fmtHz(b.hz)} value={b.level} min={info.min} max={info.max} step={50} format={fmtDb} disabled={!info.enabled}
@@ -134,7 +92,7 @@ function SoundHome() {
       </View>
 
       <SectionTitle>Efeitos</SectionTitle>
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: 12 }}>
         {info.bassSupported && (
           <Slider label="Reforço de graves" value={info.bass} min={0} max={1000} step={10} format={(v) => `${Math.round(v / 10)}%`} disabled={!info.enabled}
             onChange={(v) => { setInfo({ ...info, bass: v }); Ponto?.soundBass(v); }} />

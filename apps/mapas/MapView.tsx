@@ -2,7 +2,7 @@ import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo
 import { Platform, StyleSheet, View } from 'react-native';
 import { WebView as RNWebView } from 'react-native-webview';
 import { useTheme } from '@nothing/core/theme';
-import { Button, T } from '@nothing/ui/kit';
+import { Button, T } from '@nothing/ui/componentes';
 import { openInside } from '@nothing/core/openInside';
 import { OLMS_JS, OL_JS } from './vendor/openlayers';
 
@@ -44,11 +44,12 @@ type Props = {
 const STYLE = { light: 'https://tiles.openfreemap.org/styles/positron', dark: 'https://tiles.openfreemap.org/styles/dark' };
 
 export function mapHtml(dark: boolean, accent: string, ink: string, bg: string, center: LatLon, zoom: number) {
+  const halo = bg;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>html,body,#m{height:100%;width:100%;margin:0;padding:0;background:${bg};overflow:hidden;-webkit-tap-highlight-color:transparent}
 .ol-viewport{touch-action:none}
-.me{width:16px;height:16px;border-radius:8px;background:${accent};border:2px solid ${dark ? '#0A0A0A' : '#FFFFFF'};box-shadow:0 0 0 8px ${accent}33}
-.pin{width:12px;height:12px;border-radius:6px;background:${accent};border:2px solid ${dark ? '#0A0A0A' : '#FFFFFF'};transition:transform .18s cubic-bezier(.23,1,.32,1)}
+.me{width:16px;height:16px;border-radius:8px;background:${accent};border:2px solid ${halo};box-shadow:0 0 0 8px ${accent}33}
+.pin{width:12px;height:12px;border-radius:6px;background:${accent};border:2px solid ${halo};transition:transform .18s cubic-bezier(.23,1,.32,1)}
 .pin.sel{transform:scale(1.6);background:${ink};border-color:${accent}}</style>
 <script>${OL_JS}</script>
 <script>${OLMS_JS}</script></head>

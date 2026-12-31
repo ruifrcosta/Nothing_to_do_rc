@@ -6,7 +6,7 @@ O repositório é um monorepo com workspaces npm. O launcher e as apps NOTHING p
 
 ```
 App.tsx, index.ts, app.json, app.config.js   Projecto Expo (launcher e apps autónomas)
-launcher/          Launcher: ecrã inicial, gaveta, definições, FDAIE (apps/assistant), Ponto (apps/ponto)
+launcher/          Launcher: ecrã inicial, gaveta, definições, FDAIE (apps/assistant), Personalizar (personalizar, módulo ponto em apps/ponto)
 apps/<nome>/       Apps NOTHING, uma por pasta, cada uma com package.json e versão
 packages/core      @nothing/core: navegação, dados locais, tema, rede, erros, telemetria, leitor de áudio
 packages/ui        @nothing/ui: componentes, ícones de traço fino, animação

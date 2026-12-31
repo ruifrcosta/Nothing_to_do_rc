@@ -8,7 +8,6 @@ import { applyImage, setWall, type Analysis, type Surface } from '@nothing/core/
 import { getLockLook, lockEnabled, setLockLook, type LockStyle } from './system';
 import { ACCENTS } from '@nothing/core/theme';
 import { load, save } from '@nothing/core/storage';
-import type { Tema } from '@nothing/core/temas/modelo';
 
 /*
  * Temas prontos do NOTHING. Cada tema muda, num toque e sem apps de terceiros:
@@ -161,8 +160,6 @@ export const READY_THEMES: ReadyTheme[] = [
   },
 ];
 
-export async function currentReadyTheme() { return load<string | null>('theme:ready', null); }
-
 /** Guarda o estado actual inteiro (incluindo a imagem de fundo) para poder voltar atrás depois de experimentar um tema. */
 async function snapshot() {
   try {
@@ -209,43 +206,4 @@ export async function applyReadyTheme(t: ReadyTheme, opts: { lock: boolean }): P
   await setWall({ enabled: !skipped.includes('fundo'), mode: 'manual', surface: t.surface, opacity: t.opacity, placement: t.placement, analysis, source: skipped.includes('fundo') ? null : 'imagem' });
   await save('theme:ready', t.id);
   return { ok: skipped.length === 0, skipped };
-}
-
-/** Volta ao estado anterior ao último tema aplicado: cores, ecrã inicial, widgets, barra, bloqueio e imagem de fundo. */
-export async function undoReadyTheme(): Promise<boolean> {
-  const prev = await load<Record<string, any> | null>('theme:previous', null);
-  if (!prev) return false;
-  if (prev.v === 2 && prev.setup) {
-    const { applySetup } = require('./home/profiles') as typeof import('./home/profiles');
-    await applySetup(prev.setup);
-    await save('theme:previous', null);
-    return true;
-  }
-  if (prev.theme) themeControl.setPref?.(prev.theme);
-  if (prev.accent) themeControl.setAccent?.(prev.accent);
-  if (prev['launcher:prefs']) await setPrefs(prev['launcher:prefs']);
-  if (prev['home:pages']) setPages(prev['home:pages']);
-  if (prev.wallpaper) await setWall(prev.wallpaper);
-  if (prev['lock:look']) await save('lock:look', prev['lock:look']);
-  await save('theme:ready', prev['theme:ready'] ?? null);
-  await save('theme:previous', null);
-  return true;
-}
-
-/**
- * "Aplicar tudo" de um tema do catálogo: além das cores e das letras (que o ThemeProvider já mudou), muda o
- * estilo do ecrã inicial e o desenho do bloqueio sugeridos pelo tema. Devolve o que não foi possível mudar.
- */
-export async function applyStyleFull(t: Tema): Promise<string[]> {
-  const skipped: string[] = [];
-  await snapshot();
-  try { await setPrefs({ style: t.inicio }); } catch { skipped.push('ecrã inicial'); }
-  try {
-    const dark = t.modo === 'claro' ? false : t.modo === 'escuro' ? true : (await load<string>('theme', 'system')) !== 'light';
-    const accent = (dark ? t.escuro : t.claro).accent;
-    const look = { ...(await getLockLook()), style: t.bloqueio, dark, accent };
-    if (await lockEnabled()) await setLockLook(look); else await save('lock:look', look);
-    if (Platform.OS === 'android' && Ponto) Ponto.setWidgetTheme(dark);
-  } catch { skipped.push('bloqueio'); }
-  return skipped;
 }

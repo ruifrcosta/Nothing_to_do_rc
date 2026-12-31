@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, View, Pressable } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
 import { useNav } from '@nothing/core/nav';
-import { Button, Chip, T } from '@nothing/ui/kit';
+import { Button, Chip, T } from '@nothing/ui/componentes';
 import type { RunStep, RunTrace, Suggestion } from '@nothing/services/agente/runtime';
 import type { AgentCard, CardSuggestion } from '@nothing/services/agente/proactivos';
 
@@ -30,7 +30,7 @@ export function AgentRunView({ trace, running, onStop, onUndo, onSuggest }: {
   const dot = (st: RunStep['status']) => (st === 'ok' ? theme.ink : st === 'run' || st === 'wait' || st === 'fail' ? theme.accent : theme.muted);
   return (
     <View style={{ borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, paddingHorizontal: 16, paddingVertical: 12, gap: 4 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 36 }}>
         <View style={{ flex: 1 }}>
           <T size={12} muted>{running ? 'Agente a trabalhar' : 'Agente'}</T>
           <T weight="700" numberOfLines={3}>{trace.goal}</T>
@@ -41,34 +41,34 @@ export function AgentRunView({ trace, running, onStop, onUndo, onSuggest }: {
       {trace.steps.map((s) => (
         <View key={s.n} accessible accessibilityLabel={`Passo ${s.n}: ${s.label}, ${WORD[s.status]}`}
           style={{ gap: 4, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dot(s.status), opacity: s.status === 'stop' || s.status === 'undone' ? 0.5 : 1 }} />
             <T size={14} style={{ flex: 1 }}>{s.label}</T>
             <T size={12} muted>{WORD[s.status]}</T>
           </View>
-          {!!s.result && s.status !== 'run' && <T size={13} muted style={{ marginLeft: 18 }}>{s.result}</T>}
+          {!!s.result && s.status !== 'run' && <T size={13} muted style={{ marginLeft: 20 }}>{s.result}</T>}
           {s.open && s.status === 'ok' && <OpenChip open={s.open} />}
           {s.undo && s.status === 'ok' && undos.has(undoKey(trace.id, s.n)) && (
-            <View style={{ marginLeft: 18, flexDirection: 'row' }}>
+            <View style={{ marginLeft: 20, flexDirection: 'row' }}>
               <Chip label="Desfazer" onPress={() => onUndo(trace.id, s.n)} />
             </View>
           )}
         </View>
       ))}
       {running && trace.thinking != null && (
-        <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+        <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
           <T size={14} muted style={{ flex: 1 }} numberOfLines={2}>{trace.thinking ? `A pensar: ${trace.thinking}` : 'A pensar no próximo passo'}</T>
         </View>
       )}
       {!running && trace.suggestions.length > 0 && (
-        <View style={{ gap: 6, paddingTop: 6 }}>
+        <View style={{ gap: 8, paddingTop: 8 }}>
           <T size={12} muted>Sugestões, só correm se tocar:</T>
           {trace.suggestions.map((s, i) => <Button key={`${s.tool}-${i}`} kind="ghost" label={`Fazer: ${s.label}`} onPress={() => onSuggest(s)} />)}
         </View>
       )}
       {trace.steps.length > 0 && (
-        <Pressable onPress={() => setLog((v) => !v)} accessibilityRole="button" hitSlop={8} style={{ paddingTop: 6, minHeight: 32, justifyContent: 'center' }}>
+        <Pressable onPress={() => setLog((v) => !v)} accessibilityRole="button" hitSlop={8} style={{ paddingTop: 8, minHeight: 32, justifyContent: 'center' }}>
           <T size={12} muted>{log ? 'Esconder registo' : 'Ver registo'}</T>
         </Pressable>
       )}
@@ -88,7 +88,7 @@ export function AgentRunView({ trace, running, onStop, onUndo, onSuggest }: {
 export function AgentCardView({ card, onSuggest }: { card: Pick<AgentCard, 'title' | 'text' | 'suggestions' | 'outside' | 'at'>; onSuggest: (s: CardSuggestion) => void }) {
   const { theme } = useTheme();
   return (
-    <View style={{ borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, paddingHorizontal: 16, paddingVertical: 12, gap: 6 }}>
+    <View style={{ borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, paddingHorizontal: 16, paddingVertical: 12, gap: 8 }}>
       <T size={12} muted>{`${card.title}, ${new Date(card.at).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`}</T>
       <T style={{ lineHeight: 22 }} selectable>{card.text}</T>
       {card.outside && <T size={12} muted>Texto de fontes externas, mostrado como informação.</T>}
@@ -100,7 +100,7 @@ export function AgentCardView({ card, onSuggest }: { card: Pick<AgentCard, 'titl
 function OpenChip({ open }: { open: NonNullable<RunStep['open']> }) {
   const { go } = useNav();
   return (
-    <View style={{ marginLeft: 18, flexDirection: 'row' }}>
+    <View style={{ marginLeft: 20, flexDirection: 'row' }}>
       <Chip label="Abrir" onPress={() => { try { go(open.module, open.screen ?? 'index', open.params ?? {}); } catch {} }} />
     </View>
   );

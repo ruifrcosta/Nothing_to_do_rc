@@ -1,9 +1,9 @@
 // Ajudas partilhadas pelos ecrãs do Treino.
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Dot, T, tap } from '@nothing/ui/kit';
+import { Dot, T, tap, alerta } from '@nothing/ui/componentes';
 import { startSession, useWorkout, type Routine } from '../store';
 import { mmss } from '../logica/descanso';
 
@@ -25,7 +25,7 @@ export function useStart() {
   const w = useWorkout();
   return (r: Routine | null) => {
     if (w.active) {
-      Alert.alert('Já tem um treino em curso', `${w.active.name} ainda não terminou.`, [
+      alerta('Já tem um treino em curso', `${w.active.name} ainda não terminou.`, [
         { text: 'Cancelar', style: 'cancel' },
         { text: 'Continuar esse', onPress: () => go('workout', 'agora') },
       ]);
@@ -53,7 +53,7 @@ export function ActiveBar({ bottom }: { bottom: number }) {
   const total = w.active.exercises.reduce((n, e) => n + e.sets.length, 0);
   return (
     <Pressable onPress={() => { tap('select'); go('workout', 'agora'); }} accessibilityRole="button" accessibilityLabel={`Treino em curso: ${w.active.name}, ${done} de ${total} séries. Continuar`}
-      style={({ pressed }) => ({ position: 'absolute', left: 16, right: 16, bottom, minHeight: 56, borderRadius: theme.r.pill, backgroundColor: theme.invert, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 12, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+      style={({ pressed }) => ({ position: 'absolute', left: 16, right: 16, bottom, minHeight: 56, borderRadius: theme.r.pill, backgroundColor: theme.invert, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, gap: 12, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
       <View style={{ flex: 1 }}>
         <T size={15} weight="700" numberOfLines={1} style={{ color: theme.onInvert }}>{w.active.name}</T>

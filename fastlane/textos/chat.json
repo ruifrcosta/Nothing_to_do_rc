@@ -16,6 +16,10 @@
     "1.2.0": {
       "pt-PT": "Sigilo futuro nas mensagens, estados de 24 horas e estúdio de autocolantes.",
       "en-US": "Forward secrecy for messages, 24-hour status updates and a sticker studio."
+    },
+    "1.2.2": {
+      "pt-PT": "Interface revista no sistema de desenho do FDAIE: confirmações e avisos com as cores do tema, interruptores e controlos iguais em todas as apps, espaços na mesma escala e alvos de toque maiores.",
+      "en-US": "Interface rebuilt on the FDAIE design system: themed confirmations and notices, the same switches and controls in every app, consistent spacing and larger touch targets."
     }
   }
 }

@@ -15,6 +15,10 @@
     "1.4.0": {
       "pt-PT": "Primeira versão publicada nas lojas de apps.",
       "en-US": "First version published in app stores."
+    },
+    "1.4.2": {
+      "pt-PT": "Interface revista no sistema de desenho do FDAIE: confirmações e avisos com as cores do tema, interruptores e controlos iguais em todas as apps, espaços na mesma escala e alvos de toque maiores.",
+      "en-US": "Interface rebuilt on the FDAIE design system: themed confirmations and notices, the same switches and controls in every app, consistent spacing and larger touch targets."
     }
   }
 }

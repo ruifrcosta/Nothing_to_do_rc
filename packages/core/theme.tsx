@@ -3,8 +3,9 @@ import { StyleSheet, useColorScheme } from 'react-native';
 import { load, save } from './storage';
 import { TEMA_ORIGEM, temaPorId } from './temas/catalogo';
 import { normHex, parseHex } from './temas/cor';
-import { comDestaque, type Familia, type Icones, type Modo, type Movimento, type Paleta, type Superficie, type Tema } from './temas/modelo';
-import { PREFIXO_PERSONALIZADO, resolverEspec, type EspecPersonalizado, type TemaPersonalizado } from './temas/personalizado';
+import { comDestaque, type Estilo, type Familia, type Icones, type Modo, type Movimento, type Paleta, type Superficie, type Tema } from './temas/modelo';
+import { PREFIXO_PERSONALIZADO, comAjustes, normalizarAjustes, resolverEspec, type EspecPersonalizado, type TemaPersonalizado } from './temas/personalizado';
+import { LETRA_BASE, comLetra, mesmaLetra, normalizarLetra, type Letra } from './temas/letra';
 import { paletaDe, tokensDe, type Tokens } from './temas/tokens';
 import { definirTemaActual } from './temas/estado';
 import { sincronizarTeclado } from './temas/aplicar';
@@ -65,11 +66,13 @@ export const themeControl: {
   setAccent?: (a: AccentName) => void;
   setAccentHex?: (hex: string | null) => void;
   setStyle?: (id: string) => void;
+  setLetra?: (l: Letra) => void;
+  setAjustes?: (a: Partial<Estilo>) => void;
 } = {};
 
 /** Constrói o objecto de tema dos componentes a partir de um tema e do modo. */
-export function buildTheme(t: Tema, mode: Modo): Theme {
-  const tk = tokensDe(t, StyleSheet.hairlineWidth);
+export function buildTheme(t: Tema, mode: Modo, letra: Letra = LETRA_BASE): Theme {
+  const tk = tokensDe(t, StyleSheet.hairlineWidth, letra);
   return {
     ...paletaDe(t, mode), ...tk, mode, radius: tk.rad(22), styleId: t.id, family: t.familia,
     icons: t.icones, surface: t.superficie, motion: t.movimento, seed: t.fundo.semente,
@@ -95,6 +98,12 @@ type Ctx = {
   removeCustom: (id: string) => void;
   favourites: string[];
   toggleFavourite: (id: string) => void;
+  /** Letra escolhida em Personalizar (par, tamanho, peso, pontos). */
+  letra: Letra;
+  setLetra: (l: Letra) => void;
+  /** Ajustes ao tema escolhido (cantos, superfícies, densidade...), sem criar um tema novo. */
+  ajustes: Partial<Estilo>;
+  setAjustes: (a: Partial<Estilo>) => void;
 };
 
 const noop = () => {};
@@ -102,6 +111,7 @@ const Context = createContext<Ctx>({
   theme: buildTheme(origem, 'light'), tema: origem, pref: 'system', setPref: noop, accent: 'vermelho', setAccent: noop,
   accentHex: null, setAccentHex: noop, styleId: TEMA_ORIGEM, setStyle: noop, custom: [],
   saveCustom: (nome, espec, id) => ({ id: id ?? `${PREFIXO_PERSONALIZADO}0`, nome, espec, criado: 0 }), removeCustom: noop, favourites: [], toggleFavourite: noop,
+  letra: LETRA_BASE, setLetra: noop, ajustes: {}, setAjustes: noop,
 });
 
 /** Tema guardado com este id: do catálogo ou da pessoa. */
@@ -115,7 +125,7 @@ export function resolveStyle(id: string, custom: TemaPersonalizado[]): Tema {
  * Várias superfícies React partilham o mesmo JavaScript (o launcher e as apps nas suas tarefas próprias,
  * docs/APPS-REAIS.md), cada uma com o seu ThemeProvider. Uma mudança de tema numa passa logo às outras.
  */
-type ThemeSync = Partial<{ pref: ThemePref; styleId: string; accentHex: string | null; custom: TemaPersonalizado[]; favourites: string[] }>;
+type ThemeSync = Partial<{ pref: ThemePref; styleId: string; accentHex: string | null; custom: TemaPersonalizado[]; favourites: string[]; letra: Letra; ajustes: Partial<Estilo> }>;
 const themePeers = new Set<(patch: ThemeSync, from: object) => void>();
 const shareTheme = (from: object, patch: ThemeSync) => themePeers.forEach((fn) => fn(patch, from));
 
@@ -126,6 +136,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [accentHex, setAccentHexState] = useState<string | null>(null);
   const [custom, setCustom] = useState<TemaPersonalizado[]>([]);
   const [favourites, setFavourites] = useState<string[]>([]);
+  const [letra, setLetraState] = useState<Letra>(LETRA_BASE);
+  const [ajustes, setAjustesState] = useState<Partial<Estilo>>({});
   const customRef = React.useRef(custom);
   customRef.current = custom;
   const styleRef = React.useRef(styleId);
@@ -141,6 +153,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       if (p.accentHex !== undefined) setAccentHexState(p.accentHex);
       if (p.custom !== undefined) { customRef.current = p.custom; setCustom(p.custom); }
       if (p.favourites !== undefined) setFavourites(p.favourites);
+      if (p.letra !== undefined) setLetraState(p.letra);
+      if (p.ajustes !== undefined) setAjustesState(p.ajustes);
     };
     themePeers.add(fn);
     return () => { themePeers.delete(fn); };
@@ -148,10 +162,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      const [p, id, hex, meus, fav, legacy] = await Promise.all([
+      const [p, id, hex, meus, fav, legacy, l, aj] = await Promise.all([
         load<ThemePref>('theme', 'system'), load<string | null>('tema:estilo', null), load<string | null | undefined>('tema:destaque', undefined),
         load<TemaPersonalizado[]>('tema:meus', []), load<string[]>('tema:favoritos', []), load<string>('accent', 'vermelho'),
+        load<unknown>('tema:letra', null), load<unknown>('tema:ajustes', null),
       ]);
+      setLetraState(normalizarLetra(l));
+      setAjustesState(normalizarAjustes(aj));
       setPrefState(p === 'light' || p === 'dark' ? p : 'system');
       setCustom(Array.isArray(meus) ? meus.filter((m) => m && typeof m.id === 'string' && m.espec) : []);
       setFavourites(Array.isArray(fav) ? fav.filter((x) => typeof x === 'string') : []);
@@ -171,12 +188,27 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     shareTheme(me, { accentHex: h });
   }, [me]);
   const setAccent = useCallback((a: AccentName) => { setAccentHexState(ACCENTS[a]); save('tema:destaque', ACCENTS[a]); save('accent', a); shareTheme(me, { accentHex: ACCENTS[a] }); }, [me]);
+  const setLetra = useCallback((l: Letra) => {
+    const n = normalizarLetra(l);
+    setLetraState((cur) => (mesmaLetra(cur, n) ? cur : n));
+    save('tema:letra', n);
+    shareTheme(me, { letra: n });
+  }, [me]);
+  const setAjustes = useCallback((a: Partial<Estilo>) => {
+    const n = normalizarAjustes(a);
+    setAjustesState(n);
+    save('tema:ajustes', n);
+    shareTheme(me, { ajustes: n });
+  }, [me]);
   const setStyle = useCallback((id: string) => {
     setStyleId(id);
     save('tema:estilo', id);
     setAccentHexState(null);
     save('tema:destaque', null);
-    shareTheme(me, { styleId: id, accentHex: null });
+    // Um tema novo começa sem os ajustes do anterior.
+    setAjustesState({});
+    save('tema:ajustes', {});
+    shareTheme(me, { styleId: id, accentHex: null, ajustes: {} });
     const t = resolveStyle(id, customRef.current);
     if (t.modo === 'claro') setPref('light');
     else if (t.modo === 'escuro') setPref('dark');
@@ -212,13 +244,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   themeControl.setAccent = setAccent;
   themeControl.setAccentHex = setAccentHex;
   themeControl.setStyle = setStyle;
+  themeControl.setLetra = setLetra;
+  themeControl.setAjustes = setAjustes;
 
   const mode: Modo = pref === 'system' ? (system === 'dark' ? 'dark' : 'light') : pref;
   const tema = useMemo(() => {
-    const t = resolveStyle(styleId, custom);
+    const t = comLetra(comAjustes(resolveStyle(styleId, custom), ajustes), letra);
     return accentHex ? comDestaque(t, accentHex) : t;
-  }, [styleId, custom, accentHex]);
-  const theme = useMemo(() => buildTheme(tema, mode), [tema, mode]);
+  }, [styleId, custom, accentHex, ajustes, letra]);
+  const theme = useMemo(() => buildTheme(tema, mode, letra), [tema, mode, letra]);
 
   useEffect(() => {
     palettes.light = { ...tema.claro, radius: theme.radius, dot: theme.dot };
@@ -231,7 +265,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const accent = useMemo(() => nearestNamedAccent(theme.accent), [theme.accent]);
   const value = useMemo<Ctx>(() => ({
     theme, tema, pref, setPref, accent, setAccent, accentHex, setAccentHex, styleId, setStyle, custom, saveCustom, removeCustom, favourites, toggleFavourite,
-  }), [theme, tema, pref, setPref, accent, setAccent, accentHex, setAccentHex, styleId, setStyle, custom, saveCustom, removeCustom, favourites, toggleFavourite]);
+    letra, setLetra, ajustes, setAjustes,
+  }), [theme, tema, pref, setPref, accent, setAccent, accentHex, setAccentHex, styleId, setStyle, custom, saveCustom, removeCustom, favourites, toggleFavourite, letra, setLetra, ajustes, setAjustes]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
@@ -245,8 +280,8 @@ export function ThemeOverride({ patch, children }: { patch: Partial<Theme> | nul
 }
 
 /** Mostra uma parte da interface com outro tema (pré-visualizações da galeria e do editor). */
-export function ThemePreview({ tema, mode, children }: { tema: Tema; mode: Modo; children: React.ReactNode }) {
+export function ThemePreview({ tema, mode, letra, children }: { tema: Tema; mode: Modo; letra?: Letra; children: React.ReactNode }) {
   const parent = useContext(Context);
-  const value = useMemo(() => ({ ...parent, tema, theme: buildTheme(tema, mode) }), [parent, tema, mode]);
+  const value = useMemo(() => ({ ...parent, tema, theme: buildTheme(tema, mode, letra ?? parent.letra) }), [parent, tema, mode, letra]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

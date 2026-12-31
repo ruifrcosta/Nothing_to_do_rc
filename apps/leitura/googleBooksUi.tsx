@@ -5,7 +5,7 @@ import type { ScreenProps } from '@nothing/core/registry';
 import { useResource } from '@nothing/core/useResource';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Attribution, Button, Card, Dot, DotArt, EmptyState, ErrorState, Field, Loading, Row, Screen, SectionTitle, SourceNote, T } from '@nothing/ui/kit';
+import { Attribution, Button, Card, Dot, DotArt, EmptyState, ErrorState, Field, Loading, Row, Screen, SectionTitle, SourceNote, T } from '@nothing/ui/componentes';
 import { isoLabel } from '@nothing/services/net/net';
 import { OriginalText } from '@nothing/services/net/translateUi';
 import { checkGoogleKey, freeEdition, getGoogleKey, googleSearch, googleSearchKey, googleVolume, setGoogleKey, type GBook } from './googleBooks';
@@ -101,7 +101,7 @@ export function GoogleBookScreen({ params }: ScreenProps) {
           <Card>
             <View style={{ flexDirection: 'row', gap: 16 }}>
               <BookCover uri={b.cover} seed={b.title} width={104} />
-              <View style={{ flex: 1, gap: 6, justifyContent: 'center' }}>
+              <View style={{ flex: 1, gap: 8, justifyContent: 'center' }}>
                 <Dot size={26} numberOfLines={4} style={{ letterSpacing: 0 }}>{b.title}</Dot>
                 {!!b.subtitle && <T size={14} muted numberOfLines={2}>{b.subtitle}</T>}
                 <T size={14} muted numberOfLines={2}>{byline(b)}</T>

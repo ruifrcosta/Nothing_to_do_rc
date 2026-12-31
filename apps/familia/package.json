@@ -1,6 +1,6 @@
 {
   "name": "@nothing/app-familia",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Família com consentimento: localização, lugares, tempo de ecrã e limites para crianças, tudo aceite por cada membro e cifrado ponta a ponta.",
   "main": "index.tsx",

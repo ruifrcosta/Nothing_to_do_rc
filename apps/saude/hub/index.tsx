@@ -1,10 +1,10 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { registerModule, type ScreenProps } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { stopGenerating } from '@nothing/core/llm';
-import { Bubble, Button, Card, Chip, Chips, CountUp, Dot, Field, Loading, Screen, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
+import { Bubble, Button, Card, Chip, Chips, CountUp, Dot, Field, Loading, Screen, SectionTitle, Sheet, T, tap, alerta } from '@nothing/ui/componentes';
 import { Group, Line } from '@nothing/services/productivity/shared';
 import { askAbout, learnFrom, useAi } from '@nothing/services/ai';
 import { Bars, DotRing, LevelPicker } from '../wellbeing/charts';
@@ -59,7 +59,7 @@ function useActions(ctx: HubCtx) {
     const done = () => { const f = endFast(); if (f) { tap(isComplete(f) ? 'success' : 'select'); if (isComplete(f)) learnFrom('saude', 'lido', `jejum ${f.plan}`, ['jejum']).catch(() => {}); } };
     const sn = snapshot(a, Date.now());
     if (sn.reached) { done(); return; }
-    Alert.alert('Terminar o jejum?', `Fez ${fmtHours(sn.elapsedH)}. O jejum fica guardado com as horas feitas. Terminar antes da meta é sempre uma opção válida.`, [
+    alerta('Terminar o jejum?', `Fez ${fmtHours(sn.elapsedH)}. O jejum fica guardado com as horas feitas. Terminar antes da meta é sempre uma opção válida.`, [
       { text: 'Continuar', style: 'cancel' }, { text: 'Terminar', onPress: done },
     ]);
   };
@@ -128,7 +128,7 @@ function HubHome() {
             </T>
           </Card>
         ) : (
-          <Card onPress={() => go(self, 'pontuacao')} accessibilityLabel="Ainda sem pontuação. Ver como é calculada" style={{ gap: 6 }}>
+          <Card onPress={() => go(self, 'pontuacao')} accessibilityLabel="Ainda sem pontuação. Ver como é calculada" style={{ gap: 8 }}>
             <T size={12} muted weight="600">Pontuação de hoje</T>
             {/* Frase em letra normal: a letra em pontos fica para números e títulos curtos. */}
             <T size={18} weight="700">Ainda sem dados de hoje</T>
@@ -161,7 +161,7 @@ function HubHome() {
         <>
           <SectionTitle>Para hoje</SectionTitle>
           {advice.map((x, i) => (
-            <Card key={x.id} delay={Math.min(i, 3) * 24} style={{ gap: 6 }}>
+            <Card key={x.id} delay={Math.min(i, 3) * 24} style={{ gap: 8 }}>
               <T size={12} muted weight="600" style={x.tone === 'cuidado' ? { color: theme.accent } : undefined}>{x.title}</T>
               <T size={15} style={{ lineHeight: 22 }}>{x.text}</T>
               {x.action && <Button kind="ghost" label={x.action.label} onPress={() => runAdvice(x)} style={{ alignSelf: 'flex-start', minHeight: 40, marginTop: 4 }} />}
@@ -207,7 +207,7 @@ function HubHome() {
       <T size={12} muted>{`${NOTE} Se sentir tonturas, fraqueza ou mal-estar, pare e procure ajuda.`}</T>
 
       <Sheet visible={moodOpen} onClose={() => setMoodOpen(false)}>
-        <View style={{ gap: 14 }}>
+        <View style={{ gap: 16 }}>
           <Dot size={22}>Como se sente?</Dot>
           <LevelPicker value={0} names={MOOD_NAMES} onChange={(m) => { act.saveMood(m); setMoodOpen(false); }} />
           <T size={13} muted>Fica no diário do Bem-estar, só neste telefone. Pode acrescentar uma nota no diário.</T>
@@ -261,13 +261,13 @@ function WeekGrid({ data, compact }: { data: HubData; compact?: boolean }) {
   tiles.push({ id: 'sono', title: 'Sono', summary: sd.length ? `média ${fmtDuration((sd.reduce((a, b) => a + b, 0) / sd.length) * 60)}` : 'sem registo', values: sv, goal: ctx.sleep.goal / 60, format: (x) => (x ? fmtDuration(x * 60) : 'sem registo') });
 
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
       {tiles.map((t) => (
         <View key={t.id} style={{ width: '48%', flexGrow: 1 }}>
           <Card style={{ padding: 16, gap: 8 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <T size={13} weight="600">{t.title}</T>
-              <T size={11} muted numberOfLines={1} style={{ flexShrink: 1, marginLeft: 6 }}>{t.summary}</T>
+              <T size={11} muted numberOfLines={1} style={{ flexShrink: 1, marginLeft: 8 }}>{t.summary}</T>
             </View>
             <Bars height={compact ? 48 : 72} goal={t.goal} format={t.format}
               data={days.map((d, i) => ({ label: label(d.day), value: t.values[i], highlight: d.day === today }))} />
@@ -386,7 +386,7 @@ function AskScreen(_: ScreenProps) {
       <ScrollView ref={scroll} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24, gap: 12 }} keyboardShouldPersistTaps="handled">
         {!ai.ready ? (
-          <Card style={{ gap: 10 }}>
+          <Card style={{ gap: 12 }}>
             <Dot size={22}>Modelo local em falta</Dot>
             <T size={15} muted style={{ lineHeight: 22 }}>As respostas usam o modelo do FDAIE no próprio telefone, sem internet e sem enviar nada. Descarregue um modelo para perguntar sobre o seu dia.</T>
             <ModelLink kind="solid" label="Descarregar modelo" />
@@ -403,7 +403,7 @@ function AskScreen(_: ScreenProps) {
         <T size={12} muted>{NOTE}</T>
       </ScrollView>
       {ai.ready && (
-        <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingVertical: 10, alignItems: 'flex-end', borderTopWidth: 0.5, borderColor: theme.line }}>
+        <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingVertical: 12, alignItems: 'flex-end', borderTopWidth: 0.5, borderColor: theme.line }}>
           <Field value={text} onChangeText={setText} placeholder="Escreva a sua pergunta" multiline maxHeight={120} containerStyle={{ flex: 1 }} accessibilityLabel="Pergunta ao FDAIE" />
           {draft !== null ? <Button kind="ghost" label="Parar" onPress={() => stopGenerating()} /> : <Button kind="accent" label="Enviar" disabled={!text.trim()} onPress={() => ask(text)} />}
         </View>

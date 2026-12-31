@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Row, Screen, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Row, Screen, SectionTitle, Sheet, T, tap, alerta } from '@nothing/ui/componentes';
 import { Bars, LevelDots, LevelPicker, Stepper } from './charts';
 import { createReminder, removeReminder } from './reminders';
 import { useHealth } from '../health/connect';
@@ -59,7 +59,7 @@ export function SleepScreen() {
     tap('success');
     setEditing(null);
   };
-  const removeNight = (n: Night) => Alert.alert('Apagar registo', `Apagar a noite de ${fmtDay(n.day)}?`, [
+  const removeNight = (n: Night) => alerta('Apagar registo', `Apagar a noite de ${fmtDay(n.day)}?`, [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Apagar', style: 'destructive', onPress: () => setNights(nights.filter((x) => x.id !== n.id)) },
   ]);
@@ -94,16 +94,16 @@ export function SleepScreen() {
         <T size={13} weight="600" style={{ color: theme.accent }}>{last ? 'Esta noite' : 'Rotina'}</T>
         {last ? (
           <>
-            <Dot size={40} style={{ marginTop: 6 }}>{fmtDuration(nightMinutes(last.bed, last.wake))}</Dot>
+            <Dot size={40} style={{ marginTop: 8 }}>{fmtDuration(nightMinutes(last.bed, last.wake))}</Dot>
             <T muted size={14}>{`${fmtClock(last.bed)} até ${fmtClock(last.wake)}. ${QUALITY[last.quality - 1] ?? ''}.`}</T>
           </>
         ) : (
           <>
-            <Dot size={40} style={{ marginTop: 6 }}>{`${fmtClock(settings.bedtime)} a ${fmtClock(settings.wake)}`}</Dot>
+            <Dot size={40} style={{ marginTop: 8 }}>{`${fmtClock(settings.bedtime)} a ${fmtClock(settings.wake)}`}</Dot>
             <T muted size={14}>{`Meta de ${fmtDuration(nightMinutes(settings.bedtime, settings.wake))} por noite.`}</T>
           </>
         )}
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 18 }}>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 20 }}>
           <Button kind={last ? 'ghost' : 'accent'} label={last ? 'Corrigir registo' : 'Registar a noite'} onPress={startLog} style={{ flex: 1 }} />
           <Button kind="ghost" label="Rotina" onPress={() => setRoutineOpen(true)} style={{ flex: 1 }} />
         </View>
@@ -133,7 +133,7 @@ export function SleepScreen() {
         <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
           {nights.slice(0, 30).map((n) => (
             <Row key={n.id} title={fmtDay(n.day)} subtitle={`${fmtClock(n.bed)} até ${fmtClock(n.wake)}${n.note ? `. ${n.note}` : ''}`}
-              right={<View style={{ alignItems: 'flex-end', gap: 6 }}><T size={15} weight="600">{fmtDuration(nightMinutes(n.bed, n.wake))}</T><LevelDots level={n.quality} size={6} /></View>}
+              right={<View style={{ alignItems: 'flex-end', gap: 8 }}><T size={15} weight="600">{fmtDuration(nightMinutes(n.bed, n.wake))}</T><LevelDots level={n.quality} size={6} /></View>}
               onPress={() => setEditing(n)} onLongPress={() => removeNight(n)} />
           ))}
         </Card>
@@ -152,7 +152,7 @@ function NightSheet({ night, onClose, onSave }: { night: Night | null; onClose: 
   return (
     <Sheet visible={!!night} onClose={onClose}>
       {n && (
-        <View style={{ gap: 14 }}>
+        <View style={{ gap: 16 }}>
           <Dot size={22}>{n.day === todayKey() ? 'Noite passada' : `Noite até ${fmtDay(n.day)}`}</Dot>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Chip label="Hoje" active={n.day === todayKey()} onPress={() => setN({ ...n, day: todayKey() })} />
@@ -182,7 +182,7 @@ function RoutineSheet({ open, bed, wake, onClose, onSave }: { open: boolean; bed
   React.useEffect(() => { if (open) { setB(bed); setW(wake); } }, [open, bed, wake]);
   return (
     <Sheet visible={open} onClose={onClose}>
-      <View style={{ gap: 14 }}>
+      <View style={{ gap: 16 }}>
         <Dot size={22}>Rotina</Dot>
         <T muted size={14}>Deitar</T>
         <Stepper value={b} onChange={setB} step={15} min={0} max={1425} format={fmtClock} label="Hora de deitar" />

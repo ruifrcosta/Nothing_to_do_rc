@@ -7,7 +7,7 @@ import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo
 import { Image, PanResponder, PixelRatio, Pressable, ScrollView, StyleSheet, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { NothingPdf, type PdfImage, type PdfOpen } from '@nothing/native/pdfNativo';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Dot, Field, Loading, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Dot, Field, Loading, T, tap, MEDIA } from '@nothing/ui/componentes';
 import { GlyphButton } from '../productivity/taskUi';
 import {
   GAP, ZOOM_MAX, ZOOM_MIN, clampZoom, currentPage, detailRegion, keepAnchor, layoutPages, nativeError, needsDetail, renderWidth, searchPages,
@@ -277,10 +277,10 @@ export const NativePdfViewer = forwardRef<NativePdfHandle, Props>(function Nativ
       <View style={{ flex: 1, justifyContent: 'center', padding: 20, backgroundColor: theme.bg }}>
         <Card>
           <Dot size={20}>Documento protegido</Dot>
-          <T size={14} muted style={{ marginTop: 6, lineHeight: 21 }}>{err?.message ?? 'Este PDF pede uma palavra-passe.'} Não fica guardada.</T>
+          <T size={14} muted style={{ marginTop: 8, lineHeight: 21 }}>{err?.message ?? 'Este PDF pede uma palavra-passe.'} Não fica guardada.</T>
           <Field value={pw} onChangeText={setPw} secureTextEntry autoFocus autoCapitalize="none" autoCorrect={false} placeholder="Palavra-passe do documento" returnKeyType="go"
-            onSubmitEditing={() => { if (pw) open(pw); }} accessibilityLabel="Palavra-passe do documento" containerStyle={{ marginTop: 14 }} />
-          <View style={{ flexDirection: 'row', marginTop: 14 }}><Button kind="accent" label="Abrir" disabled={!pw} onPress={() => open(pw)} style={{ flex: 1 }} /></View>
+            onSubmitEditing={() => { if (pw) open(pw); }} accessibilityLabel="Palavra-passe do documento" containerStyle={{ marginTop: 16 }} />
+          <View style={{ flexDirection: 'row', marginTop: 16 }}><Button kind="accent" label="Abrir" disabled={!pw} onPress={() => open(pw)} style={{ flex: 1 }} /></View>
         </Card>
       </View>
     );
@@ -290,8 +290,8 @@ export const NativePdfViewer = forwardRef<NativePdfHandle, Props>(function Nativ
       <View style={{ flex: 1, justifyContent: 'center', padding: 20, backgroundColor: theme.bg }}>
         <Card>
           <Dot size={20}>{err?.title ?? 'Não foi possível abrir'}</Dot>
-          <T size={14} muted style={{ marginTop: 6, lineHeight: 21 }}>{err?.message ?? ''}</T>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+          <T size={14} muted style={{ marginTop: 8, lineHeight: 21 }}>{err?.message ?? ''}</T>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
             <Button kind="accent" label="Tentar de novo" onPress={() => open(null)} style={{ flex: 1 }} />
             {!!onFallback && err?.compativel && <Button kind="ghost" label="Modo compatível" onPress={() => onFallback('abrir')} style={{ flex: 1 }} />}
           </View>
@@ -318,10 +318,10 @@ export const NativePdfViewer = forwardRef<NativePdfHandle, Props>(function Nativ
                   const b = layout.boxes[p - 1];
                   const img = images[p];
                   return (
-                    <View key={p} style={{ position: 'absolute', top: b.top, left: GAP, width: b.width, height: b.height, backgroundColor: '#FFFFFF', borderRadius: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, overflow: 'hidden' }}
+                    <View key={p} style={{ position: 'absolute', top: b.top, left: GAP, width: b.width, height: b.height, backgroundColor: MEDIA.papel, borderRadius: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, overflow: 'hidden' }}
                       accessible accessibilityLabel={`Página ${p} de ${doc.pages}`}>
                       {img ? <Image source={{ uri: img.uri }} style={{ width: b.width, height: b.height }} resizeMode="stretch" fadeDuration={0} />
-                        : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><T size={13} style={{ color: '#BBBBBB' }}>{String(p)}</T></View>}
+                        : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><T size={13} style={{ color: MEDIA.marcaPapel }}>{String(p)}</T></View>}
                       {detail && detail.page === p && (
                         <Image source={{ uri: detail.img.uri }} style={{ position: 'absolute', left: detail.left, top: detail.top, width: detail.width, height: detail.height }} fadeDuration={0} />
                       )}
@@ -333,18 +333,18 @@ export const NativePdfViewer = forwardRef<NativePdfHandle, Props>(function Nativ
           </ScrollView>
         )}
         {status === 'ready' && doc && chrome && !searchOn && (
-          <View pointerEvents="none" style={{ position: 'absolute', top: 10, alignSelf: 'center', paddingHorizontal: 14, minHeight: 30, borderRadius: 15, backgroundColor: theme.invert, justifyContent: 'center', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View pointerEvents="none" style={{ position: 'absolute', top: 10, alignSelf: 'center', paddingHorizontal: 16, minHeight: 30, borderRadius: 15, backgroundColor: theme.invert, justifyContent: 'center', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <T size={13} weight="600" style={{ color: theme.onInvert, fontVariant: ['tabular-nums'] }}>{`${page} de ${doc.pages}`}</T>
             {marked?.(page) && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />}
           </View>
         )}
       </View>
       {status === 'ready' && searchOn && (
-        <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.bg, gap: 6 }}>
+        <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.bg, gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <TextInput value={q} onChangeText={setQ} onSubmitEditing={runSearch} autoFocus returnKeyType="search" placeholder="Procurar no documento" placeholderTextColor={theme.muted}
               selectionColor={theme.accent} cursorColor={theme.accent} accessibilityLabel="Procurar no documento" maxLength={120}
-              style={{ flex: 1, minHeight: 44, fontSize: 16, color: theme.ink, paddingHorizontal: 14, borderRadius: 22, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }} />
+              style={{ flex: 1, minHeight: 44, fontSize: 16, color: theme.ink, paddingHorizontal: 16, borderRadius: 22, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }} />
             <T size={13} muted style={{ minWidth: 60, textAlign: 'center', fontVariant: ['tabular-nums'] }} accessibilityLiveRegion="polite">
               {searching ? 'A procurar' : hits ? (hits.length ? `${hit + 1} de ${hits.length}` : 'Sem resultados') : ''}
             </T>
@@ -356,7 +356,7 @@ export const NativePdfViewer = forwardRef<NativePdfHandle, Props>(function Nativ
         </View>
       )}
       {status === 'ready' && chrome && !searchOn && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.bg }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.bg }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <GlyphButton name="minus" label="Reduzir" disabled={zoom <= ZOOM_MIN} onPress={() => setZoomKeep(zoom / 1.25)} />
             <Pressable onPress={() => { tap('select'); setZoomKeep(1); }} accessibilityRole="button" accessibilityLabel={`Ampliação de ${Math.round(zoom * 100)} por cento. Toque para voltar a 100`} style={{ minWidth: 52, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>

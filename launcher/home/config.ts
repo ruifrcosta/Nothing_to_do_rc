@@ -9,7 +9,7 @@ import { getWall, setWall, type WallPrefs } from '@nothing/core/wallpaper';
 import { LOCK_STYLES, getLockLook, lockEnabled, setLockEnabled, setLockLook, type LockLook } from '../system';
 import { ICON_STYLES, getIconPrefs, setIconPrefs } from '@nothing/ui/themedIcons';
 import { getMotionQuality, setMotionQuality, type MotionQuality } from '@nothing/ui/motion';
-import { setBlur, setHaptics } from '@nothing/ui/kit';
+import { setBlur, setHaptics } from '@nothing/ui/componentes';
 import { getPageGrids, getPages, setPageGrids, setPages, validPages } from './widgets';
 import { LAYOUTS } from './ecra/disposicoes';
 import { getActiveProfile, getProfiles, replaceProfiles, type Profile } from './profiles';

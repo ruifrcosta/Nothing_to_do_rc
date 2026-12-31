@@ -1,11 +1,9 @@
 // Peças de interface das Notas, Tarefas e PDF: símbolos de traço fino, aviso flutuante com
 // Desfazer, escolha de hora e separadores. Tudo com as cores do tema e um só destaque.
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import React, { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
-import { DUR, EASE_OUT, isReduced } from '@nothing/ui/motion';
-import { Chip, Chips, Dot, Sheet, T, tap } from '@nothing/ui/kit';
+import { Chip, Chips, Dot, IconButton, Sheet, T, tap } from '@nothing/ui/componentes';
 
 export type GlyphName =
   | 'plus' | 'minus' | 'search' | 'share' | 'grid' | 'list' | 'more' | 'pin' | 'close' | 'up' | 'down'
@@ -50,92 +48,21 @@ export function Glyph({ name, color, size = 20, accent }: { name: GlyphName; col
   return <View style={{ width: size, height: size }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>{body}</View>;
 }
 
-/** Botão só com símbolo, sem caixa à volta (alvo de toque de 44). */
+/** Botão só com símbolo, sem caixa à volta (alvo de toque de 48): o IconButton nu do sistema de desenho. */
 export function GlyphButton({ name, label, onPress, active, color, size = 22, disabled }: { name: GlyphName; label: string; onPress: () => void; active?: boolean; color?: string; size?: number; disabled?: boolean }) {
   const { theme } = useTheme();
   return (
-    <Pressable onPress={() => { tap('select'); onPress(); }} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!active, disabled: !!disabled }} hitSlop={6}
-      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.35 : 1, backgroundColor: active ? theme.card : 'transparent', borderWidth: active ? StyleSheet.hairlineWidth : 0, borderColor: theme.line, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+    <IconButton label={label} onPress={onPress} disabled={disabled} kind="nu" haptic="select">
       <Glyph name={name} size={size} color={color ?? (active ? theme.accent : theme.ink)} />
-    </Pressable>
+    </IconButton>
   );
 }
 
-/** Botão redondo na cor de destaque, em baixo à direita (a acção principal do ecrã). */
-export function Fab({ label, onPress, bottom = 24 }: { label: string; onPress: () => void; bottom?: number }) {
-  const { theme } = useTheme();
-  const insets = useSafeAreaInsets();
-  return (
-    <Pressable onPress={() => { tap('light'); onPress(); }} accessibilityRole="button" accessibilityLabel={label}
-      style={({ pressed }) => ({ position: 'absolute', right: 20, bottom: bottom + insets.bottom, width: 60, height: 60, borderRadius: 30, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-      <Glyph name="plus" size={26} color={theme.accentInk} />
-    </Pressable>
-  );
-}
-
-/** Separadores em texto com um ponto de destaque debaixo do activo. */
-export function Tabs<K extends string>({ tabs, value, onChange, style }: { tabs: [K, string, number?][]; value: K; onChange: (k: K) => void; style?: StyleProp<ViewStyle> }) {
-  const { theme } = useTheme();
-  return (
-    <View style={[{ flexDirection: 'row', gap: 22, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }, style]} accessibilityRole="tablist">
-      {tabs.map(([k, label, count]) => {
-        const on = k === value;
-        return (
-          <Pressable key={k} onPress={() => { if (!on) { tap('select'); onChange(k); } }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={count ? `${label}, ${count}` : label}
-            style={{ minHeight: 44, justifyContent: 'center', paddingTop: 4 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <T size={16} weight={on ? '700' : '500'} muted={!on}>{label}</T>
-              {!!count && <T size={13} muted>{String(count)}</T>}
-            </View>
-            <View style={{ height: 2, marginTop: 8, borderRadius: 1, backgroundColor: on ? theme.accent : 'transparent' }} />
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-type Snack = { id: number; label: string; action?: { label: string; run: () => void } };
-
-/**
- * Aviso flutuante no fundo do ecrã, com acção (por exemplo, Desfazer), durante alguns segundos.
- * Fica por cima da lista, por isso vê-se mesmo com a página deslocada.
+/*
+ * Botão flutuante, separadores e aviso com Desfazer passaram para o sistema de desenho (packages/ui/componentes).
+ * Ficam aqui com os nomes antigos para as Notas, Tarefas e outras apps.
  */
-export function useSnack(ms = 5000) {
-  const [s, setS] = useState<Snack | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const seq = useRef(0);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const show = useCallback((label: string, action?: Snack['action']) => {
-    clearTimeout(timer.current);
-    setS({ id: ++seq.current, label, action });
-    timer.current = setTimeout(() => setS(null), ms);
-  }, [ms]);
-  const hide = useCallback(() => { clearTimeout(timer.current); setS(null); }, []);
-  const node = s ? <SnackBar key={s.id} snack={s} onDone={hide} /> : null;
-  return { show, hide, node };
-}
-
-function SnackBar({ snack, onDone, bottom = 96 }: { snack: Snack; onDone: () => void; bottom?: number }) {
-  const { theme } = useTheme();
-  const insets = useSafeAreaInsets();
-  const v = useRef(new Animated.Value(isReduced() ? 1 : 0)).current;
-  useEffect(() => { Animated.timing(v, { toValue: 1, duration: isReduced() ? 0 : DUR.enter, easing: EASE_OUT, useNativeDriver: true }).start(); }, [v]);
-  return (
-    <Animated.View accessibilityLiveRegion="polite" pointerEvents="box-none"
-      style={{ position: 'absolute', left: 16, right: 16, bottom: bottom + insets.bottom, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) }] }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 18, paddingRight: 6, minHeight: 52, borderRadius: 20, backgroundColor: theme.invert }}>
-        <T size={14} style={{ flex: 1, color: theme.onInvert }} numberOfLines={2}>{snack.label}</T>
-        {snack.action && (
-          <Pressable onPress={() => { tap('select'); snack.action?.run(); onDone(); }} accessibilityRole="button" accessibilityLabel={snack.action.label} hitSlop={8}
-            style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' }}>
-            <T size={15} weight="700" style={{ color: theme.accent }}>{snack.action.label}</T>
-          </Pressable>
-        )}
-      </View>
-    </Animated.View>
-  );
-}
+export { Fab, Tabs, useAviso as useSnack } from '@nothing/ui/componentes';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -166,7 +93,7 @@ export function TimeSheet({ visible, value, onPick, onClose, title = 'Escolher h
       <T size={13} muted weight="600">Hora</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         {Array.from({ length: 24 }, (_, i) => i).map((i) => (
-          <View key={i} style={{ width: `${100 / 6}%`, alignItems: 'center', paddingVertical: 3 }}>
+          <View key={i} style={{ width: `${100 / 6}%`, alignItems: 'center', paddingVertical: 4 }}>
             <Pressable onPress={() => { tap('select'); setH(i); }} accessibilityRole="button" accessibilityLabel={`${i} horas`} accessibilityState={{ selected: i === h }}
               style={{ width: 46, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: i === h ? theme.invert : 'transparent' }}>
               <T size={15} style={{ color: i === h ? theme.onInvert : theme.ink, fontVariant: ['tabular-nums'] }}>{pad(i)}</T>
@@ -177,7 +104,7 @@ export function TimeSheet({ visible, value, onPick, onClose, title = 'Escolher h
       <T size={13} muted weight="600">Minutos</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         {Array.from({ length: 12 }, (_, i) => i * 5).map((i) => (
-          <View key={i} style={{ width: `${100 / 6}%`, alignItems: 'center', paddingVertical: 3 }}>
+          <View key={i} style={{ width: `${100 / 6}%`, alignItems: 'center', paddingVertical: 4 }}>
             <Pressable onPress={() => { tap('select'); setM(i); }} accessibilityRole="button" accessibilityLabel={`${i} minutos`} accessibilityState={{ selected: i === m }}
               style={{ width: 46, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: i === m ? theme.invert : 'transparent' }}>
               <T size={15} style={{ color: i === m ? theme.onInvert : theme.ink, fontVariant: ['tabular-nums'] }}>{pad(i)}</T>
@@ -186,7 +113,7 @@ export function TimeSheet({ visible, value, onPick, onClose, title = 'Escolher h
         ))}
       </View>
       <Pressable onPress={() => pick(`${pad(h)}:${pad(m)}`)} accessibilityRole="button" accessibilityLabel={`Usar ${pad(h)}:${pad(m)}`}
-        style={({ pressed }) => ({ minHeight: 50, borderRadius: 999, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center', marginTop: 6, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+        style={({ pressed }) => ({ minHeight: 50, borderRadius: 999, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center', marginTop: 8, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
         <T size={15} weight="700" style={{ color: theme.accentInk }}>{`Usar ${pad(h)}:${pad(m)}`}</T>
       </Pressable>
     </Sheet>

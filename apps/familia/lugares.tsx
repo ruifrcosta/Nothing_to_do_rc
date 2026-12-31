@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
 import type { ScreenProps } from '@nothing/core/registry';
-import { Button, Card, Chip, Chips, EmptyState, Field, Row, Screen, T } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, EmptyState, Field, Row, Screen, T } from '@nothing/ui/componentes';
 import { lugaresActivos } from '@nothing/services/familia/carga';
 import { apagarLugar, familiaActual, guardarLugar, responsavel, useFamilia } from '@nothing/services/familia/familia';
 import { textoDistancia } from '@nothing/services/familia/geo';
@@ -66,7 +66,7 @@ export function LugarScreen({ params }: ScreenProps) {
       <Card>
         <T weight="700">Onde fica</T>
         <T size={14} muted style={{ marginTop: 4 }}>{ponto ? `${ponto.lat.toFixed(5).replace('.', ',')}; ${ponto.lon.toFixed(5).replace('.', ',')}` : 'Ainda por escolher.'}</T>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
           <Button kind="ghost" label="Onde estou agora" disabled={a.ocupado} onPress={() => a.correr(async () => {
             const p = await posicaoAgora(15000);
             if (!p) throw new Error('Sem posição. Autorize a localização e tente ao ar livre.');

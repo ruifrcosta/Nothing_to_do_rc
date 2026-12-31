@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Linking, Modal, Platform, Pressable, View } from 'react-native';
+import { Linking, Modal, Platform, Pressable, View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
 import { useNav, useRootApp } from '@nothing/core/nav';
 import { EXTERNAL_APPS, checkApp, openUrl, storeUrl, type Availability, type ExternalApp } from '@nothing/core/externalApps';
@@ -7,7 +7,7 @@ import { routeUrl, setInsideOpener, type InsideTarget, type OpenOpts } from '@no
 import { hasModule } from '@nothing/core/registry';
 import { viewerModule } from './web/viewer';
 import { fromIntent } from './web/engine';
-import { Button, Dot, T } from '@nothing/ui/kit';
+import { Button, Dot, T, alerta } from '@nothing/ui/componentes';
 import { Ponto } from '@nothing/native';
 import { storeName } from '@nothing/core/launcher';
 
@@ -76,7 +76,7 @@ export function ExternalAppProvider({ children }: { children: React.ReactNode })
       case 'mail':
         // Numa app autónoma sem o Correio, o endereço segue para a app de correio do telefone.
         if (hasModule('mail')) nav('mail', 'compose', { to: t.to, subject: t.subject });
-        else Linking.openURL(`mailto:${encodeURIComponent(t.to)}${t.subject ? `?subject=${encodeURIComponent(t.subject)}` : ''}`).catch(() => Alert.alert('Não foi possível abrir', 'O telefone não tem uma app de correio.'));
+        else Linking.openURL(`mailto:${encodeURIComponent(t.to)}${t.subject ? `?subject=${encodeURIComponent(t.subject)}` : ''}`).catch(() => alerta('Não foi possível abrir', 'O telefone não tem uma app de correio.'));
         return;
       case 'map':
         // Sem os Mapas no pacote, o local abre no OpenStreetMap, no visualizador da app.
@@ -84,7 +84,7 @@ export function ExternalAppProvider({ children }: { children: React.ReactNode })
         else nav(viewerModule(), 'pagina', { url: `https://www.openstreetmap.org/?mlat=${t.lat}&mlon=${t.lon}#map=16/${t.lat}/${t.lon}`, title: t.label });
         return;
       case 'system':
-        Linking.openURL(t.url).catch(() => Alert.alert('Não foi possível abrir', 'O telefone não tem uma app para esta acção.'));
+        Linking.openURL(t.url).catch(() => alerta('Não foi possível abrir', 'O telefone não tem uma app para esta acção.'));
         return;
       case 'app':
         // Com versão web, abre dentro do NOTHING; só pergunta quando não há alternativa interna.
@@ -95,7 +95,7 @@ export function ExternalAppProvider({ children }: { children: React.ReactNode })
         setAsk({ url: t.url, scheme: t.scheme, fallback: t.fallback });
         return;
       default:
-        Alert.alert('Ligação inválida', 'Este endereço não pode ser aberto. Confirme a ligação e tente de novo.');
+        alerta('Ligação inválida', 'Este endereço não pode ser aberto. Confirme a ligação e tente de novo.');
     }
   }, []);
 
@@ -121,10 +121,10 @@ export function ExternalAppProvider({ children }: { children: React.ReactNode })
     let target = a.url;
     if (a.scheme === 'intent') {
       const { app } = fromIntent(a.url);
-      if (!app) { Alert.alert('Ligação não suportada', 'Nenhuma app deste aparelho abre esta ligação.'); return; }
+      if (!app) { alerta('Ligação não suportada', 'Nenhuma app deste aparelho abre esta ligação.'); return; }
       target = app;
     }
-    if (!(await openUrl(target))) Alert.alert('Ligação não suportada', 'Nenhuma app deste aparelho abre esta ligação.');
+    if (!(await openUrl(target))) alerta('Ligação não suportada', 'Nenhuma app deste aparelho abre esta ligação.');
   };
   const stay = (a: AppAsk) => {
     setAsk(null);
@@ -137,7 +137,7 @@ export function ExternalAppProvider({ children }: { children: React.ReactNode })
 
   const sheet = { position: 'absolute' as const, left: 0, right: 0, bottom: 0, backgroundColor: theme.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, paddingBottom: 36, gap: 12, maxWidth: 560, alignSelf: 'center' as const, width: '100%' as const };
   const head = (title: string) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: theme.accent }} />
       <Dot size={22}>{title}</Dot>
     </View>
@@ -153,7 +153,7 @@ export function ExternalAppProvider({ children }: { children: React.ReactNode })
             {head(state.app.name)}
             <T>{`Pode ver este conteúdo aqui no NOTHING ou abri-lo na app ${state.app.name}.`}</T>
             {state.availability === 'missing' && <T size={13} muted>{`O ${state.app.name} não está instalado. O NOTHING não instala apps por si.`}</T>}
-            <View style={{ gap: 8, marginTop: 6 }}>
+            <View style={{ gap: 8, marginTop: 8 }}>
               <Button kind="accent" label="Abrir no NOTHING" onPress={() => after(() => inside(state.req.webUrl, { title: state.req.title }))} />
               {state.req.alternative && <Button kind="ghost" label={state.req.alternative.label} onPress={() => after(state.req.alternative!.run)} />}
               {state.availability !== 'missing' && link && (
@@ -174,7 +174,7 @@ export function ExternalAppProvider({ children }: { children: React.ReactNode })
           <View accessibilityViewIsModal style={sheet}>
             {head('Sair do NOTHING?')}
             <T>{`Esta ligação quer abrir ${schemeLabel(ask.scheme)}. Nada abre fora do NOTHING sem a sua escolha.`}</T>
-            <View style={{ gap: 8, marginTop: 6 }}>
+            <View style={{ gap: 8, marginTop: 8 }}>
               <Button kind="accent" label={ask.fallback ? 'Ver a página no NOTHING' : 'Ficar no NOTHING'} onPress={() => stay(ask)} />
               <Button kind="ghost" label={ask.scheme === 'market' ? 'Abrir a loja de apps' : 'Abrir a outra app'} onPress={() => openApp(ask)} />
             </View>

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Image, Platform, View } from 'react-native';
+import { Image, Platform, View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { formatBytes, useDeviceSpecs } from '@nothing/core/device';
@@ -7,7 +7,7 @@ import {
   VISION_MODELS, assessVision, cancelVisionDownload, clearVisionError, downloadVision, recommendVision, releaseVisionWhenIdle, removeVision,
   selectVision, stopVision, useVisionManager, visionBytes, visionErrorText, visionOf, type VisionId, type VisionModel,
 } from '@nothing/core/vision';
-import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Screen, SearchField, SectionTitle, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Screen, SearchField, SectionTitle, T, tap, alerta } from '@nothing/ui/componentes';
 import { Group, Line } from '@nothing/services/productivity/shared';
 import { learnFrom } from '@nothing/services/ai';
 import { Stepper } from '../wellbeing/charts';
@@ -86,7 +86,7 @@ export function NoModelCard({ compact, hideIfNone }: { compact?: boolean; hideIf
           )}
         </>
       )}
-      {!!mgr.error && <T size={13} style={{ marginTop: 10 }}>{mgr.error}</T>}
+      {!!mgr.error && <T size={13} style={{ marginTop: 12 }}>{mgr.error}</T>}
     </Card>
   );
 }
@@ -107,7 +107,7 @@ function ItemCard({ it, showNumbers }: { it: MealItem; showNumbers: boolean }) {
   const bump = (d: number) => { const v = Math.max(5, Math.min(2000, Math.round(it.grams + d))); updateDraftItem(it.id, { grams: v }); tap('select'); };
   const unitG = food?.unitG;
   return (
-    <Card style={{ gap: 10 }}>
+    <Card style={{ gap: 12 }}>
       <Field label="Alimento" value={name} onChangeText={setName} onBlur={() => { const v = name.trim(); if (v && v !== it.name) updateDraftItem(it.id, { name: v }); else setName(it.name); }} maxLength={80} />
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
         <Field label="Gramas" value={grams} keyboardType="numeric" containerStyle={{ flex: 1 }} clearable={false}
@@ -203,7 +203,7 @@ export function MealEditor({ params }: { params: Record<string, any> }) {
     // Ligação ao Jejum: com um jejum em curso, a pessoa decide se esta refeição o termina.
     const f = await getFasting().catch(() => null);
     if (f?.active) {
-      Alert.alert('Jejum em curso', `Tem um jejum em curso há ${fmtHours(hoursBetween(f.active.start, Date.now()))}. Esta refeição termina o jejum?`, [
+      alerta('Jejum em curso', `Tem um jejum em curso há ${fmtHours(hoursBetween(f.active.start, Date.now()))}. Esta refeição termina o jejum?`, [
         { text: 'Manter o jejum', style: 'cancel', onPress: leave },
         { text: 'Terminar o jejum', onPress: () => { endFast(Math.min(Date.now(), Math.max(d.at, f.active!.start + 60000))); leave(); } },
       ]);
@@ -222,7 +222,7 @@ export function MealEditor({ params }: { params: Record<string, any> }) {
             <Card>
               <Loading label={phase.k === 'loading' ? 'A carregar o modelo de visão' : 'A analisar a fotografia no telefone'} />
               <T size={13} muted style={{ textAlign: 'center' }}>Pode demorar até um minuto. A fotografia não sai do telefone.</T>
-              <View style={{ alignItems: 'center', marginTop: 10 }}><Button kind="ghost" label="Parar" onPress={() => stopVision()} /></View>
+              <View style={{ alignItems: 'center', marginTop: 12 }}><Button kind="ghost" label="Parar" onPress={() => stopVision()} /></View>
             </Card>
           ) : phase.k === 'error' ? (
             <Card>
@@ -407,7 +407,7 @@ function BarcodeTab({ onPick, showNumbers }: { onPick: (p: OffProduct) => void; 
         <Card>
           <T size={16} weight="600">{st.p.name}</T>
           <T size={13} muted style={{ marginTop: 2 }}>{productLine(st.p, showNumbers)}</T>
-          {showNumbers && <T size={13} style={{ marginTop: 6 }}>{`Por 100 g: ${macrosLine(st.p.per100)}`}</T>}
+          {showNumbers && <T size={13} style={{ marginTop: 8 }}>{`Por 100 g: ${macrosLine(st.p.per100)}`}</T>}
           {st.p.incomplete && <T size={12} muted style={{ marginTop: 4 }}>Faltam alguns valores no Open Food Facts; contam como zero.</T>}
           <View style={{ flexDirection: 'row', marginTop: 12 }}><Button kind="accent" label="Juntar" onPress={() => onPick(st.p)} /></View>
         </Card>
@@ -464,9 +464,9 @@ export function DiaryScreen() {
   }
   const days = groupByDay(s.meals).slice(0, 60);
   const remove = (id: string) => {
-    Alert.alert('Apagar refeição?', 'A refeição e a fotografia guardada saem do diário.', [
+    alerta('Apagar refeição?', 'A refeição e a fotografia guardada saem do diário.', [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Apagar', style: 'destructive', onPress: () => { deleteMeal(id).then((m) => { if (!m) Alert.alert('Não consegui apagar', 'Tente de novo.'); }); } },
+      { text: 'Apagar', style: 'destructive', onPress: () => { deleteMeal(id).then((m) => { if (!m) alerta('Não consegui apagar', 'Tente de novo.'); }); } },
     ]);
   };
   return (
@@ -502,7 +502,7 @@ function ModelRow({ m, installed, active, recommended }: { m: VisionModel; insta
   const blocked = a.verdict === 'pesado' || a.verdict === 'sem-espaco';
   const verdict = a.verdict === 'recomendado' ? 'Recomendado para este telefone' : a.verdict === 'compativel' ? 'Compatível' : a.verdict === 'sem-espaco' ? 'Sem espaço' : 'Demasiado pesado para este telefone';
   return (
-    <Card style={{ gap: 6 }}>
+    <Card style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <T size={16} weight="600" style={{ flex: 1 }}>{m.label}</T>
         {active && <T size={12} weight="700">EM USO</T>}
@@ -514,12 +514,12 @@ function ModelRow({ m, installed, active, recommended }: { m: VisionModel; insta
       <T size={12} muted>{`Licença: ${m.licence}. ${m.pt}`}</T>
       {!!m.terms && <T size={12}>{m.terms}</T>}
       {dl && <T size={13}>{`A descarregar: ${Math.round(dl.progress * 100)}%, ${formatBytes(dl.written)} de ${formatBytes(visionBytes(m))}`}</T>}
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
         {dl ? <Button kind="ghost" label="Cancelar" onPress={() => cancelVisionDownload()} />
           : installed ? (
             <>
               {!active && <Button label="Usar" onPress={() => selectVision(m.id)} />}
-              <Button kind="ghost" label="Apagar" onPress={() => Alert.alert(`Apagar ${m.label}?`, `Liberta ${formatBytes(visionBytes(m))}. Pode voltar a descarregá-lo.`, [
+              <Button kind="ghost" label="Apagar" onPress={() => alerta(`Apagar ${m.label}?`, `Liberta ${formatBytes(visionBytes(m))}. Pode voltar a descarregá-lo.`, [
                 { text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => removeVision(m.id) },
               ])} />
             </>
@@ -540,7 +540,7 @@ export function ModelsScreen() {
       {!!mgr.error && (
         <Card>
           <T size={14}>{mgr.error}</T>
-          <View style={{ flexDirection: 'row', marginTop: 10 }}><Button kind="ghost" label="Fechar aviso" onPress={clearVisionError} /></View>
+          <View style={{ flexDirection: 'row', marginTop: 12 }}><Button kind="ghost" label="Fechar aviso" onPress={clearVisionError} /></View>
         </Card>
       )}
       {!mgr.checked ? <Loading /> : VISION_MODELS.map((m) => <ModelRow key={m.id} m={m} installed={mgr.installed.includes(m.id)} active={mgr.active === m.id} recommended={rec} />)}
@@ -556,14 +556,14 @@ export function CalSettingsScreen() {
   const [s, update, ready] = useCalSettings();
   const [wiping, setWiping] = useState(false);
   if (!ready) return <Screen title="Definições"><Loading /></Screen>;
-  const wipe = () => Alert.alert('Apagar o diário?', 'Saem todas as refeições, as fotografias guardadas e as preferências das Calorias. Não é possível desfazer.', [
+  const wipe = () => alerta('Apagar o diário?', 'Saem todas as refeições, as fotografias guardadas e as preferências das Calorias. Não é possível desfazer.', [
     { text: 'Cancelar', style: 'cancel' },
-    { text: 'Apagar', style: 'destructive', onPress: async () => { setWiping(true); const ok = await wipeCalories(); setWiping(false); if (ok) back(); else Alert.alert('Não consegui apagar', 'Tente de novo.'); } },
+    { text: 'Apagar', style: 'destructive', onPress: async () => { setWiping(true); const ok = await wipeCalories(); setWiping(false); if (ok) back(); else alerta('Não consegui apagar', 'Tente de novo.'); } },
   ]);
   return (
     <Screen title="Definições">
       <SectionTitle>Números</SectionTitle>
-      <Card style={{ gap: 10 }}>
+      <Card style={{ gap: 12 }}>
         <T size={15} weight="600">Mostrar calorias e macronutrientes</T>
         <T size={13} muted>Pode registar só os alimentos, sem ver números. Os valores continuam a ser guardados.</T>
         <Chips>
@@ -573,7 +573,7 @@ export function CalSettingsScreen() {
       </Card>
 
       <SectionTitle>Valor de referência</SectionTitle>
-      <Card style={{ gap: 10 }}>
+      <Card style={{ gap: 12 }}>
         <T size={13} muted>Opcional. Se quiser, defina um valor diário para comparar o total do dia. {NEUTRAL_NOTE}</T>
         {s.reference ? (
           <>

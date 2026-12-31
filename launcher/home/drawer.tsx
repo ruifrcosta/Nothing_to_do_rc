@@ -14,7 +14,7 @@ import {
   addToFolder, appKey, createFolder, deleteFolder, dupKey, fold, folderKey, launcherAvailable, moduleKey, openInstalled, setPrefs,
   updateFolder, useDrawer, useInstalledApps, usePrefs, useSeen, type Duplicate, type Folder, type SortMode,
 } from '@nothing/core/launcher';
-import { Button, Chip, Chips, Dot, EmptyState, Field, IconButton, Loading, Row, SearchField, Sheet, T, setUiBusy, tap } from '@nothing/ui/kit';
+import { Button, Chip, Chips, Dot, EmptyState, Field, IconButton, Loading, Row, SearchField, Sheet, T, setUiBusy, tap } from '@nothing/ui/componentes';
 import { AppIcon, AppMenu, FOLDER_COLORS, FolderIcon, IconFace, folderTint, useGridColumns, type FolderPreviewItem, type MenuTarget } from '../launcherUi';
 import { SPRING, animateValue, isReduced, rubberband } from '@nothing/ui/motion';
 import { IconPlayContext } from '@nothing/ui/themedIcons';
@@ -513,7 +513,7 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
           <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line }} />
         </Pressable>
       )}
-      <View style={{ paddingHorizontal: PAD, gap: 10 }}>
+      <View style={{ paddingHorizontal: PAD, gap: 12 }}>
         {select ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 50, gap: 12 }}>
             <View style={{ flex: 1 }}>
@@ -523,15 +523,15 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
             <Button kind="ghost" label="Cancelar" onPress={() => setSelect(null)} />
           </View>
         ) : (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ flex: 1 }}>
               <SearchField value={q} onChangeText={setQ} placeholder="Procurar apps" onSubmit={() => { if (list[0] && list[0].kind !== 'folder') openEntry(list[0]); }} />
             </View>
             <IconButton label="Apps recentes do NOTHING" onPress={() => { tap('select'); showRecents(); }}>
-              <View style={{ flexDirection: 'row', gap: 3 }}>{[0, 1].map((i) => <View key={i} style={{ width: 7, height: 12, borderRadius: 2.5, borderWidth: 1.5, borderColor: i ? theme.accent : theme.ink }} />)}</View>
+              <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1].map((i) => <View key={i} style={{ width: 7, height: 12, borderRadius: 2.5, borderWidth: 1.5, borderColor: i ? theme.accent : theme.ink }} />)}</View>
             </IconButton>
             <IconButton label="Opções da gaveta" onPress={() => setOptions(true)}>
-              <View style={{ gap: 3 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: i === 1 ? theme.accent : theme.ink }} />)}</View>
+              <View style={{ gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: i === 1 ? theme.accent : theme.ink }} />)}</View>
             </IconButton>
           </View>
         )}
@@ -550,7 +550,7 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
         )}
       </View>
 
-      <View ref={listBox} onLayout={measure} style={{ flex: 1, marginTop: 6 }}>
+      <View ref={listBox} onLayout={measure} style={{ flex: 1, marginTop: 8 }}>
         {loading && !list.length ? <Loading label="A ler as apps instaladas" /> : !list.length ? (
           <EmptyState
             title={f ? 'Nenhuma app com esse nome' : effTab === 'pastas' ? 'Ainda não há pastas' : 'Sem apps para mostrar'}
@@ -639,7 +639,7 @@ function DrawerActions({ q, onRun }: { q: string; onRun: () => void }) {
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {actions.map((a) => (
         <Pressable key={a.id} onPress={() => { tap('light'); onRun(); a.run(); }} accessibilityRole="button" accessibilityLabel={`${a.title}. ${a.subtitle ?? ''}`}
-          style={({ pressed }) => ({ minHeight: 44, maxWidth: '100%', paddingHorizontal: 14, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
+          style={({ pressed }) => ({ minHeight: 44, maxWidth: '100%', paddingHorizontal: 16, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
           <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />
           <T size={13} weight="600" numberOfLines={1} style={{ flexShrink: 1 }}>{a.title}</T>
         </Pressable>
@@ -664,8 +664,8 @@ function FolderSheet({ entry, onClose, onOpen, onMenu, onAddApps }: { entry: Ent
   return (
     <Sheet visible onClose={() => { saveName(); onClose(); }} style={{ paddingHorizontal: 24 }} maxWidth={560}>
       <Field value={name} onChangeText={setName} onEndEditing={saveName} onSubmitEditing={saveName} placeholder="Nome da pasta" accessibilityLabel="Nome da pasta" maxLength={30} returnKeyType="done"
-        style={{ fontFamily: 'DotoRedondo', fontSize: 22 }} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingVertical: 4 }} accessibilityLabel="Cor da pasta">
+        style={{ fontFamily: theme.dot, fontSize: 22 }} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingVertical: 4 }} accessibilityLabel="Cor da pasta">
         {FOLDER_COLORS.map((c) => {
           const t = folderTint(c.id, theme);
           const on = folder.color === c.id;

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { load, save } from '@nothing/core/storage';
 import { crashesWithin, onNativeCatchUp, recentNativeCrashes, type NativeCrashMark } from '@nothing/core/telemetry';
-import { Button, Card, T, setBlur } from '@nothing/ui/kit';
+import { Button, Card, T, setBlur } from '@nothing/ui/componentes';
 
 /*
  * Modo seguro do NOTHING: depois de dois fechos nativos em 24 horas, o NOTHING desliga sozinho o que mais
@@ -85,7 +85,7 @@ export function SafeModeNote({ onBlurChange }: { onBlurChange?: (on: boolean) =>
   return (
     <Card>
       <T weight="600">Modo seguro ligado</T>
-      <T size={14} muted style={{ marginTop: 6 }}>{`O NOTHING fechou ${m.count} vezes por um erro do sistema nas últimas 24 horas. Para evitar novos fechos, desligou a desfocagem e deixou de pré-carregar o modelo do FDAIE ao abrir.${where}`}</T>
+      <T size={14} muted style={{ marginTop: 8 }}>{`O NOTHING fechou ${m.count} vezes por um erro do sistema nas últimas 24 horas. Para evitar novos fechos, desligou a desfocagem e deixou de pré-carregar o modelo do FDAIE ao abrir.${where}`}</T>
       <Button kind="ghost" label="Voltar ao normal" onPress={() => { leaveSafeMode().then((blur) => onBlurChange?.(blur)).catch(() => {}); }} />
     </Card>
   );

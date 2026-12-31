@@ -1,20 +1,14 @@
 import React, { useRef } from 'react';
-import { Alert, Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
-import { Sheet, T, tap } from '@nothing/ui/kit';
+import { Sheet, T, tap, alerta, Avatar as UiAvatar } from '@nothing/ui/componentes';
 import { DUR, EASE_OUT, SPRING, isReduced } from '@nothing/ui/motion';
 import { initials, personName, shortDate, type Item } from './store';
 import type { MailPerson } from '@nothing/native/mail';
 
 /** Iniciais do remetente num círculo; não lida fica a cheio. */
 export function Avatar({ person, size = 40, strong }: { person: MailPerson | null | undefined; size?: number; strong?: boolean }) {
-  const { theme } = useTheme();
-  return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: strong ? theme.invert : theme.card, borderWidth: strong ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line }}
-      accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <T size={Math.round(size * 0.34)} weight="700" style={{ color: strong ? theme.onInvert : theme.ink, letterSpacing: 0.5 }}>{initials(person)}</T>
-    </View>
-  );
+  return <UiAvatar initials={initials(person)} size={size} strong={strong} />;
 }
 
 const LIMIT = 96;
@@ -78,7 +72,7 @@ export function MailRow({ item, account, onOpen, onArchive, onDelete, onMore, de
   return (
     <View style={{ overflow: 'hidden', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
       <View style={[StyleSheet.absoluteFill, { flexDirection: 'row', alignItems: 'center', justifyContent: side === 1 ? 'flex-start' : 'flex-end', paddingHorizontal: 20, backgroundColor: side === -1 ? theme.accent : theme.invert }]}>
-        {side !== 0 && <T size={14} weight="700" style={{ color: side === -1 ? '#FFFFFF' : theme.onInvert }}>{side === 1 ? 'Arquivar' : deleteLabel}</T>}
+        {side !== 0 && <T size={14} weight="700" style={{ color: side === -1 ? theme.accentInk : theme.onInvert }}>{side === 1 ? 'Arquivar' : deleteLabel}</T>}
       </View>
       <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: x }], backgroundColor: theme.bg }}>
         <Pressable onPress={() => { tap(); onOpen(); }} onLongPress={onMore ? () => { tap('warn'); onMore(); } : undefined}
@@ -90,7 +84,7 @@ export function MailRow({ item, account, onOpen, onArchive, onDelete, onMore, de
             else if (e.nativeEvent.actionName === 'delete') onDelete?.();
             else if (e.nativeEvent.actionName === 'more') onMore?.();
           }}
-          style={({ pressed }) => ({ flexDirection: 'row', gap: 12, paddingVertical: 14, paddingHorizontal: 20, alignItems: 'flex-start', opacity: pressed ? 0.7 : 1 })}>
+          style={({ pressed }) => ({ flexDirection: 'row', gap: 12, paddingVertical: 16, paddingHorizontal: 20, alignItems: 'flex-start', opacity: pressed ? 0.7 : 1 })}>
           <Avatar person={item.from} strong={unread} />
           <View style={{ flex: 1, gap: 2 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -113,7 +107,7 @@ export function MailRow({ item, account, onOpen, onArchive, onDelete, onMore, de
 
 /** Pergunta antes de apagar de vez (só no lixo). */
 export function confirmForever(onYes: () => void) {
-  Alert.alert('Apagar de vez', 'A mensagem já está no lixo. Apagar de vez do servidor? Esta acção não se pode desfazer.', [
+  alerta('Apagar de vez', 'A mensagem já está no lixo. Apagar de vez do servidor? Esta acção não se pode desfazer.', [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Apagar', style: 'destructive', onPress: onYes },
   ]);

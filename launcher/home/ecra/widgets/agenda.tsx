@@ -2,7 +2,7 @@ import React, { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Dot, T, tap } from '@nothing/ui/kit';
+import { Dot, T, tap } from '@nothing/ui/componentes';
 import { openSetup } from '@nothing/services/setup/store';
 import { useTasks } from '@nothing/app-tarefas/store';
 import { useNotes, preview } from '@nothing/services/productivity/notesStore';
@@ -49,14 +49,14 @@ const AgendaContagem = memo(function AgendaContagem({ w, h, width, height, theme
   const others = st.events.filter((e) => e !== next).slice(0, Math.max(0, h * 2 - 2));
   if (w < 2) {
     return (
-      <Tap onPress={() => go('calendar')} label={`${next.title}, ${when}`} style={{ alignItems: 'center', justifyContent: 'center', padding: 6 }}>
+      <Tap onPress={() => go('calendar')} label={`${next.title}, ${when}`} style={{ alignItems: 'center', justifyContent: 'center', padding: 8 }}>
         <BigNum value={live ? '•' : cd.big} size={Math.min(width * 0.36, 30)} color={live ? theme.accent : undefined} />
         <T size={10} muted numberOfLines={1}>{live ? 'agora' : cd.unit}</T>
       </Tap>
     );
   }
   return (
-    <Tap onPress={() => go('calendar')} label={`${next.title}, ${when}`} style={{ padding: 14, gap: 8, justifyContent: h >= 2 ? 'flex-start' : 'center' }}>
+    <Tap onPress={() => go('calendar')} label={`${next.title}, ${when}`} style={{ padding: 16, gap: 8, justifyContent: h >= 2 ? 'flex-start' : 'center' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ minWidth: 64, alignItems: 'flex-start' }}>
           {live ? <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: theme.accent }} /> : <BigNum value={cd.big} unit={cd.unit} size={Math.min(30, height * (h >= 2 ? 0.16 : 0.42))} />}
@@ -67,7 +67,7 @@ const AgendaContagem = memo(function AgendaContagem({ w, h, width, height, theme
         </View>
       </View>
       {h >= 2 && others.map((e, i) => (
-        <View key={i} style={{ flexDirection: 'row', gap: 10, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+        <View key={i} style={{ flexDirection: 'row', gap: 12, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
           <T size={12} muted style={{ width: 64 }} numberOfLines={1}>{e.allDay ? 'Dia' : hm(e.start)}</T>
           <T size={13} numberOfLines={1} style={{ flex: 1 }}>{e.title}</T>
         </View>
@@ -91,13 +91,13 @@ const TarefasHoje = memo(function TarefasHoje({ w, h, theme }: WProps) {
   }
   const rows = Math.max(1, h * 2 - 1);
   return (
-    <View style={{ flex: 1, padding: 14, gap: 6 }}>
+    <View style={{ flex: 1, padding: 16, gap: 8 }}>
       <Pressable onPress={() => go('tasks')} accessibilityRole="button" accessibilityLabel="Abrir as Tarefas" style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <Label accent>Hoje</Label>
         <T size={12} muted>{`${list.length} por fazer${doneToday ? `, ${doneToday} feitas` : ''}`}</T>
       </Pressable>
       {list.slice(0, rows).map((t) => (
-        <View key={t.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 }}>
+        <View key={t.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 32 }}>
           <Pressable onPress={() => step('tarefas.tarefa.concluir', `Concluir: ${t.title.slice(0, 40)}`, { id: t.id, titulo: t.title })} {...press} accessibilityRole="checkbox" accessibilityState={{ checked: false }} accessibilityLabel={`Concluir ${t.title}`} hitSlop={8}
             style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: t.priority >= 3 ? theme.accent : theme.ink, alignItems: 'center', justifyContent: 'center' }} />
           <Pressable onPress={() => go('tasks', 'editar', { id: t.id })} {...press} accessibilityRole="button" style={{ flex: 1 }}>
@@ -119,7 +119,7 @@ const NotaFixada = memo(function NotaFixada({ w, h, theme }: WProps) {
   if (!note) return <Invite title="Fixe uma nota" hint="As notas fixadas aparecem aqui." icon="nota" compact={w < 2} onPress={() => go('notes')} />;
   const tone = note.color === 'accent' ? theme.accent : note.color === 'ink' ? theme.ink : theme.line;
   return (
-    <Tap onPress={() => go('notes', 'ver', { id: note.id })} label={`Nota fixada: ${note.title || preview(note.body)}`} style={{ padding: 14, gap: 6 }}>
+    <Tap onPress={() => go('notes', 'ver', { id: note.id })} label={`Nota fixada: ${note.title || preview(note.body)}`} style={{ padding: 16, gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ width: 4, height: 14, borderRadius: 2, backgroundColor: tone }} /><Label>Nota</Label></View>
       {!!note.title && <T size={15} weight="600" numberOfLines={w >= 2 ? 2 : 1}>{note.title}</T>}
       <T size={13} muted={!!note.title} numberOfLines={Math.max(1, h * 3 - (note.title ? 2 : 0))} style={{ lineHeight: 18 }}>{note.body.trim() || preview(note.body)}</T>
@@ -133,7 +133,7 @@ const Intencao = memo(function Intencao({ w, h, theme }: WProps) {
   if (it.value === undefined) return <View style={{ flex: 1 }} />;
   if (!it.value) return <Invite title="Intenção do dia" hint="Uma frase para guiar o dia. Toque para a escrever." icon="estrela" compact={w < 2} onPress={() => go('motivation')} />;
   return (
-    <Tap onPress={() => go('motivation')} label={`Intenção de hoje: ${it.value.text}`} style={{ padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <Tap onPress={() => go('motivation')} label={`Intenção de hoje: ${it.value.text}`} style={{ padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: theme.accent, backgroundColor: it.value.done ? theme.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
         {it.value.done && <Icon name="check" size={12} color={theme.accentInk} />}
       </View>
@@ -177,7 +177,7 @@ const Contagem = memo(function Contagem({ w, h, width, height, theme, opts }: WP
   const text = String(Math.abs(n));
   const dot = Math.max(2, Math.min((width - 32) / (matrixWidth(text, 1) * 1.05), (height * (h >= 2 ? 0.45 : 0.55)) / 9.5));
   return (
-    <View accessible accessibilityLabel={n === 0 ? `${title} é hoje` : n > 0 ? `Faltam ${n} dias para ${title}` : `${title} foi há ${-n} dias`} style={{ flex: 1, padding: 14, justifyContent: 'space-between', alignItems: w >= 2 ? 'flex-start' : 'center' }}>
+    <View accessible accessibilityLabel={n === 0 ? `${title} é hoje` : n > 0 ? `Faltam ${n} dias para ${title}` : `${title} foi há ${-n} dias`} style={{ flex: 1, padding: 16, justifyContent: 'space-between', alignItems: w >= 2 ? 'flex-start' : 'center' }}>
       {w >= 2 && <Label accent>{n > 0 ? 'Faltam' : n === 0 ? 'É hoje' : 'Passaram'}</Label>}
       {n === 0 ? <Dot size={Math.min(32, height * 0.3)} color={theme.accent}>Hoje</Dot> : <Matrix text={text} dot={dot} accentColon />}
       <T size={12} muted numberOfLines={2} style={{ textAlign: w >= 2 ? 'left' : 'center' }}>{n === 0 ? title : `${n === 1 || n === -1 ? 'dia' : 'dias'}, ${title}`}</T>

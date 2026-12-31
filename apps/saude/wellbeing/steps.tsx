@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, PermissionsAndroid, Platform, View } from 'react-native';
 import { Ponto, type StepInfo, type StepRead } from '@nothing/native';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, CountUp, Dot, Loading, Row, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, Card, CountUp, Dot, Loading, Row, Screen, SectionTitle, T } from '@nothing/ui/componentes';
 import { Bars, DotRing, Stepper } from './charts';
 import { WEEKDAY_ABBR, addDays, dayKey, fmtInt, pad2, saveStepsHistory, useSettings } from './store';
 import { useNav } from '@nothing/core/nav';

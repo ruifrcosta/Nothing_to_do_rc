@@ -3,11 +3,11 @@
 // autocolantesUi.tsx (estúdio de autocolantes), definicoesUi.tsx (definições, galeria, perfil), seguranca.tsx e perto.tsx.
 // Desenho e protocolo em docs/CONVERSAS.md.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Share, View } from 'react-native';
+import { Share, View } from 'react-native';
 import { registerModule } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Attribution, Button, Card, Dot, EmptyState, ErrorState, Field, Loading, Row, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Attribution, Button, Card, Dot, EmptyState, ErrorState, Field, Loading, Row, Screen, SectionTitle, T, alerta } from '@nothing/ui/componentes';
 import { ChatError, signOut } from '@nothing/services/neon';
 import {
   blockedList, clearLocal, createGroup, findByPhone, findUser, hiddenConversations, hideConversation, requestDeletion, startDirect, unblockUser,
@@ -183,7 +183,7 @@ function Account() {
   useEffect(() => { loadBlocked(); hiddenConversations().then((h) => setHiddenCount(h.length)); }, [loadBlocked]);
 
   const out = () => {
-    Alert.alert('Sair da conta?', 'As conversas guardadas neste telefone são apagadas. Continuam disponíveis quando voltar a entrar.', [
+    alerta('Sair da conta?', 'As conversas guardadas neste telefone são apagadas. Continuam disponíveis quando voltar a entrar.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Sair', style: 'destructive', onPress: async () => { await signOut(); await clearLocal(); forgetOpened(); resetE2E(); clearPlainMemory(); resetLocalStores(); stopNotifications(); setSession(null); back(); } },
     ]);
@@ -235,7 +235,7 @@ function Account() {
             <Row key={b.blocked_id} title={b.name ?? 'Pessoa bloqueada'} subtitle={`Desde ${new Date(b.created_at).toLocaleDateString('pt-PT')}`}
               right={<Button kind="ghost" label="Desbloquear" onPress={async () => {
                 try { await unblockUser(b.blocked_id); setBlocked((cur) => (cur ?? []).filter((x) => x.blocked_id !== b.blocked_id)); }
-                catch (e) { Alert.alert('Conversas', msgOf(e, 'Não foi possível desbloquear. Tente de novo.')); }
+                catch (e) { alerta('Conversas', msgOf(e, 'Não foi possível desbloquear. Tente de novo.')); }
               }} />} />
           ))}
         </Card>
@@ -248,7 +248,7 @@ function Account() {
           for (const hid of h) await hideConversation(hid, false);
           setHiddenCount(0);
         } : undefined} />
-        <Row title="Sair da conta" onPress={out} />
+        <Row title="Sair da conta" destructive onPress={out} />
       </Card>
 
       <SectionTitle>Conta</SectionTitle>
@@ -266,7 +266,7 @@ function DeleteAccount() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const confirm = () => {
-    Alert.alert('Pedir eliminação da conta?', 'Depois de a conta ser apagada, não é possível recuperá-la.', [
+    alerta('Pedir eliminação da conta?', 'Depois de a conta ser apagada, não é possível recuperá-la.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Pedir eliminação', style: 'destructive', onPress: async () => {
         setBusy(true); setError('');

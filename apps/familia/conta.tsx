@@ -1,7 +1,7 @@
 // Família: entrar com a conta (a mesma das Conversas, no Neon Auth) e escolher o nome que a família vê.
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { Attribution, Button, Card, Chip, Chips, Field, T } from '@nothing/ui/kit';
+import { Attribution, Button, Card, Chip, Chips, Field, T } from '@nothing/ui/componentes';
 import { sendEmailCode, signIn, signInWithCode, signUp } from '@nothing/services/neon';
 import { aposEntrar, definirNome } from '@nothing/services/familia/familia';
 import { Mensagens, useAccao } from './comum';
@@ -35,10 +35,10 @@ export function Entrar() {
   const rotulo = modo === 'entrar' ? 'Entrar' : modo === 'criar' ? 'Criar conta' : enviado ? 'Entrar com o código' : 'Enviar código';
 
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: 16 }}>
       <Card>
         <T weight="700">Uma conta para a família</T>
-        <T size={14} muted style={{ marginTop: 6, lineHeight: 20 }}>É a mesma conta das Conversas. Serve para a família o encontrar e para cifrar o que partilha. O email nunca aparece aos outros.</T>
+        <T size={14} muted style={{ marginTop: 8, lineHeight: 20 }}>É a mesma conta das Conversas. Serve para a família o encontrar e para cifrar o que partilha. O email nunca aparece aos outros.</T>
       </Card>
       <Chips>
         <Chip label="Código por email" active={modo === 'codigo'} onPress={() => mudar('codigo')} />
@@ -60,10 +60,10 @@ export function EscolherNome({ inicial }: { inicial?: string }) {
   const [nome, setNome] = useState(inicial ?? '');
   const a = useAccao();
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: 16 }}>
       <Card>
         <T weight="700">Como a família o vê</T>
-        <T size={14} muted style={{ marginTop: 6 }}>Um nome curto, por exemplo Pai, Mãe ou o seu primeiro nome.</T>
+        <T size={14} muted style={{ marginTop: 8 }}>Um nome curto, por exemplo Pai, Mãe ou o seu primeiro nome.</T>
       </Card>
       <Field label="Nome" value={nome} onChangeText={setNome} maxLength={40} counter onSubmitEditing={() => a.correr(async () => { await definirNome(nome); })} />
       <Mensagens erro={a.erro} />

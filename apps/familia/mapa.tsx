@@ -1,6 +1,6 @@
 // Família: mapa em radar (sem mosaicos, funciona sem rede) e lista de posições, com abertura nos Mapas.
 import React from 'react';
-import { Button, Card, Row, Screen, T } from '@nothing/ui/kit';
+import { Button, Card, Row, Screen, T } from '@nothing/ui/componentes';
 import { lugaresActivos } from '@nothing/services/familia/carga';
 import { familiaActual, useFamilia } from '@nothing/services/familia/familia';
 import { lugarAtual } from '@nothing/services/familia/geo';

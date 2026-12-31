@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Chip, Chips, Screen, SectionTitle, T } from '@nothing/ui/kit';
+import { Button, Chip, Chips, Screen, SectionTitle, T, Switch as UiSwitch } from '@nothing/ui/componentes';
 import { listTools, onToolsChange } from '@nothing/services/agente/tools';
 import { useCanAct } from '@nothing/services/agente/settings';
 import { clearToolFeedback } from '@nothing/services/agente/feedback';
@@ -13,15 +13,9 @@ import type { RunTrace } from '@nothing/services/agente/runtime';
 import { PROACTIVE, type ProactiveDef } from './definicoes';
 import { runProactive } from './scheduler';
 
-/** Interruptor simples, com o papel de interruptor para leitores de ecrã. */
+/** Interruptor simples, com o papel de interruptor para leitores de ecrã (o do sistema de desenho). */
 export function Switch({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
-  const { theme } = useTheme();
-  return (
-    <Pressable onPress={() => onChange(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} accessibilityLabel={label} hitSlop={8}
-      style={{ width: 48, height: 28, borderRadius: 14, padding: 3, justifyContent: 'center', backgroundColor: value ? theme.accent : theme.line }}>
-      <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: value ? theme.accentInk : theme.card, alignSelf: value ? 'flex-end' : 'flex-start' }} />
-    </Pressable>
-  );
+  return <UiSwitch value={value} onValueChange={onChange} label={label} />;
 }
 
 const when = (t: number) => new Date(t).toLocaleString('pt-PT', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
@@ -54,13 +48,13 @@ function AgentRow({ def, cfg, runs }: { def: ProactiveDef; cfg: ProactiveConfig;
     if (s.kind === 'diario') put({ schedule: cleanSchedule({ ...s, minute: (s.minute + d + 1440) % 1440 }) });
   };
   return (
-    <View style={{ paddingVertical: 14, gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+    <View style={{ paddingVertical: 16, gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1, gap: 2 }}>
           <T weight="600">{def.title}</T>
           <T size={13} muted>{def.description}</T>
         </View>
-        <Switch value={cfg.on} onChange={(v) => put({ on: v })} label={`${def.title}: ${cfg.on ? 'ligado' : 'desligado'}`} />
+        <Switch value={cfg.on} onChange={(v) => put({ on: v })} label={def.title} />
       </View>
       <T size={13}>{scheduleText(s)}</T>
       {s.kind === 'diario' ? (
@@ -104,7 +98,7 @@ export function AgentesScreen() {
             ? 'Ligado: o agente corre acções que mudam dados no telefone, com Desfazer. Tudo o que chega a outra pessoa, a outra app ou a um site pede sempre a sua confirmação.'
             : 'Desligado: o agente só lê. As acções ficam como sugestão para tocar.'}</T>
         </View>
-        <Switch value={canAct} onChange={setCanAct} label={`Agente pode agir: ${canAct ? 'ligado' : 'desligado'}`} />
+        <Switch value={canAct} onChange={setCanAct} label="Agente pode agir" />
       </View>
       <T size={13} muted>{`${tools.length} ferramentas registadas pelas apps: ${count('read')} de leitura, ${count('write')} que mudam dados e ${count('external')} externas.`}</T>
 

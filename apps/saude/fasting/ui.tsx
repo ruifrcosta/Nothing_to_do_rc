@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Switch, View } from 'react-native';
+import { Animated, View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Chip, Chips, Sheet, T, tap } from '@nothing/ui/kit';
+import { Button, Chip, Chips, Sheet, T, tap, SwitchRow, Switch } from '@nothing/ui/componentes';
 import { useReduceMotion } from '@nothing/ui/motion';
 import { Stepper } from '../wellbeing/charts';
 import { fmtWhen, stageMarks, validStart } from './logic';
@@ -80,16 +80,7 @@ export function Meter({ value, label }: { value: number; label: string }) {
 
 /** Interruptor com título e explicação. */
 export function PrefSwitch({ label, hint, value, onChange, disabled }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
-  const { theme } = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8, opacity: disabled ? 0.45 : 1 }}>
-      <View style={{ flex: 1 }}>
-        <T size={16}>{label}</T>
-        {!!hint && <T size={13} muted>{hint}</T>}
-      </View>
-      <Switch value={value} onValueChange={(x) => { tap('select'); onChange(x); }} disabled={disabled} trackColor={{ true: theme.accent, false: theme.line }} thumbColor="#FFFFFF" accessibilityLabel={label} />
-    </View>
-  );
+  return <SwitchRow title={label} subtitle={hint} value={value} onValueChange={onChange} disabled={disabled} />;
 }
 
 /**
@@ -120,7 +111,7 @@ export function StartTimeSheet({ visible, initial, title, onClose, onPick }: { v
         <Chip label="Hoje" active={dayBack === 0} onPress={() => setDayBack(0)} />
         <Chip label="Ontem" active={dayBack === 1} onPress={() => setDayBack(1)} />
       </Chips>
-      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16, flexWrap: 'wrap', paddingVertical: 6 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16, flexWrap: 'wrap', paddingVertical: 8 }}>
         <Stepper value={hour} onChange={setHour} min={0} max={23} format={(v) => `${pad(v)} h`} label="Hora" />
         <Stepper value={minute} onChange={setMinute} step={5} min={0} max={55} format={(v) => `${pad(v)} min`} label="Minutos" />
       </View>

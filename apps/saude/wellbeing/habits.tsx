@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Share, View, useWindowDimensions } from 'react-native';
+import { Share, View, useWindowDimensions } from 'react-native';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import type { ScreenProps } from '@nothing/core/registry';
-import { Button, Card, Chip, Chips, Dot, EmptyState, Field, IconButton, Row, Screen, SectionTitle, Sheet, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Chip, Chips, Dot, EmptyState, Field, IconButton, Row, Screen, SectionTitle, Sheet, T, tap, alerta } from '@nothing/ui/componentes';
 import { CheckDot, DotLine, Heatmap, ProgressRows, Stepper } from './charts';
 import { createReminder, removeReminder } from './reminders';
 import {
@@ -142,13 +142,13 @@ export function HabitsScreen() {
     <Screen title="Hábitos" right={<IconButton label="Novo hábito" onPress={() => go('wellbeing', 'editar')}><Plus /></IconButton>}>
       <Card style={{ paddingVertical: 24 }}>
         <T size={13} weight="600" style={{ color: theme.accent }}>Hoje</T>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginTop: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12, marginTop: 8 }}>
           <Dot size={44}>{`${doneCount}/${today.length}`}</Dot>
-          <T muted size={14} style={{ marginBottom: 6 }}>{today.length === 0 ? 'nada previsto' : doneCount === today.length ? 'tudo feito' : 'feitos'}</T>
+          <T muted size={14} style={{ marginBottom: 8 }}>{today.length === 0 ? 'nada previsto' : doneCount === today.length ? 'tudo feito' : 'feitos'}</T>
         </View>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 18 }} accessible accessibilityLabel={`Últimos sete dias: ${week.map((w) => `${WEEKDAY_NAME[w.d.getDay()]} ${Math.round(w.f * 100)} por cento`).join(', ')}`}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 20 }} accessible accessibilityLabel={`Últimos sete dias: ${week.map((w) => `${WEEKDAY_NAME[w.d.getDay()]} ${Math.round(w.f * 100)} por cento`).join(', ')}`}>
           {week.map((w, i) => (
-            <View key={i} style={{ alignItems: 'center', gap: 6, width: 32 }}>
+            <View key={i} style={{ alignItems: 'center', gap: 8, width: 32 }}>
               <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: w.f > 0 ? theme.accent : 'transparent', opacity: w.f > 0 ? 0.35 + w.f * 0.65 : 1, borderWidth: w.f > 0 ? 0 : w.today ? 2 : 1, borderColor: w.today ? theme.ink : theme.line }} />
               <T size={12} muted weight={w.today ? '700' : undefined}>{WEEKDAY_ABBR[w.d.getDay()].charAt(0)}</T>
             </View>
@@ -248,7 +248,7 @@ export function HabitScreen({ params }: ScreenProps) {
     setHabits(habits.map((x) => (x.id === h.id ? { ...x, archived: !x.archived, reminder: !x.archived ? null : x.reminder } : x)));
     tap('success');
   };
-  const remove = () => Alert.alert('Apagar hábito', `Apagar ${h.name} e todo o histórico? Não é possível desfazer.`, [
+  const remove = () => alerta('Apagar hábito', `Apagar ${h.name} e todo o histórico? Não é possível desfazer.`, [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Apagar', style: 'destructive', onPress: async () => {
       if (h.reminder) await removeReminder(h.reminder.events);
@@ -266,7 +266,7 @@ export function HabitScreen({ params }: ScreenProps) {
     <Screen title={h.name}>
       <Card style={{ paddingVertical: 24 }}>
         <T size={13} weight="600" style={{ color: theme.accent }}>{h.archived ? 'Arquivado' : freqLabel(h.freq)}</T>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginTop: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12, marginTop: 8 }}>
           <Dot size={48}>{`${score}%`}</Dot>
           <T muted size={14} style={{ marginBottom: 8 }}>de força</T>
         </View>
@@ -277,7 +277,7 @@ export function HabitScreen({ params }: ScreenProps) {
         </View>
         {!h.archived && (
           <Button kind={f >= 1 ? 'ghost' : 'accent'} label={h.kind === 'bool' ? (f >= 1 ? 'Feito hoje' : 'Marcar hoje') : f >= 1 ? 'Meta de hoje cumprida' : `Somar 1 ${h.unit || 'vez'}`}
-            onPress={() => checkIn(h, checks, setValue)} style={{ marginTop: 18 }} />
+            onPress={() => checkIn(h, checks, setValue)} style={{ marginTop: 20 }} />
         )}
         {!!h.note && <T muted size={14} style={{ marginTop: 12 }}>{h.note}</T>}
       </Card>
@@ -303,7 +303,7 @@ export function HabitScreen({ params }: ScreenProps) {
         <Row title="Editar" subtitle={h.reminder ? `Lembrete às ${fmtClock(h.reminder.hour * 60 + h.reminder.minute)}` : 'Sem lembrete'} onPress={() => go('wellbeing', 'editar', { id: h.id })} />
         <Row title={h.archived ? 'Repor' : 'Arquivar'} subtitle={h.archived ? 'Volta à lista de hábitos' : 'Sai da lista e guarda o histórico'} onPress={toggleArchive} />
         <Row title="Exportar CSV" subtitle="Partilhar o histórico deste hábito" onPress={async () => { try { await Share.share({ title: h.name, message: habitsCsv([h], checks) }); } catch {} }} />
-        <Row title="Apagar" subtitle="Remove o hábito e o histórico" onPress={remove} />
+        <Row title="Apagar" destructive subtitle="Remove o hábito e o histórico" onPress={remove} />
       </Card>
 
       <AmountSheet habit={amount ? h : null} day={amount ?? todayKey()} value={amount ? valueOn(checks, h, amount) : 0} onClose={() => setAmount(null)} onSave={(n) => amount && setValue(h.id, amount, n)} />

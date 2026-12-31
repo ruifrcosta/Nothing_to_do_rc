@@ -5,3 +5,4 @@ export * from './tokens';
 export * from './teclado';
 export * from './personalizado';
 export * from './estado';
+export * from './letra';

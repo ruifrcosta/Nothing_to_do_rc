@@ -105,7 +105,7 @@ describe('formas da placa', () => {
   });
 
   it('textos sem travessões', () => {
-    for (const f of ['packages/ui/hairline.tsx', 'packages/ui/themedIcons.ts', 'launcher/home/iconSettings.tsx']) {
+    for (const f of ['packages/ui/hairline.tsx', 'packages/ui/themedIcons.ts', 'launcher/personalizar/separadores.tsx']) {
       expect(fs.readFileSync(path.join(ROOT, f), 'utf8')).not.toMatch(/[\u2013\u2014\u00B7\u00AB\u00BB]/);
     }
   });

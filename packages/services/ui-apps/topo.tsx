@@ -1,10 +1,10 @@
-// Acções do cabeçalho das apps NOTHING: botão redondo com contorno fino, igual ao botão Voltar do Screen.
+// Acções do cabeçalho das apps FDAIE: botão redondo com contorno fino, igual ao botão Voltar do Screen.
 // Uma só forma para todas as apps (Notas, Tarefas, Calorias, Loja, Treino, Motivação...), em vez de texto solto,
 // pílulas e símbolos sem caixa misturados. O nome para leitores de ecrã é obrigatório.
 import React from 'react';
-import { Pressable, View, type ViewStyle } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
-import { tap } from '@nothing/ui/kit';
+import { IconButton } from '@nothing/ui/componentes';
 import { Glyph, type GlyphName } from '../productivity/taskUi';
 
 /** Símbolos que só o cabeçalho usa, no mesmo traço fino dos símbolos das Notas e Tarefas. */
@@ -51,21 +51,15 @@ export function Simbolo({ name, size = 20, color }: { name: SimboloTopo; size?: 
 }
 
 /**
- * Botão redondo de 44 com contorno fino, para o lado direito do cabeçalho. Activo: a cor de destaque no símbolo.
- * Vibração curta ao tocar, como o botão Voltar.
+ * Botão redondo de 44 com contorno fino, para o lado direito do cabeçalho (o IconButton do sistema de desenho).
+ * Activo: a cor de destaque no símbolo. Vibração curta ao tocar, como o botão Voltar.
  */
 export function AccaoTopo({ icon, label, onPress, active, disabled }: { icon: SimboloTopo; label: string; onPress: () => void; active?: boolean; disabled?: boolean }) {
   const { theme } = useTheme();
   return (
-    <Pressable onPress={() => { tap('select'); onPress(); }} disabled={disabled} hitSlop={8}
-      accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!active, disabled: !!disabled }}
-      style={({ pressed }) => ({
-        width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: theme.card, borderWidth: 1, borderColor: theme.line,
-        opacity: disabled ? 0.35 : 1, transform: [{ scale: pressed && !disabled ? 0.92 : 1 }],
-      })}>
+    <IconButton label={label} onPress={onPress} disabled={disabled} haptic="select">
       <Simbolo name={icon} size={20} color={active ? theme.accent : theme.ink} />
-    </Pressable>
+    </IconButton>
   );
 }
 

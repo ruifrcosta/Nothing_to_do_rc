@@ -3,7 +3,7 @@ import { Pressable, Share, View, useWindowDimensions } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
 import { useNav } from '@nothing/core/nav';
 import type { ScreenProps } from '@nothing/core/registry';
-import { Button, Chip, EmptyState, Field, Screen, SectionTitle, T, surfaceStyle, tap } from '@nothing/ui/kit';
+import { Button, Chip, EmptyState, Field, Screen, SectionTitle, T, surfaceStyle, tap } from '@nothing/ui/componentes';
 import { catalogoActual } from '@nothing/services/gerador/catalogo';
 import { validarEspec } from '@nothing/services/gerador/validar';
 import { codigoDe, lerCodigo } from '@nothing/services/gerador/partilha';
@@ -71,10 +71,10 @@ export function BibliotecaScreen({ params }: ScreenProps) {
 
   return (
     <Screen title="Ecrã por pedido" subtitle="Widgets e painéis feitos a partir do que pede">
-      <View style={{ gap: 18 }}>
+      <View style={{ gap: 20 }}>
         <Pressable onPress={() => { tap('light'); setCriar({}); }} accessibilityRole="button" accessibilityLabel="Criar widget por pedido"
-          style={({ pressed }) => [{ backgroundColor: theme.invert, borderRadius: theme.r.l, padding: theme.sp(20), gap: 6, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
-          <View style={{ flexDirection: 'row', gap: 5 }}>{[0, 1, 2, 3].map((i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === 3 ? theme.accent : theme.onInvert, opacity: i === 3 ? 1 : 0.5 + i * 0.15 }} />)}</View>
+          style={({ pressed }) => [{ backgroundColor: theme.invert, borderRadius: theme.r.l, padding: theme.sp(20), gap: 8, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+          <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2, 3].map((i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === 3 ? theme.accent : theme.onInvert, opacity: i === 3 ? 1 : 0.5 + i * 0.15 }} />)}</View>
           <T size={20} weight="600" style={{ color: theme.onInvert }}>Criar widget por pedido</T>
           <T size={13} style={{ color: theme.onInvert, opacity: 0.75 }}>Escreva ou diga o que quer ver. A pré-visualização muda enquanto escreve.</T>
         </Pressable>
@@ -88,7 +88,7 @@ export function BibliotecaScreen({ params }: ScreenProps) {
         </View>
 
         {sugestoes.map((s) => (
-          <View key={s.chave} style={{ borderRadius: theme.r.l, borderWidth: 1, borderColor: theme.accent, padding: theme.sp(16), gap: 10 }}>
+          <View key={s.chave} style={{ borderRadius: theme.r.l, borderWidth: 1, borderColor: theme.accent, padding: theme.sp(16), gap: 12 }}>
             <T size={11} style={[caps, { color: theme.accent }]}>Sugestão para si</T>
             <T size={15}>{s.motivo}</T>
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>

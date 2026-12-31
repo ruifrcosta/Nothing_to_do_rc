@@ -108,3 +108,27 @@ Por ligar nas apps (fora desta revisão): Leitura com o Gutendex e uma segunda f
 - Confirmar que a troca de tema com fundo gerado ("O fundo segue o tema") já não mostra dois fundos ao voltar ao início, com o fundo do Android e com o fundo local.
 - Confirmar nos registos da versão seguinte se os bloqueios de 5 a 7 s desaparecem.
 - Assistente de configuração, pastas, recentes e Centro do NOTHING só funcionam com o nativo.
+
+## Sistema de desenho no launcher (31/12, tarde)
+
+O kit passou a uma biblioteca com um ficheiro por componente (`packages/ui/componentes`, docs/COMPONENTES.md). `packages/ui/kit.tsx` só reexporta. Peças novas: `Switch`, `SwitchRow`, `Segmented`, `Slider`, `Stepper`, `Progress`, `Avatar`, `Badge`, `Fab`, `Tabs`, diálogo (`alerta`, `confirmar`), aviso (`aviso`, `useAviso`), `BackGlyph`, medidas (`ESPACO`, `LETRA`, `MARGEM`, `TOQUE`, `MEDIA`, `elevacao`). As camadas do diálogo e do aviso estão montadas em `App.tsx` (`CamadaUi`), no launcher e nas apps autónomas.
+
+Mudanças nos componentes: botões com 48 de altura (eram 46), caixas de texto com 52, linhas e interruptores com 12 entre peças, corpo do ecrã com 16 entre blocos (era 14), chips com 16 de margem interior, caixa de pesquisa com lupa, erro dos campos na cor de perigo do tema, `Row` com `value` e `destructive`, `Sheet` com `title` e `subtitle`, `Button` com `danger`, `text`, `loading` e `icon`, setas do cabeçalho e das linhas espelhadas para línguas da direita para a esquerda, indicador de carga parado com menos movimento.
+
+| Ecrã | Problema | Correcção |
+| --- | --- | --- |
+| Definições, Assistente FDAIE | Apagar a conversa apagava ao primeiro toque, sem pergunta; Respostas em voz e Só texto como dois chips | Pergunta antes de apagar e aviso "Conversa apagada"; um interruptor Respostas em voz |
+| Definições, Assistente FDAIE | Apagar a memória não fazia nada na pré-visualização web | Diálogo do tema (par-fluxo-apagar-memoria) |
+| Definições, Notificações e atalhos | "Puxar do topo nas apps: ligado" e "Acesso às notificações: desligado" no título da linha | Interruptor Puxar do topo; acesso às notificações e Não incomodar com o estado em `value` e a seta para o Android |
+| Definições, Ecrã inicial | Com separadores e Sem separadores como chips | `Segmented` |
+| Centro próprio | Interruptores em forma de chip e estado no título | `SwitchRow`; serviço e acesso com o estado em `value` |
+| Agentes | Interruptor próprio, com o estado repetido no nome lido pelo TalkBack | `Switch` do sistema; o TalkBack lê o nome e o estado uma vez |
+| Aprender (privacidade) | Guardar o texto das pesquisas com "Ligado" em texto à direita | `SwitchRow` |
+| Bloqueio das apps, Anúncios | Pares de chips Ligado e Desligado | `SwitchRow` |
+| Gaveta, pasta | Nome da pasta com o nome da letra de pontos escrito à mão | Letra dos títulos do tema (`theme.dot`) |
+| Widget Relógio analógico | Cores do mostrador escritas à mão | `MEDIA.papel` e `MEDIA.tinta` |
+| Widget Telefone, Lanterna | Texto branco sobre fotografia e sobre destaque | `MEDIA.texto` e `accentInk` |
+| Ícones da gaveta | Cor do pormenor decidida por comparação de texto com '#FFFFFF' | `inkOn` (contraste calculado) |
+
+Fora desta revisão (outra frente em curso): edição do ecrã inicial, galeria de disposições, Personalizar, Temas, Fundos, Ícones e Teclado. Ficam na lista de permitidos da auditoria até essa frente fechar.
+

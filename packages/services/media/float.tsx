@@ -7,7 +7,7 @@ import { EMBED_ORIGIN, parseYouTube, youtubeEmbed, youtubeHtml } from '@nothing/
 import { useNav, useRootApp } from '@nothing/core/nav';
 import { frontRoot } from '@nothing/core/tasks';
 import { useTheme } from '@nothing/core/theme';
-import { T, tap } from '@nothing/ui/kit';
+import { T, tap, MEDIA } from '@nothing/ui/componentes';
 import { isReduced, SPRING } from '@nothing/ui/motion';
 import { PauseGlyph, PlayGlyph } from './audioUi';
 import { viewerModule } from '../web/viewer';
@@ -127,7 +127,7 @@ function FloatYouTube({ item, yt }: { item: FloatItem; yt: NonNullable<FloatItem
         mediaPlaybackRequiresUserAction={false}
         scrollEnabled={false}
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }]}
+        style={[StyleSheet.absoluteFill, { backgroundColor: MEDIA.fundo }]}
       />
     </FloatShell>
   );
@@ -172,21 +172,21 @@ function FloatShell({ title, playing, onExpand, onToggle, children }: { title: s
   const toggle = () => { tap(); onToggle(); };
 
   return (
-    <Animated.View {...pan.panHandlers} style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, transform: pos.getTranslateTransform(), borderRadius: 20, overflow: 'hidden', backgroundColor: '#000', borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+    <Animated.View {...pan.panHandlers} style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, transform: pos.getTranslateTransform(), borderRadius: 20, overflow: 'hidden', backgroundColor: MEDIA.fundo, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
       {children}
       <Pressable onPress={expand} accessibilityRole="button" accessibilityLabel={`Abrir ${title} em ecrã grande`} style={StyleSheet.absoluteFill} />
       <View style={{ position: 'absolute', left: 8, right: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }} pointerEvents="box-none">
         <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={playing ? 'Pausa' : 'Continuar'} hitSlop={8}
           style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center' }}>
-          {playing ? <PauseGlyph size={13} color="#FFFFFF" /> : <PlayGlyph size={14} color="#FFFFFF" />}
+          {playing ? <PauseGlyph size={13} color={theme.accentInk} /> : <PlayGlyph size={14} color={theme.accentInk} />}
         </Pressable>
         <View style={{ flex: 1 }} pointerEvents="none">
-          <T size={12} weight="600" numberOfLines={1} style={{ color: '#FFFFFF' }}>{title}</T>
+          <T size={12} weight="600" numberOfLines={1} style={{ color: MEDIA.texto }}>{title}</T>
         </View>
         <Pressable onPress={() => { tap(); closeFloat(); }} accessibilityRole="button" accessibilityLabel="Fechar a janela do vídeo" hitSlop={8}
           style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ width: 14, height: 2, backgroundColor: '#FFFFFF', transform: [{ rotate: '45deg' }], position: 'absolute' }} />
-          <View style={{ width: 14, height: 2, backgroundColor: '#FFFFFF', transform: [{ rotate: '-45deg' }], position: 'absolute' }} />
+          <View style={{ width: 14, height: 2, backgroundColor: MEDIA.texto, transform: [{ rotate: '45deg' }], position: 'absolute' }} />
+          <View style={{ width: 14, height: 2, backgroundColor: MEDIA.texto, transform: [{ rotate: '-45deg' }], position: 'absolute' }} />
         </Pressable>
       </View>
     </Animated.View>

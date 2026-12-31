@@ -2,7 +2,7 @@ import React, { memo, useMemo } from 'react';
 import { useTheme } from '@nothing/core/theme';
 import { Pressable, View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
-import { T, tap } from '@nothing/ui/kit';
+import { T, tap } from '@nothing/ui/componentes';
 import { catalogoActual } from '@nothing/services/gerador/catalogo';
 import { comporPorRegras } from '@nothing/services/gerador/compor';
 import { validarEspec } from '@nothing/services/gerador/validar';
@@ -39,7 +39,7 @@ function Convite({ compacto }: { compacto: boolean }) {
   return (
     <Pressable onPress={() => { tap('light'); go('gerador', 'index', { criar: true }); }} onLongPress={press.onLongPress} onPressOut={press.onPressOut} delayLongPress={press.delayLongPress ?? 350}
       accessibilityRole="button" accessibilityLabel="Criar widget por pedido" accessibilityHint="Descreva o que quer ver e o FDAIE monta o widget"
-      style={{ flex: 1, padding: 14, justifyContent: 'center', gap: 4 }}>
+      style={{ flex: 1, padding: 16, justifyContent: 'center', gap: 4 }}>
       <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: i === 0 ? theme.accent : theme.line }} />)}</View>
       <T size={compacto ? 13 : 15} weight="600" numberOfLines={2}>Widget por pedido</T>
       {!compacto && <T size={12} muted numberOfLines={2}>Toque e descreva o que quer ver.</T>}

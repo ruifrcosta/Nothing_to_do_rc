@@ -4,7 +4,7 @@
 // documentos protegidos antes do Android 15, ou um ficheiro que o leitor nativo não abriu.
 // Se o processo da WebView fechar (falta de memória), a app mostra um aviso e volta a abrir; nunca fecha.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { WebView as RNWebView } from 'react-native-webview';
 import type { ScreenProps } from '@nothing/core/registry';
 import { useBackIntercept, useNav } from '@nothing/core/nav';
@@ -12,7 +12,7 @@ import { useTheme } from '@nothing/core/theme';
 import { load, save } from '@nothing/core/storage';
 import { useReduceMotion } from '@nothing/ui/motion';
 import { HairIcon } from '@nothing/ui/hairline';
-import { Button, Card, Dot, Field, Loading, Screen, Sheet, T, tap } from '@nothing/ui/kit';
+import { Button, Card, Dot, Field, Loading, Screen, Sheet, T, tap, alerta } from '@nothing/ui/componentes';
 import { GlyphButton } from '@nothing/services/productivity/taskUi';
 import { uid } from '@nothing/services/productivity/shared';
 import { hashKey, listPdfs, pathOf, sharePdf } from '@nothing/services/pdf/native';
@@ -89,9 +89,9 @@ function NotesSheet({ visible, onClose, notes, page, total, onSave, onRemove, on
           {notes.slice(0, 100).map((n, i) => (
             <Pressable key={n.id} onPress={() => { tap('select'); onGo(n.page); onClose(); }} onLongPress={() => { tap('warn'); setEditing(n); setText(n.text); }}
               accessibilityRole="button" accessibilityHint="Toque para ir para a página. Mantenha premido para editar."
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: theme.line }}>
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: theme.line }}>
               <View style={{ minWidth: 40, height: 28, borderRadius: 14, backgroundColor: n.page === page ? theme.accent : theme.card, borderWidth: n.page === page ? 0 : 1, borderColor: theme.line, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 }}>
-                <T size={12} weight="700" style={{ color: n.page === page ? '#FFFFFF' : theme.ink, fontVariant: ['tabular-nums'] }}>{String(n.page)}</T>
+                <T size={12} weight="700" style={{ color: n.page === page ? theme.accentInk : theme.ink, fontVariant: ['tabular-nums'] }}>{String(n.page)}</T>
               </View>
               <T size={14} style={{ flex: 1 }} numberOfLines={3}>{n.text}</T>
               <GlyphButton name="close" label="Apagar a nota" color={theme.muted} onPress={() => onRemove(n.id)} />
@@ -320,7 +320,7 @@ export function PdfWebViewer({ params }: ScreenProps) {
   const runSearch = (s: string) => { setQ(s); send({ c: 'search', q: s }); };
   const jump = () => {
     const n = parseInt(goTo, 10);
-    if (!Number.isFinite(n) || n < 1 || (total && n > total)) { Alert.alert('Página inválida', total ? `Escreva um número entre 1 e ${total}.` : 'Escreva o número da página.'); return; }
+    if (!Number.isFinite(n) || n < 1 || (total && n > total)) { alerta('Página inválida', total ? `Escreva um número entre 1 e ${total}.` : 'Escreva o número da página.'); return; }
     send({ c: 'go', n });
     setGoTo('');
     setMenu(false);
@@ -341,7 +341,7 @@ export function PdfWebViewer({ params }: ScreenProps) {
             onContentProcessDidTerminate={onCrash}
             style={{ flex: 1, backgroundColor: theme.bg }} />
           {status === 'loading' && (
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, justifyContent: 'center', paddingHorizontal: 40, gap: 6 }]}>
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, justifyContent: 'center', paddingHorizontal: 40, gap: 8 }]}>
               <Loading label={loadPct !== null ? `A abrir o documento, ${Math.round(loadPct * 100)}%` : 'A abrir o documento'} />
               {loadPct !== null && <Progress value={loadPct} />}
             </View>
@@ -350,10 +350,10 @@ export function PdfWebViewer({ params }: ScreenProps) {
             <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, justifyContent: 'center', padding: 20 }]}>
               <Card>
                 <Dot size={20}>Documento protegido</Dot>
-                <T size={14} muted style={{ marginTop: 6, lineHeight: 21 }}>{pwWrong ? 'A palavra-passe não está certa. Tente de novo.' : 'Este PDF pede uma palavra-passe. Escreva-a para o abrir aqui. Não fica guardada.'}</T>
+                <T size={14} muted style={{ marginTop: 8, lineHeight: 21 }}>{pwWrong ? 'A palavra-passe não está certa. Tente de novo.' : 'Este PDF pede uma palavra-passe. Escreva-a para o abrir aqui. Não fica guardada.'}</T>
                 <Field value={pw} onChangeText={setPw} secureTextEntry autoFocus autoCapitalize="none" autoCorrect={false} placeholder="Palavra-passe do documento" returnKeyType="go" onSubmitEditing={submitPassword}
-                  accessibilityLabel="Palavra-passe do documento" containerStyle={{ marginTop: 14 }} />
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+                  accessibilityLabel="Palavra-passe do documento" containerStyle={{ marginTop: 16 }} />
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
                   <Button kind="ghost" label="Voltar" onPress={back} style={{ flex: 1 }} />
                   <Button kind="accent" label="Abrir" disabled={!pw} onPress={submitPassword} style={{ flex: 2 }} />
                 </View>
@@ -368,7 +368,7 @@ export function PdfWebViewer({ params }: ScreenProps) {
             </View>
           )}
           {status === 'ready' && chrome && total > 0 && !searchOn && (
-            <View pointerEvents="none" style={{ position: 'absolute', top: 10, alignSelf: 'center', paddingHorizontal: 14, minHeight: 30, borderRadius: 15, backgroundColor: theme.invert, justifyContent: 'center', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View pointerEvents="none" style={{ position: 'absolute', top: 10, alignSelf: 'center', paddingHorizontal: 16, minHeight: 30, borderRadius: 15, backgroundColor: theme.invert, justifyContent: 'center', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <T size={13} weight="600" style={{ color: theme.onInvert, fontVariant: ['tabular-nums'] }}>{`${page} de ${total}`}</T>
               {pageHasNotes && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} accessibilityLabel="Esta página tem notas" />}
             </View>
@@ -378,7 +378,7 @@ export function PdfWebViewer({ params }: ScreenProps) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.bg }}>
             <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => runSearch(q)} autoFocus returnKeyType="search" placeholder="Procurar no documento" placeholderTextColor={theme.muted}
               selectionColor={theme.accent} cursorColor={theme.accent} accessibilityLabel="Procurar no documento" maxLength={120}
-              style={{ flex: 1, minHeight: 44, fontSize: 16, color: theme.ink, paddingHorizontal: 14, borderRadius: 22, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }} />
+              style={{ flex: 1, minHeight: 44, fontSize: 16, color: theme.ink, paddingHorizontal: 16, borderRadius: 22, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }} />
             <T size={13} muted style={{ minWidth: 60, textAlign: 'center', fontVariant: ['tabular-nums'] }} accessibilityLiveRegion="polite">
               {searching ? 'A procurar' : hits ? (hits.count ? `${hits.index + 1} de ${hits.count}` : 'Sem resultados') : ''}
             </T>
@@ -388,7 +388,7 @@ export function PdfWebViewer({ params }: ScreenProps) {
           </View>
         )}
         {status === 'ready' && chrome && !searchOn && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.bg }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.bg }}>
             <GlyphButton name="pages" label={thumbs ? 'Esconder as miniaturas' : 'Mostrar as miniaturas das páginas'} active={thumbs} onPress={toggleThumbs} />
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <GlyphButton name="minus" label="Reduzir" disabled={zoom <= 0.5} onPress={() => send({ c: 'zoom', by: 1 / 1.25 })} />
@@ -499,7 +499,7 @@ function PdfNativeScreen({ params, onFallback }: ScreenProps & { onFallback: (wh
   const loadPage = useCallback(async (n: number) => (viewer.current ? viewer.current.pageText(n) : ''), []);
   const jump = () => {
     const n = parseInt(goTo, 10);
-    if (!Number.isFinite(n) || n < 1 || (total && n > total)) { Alert.alert('Página inválida', total ? `Escreva um número entre 1 e ${total}.` : 'Escreva o número da página.'); return; }
+    if (!Number.isFinite(n) || n < 1 || (total && n > total)) { alerta('Página inválida', total ? `Escreva um número entre 1 e ${total}.` : 'Escreva o número da página.'); return; }
     viewer.current?.goTo(n);
     setGoTo('');
     setMenu(false);

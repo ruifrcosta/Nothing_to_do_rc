@@ -1,1 +1,0 @@
-Versão 1.1.4. Navegador interno com leitor de vídeo.

@@ -56,7 +56,7 @@ Auditoria feita a 29 de Dezembro de 2026 sobre `apps/`, `packages/`, `launcher/`
 | `apps/mapas/index.tsx:204` | Navegação passo a passo na app de mapas do telefone | Substituir depois (navegação própria sobre o OpenStreetMap) |
 | `apps/navegador/index.tsx:402` | Só na pré-visualização web | Manter |
 | `packages/services/solo/settings.tsx:101` | Descarregar a actualização da app autónoma no navegador | Substituir depois: usar o instalador próprio (`Updater.kt`) também nas apps autónomas |
-| `launcher/home/iconSettings.tsx:78`, `modules/ponto/android/src/main/java/expo/modules/ponto/Launcher.kt:162` a `:165`, `PontoModule.kt:196`, `HealthConnect.kt:176` | Lojas de apps (pacotes de ícones, apps, Health Connect) | Manter (lojas são externas por natureza; o Health Connect é do sistema) |
+| `launcher/personalizar/separadores.tsx` (pacotes de ícones), `modules/ponto/android/src/main/java/expo/modules/ponto/Launcher.kt:162` a `:165`, `PontoModule.kt:196`, `HealthConnect.kt:176` | Lojas de apps (pacotes de ícones, apps, Health Connect) | Manter (lojas são externas por natureza; o Health Connect é do sistema) |
 
 ## Partilhar e abrir outras apps
 

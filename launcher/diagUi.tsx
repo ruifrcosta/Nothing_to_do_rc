@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Chip, Chips, Dot, Row, SectionTitle, Sheet, T, tap, uiBusy } from '@nothing/ui/kit';
+import { Button, Chip, Chips, Dot, Row, SectionTitle, Sheet, T, tap, uiBusy } from '@nothing/ui/componentes';
 import { useTheme } from '@nothing/core/theme';
 import { useNav } from '@nothing/core/nav';
 import { load, save } from '@nothing/core/storage';
@@ -72,7 +72,7 @@ function ConsentSheet() {
         <T size={14} muted>{WHAT_IS_SENT}</T>
         <T size={14} muted>{WHAT_IS_NOT}</T>
         <T size={13} muted>{WHERE}</T>
-        <View style={{ gap: 10, marginTop: 4 }}>
+        <View style={{ gap: 12, marginTop: 4 }}>
           <Button kind="accent" label="Enviar" onPress={() => choose('sim')} />
           <Button kind="ghost" label="Não enviar" onPress={() => choose('nao')} />
         </View>
@@ -198,12 +198,12 @@ export function DiagSettings() {
         </>
       )}
       <Sheet visible={preview !== null} onClose={() => setPreview(null)}>
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 12 }}>
           <Dot size={22} accessibilityRole="header">O que seria enviado</Dot>
           {preview && !preview.length && <T size={14} muted>A fila está vazia.</T>}
           <ScrollView style={{ maxHeight: 460 }}>
             {(preview ?? []).map((e, i) => (
-              <View key={`${i}:${String(e.data?.at ?? '')}`} style={{ paddingVertical: 10, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: theme.line, gap: 4 }}>
+              <View key={`${i}:${String(e.data?.at ?? '')}`} style={{ paddingVertical: 12, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: theme.line, gap: 4 }}>
                 <T size={14} weight="600">{`${KIND_LABEL[e.kind] ?? e.kind}${e.module ? `, ${e.module}` : ''}`}</T>
                 <T size={12} muted selectable>{JSON.stringify(e, null, 1).slice(0, 1500)}</T>
               </View>
@@ -217,5 +217,5 @@ export function DiagSettings() {
 }
 
 const styles = StyleSheet.create({
-  overlay: { position: 'absolute', right: 8, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, opacity: 0.9, maxWidth: 180, zIndex: 9999, elevation: 30 },
+  overlay: { position: 'absolute', right: 8, paddingHorizontal: 8, paddingVertical: 8, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, opacity: 0.9, maxWidth: 180, zIndex: 9999, elevation: 30 },
 });
