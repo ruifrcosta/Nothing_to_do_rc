@@ -200,6 +200,9 @@ export function HomeTab() {
 
 const SEARCHES = 'audio:searches';
 
+/** Dados guardados por versões antigas podem ter outra forma: só listas chegam aos ecrãs. */
+function lista<T>(v: T[] | null | undefined): T[] { return Array.isArray(v) ? v : []; }
+
 function SearchResults({ term }: { term: string }) {
   const { go } = useNav();
   const [more, setMore] = useState(false);
@@ -215,9 +218,9 @@ function SearchResults({ term }: { term: string }) {
   const lists = useResource({ load: () => searchPlaylists(term), cacheUrl: searchPlaylistsKey(term), deps: [term] });
   const dz = useResource({ load: () => deezerSearch(term), deps: [term] });
 
-  const tracks = mergeTracks([au.data ?? [], jam.data ?? [], cc.data ?? []], 40);
+  const tracks = mergeTracks([lista(au.data), lista(jam.data), lista(cc.data)], 40);
   const loading = [au, cc, artists, ia, lists].some((r) => r.status === 'loading' && !r.data);
-  const anything = tracks.length || artists.data?.length || dzArtists.data?.length || ia.data?.length || dzAlbums.data?.length || lists.data?.length || dz.data?.length;
+  const anything = tracks.length || lista(artists.data).length || lista(dzArtists.data).length || lista(ia.data).length || lista(dzAlbums.data).length || lista(lists.data).length || lista(dz.data).length;
 
   return (
     <>
@@ -231,45 +234,45 @@ function SearchResults({ term }: { term: string }) {
         </>
       )}
 
-      {(!!artists.data?.length || !!dzArtists.data?.length) && (
+      {(!!lista(artists.data).length || !!lista(dzArtists.data).length) && (
         <>
           <SectionTitle>Artistas</SectionTitle>
           <Shelf>
-            {(artists.data ?? []).slice(0, 8).map((a) => (
+            {(lista(artists.data)).slice(0, 8).map((a) => (
               <Tile key={`au:${a.id}`} round width={104} title={a.name} subtitle={`${a.tracks} faixas`} uri={a.artwork} onPress={() => go('audio', 'artist', { id: a.id, name: a.name })} />
             ))}
-            {(dzArtists.data ?? []).slice(0, 6).map((a) => (
+            {(lista(dzArtists.data)).slice(0, 6).map((a) => (
               <Tile key={`dz:${a.id}`} round width={104} title={a.title} subtitle="Amostras, Deezer" uri={a.artwork} onPress={() => go('audio', 'dzartist', { id: a.id, name: a.title })} />
             ))}
           </Shelf>
         </>
       )}
 
-      {(!!ia.data?.length || !!dzAlbums.data?.length) && (
+      {(!!lista(ia.data).length || !!lista(dzAlbums.data).length) && (
         <>
           <SectionTitle>Álbuns</SectionTitle>
           <Shelf>
-            {(ia.data ?? []).slice(0, 8).map((a) => (
+            {(lista(ia.data)).slice(0, 8).map((a) => (
               <Tile key={`ia:${a.identifier}`} title={a.title} subtitle={`${firstOf(a.creator) || 'Netlabel'}, livre`} uri={albumArt(a.identifier)} onPress={() => go('audio', 'album', { id: a.identifier })} />
             ))}
-            {(dzAlbums.data ?? []).slice(0, 6).map((a) => (
+            {(lista(dzAlbums.data)).slice(0, 6).map((a) => (
               <Tile key={`dz:${a.id}`} title={a.title} subtitle={`${a.subtitle}, amostras`} uri={a.artwork} onPress={() => go('audio', 'dzalbum', { id: a.id, title: a.title })} />
             ))}
           </Shelf>
         </>
       )}
 
-      {!!lists.data?.length && (
+      {!!lista(lists.data).length && (
         <>
           <SectionTitle>Listas</SectionTitle>
-          <PlaylistShelf items={lists.data.slice(0, 10)} />
+          <PlaylistShelf items={lista(lists.data).slice(0, 10)} />
         </>
       )}
 
-      {!!dz.data?.length && (
+      {!!lista(dz.data).length && (
         <>
           <SectionTitle>{`Deezer, ${SAMPLE_LABEL.toLowerCase()}`}</SectionTitle>
-          <TrackRows tracks={dz.data.slice(0, 6)} />
+          <TrackRows tracks={lista(dz.data).slice(0, 6)} />
         </>
       )}
 

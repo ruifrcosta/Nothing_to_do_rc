@@ -3,7 +3,8 @@ import { View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
 
 /** Capa gerada em pontos a partir de um texto: identidade própria, sem imagens externas. */
-export function DotArt({ seed, size = 56, dots = 6 }: { seed: string; size?: number; dots?: number }) {
+export function DotArt({ seed: seedIn, size = 56, dots = 6 }: { seed?: string | number | null; size?: number; dots?: number }) {
+  const seed = String(seedIn ?? "");
   const { theme } = useTheme();
   let h = 2166136261;
   for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);

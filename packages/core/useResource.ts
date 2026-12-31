@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getCached } from './http';
+import { load as lerGuardado, save as guardar } from './storage';
+
+/**
+ * Cópia do resultado já tratado (o que load() devolveu), guardada à parte da cache HTTP. A cache HTTP guarda a
+ * resposta crua da fonte, com outra forma: mostrá-la no lugar dos dados tratados partia ecrãs (por exemplo, a
+ * pesquisa da Música recebia um objecto onde esperava uma lista).
+ */
+const chaveCopia = (url: string) => `recurso:v1:${url}`;
+async function lerCopia<T>(url: string): Promise<T | null> {
+  const c = await lerGuardado<{ data: T } | null>(chaveCopia(url), null);
+  return c && c.data != null ? c.data : null;
+}
 
 export type Source = 'live' | 'cache' | 'offline';
 export type ResourceState<T> = {
@@ -40,7 +51,7 @@ export function useResource<T>({ load, cacheUrl, offline, deps = [], enabled = t
     let settled = false;
     setState((s) => (fresh || s.data == null ? { ...s, status: 'loading', error: null, refreshing: false } : { ...s, error: null, refreshing: true }));
     // A cópia guardada lê-se ao mesmo tempo que a fonte; só se mostra se a fonte ainda não respondeu.
-    const early = cacheUrl ? getCached<T>(cacheUrl).catch(() => null) : Promise.resolve(null);
+    const early = cacheUrl ? lerCopia<T>(cacheUrl).catch(() => null) : Promise.resolve(null);
     if (cacheUrl) {
       early.then((cached) => {
         if (settled || id !== run.current || cached == null) return;
@@ -50,6 +61,7 @@ export function useResource<T>({ load, cacheUrl, offline, deps = [], enabled = t
     try {
       const data = await load();
       settled = true;
+      if (cacheUrl && data != null) guardar(chaveCopia(cacheUrl), { data }).catch(() => {});
       if (id === run.current) setState({ status: 'ready', data, source: 'live', error: null, refreshing: false });
     } catch (e: any) {
       settled = true;

@@ -29,7 +29,7 @@ export const fmtLong = (s: number) => {
 export const openLink = (url?: string) => { if (url) openInside(url); };
 
 /** Capa com cantos arredondados; sem imagem (ou se falhar), arte em pontos com a mesma medida. */
-export function Cover({ uri, seed, width, ratio = 1, radius = 14 }: { uri?: string; seed: string; width: number; ratio?: number; radius?: number }) {
+export function Cover({ uri, seed, width, ratio = 1, radius = 14 }: { uri?: string; seed?: string | null; width: number; ratio?: number; radius?: number }) {
   const { theme } = useTheme();
   const [failed, setFailed] = useState<string | null>(null);
   const height = Math.round(width / ratio);

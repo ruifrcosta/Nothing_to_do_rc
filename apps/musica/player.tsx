@@ -165,6 +165,8 @@ export function PlayerScreen({ params }: ScreenProps) {
   }, []);
 
   const collapse = () => (depth > 1 ? back() : go('audio'));
+  // Hooks antes de qualquer retorno antecipado: o ecrã alterna entre vazio e com faixa.
+  const radioOn = useQueueExtender();
 
   if (!p.track) {
     return (
@@ -181,7 +183,6 @@ export function PlayerScreen({ params }: ScreenProps) {
   const upcoming = p.queue.slice(p.index + 1);
   const src = trackSource(t);
   const fg = theme.ink;
-  const radioOn = useQueueExtender();
   const fav = L.isFav(t.id);
   const status = p.reconnecting ? `Sem sinal. A ligar de novo, tentativa ${p.reconnecting} de ${maxRetries(t.kind)}`
     : p.buffering ? 'A carregar' : live ? (p.playing ? 'Em directo' : 'Em pausa') : '';
