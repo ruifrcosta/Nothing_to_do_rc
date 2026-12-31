@@ -10,10 +10,10 @@ import { OLMS_JS, OL_JS } from './vendor/openlayers';
 const WebView = RNWebView as unknown as React.ComponentType<any>;
 
 /*
- * Mapa do NOTHING: OpenLayers numa WebView, com os estilos vectoriais públicos do OpenFreeMap
+ * Mapa do FDAIE: OpenLayers numa WebView, com os estilos vectoriais públicos do OpenFreeMap
  * (sem chave, sem registo, sem cookies). Positron no tema claro, Dark no escuro.
  * Desenha em Canvas 2D, sem WebGL: o WebGL na WebView corre dentro do processo da app e, em alguns
- * telefones (por exemplo Samsung com Android 16 ou superior), um erro do controlador gráfico fechava o NOTHING.
+ * telefones (por exemplo Samsung com Android 16 ou superior), um erro do controlador gráfico fechava o FDAIE.
  * As bibliotecas vêm embutidas na app (vendor/openlayers.ts), por isso o mapa não depende de CDNs.
  * Marcadores em pontos na cor de destaque, a posição da pessoa e a rota de carro. A câmara só se move
  * quando o ecrã pede (voar para um lugar, enquadrar resultados), para não saltar a cada actualização.
@@ -173,7 +173,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ center, m
     <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg }]} accessibilityLabel={`Mapa com ${markers.length} lugares`}>
       <WebView
         key={attempt}
-        // Se o processo da página cair, recarrega o mapa em vez de fechar o NOTHING.
+        // Se o processo da página cair, recarrega o mapa em vez de fechar o FDAIE.
         onRenderProcessGone={() => setAttempt((a: number) => a + 1)}
         ref={web}
         source={source}
@@ -181,7 +181,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ center, m
         javaScriptEnabled
         domStorageEnabled
         setSupportMultipleWindows={false}
-        // Ligações do mapa (atribuição dos dados) abrem no visualizador do NOTHING em vez de substituir o mapa.
+        // Ligações do mapa (atribuição dos dados) abrem no visualizador do FDAIE em vez de substituir o mapa.
         onShouldStartLoadWithRequest={(r: { url: string; isTopFrame?: boolean }) => {
           if (r.isTopFrame === false || /^(about|data|blob):/i.test(r.url) || r.url.startsWith('https://nothing.local/')) return true;
           openInside(r.url);

@@ -2,8 +2,8 @@
   "id": "com.osam.nothing.store",
   "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
   "author": "ruifrcosta",
-  "name": "NOTHING Store",
+  "name": "Loja FDAIE",
   "preferredApkIndex": 0,
-  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING NOTHING Store \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-store\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Store\"}",
+  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Loja FDAIE \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-store\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"Loja FDAIE\"}",
   "overrideSource": "GitHub"
 }

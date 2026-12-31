@@ -19,6 +19,10 @@
     "1.0.4": {
       "pt-PT": "Interface revista no sistema de desenho do FDAIE: confirmações e avisos com as cores do tema, interruptores e controlos iguais em todas as apps, espaços na mesma escala e alvos de toque maiores.",
       "en-US": "Interface rebuilt on the FDAIE design system: themed confirmations and notices, the same switches and controls in every app, consistent spacing and larger touch targets."
+    },
+    "1.1.0": {
+      "pt-PT": "Estantes A ler, Quero ler e Lidos, com o livro a passar para Lidos na última página. Páginas lidas por dia e dias seguidos a ler. Toque longo num livro para o guardar em Quero ler.",
+      "en-US": "Shelves for Reading, Want to read and Read, with the book moving to Read on the last page. Pages read per day and reading streak. Long press a book to save it to Want to read."
     }
   }
 }

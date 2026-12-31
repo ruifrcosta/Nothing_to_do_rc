@@ -117,9 +117,17 @@ Nada disto foi feito. Passos propostos, no projecto Neon "FDAIE" (Postgres 18, e
 * Pesquisa completa com páginas (`pesquisa`).
 * A Jikan aceita 3 pedidos por segundo e 60 por minuto: os pedidos são espaçados e uma recusa põe a fonte em pausa (`apps/anime/api.ts`).
 
+## Letras
+
+* Botão Letra no ecrã A tocar (só faixas com artista e título). Abre uma folha com a letra: com tempos, rola sozinha e marca a linha cantada; tocar numa linha salta para esse momento; depois de rolar à mão, espera 4 segundos antes de voltar a seguir a música. Sem tempos, mostra a letra simples com essa indicação.
+* Fonte: LRCLIB (`https://lrclib.net/api/get` e, sem resultado, `/api/search`), pedida só quando a pessoa abre a folha; a cópia fica no telefone (useResource com `cacheUrl`) e serve sem rede.
+* Lógica pura em `packages/services/musica/letras.ts` (LRC com várias etiquetas, desvio, etiquetas de palavra, linha activa por procura binária, limpeza do título, escolha do melhor resultado); pedido em `apps/musica/letraRede.ts`; folha em `apps/musica/letra.tsx`.
+* Ideias do Void Player (MIT) e do PixelPlayer (GPL-3.0, só ideia). Código escrito de raiz, sem cópia.
+* Ferramentas do FDAIE: `musica.letra.ver` (excerto e abrir o leitor) e `musica.temporizador.definir` (minutos ou fim da faixa, com desfazer).
+
 ## Testes
 
-`__tests__/musica-catalogo.test.ts` (licenças, normalizadores, servidores com recurso, cursor, agregador com pedidos simulados, rádio, géneros), `__tests__/musica-transferencias.test.ts` (máquina de estados), `__tests__/catalogo-funcao.test.ts` (função com catálogo e cache simulados), `__tests__/anime-jikan.test.ts`.
+`__tests__/musica-catalogo.test.ts` (licenças, normalizadores, servidores com recurso, cursor, agregador com pedidos simulados, rádio, géneros), `__tests__/musica-transferencias.test.ts` (máquina de estados), `__tests__/catalogo-funcao.test.ts` (função com catálogo e cache simulados), `__tests__/anime-jikan.test.ts`, `__tests__/musica-letras.test.ts` (LRC, linha activa, pedido e escolha no LRCLIB).
 
 ## Falta confirmar no telefone
 

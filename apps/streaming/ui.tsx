@@ -1,7 +1,7 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, FlatList, Image, Platform, Pressable, StyleSheet, View, useWindowDimensions, type ListRenderItem } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
-import { Dot, DotArt, T, tap, MEDIA } from '@nothing/ui/componentes';
+import { Button, Dot, DotArt, T, tap, MEDIA } from '@nothing/ui/componentes';
 import { DUR, EASE_OUT, isReduced } from '@nothing/ui/motion';
 import { PlayGlyph } from '@nothing/services/media/audioUi';
 import type { Person } from './sources';
@@ -109,9 +109,10 @@ export function PosterRow({ title, tiles, wide = false, loading, error, onRetry,
       </View>
       {!!hint && <T size={13} muted>{hint}</T>}
       {loading && !tiles.length ? <SkeletonRow wide={wide} /> : error && !tiles.length ? (
-        <Pressable onPress={onRetry ? () => { tap('select'); onRetry(); } : undefined} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center' }}>
-          <T size={14} muted>{`${error} ${onRetry ? 'Tocar para tentar de novo.' : ''}`}</T>
-        </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }} accessibilityLiveRegion="polite">
+          <T size="apoio" muted style={{ flex: 1 }} numberOfLines={2}>{String(error).replace(/\s*(Tente de novo|Verifique a internet)\.?\s*$/i, '').trim() || 'A fonte não respondeu.'}</T>
+          {!!onRetry && <Button kind="ghost" size="s" label="Tentar de novo" onPress={onRetry} />}
+        </View>
       ) : (
         <FlatList
           horizontal

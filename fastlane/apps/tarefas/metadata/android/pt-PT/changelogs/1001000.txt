@@ -1,0 +1,1 @@
+Prioridade com bandeira e nome, Passar as atrasadas para hoje num toque com Desfazer, a app volta à última vista e o FDAIE passa as atrasadas para outro dia.

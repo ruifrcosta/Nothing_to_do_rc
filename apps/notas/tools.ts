@@ -4,6 +4,8 @@ import { registerTool, type ToolResult } from '@nothing/services/agente/tools';
 import { getNotes, newNote, preview, removeNote, upsertNote, type Note } from '@nothing/services/productivity/notesStore';
 import { foldKeep, matches, snippet } from './logic';
 import { registarFonte } from '@nothing/services/agente/indice';
+import { apagarParaLixo, desfazerApagar, lerLixo, restaurarDoLixo } from './lixo';
+import { prazoLixo } from './logic';
 
 const APP = 'notes';
 const MAX_BODY = 4000;
@@ -111,6 +113,60 @@ registerTool({
     const next: Note = { ...n, body: n.body.trim() ? `${n.body.replace(/\s+$/, '')}\n${add}` : add, updatedAt: Date.now() };
     upsertNote(next);
     return ok(`Texto juntado à nota "${titleOf(n)}".`, { id: n.id }, async () => { upsertNote(before); });
+  },
+});
+
+registerTool({
+  name: 'notas.nota.remover',
+  app: APP,
+  description: 'Move uma nota para o Lixo das Notas, onde fica 30 dias e pode ser restaurada.',
+  params: {
+    id: { type: 'string', description: 'Identificador da nota.' },
+    titulo: { type: 'string', description: 'Título da nota, se não souber o identificador.' },
+  },
+  risk: 'write',
+  run: async (a) => {
+    const notes = await notesOrNull();
+    if (!notes) return fail(UNAVAILABLE);
+    const n = findNote(notes, a.id, a.titulo);
+    if (!n) return fail('Não encontrei essa nota.');
+    const removida = await apagarParaLixo(n.id);
+    if (!removida) return fail('Não foi possível apagar a nota.');
+    return ok(`Nota "${titleOf(n)}" movida para o Lixo. Fica lá 30 dias.`, { id: n.id }, async () => { desfazerApagar(removida); });
+  },
+});
+
+registerTool({
+  name: 'notas.lixo.listar',
+  app: APP,
+  description: 'Lista as notas que estão no Lixo, com os dias que faltam para saírem de vez.',
+  params: {},
+  risk: 'read',
+  run: async () => {
+    const l = await lerLixo();
+    if (!l.length) return ok('O Lixo das Notas está vazio.', { notas: [] });
+    const agora = Date.now();
+    const notas = l.slice(0, 20).map((e) => ({ id: e.nota.id, titulo: titleOf(e.nota), apagada: e.apagadaEm, prazo: prazoLixo(e.apagadaEm, agora) }));
+    return ok(`${l.length} nota${l.length === 1 ? '' : 's'} no Lixo: ${notas.map((n) => n.titulo).join('; ')}.`, { notas, open: { module: APP, screen: 'lixo', params: {} } });
+  },
+});
+
+registerTool({
+  name: 'notas.nota.restaurar',
+  app: APP,
+  description: 'Restaura uma nota do Lixo, pelo identificador ou pelo título.',
+  params: {
+    id: { type: 'string', description: 'Identificador da nota (de notas.lixo.listar).' },
+    titulo: { type: 'string', description: 'Título da nota, se não souber o identificador.' },
+  },
+  risk: 'write',
+  run: async (a) => {
+    const l = await lerLixo();
+    const e = findNote(l.map((x) => x.nota), a.id, a.titulo);
+    if (!e) return fail('Essa nota não está no Lixo.');
+    const n = await restaurarDoLixo(e.id);
+    if (!n) return fail('Não foi possível restaurar a nota.');
+    return ok(`Nota "${titleOf(n)}" restaurada.`, { id: n.id, open: { module: APP, screen: 'ver', params: { id: n.id } } }, async () => { await apagarParaLixo(n.id); });
   },
 });
 

@@ -10,7 +10,7 @@ import { getHealth } from './connect';
 import { ME_AREAS, type MeArea, type MeSnapshot, type Num } from './insights';
 
 /*
- * Junta os dados do próprio utilizador no NOTHING para a Visão 360. Só lê (nunca cria contas ou listas
+ * Junta os dados do próprio utilizador no FDAIE para a Visão 360. Só lê (nunca cria contas ou listas
  * nas outras apps) e só no telefone. As preferências ficam em health:me (fora da sincronização).
  */
 

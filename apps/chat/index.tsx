@@ -113,7 +113,7 @@ function NewConversation() {
       <Card>
         <Row title="Criar grupo" subtitle="Conversa com várias pessoas" onPress={() => go('chat', 'group')} />
         <Row title="Perto de mim" subtitle="Sem internet e sem custo, com telefones até algumas dezenas de metros" onPress={() => go('chat', 'nearby')} />
-        <Row title={`O seu código: ${me.code}`} subtitle="Partilhe para que o encontrem" onPress={() => { Share.share({ message: `Fale comigo nas Conversas do NOTHING. O meu código é ${me.code}.` }).catch(() => {}); }} />
+        <Row title={`O seu código: ${me.code}`} subtitle="Partilhe para que o encontrem" onPress={() => { Share.share({ message: `Fale comigo nas Conversas do FDAIE. O meu código é ${me.code}.` }).catch(() => {}); }} />
       </Card>
     </Screen>
   );
@@ -211,7 +211,7 @@ function Account() {
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               <Button kind="ghost" label="Editar perfil" onPress={() => setEditing(true)} />
-              <Button kind="ghost" label="Partilhar código" onPress={() => { Share.share({ message: `Fale comigo nas Conversas do NOTHING. O meu código é ${me.code}.` }).catch(() => {}); }} />
+              <Button kind="ghost" label="Partilhar código" onPress={() => { Share.share({ message: `Fale comigo nas Conversas do FDAIE. O meu código é ${me.code}.` }).catch(() => {}); }} />
             </View>
           </View>
         )}

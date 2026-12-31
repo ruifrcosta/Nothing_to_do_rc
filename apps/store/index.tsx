@@ -120,7 +120,7 @@ function StoreHome() {
   const refreshing = s.status === 'ready' && s.refreshing;
 
   return (
-    <Screen title="Loja" subtitle="Apps livres e as apps do NOTHING" onRefresh={() => loadCatalog(true)} refreshing={refreshing}
+    <Screen title="Loja FDAIE" subtitle="Apps livres e as apps do FDAIE" onRefresh={() => loadCatalog(true)} refreshing={refreshing}
       right={<AccaoTopo icon="ajustes" label="Definições da loja" onPress={() => go('store', 'definicoes')} />}>
       <Card tone="invert">
         <Dot size={34} color={theme.onInvert}>{c ? String(apps.length) : 'F-Droid'}</Dot>
@@ -137,7 +137,7 @@ function StoreHome() {
         </Group>
       )}
 
-      <SectionTitle>Apps NOTHING</SectionTitle>
+      <SectionTitle>Apps FDAIE</SectionTitle>
       <Group>
         {own.slice(0, 5).map((m, i, arr) => (
           <Line key={m.id} last={i === arr.length - 1} title={m.title} subtitle={m.tagline}
@@ -145,7 +145,7 @@ function StoreHome() {
             right={<T size={13} weight="600" muted>Abrir</T>} onPress={() => go(m.id)} />
         ))}
       </Group>
-      <Button kind="ghost" label={`Todas as apps NOTHING e ícones (${own.length})`} onPress={() => go('store', 'nothing')} style={{ alignSelf: 'flex-start' }} />
+      <Button kind="ghost" label={`Todas as apps FDAIE e ícones (${own.length})`} onPress={() => go('store', 'nothing')} style={{ alignSelf: 'flex-start' }} />
       <NothingAppsSection />
 
       <CatalogGate>
@@ -164,7 +164,7 @@ function StoreHome() {
                 </Group>
               </>
             )}
-            <T size={12} muted>As apps vêm de repositórios públicos de software livre. O NOTHING confirma o SHA-256 de cada ficheiro antes de o entregar ao Android, e o Android verifica a assinatura nas actualizações.</T>
+            <T size={12} muted>As apps vêm de repositórios públicos de software livre. A Loja FDAIE confirma o SHA-256 de cada ficheiro antes de o entregar ao Android, e o Android verifica a assinatura nas actualizações.</T>
           </>
         )}
       </CatalogGate>
@@ -211,7 +211,7 @@ function StoreSearch({ params }: ScreenProps) {
       <SearchField placeholder="Nome, função ou categoria" value={text} onChangeText={setText} onSubmit={(v) => setQ(v.trim())} />
       {own.length > 0 && (
         <>
-          <SectionTitle>Apps NOTHING</SectionTitle>
+          <SectionTitle>Apps FDAIE</SectionTitle>
           <Group>
             {own.map((m, i) => (
               <Line key={m.id} last={i === own.length - 1} title={m.title} subtitle={m.tagline}
@@ -244,14 +244,14 @@ function InstallArea({ app }: { app: StoreApp }) {
   const run = () => {
     const r = startInstall(target);
     if (r === 'permission') {
-      alerta('Autorizar instalações', 'Para instalar apps, o Android pede que autorize o NOTHING em Instalar apps desconhecidas. Depois volte e toque em Instalar outra vez.', [
+      alerta('Autorizar instalações', 'Para instalar apps, o Android pede que autorize esta app em Instalar apps desconhecidas. Depois volte e toque em Instalar outra vez.', [
         { text: 'Agora não', style: 'cancel' },
         { text: 'Abrir definição', onPress: openInstallPermission },
       ]);
     } else if (r === 'busy') {
       alerta('Outra instalação em curso', 'Espere que a instalação actual termine e tente de novo.');
     } else if (r === 'unavailable') {
-      alerta('Instalação indisponível', 'Esta versão do NOTHING ainda não instala apps. Actualize o NOTHING.');
+      alerta('Instalação indisponível', 'Esta versão ainda não instala apps. Actualize a app.');
     }
   };
   const remove = () => {
@@ -416,14 +416,14 @@ function StoreUpdates() {
   );
 }
 
-// ---------- apps NOTHING
+// ---------- apps FDAIE
 
 function NothingApps() {
   const { theme } = useTheme();
   const { go } = useNav();
   const own = getModules().filter((m) => m.id !== 'store');
   return (
-    <Screen title="Apps NOTHING" subtitle={`${own.length} apps, já instaladas`}>
+    <Screen title="Apps FDAIE" subtitle={`${own.length} apps, já instaladas`}>
       <ModuleIconSettings />
       <SectionTitle>Abrir</SectionTitle>
       <Group>
@@ -483,9 +483,9 @@ function StoreSettings() {
 
 registerModule({
   id: 'store',
-  title: 'Loja',
+  title: 'Loja FDAIE',
   glyph: 'S',
-  tagline: 'Apps livres do F-Droid e as apps do NOTHING',
+  tagline: 'Apps livres do F-Droid e as apps do FDAIE',
   order: 19,
   screens: { index: StoreHome, lista: StoreList, pesquisa: StoreSearch, app: StoreAppPage, actualizacoes: StoreUpdates, nothing: NothingApps, definicoes: StoreSettings },
   search: async (q) => {

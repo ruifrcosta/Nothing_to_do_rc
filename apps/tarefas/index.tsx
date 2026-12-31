@@ -15,23 +15,13 @@ import {
 import { parseQuick, type QuickToken } from './parse';
 import { Glyph, GlyphButton, Meter, Tabs, TimeSheet, useSnack, type GlyphName } from '@nothing/services/productivity/taskUi';
 import { AccaoTopo, AccoesTopo } from '@nothing/services/ui-apps/topo';
-import { byDue, dayProgress, listName, listProgress, listSections, searchTasks, todaySections, upcomingSections, type Section } from './views';
+import { VIEW_KEY, byDue, dayProgress, listName, listProgress, listSections, overdue, priorityText, reschedule, searchTasks, todaySections, upcomingSections, type Section } from './views';
+import { load, save } from '@nothing/core/storage';
 import './tools';
 import './metrics';
 
 type Tab = 'hoje' | 'proximos' | 'listas';
 const isTab = (v: unknown): v is Tab => v === 'hoje' || v === 'proximos' || v === 'listas';
-
-/** Pontos de prioridade: um a três, o mais alto na cor de destaque. */
-function PriorityDots({ p }: { p: Priority }) {
-  const { theme } = useTheme();
-  if (!p) return null;
-  return (
-    <View style={{ flexDirection: 'row', gap: 4 }} accessibilityLabel={`Prioridade ${PRIORITY_LABEL[p].toLowerCase()}`}>
-      {Array.from({ length: p }, (_, i) => <View key={i} style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: p === 3 ? theme.accent : theme.ink }} />)}
-    </View>
-  );
-}
 
 /**
  * Uma tarefa na lista. Ao tocar no círculo, o visto aparece e a linha fica riscada um instante
@@ -57,6 +47,8 @@ function TaskRow({ t, lists, showList, last, today, onDone, onDelete }: { t: Tas
   const listLabel = showList ? listName(lists, t.listId) : undefined;
   const subsDone = t.subtasks.filter((s) => s.done).length;
   const meta: { text: string; accent?: boolean; glyph?: GlyphName }[] = [];
+  // Prioridade com bandeira e nome: os três pontos de antes liam-se como um botão de mais opções.
+  if (t.priority && !t.done) meta.push({ text: priorityText(t.priority), accent: t.priority === 3, glyph: 'flag' });
   if (t.due) meta.push({ text: `${fmtDay(t.due)}${t.time ? ` às ${t.time}` : ''}`, accent: late, glyph: 'calendar' });
   else if (t.time) meta.push({ text: t.time, glyph: 'clock' });
   if (t.repeat !== 'none') meta.push({ text: REPEAT_LABEL[t.repeat].toLowerCase(), glyph: 'repeat' });
@@ -98,24 +90,30 @@ function TaskRow({ t, lists, showList, last, today, onDone, onDelete }: { t: Tas
               </View>
             ))}
           </View>
-          <View style={{ paddingTop: 8 }}><PriorityDots p={t.priority} /></View>
         </Pressable>
       </Animated.View>
     </SwipeRow>
   );
 }
 
-function SectionBlock({ s, lists, showList, today, onDone, onDelete, collapsible }: { s: Section; lists: TaskList[]; showList: boolean; today: string; onDone: (t: Task) => void; onDelete: (t: Task) => void; collapsible?: boolean }) {
+function SectionBlock({ s, lists, showList, today, onDone, onDelete, collapsible, action }: { s: Section; lists: TaskList[]; showList: boolean; today: string; onDone: (t: Task) => void; onDelete: (t: Task) => void; collapsible?: boolean; action?: { label: string; run: () => void } }) {
   const { theme } = useTheme();
   const [shut, setShut] = useState(!!collapsible);
   return (
     <View style={{ gap: 8 }}>
-      <Pressable disabled={!collapsible} onPress={() => { tap('select'); setShut((v) => !v); }} accessibilityRole={collapsible ? 'button' : 'header'} accessibilityLabel={`${s.title}, ${s.items.length}${collapsible ? (shut ? ', mostrar' : ', esconder') : ''}`}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32, marginTop: 8 }}>
-        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: s.tone === 'accent' ? theme.accent : s.tone === 'muted' ? theme.line : theme.ink }} />
-        <T size={13} weight="700" style={{ color: s.tone === 'accent' ? theme.accent : theme.muted, flex: 1 }}>{`${s.title}  ${s.items.length}`}</T>
-        {collapsible && <Glyph name={shut ? 'down' : 'up'} size={14} color={theme.muted} />}
-      </Pressable>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+        <Pressable disabled={!collapsible} onPress={() => { tap('select'); setShut((v) => !v); }} accessibilityRole={collapsible ? 'button' : 'header'} accessibilityLabel={`${s.title}, ${s.items.length}${collapsible ? (shut ? ', mostrar' : ', esconder') : ''}`}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32, flex: 1 }}>
+          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: s.tone === 'accent' ? theme.accent : s.tone === 'muted' ? theme.line : theme.ink }} />
+          <T size={13} weight="700" style={{ color: s.tone === 'accent' ? theme.accent : theme.muted, flex: 1 }}>{`${s.title}  ${s.items.length}`}</T>
+          {collapsible && <Glyph name={shut ? 'down' : 'up'} size={14} color={theme.muted} />}
+        </Pressable>
+        {action && (
+          <Pressable onPress={() => { tap('select'); action.run(); }} accessibilityRole="button" accessibilityLabel={action.label} hitSlop={12} style={{ minHeight: 44, justifyContent: 'center' }}>
+            <T size={13} weight="600">{action.label}</T>
+          </Pressable>
+        )}
+      </View>
       {!shut && (
         <Group>
           {s.items.map((t, i) => <TaskRow key={t.id} t={t} lists={lists} showList={showList} last={i === s.items.length - 1} today={today} onDone={onDone} onDelete={onDelete} />)}
@@ -136,7 +134,15 @@ function useTaskActions() {
     const removed = await removeTask(t.id);
     if (removed) snack.show('Tarefa apagada.', { label: 'Desfazer', run: () => { restoreTask(removed); } });
   };
-  return { snack, onDone, onDelete };
+  /** Passa as atrasadas para hoje, com Desfazer. Os lembretes acompanham (saveTask volta a marcá-los). */
+  const onReschedule = async (tasks: Task[], day: string) => {
+    const r = reschedule(tasks, tasks.map((t) => t.id), day);
+    if (!r.changed.length) return;
+    for (const t of r.changed) await saveTask(t);
+    tap('success');
+    snack.show(r.changed.length === 1 ? 'Passou para hoje.' : `${r.changed.length} tarefas passaram para hoje.`, { label: 'Desfazer', run: () => { r.before.forEach((t) => { saveTask(t); }); } });
+  };
+  return { snack, onDone, onDelete, onReschedule };
 }
 
 /**
@@ -214,12 +220,15 @@ function TasksHome() {
   const { theme } = useTheme();
   const { go } = useNav();
   const { tasks, lists, ready } = useTasks();
-  const [tabRaw, setTab] = useRouteState<string>('view', 'hoje');
+  const [tabRaw, setTabRaw] = useRouteState<string>('view', '');
+  // Volta à vista onde estava da última vez (Hoje, Próximos ou Listas).
+  useEffect(() => { if (!tabRaw) load<string>(VIEW_KEY, 'hoje').then((v) => setTabRaw(isTab(v) ? v : 'hoje')); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const tab: Tab = isTab(tabRaw) ? tabRaw : 'hoje';
+  const setTab = (v: Tab) => { setTabRaw(v); save(VIEW_KEY, v); };
   const [q, setQ] = useRouteState<string>('q', '');
   const [searchOn, setSearchOn] = useState(!!q);
   const [menu, setMenu] = useState(false);
-  const { snack, onDone, onDelete } = useTaskActions();
+  const { snack, onDone, onDelete, onReschedule } = useTaskActions();
   const today = todayISO();
 
   const today_ = useMemo(() => todaySections(tasks, today), [tasks, today]);
@@ -254,7 +263,7 @@ function TasksHome() {
         </AccoesTopo>} />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120, gap: 12 }}>
           <BigTitle title="Tarefas" moduleId="tasks" subtitle={searchOn ? undefined : prog.total ? `${prog.doneToday} de ${prog.total} feitas hoje${prog.left ? `, faltam ${prog.left}` : ''}` : 'Nada marcado para hoje'} />
-          {!searchOn && prog.total > 0 && <Meter value={prog.ratio} />}
+          {!searchOn && prog.doneToday > 0 && <Meter value={prog.ratio} />}
           {searchOn && <SearchField placeholder="Procurar em todas as tarefas" value={q} onChangeText={setQ} onSubmit={setQ} />}
           {searchOn ? (
             q.trim() ? (
@@ -268,7 +277,8 @@ function TasksHome() {
               {!ready && <Loading />}
               {ready && tab !== 'listas' && !sections.length && <EmptyState title={emptyFor[tab][0]} hint={emptyFor[tab][1]} />}
               {ready && sections.map((s) => (
-                <SectionBlock key={s.key} s={s} lists={lists} showList today={today} onDone={onDone} onDelete={onDelete} collapsible={s.key === 'feitas'} />
+                <SectionBlock key={s.key} s={s} lists={lists} showList today={today} onDone={onDone} onDelete={onDelete} collapsible={s.key === 'feitas'}
+                  action={s.key === 'atrasadas' ? { label: 'Passar para hoje', run: () => onReschedule(overdue(tasks, today), today) } : undefined} />
               ))}
               {ready && tab === 'listas' && <ListsOverview tasks={tasks} lists={lists} />}
             </>
@@ -327,7 +337,7 @@ function ListScreen({ params }: ScreenProps) {
   const { tasks, lists, ready } = useTasks();
   const id: string | null = typeof params.id === 'string' ? params.id : null;
   const list = id ? lists.find((l) => l.id === id) : undefined;
-  const { snack, onDone, onDelete } = useTaskActions();
+  const { snack, onDone, onDelete, onReschedule } = useTaskActions();
   const today = todayISO();
   const sections = useMemo(() => listSections(tasks, id, today), [tasks, id, today]);
   const p = listProgress(tasks, id);
@@ -344,7 +354,8 @@ function ListScreen({ params }: ScreenProps) {
             {p.total > 0 && <Meter value={p.ratio} />}
           </View>
           {!sections.length && <EmptyState title="Nada nesta lista" hint={`Escreva em baixo. Noutra vista, use #${name.toLowerCase().replace(/\s+/g, '')} para pôr uma tarefa aqui.`} />}
-          {sections.map((s) => <SectionBlock key={s.key} s={s} lists={lists} showList={false} today={today} onDone={onDone} onDelete={onDelete} collapsible={s.key === 'feitas'} />)}
+          {sections.map((s) => <SectionBlock key={s.key} s={s} lists={lists} showList={false} today={today} onDone={onDone} onDelete={onDelete} collapsible={s.key === 'feitas'}
+            action={s.key === 'atrasadas' ? { label: 'Passar para hoje', run: () => onReschedule(s.items, today) } : undefined} />)}
         </ScrollView>
         <QuickAdd lists={lists} defaults={{ listId: id }} onAdded={(t, warn) => { if (warn) snack.show(`Tarefa guardada sem lembrete. ${warn}`); }} />
         {snack.node}

@@ -710,7 +710,7 @@ function ConversationInner({ params }: ScreenProps) {
             </Card>
           ))}
           {missing.length > 0 && <T size={13} muted>{`${missing.map((o) => o.profiles?.display_name ?? 'Alguém').join(', ')} ainda não tem a versão com cifra. Antes de enviar sem cifra, a app pergunta.`}</T>}
-          {e2e.status === 'no-random' && <T size={13} muted>Este telefone ainda não consegue cifrar mensagens. Actualize o NOTHING.</T>}
+          {e2e.status === 'no-random' && <T size={13} muted>Este telefone ainda não consegue cifrar mensagens. Actualize a app.</T>}
           {!!conv?.disappear_seconds && <T size={13} muted style={{ alignSelf: 'center' }}>{`Mensagens temporárias ligadas: ${disappearLabel(conv.disappear_seconds)}.`}</T>}
           {conv?.is_group && unreadCount >= SUMMARY_MIN_MESSAGES && (
             <Pressable onPress={runSummary} accessibilityRole="button" style={{ alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.accent, marginVertical: 8 }}>
@@ -1331,7 +1331,7 @@ function ThemeSheet({ visible, onClose, current, onPick }: { visible: boolean; o
         <T size={12} muted>Só muda esta conversa, neste telefone.</T>
         <ScrollView style={{ maxHeight: 420 }}>
           <Chips>
-            <Chip label="O do NOTHING" active={!current} onPress={() => onPick(null)} />
+            <Chip label="O do FDAIE" active={!current} onPress={() => onPick(null)} />
             {TEMAS.map((t) => <Chip key={t.id} label={t.nome} active={current === t.id} onPress={() => onPick(t.id)} />)}
           </Chips>
         </ScrollView>

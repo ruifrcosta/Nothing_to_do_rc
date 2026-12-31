@@ -5,7 +5,7 @@ import { registerModule, type ScreenProps } from '@nothing/core/registry';
 import { useBackIntercept, useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { load, save } from '@nothing/core/storage';
-import { BigTitle, ScreenBar, Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Screen, SearchField, Sheet, T, tap, alerta } from '@nothing/ui/componentes';
+import { BigTitle, ScreenBar, Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Row, Screen, SearchField, Sheet, T, tap, alerta, aviso } from '@nothing/ui/componentes';
 import { exportAndOffer, textToHtml } from '@nothing/services/pdf/native';
 import { usePdfViewerLink } from '@nothing/services/pdf/useViewer';
 import { PHOTO_ERROR, takePhoto } from '@nothing/services/camara';
@@ -16,7 +16,8 @@ import {
   COLOR_LABEL, checklistCount, findNote, getNotes, newNote, preview, removeNote, saveFolders, toggleCheckLine, upsertNote, useNotes,
   type Folder, type Note, type NoteColor,
 } from '@nothing/services/productivity/notesStore';
-import { applyFormat, cleanPhotos, continueList, highlightParts, masonry, matches, noteWeight, snippet, wordCount, type Format, type Sel } from './logic';
+import { ORDEM_NOME, applyFormat, cleanPhotos, continueList, highlightParts, masonry, matches, noteWeight, ordenarNotas, prazoLixo, snippet, tituloCopia, wordCount, type Format, type Ordem, type Sel } from './logic';
+import { apagarDeVez, apagarParaLixo, desfazerApagar, esvaziarLixo, restaurarDoLixo, useLixo } from './lixo';
 import './tools';
 
 function useColor() {
@@ -89,6 +90,17 @@ function Rich({ body, onToggle }: { body: string; onToggle?: (line: number) => v
     </View>
   );
 }
+
+/** Cópia da nota, com o mesmo texto, cor, pasta e etiquetas, e "(cópia)" no título. */
+function duplicar(n: Note) {
+  const titulos = getNotesNow().map((x) => x.title);
+  const copia = newNote({ title: tituloCopia(n.title || preview(n.body), titulos), body: n.body, color: n.color, folderId: n.folderId, tags: [...n.tags], pinned: false });
+  upsertNote(copia);
+  tap('success');
+  aviso('Nota duplicada');
+}
+let notasAgora: Note[] = [];
+const getNotesNow = () => notasAgora;
 
 async function shareNote(n: Note) {
   try { await Share.share({ title: n.title || 'Nota', message: n.title ? `${n.title}\n\n${n.body}` : n.body }); } catch {}
@@ -196,8 +208,9 @@ function NoteSheet({ note, folders, onClose, onDelete }: { note: Note | null; fo
             <Button kind="ghost" label="Partilhar" onPress={() => { shareNote(note); onClose(); }} style={{ flex: 1 }} />
             <Button kind="ghost" label="Exportar PDF" onPress={() => { exportNote(note); onClose(); }} style={{ flex: 1 }} />
           </View>
+          <Button kind="ghost" label="Duplicar" onPress={() => { onClose(); duplicar(note); }} />
           {folders.length === 0 && <Button kind="ghost" label="Criar uma pasta" onPress={() => { onClose(); go('notes', 'pastas'); }} />}
-          <Button kind="ghost" label="Apagar" onPress={() => { onClose(); onDelete(note); }} />
+          <Button kind="danger" label="Mover para o Lixo" onPress={() => { onClose(); onDelete(note); }} />
         </>
       )}
     </Sheet>
@@ -214,22 +227,30 @@ function NotesHome() {
   const [folder, setFolder] = useRouteState('folder', '');
   const [tag, setTag] = useRouteState('tag', '');
   const [grid, setGrid] = useState(true);
+  const [ordem, setOrdem] = useState<Ordem>('editada');
+  const [ordemAberta, setOrdemAberta] = useState(false);
   const [sel, setSel] = useState<Note | null>(null);
+  const lixo = useLixo();
   const snack = useSnack();
-  useEffect(() => { load<boolean>('notes:grid', true).then((v) => setGrid(v !== false)); }, []);
+  notasAgora = notes;
+  useEffect(() => {
+    load<boolean>('notes:grid', true).then((v) => setGrid(v !== false));
+    load<Ordem>('notes:ordem', 'editada').then((v) => { if (v === 'criada' || v === 'titulo' || v === 'editada') setOrdem(v); });
+  }, []);
   const toggleView = () => { const v = !grid; setGrid(v); save('notes:grid', v); };
+  const escolherOrdem = (o: Ordem) => { tap('select'); setOrdem(o); save('notes:ordem', o); setOrdemAberta(false); };
 
   const tags = useMemo(() => [...new Set(notes.flatMap((n) => n.tags))].sort(), [notes]);
   const list = useMemo(() => notes
-    .filter((n) => (!folder || n.folderId === folder) && (!tag || n.tags.includes(tag)) && (!q || matches(`${n.title}\n${n.body}\n${n.tags.join(' ')}`, q)))
-    .sort((a, b) => b.updatedAt - a.updatedAt), [notes, folder, tag, q]);
-  const pinned = list.filter((n) => n.pinned);
-  const rest = list.filter((n) => !n.pinned);
+    .filter((n) => (!folder || n.folderId === folder) && (!tag || n.tags.includes(tag)) && (!q || matches(`${n.title}\n${n.body}\n${n.tags.join(' ')}`, q))), [notes, folder, tag, q]);
+  const ordenada = useMemo(() => ordenarNotas(list, ordem), [list, ordem]);
+  const pinned = ordenada.filter((n) => n.pinned);
+  const rest = ordenada.filter((n) => !n.pinned);
   const cols = width >= 700 ? 3 : 2;
 
-  const del = (n: Note) => {
-    const removed = removeNote(n.id);
-    if (removed) snack.show('Nota apagada.', { label: 'Desfazer', run: () => upsertNote(removed) });
+  const del = async (n: Note) => {
+    const removed = await apagarParaLixo(n.id);
+    if (removed) snack.show('Nota no Lixo.', { label: 'Desfazer', run: () => desfazerApagar(removed) });
   };
   const pin = (n: Note) => { upsertNote({ ...n, pinned: !n.pinned }); snack.show(n.pinned ? 'Nota desafixada.' : 'Nota fixada no topo.'); };
   const open = (n: Note) => go('notes', 'ver', { id: n.id });
@@ -247,10 +268,15 @@ function NotesHome() {
       {items.map((n, i) => <NoteLine key={n.id} n={n} q={q} folders={folders} last={i === items.length - 1} onOpen={() => open(n)} onMenu={() => setSel(n)} onPin={() => pin(n)} onDelete={() => del(n)} />)}
     </Group>
   );
-  const label = (t: string, count: number) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }} accessibilityRole="header">
+  const label = (t: string, count: number, ordenar?: boolean) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
       <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />
-      <T size={13} weight="700" muted>{`${t}  ${count}`}</T>
+      <T size={13} weight="700" muted style={{ flex: 1 }} accessibilityRole="header">{`${t}  ${count}`}</T>
+      {ordenar && (
+        <Pressable onPress={() => { tap('select'); setOrdemAberta(true); }} accessibilityRole="button" accessibilityLabel={`Ordem: ${ORDEM_NOME[ordem]}. Mudar a ordem`} hitSlop={12} style={{ minHeight: 44, justifyContent: 'center' }}>
+          <T size={13} weight="600">{ordem === 'titulo' ? 'A a Z' : ordem === 'criada' ? 'Criadas' : 'Editadas'}</T>
+        </Pressable>
+      )}
     </View>
   );
 
@@ -265,27 +291,71 @@ function NotesHome() {
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120, gap: 12 }}>
           <BigTitle title="Notas" moduleId="notes" subtitle={notes.length ? `${notes.length} ${notes.length === 1 ? 'nota' : 'notas'}, guardadas só no telefone` : 'Guardadas só no telefone'} />
           {notes.length > 0 && <SearchField placeholder="Procurar nas notas" value={q} onChangeText={setQ} onSubmit={setQ} />}
-          {(folders.length > 0 || notes.length > 0) && (
+          {folders.length > 0 && (
             <Chips>
               <Chip label="Todas" active={!folder} onPress={() => setFolder('')} />
-              {folders.map((f) => <Chip key={f.id} label={`${f.name}  ${notes.filter((n) => n.folderId === f.id).length}`} active={folder === f.id} onPress={() => setFolder(folder === f.id ? '' : f.id)} />)}
-              <Chip label="Nova pasta" onPress={() => go('notes', 'pastas')} />
+              {folders.map((f) => <Chip key={f.id} label={f.name} count={notes.filter((n) => n.folderId === f.id).length} active={folder === f.id} onPress={() => setFolder(folder === f.id ? '' : f.id)} />)}
             </Chips>
           )}
           {tags.length > 0 && <Chips>{tags.map((x) => <Chip key={x} label={`#${x}`} active={tag === x} onPress={() => setTag(tag === x ? '' : x)} />)}</Chips>}
           {!ready && <Loading />}
           {ready && !notes.length && <EmptyState title="Ainda sem notas" hint="Ideias, listas de compras, apontamentos de reuniões. Ficam guardados só no telefone." action={{ label: 'Escrever a primeira', onPress: () => go('notes', 'editar', {}) }} />}
           {ready && notes.length > 0 && !list.length && <EmptyState title="Nenhuma nota encontrada" hint="Experimente outra palavra ou retire o filtro." action={{ label: 'Limpar filtros', onPress: () => { setQ(''); setFolder(''); setTag(''); } }} />}
-          {pinned.length > 0 && label('Fixadas', pinned.length)}
+          {pinned.length > 0 && label('Fixadas', pinned.length, true)}
           {pinned.length > 0 && block(pinned)}
-          {rest.length > 0 && label(q ? 'Resultados' : pinned.length ? 'Outras' : 'Notas', rest.length)}
+          {rest.length > 0 && label(q ? 'Resultados' : pinned.length ? 'Outras' : 'Notas', rest.length, !pinned.length)}
           {rest.length > 0 && block(rest)}
-          {list.length > 0 && <T size={12} muted>{grid ? 'Mantenha uma nota premida para a fixar, mudar a cor ou apagar.' : 'Arraste para a direita para fixar e para a esquerda para apagar.'}</T>}
+          {list.length > 0 && <T size={12} muted style={{ paddingEnd: 72 }}>{grid ? 'Mantenha uma nota premida para a fixar, mudar a cor ou apagar.' : 'Arraste para a direita para fixar e para a esquerda para apagar.'}</T>}
+          {lixo.length > 0 && (
+            <Card>
+              <Row title="Lixo" subtitle={`${lixo.length} ${lixo.length === 1 ? 'nota' : 'notas'}, 30 dias para restaurar`} onPress={() => go('notes', 'lixo')} />
+            </Card>
+          )}
         </ScrollView>
         <Fab label="Nova nota" onPress={() => go('notes', 'editar', { folderId: folder || null })} />
         {snack.node}
       </View>
       <NoteSheet note={sel} folders={folders} onClose={() => setSel(null)} onDelete={del} />
+      <Sheet visible={ordemAberta} onClose={() => setOrdemAberta(false)} title="Ordenar as notas">
+        {(Object.keys(ORDEM_NOME) as Ordem[]).map((o) => (
+          <Row key={o} title={ORDEM_NOME[o]} value={ordem === o ? 'Escolhida' : undefined} onPress={() => escolherOrdem(o)} />
+        ))}
+      </Sheet>
+    </Screen>
+  );
+}
+
+/** Lixo: notas apagadas nos últimos 30 dias, para restaurar ou apagar de vez. */
+function LixoScreen() {
+  const lixo = useLixo();
+  const { go } = useNav();
+  const agora = Date.now();
+  const restaurar = async (id: string) => {
+    const n = await restaurarDoLixo(id);
+    if (n) { tap('success'); aviso('Nota restaurada', { label: 'Abrir', run: () => go('notes', 'ver', { id: n.id }) }); }
+  };
+  const deVez = (id: string, titulo: string) => alerta('Apagar de vez?', `${titulo}. Não pode ser desfeito.`, [
+    { text: 'Cancelar', style: 'cancel' },
+    { text: 'Apagar', style: 'destructive', onPress: () => apagarDeVez(id) },
+  ]);
+  const esvaziar = () => alerta('Esvaziar o Lixo?', `${lixo.length} ${lixo.length === 1 ? 'nota sai' : 'notas saem'} de vez. Não pode ser desfeito.`, [
+    { text: 'Cancelar', style: 'cancel' },
+    { text: 'Esvaziar', style: 'destructive', onPress: esvaziarLixo },
+  ]);
+  return (
+    <Screen title="Lixo" subtitle="As notas apagadas ficam aqui 30 dias">
+      {lixo.length === 0 ? <EmptyState title="O Lixo está vazio" hint="Quando apagar uma nota, fica aqui 30 dias antes de sair de vez." /> : (
+        <>
+          <Card>
+            {lixo.map((e) => (
+              <Row key={e.nota.id} title={titleOf(e.nota)} subtitle={prazoLixo(e.apagadaEm, agora)} onPress={() => restaurar(e.nota.id)} onLongPress={() => deVez(e.nota.id, titleOf(e.nota))}
+                accessibilityHint="Toque para restaurar. Mantenha premido para apagar de vez." right={<T size={13} weight="600">Restaurar</T>} />
+            ))}
+          </Card>
+          <T size={12} muted>Toque numa nota para a restaurar. Mantenha premida para a apagar de vez.</T>
+          <Button kind="danger" label="Esvaziar o Lixo" onPress={esvaziar} />
+        </>
+      )}
     </Screen>
   );
 }
@@ -377,10 +447,14 @@ function NoteEditor({ initial, isNew, startEditing }: { initial: Note; isNew: bo
   };
   const startEdit = () => { setEditing(true); setTimeout(() => body.current?.focus(), 60); };
   const finishEdit = () => { Keyboard.dismiss(); persist(latest.current); setEditing(false); };
-  const del = () => alerta('Apagar nota?', titleOf(n), [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: 'Apagar', style: 'destructive', onPress: () => { removeNote(n.id); latest.current = { ...latest.current, title: '', body: '' }; created.current = false; back(); } },
-  ]);
+  const del = async () => {
+    persist(latest.current);
+    const removida = await apagarParaLixo(n.id);
+    latest.current = { ...latest.current, title: '', body: '', photos: [] };
+    created.current = false;
+    back();
+    if (removida) aviso('Nota no Lixo', { label: 'Desfazer', run: () => desfazerApagar(removida) });
+  };
   const folder = n.folderId ? folders.find((f) => f.id === n.folderId) : undefined;
   const meta = [folder?.name, created.current ? `editada ${fmtDateTime(findNote(n.id)?.updatedAt ?? n.updatedAt)}` : 'nova', `${wordCount(n.body)} palavras`, n.tags.map((t) => `#${t}`).join(' ')].filter(Boolean).join(', ');
   const c = checklistCount(n.body);
@@ -471,8 +545,11 @@ function NoteEditor({ initial, isNew, startEditing }: { initial: Note; isNew: bo
           <Button kind="ghost" label="Partilhar" onPress={() => { setMenu(false); shareNote(n); }} style={{ flex: 1 }} />
           <Button kind="ghost" label="Exportar PDF" disabled={!n.title.trim() && !n.body.trim()} onPress={() => { setMenu(false); persist(latest.current); exportNote(n); }} style={{ flex: 1 }} />
         </View>
-        <Button kind="ghost" label="Fotografar" onPress={shoot} />
-        <Button kind="ghost" label="Apagar nota" onPress={() => { setMenu(false); del(); }} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Button kind="ghost" label="Fotografar" onPress={shoot} style={{ flex: 1 }} />
+          <Button kind="ghost" label="Duplicar" disabled={!n.title.trim() && !n.body.trim()} onPress={() => { setMenu(false); persist(latest.current); duplicar(n); }} style={{ flex: 1 }} />
+        </View>
+        <Button kind="danger" label="Mover para o Lixo" onPress={() => { setMenu(false); del(); }} />
       </Sheet>
     </Screen>
   );
@@ -546,7 +623,7 @@ registerModule({
   glyph: 'N',
   tagline: 'Apontamentos, listas e pastas',
   order: 16,
-  screens: { index: NotesHome, ver: NoteScreen, editar: NoteScreen, pastas: FoldersScreen },
+  screens: { index: NotesHome, ver: NoteScreen, editar: NoteScreen, pastas: FoldersScreen, lixo: LixoScreen },
   HomeCard: NotesCard,
   search: async (q) => {
     const { notes } = await getNotes();

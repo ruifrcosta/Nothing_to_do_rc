@@ -1,0 +1,1 @@
+A linha de estado deixa de repetir as fontes em falha quando não há notícias. O assistente FDAIE lista os artigos guardados.

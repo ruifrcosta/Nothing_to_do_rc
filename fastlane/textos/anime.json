@@ -20,6 +20,10 @@
     "1.1.1": {
       "pt-PT": "Interface revista no sistema de desenho do FDAIE: confirmações e avisos com as cores do tema, interruptores e controlos iguais em todas as apps, espaços na mesma escala e alvos de toque maiores.",
       "en-US": "Interface rebuilt on the FDAIE design system: themed confirmations and notices, the same switches and controls in every app, consistent spacing and larger touch targets."
+    },
+    "1.2.0": {
+      "pt-PT": "Escolha entre anime e manga com um controlo segmentado. O assistente FDAIE lê as suas listas, com o progresso e o próximo episódio.",
+      "en-US": "Switch between anime and manga with a segmented control. The FDAIE assistant reads your lists, with progress and the next episode."
     }
   }
 }

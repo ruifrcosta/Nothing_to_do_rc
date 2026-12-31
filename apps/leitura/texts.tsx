@@ -13,11 +13,12 @@ import {
   type BookItem, type TextSource,
 } from './sources';
 import type { LvBook } from './sources';
+import { contarPagina } from './estantes';
 import { erroComDica } from '@nothing/services/ui-apps/erro';
 
 /*
  * Listas das outras bibliotecas (Wikisource, Open Library, Internet Archive, Standard Ebooks, LibriVox)
- * e o ecrã de leitura dos textos que se podem ler dentro do NOTHING.
+ * e o ecrã de leitura dos textos que se podem ler dentro do FDAIE.
  */
 
 function Thumb({ uri, seed }: { uri?: string; seed: string }) {
@@ -116,7 +117,7 @@ const lvAuthor = (b: { authors?: { first_name: string; last_name: string }[] }) 
 export function LibrivoxPanel({ term, pt }: { term: string; pt: boolean }) {
   const { go } = useNav();
   const inside = useOpenInside();
-  // No NOTHING o audiolivro toca na Música; a app autónoma Leitura abre a página do livro na LibriVox, dentro da app.
+  // No FDAIE o audiolivro toca na Música; a app autónoma Leitura abre a página do livro na LibriVox, dentro da app.
   const listen = (b: LvBook) => {
     if (hasModule('audio')) go('audio', 'livro', { id: b.id, kind: 'book' });
     else inside(b.url_librivox && /^https:\/\/librivox\.org\//.test(b.url_librivox) ? b.url_librivox : 'https://librivox.org/', { title: b.title });
@@ -233,7 +234,7 @@ export function TextScreen({ params }: ScreenProps) {
       progress={(current + 1) / total}
       position={`Página ${current + 1} de ${total}`}
       onPrev={current > 0 ? () => setPage(current - 1) : undefined}
-      onNext={current + 1 < total ? () => setPage(current + 1) : undefined}
+      onNext={current + 1 < total ? () => { setPage(current + 1); contarPagina().catch(() => {}); } : undefined}
       prevLabel="Página anterior"
       nextLabel="Página seguinte"
       footer={(

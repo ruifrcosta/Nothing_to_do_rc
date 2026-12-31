@@ -44,7 +44,7 @@ export function WellbeingSettings() {
     }
   };
 
-  const exportCsv = async () => { try { await Share.share({ title: 'Hábitos do NOTHING', message: habitsCsv(habits, checks) }); } catch {} };
+  const exportCsv = async () => { try { await Share.share({ title: 'Hábitos do FDAIE', message: habitsCsv(habits, checks) }); } catch {} };
 
   return (
     <Screen title="Definições">

@@ -112,7 +112,7 @@ function Library({ onPick, pickLabel, swapFor, initialMuscle = '', basePick }: {
         {!mine.length && <BigButton kind="ghost" label="Criar exercício" onPress={() => setCustom(null)} style={{ flex: 1 }} />}
         <BigButton kind="ghost" label="Base completa" sub="mais de 800, em inglês" onPress={() => go('workout', 'base', basePick ? { pick: basePick } : {})} style={{ flex: 1 }} />
       </View>
-      <T size={12} muted>Imagens: free-exercise-db, domínio público. Instruções escritas para o NOTHING.</T>
+      <T size={12} muted>Imagens: free-exercise-db, domínio público. Instruções escritas para o FDAIE.</T>
       <CustomSheet visible={custom !== undefined} initial={custom} onClose={() => setCustom(undefined)} />
     </View>
   );

@@ -1,9 +1,12 @@
-// Ferramentas do FDAIE no Centro de som: ver o estado do equalizador e aplicar uma predefinição.
+// Ferramentas do FDAIE no Centro de som: ver o estado, aplicar uma predefinição ou um perfil guardado, ligar e desligar.
 // Aplicar guarda as bandas, os graves e o som envolvente anteriores, para desfazer exactamente.
 import { Ponto } from '@nothing/native';
 import { load, save } from '@nothing/core/storage';
 import { registerTool, type ToolResult } from '@nothing/services/agente/tools';
 import { SOUND_PRESETS, applySoundPreset } from './presets';
+import { limparPerfis, niveisPara } from './logica';
+
+const PERFIS_KEY = 'sound:profiles';
 
 const APP = 'sound';
 const ok = (text: string, data?: unknown, undo?: ToolResult['undo']): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}), ...(undo ? { undo } : {}) });
@@ -58,5 +61,65 @@ registerTool({
         await save('sound:preset', prevId);
       } catch {}
     });
+  },
+});
+
+type Info = ReturnType<NonNullable<typeof Ponto>['soundInfo']>;
+/** Repõe exactamente o estado lido antes de uma mudança (para desfazer). */
+async function restore(before: Info, prevId: string | null) {
+  const P = Ponto;
+  if (!P) return;
+  try {
+    P.soundEnable(before.enabled);
+    for (const b of before.bands) P.soundBand(b.index, b.level);
+    if (before.bassSupported) P.soundBass(before.bass);
+    if (before.virtualizerSupported) P.soundVirtualizer(before.virtualizer);
+    if (before.loudnessSupported) P.soundLoudness(before.loudness);
+    await save('sound:preset', prevId);
+  } catch {}
+}
+
+registerTool({
+  name: 'som.equalizador.ligar',
+  app: APP,
+  description: 'Liga ou desliga o equalizador e os efeitos de som do telefone.',
+  params: { ligado: { type: 'boolean', description: 'true para ligar, false para desligar.', required: true } },
+  risk: 'write',
+  run: async (a) => {
+    if (!Ponto) return fail(UNAVAILABLE);
+    let before: Info;
+    try { before = Ponto.soundInfo(); } catch { return fail(UNAVAILABLE); }
+    if (!before.available) return fail(before.error ?? UNAVAILABLE);
+    const on = a.ligado === true || a.ligado === 'true';
+    try { Ponto.soundEnable(on); } catch { return fail('Não foi possível mudar o equalizador.'); }
+    return ok(on ? 'Equalizador ligado.' : 'Equalizador desligado.', { ligado: on }, async () => { try { Ponto?.soundEnable(before.enabled); } catch {} });
+  },
+});
+
+registerTool({
+  name: 'som.perfil.aplicar',
+  app: APP,
+  description: 'Aplica um perfil de som guardado pela pessoa no Centro de som (por exemplo Auscultadores ou Carro).',
+  params: { nome: { type: 'string', description: 'Nome do perfil guardado.', required: true } },
+  risk: 'write',
+  run: async (a) => {
+    if (!Ponto) return fail(UNAVAILABLE);
+    const perfis = limparPerfis(await load<unknown>(PERFIS_KEY, []));
+    const q = String(a.nome ?? '').trim().toLowerCase();
+    const p = perfis.find((x) => x.name.toLowerCase() === q) ?? perfis.find((x) => x.name.toLowerCase().startsWith(q));
+    if (!p) return fail(perfis.length ? `Não há um perfil com esse nome. Perfis: ${perfis.map((x) => x.name).join(', ')}.` : 'Ainda não há perfis guardados no Centro de som.');
+    let before: Info;
+    try { before = Ponto.soundInfo(); } catch { return fail(UNAVAILABLE); }
+    if (!before.available) return fail(before.error ?? UNAVAILABLE);
+    const prevId = await load<string | null>('sound:preset', null);
+    try {
+      Ponto.soundEnable(true);
+      for (const n of niveisPara(p.points, before.bands, before.min, before.max)) Ponto.soundBand(n.index, n.level);
+      if (before.bassSupported) Ponto.soundBass(p.bass);
+      if (before.virtualizerSupported) Ponto.soundVirtualizer(p.virt);
+      if (before.loudnessSupported) Ponto.soundLoudness(p.loud);
+      await save('sound:preset', null);
+    } catch { return fail('Não foi possível aplicar o perfil.'); }
+    return ok(`Perfil ${p.name} aplicado.`, { perfil: p.name }, () => restore(before, prevId));
   },
 });

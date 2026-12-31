@@ -103,7 +103,7 @@ export function ComposeScreen({ params }: { params: Record<string, any> }) {
   }, [ready, to, cc, bcc, subject, body, accountId]);
   useEffect(() => () => { if (!sent.current && hasContent(latest.current)) saveDraft({ ...(latest.current as Draft), updated: Date.now() }); }, []);
 
-  if (!PontoMail) return <Screen title="Escrever"><EmptyState title="Correio indisponível" hint="Actualize o NOTHING para enviar correio a partir daqui." /></Screen>;
+  if (!PontoMail) return <Screen title="Escrever"><EmptyState title="Correio indisponível" hint="Actualize a app para enviar correio a partir daqui." /></Screen>;
   if (accounts.length === 0) {
     return <Screen title="Escrever"><EmptyState title="Sem contas ligadas" hint="Junte uma conta de correio para poder enviar." action={{ label: 'Juntar conta', onPress: () => go('mail', 'setup') }} /></Screen>;
   }

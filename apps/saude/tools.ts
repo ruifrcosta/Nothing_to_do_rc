@@ -14,7 +14,8 @@ import { fmtHours, fmtTime, mayOfferPlans, planOf, snapshot } from './fasting/lo
 import { cancelFast, endFast, getFasting, removeFast, startFast } from './fasting/store';
 import { getHealth } from './health/connect';
 import { dayKey, dayPlan, dayScore, fmtMl, hubFacts, moodName, safetyOf, type HcDayLite, type HubCtx, type MealLite, type RoutineLite } from './hub/logic';
-import { DEFAULT_SETTINGS, KEYS, read, uid, waterGoalOf, waterOn, write, type Entry, type Night, type Settings, type WaterLog } from './wellbeing/store';
+import { DEFAULT_SETTINGS, KEYS, doneValue, dueToday, freqLabel, read, strength, uid, valueOn, waterGoalOf, waterOn, write, type Checks, type Entry, type Habit, type Night, type Settings, type WaterLog } from './wellbeing/store';
+import { foldTrim } from '@nothing/core/texto';
 import { loadTreino, plannedTreino } from '@nothing/services/treino/ponte';
 
 const ok = (text: string, data?: unknown, undo?: ToolResult['undo']): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}), ...(undo ? { undo } : {}) });
@@ -242,6 +243,70 @@ registerTool({
     return ok(`Humor registado: ${moodName(mood).toLowerCase()}.`, { id: e.id, humor: mood }, async () => {
       const cur = await read<Entry[]>(KEYS.journal, []);
       write<Entry[]>(KEYS.journal, (Array.isArray(cur) ? cur : []).filter((x) => x.id !== e.id));
+    });
+  },
+});
+
+/* ---------- Hábitos (Bem-estar) ---------- */
+
+async function habitsAndChecks(): Promise<{ habits: Habit[]; checks: Checks } | null> {
+  try {
+    const habits = await read<Habit[]>(KEYS.habits, []);
+    const checks = await read<Checks>(KEYS.checks, {});
+    return { habits: Array.isArray(habits) ? habits.filter((h) => h && typeof h.name === 'string') : [], checks: checks && typeof checks === 'object' ? checks : {} };
+  } catch { return null; }
+}
+
+registerTool({
+  name: 'saude.habitos.ver',
+  app: 'wellbeing',
+  description: 'Hábitos do Bem-estar previstos para hoje: feitos, por fazer e a pontuação de cada um (0 a 100).',
+  params: {},
+  risk: 'read',
+  run: async () => {
+    const hc = await habitsAndChecks();
+    if (!hc) return fail('Os hábitos não abriram neste telefone.');
+    const k = dayKey(Date.now());
+    const list = hc.habits.filter((h) => !h.archived && dueToday(h, hc.checks)).map((h) => ({
+      nome: h.name, feito: doneValue(h, valueOn(hc.checks, h, k)), valor: valueOn(hc.checks, h, k), meta: h.kind === 'measure' ? h.target : 1,
+      unidade: h.kind === 'measure' ? h.unit : '', frequencia: freqLabel(h.freq), forca: strength(h, hc.checks),
+    }));
+    if (!list.length) return ok(hc.habits.length ? 'Nenhum hábito previsto para hoje.' : 'Ainda não há hábitos no Bem-estar.', { habitos: [] });
+    const done = list.filter((h) => h.feito);
+    const todo = list.filter((h) => !h.feito);
+    return ok(`Hábitos de hoje: ${done.length} de ${list.length} feitos.${todo.length ? ` Por fazer: ${todo.map((h) => h.nome).join(', ')}.` : ''}`, { habitos: list });
+  },
+});
+
+registerTool({
+  name: 'saude.habito.marcar',
+  app: 'wellbeing',
+  description: 'Marca um hábito do Bem-estar como feito hoje, ou junta uma quantidade a um hábito com quantidade (copos, páginas, minutos).',
+  params: {
+    nome: { type: 'string', description: 'Nome do hábito, como aparece no Bem-estar.', required: true },
+    quantidade: { type: 'number', description: 'Só para hábitos com quantidade: quanto juntar hoje (por omissão 1).' },
+  },
+  risk: 'write',
+  run: async (a) => {
+    const hc = await habitsAndChecks();
+    if (!hc) return fail('Os hábitos não abriram neste telefone.');
+    const q = foldTrim(String(a.nome ?? ''));
+    if (!q) return fail('Indique o hábito.');
+    const active = hc.habits.filter((h) => !h.archived);
+    const h = active.find((x) => foldTrim(x.name) === q) ?? active.find((x) => foldTrim(x.name).includes(q));
+    if (!h) return fail(active.length ? `Não encontrei esse hábito. Hábitos: ${active.map((x) => x.name).join(', ')}.` : 'Ainda não há hábitos no Bem-estar.');
+    const k = dayKey(Date.now());
+    const prev = valueOn(hc.checks, h, k);
+    const add = h.kind === 'measure' ? Math.max(1, Math.min(10000, Math.round(Number(a.quantidade ?? 1)) || 1)) : 1;
+    const next = h.kind === 'measure' ? prev + add : 1;
+    if (h.kind === 'bool' && prev >= 1) return ok(`${h.name} já estava feito hoje.`, { habito: h.name, feito: true });
+    write<Checks>(KEYS.checks, { ...hc.checks, [h.id]: { ...(hc.checks[h.id] ?? {}), [k]: next } });
+    const text = h.kind === 'measure' ? `${h.name}: ${next} de ${h.target} ${h.unit} hoje.` : `${h.name} marcado como feito hoje.`;
+    return ok(text, { habito: h.name, valor: next, meta: h.kind === 'measure' ? h.target : 1 }, async () => {
+      const cur = await read<Checks>(KEYS.checks, {});
+      const row = { ...((cur ?? {})[h.id] ?? {}) };
+      if (prev > 0) row[k] = prev; else delete row[k];
+      write<Checks>(KEYS.checks, { ...cur, [h.id]: row });
     });
   },
 });

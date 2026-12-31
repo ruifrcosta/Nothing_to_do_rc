@@ -1,0 +1,1 @@
+Filtros Por ler, Sinalizadas e Com anexos com contagem, caixa de entrada agrupada por dia, pesquisa sem acentos e o FDAIE procura nas mensagens.

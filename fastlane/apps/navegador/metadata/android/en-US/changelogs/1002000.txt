@@ -1,0 +1,1 @@
+Bookmarks also visible in the web preview. The FDAIE assistant lists bookmarks and recently visited pages.

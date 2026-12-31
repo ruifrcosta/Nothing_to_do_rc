@@ -1,4 +1,4 @@
-// Séries do Treino no registo de métricas do NOTHING (packages/services/dados/metrics.ts): a Saúde Hoje, os modelos
+// Séries do Treino no registo de métricas do FDAIE (packages/services/dados/metrics.ts): a Saúde Hoje, os modelos
 // de análise e os agentes lêem-nas sem importar o Treino. Cada leitura é protegida e nunca lança erro.
 import { registerMetric, type Point } from '@nothing/services/dados/metrics';
 import { getWorkout } from './store';

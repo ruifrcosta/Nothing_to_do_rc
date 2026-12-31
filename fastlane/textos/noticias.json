@@ -20,6 +20,10 @@
     "1.1.4": {
       "pt-PT": "Interface revista no sistema de desenho do FDAIE: confirmações e avisos com as cores do tema, interruptores e controlos iguais em todas as apps, espaços na mesma escala e alvos de toque maiores.",
       "en-US": "Interface rebuilt on the FDAIE design system: themed confirmations and notices, the same switches and controls in every app, consistent spacing and larger touch targets."
+    },
+    "1.2.0": {
+      "pt-PT": "A linha de estado deixa de repetir as fontes em falha quando não há notícias. O assistente FDAIE lista os artigos guardados.",
+      "en-US": "The status line no longer repeats failed sources when there is no news. The FDAIE assistant lists your saved articles."
     }
   }
 }

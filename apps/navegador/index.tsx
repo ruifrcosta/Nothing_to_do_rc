@@ -6,7 +6,7 @@ import { registerModule } from '@nothing/core/registry';
 import { SOLO } from '@nothing/core/solo';
 import { useBackIntercept, useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Chip, Chips, Dot, Field, Screen, SectionTitle, Sheet, T, tap, usePlayerInset, alerta } from '@nothing/ui/componentes';
+import { Button, Card, Chip, Chips, Dot, Field, Row, Screen, SectionTitle, Sheet, T, tap, usePlayerInset, alerta } from '@nothing/ui/componentes';
 import { DUR, EASE_OUT, isReduced } from '@nothing/ui/motion';
 import { copyText } from '@nothing/native/mail';
 import {
@@ -134,7 +134,7 @@ function StartPage({ priv, engine, onSearch, onOpen, onPanel }: { priv: boolean;
   ]);
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingTop: 32, gap: 16 }} keyboardShouldPersistTaps="handled">
-      <Dot size={40} style={{ letterSpacing: -0.5 }} accessibilityRole="header">{priv ? 'Privado' : 'NOTHING'}</Dot>
+      <Dot size={40} style={{ letterSpacing: -0.5 }} accessibilityRole="header">{priv ? 'Privado' : 'FDAIE'}</Dot>
       {priv && <T size={14} muted>Este separador não guarda histórico, cache nem dados de formulários. Ao abrir um separador privado, as sessões iniciadas nos sites terminam, também nos outros separadores.</T>}
       <Pressable onPress={() => { tap(); onSearch(); }} accessibilityRole="search" accessibilityLabel="Pesquisar ou escrever endereço"
         style={({ pressed }) => ({ minHeight: 52, borderRadius: 26, paddingHorizontal: 20, justifyContent: 'center', backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
@@ -319,7 +319,7 @@ function Navegador({ params }: { params: Record<string, any> }) {
     else Share.share({ message: value }).catch(() => {});
   };
 
-  /** Ligações para fora da Web: correio, mapas e chamadas seguem pelo NOTHING; outras apps só com a escolha da pessoa. */
+  /** Ligações para fora da Web: correio, mapas e chamadas seguem pelo FDAIE; outras apps só com a escolha da pessoa. */
   const openOutside = (target: string) => {
     const t = routeUrl(target);
     if (t.kind === 'app') {
@@ -337,7 +337,7 @@ function Navegador({ params }: { params: Record<string, any> }) {
     if (req.isTopFrame === false) return true;
     // Redireccionamentos para domínios de anúncios (Definições, Bloqueio de anúncios).
     if (webBlocked(u)) return false;
-    // Ficheiros (PDF, ZIP, ...) ficam a cargo do gestor de transferências do Android, sem sair do NOTHING.
+    // Ficheiros (PDF, ZIP, ...) ficam a cargo do gestor de transferências do Android, sem sair do FDAIE.
     if (INTERNO.test(u)) return true;
     openOutside(u);
     return false;
@@ -396,8 +396,16 @@ function Navegador({ params }: { params: Record<string, any> }) {
   if (Platform.OS === 'web') {
     return (
       <Screen title="Navegador">
-        <Field placeholder="Pesquisar ou escrever endereço" value={text} onChangeText={setText} onSubmitEditing={() => Linking.openURL(toUrl(text)).catch(() => {})} returnKeyType="go" accessibilityLabel="Pesquisar ou escrever endereço" />
-        <T size={13} muted>Na Web o endereço abre num separador novo. O navegador completo funciona na app instalada.</T>
+        <Field placeholder="Pesquisar ou escrever endereço" value={text} onChangeText={setText} onSubmitEditing={() => { if (text.trim()) Linking.openURL(toUrl(text)).catch(() => {}); }} returnKeyType="go" accessibilityLabel="Pesquisar ou escrever endereço" />
+        <T size="nota" muted>Na Web o endereço abre num separador novo. Separadores, modo privado e bloqueio de anúncios funcionam na app instalada.</T>
+        {favs.length > 0 && (
+          <>
+            <SectionTitle>Favoritos</SectionTitle>
+            <Card>
+              {favs.slice(0, 12).map((f) => <Row key={f.url} title={f.title} subtitle={hostOf(f.url)} onPress={() => Linking.openURL(f.url).catch(() => {})} />)}
+            </Card>
+          </>
+        )}
       </Screen>
     );
   }
@@ -622,7 +630,7 @@ function Navegador({ params }: { params: Record<string, any> }) {
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       {t.private && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />}
-                      <T size={11} muted numberOfLines={1} style={{ flex: 1 }}>{t.src === HOME ? (t.private ? 'Privado' : 'NOTHING') : hostOf(t.url)}</T>
+                      <T size={11} muted numberOfLines={1} style={{ flex: 1 }}>{t.src === HOME ? (t.private ? 'Privado' : 'FDAIE') : hostOf(t.url)}</T>
                     </View>
                   </Pressable>
                 </View>
@@ -705,7 +713,7 @@ registerModule({
   id: 'browser',
   title: 'Navegador',
   glyph: 'W',
-  tagline: 'Navegador NOTHING com pesquisa privada',
+  tagline: 'Navegador FDAIE com pesquisa privada',
   order: 12,
   screens: { index: Navegador, pagina: PageScreen, video: VideoScreen },
   search: async (q) => [{ id: `web:${q}`, moduleId: 'browser', title: `Pesquisar "${q}" na Web`, subtitle: engineById(prefs.get().engine).label, screen: 'index', params: { url: q } }],

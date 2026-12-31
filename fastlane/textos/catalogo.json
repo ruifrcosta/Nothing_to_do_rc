@@ -19,6 +19,10 @@
     "1.0.3": {
       "pt-PT": "Interface revista no sistema de desenho do FDAIE: confirmações e avisos com as cores do tema, interruptores e controlos iguais em todas as apps, espaços na mesma escala e alvos de toque maiores.",
       "en-US": "Interface rebuilt on the FDAIE design system: themed confirmations and notices, the same switches and controls in every app, consistent spacing and larger touch targets."
+    },
+    "1.1.0": {
+      "pt-PT": "Pesquisa com os melhores resultados primeiro e sem acentos, APIs guardadas no topo e botão Guardar em cada API.",
+      "en-US": "Search with the best matches first and accent-insensitive, saved APIs on top and a Save button on each API."
     }
   }
 }

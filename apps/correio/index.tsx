@@ -18,6 +18,7 @@ import { ComposeScreen } from './compose';
 import { SetupScreen } from './setup';
 import './tools';
 import { SoNaApp } from '@nothing/services/ui-apps/estados';
+import { FILTROS, contagens, corresponde, filtrar, porDia, vazio, type Filtro } from './caixa';
 
 // ---------- notificações das apps de email (comportamento anterior, mantido) ----------
 
@@ -81,8 +82,8 @@ function Avisos({ params }: { params: Record<string, any> }) {
     <Screen title={old ? 'Correio' : 'Notificações de email'} onRefresh={refresh}>
       {old && (
         <Card>
-          <Dot size={20}>Actualize o NOTHING</Dot>
-          <T size={14} muted style={{ marginTop: 8 }}>Esta instalação ainda não tem o motor de correio para ligar as suas contas. Instale a versão mais recente do NOTHING. Até lá, o Correio mostra as notificações das apps de email deste telefone.</T>
+          <Dot size={20}>Actualize a app</Dot>
+          <T size={14} muted style={{ marginTop: 8 }}>Esta instalação ainda não tem o motor de correio para ligar as suas contas. Instale a versão mais recente. Até lá, o Correio mostra as notificações das apps de email deste telefone.</T>
         </Card>
       )}
       {items === null ? (
@@ -118,11 +119,7 @@ function Avisos({ params }: { params: Record<string, any> }) {
 // ---------- caixa unificada ----------
 
 const accountLabel = (id: string) => { const a = accountById(id); return a ? a.name || a.email : ''; };
-const matches = (i: Item, q: string) => {
-  const t = q.trim().toLowerCase();
-  if (!t) return true;
-  return (i.subject || '').toLowerCase().includes(t) || (i.from?.name || '').toLowerCase().includes(t) || (i.from?.address || '').toLowerCase().includes(t);
-};
+const matches = corresponde;
 
 function Correio() {
   const { go } = useNav();
@@ -132,6 +129,7 @@ function Correio() {
   const drafts = useDrafts();
   const [only, setOnly] = useRouteState<string | null>('conta', null);
   const [q, setQ] = useRouteState('q', '');
+  const [filtro, setFiltro] = useRouteState<Filtro>('filtro', 'todas');
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(true);
   const [limit, setLimit] = useState(60);
@@ -161,8 +159,11 @@ function Correio() {
   if (!PontoMail) return <Avisos params={{ semModulo: true }} />;
 
   const mine = only && accounts.some((a) => a.id === only) ? items.filter((i) => i.accountId === only) : items;
-  const filtered = mine.filter((i) => matches(i, q));
+  const filtered = filtrar(mine, filtro, q);
   const shown = filtered.slice(0, limit);
+  const n = contagens(mine);
+  const grupos = porDia(shown, Date.now());
+  const semNada = vazio(filtro, q);
   const single = only ?? (accounts.length === 1 ? accounts[0].id : null);
 
   const act = (item: Item, kind: string) => { runAction(item, kind as MailAction); };
@@ -188,7 +189,7 @@ function Correio() {
         <>
           <Card>
             <Dot size={28}>Ligue o seu correio</Dot>
-            <T size={15} muted style={{ marginTop: 8 }}>Leia, responda e organize o correio do Gmail, Outlook, Yahoo, iCloud ou do servidor da sua empresa, aqui no NOTHING. A palavra-passe fica cifrada neste telefone.</T>
+            <T size={15} muted style={{ marginTop: 8 }}>Leia, responda e organize o correio do Gmail, Outlook, Yahoo, iCloud ou do servidor da sua empresa, aqui no FDAIE. A palavra-passe fica cifrada neste telefone.</T>
             <Button label="Juntar conta" onPress={() => go('mail', 'setup')} style={{ marginTop: 16 }} />
           </Card>
           <Card style={{ paddingVertical: 4 }}>
@@ -204,6 +205,9 @@ function Correio() {
             </Chips>
           )}
           <SearchField value={q} onChangeText={setQ} onSubmit={setQ} placeholder="Procurar nas mensagens carregadas" />
+          <Chips>
+            {FILTROS.map((f) => <Chip key={f.id} label={f.nome} count={f.id === 'todas' ? undefined : n[f.id] || undefined} active={filtro === f.id} onPress={() => setFiltro(f.id)} />)}
+          </Chips>
 
           {errors.filter((e) => !only || e.accountId === only).map((e) => {
             const msg = mailErrorMessage(new Error(e.message));
@@ -226,17 +230,20 @@ function Correio() {
 
           <SectionTitle>{only || accounts.length === 1 ? 'Caixa de entrada' : 'Caixa de entrada unificada'}</SectionTitle>
           {busy && items.length === 0 ? <Loading label="A receber o correio" /> : shown.length === 0 ? (
-            <EmptyState title={q ? 'Nada encontrado' : 'Caixa de entrada vazia'} hint={q ? 'A pesquisa procura no remetente e no assunto das mensagens já carregadas.' : 'Puxe para baixo para actualizar.'} />
-          ) : (
-            <View style={{ marginHorizontal: -20 }}>
-              {shown.map((i) => (
-                <MailRow key={i.key} item={i} account={accounts.length > 1 && !only ? accountLabel(i.accountId) : undefined}
-                  onOpen={() => go('mail', 'message', { accountId: i.accountId, path: i.folder, uid: i.uid, item: i, role: 'inbox' })}
-                  onArchive={() => act(i, 'archive')} onDelete={() => act(i, 'delete')} onMore={() => setSheet(i)} />
-              ))}
+            <EmptyState title={semNada.titulo} hint={semNada.dica} action={filtro !== 'todas' || q ? { label: 'Ver todas', onPress: () => { setFiltro('todas'); setQ(''); } } : undefined} />
+          ) : grupos.map((g) => (
+            <View key={g.titulo} style={{ gap: 4 }}>
+              <T size={12} weight="700" muted accessibilityRole="header">{g.titulo}</T>
+              <View style={{ marginHorizontal: -20 }}>
+                {g.itens.map((i) => (
+                  <MailRow key={i.key} item={i} account={accounts.length > 1 && !only ? accountLabel(i.accountId) : undefined}
+                    onOpen={() => go('mail', 'message', { accountId: i.accountId, path: i.folder, uid: i.uid, item: i, role: 'inbox' })}
+                    onArchive={() => act(i, 'archive')} onDelete={() => act(i, 'delete')} onMore={() => setSheet(i)} />
+                ))}
+              </View>
             </View>
-          )}
-          {shown.length > 0 && !q && <Button kind="ghost" label="Carregar mais antigas" onPress={more} />}
+          ))}
+          {shown.length > 0 && !q && filtro === 'todas' && <Button kind="ghost" label="Carregar mais antigas" onPress={more} />}
 
           <Card style={{ paddingVertical: 4, marginTop: 8 }}>
             <Row title="Contas" subtitle={accounts.length === 1 ? '1 conta ligada' : `${accounts.length} contas ligadas`} onPress={() => go('mail', 'accounts')} />
@@ -417,7 +424,7 @@ function Contas() {
         </Card>
       )}
       <Button label="Juntar conta" onPress={() => go('mail', 'setup')} />
-      <T size={12} muted>As palavras-passe ficam cifradas com uma chave do Android Keystore e nunca saem do telefone. O NOTHING liga-se directamente aos servidores do seu correio, sem intermediários.</T>
+      <T size={12} muted>As palavras-passe ficam cifradas com uma chave do Android Keystore e nunca saem do telefone. O FDAIE liga-se directamente aos servidores do seu correio, sem intermediários.</T>
     </Screen>
   );
 }

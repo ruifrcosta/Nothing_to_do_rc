@@ -1,0 +1,1 @@
+Loyalty cards with QR, EAN-13 or barcode to show at the till, most used first, and a lighter New income button next to New expense.

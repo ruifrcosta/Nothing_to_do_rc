@@ -38,7 +38,7 @@ function ToneDot({ tone }: { tone: Insight['tone'] }) {
   return <View style={{ width: 10, height: 10, borderRadius: 5, marginTop: 8, backgroundColor: tone === 'atencao' ? theme.accent : tone === 'bom' ? theme.ink : theme.line }} />;
 }
 
-/** Eu: visão 360 dos próprios dados no NOTHING, calculada e guardada só no telefone. */
+/** Eu: visão 360 dos próprios dados no FDAIE, calculada e guardada só no telefone. */
 export function MeScreen() {
   const { theme } = useTheme();
   const { go } = useNav();
@@ -132,7 +132,7 @@ export function MeScreen() {
       <SectionTitle>Privacidade</SectionTitle>
       <Group>
         <Line title="O que é usado e como apagar" subtitle={`${prefs.areas.length} de ${ME_AREAS.length} áreas incluídas. Nada sai do telefone.`} onPress={() => go('health', 'privacidade')} />
-        <Line last title="Exportar em JSON" subtitle="Cópia do que a Visão 360 usa, para guardar" onPress={async () => { if (!snap) return; try { await Share.share({ title: 'Visão 360 do NOTHING', message: exportSnapshot(snap, prefs.areas) }); } catch {} }} />
+        <Line last title="Exportar em JSON" subtitle="Cópia do que a Visão 360 usa, para guardar" onPress={async () => { if (!snap) return; try { await Share.share({ title: 'Visão 360 do FDAIE', message: exportSnapshot(snap, prefs.areas) }); } catch {} }} />
       </Group>
     </Screen>
   );
@@ -155,7 +155,7 @@ export function PrivacyScreen() {
       <Card style={{ gap: 12 }}>
         <Dot size={24}>Fica no telefone</Dot>
         <T size={15} style={{ lineHeight: 23 }}>A Saúde, o Jejum e a Visão 360 calculam tudo neste telefone. Nada é enviado para servidores, vendido ou usado para publicidade. O modelo do FDAIE também corre no telefone.</T>
-        <T size={15} style={{ lineHeight: 23 }}>O Jejum, o que vem do Health Connect e a Visão 360 nunca entram na cópia na nuvem do NOTHING. O Bem-estar e o Treino só vão para a nuvem se ligar a sincronização nas Definições.</T>
+        <T size={15} style={{ lineHeight: 23 }}>O Jejum, o que vem do Health Connect e a Visão 360 nunca entram na cópia na nuvem do FDAIE. O Bem-estar e o Treino só vão para a nuvem se ligar a sincronização nas Definições.</T>
       </Card>
 
       <SectionTitle>Áreas incluídas na Visão 360</SectionTitle>

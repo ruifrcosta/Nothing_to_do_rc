@@ -516,6 +516,28 @@ export function intervalLabel(days: number): string {
   return y === 1 ? '1 ano' : `${y} anos`;
 }
 
+/** Dia local AAAA-MM-DD de um instante. */
+export function localDayIso(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Dias seguidos com pelo menos uma revisão, até hoje. Hoje ainda sem revisões não quebra a série
+ * (conta a partir de ontem), para a pessoa ver o que perde se não rever.
+ */
+export function reviewStreak(times: number[], now = Date.now()): number {
+  const days = new Set(times.filter((t) => Number.isFinite(t)).map(localDayIso));
+  const d = new Date(now);
+  d.setHours(12, 0, 0, 0);
+  if (!days.has(localDayIso(d.getTime()))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (days.has(localDayIso(d.getTime()))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+
+export const streakLabel = (n: number) => (n >= 2 ? `${n} dias seguidos a rever` : '');
+
 export const dueCountLabel = (n: number) => (n === 0 ? 'Nada para rever hoje' : n === 1 ? '1 cartão para rever hoje' : `${n} cartões para rever hoje`);
 
 /* ---------- cartões a partir de textos ---------- */

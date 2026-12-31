@@ -1,9 +1,10 @@
 import { QUOTES, dayIndex } from '@nothing/services/offline';
+import { fold, foldTrim } from '@nothing/core/texto';
 import { load, save } from '@nothing/core/storage';
 
 /**
  * Biblioteca offline de frases em português. Só autores em domínio público (traduções curtas feitas
- * para o NOTHING) e provérbios populares conhecidos, sempre com o autor ou a origem. Quando a autoria
+ * para o FDAIE) e provérbios populares conhecidos, sempre com o autor ou a origem. Quando a autoria
  * não é certa, aparece "Atribuído a". Sem passagens longas de obras protegidas.
  */
 export type Category = 'Persistência' | 'Sabedoria' | 'Coragem' | 'Tempo' | 'Serenidade' | 'Trabalho' | 'Provérbios';
@@ -90,7 +91,7 @@ const LIBRARY: Quote[] = [
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/[.;:,!?\s]+/g, ' ');
 
-/** Biblioteca completa: as frases offline do NOTHING mais a colecção acima, sem repetições. */
+/** Biblioteca completa: as frases offline do FDAIE mais a colecção acima, sem repetições. */
 export const ALL_QUOTES: Quote[] = (() => {
   const seen = new Set<string>();
   const out: Quote[] = [];
@@ -102,6 +103,13 @@ export const ALL_QUOTES: Quote[] = (() => {
   }
   return out;
 })();
+
+/** Frases que contêm todas as palavras procuradas, no texto, no autor ou no tema (sem contar acentos nem maiúsculas). */
+export function searchQuotes(q: string, list: Quote[] = ALL_QUOTES): Quote[] {
+  const words = foldTrim(q).split(/\s+/).filter((w) => w.length > 1);
+  if (!words.length) return list;
+  return list.filter((x) => { const hay = fold(`${x.text} ${x.author} ${x.category ?? ''}`); return words.every((w) => hay.includes(w)); });
+}
 
 export const quotesIn = (cat: Category | null) => (cat ? ALL_QUOTES.filter((q) => q.category === cat) : ALL_QUOTES);
 

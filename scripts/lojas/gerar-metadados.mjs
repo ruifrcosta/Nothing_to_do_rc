@@ -81,9 +81,9 @@ export function verificarTexto(texto, { campo, limite, lingua, origem }) {
   return p;
 }
 
-/** Nome nas lojas: "NOTHING <nome>", sem repetir a marca quando o nome já a tem (NOTHING Store). */
+/** Nome nas lojas: "NOTHING <nome>", sem repetir a marca quando o nome já a tem (NOTHING ou FDAIE, como Loja FDAIE). */
 export function tituloDe(nome) {
-  return /^NOTHING\b/.test(nome) ? nome : `NOTHING ${nome}`;
+  return /\b(NOTHING|FDAIE)\b/.test(nome) ? nome : `NOTHING ${nome}`;
 }
 
 function escaparRegex(s) {

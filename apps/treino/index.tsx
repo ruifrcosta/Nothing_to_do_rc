@@ -1,4 +1,4 @@
-// Treino 2.0: app própria do NOTHING (antes dentro da Saúde). O id do módulo continua 'workout' para os dados,
+// Treino 2.0: app própria do FDAIE (antes dentro da Saúde). O id do módulo continua 'workout' para os dados,
 // as ligações, os widgets e as ferramentas do FDAIE continuarem a funcionar.
 // Ideias de funcionalidades do openGym (AGPL), reescritas de raiz: nenhum código, texto ou imagem copiado.
 import React, { useMemo } from 'react';

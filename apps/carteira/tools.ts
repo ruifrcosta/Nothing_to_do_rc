@@ -5,6 +5,8 @@ import { monthKey, monthLabel, todayISO } from '@nothing/services/productivity/s
 import { EXPENSE_CATS, balanceOf, convert, getRates, getWallet, money, newTx, removeTx, saveTx, txInBase, type Account, type Rates } from './store';
 import { registarFonte } from '@nothing/services/agente/indice';
 import { foldTrim as fold } from '@nothing/core/texto';
+import { lerCartoes } from './cartoesStore';
+import { FORMATO_NOME, numeroLegivel, ordenarCartoes, procurarCartoes } from './codigos';
 
 const APP = 'wallet';
 const ok = (text: string, data?: unknown, undo?: ToolResult['undo']): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}), ...(undo ? { undo } : {}) });
@@ -129,5 +131,25 @@ registarFonte({
       id: t.id, titulo: t.note?.trim() || t.category, texto: [t.note, t.category].filter(Boolean).join(', '),
       t: new Date(`${t.date}T12:00:00`).getTime(), valor: t.amount, unidade: cur(t.accountId), abrir: { module: APP, screen: 'index', params: {} },
     }));
+  },
+});
+
+registerTool({
+  name: 'carteira.cartao.mostrar',
+  app: APP,
+  description: 'Abre um cartão de cliente guardado na Carteira (supermercado, farmácia, ginásio) com o código para a caixa. Sem nome, lista os cartões.',
+  params: {
+    nome: { type: 'string', description: 'Nome do cartão, por exemplo "farmácia".' },
+  },
+  risk: 'read',
+  run: async (a) => {
+    let lista;
+    try { lista = ordenarCartoes(await lerCartoes()); } catch { return fail(UNAVAILABLE); }
+    if (!lista.length) return ok('Ainda não há cartões de cliente na Carteira.', { cartoes: [], open: { module: APP, screen: 'cartoes', params: {} } });
+    const q = typeof a.nome === 'string' ? a.nome.trim() : '';
+    if (!q) return ok(`${lista.length} cart${lista.length === 1 ? 'ão' : 'ões'}: ${lista.map((c) => c.nome).join('; ')}.`, { cartoes: lista.map((c) => ({ id: c.id, nome: c.nome, tipo: FORMATO_NOME[c.formato] })), open: { module: APP, screen: 'cartoes', params: {} } });
+    const c = procurarCartoes(lista, q)[0];
+    if (!c) return fail(`Não há nenhum cartão com "${q}".`);
+    return ok(`Cartão ${c.nome}: ${numeroLegivel(c.numero)}.`, { id: c.id, nome: c.nome, numero: c.numero, open: { module: APP, screen: 'cartao', params: { id: c.id } } });
   },
 });

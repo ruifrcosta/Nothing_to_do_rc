@@ -3,7 +3,7 @@ import { registerTool, type ToolResult } from '@nothing/services/agente/tools';
 import { addDays, cleanTime, fmtDay, parseISO, todayISO } from '@nothing/services/productivity/shared';
 import { fold, parseQuick } from './parse';
 import { PRIORITY_LABEL, completeTask, getTasks, newTask, removeTask, saveTask, type Priority, type Task, type TaskList } from './store';
-import { byDue, listName } from './views';
+import { byDue, listName, overdue, reschedule } from './views';
 import { registarFonte } from '@nothing/services/agente/indice';
 
 const APP = 'tasks';
@@ -143,6 +143,30 @@ registerTool({
 });
 
 // Fonte do índice local do FDAIE: título, notas e lista de cada tarefa (feitas e por fazer).
+registerTool({
+  name: 'tarefas.atrasadas.passar',
+  app: APP,
+  description: 'Passa todas as tarefas atrasadas para hoje ou para outro dia, mantendo a hora e os lembretes.',
+  params: {
+    data: { type: 'string', description: 'Dia novo em AAAA-MM-DD. Por omissão, hoje.' },
+  },
+  risk: 'write',
+  run: async (a) => {
+    const s = await stateOrNull();
+    if (!s) return fail(UNAVAILABLE);
+    const today = todayISO();
+    const day = a.data === undefined || a.data === '' ? today : a.data;
+    if (!isoOk(day)) return fail('A data tem de estar no formato AAAA-MM-DD.');
+    if (day < today) return fail('Escolha hoje ou um dia que ainda não passou.');
+    const late = overdue(s.tasks, today);
+    if (!late.length) return ok('Não há tarefas atrasadas.', { passadas: 0 });
+    const r = reschedule(s.tasks, late.map((t) => t.id), day);
+    for (const t of r.changed) await saveTask(t);
+    return ok(`${r.changed.length} tarefa${r.changed.length === 1 ? '' : 's'} passada${r.changed.length === 1 ? '' : 's'} para ${day === today ? 'hoje' : fmtDay(day)}.`, { passadas: r.changed.length, data: day },
+      async () => { for (const t of r.before) await saveTask(t); });
+  },
+});
+
 registarFonte({
   id: 'tarefas', nome: 'Tarefas', app: APP,
   ler: async () => {

@@ -7,7 +7,7 @@ import { DUR, EASE_OUT, isReduced } from '@nothing/ui/motion';
 import { fmt, MediaRow, PauseGlyph, PlayGlyph } from '@nothing/services/media/audioUi';
 
 /*
- * Leitor de vídeo do NOTHING sobre o expo-video, com controlos próprios:
+ * Leitor de vídeo do FDAIE sobre o expo-video, com controlos próprios:
  * tocar e pausar, 10 s para trás e para a frente (também com dois toques em cada metade),
  * barra com a parte já carregada, velocidade, legendas e faixas de áudio quando existem,
  * bloqueio dos controlos, ecrã inteiro na horizontal e imagem flutuante (picture-in-picture).

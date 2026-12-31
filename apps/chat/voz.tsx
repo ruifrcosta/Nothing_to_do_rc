@@ -37,7 +37,7 @@ export function VoiceRecorder({ onDone, onError }: { onDone: (v: { uri: string; 
   const start = async () => {
     try {
       const perm = await requestRecordingPermissionsAsync();
-      if (!perm.granted) { onError('Sem acesso ao microfone. Esta versão do NOTHING pode não ter a autorização do microfone; actualize a app ou autorize nas definições do Android.'); setMode('idle'); return false; }
+      if (!perm.granted) { onError('Sem acesso ao microfone. Esta versão da app pode não ter a autorização do microfone; actualize a app ou autorize nas definições do Android.'); setMode('idle'); return false; }
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       levels.current = [];
       await recorder.prepareToRecordAsync();

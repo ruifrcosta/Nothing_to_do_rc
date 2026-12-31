@@ -5,6 +5,7 @@ import * as Calendar from 'expo-calendar/legacy';
 import { registerTool, type ToolResult } from '@nothing/services/agente/tools';
 import { readEvents } from './index';
 import { registarFonte } from '@nothing/services/agente/indice';
+import { feriadoEm, feriadosEntre, isoLocal, proximoFeriado } from '@nothing/services/agenda/feriados';
 
 const APP = 'calendar';
 const DAY = 86400000;
@@ -80,13 +81,13 @@ registerTool({
     let s: Awaited<ReturnType<typeof readEvents>>;
     try { s = await readEvents(1); } catch { return fail(deniedText('error')); }
     if (s.status !== 'ready') return fail(deniedText(s.status), s.status === 'denied' ? OPEN : undefined);
-    if (!s.writable) return fail('Não há nenhum calendário onde se possa escrever. Abra a Agenda para criar o calendário do NOTHING.', OPEN);
+    if (!s.writable) return fail('Não há nenhum calendário onde se possa escrever. Abra a Agenda para criar o calendário local.', OPEN);
     let id: string;
     try {
       id = await Calendar.createEventAsync(s.writable, {
         title, startDate: start, endDate: new Date(start.getTime() + 15 * 60000),
         alarms: [{ relativeOffset: -before, method: Calendar.AlarmMethod.ALERT }],
-        notes: 'Lembrete criado pelo FDAIE do NOTHING.',
+        notes: 'Lembrete criado pelo FDAIE.',
       });
     } catch { return fail('Não foi possível criar o lembrete no calendário.'); }
     return ok(`Lembrete "${title}" marcado para ${dayName(start)} às ${hhmm(start)}.`, { id, inicio: start.toISOString() }, async () => {
@@ -103,5 +104,32 @@ registarFonte({
     const s = await readEvents({ from, to }).catch(() => null);
     if (!s || s.status !== 'ready') return [];
     return s.events.slice(0, 500).map((e) => ({ id: e.id, titulo: e.title, texto: [e.allDay ? 'todo o dia' : hhmm(e.start), e.location].filter(Boolean).join(', '), t: e.start.getTime(), abrir: OPEN.open }));
+  },
+});
+
+registerTool({
+  name: 'agenda.feriados.listar',
+  app: APP,
+  description: 'Feriados nacionais de Angola: o próximo, os de um ano ou se um dia é feriado. Funciona sem rede nem autorização.',
+  params: {
+    ano: { type: 'number', description: 'Ano a listar, por exemplo 2027.' },
+    data: { type: 'string', description: 'Dia a confirmar, em AAAA-MM-DD.' },
+  },
+  risk: 'read',
+  run: async (a) => {
+    const hoje = isoLocal(new Date());
+    if (typeof a.data === 'string' && a.data) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(a.data)) return fail('A data tem de estar no formato AAAA-MM-DD.');
+      const f = feriadoEm(a.data);
+      return ok(f ? `${a.data} é feriado: ${f.nome}.` : `${a.data} não é feriado nacional.`, { data: a.data, feriado: f });
+    }
+    const ano = Math.round(Number(a.ano) || 0);
+    if (ano) {
+      if (ano < 1990 || ano > 2100) return fail('Indique um ano entre 1990 e 2100.');
+      const lista = feriadosEntre(`${ano}-01-01`, `${ano}-12-31`);
+      return ok(`Feriados de ${ano}: ${lista.map((f) => `${f.data.slice(8, 10)}/${f.data.slice(5, 7)} ${f.nome}`).join('; ')}.`, { ano, feriados: lista });
+    }
+    const p = proximoFeriado(hoje);
+    return ok(p.dias === 0 ? `Hoje é feriado: ${p.nome}.` : `O próximo feriado é ${p.nome}, ${p.dias === 1 ? 'amanhã' : `daqui a ${p.dias} dias`} (${p.data.slice(8, 10)}/${p.data.slice(5, 7)}).`, { feriado: p, ...OPEN });
   },
 });

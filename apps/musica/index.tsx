@@ -21,7 +21,7 @@ import { CatAlbumScreen, CatArtistScreen, CatGenreScreen, CatTopsScreen, CatTrac
 import { useLibrary as useLib } from './library';
 
 /*
- * NOTHING Música: estrutura de app de música (Início, Pesquisa, Biblioteca) com o leitor único do NOTHING.
+ * Música do FDAIE: estrutura de app de música (Início, Pesquisa, Biblioteca) com o leitor único do FDAIE.
  * Fontes públicas e legais: Audius (música publicada pelos próprios artistas, sem chave),
  * Internet Archive (netlabels com licença Creative Commons ou domínio público), ccMixter, Jamendo
  * (só com chave configurada), Deezer (amostras oficiais de 30 segundos, sempre indicadas),
@@ -211,7 +211,7 @@ function AudioCard() {
   return (
     <Card onPress={() => go('audio', t ? 'player' : 'index')} accessibilityLabel={t ? `A tocar: ${t.title}. Abrir o leitor` : 'Abrir a Música'}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-        <Cover uri={t?.artwork} seed={t?.title ?? 'NOTHING Música'} width={56} radius={14} />
+        <Cover uri={t?.artwork} seed={t?.title ?? 'FDAIE Música'} width={56} radius={14} />
         <View style={{ flex: 1 }}>
           <T size={13} muted weight="600">{t ? 'A tocar' : 'Música'}</T>
           <T size={16} weight="600" numberOfLines={1}>{t?.title ?? 'Música, podcasts e audiolivros'}</T>
@@ -256,5 +256,6 @@ registerModule({
     { name: 'Cover Art Archive', url: 'https://coverartarchive.org/', licence: 'Sem chave; capas dos lançamentos' },
     { name: 'ListenBrainz', url: 'https://listenbrainz.readthedocs.io/', licence: 'Sem chave; estatísticas públicas de audições' },
     { name: 'Last.fm', url: 'https://www.last.fm/api', licence: 'Opcional; chave gratuita do utilizador; artistas semelhantes' },
+    { name: 'LRCLIB', url: 'https://lrclib.net/docs', licence: 'Sem chave; letras publicadas pela comunidade, pedidas só quando a pessoa abre a letra' },
   ],
 });

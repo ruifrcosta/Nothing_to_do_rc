@@ -2,7 +2,8 @@
 // explicar um termo com a definição da Wikipédia em português. Só leitura.
 import { registerTool, type ToolResult } from '@nothing/services/agente/tools';
 import { searchPapers, wikiDefinition } from './api';
-import { formatAuthors, rankPapers, type Paper } from './logic';
+import { dueCards, dueCountLabel, formatAuthors, rankPapers, streakLabel, type Paper } from './logic';
+import { getCards, reviewStreakDays, reviewedToday, today } from './store';
 
 const APP = 'study';
 const ok = (text: string, data?: unknown): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}) });
@@ -53,5 +54,23 @@ registerTool({
     try { w = await wikiDefinition(q); } catch { return fail('A Wikipédia não respondeu. Verifique a ligação à Internet.'); }
     if (!w || !w.extract) return fail(`Não encontrei uma definição clara para "${q}".`);
     return ok(`${w.title}: ${w.extract.slice(0, 1200)} (Wikipédia, CC BY-SA)`, { titulo: w.title, texto: w.extract, url: w.url });
+  },
+});
+
+registerTool({
+  name: 'estudo.cartoes.ver',
+  app: APP,
+  description: 'Quantos cartões de estudo há para rever hoje, quantos já foram revistos e os dias seguidos a rever. Abre a revisão.',
+  params: {},
+  risk: 'read',
+  run: async () => {
+    const [cards, feitos, serie] = await Promise.all([getCards().catch(() => []), reviewedToday().catch(() => 0), reviewStreakDays().catch(() => 0)]);
+    if (!cards.length) return ok('Ainda não há cartões. Crie-os à mão ou a partir de um artigo no Estudo.', { cartoes: 0, open: { module: APP, screen: 'cartao', params: {} } });
+    const due = dueCards(cards, today());
+    const partes = [dueCountLabel(due.length), feitos ? `${feitos} revistos hoje` : '', streakLabel(serie)].filter(Boolean);
+    return ok(`${partes.join('. ')}.`, {
+      cartoes: cards.length, paraRever: due.length, revistosHoje: feitos, diasSeguidos: serie,
+      open: { module: APP, screen: due.length ? 'rever' : 'cartoes', params: {} },
+    });
   },
 });

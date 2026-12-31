@@ -7,7 +7,8 @@ import { useResource } from '@nothing/core/useResource';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { READINGS } from '@nothing/services/offline';
-import { Attribution, Button, Card, Chip, Chips, DotArt, Dot, EmptyState, ErrorState, Loading, Row, Screen, SearchField, SectionTitle, SourceNote, T } from '@nothing/ui/componentes';
+import { alerta, Attribution, aviso, Button, Card, Chip, Chips, DotArt, Dot, EmptyState, ErrorState, Loading, Row, Screen, SearchField, SectionTitle, Segmented, SourceNote, T } from '@nothing/ui/componentes';
+import { contagens, diaIso, ESTANTES, fraseRitmo, guardarNaEstante, lidosNoAno, naEstante, nomeEstante, registarLeitura, tirarLivro, useEstantes, type EstanteId, type LivroEstante } from './estantes';
 import { ReaderView } from '@nothing/ui/reader';
 import { IaTextsPanel, LibrivoxPanel, loadRecentTexts, OpenLibraryPanel, StandardEbooksPanel, TextScreen, WikisourcePanel, type RecentText } from './texts';
 import { wikisourceSearch } from './sources';
@@ -79,6 +80,9 @@ function ReadingHome() {
   const [q, setQ] = useState(term);
   const [recent, setRecent] = useState<Recent[]>([]);
   useEffect(() => { load<Recent[]>('reading:recent', []).then(setRecent); }, []);
+  const est = useEstantes();
+  const cont = contagens(est.livros);
+  const ritmo = fraseRitmo(est.ritmo, diaIso());
 
   const params: Record<string, string> = { ...(lang === 'pt' ? { languages: 'pt' } : {}), ...(term ? { search: term } : {}) };
   const books = useResource({ load: () => searchBooks(params), cacheUrl: booksUrl(params), deps: [lang, term], enabled: fonte === 'gutenberg' || !recent.length });
@@ -88,6 +92,8 @@ function ReadingHome() {
   const art = useResource({ load: randomArticle, enabled: !term, deps: [term] });
   const wiki = useResource({ load: () => wikiSearch(term), cacheUrl: wikiSearchUrl(term), enabled: !!term, deps: [term] });
   const refresh = () => { if (fonte === 'gutenberg') books.reload(); if (term) wiki.reload(); else { art.reload(); if (topic) recs.reload(); } };
+  // Sem ligação à biblioteca nem à Wikipédia: um só aviso, em vez de um erro por secção.
+  const offline = !term && fonte === 'gutenberg' && books.status === 'error' && !books.data && art.status === 'error' && !art.data;
 
   const open = (b: Book) => go('reading', 'book', { id: b.id, title: b.title, book: b });
   const hero = recent[0];
@@ -96,7 +102,15 @@ function ReadingHome() {
   const recList = (recs.data ?? []).filter((b) => !recentIds.has(b.id)).slice(0, 5);
   const list = books.data ?? [];
   const shown = more ? list : list.slice(0, 10);
-  const bookRow = (b: Book) => <Row key={b.id} left={<Cover uri={coverOf(b)} seed={b.title} width={40} />} title={b.title} subtitle={author(b)} onPress={() => open(b)} />;
+  const queroLer = (b: Book) => {
+    const key = `g:${b.id}`;
+    const ja = est.livros.find((x) => x.key === key);
+    if (ja) { aviso(`Já está em ${nomeEstante(ja.estante)}`); return; }
+    guardarNaEstante({ key, title: b.title, author: author(b), cover: coverOf(b) }, 'quero');
+    aviso('Guardado em Quero ler', { label: 'Desfazer', run: () => { tirarLivro(key); } });
+  };
+  const bookRow = (b: Book) => <Row key={b.id} left={<Cover uri={coverOf(b)} seed={b.title} width={40} />} title={b.title} subtitle={author(b)} onPress={() => open(b)}
+    onLongPress={() => queroLer(b)} accessibilityHint="Toque longo para guardar em Quero ler" />;
 
   return (
     <Screen title="Leitura" onRefresh={refresh} refreshing={books.status === 'loading' && !!books.data}>
@@ -131,9 +145,27 @@ function ReadingHome() {
         </Card>
       )}
 
+      {!term && (est.livros.length > 0 || !!ritmo) && (
+        <Card onPress={() => go('reading', 'estantes')} accessibilityLabel={`As minhas estantes: ${cont['a-ler']} a ler, ${cont.quero} quero ler, ${cont.lido} lidos. ${ritmo}`}>
+          <View style={{ flexDirection: 'row' }}>
+            {ESTANTES.map(([id, nome]) => (
+              <View key={id} style={{ flex: 1, gap: 4 }} importantForAccessibility="no-hide-descendants">
+                <T size="grande" weight="700">{String(cont[id])}</T>
+                <T size="nota" muted>{nome}</T>
+              </View>
+            ))}
+          </View>
+          {!!ritmo && <T size="nota" muted style={{ marginTop: 12 }}>{ritmo}</T>}
+        </Card>
+      )}
+
       <SearchField placeholder="Procurar título ou autor" value={q} onChangeText={setQ} onSubmit={(v) => { setTerm(v); setMore(false); }} />
-      <Chips>{LANGS.map((l) => <Chip key={l.id} label={l.label} active={l.id === lang} onPress={() => { setLang(l.id); setMore(false); }} />)}</Chips>
+      <Segmented label="Língua dos livros" options={LANGS.map((l) => [l.id, l.label] as ['pt' | 'todos', string])} value={lang} onChange={(v) => { setLang(v); setMore(false); }} />
       <Chips>{SOURCES.filter((x) => x.id !== 'standard' || lang === 'todos').map((x) => <Chip key={x.id} label={x.label} active={x.id === fonte} onPress={() => setFonte(x.id)} />)}</Chips>
+
+      {offline && (
+        <ErrorState title="Sem ligação à biblioteca" message="Os livros que já abriu e os textos de Sempre disponível abrem sem rede." onRetry={refresh} />
+      )}
 
       {!term && recentTexts.length > 0 && (
         <>
@@ -171,10 +203,10 @@ function ReadingHome() {
 
       {fonte === 'gutenberg' && (
         <>
-      <SectionTitle>{term ? `Resultados para ${term}` : lang === 'pt' ? 'Livros em português' : 'Livros mais lidos'}</SectionTitle>
+      {!offline && <SectionTitle>{term ? `Resultados para ${term}` : lang === 'pt' ? 'Livros em português' : 'Livros mais lidos'}</SectionTitle>}
       <SourceNote source={books.source} error={books.error} onRetry={books.reload} />
       {books.status === 'loading' && !books.data && <Loading label="A abrir a biblioteca" />}
-      {books.status === 'error' && <ErrorState message={erroComDica(books.error, 'A biblioteca não respondeu.', 'Verifique a ligação e tente de novo.')} onRetry={books.reload} />}
+      {books.status === 'error' && !offline && <ErrorState message={erroComDica(books.error, 'A biblioteca não respondeu.', 'Verifique a ligação e tente de novo.')} onRetry={books.reload} />}
       {books.status === 'ready' && list.length === 0 && (
         <EmptyState title="Nenhum livro encontrado" hint={term ? (lang === 'pt' ? 'Experimente outro título ou escolha Todos para ver livros noutras línguas.' : 'Experimente outro título ou outro autor.') : 'A biblioteca não devolveu livros. Puxe para actualizar.'}
           action={term ? { label: 'Limpar pesquisa', onPress: () => { setQ(''); setTerm(''); } } : undefined} />
@@ -194,9 +226,9 @@ function ReadingHome() {
         </>
       ) : (
         <>
-          <SectionTitle action={<Button kind="ghost" label="Outro artigo" onPress={art.reload} style={{ minHeight: 36, paddingHorizontal: 16 }} />}>Wikipédia</SectionTitle>
+          {!offline && <SectionTitle action={<Button kind="ghost" label="Outro artigo" onPress={art.reload} style={{ minHeight: 36, paddingHorizontal: 16 }} />}>Wikipédia</SectionTitle>}
           {art.status === 'loading' && !art.data && <Loading label="A escolher um artigo" />}
-          {art.status === 'error' && <ErrorState message={erroComDica(art.error, 'O artigo não carregou.', 'Verifique a ligação e tente de novo.')} onRetry={art.reload} />}
+          {art.status === 'error' && !offline && <ErrorState message={erroComDica(art.error, 'O artigo não carregou.', 'Verifique a ligação e tente de novo.')} onRetry={art.reload} />}
           {art.data && <List><Row title={art.data.title} subtitle={art.data.extract} onPress={() => art.data && go('reading', 'article', { title: art.data.title })} /></List>}
         </>
       )}
@@ -301,11 +333,19 @@ function BookScreen({ params }: ScreenProps) {
 
   // Entra em "Continuar a ler" logo ao abrir, não só depois de virar a página.
   useEffect(() => {
-    if (r.data && posReady && total) rememberPage(entry(current));
+    if (r.data && posReady && total) { rememberPage(entry(current)); registarLeitura(livroEstante(), current, total, false).catch(() => {}); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [r.data, posReady, total]);
 
-  const turnTo = (p: number) => { setPage(p); rememberPage(entry(p)); };
+  const est = useEstantes();
+  const livroKey = `g:${id}`;
+  const naMinha = est.livros.find((x) => x.key === livroKey);
+  const livroEstante = (): Omit<LivroEstante, 'at' | 'estante' | 'lidoEm'> => ({ key: livroKey, title, author: r.data ? author(r.data.book) : undefined, cover: coverOf(r.data?.book) });
+  const turnTo = (p: number) => {
+    setPage(p);
+    rememberPage(entry(p));
+    registarLeitura(livroEstante(), p, total, p > current).then((acabou) => { if (acabou) aviso('Terminou o livro. Está agora em Lidos.'); }).catch(() => {});
+  };
   const site = () => go(viewerModule(), 'pagina', { url: `https://www.gutenberg.org/ebooks/${id}` });
 
   if (r.status === 'loading' && !r.data) return <Screen title={title}><Loading label="A abrir o livro" /></Screen>;
@@ -331,7 +371,14 @@ function BookScreen({ params }: ScreenProps) {
       onNext={current + 1 < total ? () => turnTo(current + 1) : undefined}
       prevLabel="Página anterior"
       nextLabel="Página seguinte"
-      footer={<Attribution>Project Gutenberg, domínio público.</Attribution>}
+      footer={(
+        <View style={{ gap: 12 }}>
+          {naMinha?.estante === 'lido'
+            ? <T size="nota" muted style={{ textAlign: 'center' }}>Este livro está em Lidos.</T>
+            : <Button kind="ghost" label="Marcar como lido" onPress={() => { guardarNaEstante({ ...livroEstante(), pagina: current, total }, 'lido'); aviso('Está agora em Lidos', { label: 'Desfazer', run: () => { guardarNaEstante({ ...livroEstante(), pagina: current, total }, naMinha?.estante ?? 'a-ler'); } }); }} />}
+          <Attribution>Project Gutenberg, domínio público.</Attribution>
+        </View>
+      )}
     />
   );
 }
@@ -415,13 +462,54 @@ function OfflineReading({ params }: ScreenProps) {
   return <ReaderView title={r.title} subtitle={r.author} paragraphs={r.text.split(/\n\s*\n/)} footer={<Attribution>Texto de domínio público.</Attribution>} />;
 }
 
+/** As três estantes: A ler, Quero ler e Lidos, com o ritmo de leitura. Toque longo muda de estante ou tira. */
+function EstantesScreen() {
+  const { go } = useNav();
+  const est = useEstantes();
+  const [tab, setTab] = useRouteState<EstanteId>('estante', 'a-ler');
+  const cont = contagens(est.livros);
+  const lista = naEstante(est.livros, tab);
+  const ano = new Date().getFullYear();
+  const lidos = lidosNoAno(est.livros, ano);
+  const ritmo = fraseRitmo(est.ritmo, diaIso());
+  const resumo = [lidos ? `${lidos} ${lidos === 1 ? 'livro lido' : 'livros lidos'} em ${ano}` : '', ritmo].filter(Boolean).join('. ');
+  const abrir = (x: LivroEstante) => go('reading', 'book', { id: Number(x.key.slice(2)), title: x.title });
+  const opcoes = (x: LivroEstante) => alerta(x.title, 'Mudar de estante ou tirar das estantes.', [
+    ...ESTANTES.filter(([id]) => id !== x.estante).map(([id, nome]) => ({ text: `Mover para ${nome}`, onPress: () => { guardarNaEstante(x, id); } })),
+    { text: 'Tirar das estantes', style: 'destructive' as const, onPress: () => { tirarLivro(x.key); aviso('Tirado das estantes', { label: 'Desfazer', run: () => { guardarNaEstante(x, x.estante); } }); } },
+    { text: 'Cancelar', style: 'cancel' as const },
+  ]);
+  const vazio: Record<EstanteId, { t: string; h: string }> = {
+    'a-ler': { t: 'Nenhum livro a meio', h: 'Os livros que abrir na Leitura aparecem aqui, na página em que ficou.' },
+    quero: { t: 'Ainda sem livros para ler', h: 'Na lista de livros, toque longo num título para o guardar aqui.' },
+    lido: { t: 'Ainda sem livros lidos', h: 'Quando chegar à última página, o livro passa para aqui sozinho.' },
+  };
+  return (
+    <Screen title="Estantes">
+      <Segmented label="Estante" options={ESTANTES.map(([id, nome]) => [id, `${nome} ${cont[id]}`] as [EstanteId, string])} value={tab} onChange={setTab} />
+      {!!resumo && <T size="nota" muted>{resumo}</T>}
+      {est.pronto && !lista.length && <EmptyState title={vazio[tab].t} hint={vazio[tab].h} action={{ label: 'Ver livros', onPress: () => go('reading') }} />}
+      {lista.length > 0 && (
+        <List>
+          {lista.map((x) => (
+            <Row key={x.key} left={<Cover uri={x.cover} seed={x.title} width={40} />} title={x.title}
+              subtitle={[x.author, x.estante === 'lido' && x.lidoEm ? `lido a ${new Date(x.lidoEm).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long' })}` : x.total ? `página ${(x.pagina ?? 0) + 1} de ${x.total}` : ''].filter(Boolean).join(', ')}
+              onPress={() => abrir(x)} onLongPress={() => opcoes(x)} accessibilityHint="Toque longo para mudar de estante" />
+          ))}
+        </List>
+      )}
+      <Attribution>As estantes e o ritmo de leitura ficam só neste telefone.</Attribution>
+    </Screen>
+  );
+}
+
 registerModule({
   id: 'reading',
   title: 'Leitura',
   glyph: 'L',
   tagline: 'Livros livres, artigos e recomendações',
   order: 4,
-  screens: { index: ReadingHome, book: BookScreen, article: ArticleScreen, offline: OfflineReading, texto: TextScreen, gbook: GoogleBookScreen, googlechave: GoogleKeyScreen },
+  screens: { index: ReadingHome, estantes: EstantesScreen, book: BookScreen, article: ArticleScreen, offline: OfflineReading, texto: TextScreen, gbook: GoogleBookScreen, googlechave: GoogleKeyScreen },
   search: async (q) => {
     const [g, w] = await Promise.allSettled([searchBooks({ search: q }), wikisourceSearch(q)]);
     return [

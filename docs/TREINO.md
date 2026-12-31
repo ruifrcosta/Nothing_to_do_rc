@@ -39,6 +39,7 @@ As apps de referência do mercado seguem um fluxo parecido: o Hevy e o Strong p�
 - Superconjuntos e circuitos com descanso só no fim da volta; séries de aquecimento, normais, até à falha e descendentes; séries por tempo e cardio com tempo e distância.
 - RIR ou RPE opcionais, fora do cálculo de recordes.
 - Calculadora de discos com a barra e os discos que a pessoa tem.
+- Exportar o histórico em CSV (uma linha por série feita, ponto e vírgula e vírgula decimal), no Histórico.
 - Trocar o exercício a meio do treino, com alternativas para o mesmo músculo.
 - Progressão linear, dupla e por tempo, com alívio de 10% após três treinos falhados.
 - 1RM estimado (sem estimar acima de 12 repetições), recordes por exercício.

@@ -1,6 +1,6 @@
 {
   "name": "@nothing/app-som",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "private": true,
   "description": "Volumes, modos e equalização do telefone.",
   "main": "index.tsx",

@@ -19,6 +19,10 @@
     "1.0.4": {
       "pt-PT": "Interface revista no sistema de desenho do FDAIE: confirmações e avisos com as cores do tema, interruptores e controlos iguais em todas as apps, espaços na mesma escala e alvos de toque maiores.",
       "en-US": "Interface rebuilt on the FDAIE design system: themed confirmations and notices, the same switches and controls in every app, consistent spacing and larger touch targets."
+    },
+    "1.1.0": {
+      "pt-PT": "Guarde e partilhe versículos com um toque longo; os guardados ficam marcados no texto e no início da app. Testamentos num controlo segmentado.",
+      "en-US": "Save and share verses with a long press; saved verses are highlighted in the text and on the app start screen. Testaments in a segmented control."
     }
   }
 }

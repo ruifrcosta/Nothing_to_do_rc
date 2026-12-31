@@ -10,10 +10,11 @@ import { learnFrom, topInterests, useAi, useInterests } from '@nothing/services/
 import { Check } from '@nothing/services/productivity/shared';
 import { useUndo } from '@nothing/services/undo';
 import { HairIcon } from '@nothing/ui/hairline';
-import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, Field, HeroFade, Row, Screen, SectionTitle, Sheet, T, tap } from '@nothing/ui/componentes';
+import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, Field, HeroFade, Row, Screen, SearchField, SectionTitle, Sheet, T, tap } from '@nothing/ui/componentes';
 import {
   ALL_QUOTES, CATEGORIES, DEFAULT_PREFS, getQuoteOfDay, getQuotePrefs, onQuotePrefs, quoteText, quotesIn, setQuotePrefs,
   type Category, type Quote, type QuoteBg, type QuoteFont, type QuotePrefs,
+  searchQuotes,
 } from './quotes';
 import {
   WEEKDAY_NAME, WEEKDAY_SHORT, addDay, cleanDays, cleanFavs, cleanHistory, cleanIntent, cleanIntentText, dateKey, greeting, isFav, lastDays,
@@ -27,7 +28,7 @@ export { getQuoteOfDay } from './quotes';
 
 /*
  * Motivação: a frase do dia em letra grande, a intenção do dia, uma palavra para hoje (FDAIE com o modelo
- * do telefone, ou escrita para o NOTHING sem modelo), frases guardadas e o ritmo dos últimos dias, sem cobranças.
+ * do telefone, ou escrita para o FDAIE sem modelo), frases guardadas e o ritmo dos últimos dias, sem cobranças.
  * Tudo fica no telefone. A aprendizagem contínua regista as frases guardadas e as intenções (learnFrom).
  */
 
@@ -227,7 +228,7 @@ function WordCard({ day, intent }: { day: string; intent: Intent | null }) {
         <Dot size={34} style={{ flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit>{busy ? '...' : shown.word}</Dot>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           {shown.byModel && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />}
-          <T size={12} muted>{shown.byModel ? 'FDAIE, no telefone' : 'Escrita para o NOTHING'}</T>
+          <T size={12} muted>{shown.byModel ? 'Pelo modelo, no telefone' : 'Da biblioteca'}</T>
         </View>
       </View>
       <T size={16} style={{ marginTop: 12, lineHeight: 24 }}>{busy ? 'A pensar na sua palavra.' : shown.line}</T>
@@ -241,7 +242,7 @@ function WordCard({ day, intent }: { day: string; intent: Intent | null }) {
       ) : (
         <View style={{ marginTop: 16, gap: 12 }}>
           <T size={13} muted>
-            {hasManager ? 'Com o modelo FDAIE, a palavra parte da sua intenção e do que tem lido. Corre no telefone e nada sai do aparelho.' : 'Nesta versão autónoma, a palavra é escrita para o NOTHING. Com o NOTHING completo, o FDAIE escreve-a a partir da sua intenção.'}
+            {hasManager ? 'Com o modelo FDAIE, a palavra parte da sua intenção e do que tem lido. Corre no telefone e nada sai do aparelho.' : 'Nesta versão autónoma, a palavra vem da biblioteca da app. Com o FDAIE instalado, o modelo escreve-a a partir da sua intenção.'}
           </T>
           {hasModule('assistant') && <Button kind="ghost" label="Descarregar o modelo" onPress={() => go('assistant', 'models')} style={{ alignSelf: 'flex-start' }} />}
         </View>
@@ -285,6 +286,7 @@ function MotivationHome() {
   const [showHistory, setShowHistory] = useRouteState('historico', false);
   const [browse, setBrowse] = useRouteState('biblioteca', false);
   const [libLimit, setLibLimit] = useState(LIST_PAGE);
+  const [libQuery, setLibQuery] = useState('');
 
   const [favs, setFavs] = useStored<Quote[]>(K.favs, cleanFavs, []);
   const [history, setHistory, historyReady] = useStored<Seen[]>(K.history, cleanHistory, []);
@@ -383,14 +385,20 @@ function MotivationHome() {
       ))}
 
       <SectionTitle action={<Chip label={browse ? 'Esconder' : `Ver ${list.length}`} active={browse} onPress={() => setBrowse(!browse)} />}>{prefs.category ? `Biblioteca: ${prefs.category}` : 'Biblioteca'}</SectionTitle>
-      {browse && (
-        <>
-          <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
-            {list.slice(0, libLimit).map((q) => <Row key={q.text} title={q.text} subtitle={q.author} onPress={() => show(q)} />)}
-          </Card>
-          {list.length > libLimit && <Button kind="ghost" label={`Mostrar mais ${Math.min(LIST_PAGE, list.length - libLimit)}`} onPress={() => setLibLimit((n) => n + LIST_PAGE)} />}
-        </>
-      )}
+      {browse && (() => {
+        const found = searchQuotes(libQuery, list);
+        return (
+          <>
+            <SearchField value={libQuery} onChangeText={(v) => { setLibQuery(v); setLibLimit(LIST_PAGE); }} placeholder="Procurar por palavra ou autor" />
+            {found.length ? (
+              <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
+                {found.slice(0, libLimit).map((q) => <Row key={q.text} title={q.text} subtitle={q.author} onPress={() => show(q)} />)}
+              </Card>
+            ) : <T size="nota" muted>Nenhuma frase com essas palavras. Experimente outra palavra ou o nome do autor.</T>}
+            {found.length > libLimit && <Button kind="ghost" label={`Mostrar mais ${Math.min(LIST_PAGE, found.length - libLimit)}`} onPress={() => setLibLimit((n) => n + LIST_PAGE)} />}
+          </>
+        );
+      })()}
       <Attribution>{`${ALL_QUOTES.length} frases de autores em domínio público e provérbios populares, em português, guardadas no telefone.`}</Attribution>
       <LookSheet visible={look} onClose={() => setLook(false)} prefs={prefs} />
     </Screen>

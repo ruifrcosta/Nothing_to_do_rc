@@ -13,7 +13,7 @@ import { viewerModule } from '@nothing/services/web/viewer';
 import { hasModule } from '@nothing/core/registry';
 
 /*
- * Episódios de anime grátis e legais, dentro do NOTHING: só canais oficiais de licenciadores no YouTube
+ * Episódios de anime grátis e legais, dentro do FDAIE: só canais oficiais de licenciadores no YouTube
  * (Muse Asia, Ani-One Asia, GUNDAM CHANNEL INTL), vistos no leitor incorporado oficial.
  * Manga: só as plataformas oficiais das editoras, abertas no navegador interno. Nada de traduções de fãs.
  */
@@ -110,7 +110,7 @@ export function OfficialEpisodes({ m }: { m: Media }) {
           onPlay={() => play(h.id, h.title, h.channel, null)} onToggle={() => setWatchedVideo(h.id, !watched[h.id]).catch(() => {})} />
       ))}
       {none && recent.status !== 'error' && (
-        <EmptyState title="Sem episódios recentes desta série" hint="Os canais oficiais não publicaram esta série nos últimos envios. Procure dentro de cada canal, aqui no NOTHING." />
+        <EmptyState title="Sem episódios recentes desta série" hint="Os canais oficiais não publicaram esta série nos últimos envios. Procure dentro de cada canal, aqui no FDAIE." />
       )}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {ANIME_CHANNELS.map((c) => (
@@ -126,7 +126,7 @@ export function OfficialEpisodes({ m }: { m: Media }) {
 export function FreeTab() {
   const { go } = useNav();
   const inside = useOpenInside();
-  // No NOTHING o canal abre na app Filmes; na app autónoma Anime, abre a página do canal no visualizador da app.
+  // No FDAIE o canal abre na app Filmes; na app autónoma Anime, abre a página do canal no visualizador da app.
   const openChannel = (c: { id: string; name: string }) => {
     if (hasModule('streaming')) go('streaming', 'canal', { id: c.id, title: c.name });
     else inside(`https://m.youtube.com/channel/${c.id}/videos`, { title: c.name });
@@ -136,7 +136,7 @@ export function FreeTab() {
   return (
     <>
       <SectionTitle>Episódios grátis e oficiais</SectionTitle>
-      <T size={13} muted>Envios recentes de Muse Asia, Ani-One Asia e GUNDAM CHANNEL INTL. Tocam no leitor oficial do YouTube, dentro do NOTHING.</T>
+      <T size={13} muted>Envios recentes de Muse Asia, Ani-One Asia e GUNDAM CHANNEL INTL. Tocam no leitor oficial do YouTube, dentro do FDAIE.</T>
       {r.status === 'loading' && !r.data && <Loading label="A abrir os canais oficiais" />}
       {r.status === 'error' && <ErrorState message={`${r.error ?? 'Os canais não responderam.'} Verifique a ligação e tente de novo.`} onRetry={r.reload} />}
       {r.data && !r.data.length && <EmptyState title="Sem envios recentes" hint="Os canais oficiais não publicaram episódios recentemente." action={{ label: 'Tentar de novo', onPress: r.reload }} />}

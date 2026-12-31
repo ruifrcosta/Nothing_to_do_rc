@@ -1,11 +1,11 @@
-// Ferramentas do FDAIE no Navegador: abrir uma página ou pesquisa dentro do NOTHING e ver o estado do bloqueio de anúncios.
+// Ferramentas do FDAIE no Navegador: abrir uma página ou pesquisa dentro do FDAIE e ver o estado do bloqueio de anúncios.
 // Só leitura: abrir devolve o ecrã a abrir em data.open; o estado do bloqueio não muda nada.
 import { PontoAdBlock } from '@nothing/native/adblock';
 import { registerTool, type ToolResult } from '@nothing/services/agente/tools';
 import { getMeta, getPrefs, ready, systemWideAvailable } from '@nothing/services/adblock/store';
 import { listById } from '@nothing/services/adblock/lists';
 import { hostOf, toUrl } from '@nothing/services/web/engine';
-import { prefs } from './store';
+import { favourites, history, prefs } from './store';
 
 const APP = 'browser';
 const ok = (text: string, data?: unknown): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}) });
@@ -15,7 +15,7 @@ const fmtInt = (n: number) => Math.round(n).toLocaleString('pt-PT');
 registerTool({
   name: 'navegador.pagina.abrir',
   app: APP,
-  description: 'Abre um endereço ou uma pesquisa na Web dentro do Navegador do NOTHING.',
+  description: 'Abre um endereço ou uma pesquisa na Web dentro do Navegador do FDAIE.',
   params: {
     endereco: { type: 'string', description: 'Endereço (por exemplo jornaldeangola.ao) ou palavras a pesquisar.', required: true },
   },
@@ -33,7 +33,7 @@ registerTool({
 registerTool({
   name: 'navegador.anuncios.ver',
   app: APP,
-  description: 'Estado do bloqueio de anúncios: nas páginas do NOTHING e em todo o telefone, listas activas e domínios bloqueados.',
+  description: 'Estado do bloqueio de anúncios: nas páginas do FDAIE e em todo o telefone, listas activas e domínios bloqueados.',
   params: {},
   risk: 'read',
   run: async () => {
@@ -51,7 +51,7 @@ registerTool({
       } catch { system = { ...system, disponivel: true }; }
     }
     const parts = [
-      `Nas páginas do NOTHING: ${p.inApp ? 'ligado' : 'desligado'}.`,
+      `Nas páginas do FDAIE: ${p.inApp ? 'ligado' : 'desligado'}.`,
       system.disponivel
         ? `Em todo o telefone: ${system.ligado ? `ligado${system.dominios ? `, ${fmtInt(system.dominios)} domínios` : ''}${system.hoje !== null ? `, ${fmtInt(system.hoje)} pedidos bloqueados hoje` : ''}` : 'desligado'}.`
         : 'Bloqueio em todo o telefone indisponível nesta versão.',
@@ -59,5 +59,29 @@ registerTool({
     ];
     if (system.erro) parts.push(`Aviso: ${system.erro}`);
     return ok(parts.join(' '), { nasPaginas: p.inApp, telefone: system, listas: lists, permitidos: p.allow.length });
+  },
+});
+
+registerTool({
+  name: 'navegador.favoritos.listar',
+  app: APP,
+  description: 'Os favoritos do Navegador e as páginas visitadas há pouco (o histórico fica no telefone e o modo privado não o grava).',
+  params: {
+    historico: { type: 'boolean', description: 'Devolver também as últimas páginas visitadas.' },
+  },
+  risk: 'read',
+  run: async (a) => {
+    await Promise.all([favourites.ready, history.ready]).catch(() => {});
+    const favs = favourites.get().slice(0, 20);
+    const vis = a.historico === true ? history.get().slice(0, 10) : [];
+    const abrir = (url: string) => ({ module: APP, screen: 'index', params: { url } });
+    const partes = [
+      favs.length ? `Favoritos: ${favs.map((f) => f.title).join('; ')}.` : 'Sem favoritos.',
+      vis.length ? `Visitadas há pouco: ${vis.map((v) => v.title || hostOf(v.url)).join('; ')}.` : '',
+    ].filter(Boolean);
+    return ok(partes.join(' '), {
+      favoritos: favs.map((f) => ({ titulo: f.title, endereco: f.url, open: abrir(f.url) })),
+      historico: vis.map((v) => ({ titulo: v.title, endereco: v.url, open: abrir(v.url) })),
+    });
   },
 });

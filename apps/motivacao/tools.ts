@@ -2,7 +2,7 @@
 import { load, save } from '@nothing/core/storage';
 import { registerTool, type ToolResult } from '@nothing/services/agente/tools';
 import { cleanIntent, cleanIntentText, dateKey, type Intent } from './logic';
-import { getQuoteOfDay } from './quotes';
+import { getQuoteOfDay, searchQuotes } from './quotes';
 
 const APP = 'motivation';
 const ok = (text: string, data?: unknown, undo?: ToolResult['undo']): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}), ...(undo ? { undo } : {}) });
@@ -21,6 +21,21 @@ registerTool({
       const q = getQuoteOfDay();
       return ok(`"${q.text}" ${q.author}`, { frase: q.text, autor: q.author, tema: q.category ?? null });
     } catch { return fail('A frase do dia não está disponível.'); }
+  },
+});
+
+registerTool({
+  name: 'motivacao.frase.procurar',
+  app: APP,
+  description: 'Procura frases na biblioteca da Motivação por palavra, autor ou tema (por exemplo coragem, tempo, Pessoa).',
+  params: { texto: { type: 'string', description: 'Palavras a procurar.', required: true } },
+  risk: 'read',
+  run: async (a) => {
+    const q = String(a.texto ?? '').trim();
+    if (!q) return fail('Indique o que procurar.');
+    const found = searchQuotes(q).slice(0, 5);
+    if (!found.length) return ok(`Não há frases com "${q}" na biblioteca.`, { frases: [] });
+    return ok(found.map((f) => `"${f.text}" ${f.author}`).join(' '), { frases: found.map((f) => ({ frase: f.text, autor: f.author, tema: f.category ?? null })) });
   },
 });
 

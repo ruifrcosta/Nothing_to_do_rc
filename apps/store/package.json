@@ -1,11 +1,11 @@
 {
   "name": "@nothing/app-store",
-  "version": "1.0.5",
+  "version": "1.1.0",
   "private": true,
   "description": "Loja de apps livres e das apps NOTHING.",
   "main": "index.tsx",
   "nothing": {
-    "nome": "NOTHING Store",
+    "nome": "Loja FDAIE",
     "modulos": [
       "store"
     ],

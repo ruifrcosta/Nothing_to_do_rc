@@ -19,6 +19,10 @@
     "1.0.6": {
       "pt-PT": "Interface revista no sistema de desenho do FDAIE: confirmações e avisos com as cores do tema, interruptores e controlos iguais em todas as apps, espaços na mesma escala e alvos de toque maiores.",
       "en-US": "Interface rebuilt on the FDAIE design system: themed confirmations and notices, the same switches and controls in every app, consistent spacing and larger touch targets."
+    },
+    "1.1.0": {
+      "pt-PT": "Rotas a pé e de bicicleta, lugares guardados, e na ficha do lugar horário, telefone, site e abrir noutra app de mapas.",
+      "en-US": "Walking and cycling routes, saved places, and opening hours, phone, website and open in another maps app on each place."
     }
   }
 }

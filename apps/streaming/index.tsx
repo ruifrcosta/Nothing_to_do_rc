@@ -31,9 +31,9 @@ import { Filtros } from '@nothing/services/ui-apps/filtros';
 export { FloatingVideo };
 
 /*
- * Filmes e séries, com o aspecto de um serviço de streaming mas na identidade NOTHING:
+ * Filmes e séries, com o aspecto de um serviço de streaming mas na identidade FDAIE:
  * destaques em carrossel, filas de capas por categoria, "Continuar a ver" e "A seguir" guardados no telefone,
- * fichas com fundo largo, sinopse, elenco e botão de ver no leitor do NOTHING, e pesquisa em todas as fontes.
+ * fichas com fundo largo, sinopse, elenco e botão de ver no leitor do FDAIE, e pesquisa em todas as fontes.
  * Fontes legais: Internet Archive e Wikimedia Commons (licenças livres), NASA (domínio público), filmes abertos
  * da Blender, canais oficiais no YouTube dos próprios titulares (leitor incorporado oficial), TVmaze e, opcional, TMDB.
  */
@@ -240,7 +240,10 @@ function Inicio({ tmdbKey }: { tmdbKey: string | null }) {
   })), [hero.data, go]);
   return (
     <>
-      {hero.status === 'loading' && !hero.data ? <Loading label="A escolher os destaques" /> : <HeroCarousel slides={slides} />}
+      {hero.status === 'loading' && !hero.data ? <Loading label="A escolher os destaques" />
+        : hero.status === 'error' && !hero.data ? (
+          <ErrorState title="Sem ligação às fontes de filmes" message="Os destaques e as filas aparecem quando a ligação voltar. O que guardou em Continuar a ver e A minha lista continua aqui." onRetry={hero.reload} />
+        ) : <HeroCarousel slides={slides} />}
       <ContinueRow />
       <WatchRow />
       <IaRow title="Filmes livres recentes" />
@@ -266,7 +269,7 @@ function Inicio({ tmdbKey }: { tmdbKey: string | null }) {
 
 type FilmSource = 'arquivo' | 'canais' | 'blender' | 'nasa' | 'commons' | 'tmdb' | 'servicos';
 
-/** Serviços oficiais com filmes gratuitos e legais, vistos dentro do NOTHING no próprio site. */
+/** Serviços oficiais com filmes gratuitos e legais, vistos dentro do FDAIE no próprio site. */
 const FREE_SERVICES: { name: string; url: string; note: string }[] = [
   { name: 'RTP Play', url: 'https://www.rtp.pt/play', note: 'Filmes, séries e programas da RTP, gratuitos' },
   { name: 'RTP Arquivos', url: 'https://arquivos.rtp.pt', note: 'Arquivo histórico da televisão pública portuguesa' },
@@ -431,7 +434,7 @@ function Servicos() {
             onPress={() => inside(s.url, { title: s.name })} />
         ))}
       </View>
-      <Attribution>Serviços gratuitos e legais. Cada um abre dentro do NOTHING, no seu próprio site.</Attribution>
+      <Attribution>Serviços gratuitos e legais. Cada um abre dentro do FDAIE, no seu próprio site.</Attribution>
     </>
   );
 }
@@ -485,7 +488,7 @@ function Series({ tmdbKey }: { tmdbKey: string | null }) {
       <PosterRow title="No ar hoje em Portugal, no Brasil e em streaming" tiles={(today.data ?? []).slice(6, 40).map((s) => showTile(go, s))} />
       {!!tmdbKey && <TmdbRow type="tv" />}
       {TOPIC_ROWS.map((t) => <TopicRow key={t.id} id={t.id} label={t.label} />)}
-      <Attribution>Informação de séries: TVmaze, licença CC BY-SA. O NOTHING mostra onde a série passa e abre o serviço oficial.</Attribution>
+      <Attribution>Informação de séries: TVmaze, licença CC BY-SA. O FDAIE mostra onde a série passa e abre o serviço oficial.</Attribution>
     </>
   );
 }
@@ -494,7 +497,7 @@ function Series({ tmdbKey }: { tmdbKey: string | null }) {
 
 /**
  * TV em directo: só as emissões que cada canal publica no seu próprio site ou no seu canal oficial do YouTube.
- * O NOTHING não junta nem reproduz sinais de listas de terceiros.
+ * O FDAIE não junta nem reproduz sinais de listas de terceiros.
  */
 function TvLive() {
   const inside = useOpenInside();
@@ -518,13 +521,13 @@ function TvLive() {
           <View key={g}>
             <SectionTitle>{g}</SectionTitle>
             {list.map((c, i) => (
-              <MediaRow key={c.id} title={c.name} subtitle={c.note ?? (c.youtubeId ? 'Em directo no canal oficial, dentro do NOTHING' : c.youtube ? 'Canal oficial no YouTube' : 'Site oficial da emissora')} last={i === list.length - 1}
+              <MediaRow key={c.id} title={c.name} subtitle={c.note ?? (c.youtubeId ? 'Em directo no canal oficial, dentro do FDAIE' : c.youtube ? 'Canal oficial no YouTube' : 'Site oficial da emissora')} last={i === list.length - 1}
                 left={<Cover seed={c.name} width={48} radius={12} />} right={c.youtubeId ? <LiveMark /> : undefined} onPress={() => open(c)} />
             ))}
           </View>
         );
       })}
-      <Attribution>Cada emissão abre dentro do NOTHING, no leitor oficial do YouTube ou no site da própria emissora. Algumas emissoras limitam a emissão ao seu país.</Attribution>
+      <Attribution>Cada emissão abre dentro do FDAIE, no leitor oficial do YouTube ou no site da própria emissora. Algumas emissoras limitam a emissão ao seu país.</Attribution>
     </>
   );
 }
@@ -532,7 +535,7 @@ function TvLive() {
 function LiveMark() {
   const { theme } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityLabel="Em directo no leitor do NOTHING">
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityLabel="Em directo no leitor do FDAIE">
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
       <T size={12} muted weight="600">Directo</T>
     </View>
@@ -715,7 +718,7 @@ function SettingsScreen() {
   return (
     <Screen title="Definições" subtitle="Filmes e séries">
       <KeyBox label="TMDB, opcional" placeholder="Cole aqui a chave do TMDB" getKey={getTmdbKey} setKey={setTmdbKey} test={testTmdbKey}
-        intro="Com uma chave gratuita do TMDB, o NOTHING mostra filmes e séries em alta, com títulos, sinopses e elenco em português, e onde ver cada um em Angola e Portugal. A chave fica só neste telefone. Sem ela, a app continua a funcionar."
+        intro="Com uma chave gratuita do TMDB, o FDAIE mostra filmes e séries em alta, com títulos, sinopses e elenco em português, e onde ver cada um em Angola e Portugal. A chave fica só neste telefone. Sem ela, a app continua a funcionar."
         link={{ label: 'Pedir uma chave no TMDB', url: 'https://www.themoviedb.org/settings/api' }} okMsg="Chave válida e guardada. As novidades e o onde ver já aparecem nos Filmes e séries." />
       <KeyBox label="YouTube, opcional" placeholder="Cole aqui a chave da API de dados do YouTube" getKey={getYoutubeKey} setKey={setYoutubeKey} test={testYoutubeKey}
         intro="Com uma chave gratuita da API de dados do YouTube (Google Cloud), a pesquisa dentro dos canais oficiais de anime e filmes vai além dos envios mais recentes. A chave fica só neste telefone."
@@ -801,7 +804,7 @@ function Film({ data, src, id, blender, startAt, autoplay }: { data: FilmData; s
       {playing && <WatchButton item={lib} />}
       <Description text={data.description} english={data.english} />
       <T size={13} muted>{`Licença: ${data.licence}`}</T>
-      <MediaRow title={`Página no ${data.sourceName}`} subtitle="Abre dentro do NOTHING" last onPress={() => inside(data.page)} />
+      <MediaRow title={`Página no ${data.sourceName}`} subtitle="Abre dentro do FDAIE" last onPress={() => inside(data.page)} />
       <Attribution>{`Vídeo: ${data.sourceName}.`}</Attribution>
     </>
   );
@@ -902,7 +905,7 @@ function YtScreen({ params }: ScreenProps) {
       </View>
       {!!desc && (<><SectionTitle>Sobre</SectionTitle><Description text={desc.slice(0, 1200)} english={looksEnglish(desc)} /></>)}
       {ch && <MediaRow title={ch.name} subtitle={ch.note} last left={<Cover seed={ch.name} width={44} radius={22} />} onPress={() => go('streaming', 'canal', { id: ch.id, title: ch.name })} />}
-      <T size={13} muted>Toca no leitor incorporado oficial do YouTube, dentro do NOTHING. A disponibilidade pode depender do país.</T>
+      <T size={13} muted>Toca no leitor incorporado oficial do YouTube, dentro do FDAIE. A disponibilidade pode depender do país.</T>
       <Attribution>{`Vídeo publicado por ${v.channel || 'um canal oficial'} no YouTube.`}</Attribution>
     </Screen>
   );
@@ -925,7 +928,7 @@ function ChannelScreen({ params }: ScreenProps) {
       <SectionTitle>Envios recentes</SectionTitle>
       <Status r={r} label="A abrir o canal oficial" />
       {r.data && (r.data.length ? <YtList items={r.data} /> : <EmptyState title="Sem vídeos recentes" hint="O canal não publicou nada recentemente. Veja o canal completo." />)}
-      <Attribution>Canal oficial no YouTube. Os vídeos tocam no leitor incorporado oficial, dentro do NOTHING.</Attribution>
+      <Attribution>Canal oficial no YouTube. Os vídeos tocam no leitor incorporado oficial, dentro do FDAIE.</Attribution>
     </Screen>
   );
 }
@@ -971,7 +974,7 @@ function ShowBody({ s }: { s: Show }) {
       <SectionTitle>Sinopse</SectionTitle>
       {hit?.overview ? <T style={{ lineHeight: 26 }}>{hit.overview}</T> : summary ? <Description text={summary} english={looksEnglish(summary)} /> : <T size={14} muted>Ainda não há sinopse para esta série.</T>}
       {!!cast.data?.length && (<><SectionTitle>Elenco</SectionTitle><CastRow people={cast.data} /></>)}
-      <MediaRow title="Ficha no TVmaze" subtitle="Abre dentro do NOTHING" last onPress={() => inside(s.url)} />
+      <MediaRow title="Ficha no TVmaze" subtitle="Abre dentro do FDAIE" last onPress={() => inside(s.url)} />
       <Attribution>{`Dados: TVmaze, CC BY-SA.${hit ? ' Sinopse e imagem: TMDB.' : ''}`}</Attribution>
     </>
   );

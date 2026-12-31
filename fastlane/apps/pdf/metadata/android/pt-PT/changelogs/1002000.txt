@@ -1,0 +1,1 @@
+Sem o módulo de PDF do telefone, o botão Novo PDF sai e fica a explicação. O assistente FDAIE abre um PDF pelo nome.

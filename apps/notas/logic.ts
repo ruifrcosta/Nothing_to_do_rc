@@ -150,3 +150,66 @@ export function cleanPhotos(v: unknown): string[] {
   if (!Array.isArray(v)) return [];
   return [...new Set(v.filter((x): x is string => typeof x === 'string' && /^(file|content):\/\//.test(x)))].slice(0, 20);
 }
+
+// ---------- Lixo e ordem (ideias do Fossify Notes e das notas do telefone; código próprio) ----------
+
+/** Dias que uma nota apagada fica no Lixo antes de sair de vez. */
+export const DIAS_LIXO = 30;
+export const MAX_LIXO = 200;
+const DIA_MS = 86400000;
+
+export type NaLixeira<T extends { id: string }> = { nota: T; apagadaEm: number };
+
+/** Põe a nota no Lixo (a mais recente primeiro, sem repetidos, no máximo MAX_LIXO). */
+export function paraLixo<T extends { id: string }>(lixo: NaLixeira<T>[], nota: T, agora: number): NaLixeira<T>[] {
+  return [{ nota, apagadaEm: agora }, ...lixo.filter((x) => x.nota.id !== nota.id)].slice(0, MAX_LIXO);
+}
+
+/** Tira do Lixo o que passou do prazo. */
+export function purgarLixo<T extends { id: string }>(lixo: NaLixeira<T>[], agora: number, dias = DIAS_LIXO): NaLixeira<T>[] {
+  return lixo.filter((x) => agora - x.apagadaEm < dias * DIA_MS);
+}
+
+/** Devolve a nota a restaurar e o Lixo sem ela. */
+export function tirarDoLixo<T extends { id: string }>(lixo: NaLixeira<T>[], id: string): { lixo: NaLixeira<T>[]; nota: T | null } {
+  const e = lixo.find((x) => x.nota.id === id);
+  return { lixo: lixo.filter((x) => x.nota.id !== id), nota: e ? e.nota : null };
+}
+
+/** Dias que faltam até a nota sair do Lixo (nunca menos de 0). */
+export function diasAteSair(apagadaEm: number, agora: number, dias = DIAS_LIXO): number {
+  return Math.max(0, Math.ceil((apagadaEm + dias * DIA_MS - agora) / DIA_MS));
+}
+
+/** Frase curta para a linha do Lixo. */
+export function prazoLixo(apagadaEm: number, agora: number, dias = DIAS_LIXO): string {
+  const d = diasAteSair(apagadaEm, agora, dias);
+  return d <= 0 ? 'Sai hoje do Lixo' : d === 1 ? 'Sai do Lixo amanhã' : `Sai do Lixo daqui a ${d} dias`;
+}
+
+/** Limpa o que veio do armazenamento: só entradas com nota e data válidas. */
+export function lixoValido<T extends { id: string }>(v: unknown): NaLixeira<T>[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((x): x is NaLixeira<T> => !!x && typeof x === 'object' && typeof (x as any).apagadaEm === 'number' && !!(x as any).nota && typeof (x as any).nota.id === 'string');
+}
+
+export type Ordem = 'editada' | 'criada' | 'titulo';
+export const ORDEM_NOME: Record<Ordem, string> = { editada: 'Editadas há menos tempo', criada: 'Criadas há menos tempo', titulo: 'Título, de A a Z' };
+
+/** Ordena as notas: por edição, por criação (as mais recentes primeiro) ou pelo título (ordem natural, sem acentos). */
+export function ordenarNotas<T extends { title: string; body: string; createdAt: number; updatedAt: number }>(notas: T[], ordem: Ordem): T[] {
+  const titulo = (n: T) => foldKeep((n.title || n.body.split('\n').find((l) => l.trim()) || '').replace(/^[#\-*\s[\]xX]+/, '').trim());
+  const copia = [...notas];
+  if (ordem === 'criada') return copia.sort((a, b) => b.createdAt - a.createdAt);
+  if (ordem === 'titulo') return copia.sort((a, b) => titulo(a).localeCompare(titulo(b), 'pt', { numeric: true }) || b.updatedAt - a.updatedAt);
+  return copia.sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+/** Título da cópia de uma nota: "Compras (cópia)", e "(cópia 2)" se já existir. */
+export function tituloCopia(titulo: string, existentes: string[]): string {
+  const base = (titulo.trim() || 'Nota').replace(/ \(cópia(?: \d+)?\)$/, '');
+  const usados = new Set(existentes.map((t) => t.trim()));
+  let nome = `${base} (cópia)`;
+  for (let i = 2; usados.has(nome); i++) nome = `${base} (cópia ${i})`;
+  return nome;
+}

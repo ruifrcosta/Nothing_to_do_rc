@@ -7,7 +7,7 @@ import { READ_KEYS, WRITE_KEYS, cleanDays, type HealthDays } from './sources';
 /*
  * Ligação ao relógio pelo Health Connect (HealthConnect.kt). Tudo o que se lê fica no telefone:
  * guarda-se uma cópia local (AsyncStorage, chave health:cache) para o resumo aparecer sem esperar,
- * e essa cópia não entra na sincronização opcional do NOTHING.
+ * e essa cópia não entra na sincronização opcional do FDAIE.
  */
 
 export type HcStatus = 'available' | 'update' | 'unavailable' | 'none';
@@ -162,7 +162,7 @@ export function useHealth(autoRead = true) {
   return s;
 }
 
-// ---- escrita a partir do NOTHING (só com a opção ligada e a autorização de escrita dada)
+// ---- escrita a partir do FDAIE (só com a opção ligada e a autorização de escrita dada)
 
 export async function hcWriteWater(ml: number, at = Date.now()) {
   await boot();

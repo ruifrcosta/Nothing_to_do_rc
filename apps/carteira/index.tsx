@@ -13,6 +13,8 @@ import {
   type Account, type AccountType, type Bill, type Rates, type Tx, type TxType,
 } from './store';
 import { CryptoScreen } from './cryptoUi';
+import { CartaoScreen, CartoesScreen, useCartoes } from './cartoes';
+import { ordenarCartoes } from './codigos';
 import './tools';
 import './metrics';
 
@@ -69,6 +71,7 @@ function WalletHome() {
   const { go } = useNav();
   const w = useWallet();
   const r = useRates();
+  const cartoes = useCartoes();
   const base = w.prefs.base;
   const today = todayISO();
   const mk = monthKey(today);
@@ -100,9 +103,16 @@ function WalletHome() {
       </Card>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button kind="accent" label="Nova despesa" onPress={() => go('wallet', 'movimento', { type: 'despesa' })} style={{ flex: 1 }} />
-        <Button label="Nova receita" onPress={() => go('wallet', 'movimento', { type: 'receita' })} style={{ flex: 1 }} />
+        <Button kind="ghost" label="Nova receita" onPress={() => go('wallet', 'movimento', { type: 'receita' })} style={{ flex: 1 }} />
       </View>
       <T size={12} muted>{TRACKING}</T>
+
+      {cartoes.length > 0 && (
+        <>
+          <SectionTitle action={<Button kind="ghost" label="Todos" onPress={() => go('wallet', 'cartoes')} />}>Cartões de cliente</SectionTitle>
+          <Chips>{ordenarCartoes(cartoes).slice(0, 6).map((c) => <Chip key={c.id} label={c.nome} onPress={() => go('wallet', 'cartao', { id: c.id })} />)}</Chips>
+        </>
+      )}
 
       {dueBills.length > 0 && (
         <>
@@ -157,6 +167,7 @@ function WalletHome() {
 
       <SectionTitle>Mais</SectionTitle>
       <Group>
+        <Line title="Cartões de cliente" subtitle={cartoes.length ? `${cartoes.length} ${cartoes.length === 1 ? 'cartão' : 'cartões'} com código para mostrar na caixa` : 'Supermercado, farmácia, ginásio: o código no telefone'} onPress={() => go('wallet', 'cartoes')} />
         <Line title="Orçamentos" subtitle="Limite mensal por categoria" onPress={() => go('wallet', 'orcamentos')} />
         <Line title="Despesas fixas" subtitle="Renda, propinas, internet e outras de todos os meses" onPress={() => go('wallet', 'fixas')} />
         <Line title="Relatórios" subtitle="Gastos por categoria, mês a mês, exportar" onPress={() => go('wallet', 'relatorios')} />
@@ -587,7 +598,7 @@ registerModule({
   glyph: 'C',
   tagline: 'Contas, gastos e orçamentos',
   order: 17,
-  screens: { index: WalletHome, movimento: TxScreen, movimentos: TxList, conta: AccountScreen, orcamentos: BudgetsScreen, fixas: BillsScreen, relatorios: ReportsScreen, cambio: RatesScreen, cripto: CryptoScreen },
+  screens: { index: WalletHome, movimento: TxScreen, movimentos: TxList, conta: AccountScreen, orcamentos: BudgetsScreen, fixas: BillsScreen, relatorios: ReportsScreen, cambio: RatesScreen, cripto: CryptoScreen, cartoes: CartoesScreen, cartao: CartaoScreen },
   HomeCard: WalletCard,
   search: async (q) => {
     const n = q.toLowerCase();

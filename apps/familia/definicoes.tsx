@@ -47,7 +47,7 @@ export function DefinicoesScreen() {
       <Card>
         <View style={{ gap: 8 }}>
           <T size={14} style={{ lineHeight: 20 }}>Os limites de tempo funcionam com o serviço de acessibilidade "Família: limites de tempo", ligado no telefone da criança, com ela. Quem o desligar nas Definições do Android desliga os limites; a família não consegue impedir isso, de propósito.</T>
-          <T size={14} style={{ lineHeight: 20 }}>A posição chega quando o telefone sincroniza: com o NOTHING como ecrã inicial isso é quase sempre; com a app fechada há muito tempo, pode atrasar.</T>
+          <T size={14} style={{ lineHeight: 20 }}>A posição chega quando o telefone sincroniza: com o FDAIE como ecrã inicial isso é quase sempre; com a app fechada há muito tempo, pode atrasar.</T>
           <T size={14} style={{ lineHeight: 20 }}>Em telefones com poupança de bateria agressiva, autorize a Família em Bateria para a partilha não parar.</T>
         </View>
       </Card>

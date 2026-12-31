@@ -122,10 +122,10 @@ export function Stepper({ label, value, step, unit, onChange, min = 0, decimals 
 }
 
 /** Fila de pontos de progresso (séries feitas e por fazer). */
-export function DotRow({ total, done, current, size = 7 }: { total: number; done: number; current?: number; size?: number }) {
+export function DotRow({ total, done, current, size = 7, label }: { total: number; done: number; current?: number; size?: number; label?: string }) {
   const { theme } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }} accessibilityLabel={`${done} de ${total} séries feitas`}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }} accessible accessibilityLabel={label ?? `${done} de ${total} séries feitas`}>
       {Array.from({ length: total }, (_, i) => (
         <View key={i} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: i < done ? theme.accent : i === current ? theme.ink : withAlpha(theme.ink, 0.16) }} />
       ))}

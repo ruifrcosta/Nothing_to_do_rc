@@ -11,7 +11,7 @@ import { canConfirmInstall, confirmInstall, openApp, openInstallPermission, useI
 import { formatSize, installMessage } from './logic';
 
 /**
- * Apps NOTHING autónomas para instalar no telefone, cada uma com a sua versão. Aparecem como apps normais em
+ * Apps FDAIE autónomas para instalar no telefone, cada uma com a sua versão. Aparecem como apps normais em
  * qualquer ecrã inicial. A Store mostra as novas versões e actualiza-as aqui.
  */
 export function NothingAppsSection() {
@@ -42,18 +42,18 @@ export function NothingAppsSection() {
   const install = (r: NothingRelease) => {
     setNote(null);
     const n = PontoStore;
-    if (!n?.storeInstall) { setNote('Esta versão do NOTHING ainda não instala apps NOTHING.'); return; }
+    if (!n?.storeInstall) { setNote('Esta versão ainda não instala apps FDAIE.'); return; }
     try { n.storeResetState?.(); } catch {}
     setBusyPkg(r.pkg);
     if (!n.storeInstall(r.url, r.sha256, r.pkg) && n.storeState?.()?.state === 'permission') {
-      setNote('Autorize o NOTHING a instalar apps e toque de novo.');
+      setNote('Autorize esta app a instalar apps e toque de novo.');
       openInstallPermission();
     }
   };
   return (
     <>
-      <SectionTitle>Apps NOTHING para o telefone</SectionTitle>
-      <T size={13} muted>Cada app NOTHING também existe como app própria, com versão e actualizações independentes. O NOTHING confirma o SHA-256 de cada ficheiro antes de o instalar.</T>
+      <SectionTitle>Apps FDAIE para o telefone</SectionTitle>
+      <T size={13} muted>Cada app FDAIE também existe como app própria, com versão e actualizações independentes. A Loja FDAIE confirma o SHA-256 de cada ficheiro antes de o instalar.</T>
       <Group>
         {list.map((r, i) => {
           const st = nothingStatus(r, inst[r.pkg]);

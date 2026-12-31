@@ -24,7 +24,7 @@ export function PaperBadges({ p }: { p: Paper }) {
   );
 }
 
-/** Lista de artigos em linhas finas, como as outras apps do NOTHING. */
+/** Lista de artigos em linhas finas, como as outras apps do FDAIE. */
 export function PaperList({ papers, onOpen, note }: { papers: Paper[]; onOpen: (p: Paper) => void; note?: (p: Paper) => string | undefined }) {
   const { theme } = useTheme();
   return (
@@ -58,7 +58,7 @@ export function ModelNotice({ what }: { what: string }) {
       <T size={14} muted style={{ marginTop: 4 }}>
         {hasManager
           ? 'Descarregue o modelo em Definições, Modelos. Corre no próprio telefone: o que estuda não sai do aparelho.'
-          : 'O modelo FDAIE corre no telefone e é gerido no NOTHING, em Definições, Modelos. Esta versão autónoma do Estudo funciona sem ele, com pesquisa, biblioteca e cartões.'}
+          : 'O modelo FDAIE corre no telefone e é gerido no FDAIE, em Definições, Modelos. Esta versão autónoma do Estudo funciona sem ele, com pesquisa, biblioteca e cartões.'}
       </T>
       {hasModule('assistant') && <Button kind="ghost" label="Abrir Modelos" onPress={() => go('assistant', 'models')} style={{ marginTop: 12, alignSelf: 'flex-start' }} />}
     </Card>

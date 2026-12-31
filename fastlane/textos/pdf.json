@@ -20,6 +20,10 @@
     "1.1.4": {
       "pt-PT": "Interface revista no sistema de desenho do FDAIE: confirmações e avisos com as cores do tema, interruptores e controlos iguais em todas as apps, espaços na mesma escala e alvos de toque maiores.",
       "en-US": "Interface rebuilt on the FDAIE design system: themed confirmations and notices, the same switches and controls in every app, consistent spacing and larger touch targets."
+    },
+    "1.2.0": {
+      "pt-PT": "Sem o módulo de PDF do telefone, o botão Novo PDF sai e fica a explicação. O assistente FDAIE abre um PDF pelo nome.",
+      "en-US": "Without the phone's PDF module, the New PDF button is hidden and the explanation stays. The FDAIE assistant opens a PDF by name."
     }
   }
 }

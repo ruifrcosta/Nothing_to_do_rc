@@ -75,7 +75,7 @@ export async function wikiDefinition(q: string): Promise<WikiSummary | null> {
   return parseWikiSummary(await getJson(wikiSummaryUrl(key), { ttlMs: 24 * 3600_000 }));
 }
 
-/* ---------- texto completo dentro do NOTHING ---------- */
+/* ---------- texto completo dentro do FDAIE ---------- */
 
 const MAX_PDF_BYTES = 40 * 1024 * 1024;
 const PDF_DIR = () => (FileSystem.documentDirectory ? `${FileSystem.documentDirectory}estudo/` : null);
@@ -84,8 +84,8 @@ const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; 
 export type OpenResult = 'pdf' | 'page' | 'none';
 
 /**
- * Abre o texto completo sem sair do NOTHING: o PDF de acesso aberto é descarregado para o telefone e
- * aberto no visualizador PDF do NOTHING; se não houver PDF (ou a app autónoma não tiver o visualizador),
+ * Abre o texto completo sem sair do FDAIE: o PDF de acesso aberto é descarregado para o telefone e
+ * aberto no visualizador PDF do FDAIE; se não houver PDF (ou a app autónoma não tiver o visualizador),
  * a página do artigo abre no visualizador interno de páginas.
  */
 export async function openFullText(p: Paper, go: (m: string, s?: string, params?: Record<string, unknown>) => void): Promise<OpenResult> {

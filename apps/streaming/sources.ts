@@ -3,7 +3,7 @@ import { save } from '@nothing/core/storage';
 import { secretLoad, secretSave } from '@nothing/core/security';
 
 /*
- * Fontes de filmes e séries do NOTHING. Todas legais:
+ * Fontes de filmes e séries do FDAIE. Todas legais:
  * Internet Archive (domínio público e Creative Commons), Wikimedia Commons (licenças livres),
  * NASA Image and Video Library (domínio público), filmes abertos da Blender (Creative Commons,
  * ficheiros servidos pelo Commons), TVmaze (CC BY-SA) e TMDB (opcional, chave do utilizador).

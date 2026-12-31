@@ -195,3 +195,30 @@ export function clampPan(scale: number, tx: number, ty: number, contentW: number
 }
 
 export const clampScale = (s: number) => Math.min(ZOOM_MAX, Math.max(1, s));
+
+// ---------- Libertar espaço (ideia da análise de armazenamento do Fossify File Manager; código próprio) ----------
+
+type ComTamanho = { uri: string; size: number; mime: string };
+
+/** Junta as listas (sem repetidos pelo endereço) e devolve os n ficheiros maiores, do maior para o mais pequeno. */
+export function maiores<T extends ComTamanho>(listas: T[][], n = 30): T[] {
+  const vistos = new Map<string, T>();
+  for (const l of listas) for (const it of l) if (it && it.uri && !vistos.has(it.uri)) vistos.set(it.uri, it);
+  return [...vistos.values()].sort((a, b) => (b.size || 0) - (a.size || 0)).slice(0, n);
+}
+
+export const somaTamanho = (itens: { size: number }[]) => itens.reduce((s, x) => s + Math.max(0, x.size || 0), 0);
+
+/** Tipo do ficheiro para a linha da lista: Vídeo, Fotografia, Áudio, PDF ou Ficheiro. */
+export function tipoDe(mime: string): string {
+  if (mime.startsWith('video/')) return 'Vídeo';
+  if (mime.startsWith('image/')) return 'Fotografia';
+  if (mime.startsWith('audio/')) return 'Áudio';
+  if (mime === 'application/pdf') return 'PDF';
+  if (/zip|rar|7z|tar|gzip/.test(mime)) return 'Arquivo comprimido';
+  if (mime === 'application/vnd.android.package-archive') return 'Instalador de app';
+  return 'Ficheiro';
+}
+
+/** Escolha múltipla: liga ou desliga um endereço. */
+export const alternar = (sel: string[], uri: string) => (sel.includes(uri) ? sel.filter((x) => x !== uri) : [...sel, uri]);

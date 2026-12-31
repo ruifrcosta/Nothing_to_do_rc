@@ -1,0 +1,1 @@
+Save and share verses with a long press; saved verses are highlighted in the text and on the app start screen. Testaments in a segmented control.

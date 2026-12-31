@@ -1,0 +1,1 @@
+Unread, Flagged and With attachments filters with counts, inbox grouped by day, accent-insensitive search and FDAIE can search messages.

@@ -1,4 +1,4 @@
-// Família: app do NOTHING para a família, com consentimento de cada membro (docs/FAMILIA.md).
+// Família: app do FDAIE para a família, com consentimento de cada membro (docs/FAMILIA.md).
 // Localização, bateria, lugares, "cheguei bem" e SOS para todos; tempo de ecrã, limites, hora de deitar, filtro
 // e pedidos de autorização para crianças. Tudo aceite no telefone de cada pessoa e cifrado ponta a ponta.
 import React from 'react';

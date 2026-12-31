@@ -3,13 +3,13 @@
     "System"
   ],
   "pt-PT": {
-    "curta": "Loja de apps livres e das apps NOTHING.",
-    "completa": "Descubra e instale apps de código aberto e as apps NOTHING.\n\nAntes de instalar, a Store confirma o SHA-256 de cada ficheiro. Mostra também as actualizações disponíveis para as apps instaladas."
+    "curta": "Loja de apps livres e das apps FDAIE.",
+    "completa": "Descubra e instale apps de código aberto e as apps FDAIE.\n\nAntes de instalar, a Loja FDAIE confirma o SHA-256 de cada ficheiro. Mostra também as actualizações disponíveis para as apps instaladas."
   },
   "en-US": {
-    "titulo": "NOTHING Store",
-    "curta": "Store for free apps and the NOTHING apps.",
-    "completa": "Discover and install open source apps and the NOTHING apps.\n\nBefore installing, the Store checks the SHA-256 of every file. It also shows available updates for installed apps."
+    "titulo": "FDAIE Store",
+    "curta": "Store for free apps and the FDAIE apps.",
+    "completa": "Discover and install open source apps and the FDAIE apps.\n\nBefore installing, the FDAIE Store checks the SHA-256 of every file. It also shows available updates for installed apps."
   },
   "novidades": {
     "1.0.3": {
@@ -19,6 +19,10 @@
     "1.0.5": {
       "pt-PT": "Interface revista no sistema de desenho do FDAIE: confirmações e avisos com as cores do tema, interruptores e controlos iguais em todas as apps, espaços na mesma escala e alvos de toque maiores.",
       "en-US": "Interface rebuilt on the FDAIE design system: themed confirmations and notices, the same switches and controls in every app, consistent spacing and larger touch targets."
+    },
+    "1.1.0": {
+      "pt-PT": "A app passa a chamar-se Loja FDAIE, com os textos revistos e o nome FDAIE nas apps do sistema.",
+      "en-US": "The app is now called FDAIE Store, with revised texts and the FDAIE name for the system apps."
     }
   }
 }

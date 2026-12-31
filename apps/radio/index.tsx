@@ -7,14 +7,16 @@ import { getListenHistory, usePlayer, usePlayerState, type Track } from '@nothin
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { load, save } from '@nothing/core/storage';
 import { useTheme } from '@nothing/core/theme';
-import { Attribution, Button, Card, Chip, Chips, EmptyState, ErrorState, IconButton, Loading, Screen, SearchField, SectionTitle, SourceNote, T } from '@nothing/ui/componentes';
-import { Cover, GenreTile, Grid, MediaRow, NowDot, Shelf, Tile } from '@nothing/services/media/audioUi';
+import { Attribution, Button, Card, Chip, Chips, EmptyState, ErrorState, IconButton, Loading, Screen, SearchField, SectionTitle, SourceNote, T, tap } from '@nothing/ui/componentes';
+import { CloseGlyph, Cover, GenreTile, Grid, MediaRow, NowDot, PauseGlyph, PlayGlyph, Shelf, Tile } from '@nothing/services/media/audioUi';
+import { hasModule } from '@nothing/core/registry';
+import { escolherAoAcaso, estadoEmissao } from './logica';
 import { distinctRecent, maxRetries, orderCountries } from '@nothing/core/playerLogic';
 import { usePlayerBridge } from './tools';
 import { erroComDica } from '@nothing/services/ui-apps/erro';
 
 // Radio Browser: sem chave, dados das estações em domínio público, pede User-Agent próprio.
-// Cada estação publica o seu próprio stream; o NOTHING só o reproduz.
+// Cada estação publica o seu próprio stream; o FDAIE só o reproduz.
 const RB = 'https://all.api.radio-browser.info/json';
 
 type Station = { stationuuid: string; name: string; url_resolved: string; tags: string; country: string; countrycode?: string; codec: string; bitrate: number; homepage: string; favicon?: string };
@@ -156,6 +158,37 @@ function StationShelf({ stations, onLong, big }: { stations: Station[]; onLong?:
   );
 }
 
+/**
+ * Cartão da estação quando a emissão falha ou está a sintonizar: estado, pausa e parar.
+ * A tocar sem problemas, o leitor flutuante já mostra a estação; o cartão não o repete.
+ */
+function NowCard({ onOpen }: { onOpen?: () => void }) {
+  const { theme } = useTheme();
+  const player = usePlayerState();
+  const t = player.track?.kind === 'radio' ? player.track : null;
+  if (!t || (!player.reconnecting && !player.buffering)) return null;
+  const estado = estadoEmissao(player, maxRetries('radio'));
+  return (
+    <Card onPress={onOpen} accessibilityLabel={`${t.title}, ${estado}${onOpen ? '. Abrir o leitor' : ''}`}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Cover uri={t.artwork} seed={t.title} width={56} radius={14} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <T size="legenda" muted weight="600">A tocar</T>
+          <T size="destaque" weight="700" numberOfLines={1}>{t.title}</T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityLiveRegion="polite">
+            {player.playing && !player.reconnecting && <NowDot />}
+            <T size="nota" muted numberOfLines={2} style={{ flex: 1 }}>{estado}</T>
+          </View>
+        </View>
+        <IconButton label={player.playing ? 'Pausa' : 'Tocar'} active onPress={player.toggle}>
+          {player.playing ? <PauseGlyph size={18} color={theme.accentInk} /> : <PlayGlyph size={18} color={theme.accentInk} />}
+        </IconButton>
+        <IconButton label="Parar a rádio" onPress={player.stop}><CloseGlyph color={theme.muted} size={12} /></IconButton>
+      </View>
+    </Card>
+  );
+}
+
 const NEAR = orderCountries(Object.keys(COUNTRY), (c) => COUNTRY[c] ?? c);
 
 function MusicHome({ params }: ScreenProps) {
@@ -201,16 +234,14 @@ function MusicHome({ params }: ScreenProps) {
   const refreshing = term ? found.status === 'loading' && !!found.data : near.status === 'loading' && !!near.data;
 
   const t = player.track?.kind === 'radio' ? player.track : null;
-  const status = t ? (player.reconnecting ? `Sem sinal. A ligar de novo, tentativa ${player.reconnecting} de ${maxRetries('radio')}` : player.buffering ? 'A sintonizar' : player.playing ? 'Em directo' : 'Em pausa') : '';
+  const surpresa = () => {
+    const st = escolherAoAcaso(near.data ?? [], player.track?.id, recent.map((r) => r.id));
+    if (st) { tap('success'); playStation(player, st); }
+  };
 
   return (
     <Screen title="Rádio" onRefresh={reload} refreshing={refreshing}>
-      {t && !!player.reconnecting && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityLiveRegion="polite">
-          <NowDot />
-          <T size={14} muted>{`${t.title}: ${status}.`}</T>
-        </View>
-      )}
+      <NowCard onOpen={hasModule('audio') ? () => go('audio', 'player') : undefined} />
 
       {player.error && t && (
         <ErrorState message={`${player.error} Tente de novo ou escolha outra estação.`} onRetry={player.toggle} />
@@ -250,6 +281,9 @@ function MusicHome({ params }: ScreenProps) {
             Perto de si
           </SectionTitle>
           <Chips>{NEAR.map((c) => <Chip key={c} label={COUNTRY[c] ?? c} active={country === c} onPress={() => setCountry(c)} />)}</Chips>
+          {!!near.data?.length && (
+            <Button kind="ghost" size="s" label="Sintonizar uma ao acaso" accessibilityHint={`Toca uma estação de ${COUNTRY[country ?? 'AO'] ?? 'este país'} que ainda não ouviu`} onPress={surpresa} style={{ alignSelf: 'flex-start' }} />
+          )}
           {!country && <Loading label="A sintonizar" />}
           {!!country && <Status r={near} />}
           {!!near.data?.length && <StationList stations={near.data} isFav={isFav} toggleFav={toggle} showCountry={false} />}

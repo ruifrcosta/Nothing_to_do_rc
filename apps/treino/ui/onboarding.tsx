@@ -48,11 +48,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             <BackGlyph color={theme.ink} />
           </IconButton>
         ) : <SoloSettingsButton />}
-        <View style={{ flex: 1, alignItems: 'center' }}><DotRow total={4} done={step + 1} size={8} /></View>
+        <View style={{ flex: 1, alignItems: 'center' }}><DotRow total={4} done={step + 1} size={8} label={`Passo ${step + 1} de 4`} /></View>
         <Pressable onPress={skip} accessibilityRole="button" accessibilityLabel="Saltar as perguntas" hitSlop={12} style={{ minWidth: 44, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' }}><T size={14} muted>Saltar</T></Pressable>
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 140 + insets.bottom, gap: 12 }}>
-        <Label style={{ marginTop: 8 }}>{`Pergunta ${Math.min(step + 1, 3)} de 3`}</Label>
+        <Label style={{ marginTop: 8 }}>{step < 3 ? `Pergunta ${step + 1} de 3` : 'Proposta'}</Label>
         <Dot size={32} accessibilityRole="header">{titles[step]}</Dot>
         {step === 0 && OBJECTIVOS.map((o) => <Choice key={o} title={OBJECTIVO_LABEL[o]} sub={SUB[o]} on={p.objectivo === o} onPress={() => set({ objectivo: o })} />)}
         {step === 1 && (Object.keys(LOCAL_LABEL) as Local[]).map((l) => <Choice key={l} title={LOCAL_LABEL[l]} sub={LOCAL_SUB[l]} on={p.local === l} onPress={() => set({ local: l })} />)}

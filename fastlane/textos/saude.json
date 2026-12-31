@@ -19,6 +19,10 @@
     "1.4.2": {
       "pt-PT": "Interface revista no sistema de desenho do FDAIE: confirmações e avisos com as cores do tema, interruptores e controlos iguais em todas as apps, espaços na mesma escala e alvos de toque maiores.",
       "en-US": "Interface rebuilt on the FDAIE design system: themed confirmations and notices, the same switches and controls in every app, consistent spacing and larger touch targets."
+    },
+    "1.5.0": {
+      "pt-PT": "O Jejum abre mais depressa: primeiro o anel e o botão, o resto a seguir, e o ecrã deixa de se redesenhar todo a cada segundo. Hábitos com escolhas mais claras e duas novas acções para o FDAIE: ver e marcar hábitos.",
+      "en-US": "Fasting opens faster: the ring and button first, the rest right after, and the screen no longer redraws every second. Clearer habit choices and two new assistant actions: view and check habits."
     }
   }
 }

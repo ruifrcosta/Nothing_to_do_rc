@@ -17,7 +17,7 @@ import {
  * lista de faixas e artistas relacionados. Só informação: para ouvir, a página procura nas fontes livres da Música.
  */
 
-/** Páginas oficiais dos artistas e do MusicBrainz abrem dentro do NOTHING. */
+/** Páginas oficiais dos artistas e do MusicBrainz abrem dentro do FDAIE. */
 const open = (url: string) => { openInside(url); };
 const year = (d?: string) => (d ? d.slice(0, 4) : '');
 const listens = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} M audições` : n >= 1e3 ? `${Math.round(n / 1e3)} mil audições` : `${n} audições`);

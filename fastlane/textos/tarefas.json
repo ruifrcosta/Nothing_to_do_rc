@@ -20,6 +20,10 @@
     "1.0.5": {
       "pt-PT": "Interface revista no sistema de desenho do FDAIE: confirmações e avisos com as cores do tema, interruptores e controlos iguais em todas as apps, espaços na mesma escala e alvos de toque maiores.",
       "en-US": "Interface rebuilt on the FDAIE design system: themed confirmations and notices, the same switches and controls in every app, consistent spacing and larger touch targets."
+    },
+    "1.1.0": {
+      "pt-PT": "Prioridade com bandeira e nome, Passar as atrasadas para hoje num toque com Desfazer, a app volta à última vista e o FDAIE passa as atrasadas para outro dia.",
+      "en-US": "Priority shown with a flag and name, move overdue tasks to today in one tap with Undo, the app reopens on the last view and FDAIE can reschedule overdue tasks."
     }
   }
 }

@@ -11,6 +11,7 @@ import {
   byTime, daysLabel, fmtLeft, hhmm, nextTrigger, parseDays, parseDuration, parseTime, timeOf, timerLeft, timerPaused, timerRunning,
   untilText, type Alarm,
 } from '@nothing/services/relogio/logic';
+import { napAt, shortDuration } from './logic';
 
 const APP = 'clock';
 const ok = (text: string, data?: unknown, undo?: ToolResult['undo']): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}), ...(undo ? { undo } : {}) });
@@ -36,7 +37,7 @@ const ALARM_RE = /^(?:cria(?:r)? (?:um )?alarme|marca(?:r)? (?:um )?alarme|alarm
 registerTool({
   name: 'relogio.alarme.criar',
   app: APP,
-  description: 'Cria um alarme no Relógio do NOTHING, que toca à hora marcada mesmo com o ecrã bloqueado.',
+  description: 'Cria um alarme no Relógio do FDAIE, que toca à hora marcada mesmo com o ecrã bloqueado.',
   params: {
     hora: { type: 'string', description: 'Hora do alarme, por exemplo 07:30 ou 7 da tarde.', required: true },
     dias: { type: 'string', description: 'Repetição: todos os dias, dias úteis, fim de semana ou dias da semana (vazio: uma vez).' },
@@ -212,5 +213,24 @@ registerTool({
       await cancelTimer();
       return ok('Temporizador cancelado.', undefined, async () => { await startTimer(left, before.label); });
     } catch { return fail('O Relógio não respondeu. Tente de novo.'); }
+  },
+});
+
+registerTool({
+  name: 'relogio.sesta.criar',
+  app: APP,
+  description: 'Cria um alarme só para hoje daqui a alguns minutos (sesta ou pausa), com o nome Sesta.',
+  params: {
+    minutos: { type: 'number', description: 'Daqui a quantos minutos tocar (5 a 240, por omissão 20).' },
+  },
+  risk: 'write',
+  examples: ['acorda-me daqui a 20 minutos', 'sesta de meia hora'],
+  run: async (a) => {
+    const min = Math.round(Number(a.minutos) || 20);
+    if (min < 5 || min > 240) return fail('Escolha entre 5 e 240 minutos.');
+    const { hour, minute } = napAt(Date.now(), min);
+    const r = await createAlarm({ hour, minute, days: 0, label: 'Sesta' });
+    if (!r.ok) return fail(r.text);
+    return ok(`Alarme às ${hhmm(hour, minute)}, daqui a ${shortDuration(min * 60)}.`, r.alarm ? brief(r.alarm, Date.now()) : undefined, r.undo);
   },
 });

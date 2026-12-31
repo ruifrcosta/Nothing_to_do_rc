@@ -350,7 +350,7 @@ export function FastingSettings() {
   const saveReminder = async () => {
     setBusy(true); setMsg(null);
     await removeReminder(s.reminder?.ids);
-    const r = await createReminder('Começar o jejum', hour, minute, undefined, 'Lembrete da app Jejum do NOTHING.');
+    const r = await createReminder('Começar o jejum', hour, minute, undefined, 'Lembrete da app Jejum do FDAIE.');
     setBusy(false);
     if (r.error) { setMsg(r.error); setReminder(null); return; }
     setReminder({ hour, minute, ids: r.ids });
@@ -387,7 +387,7 @@ export function FastingSettings() {
       )}
 
       <SectionTitle>Lembrete para começar</SectionTitle>
-      <T size={14} muted>Hora a que costuma acabar a última refeição. O alarme chega pela app de calendário, mesmo com o NOTHING fechado.</T>
+      <T size={14} muted>Hora a que costuma acabar a última refeição. O alarme chega pela app de calendário, mesmo com o FDAIE fechado.</T>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16, flexWrap: 'wrap' }}>
         <Stepper value={hour} onChange={setHour} min={0} max={23} format={(v) => `${pad(v)} h`} label="Hora" />
         <Stepper value={minute} onChange={setMinute} step={15} min={0} max={45} format={(v) => `${pad(v)} min`} label="Minutos" />
@@ -403,7 +403,7 @@ export function FastingSettings() {
       <T size={13} muted style={{ lineHeight: 20 }}>{MEDICAL_NOTE}</T>
 
       <SectionTitle>Dados</SectionTitle>
-      <T size={13} muted>Os dados do Jejum ficam só neste telefone e não entram na cópia na nuvem do NOTHING.</T>
+      <T size={13} muted>Os dados do Jejum ficam só neste telefone e não entram na cópia na nuvem do FDAIE.</T>
       <Button kind="ghost" label="Apagar dados do Jejum" onPress={wipe} />
     </Screen>
   );

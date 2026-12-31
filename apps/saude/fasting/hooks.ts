@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { afterIdle } from '@nothing/ui/progressive';
 import { mealTotals } from '../calorias/logic';
 import { useCalSettings, useMeals } from '../calorias/store';
 import { todayKey, useSettings, waterGoalOf, waterOn } from '../wellbeing/store';
@@ -49,4 +50,18 @@ export function useKcal() {
       mealsToday: visible ? count[today] ?? 0 : 0,
     };
   }, [meals, cal.hideNumbers, calReady]);
+}
+
+/**
+ * Falso até ao primeiro fotograma estar desenhado e o fio de JavaScript ficar livre. Os ecrãs pesados mostram
+ * primeiro o essencial (o anel e o botão) e juntam o resto a seguir, sem atrasar a abertura.
+ */
+export function useAfterFirstPaint(delay = 160) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let cancel = () => {};
+    const raf = requestAnimationFrame(() => { cancel = afterIdle(() => setReady(true), delay); });
+    return () => { cancelAnimationFrame(raf); cancel(); };
+  }, [delay]);
+  return ready;
 }

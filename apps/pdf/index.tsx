@@ -21,7 +21,7 @@ import { PdfError, PdfThumb, Progress, RenameSheet, SkeletonRows, confirmDelete,
 import './tools';
 
 /*
- * PDF: ver, criar e partilhar documentos sem sair do NOTHING. Os PDF abrem no visualizador interno
+ * PDF: ver, criar e partilhar documentos sem sair do FDAIE. Os PDF abrem no visualizador interno
  * (pdf.js numa WebView, ficheiro enviado aos pedaços). Também abre PDF a partir de um endereço da
  * Internet, que fica guardado no telefone. Nenhum documento abre noutra app.
  */
@@ -190,7 +190,7 @@ function OpenUrlSheet({ visible, onClose, onOpened }: { visible: boolean; onClos
   return (
     <Sheet visible={visible} onClose={close}>
       <Dot size={22}>Abrir de um endereço</Dot>
-      <T size={13} muted style={{ lineHeight: 19 }}>O PDF é descarregado para o telefone e abre aqui no NOTHING. Só endereços https.</T>
+      <T size={13} muted style={{ lineHeight: 19 }}>O PDF é descarregado para o telefone e abre aqui no FDAIE. Só endereços https.</T>
       <Field value={url} onChangeText={(v) => { setUrl(v); setError(''); }} placeholder="https://exemplo.ao/documento.pdf" autoCapitalize="none" autoCorrect={false} keyboardType="url"
         returnKeyType="go" onSubmitEditing={go} editable={!busy} accessibilityLabel="Endereço do PDF" error={url && !clean ? 'Endereço inválido. Use um endereço https completo.' : undefined} />
       {busy && (
@@ -263,21 +263,22 @@ function PdfHome() {
   const label = (s: string) => (s === 'internet' ? 'Internet' : SOURCE_LABEL[s as PdfFile['source']] ?? s);
 
   return (
-    <Screen title="PDF" subtitle="Ver, criar e partilhar documentos sem sair do NOTHING" onRefresh={refresh}>
-      {/* Com zero documentos o "0" em pontos parecia um indicador a carregar; sem documentos, a acção ocupa a linha. */}
+    <Screen title="PDF" subtitle="Ver, criar, anotar e partilhar documentos" onRefresh={refresh}>
+      {/* Com zero documentos o "0" em pontos parecia um indicador a carregar; sem documentos, a acção ocupa a linha.
+          Sem o módulo de PDF do telefone (pré-visualização web ou versão antiga) criar não funciona: o botão sai e fica a nota. */}
       {count > 0 ? (
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
           <View>
             <Dot size={44}>{String(count)}</Dot>
             <T size={13} muted>{count === 1 ? 'documento no telefone' : 'documentos no telefone'}</T>
           </View>
-          <Button kind="accent" label="Novo PDF" onPress={() => go('pdf', 'novo')} />
+          {ok && <Button kind="accent" label="Novo PDF" onPress={() => go('pdf', 'novo')} />}
         </View>
-      ) : <Button kind="accent" label="Novo PDF" onPress={() => go('pdf', 'novo')} />}
-      {/* As duas formas de abrir como uma lista, com o mesmo padrão de linhas do resto do NOTHING. */}
+      ) : ok ? <Button kind="accent" label="Novo PDF" onPress={() => go('pdf', 'novo')} /> : null}
+      {/* As duas formas de abrir como uma lista, com o mesmo padrão de linhas do resto do FDAIE. */}
       <Card>
         <Row title="Abrir de um endereço" subtitle="Um PDF da Internet, por https" onPress={() => setUrlOpen(true)} />
-        <Row title={picking ? 'A abrir...' : 'Abrir do telefone'} subtitle="Um PDF guardado neste telefone" onPress={picking ? undefined : pickFromPhone} />
+        <Row title={picking ? 'A abrir' : 'Abrir do telefone'} subtitle="Um PDF guardado neste telefone" onPress={picking ? undefined : pickFromPhone} />
       </Card>
       {reading && (
         <Card onPress={() => open(reading.d)} accessibilityLabel={`Continuar a ler ${reading.d.file.title}, página ${reading.page} de ${reading.total}`}>
@@ -379,7 +380,7 @@ function NewPdf() {
         <Field label="Título" value={title} onChangeText={setTitle} placeholder="Título do documento" returnKeyType="next" maxLength={120} />
         <Field label="Texto" value={body} onChangeText={setBody} multiline maxHeight={420} placeholder={'Escreva aqui.\n# no início da linha para um título\n- para listas\n**texto** para negrito'}
           style={{ minHeight: 240, fontSize: 16, lineHeight: 24 }} />
-        <T size={12} muted>O PDF fica em A4, com o título, a data e o número de página, e abre logo aqui no NOTHING.</T>
+        <T size={12} muted>O PDF fica em A4, com o título, a data e o número de página, e abre logo aqui no FDAIE.</T>
       </ScrollView>
       <View style={{ paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.bg }}>
         <Button kind="accent" label={busy ? 'A criar o PDF' : 'Criar PDF'} disabled={busy || !ok || (!title.trim() && !body.trim())} onPress={make} />

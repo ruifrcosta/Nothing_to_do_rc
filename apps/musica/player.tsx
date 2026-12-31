@@ -8,6 +8,7 @@ import { hasModule } from '@nothing/core/registry';
 import { Attribution, Button, Dot, EmptyState, ErrorState, HeroFade, IconButton, Screen, SectionTitle, Sheet, T, tap } from '@nothing/ui/componentes';
 import { fullTrackQuery, SAMPLE_LABEL } from './sources';
 import { TrackActions, useLibrary } from './library';
+import { LetraSheet } from './letra';
 import { maxRetries, minutesLeft } from '@nothing/core/playerLogic';
 import {
   ChevronGlyph, ClockGlyph, CloseGlyph, Cover, DotProgress, FadeGlyph, FavGlyph, fmt, HandleGlyph, LiveDot, MediaRow, openLink, PauseGlyph, PlayGlyph, QueueGlyph, SkipGlyph,
@@ -68,6 +69,15 @@ function Secondary({ label, caption, onPress, active, children }: { label: strin
   );
 }
 
+/** Símbolo da letra: três linhas de texto de comprimentos diferentes, com um ponto no fim da última. */
+function LyricsGlyph({ color }: { color: string }) {
+  return (
+    <View style={{ gap: 4, width: 18 }} importantForAccessibility="no-hide-descendants">
+      {[18, 12, 15].map((w, i) => <View key={i} style={{ width: w, height: 2, borderRadius: 1, backgroundColor: color }} />)}
+    </View>
+  );
+}
+
 // ---- fila com arrastar para ordenar
 
 const ROW = 64;
@@ -123,8 +133,7 @@ function QueueSheet({ visible, onClose }: { visible: boolean; onClose: () => voi
   dragRef.current = drag;
   const clampTo = (i: number, d: number) => Math.max(0, Math.min(items.length - 1, i + Math.round(d / ROW)));
   return (
-    <Sheet visible={visible} onClose={onClose}>
-      <Dot size={22}>Fila</Dot>
+    <Sheet visible={visible} onClose={onClose} title="Fila">
       {p.track && <MediaRow title={p.track.title} subtitle={`A tocar, ${p.track.subtitle}`} active left={<Cover uri={p.track.artwork} seed={p.track.title} width={44} radius={10} />} last={!items.length} />}
       {items.length ? (
         <>
@@ -152,7 +161,7 @@ export function PlayerScreen({ params }: ScreenProps) {
   const { theme } = useTheme();
   const { go, back, depth, setParams } = useNav();
   const { width } = useWindowDimensions();
-  const [sheet, setSheet] = useState<'sleep' | 'queue' | 'fade' | 'menu' | null>(null);
+  const [sheet, setSheet] = useState<'sleep' | 'queue' | 'fade' | 'menu' | 'letra' | null>(null);
   const now = useNow(!!p.sleepAt);
   const left = minutesLeft(p.sleepAt, now);
 
@@ -268,6 +277,11 @@ export function PlayerScreen({ params }: ScreenProps) {
             <QueueGlyph color={fg} />
           </Secondary>
         )}
+        {t.kind === 'track' && !t.id.startsWith('dz:') && (
+          <Secondary label="Ver a letra da faixa" caption="Letra" onPress={() => setSheet('letra')}>
+            <LyricsGlyph color={fg} />
+          </Secondary>
+        )}
       </View>
 
       {p.error && <ErrorState message={`${p.error} Tente de novo${live ? ' ou escolha outra estação' : upcoming.length ? ' ou passe à seguinte' : ''}.`} onRetry={p.toggle} />}
@@ -307,9 +321,7 @@ export function PlayerScreen({ params }: ScreenProps) {
       </View>
       <Attribution>{`Fonte: ${src.name}.`}</Attribution>
 
-      <Sheet visible={sheet === 'sleep'} onClose={() => setSheet(null)}>
-        <Dot size={22}>Temporizador</Dot>
-        <T size={14} muted>A reprodução pára sozinha no fim do tempo escolhido.</T>
+      <Sheet visible={sheet === 'sleep'} onClose={() => setSheet(null)} title="Temporizador" subtitle="A reprodução pára sozinha no fim do tempo escolhido.">
         <View>
           {SLEEP.map((m) => <MediaRow key={m} title={`${m} minutos`} onPress={() => { p.setSleep(m); setSheet(null); }} />)}
           {!live && <MediaRow title="No fim desta faixa" active={p.sleepEndOfTrack} onPress={() => { p.setSleepEndOfTrack(true); setSheet(null); }} last={!p.sleepAt && !p.sleepEndOfTrack} />}
@@ -319,9 +331,8 @@ export function PlayerScreen({ params }: ScreenProps) {
         </View>
       </Sheet>
 
-      <Sheet visible={sheet === 'fade'} onClose={() => setSheet(null)}>
-        <Dot size={22}>Transição suave</Dot>
-        <T size={14} muted>O volume desce nos últimos segundos de cada faixa e sobe no início da seguinte. Não se aplica à rádio nem a audiolivros.</T>
+      <Sheet visible={sheet === 'fade'} onClose={() => setSheet(null)} title="Transição suave"
+        subtitle="O volume desce nos últimos segundos de cada faixa e sobe no início da seguinte. Não se aplica à rádio nem a audiolivros.">
         <View>
           {FADES.map((s, i) => (
             <MediaRow key={s} title={s ? `${s} segundos` : 'Desligada'} active={p.fade === s} right={p.fade === s ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} /> : undefined}
@@ -331,6 +342,7 @@ export function PlayerScreen({ params }: ScreenProps) {
       </Sheet>
 
       <QueueSheet visible={sheet === 'queue'} onClose={() => setSheet(null)} />
+      <LetraSheet visible={sheet === 'letra'} onClose={() => setSheet(null)} />
       <TrackActions track={sheet === 'menu' ? t : null} onClose={() => setSheet(null)} inQueue />
     </Screen>
   );

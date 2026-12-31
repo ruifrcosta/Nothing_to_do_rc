@@ -1,5 +1,6 @@
 // Agrupamentos das vistas Hoje, Próximos e Listas. Lógica pura, testada.
 import { addDays, fmtDay } from '@nothing/services/productivity/shared';
+import { fold } from '@nothing/core/texto';
 import type { Task, TaskList } from './store';
 
 export type Section = { key: string; title: string; items: Task[]; tone?: 'accent' | 'muted' };
@@ -69,13 +70,30 @@ export function dayProgress(tasks: Task[], today: string) {
 
 /** Pesquisa simples sem acentos no título, notas, etiquetas e passos. */
 export function searchTasks(tasks: Task[], q: string) {
-  const f = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const words = f(q).split(/\s+/).filter(Boolean);
+  const words = fold(q).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   return tasks.filter((t) => {
-    const hay = f(`${t.title} ${t.notes} ${t.tags.join(' ')} ${t.subtasks.map((s) => s.title).join(' ')}`);
+    const hay = fold(`${t.title} ${t.notes} ${t.tags.join(' ')} ${t.subtasks.map((s) => s.title).join(' ')}`);
     return words.every((w) => hay.includes(w));
   }).sort((a, b) => Number(a.done) - Number(b.done) || byDue(a, b));
 }
 
 export const listName = (lists: TaskList[], id: string | null) => (id ? lists.find((l) => l.id === id)?.name : undefined);
+
+/** Tarefas por fazer com prazo antes de hoje. */
+export const overdue = (tasks: Task[], today: string) => tasks.filter((t) => !t.done && !!t.due && t.due < today);
+
+/**
+ * Passa tarefas para outro dia, mantendo a hora. Devolve as tarefas mudadas e as anteriores (para Desfazer).
+ * Tarefas concluídas ou já nesse dia ficam como estão.
+ */
+export function reschedule(tasks: Task[], ids: string[], day: string): { changed: Task[]; before: Task[] } {
+  const want = new Set(ids);
+  const before = tasks.filter((t) => want.has(t.id) && !t.done && t.due !== day);
+  return { changed: before.map((t) => ({ ...t, due: day })), before };
+}
+
+/** Rótulo curto da prioridade para a linha da tarefa ("" quando não tem). */
+export const priorityText = (p: number) => (p === 3 ? 'alta' : p === 2 ? 'média' : p === 1 ? 'baixa' : '');
+
+export const VIEW_KEY = 'tasks:vista';

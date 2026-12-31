@@ -6,7 +6,7 @@ import { cancelAll, scheduleAll } from './notify';
 
 /*
  * Dados da app Jejum. Ficam só neste telefone (AsyncStorage, chave fasting:state) e não entram na
- * sincronização opcional do NOTHING: são dados de saúde.
+ * sincronização opcional do FDAIE: são dados de saúde.
  * Os avisos das fases são agendados aqui sempre que o jejum começa, acaba ou muda de hora de início.
  */
 

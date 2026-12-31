@@ -1,0 +1,1 @@
+Curva do equalizador, perfis próprios com nome, comparar sem efeitos ao manter premido, aviso de distorção e Desfazer ao repor.

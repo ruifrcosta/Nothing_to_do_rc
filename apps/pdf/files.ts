@@ -1,5 +1,5 @@
 // Ficheiros da app PDF: leitura aos pedaços para o visualizador e PDF descarregados da Internet.
-// Os PDF da Internet ficam numa pasta própria do NOTHING e numa lista própria desta app.
+// Os PDF da Internet ficam numa pasta própria do FDAIE e numa lista própria desta app.
 import * as FileSystem from 'expo-file-system/legacy';
 import * as DocumentPicker from 'expo-document-picker';
 import { load, save } from '@nothing/core/storage';
@@ -123,7 +123,7 @@ export function downloadPdf(url: string, onProgress: (p: number | null) => void)
 }
 
 /**
- * Escolhe um PDF guardado no telefone (Transferências, Drive, cartão) e copia-o para o NOTHING,
+ * Escolhe um PDF guardado no telefone (Transferências, Drive, cartão) e copia-o para o FDAIE,
  * para abrir aqui. Devolve null se a pessoa cancelar.
  */
 export async function importFromPhone(): Promise<LocalPdf | null> {

@@ -19,6 +19,10 @@
     "1.1.4": {
       "pt-PT": "Interface revista no sistema de desenho do FDAIE: confirmações e avisos com as cores do tema, interruptores e controlos iguais em todas as apps, espaços na mesma escala e alvos de toque maiores.",
       "en-US": "Interface rebuilt on the FDAIE design system: themed confirmations and notices, the same switches and controls in every app, consistent spacing and larger touch targets."
+    },
+    "1.2.0": {
+      "pt-PT": "Procurar frases na biblioteca por palavra ou autor, também pelo FDAIE.",
+      "en-US": "Search the quote library by word or author, also through the assistant."
     }
   }
 }

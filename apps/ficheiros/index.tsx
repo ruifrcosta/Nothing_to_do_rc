@@ -4,12 +4,12 @@ import { hasModule, registerModule, type ScreenProps } from '@nothing/core/regis
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { usePlayer } from '@nothing/core/player';
-import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Screen, SearchField, SectionTitle, Sheet, T, tap, alerta, MEDIA } from '@nothing/ui/componentes';
+import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Row, Screen, SearchField, SectionTitle, Sheet, T, Tabs, tap, alerta, aviso, MEDIA } from '@nothing/ui/componentes';
 import { Group, Line } from '@nothing/services/productivity/shared';
 import { GlyphButton } from '@nothing/services/productivity/taskUi';
 import { NothingFicheiros, type Album, type DocEntry, type FolderGrant, type MediaItem, type MediaKind } from '@nothing/native/ficheiros';
 import {
-  SORT_LABEL, TABS, dayTitle, fmtDuration, folderName, groupByDay, itemLine, mediaSort, openTarget, rows, sortEntries, type SortKey, type Tab,
+  SORT_LABEL, TABS, alternar, dayTitle, fmtDuration, fmtSize, folderName, groupByDay, itemLine, maiores, mediaSort, openTarget, rows, somaTamanho, sortEntries, tipoDe, type SortKey, type Tab,
 } from './logic';
 import { NO_NATIVE, filesNative, hasMediaAccess, listMedia, requestMediaAccess, setViewerList, thumbOf } from './media';
 import { InfoSheet, PdfFileViewer, PhotoViewer, VideoViewer } from './viewer';
@@ -39,7 +39,7 @@ function useOpenFile() {
     const track = { id: `ficheiro:${it.uri}`, title: it.name.replace(/\.[^.]+$/, ''), subtitle: 'Ficheiro do telefone', uri: it.uri, kind: 'track' as const };
     if (t === 'musica' && hasModule('audio')) { go('audio', 'player', { track }); return; }
     if (t === 'audio-interno') { player.play(track); return; }
-    if (!NothingFicheiros?.share([it.uri], it.name)) alerta('Não abriu', 'O NOTHING ainda não abre este tipo de ficheiro.');
+    if (!NothingFicheiros?.share([it.uri], it.name)) alerta('Não abriu', 'O FDAIE ainda não abre este tipo de ficheiro.');
   }, [go, player]);
 }
 
@@ -70,7 +70,7 @@ function AccessCard({ onGranted }: { onGranted: () => void }) {
   return (
     <Card>
       <T size={15} weight="600">Acesso aos ficheiros</T>
-      <T size={13} muted style={{ marginTop: 4, lineHeight: 20 }}>Para mostrar as fotografias, os vídeos e o áudio do telefone, o NOTHING precisa da sua autorização. Nada sai do telefone.</T>
+      <T size={13} muted style={{ marginTop: 4, lineHeight: 20 }}>Para mostrar as fotografias, os vídeos e o áudio do telefone, o FDAIE precisa da sua autorização. Nada sai do telefone.</T>
       {blocked && <T size={13} style={{ marginTop: 8 }}>O Android já não pergunta. Abra as informações da app, Autorizações, e permita Fotografias e vídeos e Música e áudio.</T>}
       <View style={{ flexDirection: 'row', marginTop: 12 }}>
         <Button kind="accent" label="Permitir" onPress={async () => { const r = await requestMediaAccess(); if (r === 'granted') onGranted(); else setBlocked(r === 'blocked'); }} />
@@ -193,8 +193,8 @@ function MediaTab({ kind, grid }: { kind: MediaKind; grid: boolean }) {
       {!!error && <Card><T size={14}>{error}</T></Card>}
       {items.length === 0 && !error && (
         <EmptyState title={q ? 'Nada encontrado' : 'Vazio'}
-          hint={kind === 'documents' ? 'O Android só deixa listar os documentos criados pelo NOTHING. Use Abrir ficheiro ou escolha uma pasta em Pastas.'
-            : kind === 'downloads' ? 'O Android só deixa listar as transferências feitas pelo NOTHING. Use Abrir ficheiro para as outras.' : 'Nada para mostrar aqui.'} />
+          hint={kind === 'documents' ? 'O Android só deixa listar os documentos criados por esta app. Use Abrir ficheiro ou escolha uma pasta em Pastas.'
+            : kind === 'downloads' ? 'O Android só deixa listar as transferências feitas por esta app. Use Abrir ficheiro para as outras.' : 'Nada para mostrar aqui.'} />
       )}
       {grid ? groupByDay(items, now).map((g) => (
         <View key={g.title} style={{ gap: 8 }}>
@@ -251,13 +251,13 @@ function FoldersTab() {
   if (!filesNative()) return <Card><T size={14} style={{ lineHeight: 21 }}>{NO_NATIVE}</T></Card>;
   return (
     <View style={{ gap: 12 }}>
-      <T size={13} muted style={{ lineHeight: 20 }}>Escolha uma pasta do telefone ou do cartão de memória. O NOTHING só vê as pastas que escolher aqui.</T>
+      <T size={13} muted style={{ lineHeight: 20 }}>Escolha uma pasta do telefone ou do cartão de memória. O FDAIE só vê as pastas que escolher aqui.</T>
       {list.length > 0 && (
         <Group>
           {list.map((f, i) => (
             <Line key={f.uri} last={i === list.length - 1} title={f.name} subtitle={f.write ? 'Ler e escrever' : 'Só ler'}
               onPress={() => go('files', 'pasta', { tree: f.uri, name: f.name })}
-              onLongPress={() => alerta('Esquecer a pasta?', `${f.name}. Os ficheiros ficam no telefone; o NOTHING deixa de os ver.`, [
+              onLongPress={() => alerta('Esquecer a pasta?', `${f.name}. Os ficheiros ficam no telefone; o FDAIE deixa de os ver.`, [
                 { text: 'Cancelar', style: 'cancel' }, { text: 'Esquecer', style: 'destructive', onPress: () => { NothingFicheiros?.forgetFolder(f.uri); reload(); } },
               ])} />
           ))}
@@ -344,6 +344,68 @@ function TrashScreen() {
   );
 }
 
+/** Libertar espaço: os ficheiros maiores do telefone, para escolher e mandar para o Lixo (ou apagar, sem lixo). */
+function EspacoScreen() {
+  const { theme } = useTheme();
+  const open = useOpenFile();
+  const [itens, setItens] = useState<MediaItem[] | null>(null);
+  const [sel, setSel] = useState<string[]>([]);
+  const [erro, setErro] = useState<string | null>(null);
+  const carregar = useCallback(async () => {
+    setItens(null); setErro(null);
+    const kinds: MediaKind[] = ['videos', 'images', 'audio', 'documents', 'downloads'];
+    const r = await Promise.all(kinds.map((k) => listMedia(k, mediaSort('tamanho', false), '', 0, 25)));
+    const falha = r.find((x) => x.error);
+    if (falha && r.every((x) => !x.items.length)) { setErro(falha.error ?? 'O telefone não respondeu.'); setItens([]); return; }
+    setItens(maiores(r.map((x) => x.items), 40));
+    setSel([]);
+  }, []);
+  useEffect(() => { carregar(); }, [carregar]);
+  const trashOk = (() => { try { return !!NothingFicheiros?.status().trash; } catch { return false; } })();
+  const escolhidos = (itens ?? []).filter((i) => sel.includes(i.uri));
+  const libertar = () => {
+    const total = fmtSize(somaTamanho(escolhidos));
+    alerta(trashOk ? `Mover ${escolhidos.length} para o Lixo?` : `Apagar ${escolhidos.length} ficheiros?`, trashOk ? `Liberta ${total} quando o Lixo esvaziar. Pode restaurar durante 30 dias.` : `Liberta ${total}. Não pode ser desfeito.`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: trashOk ? 'Mover' : 'Apagar', style: 'destructive', onPress: async () => {
+        try {
+          const n = (await NothingFicheiros?.remove(escolhidos.map((i) => i.uri), trashOk)) ?? 0;
+          if (n > 0) { tap('success'); aviso(trashOk ? `${n} no Lixo` : `${n} apagados`); }
+        } catch { alerta('Não foi possível', 'O Android não deixou apagar estes ficheiros.'); }
+        carregar();
+      } },
+    ]);
+  };
+  if (!filesNative()) return <Screen title="Libertar espaço"><SoNaApp hint="Fotografias, vídeos, áudio e documentos do telefone abrem na app instalada no Android." /></Screen>;
+  const total = somaTamanho(itens ?? []);
+  return (
+    <Screen title="Libertar espaço" subtitle="Os ficheiros maiores do telefone" onRefresh={carregar}>
+      {itens === null ? <Loading label="A medir os ficheiros" /> : erro ? <EmptyState title="Sem acesso" hint={erro} action={{ label: 'Tentar de novo', onPress: carregar }} /> : itens.length === 0 ? (
+        <EmptyState title="Nada para mostrar" hint="Autorize o acesso às fotografias, vídeos e áudio para ver o que ocupa mais espaço." />
+      ) : (
+        <>
+          <Card tone="invert">
+            <Dot size={34} color={theme.accent}>{fmtSize(total)}</Dot>
+            <T size={14} style={{ color: theme.onInvert, opacity: 0.8 }}>{`Nos ${itens.length} ficheiros maiores`}</T>
+          </Card>
+          <Card>
+            {itens.map((it) => {
+              const on = sel.includes(it.uri);
+              return (
+                <Row key={it.uri} title={it.name} subtitle={`${tipoDe(it.mime)}, ${fmtSize(it.size)}`} onPress={() => { tap('select'); setSel((c) => alternar(c, it.uri)); }} onLongPress={() => open(it, itens)}
+                  accessibilityHint="Toque para escolher. Mantenha premido para abrir."
+                  left={<View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: on ? 0 : 1.5, borderColor: theme.muted, backgroundColor: on ? theme.accent : 'transparent' }} />} />
+              );
+            })}
+          </Card>
+          <T size={12} muted>Toque para escolher. Mantenha premido para abrir antes de decidir.</T>
+          <Button kind="danger" label={escolhidos.length ? `${trashOk ? 'Mover para o Lixo' : 'Apagar'} ${escolhidos.length}, ${fmtSize(somaTamanho(escolhidos))}` : 'Escolha ficheiros'} disabled={!escolhidos.length} onPress={libertar} />
+        </>
+      )}
+    </Screen>
+  );
+}
+
 function FilesHome({ params, initial }: ScreenProps & { initial: Tab }) {
   const { go } = useNav();
   const start = TABS.some((t) => t.id === params.tab) ? (params.tab as Tab) : initial;
@@ -352,8 +414,9 @@ function FilesHome({ params, initial }: ScreenProps & { initial: Tab }) {
   const trashOk = !!NothingFicheiros && (() => { try { return NothingFicheiros!.status().trash; } catch { return false; } })();
   return (
     <Screen title={tab === 'galeria' || tab === 'videos' ? 'Galeria' : 'Ficheiros'} right={trashOk ? <AccaoTopo icon="apagar" label="Lixo" onPress={() => go('files', 'lixo')} /> : undefined}>
-      <Chips>{TABS.map((t) => <Chip key={t.id} label={t.label} active={tab === t.id} onPress={() => setTab(t.id)} />)}</Chips>
+      <Tabs scroll tabs={TABS.map((t) => [t.id, t.label] as [Tab, string])} value={tab} onChange={setTab} />
       {def.kind ? <MediaTab key={def.id} kind={def.kind} grid={def.id === 'galeria' || def.id === 'videos'} /> : <FoldersTab />}
+      {filesNative() && tab !== 'galeria' && tab !== 'videos' && <Card><Row title="Libertar espaço" subtitle="Ver os ficheiros maiores e mandar para o Lixo" onPress={() => go('files', 'espaco')} /></Card>}
     </Screen>
   );
 }
@@ -367,7 +430,7 @@ registerModule({
   glyph: 'F',
   tagline: 'Documentos, áudio, transferências e pastas',
   order: 21,
-  screens: { index: FilesIndex, foto: PhotoViewer, video: VideoViewer, pdf: PdfFileViewer, pasta: FolderScreen, lixo: TrashScreen },
+  screens: { index: FilesIndex, foto: PhotoViewer, video: VideoViewer, pdf: PdfFileViewer, pasta: FolderScreen, lixo: TrashScreen, espaco: EspacoScreen },
   search: async (q) => {
     if (!NothingFicheiros || q.trim().length < 2) return [];
     const r = await listMedia('documents', 'data', q, 0, 6).catch(() => ({ items: [] as MediaItem[] }));

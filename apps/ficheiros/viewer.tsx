@@ -184,7 +184,7 @@ export function PdfFileViewer({ params }: ScreenProps) {
   return (
     <Screen title={title} scroll={false} padded={false} right={<AccaoTopo icon="share" label="Partilhar" onPress={() => { NothingFicheiros?.share([uri], title); }} />}>
       {nativePdfAvailable() ? <NativePdfViewer uri={uri} />
-        : <Card><T size={14}>Esta versão do NOTHING ainda não tem o leitor de PDF nativo. Actualize o NOTHING.</T></Card>}
+        : <Card><T size={14}>Esta versão ainda não tem o leitor de PDF nativo. Actualize a app.</T></Card>}
     </Screen>
   );
 }

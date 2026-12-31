@@ -20,6 +20,10 @@
     "1.0.4": {
       "pt-PT": "Interface revista no sistema de desenho do FDAIE: confirmações e avisos com as cores do tema, interruptores e controlos iguais em todas as apps, espaços na mesma escala e alvos de toque maiores.",
       "en-US": "Interface rebuilt on the FDAIE design system: themed confirmations and notices, the same switches and controls in every app, consistent spacing and larger touch targets."
+    },
+    "1.1.0": {
+      "pt-PT": "Curva do equalizador, perfis próprios com nome, comparar sem efeitos ao manter premido, aviso de distorção e Desfazer ao repor.",
+      "en-US": "Equaliser curve, your own named profiles, hold to compare without effects, a distortion warning and Undo after reset."
     }
   }
 }

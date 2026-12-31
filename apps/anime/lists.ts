@@ -112,7 +112,7 @@ export async function addReminder(m: Media): Promise<string | null> {
     const start = new Date(m.next.at);
     const eventId = await Calendar.createEventAsync(cal.id, {
       title: `Episódio ${m.next.episode} de ${m.title}`, startDate: start, endDate: new Date(m.next.at + (m.duration ?? 24) * 60000),
-      alarms: [{ relativeOffset: 0 }], notes: 'Lembrete de estreia da app Anime e manga do NOTHING. Veja o episódio no serviço oficial.',
+      alarms: [{ relativeOffset: 0 }], notes: 'Lembrete de estreia da app Anime e manga do FDAIE. Veja o episódio no serviço oficial.',
     });
     if (!entries[m.id]) setList(m, 'aver');
     const cur = entries[m.id];

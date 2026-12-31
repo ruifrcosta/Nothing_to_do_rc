@@ -53,3 +53,22 @@ registerTool({
     return ok(`PDF "${file.title}" criado.`, { id: file.id, titulo: file.title, open: openOf(file) }, async () => { await deletePdf(file); });
   },
 });
+
+registerTool({
+  name: 'pdf.documento.abrir',
+  app: APP,
+  description: 'Abre no visualizador o PDF do telefone cujo nome corresponde à pesquisa (o mais recente, se houver vários).',
+  params: {
+    pesquisa: { type: 'string', description: 'Parte do nome do documento.', required: true },
+  },
+  risk: 'read',
+  run: async (a) => {
+    const q = String(a.pesquisa ?? '').trim().toLowerCase();
+    if (!q) return fail('Indique o nome do documento.');
+    const [files, local] = await Promise.all([listPdfs().catch(() => [] as PdfFile[]), listLocal().catch(() => [])]);
+    const all = [...files, ...local].map((f) => ({ id: f.id, title: f.title, uri: f.uri, createdAt: f.createdAt })).sort((x, y) => y.createdAt - x.createdAt);
+    const f = all.find((x) => x.title.toLowerCase().includes(q));
+    if (!f) return fail(`Nenhum PDF com "${a.pesquisa}".`);
+    return ok(`A abrir ${f.title}.`, { titulo: f.title, open: openOf(f) });
+  },
+});

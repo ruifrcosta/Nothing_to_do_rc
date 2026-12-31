@@ -3,11 +3,12 @@
 import { PontoMail, mailErrorMessage } from '@nothing/native/mail';
 import { registerTool, type ToolResult } from '@nothing/services/agente/tools';
 import { getAccounts, personName, readInboxes, shortDate, syncAccounts } from './store';
+import { filtrar, type Filtro } from './caixa';
 
 const APP = 'mail';
 const ok = (text: string, data?: unknown): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}) });
 const fail = (text: string, data?: unknown): ToolResult => ({ ok: false, text, ...(data !== undefined ? { data } : {}) });
-const NO_ACCOUNT = 'Não há nenhuma conta de correio ligada ao NOTHING. Junte uma conta no Correio.';
+const NO_ACCOUNT = 'Não há nenhuma conta de correio ligada. Junte uma conta no Correio.';
 const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/;
 
 registerTool({
@@ -33,6 +34,37 @@ registerTool({
       porLer: box.unread,
       mensagens: list.map((i) => ({
         de: personName(i.from), assunto: i.subject || 'Sem assunto', quando: shortDate(i.date), lida: i.seen, anexos: i.hasAttachments,
+        open: { module: APP, screen: 'message', params: { accountId: i.accountId, path: i.folder, uid: i.uid, item: i, role: 'inbox' } },
+      })),
+    });
+  },
+});
+
+registerTool({
+  name: 'correio.entrada.procurar',
+  app: APP,
+  description: 'Procura nas mensagens da caixa de entrada pelo remetente ou assunto, com filtro por ler, sinalizadas ou com anexos.',
+  params: {
+    pesquisa: { type: 'string', description: 'Palavras do remetente ou do assunto.' },
+    filtro: { type: 'string', description: 'Que mensagens.', enum: ['todas', 'porLer', 'sinalizadas', 'anexos'] },
+    limite: { type: 'number', description: 'Máximo de mensagens (1 a 20, por omissão 8).' },
+  },
+  risk: 'read',
+  run: async (a) => {
+    const accounts = await syncAccounts().catch(() => getAccounts());
+    if (!accounts.length) return fail(NO_ACCOUNT, { open: { module: APP, screen: 'setup', params: {} } });
+    let box: Awaited<ReturnType<typeof readInboxes>>;
+    try { box = await readInboxes(5 * 60000); } catch { return fail('O Correio não abriu. Tente de novo.'); }
+    const f: Filtro = a.filtro === 'porLer' || a.filtro === 'sinalizadas' || a.filtro === 'anexos' ? a.filtro : 'todas';
+    const q = typeof a.pesquisa === 'string' ? a.pesquisa : '';
+    const n = Math.max(1, Math.min(20, Math.round(Number(a.limite) || 8)));
+    const found = filtrar(box.items, f, q);
+    if (!found.length) return ok(q ? `Nenhuma mensagem com "${q}".` : 'Nenhuma mensagem com esse filtro.', { mensagens: [] });
+    const list = found.slice(0, n);
+    return ok(`${found.length} mensage${found.length === 1 ? 'm' : 'ns'}: ${list.map((i) => `${personName(i.from)}, "${i.subject || 'Sem assunto'}"`).join('; ')}.`, {
+      total: found.length,
+      mensagens: list.map((i) => ({
+        de: personName(i.from), assunto: i.subject || 'Sem assunto', quando: shortDate(i.date), lida: i.seen, sinalizada: i.flagged, anexos: i.hasAttachments,
         open: { module: APP, screen: 'message', params: { accountId: i.accountId, path: i.folder, uid: i.uid, item: i, role: 'inbox' } },
       })),
     });

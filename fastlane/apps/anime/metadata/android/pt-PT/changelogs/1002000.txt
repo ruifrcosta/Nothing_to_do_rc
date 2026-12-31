@@ -1,0 +1,1 @@
+Escolha entre anime e manga com um controlo segmentado. O assistente FDAIE lê as suas listas, com o progresso e o próximo episódio.

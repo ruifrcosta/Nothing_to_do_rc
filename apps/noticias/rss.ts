@@ -649,3 +649,18 @@ export function parseBullets(text: string, max = 3): string[] {
     .filter((l) => l.length > 8 && !/^(resumo|aqui est|pontos)/i.test(l))
     .slice(0, max);
 }
+
+/**
+ * Linha de estado do topo das Notícias: quando actualizou, quantas novas, e as fontes que falharam.
+ * As fontes em falha só aparecem quando há notícias; sem nenhuma, o estado de erro já o diz e não se repete.
+ */
+export function linhaEstado(s: { loading: boolean; offline: boolean; at?: number | null; failed: unknown[]; items: unknown[] }, novas: number, now = Date.now()): string {
+  if (s.loading && !s.items.length) return 'A recolher notícias';
+  if (!s.items.length) return '';
+  const parts: string[] = [];
+  if (s.offline && s.at) parts.push(`Sem ligação: versão guardada ${timeAgo(s.at, now)}`);
+  else if (s.at) parts.push(`Actualizado ${timeAgo(s.at, now)}`);
+  if (novas > 0) parts.push(`${novas} ${novas === 1 ? 'nova' : 'novas'} desde a última visita`);
+  if (s.failed.length && !s.offline) parts.push(`${s.failed.length} ${s.failed.length === 1 ? 'fonte não respondeu' : 'fontes não responderam'}`);
+  return parts.join('. ');
+}

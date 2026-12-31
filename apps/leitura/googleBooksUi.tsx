@@ -17,7 +17,7 @@ import { erroComDica } from '@nothing/services/ui-apps/erro';
  */
 
 const LANG_PT: Record<string, string> = { pt: 'português', en: 'inglês', es: 'espanhol', fr: 'francês', de: 'alemão', it: 'italiano', la: 'latim', nl: 'neerlandês', ru: 'russo', ja: 'japonês', zh: 'chinês' };
-/** Pré-visualizações e páginas do Google Livros abrem dentro do NOTHING. */
+/** Pré-visualizações e páginas do Google Livros abrem dentro do FDAIE. */
 const open = (url?: string) => { if (url) openInside(url); };
 
 function BookCover({ uri, seed, width }: { uri?: string; seed: string; width: number }) {

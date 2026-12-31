@@ -17,7 +17,7 @@ import { Iniciais, Mensagens, Pastilha, haQuanto, hora, useAccao } from './comum
 
 const PAPEL: Record<string, string> = { organizador: 'Organizador', adulto: 'Adulto', crianca: 'Criança' };
 
-/** Abre uma posição nos Mapas do NOTHING ou, sem eles, no OpenStreetMap dentro da app. */
+/** Abre uma posição nos Mapas do FDAIE ou, sem eles, no OpenStreetMap dentro da app. */
 export function useVerNoMapa() {
   const { go } = useNav();
   return (nome: string, lat: number, lon: number) => {

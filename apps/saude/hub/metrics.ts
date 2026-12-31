@@ -10,7 +10,7 @@ import {
 } from './logic';
 
 /*
- * Séries da família Saúde no registo de métricas do NOTHING (packages/services/dados/metrics.ts), para os modelos
+ * Séries da família Saúde no registo de métricas do FDAIE (packages/services/dados/metrics.ts), para os modelos
  * de análise e previsão. Cada leitura é protegida: um erro devolve uma lista vazia e nunca chega ao ecrã.
  * Com a perturbação do comportamento alimentar marcada no Jejum, ou com as Calorias sem números, as calorias e o
  * peso ficam vazios, para nenhum modelo os usar.

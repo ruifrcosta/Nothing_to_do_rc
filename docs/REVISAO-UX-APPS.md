@@ -125,3 +125,18 @@ Todas as apps passaram a importar de `@nothing/ui/componentes` (docs/COMPONENTES
 - Vibração dos interruptores, deslizadores e passos.
 - TalkBack: ler um interruptor (nome, estado), ajustar um deslizador e um passo com deslizar para cima e para baixo.
 
+
+## Segunda revisão: Saúde, Treino, Família, Motivação, Mapas e Centro de som (31 de dezembro de 2026)
+
+Capturas em `/tmp/apps-c-shots` (`antes-*`, `antesT-*` em ecrã alto, `depois-*`, `depoisT-*`, folhas `sheet-*`). Notas de 1 a 10 em clareza, rapidez até à tarefa principal, consistência, estados, acessibilidade e encanto (média).
+
+| App | Referências (licença, uso) | Nota antes | Nota depois | O que mudou |
+|---|---|---|---|---|
+| Saúde (Jejum, Bem-estar) | Fastic (só ideias), Loop Habit Tracker (GPL-3.0, só ideias), Kadō (MIT, só ideias) | 7,3 | 7,8 | Jejum: o anel e o botão desenham-se primeiro e o resto depois do primeiro fotograma; o relógio ao segundo vive só no cartão do anel; o diário das Calorias (SQLite) abre depois; estado lido antes de abrir; sem animação em repetição no anel; um só aviso médico. Medido na web com o processador seis vezes mais lento: abrir de 847 ms para 688 ms, JavaScript por segundo com jejum em curso de 246 ms para 175 ms. Hábitos: Segmented e SwitchRow em vez de pares de chips. Ferramentas `saude.habitos.ver` e `saude.habito.marcar` |
+| Treino | openGym (AGPL-3.0, só ideias), free-exercise-db (Unlicense, dados) | 7,8 | 8,0 | Perguntas iniciais: os pontos diziam "1 de 4 séries feitas" ao TalkBack; agora "Passo 1 de 4" e "Proposta" no último passo. Exportar o histórico em CSV. Ferramenta `treino.semana.ver` |
+| Família | Princípios de docs/FAMILIA.md (sem mudar consentimento, cifra nem migrações) | 6,3 | 7,3 | Entrada com Como funciona em três pontos, Segmented para a forma de entrar, Correio electrónico em vez de Email, nota técnica trocada por uma frase útil |
+| Motivação | Nenhuma | 7,5 | 7,7 | Procurar na biblioteca por palavra ou autor; FDAIE no lugar de NOTHING; ferramenta `motivacao.frase.procurar` |
+| Mapas | Organic Maps (Apache-2.0, só ideias) | 7,0 | 7,7 | Rotas de carro, a pé e de bicicleta; lugares guardados com Desfazer; horário, telefone e site na ficha do lugar; abrir noutra app de mapas; ferramentas `mapas.guardados.ver` e `mapas.lugar.guardar`, rota com modo |
+| Centro de som | Wavelet (documentação sem licença, só ideias) | 6,8 | 7,8 | Curva do equalizador em pontos, perfis com nome, comparar sem efeitos ao manter premido, aviso de distorção, Desfazer ao repor; na web, pré-visualização das predefinições; ferramentas `som.equalizador.ligar` e `som.perfil.aplicar` |
+
+Nenhum código de terceiros entrou nesta revisão: tudo foi escrito de raiz a partir das ideias, por isso não há entradas novas de avisos de terceiros.

@@ -20,6 +20,10 @@
     "1.0.2": {
       "pt-PT": "Interface revista no sistema de desenho do FDAIE: confirmações e avisos com as cores do tema, interruptores e controlos iguais em todas as apps, espaços na mesma escala e alvos de toque maiores.",
       "en-US": "Interface rebuilt on the FDAIE design system: themed confirmations and notices, the same switches and controls in every app, consistent spacing and larger touch targets."
+    },
+    "1.1.0": {
+      "pt-PT": "Libertar espaço: os ficheiros maiores do telefone para escolher e mandar para o Lixo, separadores no lugar dos botões e o FDAIE diz o que ocupa mais espaço.",
+      "en-US": "Free up space: the largest files on the phone to pick and move to the trash, tabs instead of buttons, and FDAIE tells you what takes the most space."
     }
   }
 }

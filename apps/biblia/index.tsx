@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Share, Text, View } from 'react-native';
 import { registerModule, type ScreenProps } from '@nothing/core/registry';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { useResource } from '@nothing/core/useResource';
 import { load, save } from '@nothing/core/storage';
 import { useTheme } from '@nothing/core/theme';
 import { VERSES, dayIndex } from '@nothing/services/offline';
-import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, Field, Loading, Row, Screen, SectionTitle, SourceNote, T, tap } from '@nothing/ui/componentes';
+import { Attribution, aviso, Button, Card, Dot, EmptyState, ErrorState, Field, Loading, Row, Screen, SectionTitle, Segmented, Sheet, SourceNote, T, tap } from '@nothing/ui/componentes';
+import { alternar, guardadosNoCapitulo, referencia, textoPartilha, useGuardados, type Guardado } from './guardados';
 import { ReaderView } from '@nothing/ui/reader';
 import { useExternalApp } from '@nothing/services/ExternalAppSheet';
 import { BOOKS, parseRef } from './books';
@@ -86,7 +87,6 @@ function List({ children }: { children: React.ReactNode }) {
 
 function BibleHome() {
   const { go } = useNav();
-  const { theme } = useTheme();
   const openExternal = useExternalApp();
   const r = useVerseOfDay();
   const [q, setQ] = useState('');
@@ -121,6 +121,8 @@ function BibleHome() {
   };
   const lastBook = last ? bookById(last.bookId) : undefined;
   const vodRef = r.data ? parseRef(r.data.ref) : null;
+  const guardados = useGuardados();
+  const tirarGuardado = (g: Guardado) => { alternar(g); aviso(`${referencia(g)} tirado dos guardados`, { label: 'Desfazer', run: () => { alternar(g); } }); };
 
   return (
     <Screen title="Bíblia" onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
@@ -130,8 +132,8 @@ function BibleHome() {
       </Card>
       <SourceNote source={r.source} onRetry={r.reload} />
 
-      <Field placeholder="Ir para: João 3:16, Salmos 23" value={q} onChangeText={(v) => { setQ(v); if (refError) setRefError(false); }} onSubmitEditing={submit} returnKeyType="go" accessibilityLabel="Referência bíblica" />
-      {refError && <T size={13} style={{ color: theme.accent }} accessibilityLiveRegion="polite">Referência não reconhecida. Escreva o livro e o capítulo, por exemplo: João 3:16 ou Salmos 23.</T>}
+      <Field placeholder="Ir para: João 3:16, Salmos 23" value={q} onChangeText={(v) => { setQ(v); if (refError) setRefError(false); }} onSubmitEditing={submit} returnKeyType="go" accessibilityLabel="Referência bíblica"
+        error={refError ? 'Referência não reconhecida. Escreva o livro e o capítulo, por exemplo: João 3:16 ou Salmos 23.' : undefined} />
 
       {last && lastBook && (
         <>
@@ -140,6 +142,20 @@ function BibleHome() {
             <Row title={`${lastBook[0]} ${Math.min(last.chapter, lastBook[2])}`} subtitle={`Capítulo ${Math.min(last.chapter, lastBook[2])} de ${lastBook[2]}`}
               onPress={() => go('bible', 'chapter', { bookId: last.bookId, chapter: Math.min(last.chapter, lastBook[2]) })} />
           </List>
+        </>
+      )}
+
+      {guardados.length > 0 && (
+        <>
+          <SectionTitle>{`Versículos guardados, ${guardados.length}`}</SectionTitle>
+          <List>
+            {guardados.slice(0, 5).map((g) => (
+              <Row key={`${g.bookId}.${g.chapter}.${g.verse}`} title={referencia(g)} subtitle={g.text}
+                onPress={() => go('bible', 'chapter', { bookId: g.bookId, chapter: g.chapter, verse: g.verse })}
+                onLongPress={() => tirarGuardado(g)} accessibilityHint="Toque longo para tirar dos guardados" />
+            ))}
+          </List>
+          {guardados.length > 5 && <T size="nota" muted>{`Mais ${guardados.length - 5} no capítulo de cada um, marcados no texto.`}</T>}
         </>
       )}
 
@@ -162,10 +178,7 @@ function BibleHome() {
       </List>
 
       <SectionTitle>Livros</SectionTitle>
-      <Chips>
-        <Chip label="Antigo Testamento" active={testament === 'at'} onPress={() => setTestament('at')} />
-        <Chip label="Novo Testamento" active={testament === 'nt'} onPress={() => setTestament('nt')} />
-      </Chips>
+      <Segmented label="Testamento" options={[['at', 'Antigo Testamento'], ['nt', 'Novo Testamento']]} value={testament} onChange={setTestament} />
       <List>
         {(testament === 'at' ? OT : NT).map(([pt, id, n]) => <Row key={id} title={pt} subtitle={chaptersLabel(n)} onPress={() => openBook(id)} />)}
       </List>
@@ -220,6 +233,8 @@ function ChapterScreen({ params }: ScreenProps) {
   const chapter: number = Math.min(Math.max(1, Number(params.chapter) || 1), book[2]);
   const r = useResource({ load: () => getChapter(book[1], chapter), cacheUrl: chapterUrl(book[1], chapter), deps: [book[1], chapter] });
   const [plan, setPlan] = useState<PlanProgress | null>(null);
+  const [escolhido, setEscolhido] = useState<number | null>(null);
+  const marcados = guardadosNoCapitulo(useGuardados(), book[1], chapter);
   const isPlanDay = !!params.planId && params.planChapter === chapter;
   const title = `${book[0]} ${chapter}`;
 
@@ -250,18 +265,25 @@ function ChapterScreen({ params }: ScreenProps) {
   }
   const verses = r.data;
   const hi = params.verse ? verses.findIndex((v) => v.verse === Number(params.verse)) : -1;
+  const sel = escolhido !== null ? verses.find((v) => v.verse === escolhido) : undefined;
+  const selG = sel ? { bookId: book[1], book: book[0], chapter, verse: sel.verse, text: sel.text } : null;
 
   return (
     <ReaderView
       title={title}
       subtitle={found ? 'Almeida Revista e Corrigida, 1911' : 'Livro não reconhecido. A mostrar o Evangelho de João.'}
       paragraphs={verses.map((v) => v.text)}
-      renderParagraph={(text, i, style) => (
-        <Text style={style} selectable>
-          <Text style={{ color: theme.accent, fontSize: Math.round((style.fontSize ?? 18) * 0.62), fontWeight: '700' }}>{`${verses[i]?.verse ?? ''}  `}</Text>
-          {text}
-        </Text>
-      )}
+      renderParagraph={(text, i, style) => {
+        const n = verses[i]?.verse ?? 0;
+        const marcado = marcados.has(n);
+        return (
+          <Text style={[style, marcado ? { backgroundColor: theme.line } : null]} onLongPress={() => { tap('warn'); setEscolhido(n); }}
+            accessibilityHint="Toque longo para guardar ou partilhar" accessibilityState={{ selected: marcado }}>
+            <Text style={{ color: theme.accent, fontSize: Math.round((style.fontSize ?? 18) * 0.62), fontWeight: '700' }}>{`${n}  `}</Text>
+            {text}
+          </Text>
+        );
+      }}
       highlight={hi >= 0 ? hi : undefined}
       progress={chapter / book[2]}
       position={`Capítulo ${chapter} de ${book[2]}`}
@@ -275,7 +297,16 @@ function ChapterScreen({ params }: ScreenProps) {
           {isPlanDay && plan && (doneToday
             ? <T size={14} muted style={{ textAlign: 'center' }}>Leitura de hoje já marcada. O plano avança amanhã.</T>
             : <Button kind="accent" label="Marcar leitura de hoje como feita" onPress={finishPlanDay} />)}
+          <T size="nota" muted style={{ textAlign: 'center' }}>Toque longo num versículo para o guardar ou partilhar.</T>
           <Attribution>Almeida Revista e Corrigida, edição de Lisboa de 1911, domínio público.</Attribution>
+          <Sheet visible={!!selG} onClose={() => setEscolhido(null)} title={selG ? referencia(selG) : ''} subtitle={selG?.text}>
+            {!!selG && (
+              <View>
+                <Row title={marcados.has(selG.verse) ? 'Tirar dos guardados' : 'Guardar versículo'} onPress={() => { alternar(selG).then((on) => { tap(on ? 'success' : 'select'); aviso(on ? 'Versículo guardado' : 'Tirado dos guardados'); }); setEscolhido(null); }} />
+                <Row title="Partilhar" onPress={() => { Share.share({ message: textoPartilha(selG) }).catch(() => {}); setEscolhido(null); }} />
+              </View>
+            )}
+          </Sheet>
         </View>
       )}
     />

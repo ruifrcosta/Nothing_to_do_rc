@@ -1,7 +1,7 @@
 // Dados do Treino: rotinas, plano semanal, treinos, peso e medidas, perfil e preferências. Guardado no telefone
 // (SQLite, com cópia na nuvem opcional). As chaves e tabelas são as da versão 1 (dentro da Saúde): ao abrir, a
 // migração (logica/migracao.ts) completa os registos antigos sem mudar ids, e grava uma vez a forma nova.
-// Funcionalidades inspiradas no openGym (AGPL), reescritas de raiz para o NOTHING: nenhum código copiado.
+// Funcionalidades inspiradas no openGym (AGPL), reescritas de raiz para o FDAIE: nenhum código copiado.
 import { useEffect, useState } from 'react';
 import { load, save } from '@nothing/core/storage';
 import { loadBound, onAreaChange, persistBound, prepareArea, writesIdle, type Binding } from '@nothing/core/db';
@@ -307,7 +307,7 @@ export async function logCircuit(planId: string, startedAt: number, partial: boo
   await ensureWorkout();
   const minutes = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
   emit({ circuits: [...state.circuits, { at: new Date().toISOString(), planId, minutes, ...(partial ? { partial: true } : {}) }] });
-  healthWriter()?.writeWorkout(startedAt, Date.now(), 'Circuito guiado do NOTHING').catch(() => {});
+  healthWriter()?.writeWorkout(startedAt, Date.now(), 'Circuito guiado do FDAIE').catch(() => {});
 }
 
 export type { BodyEntry, CircuitLog, WeekPlan };

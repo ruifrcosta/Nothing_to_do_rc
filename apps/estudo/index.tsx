@@ -14,12 +14,12 @@ import {
 import { openFullText, recentFor, searchPapers, wikiDefinition } from './api';
 import {
   GRADES, SORT_LABEL, SOURCE_LABEL, asPaper, clozeCards, dueCards, dueCountLabel, formatAuthors, intervalLabel, matchesLibrary, paperMeta,
-  paperTopics, previewInterval, quizToCards, rankForYou, rankPapers, studyText, suggestSearches, daysBetweenIso,
+  paperTopics, previewInterval, quizToCards, rankForYou, rankPapers, studyText, streakLabel, suggestSearches, daysBetweenIso,
   type Card as StudyCard, type Paper, type SortMode, type SourceId,
 } from './logic';
 import {
   addCards, addStudyTopic, cachedFeed, deleteCard, getCards, getLibrary, removePaper, removeStudyTopic, reviewCard, savePaper, setNote,
-  storeFeed, today, updateCard, useCards, useLibrary, useReviewedToday, useTopics,
+  storeFeed, today, updateCard, useCards, useLibrary, useReviewedToday, useReviewStreak, useTopics,
 } from './store';
 import { AiOutput, ModelNotice, PaperBadges, PaperList, QuizView, useAiTask } from './ui';
 import './tools';
@@ -49,6 +49,7 @@ function StudyHome() {
   const { data: library } = useLibrary();
   const { cards, due } = useDue();
   const reviewed = useReviewedToday().data;
+  const streak = streakLabel(useReviewStreak().data);
   const interests = useInterests(LEARN);
   const learned = useMemo(() => topInterests(interests, 6), [interests]);
   const feedTopics = useMemo(() => suggestSearches(topics, learned, 3), [topics, learned]);
@@ -87,9 +88,10 @@ function StudyHome() {
             ? (due.length ? `${due.length === 1 ? 'cartão' : 'cartões'} à espera. Toque para começar.` : `${reviewed ? `${reviewed} revistos hoje. ` : ''}Volte amanhã para a próxima revisão.`)
             : 'Crie cartões à mão ou a partir de um artigo, com o teste ou a explicação.'}
         </T>
+        {!!streak && <T size="nota" weight="600" style={{ marginTop: 8, color: due.length ? theme.onInvert : theme.ink }}>{streak}</T>}
       </Card>
 
-      <SectionTitle action={<Pressable onPress={() => go(APP, 'temas')} hitSlop={8} accessibilityRole="button"><T size={13} weight="600" style={{ color: theme.accent }}>Gerir</T></Pressable>}>Os seus temas</SectionTitle>
+      <SectionTitle action={<Button kind="ghost" size="s" label="Gerir" onPress={() => go(APP, 'temas')} />}>Os seus temas</SectionTitle>
       {topicsReady && !topics.length ? (
         <EmptyState title="Ainda não tem temas" hint="Acrescente o que está a estudar para receber aqui artigos novos." action={{ label: 'Acrescentar tema', onPress: () => go(APP, 'temas') }} />
       ) : (

@@ -300,7 +300,7 @@ export function installMessage(state: string, error: string | null): string {
     case 'confirm': return 'Confirme a instalação no ecrã do Android';
     case 'installing': return 'A instalar';
     case 'done': return 'Instalada';
-    case 'permission': return 'O Android ainda não deixa o NOTHING instalar apps. Autorize em Instalar apps desconhecidas e volte a tentar.';
+    case 'permission': return 'O Android ainda não deixa esta app instalar apps. Autorize em Instalar apps desconhecidas e volte a tentar.';
     case 'error':
       if (error === 'verificacao') return 'O ficheiro descarregado não corresponde ao do repositório. Nada foi instalado. Tente de novo mais tarde.';
       if (error === 'origem') return 'O endereço do ficheiro não é de um repositório permitido. Nada foi instalado.';
@@ -317,7 +317,7 @@ export function installMessage(state: string, error: string | null): string {
 /** A lista do repositório está velha? (actualiza uma vez por dia) */
 export const isStale = (updatedAt: number, now = Date.now()) => !updatedAt || now - updatedAt > 24 * 3600 * 1000;
 
-// ---------- ícones próprios das apps do NOTHING
+// ---------- ícones próprios das apps do FDAIE
 
 /** Ligação interna para a app aberta por um ícone próprio. */
 export { aliasLink } from '@nothing/core/launchAlias';

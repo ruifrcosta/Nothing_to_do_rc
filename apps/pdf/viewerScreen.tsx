@@ -1,4 +1,4 @@
-// Visualizador de PDF do NOTHING. Por omissão, o leitor nativo (PdfRenderer do Android, sem WebView:
+// Visualizador de PDF do FDAIE. Por omissão, o leitor nativo (PdfRenderer do Android, sem WebView:
 // @nothing/services/pdf/nativeViewer). O modo compatível (pdf.js numa WebView, ficheiro enviado aos pedaços)
 // fica para o que o Android antigo não faz no nativo: texto para o FDAIE e pesquisa antes do Android 15,
 // documentos protegidos antes do Android 15, ou um ficheiro que o leitor nativo não abriu.
@@ -29,7 +29,7 @@ type WebViewRef = { injectJavaScript(js: string): void };
 
 /** Origem da página do visualizador: a mesma do pdf.js, para o leitor correr num worker próprio. */
 export const BASE_URL = 'https://cdn.jsdelivr.net/';
-/** A página só carrega o pdf.js; nenhuma ligação do documento abre a partir daqui, nem fora do NOTHING. */
+/** A página só carrega o pdf.js; nenhuma ligação do documento abre a partir daqui, nem fora do FDAIE. */
 export const allowLoad = (r: { url: string }) => r.url.startsWith('https://cdn.jsdelivr.net/') || r.url.startsWith('about:') || r.url.startsWith('data:');
 
 type LastRead = Record<string, { page: number; total: number; at: number }>;

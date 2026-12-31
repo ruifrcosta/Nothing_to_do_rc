@@ -6,7 +6,7 @@ import { registerSetupProvider } from '@nothing/services/setup/native';
 import { mediaPermissions } from '@nothing/services/setup/logic';
 
 export const filesNative = () => !!NothingFicheiros;
-export const NO_NATIVE = 'Os Ficheiros precisam da app instalada no Android, numa versão com o acesso aos ficheiros do NOTHING. Actualize o NOTHING.';
+export const NO_NATIVE = 'Os Ficheiros precisam da app instalada no Android, numa versão com o acesso aos ficheiros. Actualize a app.';
 
 const sdk = () => (Platform.OS === 'android' ? Number(Platform.Version) || 0 : 0);
 

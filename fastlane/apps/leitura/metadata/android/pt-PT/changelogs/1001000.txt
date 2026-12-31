@@ -1,0 +1,1 @@
+Estantes A ler, Quero ler e Lidos, com o livro a passar para Lidos na última página. Páginas lidas por dia e dias seguidos a ler. Toque longo num livro para o guardar em Quero ler.

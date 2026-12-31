@@ -19,6 +19,14 @@
     "1.1.1": {
       "pt-PT": "Interface revista no sistema de desenho do FDAIE: confirmações e avisos com as cores do tema, interruptores e controlos iguais em todas as apps, espaços na mesma escala e alvos de toque maiores.",
       "en-US": "Interface rebuilt on the FDAIE design system: themed confirmations and notices, the same switches and controls in every app, consistent spacing and larger touch targets."
+    },
+    "1.1.2": {
+      "pt-PT": "Corrige três falhas: o leitor ao abrir sem faixa, a capa sem título e a pesquisa com dados antigos guardados no telefone.",
+      "en-US": "Fixes three crashes: the player opening with no track, covers without a title and search with old data saved on the phone."
+    },
+    "1.2.0": {
+      "pt-PT": "Letra das faixas que rola com a música: toque numa linha para ouvir a partir dela. Temporizador e letra também pelo assistente FDAIE. Sem ligação, um só aviso com acesso às transferências.",
+      "en-US": "Lyrics that scroll with the music: tap a line to play from there. Sleep timer and lyrics also through the FDAIE assistant. When offline, a single notice with access to downloads."
     }
   }
 }

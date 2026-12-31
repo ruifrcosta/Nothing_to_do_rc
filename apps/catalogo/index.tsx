@@ -7,9 +7,10 @@ import { load, save } from '@nothing/core/storage';
 import { useResource } from '@nothing/core/useResource';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, Loading, Row, Screen, SearchField, SectionTitle, SourceNote, T } from '@nothing/ui/componentes';
+import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, Loading, Row, Screen, SearchField, SectionTitle, SourceNote, T, tap } from '@nothing/ui/componentes';
 import { useExternalApp } from '@nothing/services/ExternalAppSheet';
 import snapshot from './snapshot.json';
+import { SEM_FILTROS, alternarGuardada, chaveApi, guardadas, passa as passaFiltros, procurarApis } from './logic';
 import './tools';
 
 // Catálogo completo do repositório public-apis/public-apis (licença MIT).
@@ -84,7 +85,23 @@ const USED: Record<string, string> = {
 };
 
 type Filters = { free: boolean; https: boolean; cors: boolean };
-const pass = (a: Api, f: Filters) => (!f.free || !a.auth) && (!f.https || a.https) && (!f.cors || a.cors === 'yes');
+const pass = passaFiltros;
+
+/** APIs guardadas pela pessoa (chaves categoria|nome), partilhadas pelos ecrãs. */
+let guardadasMem: string[] = [];
+const ouvintesG = new Set<(l: string[]) => void>();
+let guardadasProntas: Promise<void> | null = null;
+function useGuardadas(): [string[], (k: string) => void] {
+  const [l, setL] = useState(guardadasMem);
+  React.useEffect(() => {
+    ouvintesG.add(setL);
+    if (!guardadasProntas) guardadasProntas = load<string[]>('catalog:guardadas', []).then((v) => { guardadasMem = Array.isArray(v) ? v : []; ouvintesG.forEach((f) => f(guardadasMem)); });
+    else setL(guardadasMem);
+    return () => { ouvintesG.delete(setL); };
+  }, []);
+  const alternar = (k: string) => { guardadasMem = alternarGuardada(guardadasMem, k); save('catalog:guardadas', guardadasMem); ouvintesG.forEach((f) => f(guardadasMem)); };
+  return [l, alternar];
+}
 
 function useCatalog() {
   return useResource({ load: getCatalog, offline: fromSnapshot });
@@ -97,8 +114,10 @@ function CatalogHome() {
   const [q, setQ] = useRouteState('q', '');
   const [f, setF] = useRouteState<Filters>('filters', { free: false, https: false, cors: false });
   const list = r.data?.apis ?? [];
-  const n = q.trim().toLowerCase();
-  const matches = useMemo(() => (n.length >= 2 ? list.filter((a) => pass(a, f) && (a.name.toLowerCase().includes(n) || a.desc.toLowerCase().includes(n))).slice(0, 60) : []), [n, f, list]);
+  const n = q.trim();
+  const matches = useMemo(() => (n.length >= 2 ? procurarApis(list, n, f) : []), [n, f, list]);
+  const [chaves] = useGuardadas();
+  const minhas = useMemo(() => guardadas(list, chaves), [list, chaves]);
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
     list.forEach((a) => { if (pass(a, f)) c[a.cat] = (c[a.cat] ?? 0) + 1; });
@@ -113,7 +132,7 @@ function CatalogHome() {
         <>
           <Card tone="invert">
             <Dot size={40} color={theme.accent}>{total}</Dot>
-            <T size={14} style={{ opacity: 0.8 }}>{`APIs públicas em ${r.data.categories.length} categorias`}</T>
+            <T size={14} style={{ color: theme.onInvert, opacity: 0.8 }}>{`APIs públicas em ${r.data.categories.length} categorias`}</T>
           </Card>
           <SourceNote source={r.source} />
           <SearchField placeholder="Procurar API pelo nome ou descrição" value={q} onChangeText={setQ} onSubmit={setQ} />
@@ -132,9 +151,18 @@ function CatalogHome() {
           ) : total === 0 ? (
             <EmptyState title="Nenhuma API com estes filtros" hint="Retire um dos filtros para ver mais." />
           ) : (
-            r.data.categories.filter((c) => counts[c]).map((c) => (
-              <Row key={c} title={ptName(c)} subtitle={`${counts[c]} APIs`} onPress={() => go('catalog', 'category', { cat: c, filters: f })} />
-            ))
+            <>
+              {minhas.length > 0 && (
+                <>
+                  <SectionTitle>{`Guardadas, ${minhas.length}`}</SectionTitle>
+                  {minhas.slice(0, 8).map((a) => <ApiRow key={`g${chaveApi(a)}`} a={a} />)}
+                  <SectionTitle>Categorias</SectionTitle>
+                </>
+              )}
+              {r.data.categories.filter((c) => counts[c]).map((c) => (
+                <Row key={c} title={ptName(c)} subtitle={`${counts[c]} APIs`} onPress={() => go('catalog', 'category', { cat: c, filters: f })} />
+              ))}
+            </>
           )}
         </>
       )}
@@ -148,7 +176,7 @@ function ApiRow({ a }: { a: Api }) {
   const { theme } = useTheme();
   return (
     <Row title={a.name} subtitle={`${ptName(a.cat)}${a.auth ? `, pede ${a.auth === 'apiKey' ? 'chave' : a.auth}` : ', sem chave'}`} onPress={() => go('catalog', 'api', { api: a })}
-      right={USED[a.name] ? <T size={12} weight="700" style={{ color: theme.accent }}>No NOTHING</T> : undefined} />
+      right={USED[a.name] ? <T size={12} weight="700" style={{ color: theme.accent }}>No FDAIE</T> : undefined} />
   );
 }
 
@@ -158,8 +186,8 @@ function CategoryScreen({ params }: ScreenProps) {
   const f: Filters = params.filters ?? { free: false, https: false, cors: false };
   const [q, setQ] = useRouteState('q', '');
   const all = useMemo(() => (r.data?.apis ?? []).filter((a) => a.cat === cat && pass(a, f)), [r.data, cat, f]);
-  const n = q.trim().toLowerCase();
-  const list = n ? all.filter((a) => a.name.toLowerCase().includes(n) || a.desc.toLowerCase().includes(n)) : all;
+  const n = q.trim();
+  const list = n ? procurarApis(all, n, SEM_FILTROS, all.length) : all;
   return (
     <Screen title={cat ? ptName(cat) : 'Categoria'}>
       {r.status === 'loading' && <Loading />}
@@ -199,6 +227,7 @@ function ApiScreen({ params }: ScreenProps) {
   const a = params.api as Api | undefined;
   const { go } = useNav();
   const openExternal = useExternalApp();
+  const [chaves, alternar] = useGuardadas();
   if (!a || !a.name) return <Screen title="API"><EmptyState title="API indisponível" hint="Volte ao catálogo e escolha a API de novo." /></Screen>;
   const facts: [string, string][] = [
     ['Categoria', ptName(a.cat)],
@@ -218,8 +247,11 @@ function ApiScreen({ params }: ScreenProps) {
           ))}
         </View>
       </Card>
-      {USED[a.name] && <Button kind="accent" label="Abrir no NOTHING" onPress={() => go(USED[a.name])} />}
-      <Button label="Ver documentação oficial" onPress={() => openExternal({ appId: 'none', webUrl: a.url })} />
+      {USED[a.name] && <Button kind="accent" label="Abrir no FDAIE" onPress={() => go(USED[a.name])} />}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Button kind="ghost" label={chaves.includes(chaveApi(a)) ? 'Retirar das guardadas' : 'Guardar'} onPress={() => { tap('select'); alternar(chaveApi(a)); }} style={{ flex: 1 }} />
+        <Button label="Documentação" onPress={() => openExternal({ appId: 'none', webUrl: a.url })} style={{ flex: 1 }} />
+      </View>
       <T size={13} muted>A licença, os termos e os limites gratuitos estão na documentação de cada fornecedor e podem mudar.</T>
     </Screen>
   );
@@ -242,14 +274,13 @@ registerModule({
   hidden: true,
   title: 'APIs',
   glyph: 'X',
-  tagline: 'Todo o catálogo public-apis',
+  tagline: 'Todo o catálogo public-apis, com pesquisa e guardadas',
   order: 10,
   screens: { index: CatalogHome, category: CategoryScreen, api: ApiScreen },
   HomeCard: CatalogCard,
   search: async (q) => {
     const c = memo ?? fromSnapshot();
-    const n = q.toLowerCase();
-    return c.apis.filter((a) => a.name.toLowerCase().includes(n)).slice(0, 5).map((a) => ({ id: `api-${a.cat}-${a.name}`, moduleId: 'catalog', title: a.name, subtitle: `${ptName(a.cat)}${a.auth ? '' : ', sem chave'}`, screen: 'api', params: { api: a } }));
+    return procurarApis(c.apis, q, SEM_FILTROS, 5).map((a) => ({ id: `api-${a.cat}-${a.name}`, moduleId: 'catalog', title: a.name, subtitle: `${ptName(a.cat)}${a.auth ? '' : ', sem chave'}`, screen: 'api', params: { api: a } }));
   },
   sources: [{ name: 'public-apis/public-apis', url: 'https://github.com/public-apis/public-apis', licence: 'MIT; instantâneo na app, actualização diária a partir do GitHub' }],
 });

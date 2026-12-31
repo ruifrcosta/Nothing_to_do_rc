@@ -1,4 +1,4 @@
-// Imagem do resumo do treino em pontos (estilo NOTHING), gerada no telefone sem bibliotecas: uma grelha de pontos
+// Imagem do resumo do treino em pontos (estilo FDAIE), gerada no telefone sem bibliotecas: uma grelha de pontos
 // desenhada numa imagem PNG de 4 cores (2 bits por pixel, sem compressão), devolvida em base64 para partilhar.
 
 const FONT: Record<string, string[]> = {
@@ -144,7 +144,7 @@ export function summaryPng(card: SummaryCard, colors: [string, string, string, s
   const cv = new Canvas(W, H, 0);
   // Grelha de fundo muito discreta.
   for (let y = 36; y < H; y += 36) for (let x = 36; x < W; x += 36) cv.dot(x, y, 2.2, 1);
-  cv.text('NOTHING TREINO', M, M, 8, 3);
+  cv.text('FDAIE TREINO', M, M, 8, 3);
   cv.text(card.date, W - M - textWidth(card.date, 8), M, 8, 2);
   const title = foldUpper(card.title).trim() || 'TREINO';
   const pitch = Math.max(12, Math.min(26, Math.floor((W - 2 * M) / (Math.max(1, title.length) * 6))));

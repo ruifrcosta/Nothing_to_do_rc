@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
+import { Glyph } from '@nothing/services/productivity/taskUi';
 import { Attribution, Card, Chip, Chips, Dot, EmptyState, ErrorState, IconButton, Loading, Row, Screen, SearchField, Sheet, T, tap, alerta } from '@nothing/ui/componentes';
 import {
   POLL_INBOX_MS, blockUser, cachedInbox, cachedMe, hiddenConversations, hideConversation, inbox, leaveConversation, loadSession, watch, type InboxItem,
@@ -213,7 +214,7 @@ export function ChatHome() {
       )}
       <Pressable onPress={() => go('chat', 'search')} accessibilityRole="search" accessibilityLabel="Pesquisar nas mensagens deste telefone"
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, height: 46, borderRadius: 23, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
-        <View style={{ width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: theme.muted }} />
+        <Glyph name="search" size={18} color={theme.muted} />
         <T muted>Pesquisar mensagens</T>
       </Pressable>
       <StatusStrip myId={myId} myName={me?.display_name ?? ''} myColour={me?.colour ?? 0} items={items} />
@@ -239,7 +240,7 @@ export function ChatHome() {
                 ]}>
                 <Row
                   left={<Avatar name={titleOf(i)} colour={i.is_group ? 1 : i.other_colour} group={i.is_group} />}
-                  title={`${p.fixada ? '● ' : ''}${titleOf(i)}`}
+                  title={titleOf(i)}
                   subtitle={preview(i, myId, lastPlain[i.conversation_id], nameOf)}
                   onPress={() => { touchVault(); go('chat', 'conversation', { id: i.conversation_id, title: titleOf(i) }); }}
                   onLongPress={() => setMenu(i)}
@@ -247,6 +248,7 @@ export function ChatHome() {
                     <View style={{ alignItems: 'flex-end', gap: 8, minWidth: 44 }}>
                       <T size={12} muted={!i.unread} style={i.unread ? { color: theme.accent } : undefined}>{quando(i.last_at)}</T>
                       <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
+                        {p.fixada && <View accessibilityLabel="Fixada"><Glyph name="pin" size={12} color={theme.accent} /></View>}
                         {muted && <T size={11} muted accessibilityLabel="Silenciada">sem som</T>}
                         {i.unread > 0 && (
                           <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 8, backgroundColor: muted ? theme.muted : theme.accent, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={`${i.unread} por ler`}>

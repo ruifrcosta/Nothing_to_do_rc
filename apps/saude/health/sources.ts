@@ -6,7 +6,7 @@
 export type HealthDay = { steps?: number; kcal?: number; waterMl?: number; sleepMin?: number; exerciseMin?: number; restingHr?: number; hrAvg?: number; hrMin?: number; hrMax?: number; weightKg?: number };
 export type HealthDays = Record<string, HealthDay>;
 
-/** Tipos que o NOTHING pede ao Health Connect. */
+/** Tipos que o FDAIE pede ao Health Connect. */
 export const READ_KEYS = ['read:steps', 'read:heartRate', 'read:restingHeartRate', 'read:sleep', 'read:exercise', 'read:calories', 'read:weight', 'read:hydration'];
 export const WRITE_KEYS = ['write:hydration', 'write:weight', 'write:exercise'];
 
@@ -34,7 +34,7 @@ const SOURCES: Record<string, string> = {
   'com.heytap.health': 'OPPO Saúde',
   'com.oneplus.health': 'OnePlus Saúde',
   'com.google.android.wearable.healthservices': 'Relógio Wear OS',
-  'com.osam.nothingapp': 'NOTHING',
+  'com.osam.nothingapp': 'FDAIE',
 };
 
 export function sourceName(pkg: string | null | undefined): string {
@@ -42,7 +42,7 @@ export function sourceName(pkg: string | null | undefined): string {
   return SOURCES[pkg] ?? pkg;
 }
 
-/** Lista legível das origens, sem repetidos e sem o próprio NOTHING. */
+/** Lista legível das origens, sem repetidos e sem o próprio FDAIE. */
 export function sourcesText(pkgs: string[] | null | undefined): string {
   const names = [...new Set((pkgs ?? []).filter((p) => p && p !== 'com.osam.nothingapp').map(sourceName))];
   if (!names.length) return '';

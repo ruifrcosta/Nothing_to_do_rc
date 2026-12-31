@@ -50,7 +50,7 @@ export function AuthForm({ onDone }: { onDone: () => void }) {
     <>
       <Card>
         <Dot size={28}>Conversas</Dot>
-        <T muted size={14} style={{ marginTop: 8 }}>Mensagens entre pessoas que usam o NOTHING. Precisa de uma conta só para isto.</T>
+        <T muted size={14} style={{ marginTop: 8 }}>Mensagens entre pessoas que usam o FDAIE. Precisa de uma conta só para isto.</T>
       </Card>
       <Chips>
         <Chip label="Entrar" active={mode === 'entrar'} onPress={() => switchMode('entrar')} />

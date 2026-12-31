@@ -14,6 +14,31 @@ const fail = (text: string): ToolResult => ({ ok: false, text });
 const kg = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',');
 async function state() { try { return await getWorkout(); } catch { return null; } }
 
+const DIAS_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const isoDe = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+registerTool({
+  name: 'treino.semana.ver',
+  app: 'workout',
+  description: 'Plano dos próximos 7 dias: que treino está previsto em cada dia e os dias de descanso.',
+  params: {},
+  risk: 'read',
+  examples: ['plano da semana', 'que treinos tenho esta semana'],
+  run: async () => {
+    const w = await state();
+    if (!w) return fail('O Treino não abriu neste telefone.');
+    const hoje = new Date();
+    const dias = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + i);
+      const r = plannedFor(isoDe(d), w);
+      return { data: isoDe(d), dia: i === 0 ? 'hoje' : i === 1 ? 'amanhã' : DIAS_SEMANA[d.getDay()], treino: r ? r.name : null };
+    });
+    const treinos = dias.filter((d) => d.treino);
+    if (!treinos.length) return ok('Sem treinos previstos nos próximos 7 dias. Pode escolher um plano no Treino.', { dias, open: { module: 'workout', screen: 'plano', params: {} } });
+    return ok(`Próximos 7 dias: ${dias.map((d) => `${d.dia}, ${d.treino ?? 'descanso'}`).join('; ')}.`, { dias, open: { module: 'workout', screen: 'plano', params: {} } });
+  },
+});
+
 registerTool({
   name: 'treino.hoje.ver',
   app: 'workout',

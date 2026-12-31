@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { defineMigrations, safeAll, safeRun } from '@nothing/core/db';
 import { load, save } from '@nothing/core/storage';
 import { newId } from '@nothing/core/schema';
-import { addTopic, asPaper, newCard, normTopic, schedule, type Card, type Grade, type Paper } from './logic';
+import { addTopic, asPaper, newCard, normTopic, reviewStreak, schedule, type Card, type Grade, type Paper } from './logic';
 
 /*
  * Dados do Estudo, só no telefone (SQLite, ficheiro nothing.db): artigos guardados com notas,
@@ -159,6 +159,13 @@ export async function reviewedToday(): Promise<number> {
   return Number(r[0]?.n ?? 0);
 }
 export const useReviewedToday = () => useLive('cards', reviewedToday, 0);
+
+/** Dias seguidos com revisões (a partir do registo de revisões do último ano). */
+export async function reviewStreakDays(): Promise<number> {
+  const rows = await safeAll<{ at: number }>('select at from estudo_reviews where at >= ? order by at desc', [Date.now() - 400 * 86_400_000]);
+  return reviewStreak(rows.map((r) => Number(r.at)));
+}
+export const useReviewStreak = () => useLive('cards', reviewStreakDays, 0);
 
 /* ---------- temas ---------- */
 

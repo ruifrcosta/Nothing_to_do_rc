@@ -130,7 +130,7 @@ export function NearbyScreen() {
 
   const start = async () => {
     if (!native) return;
-    if (!me) return setError('Este telefone não consegue criar a chave de cifra. Actualize o NOTHING.');
+    if (!me) return setError('Este telefone não consegue criar a chave de cifra. Actualize a app.');
     setBusy(true); setError('');
     try {
       if (!(await askPermissions())) {
@@ -178,7 +178,7 @@ export function NearbyScreen() {
   if (Platform.OS !== 'android' || !native) {
     return (
       <Screen title="Perto de mim">
-        <EmptyState title="Só no telefone Android" hint="O Perto de mim precisa do NOTHING instalado num telefone Android com os serviços Google Play. Se já o tem, actualize a app." />
+        <EmptyState title="Só no telefone Android" hint="O Perto de mim precisa do FDAIE instalado num telefone Android com os serviços Google Play. Se já o tem, actualize a app." />
       </Screen>
     );
   }
@@ -239,15 +239,15 @@ export function NearbyScreen() {
     <Screen title="Perto de mim">
       <Card>
         <Dot size={22}>Sem internet e sem custo</Dot>
-        <T size={14} style={{ marginTop: 8, lineHeight: 21 }}>As mensagens vão directamente de telefone para telefone, por Bluetooth e Wi-Fi, até algumas dezenas de metros, e são cifradas ponta a ponta. Os dois telefones precisam do NOTHING e de estar com este ecrã aberto.</T>
+        <T size={14} style={{ marginTop: 8, lineHeight: 21 }}>As mensagens vão directamente de telefone para telefone, por Bluetooth e Wi-Fi, até algumas dezenas de metros, e são cifradas ponta a ponta. Os dois telefones precisam do FDAIE e de estar com este ecrã aberto.</T>
         <T size={13} muted style={{ marginTop: 8, lineHeight: 20 }}>Para longe e sem internet, só há a SMS, que passa pelo operador e é cobrada conforme o tarifário.</T>
       </Card>
       {!running ? (
         <>
-          <Field label="Nome que os outros vêem" placeholder="Pessoa NOTHING" value={name} onChangeText={setName} maxLength={40} helper="Qualquer telefone próximo com o NOTHING vê este nome enquanto procura." />
+          <Field label="Nome que os outros vêem" placeholder="Pessoa NOTHING" value={name} onChangeText={setName} maxLength={40} helper="Qualquer telefone próximo com o FDAIE vê este nome enquanto procura." />
           {transport === 'bluetooth' && <T size={13} muted style={{ lineHeight: 20 }}>Modo Bluetooth: encontra só telefones com o Perto de mim também em modo Bluetooth (por exemplo, Huawei sem serviços Google). O Android pede para tornar o telefone visível durante 5 minutos. Mostra o nome Bluetooth do telefone até a ligação ser aceite.</T>}
           {canSwitch && <Button kind="ghost" label={transport === 'bluetooth' ? 'Voltar ao modo normal' : 'Falar com telefones Huawei (modo Bluetooth)'} onPress={switchTransport} />}
-          <T size={13} muted style={{ lineHeight: 20 }}>Ao começar, o Android pede autorização para usar o Bluetooth e encontrar dispositivos próximos (em versões antigas, a localização). O NOTHING não guarda a sua localização.</T>
+          <T size={13} muted style={{ lineHeight: 20 }}>Ao começar, o Android pede autorização para usar o Bluetooth e encontrar dispositivos próximos (em versões antigas, a localização). O FDAIE não guarda a sua localização.</T>
           {!!error && <T size={14} accessibilityLiveRegion="polite">{error}</T>}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button label={busy ? 'A começar' : 'Começar a procurar'} onPress={start} disabled={busy} />

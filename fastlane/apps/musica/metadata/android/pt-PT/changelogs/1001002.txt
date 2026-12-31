@@ -1,1 +1,1 @@
-Versão 1.1.2. Música de fontes abertas, biblioteca local e leitor.
+Corrige três falhas: o leitor ao abrir sem faixa, a capa sem título e a pesquisa com dados antigos guardados no telefone.

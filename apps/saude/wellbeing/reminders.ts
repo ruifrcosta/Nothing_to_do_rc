@@ -3,7 +3,7 @@ import * as Calendar from 'expo-calendar/legacy';
 
 /**
  * Lembretes da app Bem-estar: eventos repetidos no calendário do telefone com alerta à hora certa.
- * O alerta chega pela app de calendário, por isso funciona com o NOTHING fechado.
+ * O alerta chega pela app de calendário, por isso funciona com o FDAIE fechado.
  */
 export type ReminderResult = { ids: string[]; error?: string };
 
@@ -35,7 +35,7 @@ function nextAt(hour: number, minute: number, weekday?: number) {
  * Cria lembretes repetidos. Sem dias: um evento diário. Com dias (0 domingo a 6 sábado): um evento
  * semanal por dia, porque o Android não aceita vários dias numa só regra.
  */
-export async function createReminder(title: string, hour: number, minute: number, days?: number[], notes = 'Lembrete da app Bem-estar do NOTHING.'): Promise<ReminderResult> {
+export async function createReminder(title: string, hour: number, minute: number, days?: number[], notes = 'Lembrete da app Bem-estar do FDAIE.'): Promise<ReminderResult> {
   const cal = await writableCalendar();
   if (!cal.id) return { ids: [], error: cal.error };
   const ids: string[] = [];

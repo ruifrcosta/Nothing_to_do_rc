@@ -1,6 +1,6 @@
 /*
  * Visão 360: tendências e observações simples calculadas no telefone a partir dos dados do próprio
- * utilizador no NOTHING. Funções puras, sem módulos nativos: testadas em __tests__/saude.test.ts.
+ * utilizador no FDAIE. Funções puras, sem módulos nativos: testadas em __tests__/saude.test.ts.
  * Nada daqui sai do telefone; o modelo local só reescreve as frases, se a pessoa pedir.
  */
 
@@ -20,7 +20,7 @@ export const ME_AREA_SOURCE: Record<MeArea, string> = {
   tarefas: 'Número de tarefas concluídas',
   leitura: 'Livros e textos abertos recentemente',
   musica: 'Artistas mais ouvidos registados pelo FDAIE',
-  telefone: 'Apps do NOTHING mais abertas, aprendidas pelo FDAIE',
+  telefone: 'Apps do FDAIE mais abertas, aprendidas pelo FDAIE',
 };
 
 export type Num = number | null;
@@ -164,7 +164,7 @@ export function insights(s: MeSnapshot, areas: MeArea[] = ME_AREAS): Insight[] {
     out.push({ id: 'musica', area: 'musica', title: 'Música', text: `Artista mais ouvido: ${s.music.topArtist}.`, tone: 'neutro' });
   }
   if (on.has('telefone') && s.phone && s.phone.top.length) {
-    out.push({ id: 'telefone', area: 'telefone', title: 'Uso do telefone', text: `Apps do NOTHING mais abertas nos últimos 30 dias: ${s.phone.top.slice(0, 3).map((x) => x.name).join(', ')}.`, tone: 'neutro' });
+    out.push({ id: 'telefone', area: 'telefone', title: 'Uso do telefone', text: `Apps do FDAIE mais abertas nos últimos 30 dias: ${s.phone.top.slice(0, 3).map((x) => x.name).join(', ')}.`, tone: 'neutro' });
   }
 
   const rank = { atencao: 0, bom: 1, neutro: 2 } as const;
@@ -197,7 +197,7 @@ export function exportSnapshot(s: MeSnapshot, areas: MeArea[], at = new Date()):
   const pick = <T,>(a: MeArea, v: T) => (on.has(a) ? v : undefined);
   return JSON.stringify({
     exportado: at.toISOString(),
-    nota: 'Visão 360 do NOTHING: dados calculados neste telefone. Nada foi enviado para servidores.',
+    nota: 'Visão 360 do FDAIE: dados calculados neste telefone. Nada foi enviado para servidores.',
     dias: s.days,
     saude: pick('saude', { passos: s.steps, agua_ml: s.waterMl, meta_agua_ml: s.waterGoal, frequencia_repouso: s.restingHr, peso_kg: s.weightKg }),
     sono: pick('sono', { minutos: s.sleepMin }),

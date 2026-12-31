@@ -98,7 +98,7 @@ export const lastDays = (end: string, n: number) => Array.from({ length: n }, (_
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const sessionMin = (s: SessionLite, now: number) => Math.max(1, Math.round(((s.endedAt ?? now) - s.startedAt) / 60000));
 
-/** Água registada num dia: o maior entre o Bem-estar e o Health Connect (o NOTHING escreve lá o mesmo registo). */
+/** Água registada num dia: o maior entre o Bem-estar e o Health Connect (o FDAIE escreve lá o mesmo registo). */
 export function waterOn(ctx: Pick<HubCtx, 'water' | 'hcDays'>, day: string): number {
   const local = (ctx.water.log?.[day] ?? []).reduce((a, b) => a + (Number(b) || 0), 0);
   const hc = ctx.hcDays?.[day]?.waterMl;

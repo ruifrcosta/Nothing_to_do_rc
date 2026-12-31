@@ -2,9 +2,9 @@
  * Lógica pura da app Jejum: planos, fases, tempos, notificações, pontos, níveis, séries por dia,
  * análises sem modelo e factos para o modelo local. Sem módulos nativos nem React Native:
  * testada em __tests__/jejum.test.ts e __tests__/jejum-completo.test.ts.
- * Ideias de funcionalidades inspiradas em apps de jejum intermitente; texto e código próprios do NOTHING.
+ * Ideias de funcionalidades inspiradas em apps de jejum intermitente; texto e código próprios do FDAIE.
  *
- * As funções snapshot, currentStage, nextStageAt e progressOf servem também o NOTHING Watch:
+ * As funções snapshot, currentStage, nextStageAt e progressOf servem também o FDAIE Watch:
  * recebem só o jejum em curso e a hora, e não dependem de nada do telefone.
  */
 
@@ -173,7 +173,7 @@ export function validStart(start: number, now: number): string | null {
   return null;
 }
 
-// ---------------------------------------------------------------- relógio e NOTHING Watch
+// ---------------------------------------------------------------- relógio e FDAIE Watch
 
 export type FastSnapshot = {
   elapsedH: number;
@@ -609,7 +609,7 @@ export function coachFacts(o: {
 }
 
 export const COACH_SYSTEM = [
-  'És o FDAIE, o assistente da app Jejum do NOTHING. Respondes em português europeu, com a ortografia anterior ao Acordo Ortográfico de 1990, de forma curta, clara e prudente.',
+  'És o FDAIE, o assistente da app Jejum do FDAIE. Respondes em português europeu, com a ortografia anterior ao Acordo Ortográfico de 1990, de forma curta, clara e prudente.',
   'Usa só os factos dados sobre a pessoa e conhecimento geral aceite. Diz "estudos indicam" quando falares de efeitos ainda em estudo. Não fazes diagnósticos, não prometes perda de peso nem benefícios médicos.',
   'Nunca incentivas jejuns mais longos do que o plano da pessoa nem jejuns com mais de 24 horas. Terminar antes da meta é sempre aceitável.',
   'Se a pessoa disser que está grávida ou a amamentar, tem diabetes, tem menos de 18 anos, toma medicação ou tem uma perturbação alimentar, ou se sentir tonturas, desmaios, palpitações ou mal-estar, recomendas parar e falar com um profissional de saúde.',

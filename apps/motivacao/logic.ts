@@ -141,7 +141,7 @@ export const quoteSize = (text: string) => (text.length > 140 ? 24 : text.length
 
 export type Word = { word: string; line: string };
 
-/** Palavras escritas para o NOTHING, usadas sem modelo local ou quando o modelo não responde. */
+/** Palavras escritas para o FDAIE, usadas sem modelo local ou quando o modelo não responde. */
 export const WORDS: Word[] = [
   { word: 'Começo', line: 'O primeiro passo de hoje conta mais do que o plano perfeito.' },
   { word: 'Calma', line: 'Respire antes de responder. A pressa raramente decide bem.' },

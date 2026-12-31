@@ -46,7 +46,7 @@ describe('ficha das lojas', () => {
       for (const lingua of ['pt-PT', 'en-US']) {
         const dir = `fastlane/apps/${id}/metadata/android/${lingua}`;
         const titulo = ler(`${dir}/title.txt`).trim();
-        expect(titulo.startsWith('NOTHING')).toBe(true);
+        expect(/\b(NOTHING|FDAIE)\b/.test(titulo)).toBe(true);
         expect([...titulo].length).toBeLessThanOrEqual(30);
         expect([...ler(`${dir}/short_description.txt`).trim()].length).toBeLessThanOrEqual(80);
         expect([...ler(`${dir}/full_description.txt`).trim()].length).toBeLessThanOrEqual(4000);
@@ -56,7 +56,7 @@ describe('ficha das lojas', () => {
         expect(fs.statSync(path.join(saida, dir, 'images', 'icon.png')).size).toBeGreaterThan(0);
       }
       expect(ler(`fastlane/apps/${id}/metadata/android/pt-PT/title.txt`).trim()).toBe(
-        /^NOTHING\b/.test(pj.nothing.nome) ? pj.nothing.nome : `NOTHING ${pj.nothing.nome}`,
+        /\b(NOTHING|FDAIE)\b/.test(pj.nothing.nome) ? pj.nothing.nome : `NOTHING ${pj.nothing.nome}`,
       );
     }
     expect(ler('fastlane/metadata/android/pt-PT/title.txt').trim()).toBe('NOTHING');

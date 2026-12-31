@@ -4,7 +4,10 @@ import * as Calendar from 'expo-calendar/legacy';
 import { registerModule } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, Field, IconButton, Loading, Row, Screen, SectionTitle, Sheet, T, alerta } from '@nothing/ui/componentes';
+import { Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, Field, IconButton, Loading, Row, Screen, SectionTitle, Segmented, Sheet, T, alerta } from '@nothing/ui/componentes';
+import { load, save } from '@nothing/core/storage';
+import { feriadoEm, feriadosEntre, isoLocal, type Feriado } from '@nothing/services/agenda/feriados';
+import { agenda, alternarCalendario, filtrarCalendarios, tituloDia } from './logic';
 import './tools';
 
 /*
@@ -176,6 +179,7 @@ const Mes = React.memo(function Mes({ events, month, selected, onPick, onMove }:
   const daysIn = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   const days = useMemo(() => Array.from({ length: daysIn }, (_, i) => new Date(first.getFullYear(), first.getMonth(), i + 1)), [daysIn, first.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
   const busy = useMemo(() => new Set(days.filter((d) => events.some((e) => covers(e, d))).map(dayKey)), [days, events]);
+  const fer = useMemo(() => new Map(feriadosEntre(isoLocal(days[0]), isoLocal(days[days.length - 1])).map((f) => [f.data, f])), [days]);
   const today = dayKey(new Date());
   const offset = (first.getDay() + 6) % 7;
   const cells: (Date | null)[] = [...Array(offset).fill(null), ...days];
@@ -194,11 +198,12 @@ const Mes = React.memo(function Mes({ events, month, selected, onPick, onMove }:
           if (!d) return <View key={`v${i}`} style={{ width: `${100 / 7}%`, height: 44 }} />;
           const k = dayKey(d);
           const sel = k === dayKey(selected);
+          const f = fer.get(isoLocal(d));
           return (
-            <Pressable key={k} onPress={() => onPick(d)} accessibilityRole="button" accessibilityState={{ selected: sel }} accessibilityLabel={d.toLocaleDateString('pt-PT', { day: 'numeric', month: 'long' }) + (busy.has(k) ? ', com eventos' : '')}
+            <Pressable key={k} onPress={() => onPick(d)} accessibilityRole="button" accessibilityState={{ selected: sel }} accessibilityLabel={d.toLocaleDateString('pt-PT', { day: 'numeric', month: 'long' }) + (f ? `, feriado: ${f.nome}` : '') + (busy.has(k) ? ', com eventos' : '')}
               style={{ width: `${100 / 7}%`, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? theme.invert : 'transparent' }}>
-                <T size={14} weight={k === today ? '700' : undefined} style={{ color: sel ? theme.onInvert : k === today ? theme.accent : theme.ink }}>{d.getDate()}</T>
+              <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? theme.invert : 'transparent', borderWidth: f && !sel ? 1 : 0, borderColor: theme.accent }}>
+                <T size={14} weight={k === today ? '700' : undefined} style={{ color: sel ? theme.onInvert : k === today || f ? theme.accent : theme.ink }}>{d.getDate()}</T>
               </View>
               <View style={{ width: 4, height: 4, borderRadius: 2, marginTop: 1, backgroundColor: busy.has(k) ? theme.accent : 'transparent' }} />
             </Pressable>
@@ -372,7 +377,7 @@ function Editor({ open, ev, day, calendars, writable, onClose, onSaved }: {
             <Chips>{calendars.map((c) => <Chip key={c.id} label={c.title} active={cal === c.id} onPress={() => setCal(c.id)} />)}</Chips>
           </>
         )}
-        {!ev && calendars.length === 0 && <T size={13} muted>Este telefone não tem um calendário com escrita. Ao guardar, o NOTHING cria um calendário local no aparelho.</T>}
+        {!ev && calendars.length === 0 && <T size={13} muted>Este telefone não tem um calendário com escrita. Ao guardar, o FDAIE cria um calendário local no aparelho.</T>}
         {!!err && <T size={13} style={{ color: theme.accent }} accessibilityLiveRegion="polite">{err}</T>}
       </ScrollView>
       <Button kind="accent" label={busy ? 'A guardar' : 'Guardar'} onPress={guardar} disabled={busy} />
@@ -442,15 +447,34 @@ function Detalhe({ ev, onClose, onEdit, onDeleted }: { ev: Ev | null; onClose: (
   );
 }
 
+/** Linha de um feriado nacional, igual às dos eventos. */
+function FeriadoRow({ f }: { f: Feriado }) {
+  const { theme } = useTheme();
+  return <Row title={f.nome} subtitle={f.movel ? 'Feriado nacional, data móvel' : 'Feriado nacional'} left={<View style={{ width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: theme.accent }} />} />;
+}
+
+type Vista = 'mes' | 'lista';
+
 function CalendarHome() {
   const { theme } = useTheme();
   const [sel, setSel] = useState(() => startOfDay(new Date()));
   const [month, setMonth] = useState(() => monthStart(new Date()));
+  const [vista, setVista] = useState<Vista>('mes');
+  const [escondidos, setEscondidos] = useState<string[]>([]);
   const c = useCalendar(month);
   const [editing, setEditing] = useState<{ ev: Ev | null } | null>(null);
   const [open, setOpen] = useState<Ev | null>(null);
-  const ofDay = useMemo(() => c.events.filter((e) => covers(e, sel)), [c.events, sel]);
-  const next = useMemo(() => c.next.filter((e) => e.end.getTime() >= Date.now()).slice(0, 8), [c.next]);
+  useEffect(() => {
+    load<Vista>('agenda:vista', 'mes').then((v) => setVista(v === 'lista' ? 'lista' : 'mes'));
+    load<string[]>('agenda:escondidos', []).then((v) => setEscondidos(Array.isArray(v) ? v : []));
+  }, []);
+  const mudarVista = (v: Vista) => { setVista(v); save('agenda:vista', v); };
+  const alternar = (id: string) => setEscondidos((cur) => { const n = alternarCalendario(cur, id); save('agenda:escondidos', n); return n; });
+  const events = useMemo(() => filtrarCalendarios(c.events, escondidos), [c.events, escondidos]);
+  const proximos = useMemo(() => filtrarCalendarios(c.next, escondidos), [c.next, escondidos]);
+  const ofDay = useMemo(() => events.filter((e) => covers(e, sel)), [events, sel]);
+  const feriadoDia = useMemo(() => feriadoEm(isoLocal(sel)), [sel]);
+  const lista = useMemo(() => agenda(proximos, new Date(), 45), [proximos]);
   const move = useCallback((delta: number) => {
     setMonth((cur) => new Date(cur.getFullYear(), cur.getMonth() + delta, 1));
   }, []);
@@ -472,45 +496,75 @@ function CalendarHome() {
   };
 
   if (c.status === 'loading' && c.events.length === 0) return <Screen title="Calendário"><Loading label="A ler o calendário" /></Screen>;
-  if (c.status === 'unsupported') return <Screen title="Calendário"><EmptyState title="Só na app instalada" hint="O calendário do aparelho só está disponível na app instalada no telefone." /></Screen>;
   if (c.status === 'error') return <Screen title="Calendário"><ErrorState message="Não consegui ler o calendário do aparelho. Confirme a autorização e tente de novo." onRetry={() => c.reload(false)} /></Screen>;
   if (c.status === 'denied') {
     return (
       <Screen title="Calendário">
         <Card>
-          <T>O NOTHING precisa de autorização para ler e criar eventos no calendário do aparelho. Os eventos não saem do telefone.</T>
+          <T>O FDAIE precisa de autorização para ler e criar eventos no calendário do aparelho. Os eventos não saem do telefone.</T>
           {!c.canAsk && <T size={14} muted style={{ marginTop: 8 }}>A autorização foi recusada antes. Abra as definições da app, toque em Autorizações e active o Calendário.</T>}
         </Card>
         <Button kind="accent" label={c.canAsk ? 'Autorizar' : 'Abrir definições'} onPress={c.canAsk ? () => c.reload(true) : () => { Linking.openSettings().catch(() => {}); }} />
       </Screen>
     );
   }
+  // Sem calendário do aparelho (pré-visualização web): o mês e os feriados continuam úteis; os eventos ficam para a app instalada.
+  const semAparelho = c.status === 'unsupported';
   const dot = (e: Ev) => <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: e.color || theme.accent }} />;
+  const evRow = (e: Ev, sub: string, key: string) => <Row key={key} title={e.title} subtitle={sub} onPress={() => setOpen(e)} left={dot(e)} />;
   return (
-    <Screen title="Calendário" onRefresh={() => c.reload(false)} right={
+    <Screen title="Calendário" onRefresh={semAparelho ? undefined : () => c.reload(false)} right={semAparelho ? undefined : (
       <IconButton label="Novo evento" onPress={() => setEditing({ ev: null })}>
         <View style={{ width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }}>
           <View style={{ position: 'absolute', width: 14, height: 1.5, borderRadius: 1, backgroundColor: theme.ink }} />
           <View style={{ position: 'absolute', width: 1.5, height: 14, borderRadius: 1, backgroundColor: theme.ink }} />
         </View>
       </IconButton>
-    }>
-      <Mes events={c.events} month={month} selected={sel} onPick={pick} onMove={move} />
-      {!isThisMonth && <View style={{ flexDirection: 'row' }}><Chip label="Voltar a hoje" onPress={goToday} /></View>}
-      <SectionTitle action={<Pressable onPress={() => setEditing({ ev: null })} accessibilityRole="button" hitSlop={12} style={{ minHeight: 44, justifyContent: 'center' }}><T size={13} weight="600">Novo neste dia</T></Pressable>}>
-        {cap(longo(sel))}
-      </SectionTitle>
-      {ofDay.length === 0
-        ? <EmptyState title="Sem eventos neste dia" hint="Toque em Novo neste dia para criar um evento." />
-        : <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>{ofDay.map((e) => (
-            <Row key={`${e.id}-${e.start.getTime()}`} title={e.title} subtitle={`${quando(e)}${e.location ? `, ${e.location}` : ''}`} onPress={() => setOpen(e)} left={dot(e)} />
-          ))}</View>}
-      <SectionTitle>Próximos</SectionTitle>
-      {next.length === 0
-        ? <EmptyState title="Sem eventos nas próximas semanas" />
-        : <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>{next.map((e) => (
-            <Row key={`n${e.id}-${e.start.getTime()}`} title={e.title} subtitle={`${cap(dia(e.start))}, ${e.allDay ? 'todo o dia' : hhmm(e.start)}`} onPress={() => setOpen(e)} left={dot(e)} />
-          ))}</View>}
+    )}>
+      {semAparelho && <Card><T size={14} muted>Mostra o mês e os feriados de Angola. Os eventos do aparelho aparecem na app instalada no telefone.</T></Card>}
+      <Segmented label="Vista do calendário" options={[['mes', 'Mês'], ['lista', 'Lista']]} value={vista} onChange={(v) => mudarVista(v as Vista)} />
+      {calendars.length > 1 && (
+        <Chips>
+          {calendars.map((cal) => <Chip key={cal.id} label={cal.title} active={!escondidos.includes(cal.id)} onPress={() => alternar(cal.id)} />)}
+        </Chips>
+      )}
+      {vista === 'lista' ? (
+        lista.length === 0
+          ? <EmptyState title="Nada nos próximos 45 dias" hint={semAparelho ? undefined : 'Toque no mais para criar um evento.'} />
+          : lista.map((g) => (
+              <View key={g.chave} style={{ gap: 4 }}>
+                <SectionTitle>{tituloDia(g.dia, new Date())}</SectionTitle>
+                <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+                  {g.feriado && <FeriadoRow f={g.feriado} />}
+                  {g.eventos.map((e) => evRow(e, `${quando(e)}${e.location ? `, ${e.location}` : ''}`, `${g.chave}-${e.id}-${e.start.getTime()}`))}
+                </View>
+              </View>
+            ))
+      ) : (
+        <>
+          <Mes events={events} month={month} selected={sel} onPick={pick} onMove={move} />
+          {!isThisMonth && <View style={{ flexDirection: 'row' }}><Chip label="Voltar a hoje" onPress={goToday} /></View>}
+          <SectionTitle action={semAparelho ? undefined : <Pressable onPress={() => setEditing({ ev: null })} accessibilityRole="button" hitSlop={12} style={{ minHeight: 44, justifyContent: 'center' }}><T size={13} weight="600">Novo neste dia</T></Pressable>}>
+            {cap(longo(sel))}
+          </SectionTitle>
+          {ofDay.length === 0 && !feriadoDia
+            ? <EmptyState title="Sem eventos neste dia" hint={semAparelho ? undefined : 'Toque em Novo neste dia para criar um evento.'} />
+            : <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+                {feriadoDia && <FeriadoRow f={feriadoDia} />}
+                {ofDay.map((e) => evRow(e, `${quando(e)}${e.location ? `, ${e.location}` : ''}`, `${e.id}-${e.start.getTime()}`))}
+              </View>}
+          {!semAparelho && (
+            <>
+              <SectionTitle>Próximos</SectionTitle>
+              {proximos.filter((e) => e.end.getTime() >= Date.now()).length === 0
+                ? <EmptyState title="Sem eventos nas próximas semanas" />
+                : <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>{proximos.filter((e) => e.end.getTime() >= Date.now()).slice(0, 8).map((e) => (
+                    evRow(e, `${cap(dia(e.start))}, ${e.allDay ? 'todo o dia' : hhmm(e.start)}`, `n${e.id}-${e.start.getTime()}`)
+                  ))}</View>}
+            </>
+          )}
+        </>
+      )}
       <Detalhe ev={open} onClose={() => setOpen(null)} onEdit={(e) => { setOpen(null); setEditing({ ev: e }); }} onDeleted={() => { setOpen(null); c.reload(); }} />
       <Editor open={!!editing} ev={editing?.ev ?? null} day={sel} calendars={calendars} writable={c.writable} onClose={() => setEditing(null)} onSaved={saved} />
     </Screen>
@@ -544,7 +598,7 @@ registerModule({
   id: 'calendar',
   title: 'Calendário',
   glyph: '31',
-  tagline: 'Os eventos do aparelho, num mês em pontos',
+  tagline: 'Os eventos do aparelho e os feriados, num mês em pontos',
   order: 13,
   screens: { index: CalendarHome },
   HomeCard: CalendarCard,

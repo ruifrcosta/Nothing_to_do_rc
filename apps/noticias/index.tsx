@@ -12,7 +12,7 @@ import { SOURCES, SOURCE_WEIGHTS } from './feeds';
 import { learnFrom, translatePt, useAi, useInterests } from '@nothing/services/ai';
 import {
   clusterItems, extractParagraphs, fold, fullDate, normalizeUrl, parseBullets, rankAi, rankForYou, readingMinutes, related, SAME_STORY,
-  SECTIONS, sectionLabel, similarity, timeAgo, topSections, type Cluster, type Item, type SectionId, type Topic,
+  SECTIONS, sectionLabel, similarity, timeAgo, topSections, linhaEstado, type Cluster, type Item, type SectionId, type Topic,
 } from './rss';
 import {
   clearHistory, fetchText, getNews, initNews, isSaved, markRead, markVisit, pageImage, refreshNews, setMuted, toggleSaved, useItemImage, useNews,
@@ -204,16 +204,6 @@ function ItemMenu({ item, onClose }: { item: Item | null; onClose: () => void })
 
 /* ---------- ecrã principal ---------- */
 
-function statusLine(s: ReturnType<typeof useNews>, fresh: number): string {
-  if (s.loading && !s.items.length) return 'A recolher notícias';
-  const parts: string[] = [];
-  if (s.offline && s.at) parts.push(`Sem ligação: versão guardada ${timeAgo(s.at)}`);
-  else if (s.at) parts.push(`Actualizado ${timeAgo(s.at)}`);
-  if (fresh > 0) parts.push(`${fresh} ${fresh === 1 ? 'nova' : 'novas'} desde a última visita`);
-  if (s.failed.length && !s.offline) parts.push(`${s.failed.length} ${s.failed.length === 1 ? 'fonte não respondeu' : 'fontes não responderam'}`);
-  return parts.join('. ');
-}
-
 function NewsHome() {
   const { go } = useNav();
   const { theme } = useTheme();
@@ -257,7 +247,7 @@ function NewsHome() {
   }, [section, rest, hero, s.affinity]);
 
   const showSkeleton = !s.ready || (s.loading && !s.items.length);
-  const status = statusLine(s, fresh);
+  const status = linhaEstado(s, fresh);
   const reload = () => { refreshNews(true).catch(() => {}); };
 
   return (
@@ -291,7 +281,7 @@ function NewsHome() {
           <List items={forYou.top} readSet={readSet} onOpen={open} onMenu={onMenu} />
           {forYou.groups.map((g) => (
             <View key={g.t} style={{ gap: 12 }}>
-              <SectionTitle action={<Chip label="Ver tudo" onPress={() => setTab(g.t)} />}>{sectionLabel(g.t)}</SectionTitle>
+              <SectionTitle action={<Button kind="ghost" size="s" label="Ver tudo" onPress={() => setTab(g.t)} />}>{sectionLabel(g.t)}</SectionTitle>
               <List items={g.list} readSet={readSet} onOpen={open} onMenu={onMenu} />
             </View>
           ))}
@@ -396,7 +386,7 @@ function ArticleScreen({ params }: ScreenProps) {
   useEffect(() => { if (item) markRead(item); }, [item?.url]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setSummary({ status: 'idle', text: '', bullets: [] }); fellBack.current = false; }, [item?.url]);
 
-  // Sem texto extraível: abre a página dentro do NOTHING, no lugar deste ecrã.
+  // Sem texto extraível: abre a página dentro do FDAIE, no lugar deste ecrã.
   useEffect(() => {
     if (!item || fellBack.current) return;
     if (r.status === 'ready' && r.data && r.data.paragraphs.length < 2) {

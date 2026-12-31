@@ -2,7 +2,7 @@
 // Só leem (nada se apaga nem se envia pelo FDAIE). Usam o MediaStore do Android por NothingFicheiros.
 import { registerTool, type ToolResult } from '@nothing/services/agente/tools';
 import type { MediaItem, MediaKind } from '@nothing/native/ficheiros';
-import { fmtSize, itemLine } from './logic';
+import { fmtSize, itemLine, maiores, somaTamanho } from './logic';
 import { NO_NATIVE, filesNative, hasMediaAccess, listMedia } from './media';
 import { registarFonte } from '@nothing/services/agente/indice';
 
@@ -95,5 +95,27 @@ registarFonte({
       for (const it of r.items) out.push({ id: it.uri, titulo: it.name, texto: it.album ?? (k === 'documents' ? 'Documentos' : 'Transferências'), t: it.modified || it.taken, abrir: { module: APP, screen: 'index', params: {} } });
     }
     return out;
+  },
+});
+
+registerTool({
+  name: 'ficheiros.espaco.maiores',
+  app: APP,
+  description: 'Os ficheiros maiores do telefone (vídeos, fotografias, áudio, documentos e transferências), para libertar espaço. Só lê.',
+  params: {
+    limite: { type: 'number', description: 'Quantos (1 a 20, por omissão 10).' },
+  },
+  risk: 'read',
+  run: async (a) => {
+    const no = await ready('videos');
+    if (no) return no;
+    const n = Math.max(1, Math.min(20, Math.round(Number(a.limite) || 10)));
+    const kinds: MediaKind[] = ['videos', 'images', 'audio', 'documents', 'downloads'];
+    const r = await Promise.all(kinds.map((k) => listMedia(k, 'tamanho', '', 0, 20)));
+    const top = maiores(r.map((x) => x.items), n);
+    if (!top.length) return ok('Não encontrei ficheiros para medir.', { ficheiros: [] });
+    return ok(`Os ${top.length} maiores somam ${fmtSize(somaTamanho(top))}: ${top.slice(0, 5).map((it) => `${it.name} (${fmtSize(it.size)})`).join('; ')}.`, {
+      total: somaTamanho(top), ficheiros: top.map(brief), open: { module: APP, screen: 'espaco', params: {} },
+    });
   },
 });

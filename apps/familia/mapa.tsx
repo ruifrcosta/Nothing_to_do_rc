@@ -31,7 +31,7 @@ export function MapaScreen() {
           })}
         </Card>
       )}
-      <T size={12} muted>O radar mostra distâncias e direcções a partir de si. O mapa completo abre nos Mapas do NOTHING ou no OpenStreetMap.</T>
+      <T size={12} muted>O radar mostra distâncias e direcções a partir de si. O mapa completo abre nos Mapas do FDAIE ou no OpenStreetMap.</T>
     </Screen>
   );
 }

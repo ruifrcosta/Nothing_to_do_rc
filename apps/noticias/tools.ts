@@ -116,3 +116,19 @@ registerTool({
     return ok(`${head} ${paragraphs.slice(0, 2).join(' ').slice(0, 600)}`, { titulo: known?.title ?? null, texto: text.trim(), cortado: text.length < paragraphs.join('\n').length, ...(known ? { open: openOf(known) } : {}) });
   },
 });
+
+registerTool({
+  name: 'noticias.guardados.listar',
+  app: APP,
+  description: 'Os artigos que a pessoa guardou para ler depois, do mais recente para o mais antigo.',
+  params: {},
+  risk: 'read',
+  run: async () => {
+    await initNews();
+    const saved = getNews().saved.slice(0, 15);
+    if (!saved.length) return ok('Não há artigos guardados. Num artigo, toque em Guardar.', { artigos: [] });
+    return ok(`${saved.length} guardados: ${saved.map((x) => `${x.title} (${x.source})`).join('; ')}.`, {
+      artigos: saved.map((x) => ({ titulo: x.title, fonte: x.source, quando: x.at ? timeAgo(x.at) : null, open: { module: APP, screen: 'article', params: { item: x } } })),
+    });
+  },
+});

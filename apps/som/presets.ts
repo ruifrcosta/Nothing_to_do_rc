@@ -4,7 +4,7 @@ import { fold } from '@nothing/core/launcher';
 import { Ponto } from '@nothing/native';
 
 export type Preset = { id: string; name: string; db: [number, number, number, number, number]; bass?: number; virt?: number };
-const REF_HZ = [60, 230, 910, 3600, 14000];
+export const REF_HZ = [60, 230, 910, 3600, 14000];
 export const SOUND_PRESETS: Preset[] = [
   { id: 'normal', name: 'Normal', db: [0, 0, 0, 0, 0], bass: 0, virt: 0 },
   { id: 'graves', name: 'Graves', db: [6, 4, 0, 0, 1], bass: 500 },

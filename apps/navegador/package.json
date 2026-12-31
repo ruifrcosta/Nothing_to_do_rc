@@ -1,6 +1,6 @@
 {
   "name": "@nothing/app-navegador",
-  "version": "1.1.5",
+  "version": "1.2.0",
   "private": true,
   "description": "Navegador interno com leitor de vídeo.",
   "main": "index.tsx",

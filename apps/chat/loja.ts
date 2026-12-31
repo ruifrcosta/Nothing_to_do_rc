@@ -65,7 +65,7 @@ export async function setChatPrefs(uid: string, cid: string, patch: Partial<Chat
 }
 
 // ---------------------------------------------------------------------------
-// Cofre: abre com a impressão digital (ou o PIN do NOTHING), fecha ao sair da app ou passados 5 minutos.
+// Cofre: abre com a impressão digital (ou o PIN do FDAIE), fecha ao sair da app ou passados 5 minutos.
 // ---------------------------------------------------------------------------
 
 const vaultStore = store<number | null>(null);

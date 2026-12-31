@@ -1,4 +1,4 @@
-// Ferramentas do FDAIE na NOTHING Store: verificar actualizações das apps NOTHING e das apps livres instaladas, e procurar apps.
+// Ferramentas do FDAIE na Loja FDAIE: verificar actualizações das apps FDAIE e das apps livres instaladas, e procurar apps.
 // Só leitura: instalar ou actualizar continua a ser feito pela pessoa na Store.
 import { PontoStore } from '@nothing/native';
 import { getJson } from '@nothing/core/http';
@@ -22,11 +22,11 @@ async function within<T>(p: Promise<T>, ms: number): Promise<T | null> {
 registerTool({
   name: 'store.actualizacoes.verificar',
   app: APP,
-  description: 'Verifica se há versões novas das apps NOTHING e das apps livres instaladas pela Store.',
+  description: 'Verifica se há versões novas das apps FDAIE e das apps livres instaladas pela Loja.',
   params: {},
   risk: 'read',
   run: async () => {
-    // Apps NOTHING: lançamentos no GitHub com SHA-256, comparados com a versão instalada.
+    // Apps FDAIE: lançamentos no GitHub com SHA-256, comparados com a versão instalada.
     const nothing: { app: string; nome: string; de: string; para: string }[] = [];
     let nothingError = false;
     try {
@@ -51,9 +51,9 @@ registerTool({
     } catch {}
 
     const lines: string[] = [];
-    if (nothing.length) lines.push(`Apps NOTHING com versão nova: ${nothing.map((x) => `${x.nome} ${x.para}`).join(', ')}.`);
+    if (nothing.length) lines.push(`Apps FDAIE com versão nova: ${nothing.map((x) => `${x.nome} ${x.para}`).join(', ')}.`);
     if (free.length) lines.push(`Apps livres com versão nova: ${free.map((x) => `${x.nome} ${x.para}`).join(', ')}.`);
-    if (!lines.length) lines.push(nothingError ? 'Não consegui ver os lançamentos das apps NOTHING. Verifique a ligação à Internet.' : 'Está tudo actualizado.');
+    if (!lines.length) lines.push(nothingError ? 'Não consegui ver os lançamentos das apps FDAIE. Verifique a ligação à Internet.' : 'Está tudo actualizado.');
     return ok(lines.join(' '), { nothing, livres: free, open: { module: APP, screen: nothing.length ? 'nothing' : 'actualizacoes', params: {} } });
   },
 });

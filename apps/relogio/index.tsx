@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 import { registerModule, type ScreenProps } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import { load, save } from '@nothing/core/storage';
-import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Screen, SearchField, SectionTitle, Sheet, T, tap, alerta, Switch, Tabs } from '@nothing/ui/componentes';
+import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Screen, SearchField, SectionTitle, Sheet, T, tap, alerta, aviso, Switch, Tabs } from '@nothing/ui/componentes';
 import { Group, Line } from '@nothing/services/productivity/shared';
 import { ConfigureButton } from '@nothing/services/setup/ui';
 import { NothingRelogio } from '@nothing/native/relogio';
 import { registerSetupProvider } from '@nothing/services/setup/native';
 import {
-  NO_NATIVE, addToTimer, cancelTimer, clockNative, clockStatus, getTimer, listAlarms, onClockChange, pauseTimer, removeAlarm,
+  addToTimer, cancelTimer, clockNative, clockStatus, getTimer, listAlarms, onClockChange, pauseTimer, removeAlarm,
   resumeTimer, saveAlarm, setAlarmEnabled, skipNextAlarm, startTimer,
 } from '@nothing/services/relogio/clock';
 import {
@@ -18,8 +18,9 @@ import {
   timeOf, timerLeft, timerPaused, timerRunning, toggleDay, untilText, type Alarm, type Timer,
 } from '@nothing/services/relogio/logic';
 import {
-  CITIES, DEFAULT_CITIES, IDLE_STOPWATCH, TIMER_PRESETS, cityLine, cleanStopwatch, elapsed, findCities, fmtStopwatch, lapRows, lapSw,
-  localOffset, parseTimerInput, pauseSw, resetSw, startSw, type Stopwatch,
+  CITIES, DEFAULT_CITIES, IDLE_STOPWATCH, LAP_ORDER_LABEL, NAP_PRESETS, TIMER_PRESETS, cityLine, cleanRecentTimers, cleanStopwatch, elapsed, findCities, fmtStopwatch,
+  lapRows, lapSw, lapsText, localOffset, napAt, nextLapOrder, parseTimerInput, pauseSw, rememberTimer, resetSw, shortDuration, sortLaps, startSw,
+  type LapOrder, type RecentTimer, type Stopwatch,
 } from './logic';
 import './tools';
 import { AccaoTopo } from '@nothing/services/ui-apps/topo';
@@ -29,6 +30,11 @@ import { AccaoTopo } from '@nothing/services/ui-apps/topo';
  * bloqueio, volume a subir aos poucos, vibração, adiar), temporizador com notificação, cronómetro com voltas e
  * relógio mundial. Não abre nenhuma outra app de relógio.
  */
+
+/** Sem o relógio nativo (pré-visualização web ou versão antiga): o que fica para a app instalada. */
+const SEM_RELOGIO = Platform.OS === 'android'
+  ? 'Os alarmes e o temporizador precisam de uma versão mais recente da app, com o relógio próprio. Actualize a app.'
+  : 'Os alarmes e o temporizador tocam na app instalada no Android. Aqui pode usar o cronómetro e o relógio mundial.';
 
 // Passo Alarme em ecrã completo (Android 14 ou seguinte) na configuração inicial e no Estado das autorizações.
 if (NothingRelogio) {
@@ -71,12 +77,11 @@ function ClockWarnings() {
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') setSt(clockStatus()); });
     return () => sub.remove();
   }, []);
-  if (Platform.OS !== 'android') return <Card><T size={14} muted>Os alarmes só tocam na app instalada no Android.</T></Card>;
-  if (!clockNative()) return <Card><T size={14} style={{ lineHeight: 21 }}>{NO_NATIVE}</T></Card>;
+  if (!clockNative()) return <Card><T size={14} muted style={{ lineHeight: 21 }}>{SEM_RELOGIO}</T></Card>;
   if (!st) return null;
   const items: { title: string; text: string; action: React.ReactNode }[] = [];
   if (!st.notifications) items.push({ title: 'Notificações desligadas', text: 'Sem notificações, o alarme não consegue aparecer nem mostrar Adiar e Parar.', action: <ConfigureButton id="notificacoes" label="Permitir" /> });
-  if (!st.exact) items.push({ title: 'Hora exacta', text: 'O Android ainda não deixa o NOTHING marcar alarmes à hora exacta. Sem isto, podem tocar alguns minutos depois.', action: <Button kind="accent" label="Permitir" onPress={() => { NothingRelogio?.openExactSettings(); }} /> });
+  if (!st.exact) items.push({ title: 'Hora exacta', text: 'O Android ainda não deixa o FDAIE marcar alarmes à hora exacta. Sem isto, podem tocar alguns minutos depois.', action: <Button kind="accent" label="Permitir" onPress={() => { NothingRelogio?.openExactSettings(); }} /> });
   if (!st.fullScreen) items.push({ title: 'Ecrã completo', text: 'Para o alarme aparecer por cima do ecrã de bloqueio, permita notificações em ecrã completo.', action: <Button kind="accent" label="Permitir" onPress={() => { NothingRelogio?.openFullScreenSettings(); }} /> });
   if (!items.length) return null;
   return (
@@ -100,6 +105,16 @@ function AlarmsTab() {
   const { alarms, setAlarms } = useAlarms();
   const now = useNow(30000);
   const next = alarms ? soonest(alarms, now) : null;
+  const [sesta, setSesta] = useState(false);
+  const nap = async (min: number) => {
+    setSesta(false);
+    const { hour, minute } = napAt(Date.now(), min);
+    try {
+      setAlarms(await saveAlarm(newAlarm({ hour, minute, label: 'Sesta', days: 0 })));
+      tap('success');
+      aviso(`Alarme às ${hhmm(hour, minute)}, daqui a ${shortDuration(min * 60)}`);
+    } catch { alerta('Não foi possível', 'O relógio não respondeu. Tente de novo.'); }
+  };
   const toggle = async (a: Alarm, on: boolean) => {
     tap('select');
     setAlarms((l) => (l ? l.map((x) => (x.id === a.id ? { ...x, enabled: on } : x)) : l));
@@ -116,7 +131,7 @@ function AlarmsTab() {
           <T size={14} muted style={{ marginTop: 2 }}>{`${next.alarm.label || daysLabel(next.alarm.days)}, ${untilText(next.at, now)}`}</T>
         </Card>
       )}
-      {alarms && alarms.length === 0 && <EmptyState title="Sem alarmes" hint="Crie um alarme. Toca pelo próprio NOTHING, mesmo com o ecrã bloqueado." action={{ label: 'Novo alarme', onPress: () => go('clock', 'alarme') }} />}
+      {alarms && alarms.length === 0 && <EmptyState title="Sem alarmes" hint={clockNative() ? 'Crie um alarme. Toca pelo próprio FDAIE, mesmo com o ecrã bloqueado.' : undefined} action={clockNative() ? { label: 'Novo alarme', onPress: () => go('clock', 'alarme') } : undefined} />}
       {!!alarms?.length && (
         <Group>
           {byTime(alarms).map((a, i, arr) => (
@@ -134,6 +149,10 @@ function AlarmsTab() {
         </Group>
       )}
       {!!alarms?.some((a) => repeats(a)) && <T size={12} muted>Mantenha premido um alarme repetido para saltar só a próxima vez.</T>}
+      {clockNative() && <Button kind="ghost" label="Sesta: acordar daqui a" onPress={() => setSesta(true)} style={{ alignSelf: 'flex-start' }} />}
+      <Sheet visible={sesta} onClose={() => setSesta(false)} title="Sesta" subtitle="Um alarme só para hoje, daqui a">
+        <Chips wrap>{NAP_PRESETS.map((m) => <Chip key={m} label={shortDuration(m * 60)} onPress={() => nap(m)} />)}</Chips>
+      </Sheet>
     </View>
   );
 }
@@ -318,6 +337,8 @@ function TimerTab() {
   const [t, setT] = useState<Timer>(IDLE_TIMER);
   const [typed, setTyped] = useState('');
   const [label, setLabel] = useState('');
+  const [recentes, setRecentes] = useState<RecentTimer[]>([]);
+  useEffect(() => { load<unknown>('relogio:recentes', []).then((v) => setRecentes(cleanRecentTimers(v))).catch(() => {}); }, []);
   const running = timerRunning(t);
   const now = useNow(running ? 250 : 5000);
   const reload = useCallback(() => { getTimer().then(setT).catch(() => {}); }, []);
@@ -329,9 +350,12 @@ function TimerTab() {
   }, [reload]);
   const left = timerLeft(t, now);
   const idle = !running && !timerPaused(t);
-  const go = async (seconds: number) => {
+  const go = async (seconds: number, name = label) => {
     tap('success');
-    try { setT(await startTimer(seconds, label)); } catch { alerta('Não foi possível', 'O relógio não respondeu. Tente de novo.'); }
+    try {
+      setT(await startTimer(seconds, name));
+      setRecentes((cur) => { const n = rememberTimer(cur, { seconds, label: name }); save('relogio:recentes', n); return n; });
+    } catch { alerta('Não foi possível', 'O relógio não respondeu. Tente de novo.'); }
   };
   const startTyped = () => {
     const s = parseTimerInput(typed);
@@ -342,7 +366,7 @@ function TimerTab() {
   const frac = t.totalMs ? left / t.totalMs : 0;
   return (
     <View style={{ gap: 16 }}>
-      {!clockNative() && <Card><T size={14} style={{ lineHeight: 21 }}>{NO_NATIVE}</T></Card>}
+      {!clockNative() && <Card><T size={14} muted style={{ lineHeight: 21 }}>{SEM_RELOGIO}</T></Card>}
       <Card>
         <Dot size={64} style={{ textAlign: 'center', fontVariant: ['tabular-nums'] }} accessibilityLiveRegion="polite">{idle ? '0:00' : fmtLeft(left)}</Dot>
         {!idle && (
@@ -361,6 +385,12 @@ function TimerTab() {
           </View>
         )}
       </Card>
+      {recentes.length > 0 && (
+        <>
+          <SectionTitle>Recentes</SectionTitle>
+          <Chips>{recentes.map((r) => <Chip key={`${r.seconds}${r.label}`} label={r.label ? `${r.label}, ${shortDuration(r.seconds)}` : shortDuration(r.seconds)} onPress={() => go(r.seconds, r.label)} />)}</Chips>
+        </>
+      )}
       <SectionTitle>Começar</SectionTitle>
       <Chips>{TIMER_PRESETS.map((m) => <Chip key={m} label={m < 60 ? `${m} min` : '1 hora'} onPress={() => go(m * 60)} />)}</Chips>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
@@ -381,7 +411,8 @@ function StopwatchTab() {
   const now = useNow(s.running ? 47 : 5000);
   useEffect(() => { load<unknown>('relogio:cronometro', IDLE_STOPWATCH).then((v) => setS(cleanStopwatch(v))).catch(() => {}); }, []);
   const store = (next: Stopwatch) => { setS(next); save('relogio:cronometro', next); };
-  const rows = useMemo(() => lapRows(s.laps), [s.laps]);
+  const [order, setOrder] = useState<LapOrder>('recentes');
+  const rows = useMemo(() => sortLaps(lapRows(s.laps), order), [s.laps, order]);
   const total = elapsed(s, now);
   const current = total - (s.laps.length ? s.laps[s.laps.length - 1] : 0);
   return (
@@ -398,6 +429,18 @@ function StopwatchTab() {
             : <Button kind="accent" label={total ? 'Continuar' : 'Começar'} onPress={() => { tap('success'); store(startSw(s, Date.now())); }} style={{ flex: 1 }} />}
         </View>
       </Card>
+      {rows.length > 0 && (
+        <SectionTitle action={
+          <View style={{ flexDirection: 'row', gap: 16 }}>
+            <Pressable onPress={() => { tap('select'); setOrder(nextLapOrder(order)); }} accessibilityRole="button" accessibilityLabel={`Ordem das voltas: ${LAP_ORDER_LABEL[order]}. Mudar`} hitSlop={12} style={{ minHeight: 44, justifyContent: 'center' }}>
+              <T size={13} weight="600">{LAP_ORDER_LABEL[order]}</T>
+            </Pressable>
+            <Pressable onPress={() => { Share.share({ message: lapsText(s.laps, total) }).catch(() => {}); }} accessibilityRole="button" accessibilityLabel="Partilhar as voltas" hitSlop={12} style={{ minHeight: 44, justifyContent: 'center' }}>
+              <T size={13} weight="600">Partilhar</T>
+            </Pressable>
+          </View>
+        }>{`${rows.length} ${rows.length === 1 ? 'volta' : 'voltas'}`}</SectionTitle>
+      )}
       {rows.length > 0 && (
         <Group>
           {rows.map((r, i) => (
@@ -421,7 +464,7 @@ function ClockHome({ params }: ScreenProps) {
   const [tab, setTab] = useState<Tab>(initial);
   useEffect(() => { if (TABS.some((x) => x.id === params.tab)) setTab(params.tab as Tab); }, [params.tab]);
   return (
-    <Screen title="Relógio" right={tab === 'alarmes' ? <AccaoTopo icon="plus" label="Novo alarme" onPress={() => go('clock', 'alarme')} /> : undefined}>
+    <Screen title="Relógio" right={tab === 'alarmes' && clockNative() ? <AccaoTopo icon="plus" label="Novo alarme" onPress={() => go('clock', 'alarme')} /> : undefined}>
       <Tabs scroll tabs={TABS.map((x) => [x.id, x.label] as [Tab, string])} value={tab} onChange={setTab} />
       {tab === 'alarmes' && <AlarmsTab />}
       {tab === 'mundial' && <WorldTab />}

@@ -228,3 +228,19 @@ describe('Notícias: modo de leitura', () => {
     ]);
   });
 });
+
+describe('linha de estado', () => {
+  const { linhaEstado } = require('@nothing/app-noticias/rss');
+  const base = { loading: false, offline: false, at: NOW - 5 * 60000, failed: [] as unknown[], items: [{}] as unknown[] };
+  it('não repete as fontes em falha quando não há notícias', () => {
+    expect(linhaEstado({ ...base, items: [], failed: [1, 2] }, 0, NOW)).toBe('');
+    expect(linhaEstado({ ...base, items: [], loading: true }, 0, NOW)).toBe('A recolher notícias');
+  });
+  it('junta actualização, novas e fontes em falha', () => {
+    const t = linhaEstado({ ...base, failed: [1, 2] }, 3, NOW);
+    expect(t).toMatch(/^Actualizado /);
+    expect(t).toContain('3 novas desde a última visita');
+    expect(t).toContain('2 fontes não responderam');
+    expect(linhaEstado({ ...base, offline: true, failed: [1] }, 0, NOW)).toMatch(/^Sem ligação: versão guardada /);
+  });
+});

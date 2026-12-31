@@ -1,4 +1,4 @@
-// Página do visualizador de PDF do NOTHING (corre dentro de uma WebView).
+// Página do visualizador de PDF do FDAIE (corre dentro de uma WebView).
 // Usa o pdf.js (Apache-2.0, Mozilla) carregado do jsDelivr numa versão fixa. O ficheiro nunca
 // sai do telefone: chega à página em base64, aos pedaços, por injectJavaScript. Cada pedaço é
 // convertido logo em bytes e confirmado (mensagem "got"), para a app só ler o pedaço seguinte

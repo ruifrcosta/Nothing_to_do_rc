@@ -164,3 +164,58 @@ export function cityLine(c: City, now: number, localOffset: number): { time: str
 
 /** Fuso local do aparelho, em minutos para UTC. */
 export const localOffset = (now: number) => -new Date(now).getTimezoneOffset();
+
+// ------------------------------------------------------------------ voltas, temporizadores recentes e sesta
+// Ideias do Fossify Clock (ordenar voltas, temporizadores à mão) e dos relógios do telefone; código próprio.
+
+/** Ordem das voltas: mais recente primeiro (como chegam de lapRows), mais antiga primeiro ou da mais rápida à mais lenta. */
+export type LapOrder = 'recentes' | 'antigas' | 'rapidas';
+export const LAP_ORDER_LABEL: Record<LapOrder, string> = { recentes: 'Mais recentes', antigas: 'Pela ordem', rapidas: 'Mais rápidas' };
+export function sortLaps(rows: Lap[], order: LapOrder): Lap[] {
+  if (order === 'antigas') return [...rows].sort((a, b) => a.n - b.n);
+  if (order === 'rapidas') return [...rows].sort((a, b) => a.split - b.split || a.n - b.n);
+  return [...rows].sort((a, b) => b.n - a.n);
+}
+export const nextLapOrder = (o: LapOrder): LapOrder => (o === 'recentes' ? 'antigas' : o === 'antigas' ? 'rapidas' : 'recentes');
+
+/** Texto das voltas para partilhar, pela ordem em que foram feitas. */
+export function lapsText(laps: number[], total: number): string {
+  const rows = sortLaps(lapRows(laps), 'antigas');
+  const lines = rows.map((r) => `Volta ${r.n}: ${fmtStopwatch(r.split)} (total ${fmtStopwatch(r.total)})${r.best ? ', a mais rápida' : r.worst ? ', a mais lenta' : ''}`);
+  return [`Cronómetro: ${fmtStopwatch(total)}`, ...lines].join('\n');
+}
+
+/** Temporizador já usado: segundos e nome, para voltar a começar num toque. */
+export type RecentTimer = { seconds: number; label: string };
+export const MAX_RECENT_TIMERS = 6;
+
+/** Junta um temporizador aos recentes: o mais novo primeiro, sem repetir o mesmo tempo com o mesmo nome. */
+export function rememberTimer(list: RecentTimer[], t: RecentTimer): RecentTimer[] {
+  const label = t.label.trim().slice(0, 40);
+  if (!(t.seconds > 0)) return list;
+  const key = (x: RecentTimer) => `${x.seconds}|${x.label.trim().toLowerCase()}`;
+  const item = { seconds: Math.round(t.seconds), label };
+  return [item, ...list.filter((x) => key(x) !== key(item))].slice(0, MAX_RECENT_TIMERS);
+}
+
+/** Limpa o que veio do armazenamento. */
+export function cleanRecentTimers(v: unknown): RecentTimer[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((x) => x && typeof x.seconds === 'number' && x.seconds > 0 && typeof x.label === 'string').slice(0, MAX_RECENT_TIMERS) as RecentTimer[];
+}
+
+/** 90 dá "1 min 30 s", 600 dá "10 min", 3900 dá "1 h 5 min". */
+export function shortDuration(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  return [h ? `${h} h` : '', m ? `${m} min` : '', r ? `${r} s` : ''].filter(Boolean).join(' ') || '0 s';
+}
+
+/** Alarme para daqui a n minutos (sesta): hora e minuto locais, arredondados ao minuto seguinte. */
+export function napAt(now: number, minutes: number): { hour: number; minute: number } {
+  const d = new Date(Math.ceil((now + minutes * 60000) / 60000) * 60000);
+  return { hour: d.getHours(), minute: d.getMinutes() };
+}
+export const NAP_PRESETS = [15, 20, 30, 45, 60, 90];

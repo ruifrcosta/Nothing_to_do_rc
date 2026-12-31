@@ -4,12 +4,12 @@ import { Watch, type WatchCommand } from '@nothing/native/watch';
 import * as FastingLogic from './fasting/logic';
 
 /*
- * NOTHING Watch (pasta watch/): envia ao relógio o estado da família Saúde e aplica os pedidos que vêm dele.
+ * FDAIE Watch (pasta watch/): envia ao relógio o estado da família Saúde e aplica os pedidos que vêm dele.
  *  telefone para relógio: jejum (início, meta, fases), água de hoje, calorias de hoje, passos do telefone e
  *  música a tocar; o relógio calcula o tempo decorrido sozinho, por isso o estado só muda com acções reais.
  *  relógio para telefone: mais um copo de água, começar ou terminar o jejum, pedir estado novo.
  * Só arranca na app Android com o módulo PontoWatch e os serviços Google Play; noutros casos não faz nada.
- * Os dados de saúde vão só para o relógio emparelhado, pela Data Layer do Wear OS; não passam pela rede do NOTHING.
+ * Os dados de saúde vão só para o relógio emparelhado, pela Data Layer do Wear OS; não passam pela rede do FDAIE.
  */
 
 export type WatchStage = { from: number; title: string; text: string };

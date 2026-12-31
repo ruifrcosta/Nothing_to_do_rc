@@ -1,5 +1,5 @@
-Descubra e instale apps de código aberto e as apps NOTHING.
+Descubra e instale apps de código aberto e as apps FDAIE.
 
-Antes de instalar, a Store confirma o SHA-256 de cada ficheiro. Mostra também as actualizações disponíveis para as apps instaladas.
+Antes de instalar, a Loja FDAIE confirma o SHA-256 de cada ficheiro. Mostra também as actualizações disponíveis para as apps instaladas.
 
 Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

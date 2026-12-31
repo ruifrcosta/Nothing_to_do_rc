@@ -1,4 +1,4 @@
-// Catálogo do Treino em português: 141 exercícios com instruções próprias, escritas para o NOTHING.
+// Catálogo do Treino em português: 141 exercícios com instruções próprias, escritas para o FDAIE.
 // Imagens: free-exercise-db (domínio público, The Unlicense), pelo id de cada exercício nessa base.
 // Os exercícios de judo e jiu-jitsu, mobilidade e com elásticos que a base não tem usam ids nt-*.
 // Ficheiro gerado a partir da base (músculos, equipamento e imagens) e de textos próprios; nenhum texto copiado.

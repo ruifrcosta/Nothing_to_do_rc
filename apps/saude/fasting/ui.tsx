@@ -1,8 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
 import { Button, Chip, Chips, Sheet, T, tap, SwitchRow, Switch } from '@nothing/ui/componentes';
-import { useReduceMotion } from '@nothing/ui/motion';
 import { Stepper } from '../wellbeing/charts';
 import { fmtWhen, stageMarks, validStart } from './logic';
 
@@ -12,54 +11,48 @@ import { fmtWhen, stageMarks, validStart } from './logic';
  */
 
 /**
- * Anel de pontos até à meta, com um ponto maior em cada mudança de fase. O ponto da hora actual pulsa
- * devagar, excepto com movimento reduzido.
+ * Anel de pontos até à meta, com um ponto maior em cada mudança de fase e o ponto da hora actual marcado
+ * (sem animação em repetição: o relógio já diz que o jejum está a correr).
  */
 export function StageRing({ value, targetH, size = 260, dots = 60, children, label }: {
   value: number; targetH: number; size?: number; dots?: number; children?: React.ReactNode; label: string;
 }) {
   const { theme } = useTheme();
-  const reduce = useReduceMotion();
-  const pulse = useRef(new Animated.Value(1)).current;
   const v = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
   const lit = Math.round(v * dots);
   const dot = Math.max(4, Math.round(size / 30));
   const big = dot * 2;
   const r = size / 2 - big / 2 - 2;
-  const marks = stageMarks(targetH);
+  const marks = useMemo(() => stageMarks(targetH), [targetH]);
   const live = v > 0 && v < 1;
-
-  useEffect(() => {
-    if (reduce || !live) { pulse.setValue(1); return; }
-    const loop = Animated.loop(Animated.sequence([
-      Animated.timing(pulse, { toValue: 0.35, duration: 900, useNativeDriver: true }),
-      Animated.timing(pulse, { toValue: 1, duration: 900, useNativeDriver: true }),
-    ]));
-    loop.start();
-    return () => loop.stop();
-  }, [reduce, live, pulse]);
 
   const at = (f: number, d: number) => {
     const a = f * Math.PI * 2 - Math.PI / 2;
     return { left: size / 2 + r * Math.cos(a) - d / 2, top: size / 2 + r * Math.sin(a) - d / 2 };
   };
+  // Os pontos só mudam quando acende mais um (cerca de um por quarto de hora num jejum de 16 h), não a cada segundo.
+  const ring = useMemo(() => Array.from({ length: dots }, (_, i) => (
+    <View key={i} style={{ position: 'absolute', width: dot, height: dot, borderRadius: dot / 2, ...at(i / dots, dot), backgroundColor: i < lit ? theme.accent : theme.line }} />
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  )), [dots, dot, size, r, lit, theme.accent, theme.line]);
+  const passedCount = marks.filter((m) => v >= m.f).length;
+  const markEls = useMemo(() => marks.map((m) => {
+    const passed = v >= m.f;
+    return (
+      <View key={m.id} style={{ position: 'absolute', width: big, height: big, borderRadius: big / 2, ...at(m.f, big),
+        backgroundColor: passed ? theme.accent : theme.bg, borderWidth: 2, borderColor: passed ? theme.accent : theme.muted }} />
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [targetH, passedCount, big, size, r, theme.accent, theme.bg, theme.muted]);
 
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} accessible accessibilityRole="progressbar" accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: 100, now: Math.round(v * 100) }}>
-      {Array.from({ length: dots }, (_, i) => (
-        <View key={i} style={{ position: 'absolute', width: dot, height: dot, borderRadius: dot / 2, ...at(i / dots, dot), backgroundColor: i < lit ? theme.accent : theme.line }} />
-      ))}
-      {marks.map((m) => {
-        const passed = v >= m.f;
-        return (
-          <View key={m.id} style={{ position: 'absolute', width: big, height: big, borderRadius: big / 2, ...at(m.f, big),
-            backgroundColor: passed ? theme.accent : theme.bg, borderWidth: 2, borderColor: passed ? theme.accent : theme.muted }} />
-        );
-      })}
+      {ring}
+      {markEls}
       {live && (
-        <Animated.View style={{ position: 'absolute', width: big + 4, height: big + 4, borderRadius: (big + 4) / 2, ...at(v, big + 4),
-          backgroundColor: theme.accent, opacity: pulse }} />
+        <View style={{ position: 'absolute', width: big + 4, height: big + 4, borderRadius: (big + 4) / 2, ...at(v, big + 4),
+          backgroundColor: theme.accent, borderWidth: 3, borderColor: theme.card }} />
       )}
       <View style={{ alignItems: 'center', paddingHorizontal: big * 2 }}>{children}</View>
     </View>

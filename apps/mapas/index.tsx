@@ -8,12 +8,13 @@ import { useResource } from '@nothing/core/useResource';
 import { runBackInterceptors, useBackIntercept, useNav, useRouteState } from '@nothing/core/nav';
 import { load, save } from '@nothing/core/storage';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Dot, EmptyState, ErrorState, Glass, IconButton, Loading, Row, SectionTitle, T, tap, usePlayerInset, SoloSettingsButton, useSoloHome, alerta, BackGlyph } from '@nothing/ui/componentes';
+import { Button, Card, Dot, EmptyState, ErrorState, ESPACO, Glass, IconButton, Loading, Row, SectionTitle, Segmented, T, tap, usePlayerInset, SoloSettingsButton, useSoloHome, alerta, aviso, BackGlyph } from '@nothing/ui/componentes';
 import { SPRING, isReduced, rubberband } from '@nothing/ui/motion';
-import { useExternalApp } from '@nothing/services/ExternalAppSheet';
+import { useAskApp, useOpenInside } from '@nothing/services/ExternalAppSheet';
 import { getPlace, LUANDA, resetPlace, type Place } from '@nothing/services/geo/location';
 import { describe, getWeather } from '@nothing/services/geo/weather';
 import { MapView, type LatLon, type MapHandle } from './MapView';
+import { MODOS, MODO_FRASE, alternarGuardado, detalhesDeTags, estaGuardado, fmtMin, geoUri, limparGuardados, routeUrl, type Guardado, type Modo } from './logica';
 import './tools';
 
 /*
@@ -21,7 +22,7 @@ import './tools';
  * sem pesquisa a cada letra, identificação da app e atribuição. Os pedidos passam por uma fila
  * para nunca saírem dois no mesmo segundo, mesmo com a pesquisa global a correr ao mesmo tempo.
  */
-export type Hit = { place_id: number; display_name: string; lat: string; lon: string; type: string; name?: string };
+export type Hit = { place_id: number; display_name: string; lat: string; lon: string; type: string; name?: string; tags?: Record<string, string>; extratags?: Record<string, string> | null };
 const AGENT = { 'User-Agent': 'NOTHING-launcher/1.0 (Android)' };
 let nomChain: Promise<unknown> = Promise.resolve();
 let lastCall = 0;
@@ -31,7 +32,7 @@ export function nominatim(q: string, near?: LatLon, bounded = false): Promise<Hi
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     lastCall = Date.now();
     const box = near ? { viewbox: `${near.lon - 0.08},${near.lat + 0.08},${near.lon + 0.08},${near.lat - 0.08}`, bounded: bounded ? 1 : 0 } : {};
-    return getJson<Hit[]>(`https://nominatim.openstreetmap.org/search?${qs({ q, format: 'jsonv2', limit: 15, 'accept-language': 'pt', ...box })}`,
+    return getJson<Hit[]>(`https://nominatim.openstreetmap.org/search?${qs({ q, format: 'jsonv2', limit: 15, extratags: 1, 'accept-language': 'pt', ...box })}`,
       { ttlMs: 60 * 60000, retries: 0, headers: { ...AGENT, 'Accept-Language': 'pt' } });
   });
   nomChain = run.catch(() => {});
@@ -56,15 +57,15 @@ async function overpass(tag: string, near: LatLon, radius = 3000): Promise<Hit[]
       const t = e.tags ?? {};
       const addr = [t['addr:street'], t['addr:housenumber'], t['addr:city'] ?? t['addr:suburb']].filter(Boolean).join(' ');
       const name = t.name || t.brand || t.operator || 'Sem nome';
-      return { place_id: e.id, lat: String(lat), lon: String(lon), type: t.amenity || t.shop || '', name, display_name: [name, addr || 'Morada não indicada'].join(', ') } as Hit;
+      return { place_id: e.id, lat: String(lat), lon: String(lon), type: t.amenity || t.shop || '', name, tags: t, display_name: [name, addr || 'Morada não indicada'].join(', ') } as Hit;
     })
     .filter(Boolean) as Hit[];
 }
 
-/** Rota de carro pelo servidor público de demonstração do OSRM. */
-export async function osrm(from: LatLon, to: LatLon) {
+/** Rota pelo OSRM: carro no servidor de demonstração, a pé e de bicicleta nos servidores da FOSSGIS (logica.ts). */
+export async function osrm(from: LatLon, to: LatLon, modo: Modo = 'carro') {
   const r = await getJson<{ routes?: { distance: number; duration: number; geometry: { coordinates: [number, number][] } }[] }>(
-    `https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=simplified&geometries=geojson`, { ttlMs: 10 * 60000, timeoutMs: 15000, headers: AGENT });
+    routeUrl(modo, from, to), { ttlMs: 10 * 60000, timeoutMs: 15000, headers: AGENT });
   const best = r.routes?.[0];
   return best ? { km: best.distance / 1000, min: best.duration / 60, line: best.geometry.coordinates.map(([lon, lat]) => [lat, lon] as [number, number]) } : null;
 }
@@ -80,6 +81,23 @@ const addrOf = (h: Hit) => h.display_name.split(',').slice(1, 4).join(',').trim(
 const valid = (h: Hit | undefined | null): h is Hit => !!h && Number.isFinite(+h.lat) && Number.isFinite(+h.lon);
 
 const RECENT_KEY = 'maps:recent';
+const SAVED_KEY = 'maps:saved';
+const MODE_KEY = 'maps:mode';
+
+/* Lugares guardados: estado partilhado pelo ecrã e pela ficha do lugar, gravado no telefone. */
+let savedState: Guardado[] = [];
+let savedLoaded = false;
+const savedSubs = new Set<(g: Guardado[]) => void>();
+export async function getSaved(): Promise<Guardado[]> {
+  if (!savedLoaded) { savedState = limparGuardados(await load<unknown>(SAVED_KEY, [])); savedLoaded = true; }
+  return savedState;
+}
+export function setSaved(next: Guardado[]) { savedState = next; savedLoaded = true; save(SAVED_KEY, next); savedSubs.forEach((f) => f(next)); }
+function useSaved(): Guardado[] {
+  const [g, setG] = useState(savedState);
+  useEffect(() => { savedSubs.add(setG); getSaved().then(setG).catch(() => {}); return () => { savedSubs.delete(setG); }; }, []);
+  return g;
+}
 
 /** Ícone de lupa em traço fino. */
 function Lupa({ color }: { color: string }) {
@@ -199,49 +217,74 @@ function MapSheet({ snaps, index, onIndex, header, children, floating }: {
   );
 }
 
-/** Detalhe de um lugar, dentro da folha: distância e tempo de carro, abrir noutra app, partilhar. */
+/** Detalhe de um lugar, dentro da folha: tempo por modo, guardar, ligar, site, horário, partilhar e abrir noutra app. */
 function PlaceDetails({ hit, me, onRoute, onUseMine }: { hit: Hit; me: Place | null; onRoute: (line: [number, number][] | null) => void; onUseMine: () => void }) {
-  const openExternal = useExternalApp();
+  const askApp = useAskApp();
+  const openInside = useOpenInside();
+  const saved = useSaved();
+  const [modo, setModo] = useState<Modo>('carro');
+  useEffect(() => { load<Modo>(MODE_KEY, 'carro').then((m) => { if (m === 'carro' || m === 'pe' || m === 'bicicleta') setModo(m); }).catch(() => {}); }, []);
   const precise = me && !me.approximate ? me : null;
   const route = useResource({
-    load: () => osrm(precise!, { lat: +hit.lat, lon: +hit.lon }),
-    enabled: !!precise, deps: [precise?.lat, precise?.lon, hit.lat, hit.lon],
+    load: () => osrm(precise!, { lat: +hit.lat, lon: +hit.lon }, modo),
+    enabled: !!precise, deps: [precise?.lat, precise?.lon, hit.lat, hit.lon, modo],
   });
   const routeRef = useRef(onRoute);
   routeRef.current = onRoute;
   useEffect(() => { routeRef.current(route.data?.line ?? null); }, [route.data]);
   useEffect(() => () => routeRef.current(null), []);
   const name = nameOf(hit);
-  const ll = `${hit.lat},${hit.lon}`;
+  const lat = +hit.lat, lon = +hit.lon;
   const osm = `https://www.openstreetmap.org/?mlat=${hit.lat}&mlon=${hit.lon}#map=17/${hit.lat}/${hit.lon}`;
+  const info = detalhesDeTags(hit.tags ?? hit.extratags ?? null);
+  const isSaved = estaGuardado(saved, lat, lon);
   const partilhar = () => { Share.share({ message: `${name}\n${hit.display_name}\n${osm}` }).catch(() => {}); };
+  const toggleSave = () => {
+    const next = alternarGuardado(saved, { name, addr: addrOf(hit), lat, lon });
+    setSaved(next);
+    tap(isSaved ? 'select' : 'success');
+    if (isSaved) aviso('Retirado dos guardados', { label: 'Desfazer', run: () => setSaved(alternarGuardado(next, { name, addr: addrOf(hit), lat, lon })) });
+  };
+  const changeModo = (m: Modo) => { setModo(m); save(MODE_KEY, m); };
   return (
-    <View style={{ gap: 16 }}>
-      <T muted size={14} selectable>{hit.display_name}</T>
-      <View style={{ gap: 4 }}>
+    <View style={{ gap: ESPACO.l }}>
+      <T muted size="apoio" selectable>{hit.display_name}</T>
+      <View style={{ flexDirection: 'row', gap: ESPACO.s }}>
+        <Button kind={isSaved ? 'solid' : 'ghost'} size="s" label={isSaved ? 'Guardado' : 'Guardar'} onPress={toggleSave} accessibilityHint={isSaved ? 'Retira dos lugares guardados' : 'Junta aos lugares guardados'} />
+        <Button kind="ghost" size="s" label="Partilhar" onPress={partilhar} />
+        {Platform.OS === 'android' && <Button kind="ghost" size="s" label="Abrir noutra app" onPress={() => askApp(geoUri(lat, lon, name), { fallback: osm })} />}
+      </View>
+      <View style={{ gap: ESPACO.s }}>
+        <Segmented label="Modo da rota" options={MODOS} value={modo} onChange={(m) => changeModo(m as Modo)} />
         {precise ? (
-          route.status === 'loading' ? <T size={15} muted>A calcular a rota de carro</T>
+          route.status === 'loading' ? <T size="apoio" muted>{`A calcular a rota ${MODO_FRASE[modo]}`}</T>
             : route.data ? (
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12 }}>
-                <Dot size={28}>{`${Math.max(1, Math.round(route.data.min))} min`}</Dot>
-                <T muted>{`de carro, ${km(route.data.km)}`}</T>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: ESPACO.m }}>
+                <Dot size={28}>{fmtMin(route.data.min)}</Dot>
+                <T muted>{`${MODO_FRASE[modo]}, ${km(route.data.km)}`}</T>
               </View>
             ) : (
-              <View style={{ gap: 8 }}>
-                <T size={15}>{`${km(distanceKm(precise, +hit.lat, +hit.lon))} em linha recta`}</T>
-                <T size={13} muted>Não consegui calcular a rota de carro agora. Verifique a ligação e tente de novo.</T>
+              <View style={{ gap: ESPACO.s }}>
+                <T size="apoio">{`${km(distanceKm(precise, lat, lon))} em linha recta`}</T>
+                <T size="nota" muted>{`Não consegui calcular a rota ${MODO_FRASE[modo]} agora. Verifique a ligação e tente de novo.`}</T>
                 <View style={{ flexDirection: 'row' }}><Button kind="ghost" label="Tentar de novo" onPress={route.reload} /></View>
               </View>
             )
         ) : (
-          <View style={{ gap: 8 }}>
-            <T size={14} muted>Para ver a distância e o tempo de carro, autorize a localização.</T>
+          <View style={{ gap: ESPACO.s }}>
+            <T size="apoio" muted>Para ver a distância e o tempo de viagem, autorize a localização.</T>
             <View style={{ flexDirection: 'row' }}><Button kind="ghost" label="Usar a minha localização" onPress={onUseMine} /></View>
           </View>
         )}
       </View>
-      <Button kind="ghost" label="Partilhar o local" onPress={partilhar} />
-      {/* Opcional: a rota e o mapa ficam no NOTHING; outra app só se a pessoa escolher. */}
+      {(info.telefone || info.site || info.horario) && (
+        <Card>
+          {info.horario && <Row title="Horário" subtitle={info.horario} />}
+          {info.telefone && <Row title="Ligar" subtitle={info.telefone} onPress={() => askApp(`tel:${info.telefone}`)} />}
+          {info.site && <Row title="Site" subtitle={info.site.replace(/^https?:\/\//, '')} onPress={() => openInside(info.site!, { title: name })} />}
+        </Card>
+      )}
+      {!!info.horario && <T size="legenda" muted>Horário indicado no OpenStreetMap. Confirme antes de ir.</T>}
     </View>
   );
 }
@@ -261,6 +304,8 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
   const [q, setQ] = useState(query && !query.bounded ? query.q : '');
   const [recent, setRecent] = useState<string[]>([]);
   const [sel, setSel] = useState<number | null>(initialHit ? 0 : null);
+  const [pinned, setPinned] = useState<Hit | null>(null);
+  const saved = useSaved();
   const [line, setLine] = useState<[number, number][] | null>(null);
   const [snap, setSnap] = useState(initialHit ? 1 : 0);
   const center = useRef<LatLon | null>(null);
@@ -282,10 +327,11 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
   });
   const origin = place ?? LUANDA;
   const hits = useMemo<Hit[]>(() => {
+    if (pinned && !query) return [pinned];
     if (initialHit && !query) return [initialHit];
     const list = (r.data ?? []).filter(valid);
     return [...list].sort((a, b) => distanceKm(origin, +a.lat, +a.lon) - distanceKm(origin, +b.lat, +b.lon)).slice(0, 40);
-  }, [r.data, origin, initialHit, query]);
+  }, [r.data, origin, initialHit, query, pinned]);
   const markers = useMemo(() => hits.map((h) => ({ lat: +h.lat, lon: +h.lon, label: nameOf(h) })), [hits]);
   const selected = sel != null && sel < hits.length ? hits[sel] : null;
   const me = useMemo(() => (place && !place.approximate ? { lat: place.lat, lon: place.lon } : null), [place]);
@@ -316,7 +362,7 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
   const search = (v: string) => {
     const t = v.trim();
     Keyboard.dismiss();
-    setSel(null);
+    setSel(null); setPinned(null);
     if (!t) { setQuery(null); return; }
     setQ(t);
     setQuery({ q: t, bounded: false });
@@ -327,12 +373,21 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
   };
   const category = (cq: string) => {
     Keyboard.dismiss();
-    setSel(null);
+    setSel(null); setPinned(null);
     if (query?.q === cq && query.bounded) { setQuery(null); setSnap(0); return; }
     setQuery({ q: cq, bounded: true });
     setSnap(1);
   };
   const clearRecent = () => { setRecent([]); save(RECENT_KEY, []); };
+  const openSaved = (g: Guardado) => {
+    tap('select');
+    Keyboard.dismiss();
+    setQuery(null);
+    setPinned({ place_id: -Math.round(g.at || 1), display_name: [g.name, g.addr].filter(Boolean).join(', '), lat: String(g.lat), lon: String(g.lon), type: '', name: g.name });
+    setSel(0);
+    setSnap(1);
+    map.current?.flyTo({ lat: g.lat, lon: g.lon }, 16);
+  };
 
   const useMine = async () => {
     resetPlace();
@@ -353,7 +408,7 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
 
   // Voltar do Android: primeiro fecha o lugar, depois a pesquisa.
   useBackIntercept(() => {
-    if (selected) { setSel(null); return true; }
+    if (selected) { setSel(null); setPinned(null); return true; }
     if (query) { setQuery(null); setQ(''); setSnap(0); return true; }
     return false;
   });
@@ -379,7 +434,7 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
       </View>
       {(selected || query) && (
         <IconButton label={selected ? 'Voltar aos resultados' : 'Fechar a pesquisa'} size={40}
-          onPress={() => { if (selected) setSel(null); else { setQuery(null); setQ(''); setSnap(0); } }}>
+          onPress={() => { if (selected) { setSel(null); setPinned(null); } else { setQuery(null); setQ(''); setSnap(0); } }}>
           <Cruz color={theme.ink} />
         </IconButton>
       )}
@@ -430,15 +485,23 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
             </View>
           </View>
         )}
+        {saved.length > 0 && (
+          <View>
+            <SectionTitle>{`Guardados (${saved.length})`}</SectionTitle>
+            {saved.slice(0, 12).map((g) => (
+              <Row key={g.id} title={g.name} subtitle={`${km(distanceKm(origin, g.lat, g.lon))}${g.addr ? `, ${g.addr}` : ''}`} onPress={() => openSaved(g)} />
+            ))}
+          </View>
+        )}
         {recent.length > 0 ? (
           <View>
             <SectionTitle action={<Pressable onPress={() => { tap('select'); clearRecent(); }} accessibilityRole="button" hitSlop={12} style={{ minHeight: 44, justifyContent: 'center' }}><T size={13} weight="600">Limpar</T></Pressable>}>Pesquisas recentes</SectionTitle>
             {recent.map((t) => <Row key={t} title={t} onPress={() => search(t)} />)}
           </View>
         ) : (
-          <EmptyState title="Procure um lugar ou uma morada" hint="Ou toque numa categoria no topo para ver o que há perto." />
+          saved.length === 0 && <EmptyState title="Procure um lugar ou uma morada" hint="Ou toque numa categoria no topo. Os lugares que guardar ficam aqui." />
         )}
-        <T size={11} muted>Mapa por OpenFreeMap com dados OpenMapTiles e © colaboradores do OpenStreetMap (ODbL). Pesquisa por Nominatim e Overpass, rotas por OSRM, tempo por Open-Meteo (CC BY 4.0).</T>
+        <T size={11} muted>Mapa por OpenFreeMap com dados OpenMapTiles e © colaboradores do OpenStreetMap (ODbL). Pesquisa por Nominatim e Overpass, rotas por OSRM (carro) e FOSSGIS (a pé e de bicicleta), tempo por Open-Meteo (CC BY 4.0).</T>
       </View>
     );
   }

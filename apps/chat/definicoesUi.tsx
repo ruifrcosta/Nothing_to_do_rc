@@ -54,7 +54,7 @@ export function SettingsScreen() {
       <SectionTitle>Protecção</SectionTitle>
       <Card>
         <Row title="Cifra ponta a ponta" subtitle={e2e.status === 'ready' ? (proto?.prekeys ? `Activa, com sigilo futuro. ${proto.sessions} sessões a dois e ${proto.groups} grupos com chaves próprias.` : 'Activa. O sigilo futuro liga-se quando o servidor for actualizado (migração 008).') : 'Ainda não activa neste telefone'} onPress={() => go('chat', 'security')} />
-        <Row title="Dados guardados neste telefone" subtitle={protectedLocal === null ? 'A verificar' : protectedLocal ? 'Cifrados com uma chave do Android Keystore' : 'Sem cofre nesta versão: guardados sem cifra local. Actualize o NOTHING.'} />
+        <Row title="Dados guardados neste telefone" subtitle={protectedLocal === null ? 'A verificar' : protectedLocal ? 'Cifrados com uma chave do Android Keystore' : 'Sem cofre nesta versão: guardados sem cifra local. Actualize a app.'} />
         <Row title="Como funciona" subtitle="Um ecrã com o essencial" onPress={() => go('chat', 'intro')} />
       </Card>
 
@@ -67,7 +67,7 @@ export function SettingsScreen() {
 
       <SectionTitle>Cofre</SectionTitle>
       <Card>
-        <Row title={vaultOpen ? 'Fechar o Cofre' : 'Abrir o Cofre'} subtitle={`${vaultCount} ${vaultCount === 1 ? 'conversa escondida' : 'conversas escondidas'}. Abre com a impressão digital ou o PIN do NOTHING.`}
+        <Row title={vaultOpen ? 'Fechar o Cofre' : 'Abrir o Cofre'} subtitle={`${vaultCount} ${vaultCount === 1 ? 'conversa escondida' : 'conversas escondidas'}. Abre com a impressão digital ou o PIN do FDAIE.`}
           onPress={async () => { if (vaultOpen) closeVault(); else { const r = await openVault(); if (!r.ok && r.message) alerta('Cofre', r.message); } }} />
         <T size={12} muted style={{ paddingVertical: 8 }}>As conversas do Cofre saem da lista e da pesquisa, têm sempre ecrã protegido e teclado incógnito, e as notificações não dizem de quem são.</T>
       </Card>
@@ -77,7 +77,7 @@ export function SettingsScreen() {
         <Interruptor title="Notificações" subtitle="Avisos locais, feitos no telefone. Sem serviços Google e sem o texto das mensagens." value={settings.notificacoes.activas} onChange={async (v) => { if (v && !(await askNotificationPermission())) alerta('Notificações', 'Autorize as notificações do NOTHING nas definições do Android.'); set((x) => ({ ...x, notificacoes: { ...x.notificacoes, activas: v } })); }} />
         <Interruptor title="Mostrar o nome de quem escreve" subtitle="O texto das mensagens nunca aparece na notificação. Com o telefone bloqueado, nunca mostra o nome." value={settings.notificacoes.mostrarNome} onChange={(v) => set((x) => ({ ...x, notificacoes: { ...x.notificacoes, mostrarNome: v } }))} />
         <Interruptor title="Vibrar" value={settings.notificacoes.vibrar} onChange={(v) => set((x) => ({ ...x, notificacoes: { ...x.notificacoes, vibrar: v } }))} />
-        <Interruptor title="Receber em segundo plano" subtitle="Sem os serviços Google, a app tem de ficar ligada para saber de mensagens novas. Mantém uma notificação fixa e gasta mais bateria. Liga-se na próxima versão do NOTHING com o serviço em segundo plano." value={settings.notificacoes.segundoPlano} onChange={(v) => set((x) => ({ ...x, notificacoes: { ...x.notificacoes, segundoPlano: v } }))} />
+        <Interruptor title="Receber em segundo plano" subtitle="Sem os serviços Google, a app tem de ficar ligada para saber de mensagens novas. Mantém uma notificação fixa e gasta mais bateria. Liga-se na próxima versão da app com o serviço em segundo plano." value={settings.notificacoes.segundoPlano} onChange={(v) => set((x) => ({ ...x, notificacoes: { ...x.notificacoes, segundoPlano: v } }))} />
       </Card>
 
       <SectionTitle>Armazenamento e dados</SectionTitle>
@@ -113,7 +113,7 @@ export function SettingsScreen() {
           <T size={12} muted>Cada conversa também pode ter o seu tema, nas opções da conversa.</T>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <Chips>
-              <Chip label="O do NOTHING" active={!settings.aparencia.tema} onPress={() => set((x) => ({ ...x, aparencia: { ...x.aparencia, tema: null } }))} />
+              <Chip label="O do FDAIE" active={!settings.aparencia.tema} onPress={() => set((x) => ({ ...x, aparencia: { ...x.aparencia, tema: null } }))} />
               {TEMAS.map((t) => <Chip key={t.id} label={t.nome} active={settings.aparencia.tema === t.id} onPress={() => set((x) => ({ ...x, aparencia: { ...x.aparencia, tema: t.id } }))} />)}
             </Chips>
           </ScrollView>
@@ -307,7 +307,7 @@ export function ContactScreen({ params }: ScreenProps) {
         <Row title="Fotografias e ficheiros" subtitle={count === null ? undefined : `${count} neste telefone`} onPress={() => go('chat', 'gallery', { id: conversationId, title: name })} />
         <Row title="Silenciar" subtitle={isMuted(p) ? `Até ${new Date(p!.silenciadaAte!).toLocaleString('pt-PT')}` : 'Notificações ligadas'} onPress={() => setChatPrefs(myId, conversationId, { silenciadaAte: isMuted(p) ? null : Date.now() + (MUTE_OPTIONS[0].ms ?? 0) })} />
         <Row title={p?.cofre ? 'Tirar do Cofre' : 'Mover para o Cofre'} onPress={() => setChatPrefs(myId, conversationId, { cofre: !p?.cofre })} />
-        <Row title="Tema da conversa" subtitle={temaPorId(p?.tema)?.nome ?? 'O do NOTHING'} onPress={() => go('chat', 'conversation', { id: conversationId })} />
+        <Row title="Tema da conversa" subtitle={temaPorId(p?.tema)?.nome ?? 'O do FDAIE'} onPress={() => go('chat', 'conversation', { id: conversationId })} />
       </Card>
     </Screen>
   );

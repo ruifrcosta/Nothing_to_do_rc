@@ -60,7 +60,7 @@ export function SetupScreen({ params }: { params: Record<string, any> }) {
   }, [editId]);
 
   if (!PontoMail) {
-    return <Screen title="Juntar conta"><EmptyState title="Actualize o NOTHING" hint="Esta instalação ainda não tem o motor de correio. Instale a versão mais recente para ligar as suas contas." /></Screen>;
+    return <Screen title="Juntar conta"><EmptyState title="Actualize a app" hint="Esta instalação ainda não tem o motor de correio. Instale a versão mais recente para ligar as suas contas." /></Screen>;
   }
   if (!loaded) return <Screen title="Conta"><Loading /></Screen>;
 
@@ -126,7 +126,7 @@ export function SetupScreen({ params }: { params: Record<string, any> }) {
 
   const remove = () => {
     if (!editId) return;
-    alerta('Retirar conta', `Retirar ${email} do NOTHING? As mensagens continuam no servidor; só a ligação e a palavra-passe são apagadas deste telefone.`, [
+    alerta('Retirar conta', `Retirar ${email}? As mensagens continuam no servidor; só a ligação e a palavra-passe são apagadas deste telefone.`, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Retirar', style: 'destructive', onPress: async () => {

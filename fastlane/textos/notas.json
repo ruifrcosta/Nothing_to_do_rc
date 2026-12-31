@@ -19,6 +19,10 @@
     "1.0.4": {
       "pt-PT": "Interface revista no sistema de desenho do FDAIE: confirmações e avisos com as cores do tema, interruptores e controlos iguais em todas as apps, espaços na mesma escala e alvos de toque maiores.",
       "en-US": "Interface rebuilt on the FDAIE design system: themed confirmations and notices, the same switches and controls in every app, consistent spacing and larger touch targets."
+    },
+    "1.1.0": {
+      "pt-PT": "Lixo com 30 dias para restaurar notas apagadas, ordem por edição, criação ou título, duplicar uma nota e ferramentas do FDAIE para apagar e restaurar.",
+      "en-US": "Trash keeps deleted notes for 30 days, sort by edited, created or title, duplicate a note, and FDAIE tools to delete and restore."
     }
   }
 }

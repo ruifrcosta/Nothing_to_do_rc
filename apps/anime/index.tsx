@@ -4,7 +4,7 @@ import { registerModule, type ScreenProps } from '@nothing/core/registry';
 import { useResource, type ResourceState } from '@nothing/core/useResource';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
-import { Attribution, Button, Card, Chip, Chips, Dot, DotArt, EmptyState, ErrorState, IconButton, Loading, Screen, SearchField, SectionTitle, SourceNote, T, tap } from '@nothing/ui/componentes';
+import { Attribution, Button, Card, Chip, Chips, Dot, DotArt, EmptyState, ErrorState, IconButton, Loading, Screen, SearchField, SectionTitle, Segmented, SourceNote, T, tap } from '@nothing/ui/componentes';
 import {
   alSchedule, alSearch, currentSeason, detail, mdOfficialFor, search, SEASON_PT, seasonal, shiftSeason, topList, trending,
   type Airing, type Kind, type LinkItem, type Media, type Season,
@@ -19,7 +19,7 @@ import './tools';
 /*
  * Anime e manga: temporada, em alta, calendário de estreias, tops, pesquisa e fichas.
  * Metadados do AniList, Jikan, Kitsu e MangaDex. Episódios grátis só dos canais oficiais de licenciadores no YouTube,
- * no leitor incorporado oficial dentro do NOTHING. Manga: as edições oficiais abrem no navegador interno.
+ * no leitor incorporado oficial dentro do FDAIE. Manga: as edições oficiais abrem no navegador interno.
  */
 
 const H = 3600000;
@@ -258,10 +258,7 @@ function AnimeHome() {
     <Screen title="Anime e manga" onRefresh={() => setNonce((n) => n + 1)} refreshing={false}>
       <NextHero entries={entries} />
       <SearchField placeholder={kind === 'anime' ? 'Procurar anime' : 'Procurar manga'} value={q} onChangeText={setQ} onSubmit={setTerm} />
-      <Chips>
-        <Chip label="Anime" active={kind === 'anime'} onPress={() => setKind('anime')} />
-        <Chip label="Manga" active={kind === 'manga'} onPress={() => setKind('manga')} />
-      </Chips>
+      <Segmented label="Tipo" options={[['anime', 'Anime'], ['manga', 'Manga']]} value={kind} onChange={(k) => setKind(k)} />
       {!term && <Chips>{tabs.map((t) => <Chip key={t.id} label={t.label} active={t.id === active} onPress={() => setTab(t.id)} />)}</Chips>}
 
       <View key={nonce}>
@@ -511,13 +508,13 @@ function Detail({ params }: ScreenProps) {
               ? 'A fonte não indica serviços oficiais para esta série em Angola. Procure no serviço de vídeo que usa.'
               : 'A fonte não indica edições oficiais. Procure numa livraria ou no serviço da editora.'} />
           )}
-          <T size={13} muted>{m.kind === 'anime' ? 'Abre o serviço oficial dentro do NOTHING. A disponibilidade depende do país e da subscrição.' : 'Ler na fonte oficial: a edição abre no navegador interno do NOTHING.'}</T>
+          <T size={13} muted>{m.kind === 'anime' ? 'Abre o serviço oficial dentro do FDAIE. A disponibilidade depende do país e da subscrição.' : 'Ler na fonte oficial: a edição abre no navegador interno do FDAIE.'}</T>
           {m.kind === 'anime' && <OfficialEpisodes m={m} />}
           {m.kind === 'manga' && (
             <>
               <SectionTitle>Capítulos grátis nas plataformas oficiais</SectionTitle>
               <MangaOfficial />
-              <T size={13} muted>O catálogo varia por editora e por país. O NOTHING não mostra traduções de fãs.</T>
+              <T size={13} muted>O catálogo varia por editora e por país. O FDAIE não mostra traduções de fãs.</T>
             </>
           )}
 

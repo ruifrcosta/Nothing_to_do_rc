@@ -19,6 +19,10 @@
     "1.0.4": {
       "pt-PT": "Interface revista no sistema de desenho do FDAIE: confirmações e avisos com as cores do tema, interruptores e controlos iguais em todas as apps, espaços na mesma escala e alvos de toque maiores.",
       "en-US": "Interface rebuilt on the FDAIE design system: themed confirmations and notices, the same switches and controls in every app, consistent spacing and larger touch targets."
+    },
+    "1.1.0": {
+      "pt-PT": "Sem ligação, um só aviso no topo; cada fila mostra o erro numa linha curta com Tentar de novo. O assistente FDAIE conhece o que está a ver e a sua lista.",
+      "en-US": "When offline, a single notice at the top; each row shows the error in one short line with Try again. The FDAIE assistant knows what you are watching and your list."
     }
   }
 }

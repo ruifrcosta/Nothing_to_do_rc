@@ -3,7 +3,7 @@ import { Share, View, useWindowDimensions } from 'react-native';
 import { useNav, useRouteState } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
 import type { ScreenProps } from '@nothing/core/registry';
-import { Button, Card, Chip, Chips, Dot, EmptyState, Field, IconButton, Row, Screen, SectionTitle, Sheet, T, tap, alerta } from '@nothing/ui/componentes';
+import { Button, Card, Chip, Chips, Dot, EmptyState, Field, IconButton, Row, Screen, SectionTitle, Segmented, Sheet, SwitchRow, T, tap, alerta } from '@nothing/ui/componentes';
 import { CheckDot, DotLine, Heatmap, ProgressRows, Stepper } from './charts';
 import { createReminder, removeReminder } from './reminders';
 import {
@@ -119,7 +119,7 @@ export function HabitsScreen() {
   const addTemplate = (t: (typeof TEMPLATES)[number]) => { setHabits([...habits, newHabit(t)]); tap('success'); };
   const exportCsv = async () => {
     if (!habits.length) return;
-    try { await Share.share({ title: 'Hábitos do NOTHING', message: habitsCsv(habits, checks) }); } catch {}
+    try { await Share.share({ title: 'Hábitos do FDAIE', message: habitsCsv(habits, checks) }); } catch {}
   };
 
   const row = (h: Habit) => {
@@ -295,7 +295,8 @@ export function HabitScreen({ params }: ScreenProps) {
       <DotLine values={series} />
       <T size={12} muted>Últimas 17 semanas. A força sobe com cada dia feito e desce devagar quando falha.</T>
 
-      <SectionTitle action={<View style={{ flexDirection: 'row', gap: 8 }}><Chip label="Semana" active={period === 'semana'} onPress={() => setPeriod('semana')} /><Chip label="Mês" active={period === 'mes'} onPress={() => setPeriod('mes')} /></View>}>Estatísticas</SectionTitle>
+      <SectionTitle>Estatísticas</SectionTitle>
+      <Segmented label="Período das estatísticas" options={[['semana', 'Por semana'], ['mes', 'Por mês']]} value={period} onChange={(k) => setPeriod(k as typeof period)} />
       <ProgressRows rows={period === 'semana' ? weekStats(h, checks) : monthStats(h, checks)} />
 
       <SectionTitle>Hábito</SectionTitle>
@@ -370,10 +371,7 @@ function HabitForm({ editing }: { editing: Habit | null }) {
       <Field label="Nome" value={name} onChangeText={setName} placeholder="Por exemplo: ler antes de dormir" maxLength={60} autoFocus={!editing} />
 
       <SectionTitle>Tipo</SectionTitle>
-      <Chips>
-        <Chip label="Sim ou não" active={kind === 'bool'} onPress={() => setKind('bool')} />
-        <Chip label="Com quantidade" active={kind === 'measure'} onPress={() => setKind('measure')} />
-      </Chips>
+      <Segmented label="Tipo de hábito" options={[['bool', 'Sim ou não'], ['measure', 'Com quantidade']]} value={kind} onChange={(k) => setKind(k as typeof kind)} />
       {kind === 'measure' && (
         <View style={{ gap: 12 }}>
           <T muted size={14}>Meta por dia</T>
@@ -383,11 +381,7 @@ function HabitForm({ editing }: { editing: Habit | null }) {
       )}
 
       <SectionTitle>Frequência</SectionTitle>
-      <Chips>
-        <Chip label="Todos os dias" active={freqType === 'daily'} onPress={() => setFreqType('daily')} />
-        <Chip label="Vezes por semana" active={freqType === 'weekly'} onPress={() => setFreqType('weekly')} />
-        <Chip label="Dias escolhidos" active={freqType === 'days'} onPress={() => setFreqType('days')} />
-      </Chips>
+      <Segmented label="Frequência" options={[['daily', 'Todos os dias'], ['weekly', 'Por semana'], ['days', 'Dias certos']]} value={freqType} onChange={(k) => setFreqType(k as typeof freqType)} />
       {freqType === 'weekly' && <Stepper value={times} onChange={setTimes} min={1} max={6} label="Vezes por semana" format={(n) => `${n}x`} />}
       {freqType === 'days' && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -395,11 +389,7 @@ function HabitForm({ editing }: { editing: Habit | null }) {
         </View>
       )}
 
-      <SectionTitle>Lembrete</SectionTitle>
-      <Chips>
-        <Chip label="Sem lembrete" active={!remind} onPress={() => setRemind(false)} />
-        <Chip label="Com lembrete" active={remind} onPress={() => setRemind(true)} />
-      </Chips>
+      <SwitchRow title="Lembrete" subtitle="Alerta no calendário do telefone, à hora escolhida" value={remind} onValueChange={setRemind} />
       {remind && (
         <View style={{ gap: 8 }}>
           <Stepper value={time} onChange={setTime} step={15} min={0} max={1425} label="Hora do lembrete" format={fmtClock} />

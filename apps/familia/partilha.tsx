@@ -45,7 +45,7 @@ function useRequisitos() {
 function Requisito({ funcao, req }: { funcao: Funcao; req: ReturnType<typeof useRequisitos> }) {
   const a = useAccao();
   const { n, filtro } = req;
-  if (!nativoDisponivel()) return funcao === 'checkin' || funcao === 'aprovacoes' ? null : <T size={13} muted>Esta versão do NOTHING ainda não tem esta função no telefone. Actualize a app.</T>;
+  if (!nativoDisponivel()) return funcao === 'checkin' || funcao === 'aprovacoes' ? null : <T size={13} muted>Esta versão do FDAIE ainda não tem esta função no telefone. Actualize a app.</T>;
   const linha = (texto: string, botao: string, f: () => Promise<string | void> | void) => (
     <View style={{ gap: 8, marginTop: 8 }}>
       <T size={13} muted>{texto}</T>
@@ -65,7 +65,7 @@ function Requisito({ funcao, req }: { funcao: Funcao; req: ReturnType<typeof use
     return linha('Para fechar as apps sem tempo, ligue "Família: limites de tempo" em Definições, Acessibilidade. Só sabe que app está à frente, não lê o ecrã.', 'Abrir Acessibilidade', () => { abrirDefinicoes('acessibilidade'); });
   }
   if (funcao === 'filtro' && filtro !== 'ligado') {
-    if (filtro === 'indisponivel') return <T size={13} muted>Esta versão não tem o filtro por DNS. Funciona com o NOTHING como ecrã inicial ou a app Família completa.</T>;
+    if (filtro === 'indisponivel') return <T size={13} muted>Esta versão não tem o filtro por DNS. Funciona com o FDAIE como ecrã inicial ou a app Família completa.</T>;
     return linha('O filtro usa uma ligação VPN local, só neste telefone. Aparece o ícone da chave na barra.', 'Ligar o filtro', async () => (await ligarFiltro()).texto);
   }
   return null;

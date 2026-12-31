@@ -10,7 +10,7 @@ import { SOURCE_LABEL, deletePdf, renamePdf, type PdfFile } from '@nothing/servi
 import { removeLocal, renameLocal } from './files';
 import type { LocalPdf } from './logic';
 
-/** Documento da lista: um PDF do NOTHING ou um PDF descarregado da Internet por esta app. */
+/** Documento da lista: um PDF do FDAIE ou um PDF descarregado da Internet por esta app. */
 export type Doc = { file: PdfFile; local: LocalPdf | null };
 
 export const localToFile = (l: LocalPdf): PdfFile => ({ id: `net:${l.id}`, title: l.title, uri: l.uri, createdAt: l.createdAt, source: 'ficheiro', bytes: l.bytes });
@@ -83,7 +83,7 @@ export function ModelHint({ what }: { what: string }) {
       <T size={13} muted style={{ lineHeight: 20 }}>
         {hasManager
           ? `${what} com o modelo FDAIE, que corre no telefone: o documento não sai do aparelho.`
-          : `${what} precisa do modelo FDAIE, que vem com o NOTHING completo. Esta versão autónoma mostra as frases e as partes mais importantes do documento.`}
+          : `${what} precisa do modelo FDAIE, que vem com o FDAIE completo. Esta versão autónoma mostra as frases e as partes mais importantes do documento.`}
       </T>
       {hasModule('assistant') && <Button kind="ghost" label="Descarregar o modelo" onPress={() => go('assistant', 'models')} style={{ alignSelf: 'flex-start' }} />}
     </View>

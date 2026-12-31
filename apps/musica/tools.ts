@@ -1,11 +1,12 @@
 // Ferramentas do FDAIE na Música: procurar e tocar faixas, e controlar o leitor (pausar, retomar, seguinte, anterior).
-// O leitor do NOTHING só existe em React (PlayerProvider); os ecrãs da Música passam-no às ferramentas com
+// O leitor do FDAIE só existe em React (PlayerProvider); os ecrãs da Música passam-no às ferramentas com
 // usePlayerBridge. Sem leitor disponível, tocar devolve o ecrã do leitor a abrir com a faixa (data.open).
 import { useEffect } from 'react';
 import { usePlayerState, type Track } from '@nothing/core/player';
 import { getModule } from '@nothing/core/registry';
 import { registerTool, type ToolResult } from '@nothing/services/agente/tools';
 import { searchTracks } from './audius';
+import { procurarLetra } from './letraRede';
 
 const APP = 'audio';
 const ok = (text: string, data?: unknown, undo?: ToolResult['undo']): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}), ...(undo ? { undo } : {}) });
@@ -74,7 +75,7 @@ registerTool({
 registerTool({
   name: 'musica.leitor.ver',
   app: APP,
-  description: 'O que está a tocar agora no leitor do NOTHING.',
+  description: 'O que está a tocar agora no leitor do FDAIE.',
   params: {},
   risk: 'read',
   run: async () => {
@@ -142,5 +143,68 @@ registerTool({
     if (no) return fail(no);
     player!.previous();
     return ok('Faixa anterior.');
+  },
+});
+
+/** Primeiras linhas da letra: o FDAIE mostra um excerto e abre a folha da letra para o resto. */
+const EXCERTO_LINHAS = 8;
+
+registerTool({
+  name: 'musica.letra.ver',
+  app: APP,
+  description: 'Letra da faixa a tocar (ou de outra, pelo título e artista), do LRCLIB. Devolve um excerto e abre o leitor para ler o resto.',
+  params: {
+    titulo: { type: 'string', description: 'Título da faixa. Sem título, usa a que está a tocar.' },
+    artista: { type: 'string', description: 'Artista da faixa.' },
+  },
+  risk: 'read',
+  run: async (a) => {
+    const titulo = String(a.titulo ?? '').trim();
+    const artista = String(a.artista ?? '').trim();
+    const t = titulo ? { title: titulo, subtitle: artista } : player?.track ?? null;
+    if (!t) return fail(player ? 'Não há nada a tocar. Diga o título e o artista.' : NO_PLAYER);
+    if (!t.subtitle) return fail('Indique também o artista.');
+    let letra;
+    try { letra = await procurarLetra(t); } catch { return fail('O serviço de letras não respondeu. Verifique a ligação.'); }
+    if (!letra) return ok(`Não encontrei a letra de ${t.title}.`, { encontrada: false });
+    if (letra.instrumental && !letra.linhas.length) return ok(`${t.title} é instrumental.`, { encontrada: true, instrumental: true });
+    const linhas = (letra.linhas.length ? letra.linhas.map((l) => l.texto) : letra.simples).filter(Boolean);
+    const excerto = linhas.slice(0, EXCERTO_LINHAS);
+    return ok(`Início da letra de ${t.title}:\n${excerto.join('\n')}`, {
+      encontrada: true, sincronizada: letra.linhas.length > 0, linhas: linhas.length, excerto,
+      open: { module: APP, screen: 'player', params: {} },
+    });
+  },
+});
+
+registerTool({
+  name: 'musica.temporizador.definir',
+  app: APP,
+  description: 'Pára a música sozinha daqui a uns minutos, ou no fim da faixa. Minutos 0 desliga o temporizador.',
+  params: {
+    minutos: { type: 'number', description: 'Minutos até parar (1 a 180). 0 desliga.' },
+    fimDaFaixa: { type: 'boolean', description: 'Parar no fim da faixa a tocar.' },
+  },
+  risk: 'write',
+  run: async (a) => {
+    const no = nothingPlaying();
+    if (no) return fail(no);
+    const p = player!;
+    const antes = { at: p.sleepAt, fim: p.sleepEndOfTrack };
+    const desfazer = async () => {
+      if (!player) return;
+      player.setSleepEndOfTrack(antes.fim);
+      player.setSleep(antes.at ? Math.max(1, Math.round((antes.at - Date.now()) / 60000)) : null);
+    };
+    if (a.fimDaFaixa === true) {
+      if (p.track?.kind === 'radio') return fail('A rádio não tem fim de faixa. Indique os minutos.');
+      p.setSleep(null); p.setSleepEndOfTrack(true);
+      return ok('A música pára no fim desta faixa.', { fimDaFaixa: true }, desfazer);
+    }
+    const m = Math.round(Number(a.minutos));
+    if (!Number.isFinite(m) || m < 0 || m > 180) return fail('Indique entre 1 e 180 minutos, ou 0 para desligar.');
+    if (m === 0) { p.setSleep(null); p.setSleepEndOfTrack(false); return ok('Temporizador desligado.', { minutos: 0 }, desfazer); }
+    p.setSleepEndOfTrack(false); p.setSleep(m);
+    return ok(`A música pára daqui a ${m} minutos.`, { minutos: m }, desfazer);
   },
 });

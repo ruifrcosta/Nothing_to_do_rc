@@ -26,7 +26,7 @@ import { AccaoTopo } from '@nothing/services/ui-apps/topo';
  */
 
 /**
- * Fotografa com a câmara do NOTHING (ou escolhe da galeria do telefone) e segue para o editor com a fotografia.
+ * Fotografa com a câmara do FDAIE (ou escolhe da galeria do telefone) e segue para o editor com a fotografia.
  * A fotografia fica com 1600 píxeis no lado maior: o modelo de visão reduz ainda a imagem antes de a analisar.
  */
 async function pickPhoto(source: 'camera' | 'galeria', go: (m: string, s?: string, p?: Record<string, unknown>) => void) {

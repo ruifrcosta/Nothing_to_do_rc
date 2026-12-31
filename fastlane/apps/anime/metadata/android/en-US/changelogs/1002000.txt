@@ -1,0 +1,1 @@
+Switch between anime and manga with a segmented control. The FDAIE assistant reads your lists, with progress and the next episode.

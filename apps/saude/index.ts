@@ -1,4 +1,4 @@
-// A família Saúde regista no NOTHING: Saúde (que abre no Saúde Hoje), Jejum, Bem-estar e Calorias.
+// A família Saúde regista no FDAIE: Saúde (que abre no Saúde Hoje), Jejum, Bem-estar e Calorias.
 // O Treino passou a app própria (apps/treino); a Saúde lê-o pela ponte de packages/services/treino/ponte.ts.
 import { getModule } from '@nothing/core/registry';
 import './health';

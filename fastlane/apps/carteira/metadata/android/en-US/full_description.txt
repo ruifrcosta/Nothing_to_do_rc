@@ -4,4 +4,6 @@ Keep loyalty cards and receipts in the same place.
 
 Everything is stored on the phone, with no account and no server.
 
+Keep your supermarket, pharmacy or gym loyalty cards too and show the code at the till.
+
 Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

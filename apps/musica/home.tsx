@@ -9,6 +9,7 @@ import { getListenHistory, getSavedPositions, usePlayerState, type Track } from 
 import { Attribution, Button, Chip, Chips, EmptyState, ErrorState, Loading, Screen, SearchField, SectionTitle, SourceNote, T } from '@nothing/ui/componentes';
 import { Cover, fmt, GenreTile, Grid, MediaRow, Shelf, Tile } from '@nothing/services/media/audioUi';
 import { TrackRows, useLibrary } from './library';
+import { erroComDica } from '@nothing/services/ui-apps/erro';
 import { withLocal } from './downloads';
 import { artistOf, distinctRecent, forYouSeeds, mergeTracks, rememberSearch } from '@nothing/core/playerLogic';
 import { albumArt, albums, albumsUrl, author, books, firstOf, lang, lvUrl, podsUrl, type LvBook, type Pod } from './feeds';
@@ -24,12 +25,13 @@ import {
  * instantânea agrupada por faixas, artistas, álbuns e listas.
  */
 
-export function Status<T>({ r, label }: { r: ResourceState<T>; label: string }) {
+/** Estado de uma secção. quiet: sem ligação a nenhuma fonte, o aviso único fica no topo e a secção não repete o erro. */
+export function Status<T>({ r, label, quiet }: { r: ResourceState<T>; label: string; quiet?: boolean }) {
   return (
     <>
       <SourceNote source={r.source} error={r.error} onRetry={r.reload} />
       {r.status === 'loading' && !r.data && <Loading label={label} />}
-      {r.status === 'error' && <ErrorState message={`${r.error ?? ''} Verifique a ligação e tente de novo.`} onRetry={r.reload} />}
+      {r.status === 'error' && !quiet && <ErrorState message={erroComDica(r.error, 'A fonte de música não respondeu.')} onRetry={r.reload} />}
     </>
   );
 }
@@ -105,11 +107,20 @@ export function HomeTab() {
   const genres = allGenres ? [...LUSO_GENRES.map((g) => ({ id: g.id, label: g.label, luso: true })), ...GENRES.filter((g) => g.id).map((g) => ({ ...g, luso: false }))]
     : LUSO_GENRES.slice(0, 6).map((g) => ({ id: g.id, label: g.label, luso: true }));
   const playMix = (m: Mix) => { player.playQueue(withLocal(m.tracks), 0); go('audio', 'player'); };
+  // Sem ligação a nenhuma fonte: um só aviso no topo, com as transferências à mão, em vez de um erro por secção.
+  const offline = [hot, lists, free, cc].every((r) => r.status === 'error' && !r.data);
+  const retryAll = () => { [hot, lists, free, cc, mixes].forEach((r) => r.reload()); if (jamKey) jam.reload(); };
+  const hasSeeds = seeds.artists.length > 0 || seeds.genres.length > 0;
 
   return (
     <>
+      {offline && (
+        <ErrorState title="Sem ligação às fontes de música" message="Quando a ligação voltar, as faixas em alta e as listas aparecem aqui. As faixas transferidas tocam sem rede." onRetry={retryAll}>
+          <Button kind="ghost" label="Abrir as transferências" onPress={() => go('audio', 'transferencias')} />
+        </ErrorState>
+      )}
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <View style={{ flex: 1 }}><Button kind="solid" label="Explorar o catálogo" onPress={() => go('audio', 'explorar')} /></View>
+        <View style={{ flex: 1 }}><Button kind="ghost" label="Explorar o catálogo" onPress={() => go('audio', 'explorar')} /></View>
         <View style={{ flex: 1 }}><Button kind="ghost" label="Transferências" onPress={() => go('audio', 'transferencias')} /></View>
       </View>
       {again.length > 0 && (
@@ -136,10 +147,10 @@ export function HomeTab() {
         </>
       )}
 
-      <SectionTitle>Feito para si</SectionTitle>
-      {!seeds.artists.length && !seeds.genres.length && <T size={14} muted>Quanto mais ouvir, melhores ficam estas misturas. Tudo é calculado neste telefone.</T>}
+      {!(offline && !mixes.data) && <SectionTitle>Feito para si</SectionTitle>}
+      {!hasSeeds && !offline && <T size={14} muted>Quanto mais ouvir, melhores ficam estas misturas. Tudo é calculado neste telefone.</T>}
       {mixes.status === 'loading' && !mixes.data && <Loading label="A preparar as suas misturas" />}
-      {mixes.status === 'error' && <ErrorState message={`${mixes.error ?? ''} Verifique a ligação e tente de novo.`} onRetry={mixes.reload} />}
+      {mixes.status === 'error' && !offline && <ErrorState message={erroComDica(mixes.error, 'As fontes de música não responderam.')} onRetry={mixes.reload} />}
       {!!mixes.data?.length && (
         <Shelf>
           {mixes.data.map((m) => <Tile key={m.id} title={m.title} subtitle={`${m.tracks.length} faixas, ${m.subtitle.toLowerCase()}`} uri={m.art} width={152} onPress={() => playMix(m)} accessibilityLabel={`Tocar ${m.title}`} />)}
@@ -148,22 +159,22 @@ export function HomeTab() {
 
       <SectionTitle action={<Button kind="ghost" label={allGenres ? 'Menos' : 'Todos'} onPress={() => setAllGenres(!allGenres)} style={{ minHeight: 36, paddingHorizontal: 16 }} />}>Géneros</SectionTitle>
       <Grid>
-        {genres.map((g) => <GenreTile key={`${g.luso ? 'l' : 'g'}:${g.id}`} label={g.label} hint={g.luso ? 'Lusofonia' : undefined} onPress={() => go('audio', 'genero', { id: g.id, luso: g.luso, label: g.label })} />)}
+        {genres.map((g) => <GenreTile key={`${g.luso ? 'l' : 'g'}:${g.id}`} label={g.label} hint={g.luso && allGenres ? 'Lusofonia' : undefined} onPress={() => go('audio', 'genero', { id: g.id, luso: g.luso, label: g.label })} />)}
       </Grid>
 
       <SectionTitle action={hot.data?.length ? <Button kind="ghost" label="Tocar tudo" style={{ minHeight: 36, paddingHorizontal: 16 }} onPress={() => { player.playQueue(hot.data!, 0); go('audio', 'player'); }} /> : undefined}>
         Em alta esta semana
       </SectionTitle>
-      <Status r={hot} label="A carregar as faixas em alta" />
+      <Status r={hot} label="A carregar as faixas em alta" quiet={offline} />
       {!!hot.data?.length && <TrackRows tracks={hot.data.slice(0, 10)} numbered />}
       {hot.data && !hot.data.length && <T size={14} muted>O Audius não tem faixas em alta agora.</T>}
 
       <SectionTitle>Listas em alta</SectionTitle>
-      <Status r={lists} label="A carregar as listas" />
+      <Status r={lists} label="A carregar as listas" quiet={offline} />
       {!!lists.data?.length && <PlaylistShelf items={lists.data.slice(0, 12)} />}
 
       <SectionTitle>Álbuns de música livre</SectionTitle>
-      <Status r={free} label="A procurar álbuns livres" />
+      <Status r={free} label="A procurar álbuns livres" quiet={offline} />
       {!!free.data?.length && (
         <Shelf>
           {free.data.slice(0, 12).map((a) => <Tile key={a.identifier} title={a.title} subtitle={firstOf(a.creator) || 'Netlabel'} uri={albumArt(a.identifier)} onPress={() => go('audio', 'album', { id: a.identifier })} />)}
@@ -179,7 +190,7 @@ export function HomeTab() {
       ) : null}
 
       <SectionTitle>Remisturas livres, ccMixter</SectionTitle>
-      <Status r={cc} label="A abrir o ccMixter" />
+      <Status r={cc} label="A abrir o ccMixter" quiet={offline} />
       {!!cc.data?.length && <TrackRows tracks={cc.data.slice(0, 6)} />}
 
       <SectionTitle>Mais para ouvir</SectionTitle>

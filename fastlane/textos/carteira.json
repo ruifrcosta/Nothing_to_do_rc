@@ -4,12 +4,12 @@
   ],
   "pt-PT": {
     "curta": "Cartões, recibos e despesas, guardados no telefone.",
-    "completa": "Registe despesas por categoria, defina um orçamento e veja o resumo do mês.\n\nGuarde cartões de cliente e recibos no mesmo lugar.\n\nTudo fica guardado no telefone, sem conta nem servidor."
+    "completa": "Registe despesas por categoria, defina um orçamento e veja o resumo do mês.\n\nGuarde cartões de cliente e recibos no mesmo lugar.\n\nTudo fica guardado no telefone, sem conta nem servidor.\n\nGuarde também os cartões de cliente do supermercado, da farmácia ou do ginásio e mostre o código na caixa."
   },
   "en-US": {
     "titulo": "NOTHING Wallet",
     "curta": "Cards, receipts and expenses, kept on your phone.",
-    "completa": "Log expenses by category, set a budget and see the monthly summary.\n\nKeep loyalty cards and receipts in the same place.\n\nEverything is stored on the phone, with no account and no server."
+    "completa": "Log expenses by category, set a budget and see the monthly summary.\n\nKeep loyalty cards and receipts in the same place.\n\nEverything is stored on the phone, with no account and no server.\n\nKeep your supermarket, pharmacy or gym loyalty cards too and show the code at the till."
   },
   "novidades": {
     "1.0.2": {
@@ -19,6 +19,10 @@
     "1.0.4": {
       "pt-PT": "Interface revista no sistema de desenho do FDAIE: confirmações e avisos com as cores do tema, interruptores e controlos iguais em todas as apps, espaços na mesma escala e alvos de toque maiores.",
       "en-US": "Interface rebuilt on the FDAIE design system: themed confirmations and notices, the same switches and controls in every app, consistent spacing and larger touch targets."
+    },
+    "1.1.0": {
+      "pt-PT": "Cartões de cliente com código QR, EAN-13 ou código de barras para mostrar na caixa, os mais usados primeiro, e Nova receita com menos peso ao lado de Nova despesa.",
+      "en-US": "Loyalty cards with QR, EAN-13 or barcode to show at the till, most used first, and a lighter New income button next to New expense."
     }
   }
 }

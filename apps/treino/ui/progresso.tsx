@@ -1,6 +1,6 @@
 // Separador Progresso, peso e medidas, histórico com calendário, detalhe e resumo de um treino.
 import React, { useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, Share, View } from 'react-native';
 import type { ScreenProps } from '@nothing/core/registry';
 import { useNav } from '@nothing/core/nav';
 import { useTheme } from '@nothing/core/theme';
@@ -16,6 +16,7 @@ import { MEASURE_LABEL, SET_SHORT, musclePt } from '../logica/tipos';
 import { BigButton, Hair, Label, Num, Pill, Seg, Stepper, fmtInt, fmtKg, parseNum } from './estilo';
 import { BodyMap, DotColumns } from './graficos';
 import { shareSession } from './partilhar';
+import { sessoesCsv } from '../logica/exportar';
 import { AccaoTopo } from '@nothing/services/ui-apps/topo';
 
 const DAY = 86400000;
@@ -251,8 +252,9 @@ export function HistoricoScreen() {
     for (const s of [...w.sessions].reverse()) { const k = dayKey(s.startedAt).slice(0, 7); m.set(k, [...(m.get(k) ?? []), s]); }
     return [...m.entries()];
   }, [w.sessions]);
+  const exportCsv = () => { Share.share({ title: 'Treinos do FDAIE', message: sessoesCsv(w.sessions, displayName) }).catch(() => {}); };
   return (
-    <Screen title="Histórico">
+    <Screen title="Histórico" right={w.sessions.length ? <AccaoTopo icon="share" label="Exportar o histórico em CSV" onPress={exportCsv} /> : undefined}>
       {!groups.length && <EmptyState title="Ainda sem treinos" hint="Os treinos terminados ficam aqui." />}
       {groups.map(([k, list]) => (
         <View key={k} style={{ gap: 2 }}>

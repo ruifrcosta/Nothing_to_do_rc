@@ -4,4 +4,6 @@ Guarde cartões de cliente e recibos no mesmo lugar.
 
 Tudo fica guardado no telefone, sem conta nem servidor.
 
+Guarde também os cartões de cliente do supermercado, da farmácia ou do ginásio e mostre o código na caixa.
+
 Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

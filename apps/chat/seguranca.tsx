@@ -41,7 +41,7 @@ const STATUS_TEXT = {
   unknown: 'A verificar.',
   ready: 'Activa. As mensagens novas só podem ser lidas pelas pessoas da conversa. O servidor guarda apenas texto cifrado.',
   'off-server': 'Ainda não está activa: o servidor das Conversas precisa de ser actualizado. Até lá, as mensagens seguem como antes, sem cifra ponta a ponta, e aparecem marcadas como não cifradas.',
-  'no-random': 'Esta versão do NOTHING não tem gerador aleatório seguro, que é preciso para criar as chaves. Actualize a app para activar a cifra.',
+  'no-random': 'Esta versão da app não tem gerador aleatório seguro, que é preciso para criar as chaves. Actualize a app para activar a cifra.',
   error: 'A chave foi criada neste telefone, mas não foi possível publicá-la. Verifique a internet e tente de novo.',
 } as const;
 
@@ -82,7 +82,7 @@ export function SecurityScreen() {
           <T size={13} muted style={{ marginTop: 8 }}>
             {identity.protectedAtRest
               ? 'A sua chave privada está guardada no cofre do Android (Keystore) e nunca sai deste telefone.'
-              : 'Este telefone não tem cofre do Android disponível: a chave privada fica no armazenamento da app, sem a protecção do Keystore. Actualize o NOTHING.'}
+              : 'Este telefone não tem cofre do Android disponível: a chave privada fica no armazenamento da app, sem a protecção do Keystore. Actualize a app.'}
           </T>
         )}
         {e2e.status === 'ready' && proto && (
@@ -110,11 +110,11 @@ export function SecurityScreen() {
       <SectionTitle>Bloqueio da app</SectionTitle>
       <Card>
         {!lockAvailable ? (
-          <T size={14} muted>Esta versão do NOTHING não tem bloqueio por PIN ou impressão digital. Actualize a app.</T>
+          <T size={14} muted>Esta versão da app não tem bloqueio por PIN ou impressão digital. Actualize a app.</T>
         ) : !ready ? <Loading /> : (
           <>
             <Toggle title="Pedir PIN ou impressão digital" subtitle="Ao abrir as Conversas e ao voltar a elas" value={locked} onChange={setLock} disabled={!canUnlock && !locked} />
-            {!canUnlock && <T size={13} muted style={{ marginTop: 8 }}>Para ligar, defina primeiro um PIN nas definições do NOTHING, em Privacidade, ou um bloqueio de ecrã no Android.</T>}
+            {!canUnlock && <T size={13} muted style={{ marginTop: 8 }}>Para ligar, defina primeiro um PIN nas definições do FDAIE, em Privacidade, ou um bloqueio de ecrã no Android.</T>}
             {locked && <T size={13} muted style={{ marginTop: 8 }}>Com o bloqueio ligado, as Conversas não aparecem nas apps recentes e não é possível fazer capturas de ecrã.</T>}
           </>
         )}

@@ -29,7 +29,7 @@ export function WatchScreen() {
   const connect = async (withWrite: boolean) => {
     setMsg(null);
     const r = await requestAccess(withWrite);
-    if (r === null) setMsg('O ecrã de autorizações do Health Connect não abriu. Abra as definições do Health Connect e autorize o NOTHING.');
+    if (r === null) setMsg('O ecrã de autorizações do Health Connect não abriu. Abra as definições do Health Connect e autorize o FDAIE.');
     else if (!r.some((k) => k.startsWith('read:'))) setMsg('Nenhuma autorização dada. Pode tentar de novo quando quiser.');
     else tap('success');
   };
@@ -77,7 +77,7 @@ export function WatchScreen() {
     hero = (
       <>
         <Dot size={26}>Ligar o relógio</Dot>
-        <T muted size={15} style={{ marginTop: 8, lineHeight: 22 }}>O NOTHING lê do Health Connect o que o relógio e as apps de saúde lá escrevem: Samsung Health, Google Fit, Fitbit, Garmin Connect e outras. Os dados ficam no telefone.</T>
+        <T muted size={15} style={{ marginTop: 8, lineHeight: 22 }}>O FDAIE lê do Health Connect o que o relógio e as apps de saúde lá escrevem: Samsung Health, Google Fit, Fitbit, Garmin Connect e outras. Os dados ficam no telefone.</T>
         <Button kind="accent" label="Autorizar leitura" onPress={() => connect(false)} style={{ marginTop: 16 }} />
       </>
     );
@@ -122,8 +122,8 @@ export function WatchScreen() {
 
           <SectionTitle>Escrever no Health Connect</SectionTitle>
           <Card style={{ paddingVertical: 4 }}>
-            <PrefSwitch label="Água registada no NOTHING" value={h.prefs.writeWater} onChange={(v) => setWrite('writeWater', v, 'hydration')} />
-            <PrefSwitch label="Peso registado no NOTHING" value={h.prefs.writeWeight} onChange={(v) => setWrite('writeWeight', v, 'weight')} />
+            <PrefSwitch label="Água registada no FDAIE" value={h.prefs.writeWater} onChange={(v) => setWrite('writeWater', v, 'hydration')} />
+            <PrefSwitch label="Peso registado no FDAIE" value={h.prefs.writeWeight} onChange={(v) => setWrite('writeWeight', v, 'weight')} />
             <PrefSwitch label="Treinos terminados no Treino" value={h.prefs.writeWorkout} onChange={(v) => setWrite('writeWorkout', v, 'exercise')} />
           </Card>
           <T size={12} muted>Desligado por omissão. Com a opção ligada, o registo vai também para o Health Connect, onde as outras apps de saúde o podem ver.</T>
@@ -139,12 +139,12 @@ export function WatchScreen() {
       {h.status === 'available' && (
         <Group>
           <Line title="Definições do Health Connect" subtitle="Origens, dados guardados e acessos de cada app" onPress={() => { if (!openHealthSettings()) setMsg('As definições do Health Connect não abriram neste telefone.'); }} />
-          <Line last title="Como o NOTHING usa estes dados" subtitle="Fica tudo no telefone" onPress={() => go('health', 'privacidade')} />
+          <Line last title="Como o FDAIE usa estes dados" subtitle="Fica tudo no telefone" onPress={() => go('health', 'privacidade')} />
         </Group>
       )}
 
       <SectionTitle>Que relógios funcionam</SectionTitle>
-      <T size={14} muted style={{ lineHeight: 21 }}>Funcionam os relógios cujas apps escrevem no Health Connect: Samsung Galaxy Watch (Samsung Health), Wear OS e Pixel Watch, Fitbit, Garmin, Withings, Polar, Oura e Mi Fitness, entre outros. A Huawei Health e os relógios Huawei, em geral, não escrevem no Health Connect. Nesse caso, use o sensor de passos do telefone e os registos manuais do NOTHING.</T>
+      <T size={14} muted style={{ lineHeight: 21 }}>Funcionam os relógios cujas apps escrevem no Health Connect: Samsung Galaxy Watch (Samsung Health), Wear OS e Pixel Watch, Fitbit, Garmin, Withings, Polar, Oura e Mi Fitness, entre outros. A Huawei Health e os relógios Huawei, em geral, não escrevem no Health Connect. Nesse caso, use o sensor de passos do telefone e os registos manuais do FDAIE.</T>
       {!watchSupport.ok && <T size={14} muted style={{ lineHeight: 21, marginTop: 8 }}>{watchSupport.reason}</T>}
     </Screen>
   );

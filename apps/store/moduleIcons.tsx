@@ -10,7 +10,7 @@ import { loadIconPrefs, setTaskIcon, setTaskIconsGlobal, taskIconsAvailable } fr
 import { standaloneInstalled, taskOwner } from '@nothing/core/tasks';
 
 /**
- * Apps do NOTHING com ícone próprio no telefone (activity-alias de plugins/withModuleIcons.js, ModuleIcons.kt)
+ * Apps do FDAIE com ícone próprio no telefone (activity-alias de plugins/withModuleIcons.js, ModuleIcons.kt)
  * e pega do painel do NOTHING por cima das outras apps (Overlay.kt).
  */
 
@@ -38,7 +38,7 @@ function useIconStates() {
   return { states, setStates, refresh };
 }
 
-/** Lista das apps do NOTHING com o interruptor do ícone próprio. Usada na Store e em Definições, Ecrã inicial. */
+/** Lista das apps do FDAIE com o interruptor do ícone próprio. Usada na Store e em Definições, Ecrã inicial. */
 export function ModuleIconSettings({ compact }: { compact?: boolean }) {
   const { theme } = useTheme();
   const { states, setStates, refresh } = useIconStates();
@@ -59,7 +59,7 @@ export function ModuleIconSettings({ compact }: { compact?: boolean }) {
   if (!moduleIconsAvailable()) {
     return (
       <>
-        <SectionTitle>Apps do NOTHING no telefone</SectionTitle>
+        <SectionTitle>Apps do FDAIE no telefone</SectionTitle>
         <T size={13} muted>Disponível na app Android a partir da próxima versão instalada.</T>
       </>
     );
@@ -77,7 +77,7 @@ export function ModuleIconSettings({ compact }: { compact?: boolean }) {
   const count = Object.values(states).filter(Boolean).length;
   return (
     <>
-      <SectionTitle>Apps do NOTHING no telefone</SectionTitle>
+      <SectionTitle>Apps do FDAIE no telefone</SectionTitle>
       {!compact && (
         <T size={13} muted>
           Cada app ligada ganha o seu próprio ícone no ecrã inicial do telefone, em qualquer launcher, e abre directamente essa app. O ícone pode demorar alguns segundos a aparecer. Desligar retira só o ícone: os dados ficam.
@@ -85,12 +85,12 @@ export function ModuleIconSettings({ compact }: { compact?: boolean }) {
       )}
       {tasks && (
         <Group>
-          <Line last title="Apps do NOTHING na gaveta do telefone" subtitle={global ? 'Cada app aparece como app própria, com entrada própria nos Recentes' : 'Escondidas: abrem só pelo NOTHING'}
+          <Line last title="Apps do FDAIE na gaveta do telefone" subtitle={global ? 'Cada app aparece como app própria, com entrada própria nos Recentes' : 'Escondidas: abrem só pelo FDAIE'}
             onPress={() => toggleGlobal(!global)}
-            right={<Switch value={global} onValueChange={toggleGlobal} label="Apps do NOTHING na gaveta do telefone" />} />
+            right={<Switch value={global} onValueChange={toggleGlobal} label="Apps do FDAIE na gaveta do telefone" />} />
         </Group>
       )}
-      {mods.length === 0 ? <T size={13} muted>Esta versão da app ainda não tem ícones próprios. Actualize o NOTHING.</T> : (
+      {mods.length === 0 ? <T size={13} muted>Esta versão da app ainda não tem ícones próprios. Actualize a app.</T> : (
         <Group>
           {mods.map((m, i) => (
             <Line key={m.id} last={i === mods.length - 1} title={m.title} subtitle={subtitleOf(m.id, m.tagline)}
@@ -132,18 +132,18 @@ export function PanelHandleSettings() {
   };
   return (
     <>
-      <SectionTitle>Painel do NOTHING por cima das apps</SectionTitle>
+      <SectionTitle>Painel do FDAIE por cima das apps</SectionTitle>
       <T size={13} muted>
-        O Android não deixa substituir o painel de notificações do sistema sem root. Em alternativa, o NOTHING pode mostrar uma pega fina na margem direita, abaixo da barra de estado: deslize para baixo nela, em qualquer app, para abrir o centro de controlo do NOTHING. A barra de estado continua a abrir o painel do Android.
+        O Android não deixa substituir o painel de notificações do sistema sem root. Em alternativa, o FDAIE pode mostrar uma pega fina na margem direita, abaixo da barra de estado: deslize para baixo nela, em qualquer app, para abrir o centro de controlo do FDAIE. A barra de estado continua a abrir o painel do Android.
       </T>
       <Group>
         <Line last title="Pega do painel" subtitle={st.on ? (st.service ? 'Ligada' : 'Ligada, à espera do serviço de acessibilidade') : 'Desligada'}
           onPress={() => toggle(!st.on)}
-          right={<Switch value={st.on} onValueChange={toggle} label="Pega do painel do NOTHING" />} />
+          right={<Switch value={st.on} onValueChange={toggle} label="Pega do painel do FDAIE" />} />
       </Group>
       {st.on && !st.service && (
         <View style={{ gap: 8 }}>
-          <T size={13} muted>A pega só aparece com o controlo do telefone do NOTHING ligado em Definições do Android, Acessibilidade. Fica escondida dentro do NOTHING e nas apps de bancos, carteiras e palavras-passe.</T>
+          <T size={13} muted>A pega só aparece com o controlo do telefone do FDAIE ligado em Definições do Android, Acessibilidade. Fica escondida dentro do FDAIE e nas apps de bancos, carteiras e palavras-passe.</T>
           <Button kind="ghost" label="Abrir a Acessibilidade" onPress={() => { try { Ponto?.openControlSettings(); } catch {} }} style={{ alignSelf: 'flex-start' }} />
         </View>
       )}

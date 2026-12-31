@@ -86,7 +86,7 @@ export function StickerStudio() {
       {kind !== 'imagem' && <Field label="Texto" value={text} onChangeText={setText} maxLength={kind === 'pontos' ? 40 : 60} counter />}
       {kind === 'pontos' && (
         <>
-          <T size={12} muted>Matriz de pontos 5 por 7, como os mostradores NOTHING. Acentos passam a letras simples.</T>
+          <T size={12} muted>Matriz de pontos 5 por 7, como os mostradores de pontos. Acentos passam a letras simples.</T>
           <Chips>{DOT_ANIMATIONS.map((a) => <Chip key={a.id} label={a.nome} active={anim === a.id} onPress={() => setAnim(a.id)} />)}</Chips>
         </>
       )}

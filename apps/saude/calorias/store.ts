@@ -6,7 +6,7 @@ import { mealKindAt, mealTotals, type Meal, type MealItem, type MealKind } from 
 
 /*
  * Dados da app Calorias. O diário fica em SQLite (tabela calorie_meals), só neste telefone, e não entra na
- * sincronização opcional do NOTHING: são dados de saúde. As fotografias guardadas ficam na pasta da app.
+ * sincronização opcional do FDAIE: são dados de saúde. As fotografias guardadas ficam na pasta da app.
  */
 
 defineMigrations('calorias', [

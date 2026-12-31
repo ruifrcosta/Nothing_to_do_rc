@@ -1,4 +1,5 @@
 // Ferramentas do FDAIE na Bíblia: ler uma passagem (texto da Almeida de 1911, domínio público) e abri-la na app.
+import { lerGuardados, referencia } from './guardados';
 import { registerTool, type ToolResult } from '@nothing/services/agente/tools';
 import { getChapter } from './api';
 import { BOOKS, parseRef } from './books';
@@ -55,5 +56,24 @@ registerTool({
     if (!book) return fail(`Não encontrei o livro "${q}".`);
     const [name, id, chapters] = book;
     return ok(`A abrir ${name}.`, { livro: name, open: { module: APP, screen: chapters === 1 ? 'chapter' : 'book', params: { bookId: id, chapter: 1 } } });
+  },
+});
+
+registerTool({
+  name: 'biblia.versiculo.guardados',
+  app: APP,
+  description: 'Os versículos que a pessoa guardou na Bíblia, do mais recente para o mais antigo.',
+  params: {
+    livro: { type: 'string', description: 'Só os de um livro, por exemplo "Salmos".' },
+  },
+  risk: 'read',
+  run: async (a) => {
+    const livro = String(a.livro ?? '').trim().toLowerCase();
+    const todos = await lerGuardados();
+    const l = (livro ? todos.filter((g) => g.book.toLowerCase().startsWith(livro)) : todos).slice(0, 15);
+    if (!l.length) return ok(livro ? `Sem versículos guardados de ${a.livro}.` : 'Ainda não há versículos guardados. No capítulo, toque longo num versículo para o guardar.', { versiculos: [] });
+    return ok(l.map((g) => `${referencia(g)}: ${g.text}`).join('\n'), {
+      versiculos: l.map((g) => ({ referencia: referencia(g), texto: g.text, open: { module: APP, screen: 'chapter', params: { bookId: g.bookId, chapter: g.chapter, verse: g.verse } } })),
+    });
   },
 });

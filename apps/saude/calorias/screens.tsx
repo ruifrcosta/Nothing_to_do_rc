@@ -66,8 +66,8 @@ export function NoModelCard({ compact, hideIfNone }: { compact?: boolean; hideIf
       ) : (
         <>
           <T size={14} muted style={{ marginTop: 4, lineHeight: 21 }}>
-            {compact ? 'Para reconhecer os alimentos na fotografia, o NOTHING precisa de um modelo de visão no telefone. A fotografia não sai do aparelho.'
-              : 'Para reconhecer os alimentos na fotografia, o NOTHING precisa de um modelo de visão no telefone. A análise é feita no aparelho: a fotografia nunca é enviada. Enquanto isso, pode juntar os alimentos à mão.'}
+            {compact ? 'Para reconhecer os alimentos na fotografia, o FDAIE precisa de um modelo de visão no telefone. A fotografia não sai do aparelho.'
+              : 'Para reconhecer os alimentos na fotografia, o FDAIE precisa de um modelo de visão no telefone. A análise é feita no aparelho: a fotografia nunca é enviada. Enquanto isso, pode juntar os alimentos à mão.'}
           </T>
           {rec ? (
             <>

@@ -25,7 +25,7 @@ export function summaryLines(s: WorkoutSession): string[] {
 
 export function summaryText(s: WorkoutSession): string {
   const lines = summaryLines(s).map((l) => `- ${l.toLowerCase()}`);
-  return [`${s.name}: ${sessionMinutes(s)} min, ${sessionSets(s)} séries, ${Math.round(sessionVolume(s))} kg de volume.`, ...lines, 'Registado no NOTHING Treino.'].join('\n');
+  return [`${s.name}: ${sessionMinutes(s)} min, ${sessionSets(s)} séries, ${Math.round(sessionVolume(s))} kg de volume.`, ...lines, 'Registado no FDAIE Treino.'].join('\n');
 }
 
 export async function shareSession(s: WorkoutSession, theme: Theme) {

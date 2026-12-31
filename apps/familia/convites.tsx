@@ -66,7 +66,7 @@ export function ConvidarScreen() {
         <>
           <CodigoQR texto={conv.ligacao} />
           <T size={14} muted style={{ textAlign: 'center' }}>{`Válido até ${new Date(conv.convite.e).toLocaleDateString('pt-PT')} às ${hora(conv.convite.e)}. Serve uma só vez.`}</T>
-          <Button label="Enviar a ligação" onPress={() => { Share.share({ message: `Convite para a família no NOTHING: ${conv.ligacao}` }).catch(() => {}); }} />
+          <Button label="Enviar a ligação" onPress={() => { Share.share({ message: `Convite para a família no FDAIE: ${conv.ligacao}` }).catch(() => {}); }} />
           <Button kind="ghost" label="Criar outro convite" onPress={() => setConv(null)} />
           <Card>
             <T weight="700">Depois de a pessoa entrar</T>
