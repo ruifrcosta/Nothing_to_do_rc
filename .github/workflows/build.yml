@@ -32,8 +32,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   android:
-    # Só corre no repositório público de distribuição, ou onde FDAIE_CI=on (custo zero no privado).
-    if: github.repository == 'ruifrcosta/Nothing_to_do_rc' || vars.FDAIE_CI == 'on'
+    # Não corre no repositório privado FDAIE (custo zero), salvo com a variável FDAIE_CI=on.
+    if: vars.FDAIE_CI == 'on' || (github.repository_owner == 'ruifrcosta' && github.repository != 'ruifrcosta/FDAIE' && github.repository != 'ruifrcosta/fdaie')
     runs-on: ubuntu-latest
     permissions:
       contents: write
