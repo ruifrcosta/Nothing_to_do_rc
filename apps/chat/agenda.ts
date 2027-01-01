@@ -1,3 +1,4 @@
+import { tChat } from './i18n';
 // Conversas: mensagens agendadas e "Mensagem para depois" (lógica pura, testável).
 //
 // Uma mensagem agendada fica no telefone (cifrada no armazenamento local) até a condição se cumprir; só
@@ -101,9 +102,9 @@ export function conditionText(c: Condition, fmt: (ms: number) => string): string
 export function quickTimes(now: number): { label: string; at: number }[] {
   const d = new Date(now);
   const at = (days: number, h: number) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, h, 0, 0, 0); return x.getTime(); };
-  const out = [{ label: 'Daqui a 1 hora', at: now + 3600_000 }];
-  if (d.getHours() < 20) out.push({ label: 'Hoje às 20:00', at: at(0, 20) });
-  out.push({ label: 'Amanhã às 08:00', at: at(1, 8) });
-  out.push({ label: 'Amanhã às 13:00', at: at(1, 13) });
+  const out = [{ get label() { return tChat('agenda.daqui_1_hora'); }, at: now + 3600_000 }];
+  if (d.getHours() < 20) out.push({ get label() { return tChat('agenda.hoje_20_00'); }, at: at(0, 20) });
+  out.push({ get label() { return tChat('agenda.amanha_08_00'); }, at: at(1, 8) });
+  out.push({ get label() { return tChat('agenda.amanha_13_00'); }, at: at(1, 13) });
   return out;
 }

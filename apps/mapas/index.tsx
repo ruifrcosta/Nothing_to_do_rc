@@ -39,6 +39,7 @@ import { fmtPino, type Agregado } from '@nothing/services/mapas/precos';
 import { montar } from '@nothing/services/mapas/ofertas';
 import { descreverHorario, estadoAgora, fraseHorario } from '@nothing/services/mapas/horario';
 import './tools';
+import { tMapas } from './i18n';
 
 /*
  * Mapas 2.0 do FDAIE (docs/MAPAS.md). Um só ecrã de mapa com a barra de pesquisa, as categorias e a folha que se
@@ -52,10 +53,10 @@ export { nominatim, osrm } from './compat';
 const MODE_KEY = 'maps:mode';
 const RECENT_KEY = 'maps:recent';
 const NEARBY = [
-  { label: 'Farmácias', q: 'pharmacy', tag: '"amenity"="pharmacy"', cat: 'farmácia' }, { label: 'Hospitais', q: 'hospital', tag: '"amenity"~"hospital|clinic"', cat: 'hospital' },
-  { label: 'Restaurantes', q: 'restaurant', tag: '"amenity"~"restaurant|cafe|fast_food"', cat: 'restaurante' }, { label: 'Multicaixa', q: 'atm', tag: '"amenity"~"atm|bank"', cat: 'multicaixa' },
-  { label: 'Combustível', q: 'fuel', tag: '"amenity"="fuel"', cat: 'combustível' }, { label: 'Supermercados', q: 'supermarket', tag: '"shop"~"supermarket|convenience"', cat: 'supermercado' },
-  { label: 'Paragens', q: 'bus_stop', tag: '"highway"="bus_stop"', cat: 'paragem' },
+  { get label() { return tMapas('index.farmacias'); }, q: 'pharmacy', tag: '"amenity"="pharmacy"', cat: 'farmácia' }, { get label() { return tMapas('index.hospitais'); }, q: 'hospital', tag: '"amenity"~"hospital|clinic"', cat: 'hospital' },
+  { get label() { return tMapas('index.restaurantes'); }, q: 'restaurant', tag: '"amenity"~"restaurant|cafe|fast_food"', cat: 'restaurante' }, { get label() { return tMapas('index.multicaixa'); }, q: 'atm', tag: '"amenity"~"atm|bank"', cat: 'multicaixa' },
+  { get label() { return tMapas('index.combustivel'); }, q: 'fuel', tag: '"amenity"="fuel"', cat: 'combustível' }, { get label() { return tMapas('index.supermercados'); }, q: 'supermarket', tag: '"shop"~"supermarket|convenience"', cat: 'supermercado' },
+  { get label() { return tMapas('index.paragens'); }, q: 'bus_stop', tag: '"highway"="bus_stop"', cat: 'paragem' },
 ];
 
 /** Camadas de lugares por grupo (Lazer, Empresas, Segurança e saúde): todas as categorias do grupo no Overpass. */
@@ -146,7 +147,7 @@ function MapSheet({ snaps, index, onIndex, header, children, floating }: {
     <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: max, transform: [{ translateY: y }] }}>
       {floating}
       <View style={{ flex: 1, backgroundColor: theme.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, overflow: 'hidden', width: '100%', maxWidth: 680, alignSelf: 'center' }}>
-        <View {...pan.panHandlers} accessibilityRole="adjustable" accessibilityLabel="Folha de resultados. Arraste para cima ou para baixo"
+        <View {...pan.panHandlers} accessibilityRole="adjustable" accessibilityLabel={tMapas('index.folha_resultados_arraste_cima')}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={(e) => { const i = live.current.index; if (e.nativeEvent.actionName === 'increment') onIndex(Math.min(snaps.length - 1, i + 1)); else onIndex(Math.max(0, i - 1)); }}>
           <View style={{ alignItems: 'center', paddingTop: 12, paddingBottom: 8 }}>
@@ -177,7 +178,7 @@ function PlaceDetails({ hit, me, onRotas, onUseMine, extra }: { hit: Hit; me: Pl
     if (jaGuardado && jaGuardado.lista === lista) {
       setSaved(sem);
       tap('select');
-      aviso('Retirado dos guardados', { label: 'Desfazer', run: () => setSaved(saved) });
+      aviso(tMapas('index.retirado_guardados'), { label: tMapas('index.desfazer'), run: () => setSaved(saved) });
       return;
     }
     const novo = alternarGuardado(sem, { name, addr: addrOf(hit), lat, lon }) as GuardadoComLista[];
@@ -189,26 +190,26 @@ function PlaceDetails({ hit, me, onRotas, onUseMine, extra }: { hit: Hit; me: Pl
     <View style={{ gap: ESPACO.l }}>
       <T muted size="apoio" selectable>{hit.display_name}</T>
       <View style={{ flexDirection: 'row', gap: ESPACO.s, flexWrap: 'wrap' }}>
-        <Button label="Rotas" onPress={onRotas} accessibilityHint="Calcula as rotas até este lugar" />
-        <Button kind="ghost" size="s" label="Partilhar" onPress={partilhar} />
-        {Platform.OS === 'android' && <Button kind="ghost" size="s" label="Abrir noutra app" onPress={() => askApp(geoUri(lat, lon, name), { fallback: osm })} />}
+        <Button label={tMapas('index.rotas')} onPress={onRotas} accessibilityHint={tMapas('index.calcula_rotas_ate_este')} />
+        <Button kind="ghost" size="s" label={tMapas('index.partilhar')} onPress={partilhar} />
+        {Platform.OS === 'android' && <Button kind="ghost" size="s" label={tMapas('index.abrir_noutra_app')} onPress={() => askApp(geoUri(lat, lon, name), { fallback: osm })} />}
       </View>
-      {precise ? <T size="apoio" muted>{`${fmtDistancia(distM(precise, hit))} em linha recta daqui`}</T>
-        : <T size="apoio" muted>Sem a sua localização, as rotas partem do centro do mapa. Para partir daqui, autorize a localização.</T>}
+      {precise ? <T size="apoio" muted>{tMapas('index.linha_recta_daqui', { v: fmtDistancia(distM(precise, hit)) })}</T>
+        : <T size="apoio" muted>{tMapas('index.sem_sua_localizacao_rotas')}</T>}
       <View style={{ gap: ESPACO.s }}>
-        <T size="nota" muted>{jaGuardado ? `Guardado em ${jaGuardado.lista ?? 'Favoritos'}` : 'Guardar em'}</T>
+        <T size="nota" muted>{jaGuardado ? tMapas('index.guardado', { v: jaGuardado.lista ?? tMapas('index.favoritos') }) : tMapas('index.guardar')}</T>
         <Chips>
           {LISTAS.map((l) => <Chip key={l} label={l} active={!!jaGuardado && (jaGuardado.lista ?? 'Favoritos') === l} onPress={() => guardar(l)} />)}
         </Chips>
       </View>
       {(info.telefone || info.site || info.horario) && (
         <Card>
-          {info.horario && <Row title="Horário" subtitle={[...new Set([estadoAgora(hit.tags?.opening_hours ?? hit.extratags?.opening_hours).estado !== 'desconhecido' ? fraseHorario(estadoAgora(hit.tags?.opening_hours ?? hit.extratags?.opening_hours)) : '', descreverHorario(info.horario)])].filter(Boolean).join('. ')} />}
-          {info.telefone && <Row title="Ligar" subtitle={info.telefone} onPress={() => askApp(`tel:${info.telefone}`)} />}
-          {info.site && <Row title="Site" subtitle={info.site.replace(/^https?:\/\//, '')} onPress={() => openInside(info.site!, { title: name })} />}
+          {info.horario && <Row title={tMapas('index.horario')} subtitle={[...new Set([estadoAgora(hit.tags?.opening_hours ?? hit.extratags?.opening_hours).estado !== 'desconhecido' ? fraseHorario(estadoAgora(hit.tags?.opening_hours ?? hit.extratags?.opening_hours)) : '', descreverHorario(info.horario)])].filter(Boolean).join('. ')} />}
+          {info.telefone && <Row title={tMapas('index.ligar')} subtitle={info.telefone} onPress={() => askApp(`tel:${info.telefone}`)} />}
+          {info.site && <Row title={tMapas('index.site')} subtitle={info.site.replace(/^https?:\/\//, '')} onPress={() => openInside(info.site!, { title: name })} />}
         </Card>
       )}
-      {!!info.horario && <T size="legenda" muted>Horário indicado no OpenStreetMap. Confirme antes de ir.</T>}
+      {!!info.horario && <T size="legenda" muted>{tMapas('index.horario_indicado_openstreetmap_confirme')}</T>}
       {extra}
     </View>
   );
@@ -443,18 +444,18 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
     if (!pl.approximate) { center.current = null; map.current?.flyTo(pl, 16); return; }
     const perm = await Location.getForegroundPermissionsAsync().catch(() => null);
     if (perm && perm.status !== 'granted' && perm.canAskAgain === false) {
-      alerta('Localização recusada', 'Para usar a sua posição, abra as definições da app e autorize a Localização.', [
-        { text: 'Agora não', style: 'cancel' },
-        { text: 'Abrir definições', onPress: () => { Linking.openSettings().catch(() => {}); } },
+      alerta(tMapas('index.localizacao_recusada'), tMapas('index.usar_sua_posicao_abra'), [
+        { text: tMapas('index.agora_nao'), style: 'cancel' },
+        { text: tMapas('index.abrir_definicoes'), onPress: () => { Linking.openSettings().catch(() => {}); } },
       ]);
     } else if (perm?.status === 'granted') {
-      alerta('Sem posição', 'Não consegui ler a posição do aparelho. Confirme que a localização está ligada e tente de novo.');
+      alerta(tMapas('index.sem_posicao'), tMapas('index.nao_consegui_ler_posicao'));
     }
   };
 
   // Voltar do Android: primeiro a navegação, depois o planeador, o lugar e a pesquisa.
   useBackIntercept(() => {
-    if (nav) { alerta('Terminar a navegação?', undefined, [{ text: 'Continuar', style: 'cancel' }, { text: 'Terminar', style: 'destructive', onPress: () => { setNav(null); setPosNav(null); } }]); return true; }
+    if (nav) { alerta(tMapas('index.terminar_navegacao'), undefined, [{ text: tMapas('index.continuar'), style: 'cancel' }, { text: tMapas('index.terminar'), style: 'destructive', onPress: () => { setNav(null); setPosNav(null); } }]); return true; }
     if (planear) { setPlanear(false); setRotas({ lista: [], sel: 0 }); return true; }
     if (selected) { setSel(null); setPinned(null); return true; }
     if (query) { setQuery(null); setQ(''); setSnap(0); return true; }
@@ -505,7 +506,7 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
         <T size="nota" muted numberOfLines={1}>{sub}</T>
       </View>
       {(selected || query || compra) && (
-        <IconButton label={planear ? 'Fechar as rotas' : selected ? 'Voltar aos resultados' : 'Fechar a pesquisa'} size={40} onPress={fecharTopo}>
+        <IconButton label={planear ? tMapas('index.fechar_rotas') : selected ? tMapas('index.voltar_aos_resultados') : tMapas('index.fechar_pesquisa')} size={40} onPress={fecharTopo}>
           <Cruz color={theme.ink} />
         </IconButton>
       )}
@@ -518,8 +519,8 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
         <Etiqueta texto={`© OpenStreetMap, OpenMapTiles, OpenFreeMap${sat ? `, ${sat.id === 'gibs' ? 'NASA GIBS' : 'EOX'}` : ''}`} />
       </View>
       <View style={{ gap: ESPACO.s }}>
-        <BotaoMapa label="Relatar um problema na estrada" onPress={() => setRelatar(me ?? vista ?? origin)}><T weight="800">!</T></BotaoMapa>
-        <BotaoMapa label="Ir para a minha localização" onPress={useMine} active={!!me}><Alvo color={me ? theme.accent : theme.ink} /></BotaoMapa>
+        <BotaoMapa label={tMapas('index.relatar_problema_estrada')} onPress={() => setRelatar(me ?? vista ?? origin)}><T weight="800">!</T></BotaoMapa>
+        <BotaoMapa label={tMapas('index.ir_minha_localizacao')} onPress={useMine} active={!!me}><Alvo color={me ? theme.accent : theme.ink} /></BotaoMapa>
       </View>
     </View>
   );
@@ -536,17 +537,17 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
     content = <PlaceDetails key={selected.place_id} hit={selected} me={place} onUseMine={useMine} onRotas={() => { setOrigemFixa(origemRota); setPlanear(true); setSnap(1); }}
       extra={loja ? <PrecosAqui lugarId={linha.id} onIndicar={() => setIndicar(linha)} /> : undefined} />;
   } else if (aPerceber) {
-    content = <Loading label="A perceber o pedido" />;
+    content = <Loading label={tMapas('index.perceber_pedido')} />;
   } else if (compra) {
     content = <ListaComprar intencao={compra.i} res={resCompra} status={rc.status === 'loading' ? 'loading' : rc.status === 'error' ? 'error' : 'ready'} erro={rc.error} onRetry={rc.reload}
       onPick={pick} onIndicar={(l) => setIndicar(l)} onComparar={() => setComparar(true)} />;
   } else if (query) {
-    if (r.status === 'loading' && !initialHit) content = <Loading label="A procurar" />;
-    else if (r.status === 'error') content = <ErrorState message={r.error ?? 'A pesquisa falhou. Verifique a ligação e tente de novo.'} onRetry={r.reload} />;
-    else if (hits.length === 0) content = <EmptyState title="Sem resultados nesta zona" hint="Mova o mapa para outra zona, experimente outro nome ou uma morada mais completa." />;
+    if (r.status === 'loading' && !initialHit) content = <Loading label={tMapas('index.procurar')} />;
+    else if (r.status === 'error') content = <ErrorState message={r.error ?? tMapas('index.pesquisa_falhou_verifique_ligacao')} onRetry={r.reload} />;
+    else if (hits.length === 0) content = <EmptyState title={tMapas('index.sem_resultados_nesta_zona')} hint={tMapas('index.mova_mapa_outra_zona')} />;
     else content = (
       <>
-        {semRede && <T size="nota" muted>Sem rede: resultados do mapa guardado no telefone.</T>}
+        {semRede && <T size="nota" muted>{tMapas('index.sem_rede_resultados_mapa')}</T>}
         {hits.map((h, i) => (
           <Row key={`${h.place_id}-${i}`} title={nameOf(h)} subtitle={`${fmtDistancia(distM(origin, h))}${addrOf(h) ? `, ${addrOf(h)}` : ''}`} onPress={() => pick(i)} />
         ))}
@@ -558,8 +559,8 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
       <View style={{ gap: ESPACO.l }}>
         {place?.approximate && (
           <Card>
-            <T size="apoio" muted>{place === LUANDA ? 'Sem acesso à sua posição: o mapa e as pesquisas ficam à volta de Luanda.' : 'Posição aproximada.'}</T>
-            <View style={{ flexDirection: 'row', marginTop: ESPACO.m }}><Button kind="ghost" label="Usar a minha localização" onPress={useMine} /></View>
+            <T size="apoio" muted>{place === LUANDA ? tMapas('index.sem_acesso_sua_posicao') : tMapas('index.posicao_aproximada')}</T>
+            <View style={{ flexDirection: 'row', marginTop: ESPACO.m }}><Button kind="ghost" label={tMapas('index.usar_minha_localizacao')} onPress={useMine} /></View>
           </Card>
         )}
         {weather.data && (
@@ -567,7 +568,7 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
             <Dot size={40}>{`${Math.round(weather.data.temp)}°`}</Dot>
             <View style={{ flex: 1 }}>
               <T weight="600">{describe(weather.data.code)}</T>
-              <T size="nota" muted>{`Máxima ${Math.round(weather.data.max)}°, mínima ${Math.round(weather.data.min)}°, vento ${Math.round(weather.data.wind)} km/h`}</T>
+              <T size="nota" muted>{tMapas('index.maxima_minima_vento_km', { Math: Math.round(weather.data.max), Math2: Math.round(weather.data.min), Math3: Math.round(weather.data.wind) })}</T>
             </View>
           </View>
         )}
@@ -581,17 +582,17 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
         ))}
         {recent.length > 0 ? (
           <View>
-            <SectionTitle action={<Pressable onPress={() => { tap('select'); clearRecent(); }} accessibilityRole="button" hitSlop={12} style={{ minHeight: 44, justifyContent: 'center' }}><T size="nota" weight="600">Limpar</T></Pressable>}>Pesquisas recentes</SectionTitle>
+            <SectionTitle action={<Pressable onPress={() => { tap('select'); clearRecent(); }} accessibilityRole="button" hitSlop={12} style={{ minHeight: 44, justifyContent: 'center' }}><T size="nota" weight="600">{tMapas('index.limpar')}</T></Pressable>}>{tMapas('index.pesquisas_recentes')}</SectionTitle>
             {recent.map((t) => <Row key={t} title={t} onPress={() => search(t)} />)}
           </View>
         ) : (
-          saved.length === 0 && <EmptyState title="Procure um lugar ou uma morada" hint="Ou toque numa categoria no topo. Toque longo no mapa abre esse ponto. Os lugares que guardar ficam aqui." />
+          saved.length === 0 && <EmptyState title={tMapas('index.procure_lugar_ou_morada')} hint={tMapas('index.ou_toque_numa_categoria')} />
         )}
         <Card>
-          <Row title="Mapas sem rede" subtitle={listaPacotes.length ? `${listaPacotes.length} ${listaPacotes.length === 1 ? 'zona guardada' : 'zonas guardadas'}${zonaGuardada ? ', esta zona incluída' : ''}` : 'Descarregue Luanda ou a zona visível'} onPress={() => go('maps', 'offline', caixaVista ? { caixa: caixaVista } : undefined)} />
-          <Row title="Camadas" subtitle={sat ? sat.nome : p.relevo ? 'Mapa com relevo' : 'Mapa'} onPress={() => setCamadasAbertas(true)} />
+          <Row title={tMapas('index.mapas_sem_rede')} subtitle={listaPacotes.length ? `${listaPacotes.length} ${listaPacotes.length === 1 ? 'zona guardada' : 'zonas guardadas'}${zonaGuardada ? ', esta zona incluída' : ''}` : tMapas('index.descarregue_luanda_ou_zona')} onPress={() => go('maps', 'offline', caixaVista ? { caixa: caixaVista } : undefined)} />
+          <Row title={tMapas('index.camadas')} subtitle={sat ? sat.nome : p.relevo ? tMapas('index.mapa_relevo') : tMapas('index.mapa')} onPress={() => setCamadasAbertas(true)} />
         </Card>
-        <T size="legenda" muted>Mapa por OpenFreeMap com dados OpenMapTiles e © colaboradores do OpenStreetMap (ODbL). Pesquisa por Nominatim, Photon e Overpass, rotas pelo OSRM da FOSSGIS, tempo por Open-Meteo (CC BY 4.0). O trânsito vem só de quem partilha a velocidade, sem identidade; ainda não é comparável ao de serviços com milhões de telefones.</T>
+        <T size="legenda" muted>{tMapas('index.mapa_openfreemap_dados_openmaptiles')}</T>
       </View>
     );
   }
@@ -614,29 +615,29 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
             <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.s, paddingHorizontal: ESPACO.m, width: '100%', maxWidth: 680, alignSelf: 'center' }}>
               <SoloSettingsButton />
               {depth > 1 && !soloHome && (
-                <BotaoMapa label="Voltar" onPress={() => { if (!runBackInterceptors()) back(); }}><BackGlyph color={theme.ink} /></BotaoMapa>
+                <BotaoMapa label={tMapas('index.voltar')} onPress={() => { if (!runBackInterceptors()) back(); }}><BackGlyph color={theme.ink} /></BotaoMapa>
               )}
               <Glass strong style={{ flex: 1, height: 50, borderRadius: 25, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, flexDirection: 'row', alignItems: 'center', paddingLeft: ESPACO.l, paddingRight: ESPACO.s, gap: ESPACO.m }}>
                 <Lupa color={theme.muted} />
                 {/* Numa View: na web o véu do vidro (posicionado) ficava por cima de um input sem posição e o texto parecia apagado. */}
                 <View style={{ flex: 1 }}>
-                  <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => search(q)} placeholder="Lugar, morada ou produto" placeholderTextColor={theme.muted}
-                    returnKeyType="search" accessibilityLabel="Procurar lugar, morada ou o que quer comprar" autoCorrect={false}
+                  <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => search(q)} placeholder={tMapas('index.lugar_morada_ou_produto')} placeholderTextColor={theme.muted}
+                    returnKeyType="search" accessibilityLabel={tMapas('index.procurar_lugar_morada_ou')} autoCorrect={false}
                     style={{ flex: 1, fontSize: 16, color: theme.ink, paddingVertical: 0, height: 50 }} />
                 </View>
                 {!!q && (
-                  <Pressable onPress={() => { tap('select'); setQ(''); if (query && !query.bounded) { setQuery(null); setSnap(0); } if (compra) { setCompra(null); setSnap(0); } }} accessibilityRole="button" accessibilityLabel="Limpar pesquisa" hitSlop={8}
+                  <Pressable onPress={() => { tap('select'); setQ(''); if (query && !query.bounded) { setQuery(null); setSnap(0); } if (compra) { setCompra(null); setSnap(0); } }} accessibilityRole="button" accessibilityLabel={tMapas('index.limpar_pesquisa')} hitSlop={8}
                     style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }}>
                     <Cruz color={theme.muted} />
                   </Pressable>
                 )}
               </Glass>
-              <BotaoMapa label="Camadas do mapa" onPress={() => setCamadasAbertas(true)} active={!!sat || p.relevo}><CamadasGlyph color={theme.ink} /></BotaoMapa>
+              <BotaoMapa label={tMapas('index.camadas_mapa')} onPress={() => setCamadasAbertas(true)} active={!!sat || p.relevo}><CamadasGlyph color={theme.ink} /></BotaoMapa>
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: ESPACO.s, paddingHorizontal: ESPACO.m }} style={{ flexGrow: 0 }}>
               {NEARBY.map((n) => <MapChip key={n.q} label={n.label} active={query?.q === n.q && query.bounded} onPress={() => category(n.q)} />)}
-              {GRUPOS_CHIP.map((g) => <MapChip key={g.id} label={g.id === 'seguranca' ? 'Segurança' : g.nome} active={compra?.titulo === g.nome} onPress={() => grupo(g.id)} />)}
-              <MapChip label="Imóveis" onPress={() => setImoveisAberto(true)} />
+              {GRUPOS_CHIP.map((g) => <MapChip key={g.id} label={g.id === 'seguranca' ? tMapas('index.seguranca') : g.nome} active={compra?.titulo === g.nome} onPress={() => grupo(g.id)} />)}
+              <MapChip label={tMapas('index.imoveis')} onPress={() => setImoveisAberto(true)} />
             </ScrollView>
             {det && vista!.zoom >= 17 && (
               <View pointerEvents="none" style={{ paddingHorizontal: ESPACO.m }} accessibilityLiveRegion="polite">
@@ -684,11 +685,11 @@ function WeatherCard() {
   }, []);
   const w = useResource({ load: () => getWeather(place!.lat, place!.lon), enabled: !!place, deps: [place?.lat, place?.lon] });
   return (
-    <Card onPress={() => go('maps')} accessibilityLabel="Abrir o Mapas com o tempo">
+    <Card onPress={() => go('maps')} accessibilityLabel={tMapas('index.abrir_mapas_tempo')}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <View style={{ flex: 1 }}>
-          <T size={12} muted weight="600">{place?.label ?? 'Localização'}</T>
-          <T size={15} style={{ marginTop: 4 }}>{w.data ? `${describe(w.data.code)}, ${Math.round(w.data.min)} a ${Math.round(w.data.max)} graus` : w.status === 'error' ? 'Tempo indisponível agora' : 'A ver o tempo'}</T>
+          <T size={12} muted weight="600">{place?.label ?? tMapas('index.localizacao')}</T>
+          <T size={15} style={{ marginTop: 4 }}>{w.data ? tMapas('index.graus', { v: describe(w.data.code), Math: Math.round(w.data.min), Math2: Math.round(w.data.max) }) : w.status === 'error' ? tMapas('index.tempo_indisponivel_agora') : tMapas('index.ver_tempo')}</T>
         </View>
         <Dot size={44} color={w.data ? theme.ink : theme.muted}>{w.data ? `${Math.round(w.data.temp)}°` : '--'}</Dot>
       </View>
@@ -698,6 +699,7 @@ function WeatherCard() {
 
 registerModule({
   id: 'maps',
+  en: { title: "Maps", tagline: "Places, shops with prices, smart routes and offline maps" },
   title: 'Mapas',
   glyph: 'P',
   tagline: 'Lugares, lojas com preços, rotas inteligentes e mapas sem rede',

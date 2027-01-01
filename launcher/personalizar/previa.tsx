@@ -21,6 +21,8 @@ import { resolve, type Box } from '../home/ecra/grelha';
 import { bentoSpan } from '../home/ecra/disposicoes';
 import { ListaPreview, nomesParaPreview } from '../home/ecra/listaUi';
 import { imagemDeTema } from './estado';
+import { tLauncher } from '../i18n';
+import { formatDate } from '@nothing/core/i18n';
 
 /*
  * Pré-visualização do Personalizar: o ecrã inicial e o bloqueio desenhados ao tamanho real do telefone, com as
@@ -34,7 +36,7 @@ const ICONES_DOCA = ['assistant', 'chat', 'audio', 'calendar', 'notes', 'browser
 
 const agoraTexto = () => {
   const d = new Date();
-  return { hh: String(d.getHours()).padStart(2, '0'), mm: String(d.getMinutes()).padStart(2, '0'), data: d.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }) };
+  return { hh: String(d.getHours()).padStart(2, '0'), mm: String(d.getMinutes()).padStart(2, '0'), data: formatDate(d, { weekday: 'long', day: 'numeric', month: 'long' }) };
 };
 const maiuscula = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
@@ -120,7 +122,7 @@ function BarraFdaie({ flutuante }: { flutuante?: boolean }) {
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 52, borderRadius: 26, paddingHorizontal: 16, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line },
       flutuante ? { shadowColor: theme.ink, shadowOpacity: 0.2, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 } : null]}>
       <Marca size={14} />
-      <T muted size={15} style={{ flex: 1 }}>Pedir ao FDAIE</T>
+      <T muted size={15} style={{ flex: 1 }}>{tLauncher('personalizar_previa.pedir_ao_fdaie')}</T>
       <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: theme.ink }} />
     </View>
   );
@@ -217,7 +219,7 @@ const InicioPrevia = React.memo(function InicioPrevia({ r, W, H, escala, pagina,
   const doca = useMemo(() => ICONES_DOCA.filter((id) => hasHairline(id)).slice(0, ini.dockCount), [ini.dockCount]);
   const grande = ini.style === 'minimal' || ini.clockPos === 'centro';
   const relogio = ini.clockPos === 'escondido' ? null : (
-    <Pressable onPress={() => onZona('letra')} accessibilityRole="button" accessibilityLabel="Relógio e data. Tocar para mudar a letra"
+    <Pressable onPress={() => onZona('letra')} accessibilityRole="button" accessibilityLabel={tLauncher('personalizar_previa.relogio_data_tocar_mudar')}
       style={{ alignItems: ini.clockPos === 'centro' ? 'center' : 'flex-start', paddingVertical: ini.clockPos === 'centro' ? 18 : 4, flexDirection: ini.clockPos === 'lado' ? 'row' : 'column', gap: ini.clockPos === 'lado' ? 14 : 2 }}>
       <Numeral hh={a.hh} mm={a.mm} size={grande ? 112 : ini.clockPos === 'lado' ? 56 : 76} />
       <Etiqueta size={12} upper={false} style={{ marginTop: 4 }}>{maiuscula(a.data)}</Etiqueta>
@@ -229,20 +231,20 @@ const InicioPrevia = React.memo(function InicioPrevia({ r, W, H, escala, pagina,
       <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: i === 2 ? theme.accent : theme.ink }} />)}</View>
     </View>
   );
-  const barra = (pos: 'topo' | 'fundo') => (ini.barPos === pos ? <Pressable onPress={() => onZona('disposicao')} accessibilityRole="button" accessibilityLabel="Barra FDAIE. Tocar para mudar a disposição"><BarraFdaie /></Pressable> : null);
+  const barra = (pos: 'topo' | 'fundo') => (ini.barPos === pos ? <Pressable onPress={() => onZona('disposicao')} accessibilityRole="button" accessibilityLabel={tLauncher('personalizar_previa.barra_fdaie_tocar_mudar')}><BarraFdaie /></Pressable> : null);
 
   let corpo: React.ReactNode;
   if (ini.style === 'lista') corpo = <ListaPreview items={nomesParaPreview(['assistant', 'chat', 'calendar', 'audio', 'notes', 'tasks', 'browser', 'mail'])} width={W - margem * 2} />;
   else if (ini.style === 'minimal') corpo = (
-    <View style={{ gap: 8 }}>{modulos.slice(0, 7).map((m) => <Dot key={m.id} size={30} numberOfLines={1}>{m.title}</Dot>)}<T muted>Todas as apps</T></View>
+    <View style={{ gap: 8 }}>{modulos.slice(0, 7).map((m) => <Dot key={m.id} size={30} numberOfLines={1}>{m.title}</Dot>)}<T muted>{tLauncher('personalizar_previa.todas_apps')}</T></View>
   );
   else if (ini.style === 'grelha' || ini.style === 'inteligente' || ini.style === 'paginas') corpo = (
-    <Pressable onPress={() => onZona('icones')} accessibilityRole="button" accessibilityLabel="Ícones das apps. Tocar para mudar os ícones" style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 16 }}>
+    <Pressable onPress={() => onZona('icones')} accessibilityRole="button" accessibilityLabel={tLauncher('personalizar_previa.icones_apps_tocar_mudar')} style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 16 }}>
       {modulos.slice(0, cols * 4).map((m) => <View key={m.id} style={{ width: (W - margem * 2) / cols, alignItems: 'center' }}><IconePrevia id={m.id} tamanho={icone} forma={r.icones.forma} nome={ini.labels ? m.title : null} tamanhoNome={nomeTam} /></View>)}
     </Pressable>
   );
   else corpo = (
-    <Pressable disabled={editarWidgets} onPress={() => onZona('widgets')} accessible={!editarWidgets} accessibilityRole="button" accessibilityLabel="Widgets. Tocar para mudar os widgets"
+    <Pressable disabled={editarWidgets} onPress={() => onZona('widgets')} accessible={!editarWidgets} accessibilityRole="button" accessibilityLabel={tLauncher('personalizar_previa.widgets_tocar_mudar_widgets')}
       style={{ height: Math.max(cell, linhas * cell + Math.max(0, linhas - 1) * gap) }}>
       {caixas.map((b) => (
         <Caixa key={b.item.id} box={b} cell={cell} gap={gap} raio={ini.widgetRadius} editar={editarWidgets} escolhido={escolhido === b.item.id} escala={escala}
@@ -257,13 +259,13 @@ const InicioPrevia = React.memo(function InicioPrevia({ r, W, H, escala, pagina,
             if (caixas[melhor]) onMover(id, caixas[melhor].item.id);
           }} />
       ))}
-      {!caixas.length && <View style={{ height: cell, borderRadius: theme.r.l, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.line, alignItems: 'center', justifyContent: 'center' }}><T muted size={14}>Sem widgets nesta página</T></View>}
+      {!caixas.length && <View style={{ height: cell, borderRadius: theme.r.l, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.line, alignItems: 'center', justifyContent: 'center' }}><T muted size={14}>{tLauncher('personalizar_previa.sem_widgets_nesta_pagina')}</T></View>}
     </Pressable>
   );
 
   const fundoDoca = ini.dockBg === 'nenhum' ? 'transparent' : ini.dockBg === 'vidro' ? (theme.mode === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.55)') : theme.card;
   const iconesDoca = (vertical: boolean) => (
-    <Pressable onPress={() => onZona('icones')} accessibilityRole="button" accessibilityLabel="Barra de apps. Tocar para mudar os ícones"
+    <Pressable onPress={() => onZona('icones')} accessibilityRole="button" accessibilityLabel={tLauncher('personalizar_previa.barra_apps_tocar_mudar')}
       style={{ flexDirection: vertical ? 'column' : 'row', gap: vertical ? 14 : 10, padding: ini.dockBg === 'nenhum' ? 0 : 10, borderRadius: 40, backgroundColor: fundoDoca, alignItems: 'center' }}>
       {doca.map((id) => <IconePrevia key={id} id={id} tamanho={Math.min(icone, 54)} forma={r.icones.forma} />)}
       <View style={{ width: Math.min(icone, 54), height: Math.min(icone, 54), borderRadius: Math.min(icone, 54) / 2, backgroundColor: theme.invert, alignItems: 'center', justifyContent: 'center', gap: 4 }}>
@@ -310,7 +312,7 @@ const BloqueioPrevia = React.memo(function BloqueioPrevia({ r, W, H, onZona }: {
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((l, i) => (
           <View key={i} style={{ alignItems: 'center', gap: 8 }}><Etiqueta size={11}>{l}</Etiqueta><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: i === d ? theme.accent : theme.line }} /></View>
         ))}</View>
-        {[['Agenda', 'Sem eventos até à noite'], ['Tempo', 'Luanda, 27 graus'], ['Frase do dia', 'Pouco e bem feito.']].map(([t, s]) => (
+        {[[tLauncher('personalizar_previa.agenda'), tLauncher('personalizar_previa.sem_eventos_ate_noite')], [tLauncher('personalizar_previa.tempo'), tLauncher('personalizar_previa.luanda_27_graus')], [tLauncher('personalizar_previa.frase_dia'), tLauncher('personalizar_previa.pouco_bem_feito')]].map(([t, s]) => (
           <View key={t} style={cartao}><Etiqueta size={10}>{t}</Etiqueta><T size={15} weight="600">{s}</T></View>
         ))}
       </View>
@@ -334,14 +336,14 @@ const BloqueioPrevia = React.memo(function BloqueioPrevia({ r, W, H, onZona }: {
       <View style={{ position: 'absolute', left: `${(hoje.getHours() / 24) * 100}%`, width: 3, height: 28, borderRadius: 2, backgroundColor: theme.accent }} />
     </View>
   );
-  else if (est === 'minimo') extra = <View style={{ alignItems: 'center', gap: 16, marginTop: 40 }}><View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: theme.accent }} /><T size={18}>Pouco e bem feito.</T></View>;
+  else if (est === 'minimo') extra = <View style={{ alignItems: 'center', gap: 16, marginTop: 40 }}><View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: theme.accent }} /><T size={18}>{tLauncher('personalizar_previa.pouco_bem_feito')}</T></View>;
   else if (est === 'papel') extra = <View style={{ gap: 16, marginTop: 12 }}>{Array.from({ length: 6 }).map((_, i) => <View key={i} style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.line }} />)}</View>;
-  else if (est === 'foto') extra = <View style={{ gap: 12, marginTop: 'auto' as any }}>{[['Agenda', 'Sem eventos'], ['Música', 'Nada a tocar']].map(([t, s]) => <View key={t} style={cartao}><Etiqueta size={10}>{t}</Etiqueta><T size={15} weight="600">{s}</T></View>)}</View>;
+  else if (est === 'foto') extra = <View style={{ gap: 12, marginTop: 'auto' as any }}>{[[tLauncher('personalizar_previa.agenda'), tLauncher('personalizar_previa.sem_eventos')], [tLauncher('personalizar_previa.musica'), tLauncher('personalizar_previa.nada_tocar')]].map(([t, s]) => <View key={t} style={cartao}><Etiqueta size={10}>{t}</Etiqueta><T size={15} weight="600">{s}</T></View>)}</View>;
   return (
     <Pressable onPress={() => onZona('fundo')} accessible={false} style={{ width: W, height: H }}>
       <BarraEstado />
       <View style={{ flex: 1, paddingHorizontal: 28, paddingTop: 40, gap: 24 }}>
-        <Pressable onPress={() => onZona('letra')} accessibilityRole="button" accessibilityLabel="Relógio do bloqueio. Tocar para mudar a letra" style={{ alignItems: 'center', gap: 8 }}>
+        <Pressable onPress={() => onZona('letra')} accessibilityRole="button" accessibilityLabel={tLauncher('personalizar_previa.relogio_bloqueio_tocar_mudar')} style={{ alignItems: 'center', gap: 8 }}>
           <Etiqueta size={13} upper={false}>{maiuscula(a.data)}</Etiqueta>
           <Numeral hh={a.hh} mm={a.mm} size={104} />
         </Pressable>
@@ -350,7 +352,7 @@ const BloqueioPrevia = React.memo(function BloqueioPrevia({ r, W, H, onZona }: {
       <View style={{ position: 'absolute', left: 32, right: 32, bottom: 40, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         {[0, 1].map((i) => <View key={i} style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: theme.mode === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)' }} />)}
       </View>
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 14, alignItems: 'center' }}><T size={12} muted>Deslize para desbloquear</T></View>
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 14, alignItems: 'center' }}><T size={12} muted>{tLauncher('personalizar_previa.deslize_desbloquear')}</T></View>
     </Pressable>
   );
 });
@@ -380,7 +382,7 @@ export const EcraPrevia = React.memo(function EcraPrevia({ r, tema, modo, lado, 
   return (
     <ThemePreview tema={tema} mode={modo} letra={r.letra}>
       <View onTouchStart={toque(0)} onTouchMove={toque(1)} onTouchEnd={toque(2)} onTouchCancel={toque(2)}
-        accessibilityLabel={lado === 'inicio' ? 'Pré-visualização do ecrã inicial' : 'Pré-visualização do ecrã de bloqueio'}
+        accessibilityLabel={lado === 'inicio' ? tLauncher('personalizar_previa.pre_visualizacao_ecra_inicial') : tLauncher('personalizar_previa.pre_visualizacao_ecra_bloqueio')}
         style={{ width: largura, height: altura, borderRadius: 34 * s + 6, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: paletaDe(tema, modo).line }}>
         <FundoPrevia r={r} tema={tema} modo={modo} w={largura} h={altura} lado={lado} />
         <View style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, transform: [{ translateX: -(W - largura) / 2 }, { translateY: -(H - altura) / 2 }, { scale: s }] }}>

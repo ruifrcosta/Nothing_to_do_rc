@@ -256,6 +256,7 @@ function SoundHome() {
 
 registerModule({
   id: 'sound',
+  en: { title: "Sound centre", tagline: "Equaliser, bass, surround sound and volume boost" },
   title: 'Centro de som',
   glyph: 'S',
   tagline: 'Equalizador, graves, som envolvente e reforço de volume',

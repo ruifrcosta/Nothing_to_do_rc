@@ -23,5 +23,6 @@ const health = getModule('health');
 if (health && health.screens.index !== HUB_SCREENS.index) {
   health.screens = { ...health.screens, resumo: health.screens.index, ...HUB_SCREENS };
   health.tagline = 'Saúde Hoje: jejum, treino, bem-estar e calorias num só dia';
+  health.en = { ...health.en, tagline: 'Health Today: fasting, workouts, wellbeing and calories in one day' };
   if (!health.HomeCard) health.HomeCard = HubCard;
 }

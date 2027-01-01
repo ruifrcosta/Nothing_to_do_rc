@@ -426,6 +426,7 @@ const GalleryIndex = (p: ScreenProps) => <FilesHome {...p} initial="galeria" />;
 
 registerModule({
   id: 'files',
+  en: { title: "Files", tagline: "Documents, audio, downloads and folders" },
   title: 'Ficheiros',
   glyph: 'F',
   tagline: 'Documentos, áudio, transferências e pastas',
@@ -446,6 +447,7 @@ registerModule({
 
 registerModule({
   id: 'gallery',
+  en: { title: "Gallery", tagline: "Photos and videos on your phone" },
   title: 'Galeria',
   glyph: 'G',
   tagline: 'Fotografias e vídeos do telefone',

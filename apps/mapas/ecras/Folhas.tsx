@@ -7,33 +7,34 @@ import { TIPOS_RELATO, activo, novoRelato, votar, type Relato, type TipoRelato }
 import type { LatLon } from '@nothing/services/mapas/geo';
 import { desligarPartilha, mudarPrefs, pendentes, prefs, relatos, type Prefs } from '../estado';
 import { enviarRelato, temServidor, votarRelato } from '../multidaoRede';
+import { tMapas } from '../i18n';
 
 export function FolhaCamadas({ visible, onClose, onOffline }: { visible: boolean; onClose: () => void; onOffline: () => void }) {
   const p = prefs.usar();
   const espera = pendentes.usar();
   const visiveis = [VECTOR, ...(p.satelite === 'gibs' ? [SATELITE_GIBS] : p.satelite === 'eox' ? [SATELITE_EOX] : []), ...(p.relevo ? [RELEVO] : [])];
   const partilha = (v: boolean) => {
-    if (!v) { desligarPartilha(); aviso('Partilha desligada. As amostras por enviar foram apagadas.'); return; }
-    alerta('Partilhar a velocidade sem identidade?', 'Durante a navegação, o telefone guarda a velocidade por troço de estrada e hora, sem conta, sem aparelho e sem o percurso. Os primeiros e os últimos 300 m de cada viagem ficam de fora. Um troço só aparece no trânsito com pelo menos 5 pessoas. Pode desligar quando quiser.', [
-      { text: 'Agora não', style: 'cancel' },
-      { text: 'Partilhar', onPress: () => { mudarPrefs({ partilharVelocidade: true }); tap('success'); } },
+    if (!v) { desligarPartilha(); aviso(tMapas('folhas.partilha_desligada_amostras_enviar')); return; }
+    alerta(tMapas('folhas.partilhar_velocidade_sem_identidade'), tMapas('folhas.durante_navegacao_telefone_guarda'), [
+      { text: tMapas('folhas.agora_nao'), style: 'cancel' },
+      { text: tMapas('folhas.partilhar'), onPress: () => { mudarPrefs({ partilharVelocidade: true }); tap('success'); } },
     ]);
   };
   return (
-    <Sheet visible={visible} onClose={onClose} title="Camadas do mapa">
+    <Sheet visible={visible} onClose={onClose} title={tMapas('folhas.camadas_mapa')}>
       <View style={{ gap: ESPACO.m }}>
-        <Segmented label="Imagem de satélite" options={[['nenhum', 'Mapa'], ['gibs', 'Satélite NASA'], ['eox', 'Satélite 10 m']]} value={p.satelite} onChange={(v) => mudarPrefs({ satelite: v as Prefs['satelite'] })} />
+        <Segmented label={tMapas('folhas.imagem_satelite')} options={[['nenhum', tMapas('folhas.mapa')], ['gibs', tMapas('folhas.satelite_nasa')], ['eox', tMapas('folhas.satelite_10_m')]]} value={p.satelite} onChange={(v) => mudarPrefs({ satelite: v as Prefs['satelite'] })} />
         <T size="nota" muted>
-          {p.satelite === 'gibs' ? 'Blue Marble da NASA: todo o planeta sem nuvens, 500 m por píxel. Ao aproximar, a imagem fica desfocada; os nomes e as ruas continuam nítidos.'
-            : p.satelite === 'eox' ? 'Sentinel-2 da EOX: cerca de 10 m por píxel. Licença CC BY-NC-SA 4.0, só para uso não comercial.'
-              : 'Mapa vectorial: nítido em qualquer nível. Não há imagem aérea aberta com o pormenor das casas para Angola.'}
+          {p.satelite === 'gibs' ? tMapas('folhas.blue_marble_nasa_todo')
+            : p.satelite === 'eox' ? tMapas('folhas.sentinel_2_eox_cerca')
+              : tMapas('folhas.mapa_vectorial_nitido_qualquer')}
         </T>
-        <SwitchRow title="Relevo" subtitle="Sombreado das montanhas e vales" value={p.relevo} onValueChange={(v) => mudarPrefs({ relevo: v })} />
-        <SwitchRow title="Relatos no mapa" subtitle="Acidentes, obras, buracos e outros avisos" value={p.relatosNoMapa} onValueChange={(v) => mudarPrefs({ relatosNoMapa: v })} />
-        <SwitchRow title="Partilhar a velocidade sem identidade" subtitle={p.partilharVelocidade ? `Ligado. ${espera.length} amostras à espera de envio${temServidor() ? '' : ' (o servidor ainda não está ligado)'}` : 'Desligado. Ajuda a calcular o trânsito de todos'} value={p.partilharVelocidade} onValueChange={partilha} />
-        <Row title="Mapas sem rede" subtitle="Descarregar Luanda, outras cidades ou a zona visível" onPress={() => { onClose(); onOffline(); }} />
+        <SwitchRow title={tMapas('folhas.relevo')} subtitle={tMapas('folhas.sombreado_montanhas_vales')} value={p.relevo} onValueChange={(v) => mudarPrefs({ relevo: v })} />
+        <SwitchRow title={tMapas('folhas.relatos_mapa')} subtitle={tMapas('folhas.acidentes_obras_buracos_outros')} value={p.relatosNoMapa} onValueChange={(v) => mudarPrefs({ relatosNoMapa: v })} />
+        <SwitchRow title={tMapas('folhas.partilhar_velocidade_sem_identidade_2')} subtitle={p.partilharVelocidade ? tMapas('folhas.ligado_amostras_espera_envio', { esperaLength: espera.length, v: temServidor() ? '' : tMapas('folhas.servidor_ainda_nao_esta') }) : tMapas('folhas.desligado_ajuda_calcular_transito')} value={p.partilharVelocidade} onValueChange={partilha} />
+        <Row title={tMapas('folhas.mapas_sem_rede')} subtitle={tMapas('folhas.descarregar_luanda_outras_cidades')} onPress={() => { onClose(); onOffline(); }} />
         <T size="legenda" muted>{atribuicoes(visiveis)}</T>
-        {FONTES_SATELITE.length > 0 && <T size="legenda" muted>Pormenor máximo: o mapa amplia até ao nível 24 (cerca de 1 cm por píxel) mas os dados abertos vão até ao nível 14 nas linhas e até 10 m por píxel nas imagens. O indicador no topo diz quando está a ver o último nível ampliado.</T>}
+        {FONTES_SATELITE.length > 0 && <T size="legenda" muted>{tMapas('folhas.pormenor_maximo_mapa_amplia')}</T>}
       </View>
     </Sheet>
   );
@@ -50,11 +51,11 @@ export function FolhaRelatar({ ponto, onClose }: { ponto: LatLon | null; onClose
     const id = await enviarRelato(tipo, ponto.lat, ponto.lon).catch(() => null);
     relatos.escrever([{ ...local, id: id ?? local.id }, ...(await relatos.ler())].filter((r) => activo(r)).slice(0, 300));
     tap('success');
-    aviso(id ? 'Relato enviado. Obrigado.' : 'Relato guardado no telefone.');
+    aviso(id ? tMapas('folhas.relato_enviado_obrigado') : tMapas('folhas.relato_guardado_telefone'));
     onClose();
   };
   return (
-    <Sheet visible={!!ponto} onClose={onClose} title="O que se passa aqui?" subtitle="Só o tipo, a posição arredondada a 10 m e a hora. Sem o seu nome.">
+    <Sheet visible={!!ponto} onClose={onClose} title={tMapas('folhas.passa_aqui')} subtitle={tMapas('folhas.so_tipo_posicao_arredondada')}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.s }}>
         {TIPOS_RELATO.map((t) => <Button key={t.id} kind="ghost" label={t.nome} onPress={() => escolher(t.id)} accessibilityHint={NOTA_RELATO[t.id]} />)}
       </View>
@@ -70,15 +71,15 @@ export function FolhaRelato({ relato, onClose }: { relato: Relato | null; onClos
     const lista = await relatos.ler();
     relatos.escrever(lista.map((r) => (r.id === relato.id ? votar(r, sim) : r)).filter((r) => activo(r)));
     tap('select');
-    aviso(sim ? 'Obrigado por confirmar' : 'Obrigado. O aviso sai com mais respostas iguais');
+    aviso(sim ? tMapas('folhas.obrigado_confirmar') : tMapas('folhas.obrigado_aviso_sai_mais'));
     onClose();
   };
   const min = relato ? Math.max(1, Math.round((Date.now() - relato.criado) / 60000)) : 0;
   return (
-    <Sheet visible={!!relato} onClose={onClose} title={nome} subtitle={relato ? `Relatado há ${min < 60 ? `${min} min` : `${Math.round(min / 60)} h`}, ${relato.sim} ${relato.sim === 1 ? 'confirmação' : 'confirmações'}` : undefined}>
+    <Sheet visible={!!relato} onClose={onClose} title={nome} subtitle={relato ? tMapas('folhas.relatado_ha', { v: min < 60 ? `${min} min` : `${Math.round(min / 60)} h`, sim: relato.sim, v2: relato.sim === 1 ? tMapas('folhas.confirmacao') : tMapas('folhas.confirmacoes') }) : undefined}>
       <View style={{ flexDirection: 'row', gap: ESPACO.s }}>
-        <Button label="Ainda está" onPress={() => responder(true)} />
-        <Button kind="ghost" label="Já não está" onPress={() => responder(false)} />
+        <Button label={tMapas('folhas.ainda_esta')} onPress={() => responder(true)} />
+        <Button kind="ghost" label={tMapas('folhas.ja_nao_esta')} onPress={() => responder(false)} />
       </View>
     </Sheet>
   );

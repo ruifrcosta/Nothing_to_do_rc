@@ -11,6 +11,7 @@ import {
   HOUR, STAGES, bestStartHour, dayKey, fmtHours, fmtTime, hoursBetween, isComplete, mayOfferPlans, shiftDay, snapshot, usualStartMinute,
   type Active, type Fast, type Flags, type Plan, type WaterLog,
 } from '../fasting/logic';
+import { tSaude } from '../i18n';
 
 export { dayKey, shiftDay } from '../fasting/logic';
 
@@ -308,8 +309,8 @@ export function timeline(ctx: HubCtx): TimelineItem[] {
   const sl = sleepOn(ctx, today);
   if (sl?.night) {
     const wakeAt = from + sl.night.wake * 60000;
-    if (wakeAt <= to) out.push({ id: 'acordar', at: wakeAt, kind: 'sono', title: 'Acordou', detail: `${fmtDuration(sl.min)} de sono` });
-  } else if (sl) out.push({ id: 'sono-relogio', at: null, kind: 'sono', title: 'Sono da última noite', detail: `${fmtDuration(sl.min)}, do relógio` });
+    if (wakeAt <= to) out.push({ id: 'acordar', at: wakeAt, kind: 'sono', get title() { return tSaude('hub_logic.acordou'); }, detail: `${fmtDuration(sl.min)} de sono` });
+  } else if (sl) out.push({ id: 'sono-relogio', at: null, kind: 'sono', get title() { return tSaude('hub_logic.sono_ultima_noite'); }, detail: `${fmtDuration(sl.min)}, do relógio` });
 
   // Jejum: início, fases e fim. Com a pergunta de perturbação alimentar marcada, só início e fim.
   const fasts: (Fast | (Active & { id: string; end: null }))[] = [
@@ -318,7 +319,7 @@ export function timeline(ctx: HubCtx): TimelineItem[] {
   ];
   for (const f of fasts) {
     const end = f.end ?? ctx.now;
-    if (inDay(f.start)) out.push({ id: `jejum-ini-${f.id}`, at: f.start, kind: 'jejum', title: 'Começou o jejum', detail: `Meta de ${f.targetH} h` });
+    if (inDay(f.start)) out.push({ id: `jejum-ini-${f.id}`, at: f.start, kind: 'jejum', get title() { return tSaude('hub_logic.comecou_jejum'); }, detail: `Meta de ${f.targetH} h` });
     if (ctx.safety.fastingAllowed) {
       for (const st of STAGES) {
         if (st.from <= 0 || st.from > f.targetH) continue;
@@ -328,7 +329,7 @@ export function timeline(ctx: HubCtx): TimelineItem[] {
     }
     if (f.end !== null && inDay(f.end)) {
       const h = hoursBetween(f.start, f.end);
-      out.push({ id: `jejum-fim-${f.id}`, at: f.end, kind: 'jejum', title: 'Terminou o jejum', detail: `${fmtHours(h)}${isComplete(f as Fast) ? ', meta cumprida' : ''}` });
+      out.push({ id: `jejum-fim-${f.id}`, at: f.end, kind: 'jejum', get title() { return tSaude('hub_logic.terminou_jejum'); }, detail: `${fmtHours(h)}${isComplete(f as Fast) ? ', meta cumprida' : ''}` });
     }
   }
 
@@ -343,7 +344,7 @@ export function timeline(ctx: HubCtx): TimelineItem[] {
   }
   for (const c of ctx.workout.circuits) {
     const t = Date.parse(c.at);
-    if (Number.isFinite(t) && inDay(t)) out.push({ id: `circuito-${t}`, at: t, kind: 'treino', title: 'Circuito guiado', detail: `${c.minutes} min` });
+    if (Number.isFinite(t) && inDay(t)) out.push({ id: `circuito-${t}`, at: t, kind: 'treino', get title() { return tSaude('hub_logic.circuito_guiado'); }, detail: `${c.minutes} min` });
   }
   const a = ctx.workout.active;
   if (a && inDay(a.startedAt)) out.push({ id: 'treino-activo', at: a.startedAt, kind: 'treino', title: `${a.name || 'Treino'}, em curso`, detail: `${sessionMin(a, ctx.now)} min até agora` });
@@ -356,7 +357,7 @@ export function timeline(ctx: HubCtx): TimelineItem[] {
   const sorted = out.sort((x, y) => (x.at ?? Infinity) - (y.at ?? Infinity));
   const glasses = (ctx.water.log?.[today] ?? []).filter((v) => Number(v) > 0).length;
   const ml = waterOn(ctx, today);
-  if (ml > 0) sorted.push({ id: 'agua', at: null, kind: 'agua', title: 'Água ao longo do dia', detail: glasses ? `${fmtMl(ml)} em ${plural(glasses, 'registo', 'registos')}` : fmtMl(ml) });
+  if (ml > 0) sorted.push({ id: 'agua', at: null, kind: 'agua', get title() { return tSaude('hub_logic.agua_ao_longo_dia'); }, detail: glasses ? `${fmtMl(ml)} em ${plural(glasses, 'registo', 'registos')}` : fmtMl(ml) });
   return sorted;
 }
 
@@ -421,22 +422,22 @@ export function rules(ctx: HubCtx): Advice[] {
   const sleep = poorSleep(ctx);
 
   if (a && sn && sn.elapsedH > 24) {
-    out.push({ id: 'jejum-24h', tone: 'cuidado', title: 'Jejum com mais de 24 horas',
+    out.push({ id: 'jejum-24h', tone: 'cuidado', get title() { return tSaude('hub_logic.jejum_mais_24_horas'); },
       text: 'Jejuns longos devem ser feitos com acompanhamento de um profissional de saúde. Se sentir tonturas, fraqueza ou mal-estar, termine o jejum.',
-      action: { label: 'Terminar jejum', do: 'terminar-jejum' } });
+      action: { get label() { return tSaude('hub_logic.terminar_jejum'); }, do: 'terminar-jejum' } });
   }
 
   if (a && sn && sn.elapsedH >= LONG_FAST_H && (ctx.workout.active || (planned && intensity === 'intenso' && done < 10))) {
     const what = ctx.workout.active ? `o treino em curso (${ctx.workout.active.name})` : `o treino previsto (${planned!.name})`;
-    out.push({ id: 'treino-jejum-longo', tone: 'cuidado', title: 'Treino exigente durante um jejum longo',
+    out.push({ id: 'treino-jejum-longo', tone: 'cuidado', get title() { return tSaude('hub_logic.treino_exigente_durante_jejum'); },
       text: `Leva ${fmtHours(sn.elapsedH)} de jejum. Para ${what}, prefira uma versão mais leve, ou termine o jejum e coma antes de treinar. Se sentir tonturas, pare.`,
-      action: { label: 'Ver o treino', go: { module: 'workout', screen: ctx.workout.active ? 'agora' : 'index' } } });
+      action: { get label() { return tSaude('hub_logic.ver_treino'); }, go: { module: 'workout', screen: ctx.workout.active ? 'agora' : 'index' } } });
   }
 
   if (a && sn && sn.reached && sn.elapsedH <= 24) {
-    out.push({ id: 'meta-jejum', tone: 'info', title: 'Meta do jejum cumprida',
+    out.push({ id: 'meta-jejum', tone: 'info', get title() { return tSaude('hub_logic.meta_jejum_cumprida'); },
       text: 'Pode terminar quando quiser, com uma refeição equilibrada e sem pressa. Não é preciso ir além do plano.',
-      action: { label: 'Terminar jejum', do: 'terminar-jejum' } });
+      action: { get label() { return tSaude('hub_logic.terminar_jejum'); }, do: 'terminar-jejum' } });
   }
 
   const fastingDay = ctx.safety.fastingAllowed && (!!ctx.fasting.active || ctx.fasting.history.some((f) => dayKey(f.end) === today));
@@ -444,40 +445,40 @@ export function rules(ctx: HubCtx): Advice[] {
     const exp = expectedWaterFraction(now);
     const w = waterOn(ctx, today);
     if (exp >= 0.25 && w < ctx.water.goal * exp * 0.5) {
-      out.push({ id: 'agua-jejum', tone: 'info', title: 'Água num dia de jejum',
+      out.push({ id: 'agua-jejum', tone: 'info', get title() { return tSaude('hub_logic.agua_num_dia_jejum'); },
         text: `Leva ${fmtMl(w)} de ${fmtMl(ctx.water.goal)}. Água, chá e café sem açúcar não quebram o jejum e ajudam a passar melhor as horas sem comer.`,
-        action: { label: 'Água + 250 ml', do: 'agua' } });
+        action: { get label() { return tSaude('hub_logic.agua_250_ml'); }, do: 'agua' } });
     }
   }
 
   if (sleep) {
     const parts = ['um treino moderado ou uma caminhada'];
     if (ctx.safety.fastingAllowed) parts.push('um jejum mais curto, que é igualmente válido');
-    out.push({ id: 'sono-curto', tone: 'info', title: 'Noite curta, plano mais leve',
+    out.push({ id: 'sono-curto', tone: 'info', get title() { return tSaude('hub_logic.noite_curta_plano_mais'); },
       text: `Dormiu ${fmtDuration(sleep.min)}${sleep.quality !== null && sleep.quality <= 2 ? ', com pouca qualidade' : ''}. Hoje faz sentido ${parts.join(' e ')}. Tente deitar-se por volta das ${fmtClockMin(ctx.sleep.bedtime)}.` });
   }
 
   if (!ctx.safety.ed && done >= 10) {
-    out.push({ id: 'proteina', tone: 'info', title: 'Depois do treino',
+    out.push({ id: 'proteina', tone: 'info', get title() { return tSaude('hub_logic.depois_treino'); },
       text: ctx.safety.fastingAllowed && ctx.fasting.active
         ? 'Quando abrir a janela de refeições, inclua uma fonte de proteína, como ovos, peixe, frango, feijão ou iogurte, para ajudar a recuperação.'
         : 'Na próxima refeição, inclua uma fonte de proteína, como ovos, peixe, frango, feijão ou iogurte, para ajudar a recuperação.',
-      action: { label: 'Registar refeição', go: { module: 'calories' } } });
+      action: { get label() { return tSaude('hub_logic.registar_refeicao'); }, go: { module: 'calories' } } });
   }
 
   if (ctx.safety.fastingAllowed && !ctx.fasting.active) {
     const win = bestWindow(ctx.fasting.history, ctx.fasting.plan, now);
     if (win) {
-      out.push({ id: 'melhor-janela', tone: 'info', title: 'A sua melhor janela de jejum',
+      out.push({ id: 'melhor-janela', tone: 'info', get title() { return tSaude('hub_logic.sua_melhor_janela_jejum'); },
         text: `Começar por volta das ${fmtClockMin(win.startMin)} e terminar por volta das ${fmtClockMin(win.endMin)}, com o plano ${ctx.fasting.plan.name}. ${win.reason}`,
-        action: { label: 'Abrir o Jejum', go: { module: 'fasting' } } });
+        action: { get label() { return tSaude('hub_logic.abrir_jejum'); }, go: { module: 'fasting' } } });
     }
   }
 
   const wd = new Date(now).getDay();
   if (wd === 0 || wd === 1) {
     const lines = weekReview(ctx);
-    if (lines.length) out.push({ id: 'revisao-semanal', tone: 'info', title: 'Revisão da semana', text: lines.join(' ') });
+    if (lines.length) out.push({ id: 'revisao-semanal', tone: 'info', get title() { return tSaude('hub_logic.revisao_semana'); }, text: lines.join(' ') });
   }
   return out;
 }

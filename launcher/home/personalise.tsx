@@ -10,6 +10,8 @@ import { Button, Card, Chip, Chips, Dot, Field, Row, SectionTitle, Sheet, T, tap
 import { layoutBoxes, usePages, type Placed } from './widgets';
 import { createProfile, deleteProfile, describeAuto, duplicateProfile, renameProfile, setProfileAuto, switchProfile, updateProfileSetup, useProfiles, type AutoDays, type AutoRule, type Profile, type Setup } from './profiles';
 import { EXCLUDED, INCLUDED, accentName, clearPendingConfig, deleteConfigFile, importConfig, listConfigFiles, onPendingConfig, parseConfig, pendingConfig, readConfigFile, readUri, saveConfigFile, shareConfig, undoImport, undoInfo, type Parsed } from './config';
+import { tLauncher } from '../i18n';
+import { formatDate } from '@nothing/core/i18n';
 
 /*
  * Definições do motor de personalização: ambientes, grelha e espaçamento, contraste dos widgets,
@@ -56,7 +58,7 @@ export function MiniHome({ width, mode, accent, prefs, page, wall }: MiniProps) 
     </View>
   );
   return (
-    <View accessible accessibilityLabel="Pré-visualização do ecrã inicial" style={{ width: W, height: H, borderRadius: 22 * k + 8, backgroundColor: bg, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: pal.line }}>
+    <View accessible accessibilityLabel={tLauncher('personalise.pre_visualizacao_ecra_inicial')} style={{ width: W, height: H, borderRadius: 22 * k + 8, backgroundColor: bg, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: pal.line }}>
       <View style={{ position: 'absolute', left: margin, top: top - 18 * k, flexDirection: 'row', gap: 4 * k }}>
         {[0, 1, 2].map((i) => <View key={i} style={{ width: 6 * k, height: 6 * k, borderRadius: 3 * k, backgroundColor: i === 2 ? accent : bareInk }} />)}
       </View>
@@ -111,10 +113,10 @@ export function LiveHomePreview({ width = 180 }: { width?: number }) {
 // ---- ambientes
 
 const describeSetup = (s: Setup) => {
-  const mode = s.theme === 'dark' ? 'Escuro' : s.theme === 'light' ? 'Claro' : 'Modo automático';
+  const mode = s.theme === 'dark' ? tLauncher('personalise.escuro') : s.theme === 'light' ? tLauncher('personalise.claro') : tLauncher('personalise.modo_automatico');
   const pages = s.pages?.length ?? 0;
   const widgets = s.pages?.reduce((n, p) => n + p.length, 0) ?? 0;
-  return `${mode}, ${accentName(s.accent ?? 'vermelho').toLowerCase()}, ${pages} ${pages === 1 ? 'página' : 'páginas'}, ${widgets} widgets`;
+  return tLauncher('personalise.widgets', { mode, v: accentName(s.accent ?? 'vermelho').toLowerCase(), pages, v2: pages === 1 ? tLauncher('personalise.pagina') : tLauncher('personalise.paginas'), widgets });
 };
 const PRESETS: { name: string; auto: AutoRule }[] = [
   { name: 'Trabalho', auto: { from: 9, to: 18, days: 'uteis' } },
@@ -122,7 +124,7 @@ const PRESETS: { name: string; auto: AutoRule }[] = [
   { name: 'Fim de semana', auto: { from: 8, to: 22, days: 'fim' } },
 ];
 const fmtHour = (h: number) => `${Math.floor(h)}h${h % 1 ? '30' : ''}`;
-const skippedText = (s: string[]) => (s.length ? ` Não foi possível aplicar: ${s.map((x) => (x === 'fundo' ? 'a imagem de fundo (já não está no telefone)' : x === 'bloqueio' ? 'o fundo do bloqueio' : x)).join(' e ')}.` : '');
+const skippedText = (s: string[]) => (s.length ? tLauncher('personalise.nao_foi_possivel_aplicar', { v: s.map((x) => (x === 'fundo' ? tLauncher('personalise.imagem_fundo_ja_nao') : x === 'bloqueio' ? tLauncher('personalise.fundo_bloqueio') : x)).join(' e ') }) : '');
 
 function Stepper({ label, value, onMinus, onPlus }: { label: string; value: string; onMinus: () => void; onPlus: () => void }) {
   const { theme } = useTheme();
@@ -135,9 +137,9 @@ function Stepper({ label, value, onMinus, onPlus }: { label: string; value: stri
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
       <T size={14} muted style={{ flex: 1 }}>{label}</T>
-      {btn('-', onMinus, `Diminuir ${label.toLowerCase()}`)}
+      {btn('-', onMinus, tLauncher('personalise.diminuir', { label: label.toLowerCase() }))}
       <T size={16} weight="600" style={{ minWidth: 56, textAlign: 'center' }} accessibilityLiveRegion="polite">{value}</T>
-      {btn('+', onPlus, `Aumentar ${label.toLowerCase()}`)}
+      {btn('+', onPlus, tLauncher('personalise.aumentar', { label: label.toLowerCase() }))}
     </View>
   );
 }
@@ -153,30 +155,30 @@ function ProfileEditor({ profile, onClose, onMsg }: { profile: Profile | null; o
     <Sheet visible onClose={() => { if (name.trim() && name.trim() !== profile.name) renameProfile(profile.id, name); onClose(); }} style={{ paddingHorizontal: 24 }} maxWidth={620}>
       <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 12 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <Dot size={24}>{profile.name}</Dot>
-        <Field label="Nome" value={name} onChangeText={setName} onEndEditing={() => renameProfile(profile.id, name)} returnKeyType="done" maxLength={30} />
-        <Button kind="ghost" label="Guardar a configuração actual neste ambiente" onPress={async () => { await updateProfileSetup(profile.id); onMsg(`O ambiente ${profile.name} ficou com a configuração actual.`); }} />
-        <SectionTitle>Mudança automática</SectionTitle>
+        <Field label={tLauncher('personalise.nome')} value={name} onChangeText={setName} onEndEditing={() => renameProfile(profile.id, name)} returnKeyType="done" maxLength={30} />
+        <Button kind="ghost" label={tLauncher('personalise.guardar_configuracao_actual_neste')} onPress={async () => { await updateProfileSetup(profile.id); onMsg(tLauncher('personalise.ambiente_ficou_configuracao_actual', { profileName: profile.name })); }} />
+        <SectionTitle>{tLauncher('personalise.mudanca_automatica')}</SectionTitle>
         <Chips>
-          <Chip label="Só à mão" active={!a} onPress={() => setAuto(null)} />
-          <Chip label="Pela hora do dia" active={!!a} onPress={() => setAuto(a ?? { from: 9, to: 18, days: 'todos' })} />
+          <Chip label={tLauncher('personalise.so_mao')} active={!a} onPress={() => setAuto(null)} />
+          <Chip label={tLauncher('personalise.pela_hora_dia')} active={!!a} onPress={() => setAuto(a ?? { from: 9, to: 18, days: 'todos' })} />
         </Chips>
         {a && (
           <>
-            <Stepper label="Começa às" value={fmtHour(a.from)} onMinus={() => shift('from', -1)} onPlus={() => shift('from', 1)} />
-            <Stepper label="Acaba às" value={fmtHour(a.to)} onMinus={() => shift('to', -1)} onPlus={() => shift('to', 1)} />
+            <Stepper label={tLauncher('personalise.comeca')} value={fmtHour(a.from)} onMinus={() => shift('from', -1)} onPlus={() => shift('from', 1)} />
+            <Stepper label={tLauncher('personalise.acaba')} value={fmtHour(a.to)} onMinus={() => shift('to', -1)} onPlus={() => shift('to', 1)} />
             <Chips>
-              {([['todos', 'Todos os dias'], ['uteis', 'Dias úteis'], ['fim', 'Fim de semana']] as [AutoDays, string][]).map(([id, l]) => <Chip key={id} label={l} active={a.days === id} onPress={() => setAuto({ ...a, days: id })} />)}
+              {([['todos', tLauncher('personalise.todos_dias')], ['uteis', tLauncher('personalise.dias_uteis')], ['fim', tLauncher('personalise.fim_semana')]] as [AutoDays, string][]).map(([id, l]) => <Chip key={id} label={l} active={a.days === id} onPress={() => setAuto({ ...a, days: id })} />)}
             </Chips>
-            {a.from === a.to && <T size={13} muted>A hora de começo e de fim são iguais: o ambiente fica activo o dia inteiro.</T>}
-            <T size={13} muted>O NOTHING verifica a hora ao abrir e sempre que volta a ele. Muda uma vez por período: se escolher outro ambiente à mão, fica até ao período seguinte.</T>
+            {a.from === a.to && <T size={13} muted>{tLauncher('personalise.hora_comeco_fim_sao')}</T>}
+            <T size={13} muted>{tLauncher('personalise.nothing_verifica_hora_ao')}</T>
           </>
         )}
-        <SectionTitle>Mais</SectionTitle>
+        <SectionTitle>{tLauncher('personalise.mais')}</SectionTitle>
         <Card>
-          <Row title="Duplicar" subtitle="Cria uma cópia para alterar à vontade" onPress={async () => { const c = await duplicateProfile(profile.id); if (c) onMsg(`Criado ${c.name}.`); onClose(); }} />
-          <Row title="Apagar este ambiente" subtitle="A configuração em uso não muda" onPress={() => Alert.alert(`Apagar ${profile.name}?`, 'O ambiente sai da lista. A configuração actual do telefone fica como está.', [
-            { text: 'Cancelar', style: 'cancel' },
-            { text: 'Apagar', style: 'destructive', onPress: async () => { await deleteProfile(profile.id); onMsg(`${profile.name} foi apagado.`); onClose(); } },
+          <Row title={tLauncher('personalise.duplicar')} subtitle={tLauncher('personalise.cria_copia_alterar_vontade')} onPress={async () => { const c = await duplicateProfile(profile.id); if (c) onMsg(tLauncher('personalise.criado', { cName: c.name })); onClose(); }} />
+          <Row title={tLauncher('personalise.apagar_este_ambiente')} subtitle={tLauncher('personalise.configuracao_uso_nao_muda')} onPress={() => Alert.alert(tLauncher('personalise.apagar_3', { profileName: profile.name }), tLauncher('personalise.ambiente_sai_lista_configuracao'), [
+            { text: tLauncher('personalise.cancelar'), style: 'cancel' },
+            { text: tLauncher('personalise.apagar_2'), style: 'destructive', onPress: async () => { await deleteProfile(profile.id); onMsg(tLauncher('personalise.foi_apagado', { profileName: profile.name })); onClose(); } },
           ])} />
         </Card>
       </ScrollView>
@@ -196,41 +198,41 @@ export function AmbientesSection() {
     const p = await createProfile(name);
     if (auto) await setProfileAuto(p.id, auto);
     setNaming(null);
-    setMsg(`Ambiente ${p.name} guardado com a configuração actual.`);
+    setMsg(tLauncher('personalise.ambiente_guardado_configuracao_actual', { pName: p.name }));
   };
   const use = async (p: Profile) => {
     if (busy) return;
     setBusy(p.id);
     const r = await switchProfile(p.id);
     setBusy(null);
-    setMsg(r.ok ? `A usar ${p.name}.` : `A usar ${p.name}.${skippedText(r.skipped)}`);
+    setMsg(r.ok ? tLauncher('personalise.usar_2', { pName: p.name }) : tLauncher('personalise.usar_3', { pName: p.name, v: skippedText(r.skipped) }));
   };
   return (
     <>
-      <SectionTitle>Ambientes</SectionTitle>
-      <T size={14} muted>Um ambiente guarda a configuração inteira do ecrã inicial: modo e cor de destaque, imagem de fundo e ajustes, páginas e widgets, barra inferior, ícones, grelha, gaveta e aspecto do bloqueio. Mude de um para outro num toque, ou deixe-os mudar sozinhos pela hora.</T>
+      <SectionTitle>{tLauncher('personalise.ambientes')}</SectionTitle>
+      <T size={14} muted>{tLauncher('personalise.ambiente_guarda_configuracao_inteira')}</T>
       {list.length > 0 ? (
         <Card>
           {list.map((p) => (
             <Row key={p.id} title={p.name} subtitle={`${describeSetup(p.setup)}. ${describeAuto(p.auto)}.`}
               left={<ProfileThumb setup={p.setup} width={40} />}
               right={p.id === active
-                ? <T size={14} weight="600" style={{ color: theme.accent }}>Activo</T>
-                : <T size={14} weight="600">{busy === p.id ? 'A mudar' : 'Usar'}</T>}
+                ? <T size={14} weight="600" style={{ color: theme.accent }}>{tLauncher('personalise.activo')}</T>
+                : <T size={14} weight="600">{busy === p.id ? tLauncher('personalise.mudar') : tLauncher('personalise.usar')}</T>}
               onPress={() => use(p)} onLongPress={() => setEditing(p.id)} />
           ))}
         </Card>
-      ) : <T size={14} muted>Ainda não há ambientes. Guarde a configuração actual para começar.</T>}
-      {list.length > 0 && <T size={13} muted>Toque para usar. Toque sem largar para mudar o nome, a hora automática, duplicar ou apagar.</T>}
+      ) : <T size={14} muted>{tLauncher('personalise.ainda_nao_ha_ambientes')}</T>}
+      {list.length > 0 && <T size={13} muted>{tLauncher('personalise.toque_usar_toque_sem')}</T>}
       {naming === null ? (
-        <Button kind="accent" label="Guardar a configuração actual como ambiente" onPress={() => setNaming('')} />
+        <Button kind="accent" label={tLauncher('personalise.guardar_configuracao_actual_como')} onPress={() => setNaming('')} />
       ) : (
         <View style={{ gap: 10 }}>
-          <Field label="Nome do ambiente" value={naming} onChangeText={setNaming} placeholder="Por exemplo, Trabalho" autoFocus maxLength={30} returnKeyType="done" onSubmitEditing={() => naming.trim() && create(naming)} />
+          <Field label={tLauncher('personalise.nome_ambiente')} value={naming} onChangeText={setNaming} placeholder={tLauncher('personalise.exemplo_trabalho')} autoFocus maxLength={30} returnKeyType="done" onSubmitEditing={() => naming.trim() && create(naming)} />
           <Chips>{PRESETS.map((x) => <Chip key={x.name} label={`${x.name}, ${describeAuto(x.auto).toLowerCase()}`} onPress={() => create(x.name, x.auto)} />)}</Chips>
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button kind="accent" label="Guardar" disabled={!naming.trim()} onPress={() => create(naming)} style={{ flex: 1 }} />
-            <Button kind="ghost" label="Cancelar" onPress={() => setNaming(null)} style={{ flex: 1 }} />
+            <Button kind="accent" label={tLauncher('personalise.guardar')} disabled={!naming.trim()} onPress={() => create(naming)} style={{ flex: 1 }} />
+            <Button kind="ghost" label={tLauncher('personalise.cancelar')} onPress={() => setNaming(null)} style={{ flex: 1 }} />
           </View>
         </View>
       )}
@@ -256,10 +258,10 @@ export function ContrastSection() {
   const ratio = Math.round(sf.ratio * 10) / 10;
   return (
     <>
-      <SectionTitle>Texto dos widgets</SectionTitle>
-      <T size={14} muted>Automático escolhe texto claro ou escuro e a opacidade do fundo de cada widget para um contraste de pelo menos 4,5 para 1, o mínimo recomendado para texto pequeno.</T>
+      <SectionTitle>{tLauncher('personalise.texto_widgets')}</SectionTitle>
+      <T size={14} muted>{tLauncher('personalise.automatico_escolhe_texto_claro')}</T>
       <Chips>
-        {([['auto', 'Automático'], ['claro', 'Sempre claro'], ['escuro', 'Sempre escuro']] as [InkPref, string][]).map(([v, l]) => <Chip key={v} label={l} active={ink === v} onPress={() => setPrefs({ widgetInk: v })} />)}
+        {([['auto', tLauncher('personalise.automatico')], ['claro', tLauncher('personalise.sempre_claro')], ['escuro', tLauncher('personalise.sempre_escuro')]] as [InkPref, string][]).map(([v, l]) => <Chip key={v} label={l} active={ink === v} onPress={() => setPrefs({ widgetInk: v })} />)}
       </Chips>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ width: 64, height: 40, borderRadius: 14, backgroundColor: under, justifyContent: 'center', alignItems: 'center' }}>
@@ -267,33 +269,33 @@ export function ContrastSection() {
             <T size={12} weight="700" style={{ color: sf.ink }}>Aa</T>
           </View>
         </View>
-        <T size={13} muted style={{ flex: 1 }}>{`Contraste actual: ${String(ratio).replace('.', ',')} para 1. ${sf.ratio >= MIN_CONTRAST ? 'Cumpre o mínimo para texto pequeno.' : 'Abaixo do mínimo: escolha Automático ou menos transparência.'}`}</T>
+        <T size={13} muted style={{ flex: 1 }}>{tLauncher('personalise.contraste_actual_1', { v: String(ratio).replace('.', ','), v2: sf.ratio >= MIN_CONTRAST ? tLauncher('personalise.cumpre_minimo_texto_pequeno') : tLauncher('personalise.abaixo_minimo_escolha_automatico') })}</T>
       </View>
-      <T size={12} muted>Para um só widget, toque sem largar no widget e abra Definições do widget.</T>
+      <T size={12} muted>{tLauncher('personalise.so_widget_toque_sem')}</T>
     </>
   );
 }
 
 // ---- qualidade das animações
 
-const QUALITIES: [MotionQuality, string, string][] = [
-  ['auto', 'Automática', 'Decide pela opção de menos movimento do Android, pela poupança de bateria, pela versão do Android e pela fluidez medida neste telefone.'],
-  ['completa', 'Completa', 'Todas as animações: abrir apps a partir do ícone, gaveta com mola, widgets a deslizar, entradas em cascata.'],
-  ['reduzida', 'Reduzida', 'Sem movimento decorativo. As passagens entre ecrãs e a gaveta ficam em transições curtas. Gasta menos bateria.'],
-  ['desligada', 'Desligada', 'Nada se anima: tudo aparece logo no lugar final.'],
-];
+const QUALITIES = (): [MotionQuality, string, string][] => ([
+  ['auto', tLauncher('personalise.automatica'), tLauncher('personalise.decide_pela_opcao_menos')],
+  ['completa', tLauncher('personalise.completa'), tLauncher('personalise.todas_animacoes_abrir_apps')],
+  ['reduzida', tLauncher('personalise.reduzida'), tLauncher('personalise.sem_movimento_decorativo_passagens')],
+  ['desligada', tLauncher('personalise.desligada'), tLauncher('personalise.nada_anima_tudo_aparece')],
+]);
 const LEVEL_NAMES = { completa: 'Completa', reduzida: 'Reduzida', desligada: 'Desligada' } as const;
 
 export function MotionSection() {
   const [q, setQ] = useState<MotionQuality>(getMotionQuality());
   const level = useMotionQuality();
-  const info = QUALITIES.find((x) => x[0] === q);
+  const info = QUALITIES().find((x) => x[0] === q);
   return (
     <>
-      <SectionTitle>Qualidade das animações</SectionTitle>
-      <Chips>{QUALITIES.map(([v, l]) => <Chip key={v} label={l} active={q === v} onPress={() => { setQ(v); setMotionQuality(v); }} />)}</Chips>
+      <SectionTitle>{tLauncher('personalise.qualidade_animacoes')}</SectionTitle>
+      <Chips>{QUALITIES().map(([v, l]) => <Chip key={v} label={l} active={q === v} onPress={() => { setQ(v); setMotionQuality(v); }} />)}</Chips>
       {info && <T size={13} muted>{info[2]}</T>}
-      {q === 'auto' && <T size={13} muted accessibilityLiveRegion="polite">{`Neste momento: ${LEVEL_NAMES[level]}. ${motionAutoReason()}`}</T>}
+      {q === 'auto' && <T size={13} muted accessibilityLiveRegion="polite">{tLauncher('personalise.neste_momento', { v: LEVEL_NAMES[level], v2: motionAutoReason() })}</T>}
     </>
   );
 }
@@ -303,11 +305,11 @@ export function MotionSection() {
 const fmtDate = (iso: string | null) => {
   if (!iso) return '';
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('pt-PT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  return Number.isNaN(d.getTime()) ? '' : formatDate(d, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 };
 const fileDate = (name: string) => {
   const m = name.match(/(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})/);
-  return m ? `Cópia de ${Number(m[3])}/${Number(m[2])}/${m[1]}, ${m[4]}:${m[5]}` : name;
+  return m ? tLauncher('personalise.copia', { v: Number(m[3]), v2: Number(m[2]), v3: m[1], v4: m[4], v5: m[5] }) : name;
 };
 
 export function ConfigSection() {
@@ -325,21 +327,21 @@ export function ConfigSection() {
     try {
       const p = await parseConfig(body);
       setPreview(p);
-      if (!p.changes.length) setMsg('A configuração do ficheiro é igual à que tem agora. Não há nada para mudar.');
-    } catch (e) { setPreview(null); setMsg(e instanceof Error ? e.message : 'Não foi possível ler a configuração.'); }
+      if (!p.changes.length) setMsg(tLauncher('personalise.configuracao_ficheiro_igual_tem'));
+    } catch (e) { setPreview(null); setMsg(e instanceof Error ? e.message : tLauncher('personalise.nao_foi_possivel_ler')); }
   };
   const apply = async () => {
     if (!preview) return;
     try {
       await importConfig(preview);
-      setMsg(`Configuração importada: ${preview.changes.length} ${preview.changes.length === 1 ? 'mudança' : 'mudanças'}. Apps que não estão instaladas neste telefone ficam de fora até as instalar.`);
+      setMsg(tLauncher('personalise.configuracao_importada_apps_nao', { changesLength: preview.changes.length, v: preview.changes.length === 1 ? tLauncher('personalise.mudanca') : tLauncher('personalise.mudancas') }));
       setPreview(null); setText(''); clearPendingConfig(); refresh();
-    } catch { setMsg('A importação falhou a meio. Use Desfazer a importação para voltar ao que tinha.'); refresh(); }
+    } catch { setMsg(tLauncher('personalise.importacao_falhou_meio_use')); refresh(); }
   };
   return (
     <>
-      <SectionTitle>Exportar a configuração</SectionTitle>
-      <T size={14} muted>Um ficheiro JSON com as preferências, os ambientes, as páginas e os widgets. Vai:</T>
+      <SectionTitle>{tLauncher('personalise.exportar_configuracao')}</SectionTitle>
+      <T size={14} muted>{tLauncher('personalise.ficheiro_json_preferencias_ambientes')}</T>
       <View style={{ gap: 4 }}>
         {INCLUDED.map((x) => (
           <View key={x} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -348,61 +350,61 @@ export function ConfigSection() {
           </View>
         ))}
       </View>
-      <T size={13} muted>{EXCLUDED}</T>
-      <Button kind="accent" label="Partilhar o ficheiro" onPress={() => shareConfig().catch(() => setMsg('Não foi possível partilhar. Tente de novo.'))} />
-      <Button kind="ghost" label="Guardar no telefone" onPress={async () => { try { const n = await saveConfigFile(); setMsg(`Guardado como ${n}, na pasta de documentos do NOTHING.`); refresh(); } catch { setMsg('Não foi possível guardar o ficheiro. Verifique o espaço livre e tente de novo.'); } }} />
+      <T size={13} muted>{EXCLUDED()}</T>
+      <Button kind="accent" label={tLauncher('personalise.partilhar_ficheiro')} onPress={() => shareConfig().catch(() => setMsg(tLauncher('personalise.nao_foi_possivel_partilhar')))} />
+      <Button kind="ghost" label={tLauncher('personalise.guardar_telefone')} onPress={async () => { try { const n = await saveConfigFile(); setMsg(tLauncher('personalise.guardado_como_pasta_documentos', { n })); refresh(); } catch { setMsg(tLauncher('personalise.nao_foi_possivel_guardar')); } }} />
 
       {incoming && (
         <Card>
-          <T weight="600">Recebeu um ficheiro de configuração</T>
-          <T size={13} muted style={{ marginTop: 4 }}>Veja o que muda antes de aplicar.</T>
+          <T weight="600">{tLauncher('personalise.recebeu_ficheiro_configuracao')}</T>
+          <T size={13} muted style={{ marginTop: 4 }}>{tLauncher('personalise.veja_muda_antes_aplicar')}</T>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-            <Button kind="accent" label="Ver o que muda" style={{ flex: 1 }} onPress={async () => { try { await check(await readUri(incoming)); } catch { setMsg('Não foi possível abrir o ficheiro recebido.'); } }} />
-            <Button kind="ghost" label="Ignorar" style={{ flex: 1 }} onPress={() => clearPendingConfig()} />
+            <Button kind="accent" label={tLauncher('personalise.ver_muda')} style={{ flex: 1 }} onPress={async () => { try { await check(await readUri(incoming)); } catch { setMsg(tLauncher('personalise.nao_foi_possivel_abrir')); } }} />
+            <Button kind="ghost" label={tLauncher('personalise.ignorar')} style={{ flex: 1 }} onPress={() => clearPendingConfig()} />
           </View>
         </Card>
       )}
 
       {files.length > 0 && (
         <>
-          <SectionTitle>Cópias guardadas no telefone</SectionTitle>
+          <SectionTitle>{tLauncher('personalise.copias_guardadas_telefone')}</SectionTitle>
           <Card>
             {files.map((f) => (
-              <Row key={f} title={fileDate(f)} subtitle="Toque para ver o que muda"
-                right={<Pressable onPress={() => Alert.alert('Apagar esta cópia?', fileDate(f), [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: async () => { await deleteConfigFile(f).catch(() => {}); refresh(); } }])} accessibilityRole="button" accessibilityLabel={`Apagar ${fileDate(f)}`} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}>
-                  <T size={14} weight="600" style={{ color: theme.accent }}>Apagar</T>
+              <Row key={f} title={fileDate(f)} subtitle={tLauncher('personalise.toque_ver_muda')}
+                right={<Pressable onPress={() => Alert.alert(tLauncher('personalise.apagar_esta_copia'), fileDate(f), [{ text: tLauncher('personalise.cancelar'), style: 'cancel' }, { text: tLauncher('personalise.apagar_2'), style: 'destructive', onPress: async () => { await deleteConfigFile(f).catch(() => {}); refresh(); } }])} accessibilityRole="button" accessibilityLabel={tLauncher('personalise.apagar', { v: fileDate(f) })} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}>
+                  <T size={14} weight="600" style={{ color: theme.accent }}>{tLauncher('personalise.apagar_2')}</T>
                 </Pressable>}
-                onPress={async () => { try { await check(await readConfigFile(f)); } catch { setMsg('Não foi possível ler esta cópia.'); } }} />
+                onPress={async () => { try { await check(await readConfigFile(f)); } catch { setMsg(tLauncher('personalise.nao_foi_possivel_ler_2')); } }} />
             ))}
           </Card>
         </>
       )}
 
-      <SectionTitle>Importar</SectionTitle>
-      <T size={14} muted>Cole o conteúdo de um ficheiro de configuração, ou abra-o a partir das cópias guardadas. Antes de mudar alguma coisa, o NOTHING mostra o que muda e guarda uma cópia do actual para poder desfazer.</T>
-      <Field value={text} onChangeText={(t) => { setText(t); setPreview(null); }} placeholder="Cole aqui o conteúdo do ficheiro" multiline style={{ minHeight: 90 }} />
-      <Button kind="ghost" label="Ver o que muda" disabled={!text.trim()} onPress={() => check(text)} />
+      <SectionTitle>{tLauncher('personalise.importar')}</SectionTitle>
+      <T size={14} muted>{tLauncher('personalise.cole_conteudo_ficheiro_configuracao')}</T>
+      <Field value={text} onChangeText={(t) => { setText(t); setPreview(null); }} placeholder={tLauncher('personalise.cole_aqui_conteudo_ficheiro')} multiline style={{ minHeight: 90 }} />
+      <Button kind="ghost" label={tLauncher('personalise.ver_muda')} disabled={!text.trim()} onPress={() => check(text)} />
 
       {preview && preview.changes.length > 0 && (
         <>
-          <SectionTitle>O que muda</SectionTitle>
-          {!!preview.at && <T size={13} muted>{`Ficheiro criado a ${fmtDate(preview.at)}.`}</T>}
+          <SectionTitle>{tLauncher('personalise.muda')}</SectionTitle>
+          {!!preview.at && <T size={13} muted>{tLauncher('personalise.ficheiro_criado', { v: fmtDate(preview.at) })}</T>}
           <Card>
-            {preview.changes.map((c) => <Row key={c.key} title={c.label} subtitle={`Agora: ${c.from}. Depois: ${c.to}.`} />)}
+            {preview.changes.map((c) => <Row key={c.key} title={c.label} subtitle={tLauncher('personalise.agora_depois', { from: c.from, to: c.to })} />)}
           </Card>
-          {preview.ignored > 0 && <T size={13} muted>{`${preview.ignored} ${preview.ignored === 1 ? 'entrada ficou de fora' : 'entradas ficaram de fora'}: não são preferências ou não são válidas.`}</T>}
+          {preview.ignored > 0 && <T size={13} muted>{tLauncher('personalise.nao_sao_preferencias_ou', { ignored: preview.ignored, v: preview.ignored === 1 ? tLauncher('personalise.entrada_ficou_fora') : tLauncher('personalise.entradas_ficaram_fora') })}</T>}
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button kind="accent" label="Aplicar" style={{ flex: 1 }} onPress={apply} />
-            <Button kind="ghost" label="Cancelar" style={{ flex: 1 }} onPress={() => setPreview(null)} />
+            <Button kind="accent" label={tLauncher('personalise.aplicar')} style={{ flex: 1 }} onPress={apply} />
+            <Button kind="ghost" label={tLauncher('personalise.cancelar')} style={{ flex: 1 }} onPress={() => setPreview(null)} />
           </View>
         </>
       )}
 
       {undo && (
         <>
-          <SectionTitle>Desfazer</SectionTitle>
-          <Row title="Desfazer a importação" subtitle={`Volta à configuração de antes da importação de ${fmtDate(undo)}`}
-            onPress={async () => { const ok = await undoImport(); setMsg(ok ? 'Voltou à configuração de antes da importação.' : 'Não há importação para desfazer.'); refresh(); }} />
+          <SectionTitle>{tLauncher('personalise.desfazer')}</SectionTitle>
+          <Row title={tLauncher('personalise.desfazer_importacao')} subtitle={tLauncher('personalise.volta_configuracao_antes_importacao', { v: fmtDate(undo) })}
+            onPress={async () => { const ok = await undoImport(); setMsg(ok ? tLauncher('personalise.voltou_configuracao_antes_importacao') : tLauncher('personalise.nao_ha_importacao_desfazer')); refresh(); }} />
         </>
       )}
       {msg && <T size={13} muted accessibilityLiveRegion="polite">{msg}</T>}

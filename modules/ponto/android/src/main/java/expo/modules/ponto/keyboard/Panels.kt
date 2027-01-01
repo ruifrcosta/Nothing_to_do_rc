@@ -16,6 +16,8 @@ import android.widget.GridView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
+import expo.modules.ponto.Lingua
+import expo.modules.ponto.R
 
 /** Acções dos painéis de emojis e da área de transferência. */
 interface PanelHost {
@@ -39,7 +41,7 @@ private fun bottomBar(ctx: Context, p: Palette, host: PanelHost, middle: View?):
     setPadding(pad, pad, pad, pad)
     val abc = TextView(ctx).apply {
         text = "ABC"; gravity = Gravity.CENTER; setTextColor(p.specialText); textSize = 15f
-        background = pill(p.special, ctx.dp(10f).toFloat()); contentDescription = "Voltar às letras"
+        background = pill(p.special, ctx.dp(10f).toFloat()); contentDescription = Lingua.s(ctx, R.string.kb_voltar_letras)
         setOnClickListener { v -> host.onPanelHaptic(v); host.onPanelBack() }
     }
     addView(abc, LinearLayout.LayoutParams(ctx.dp(64f), ViewGroup.LayoutParams.MATCH_PARENT))
@@ -47,7 +49,7 @@ private fun bottomBar(ctx: Context, p: Palette, host: PanelHost, middle: View?):
     else addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
     val del = TextView(ctx).apply {
         text = "\u232B"; gravity = Gravity.CENTER; setTextColor(p.specialText); textSize = 18f
-        background = pill(p.special, ctx.dp(10f).toFloat()); contentDescription = "Apagar"
+        background = pill(p.special, ctx.dp(10f).toFloat()); contentDescription = Lingua.s(ctx, R.string.kb_apagar)
         setOnClickListener { v -> host.onPanelHaptic(v); host.onPanelDelete() }
     }
     addView(del, LinearLayout.LayoutParams(ctx.dp(64f), ViewGroup.LayoutParams.MATCH_PARENT))
@@ -84,10 +86,10 @@ class EmojiPanel(ctx: Context, private val p: Palette, private val host: PanelHo
         tabs.orientation = HORIZONTAL
         // Procurar: o teclado volta às letras e a faixa mostra os emojis que batem com o que se escreve.
         tabs.addView(TextView(ctx).apply {
-            text = "\uD83D\uDD0D"; gravity = Gravity.CENTER; textSize = 18f; contentDescription = "Procurar emojis"
+            text = "\uD83D\uDD0D"; gravity = Gravity.CENTER; textSize = 18f; contentDescription = Lingua.s(ctx, R.string.kb_procurar_emojis)
             setOnClickListener { v -> host.onPanelHaptic(v); host.onPanelSearch() }
         }, LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
-        val all = listOf("🕘" to "Recentes") + groups.map { it.icon to it.name }
+        val all = listOf("🕘" to Lingua.s(ctx, R.string.kb_recentes)) + groups.map { it.icon to it.name }
         for ((i, t) in all.withIndex()) {
             val tv = TextView(ctx).apply {
                 text = t.first; gravity = Gravity.CENTER; textSize = 18f; contentDescription = t.second
@@ -154,12 +156,12 @@ class ClipPanel(ctx: Context, private val p: Palette, private val host: PanelHos
             val pad = ctx.dp(12f)
             setPadding(pad, 0, ctx.dp(4f), 0)
             addView(TextView(ctx).apply {
-                text = "Área de transferência"; setTextColor(p.keyText); textSize = 15f; typeface = Typeface.DEFAULT_BOLD
+                text = Lingua.s(ctx, R.string.kb_area_transferencia); setTextColor(p.keyText); textSize = 15f; typeface = Typeface.DEFAULT_BOLD
             }, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             if (enabled) addView(TextView(ctx).apply {
-                text = "Limpar"; setTextColor(p.accent); textSize = 15f; gravity = Gravity.CENTER
+                text = Lingua.s(ctx, R.string.kb_limpar); setTextColor(p.accent); textSize = 15f; gravity = Gravity.CENTER
                 val pd = ctx.dp(10f); setPadding(pd, pd, pd, pd)
-                contentDescription = "Limpar o histórico da área de transferência"
+                contentDescription = Lingua.s(ctx, R.string.kb_limpar_historico)
                 setOnClickListener { v -> host.onPanelHaptic(v); KeyboardStore.clearClips(); reload() }
             })
         }

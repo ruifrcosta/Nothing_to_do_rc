@@ -14,6 +14,8 @@ import { sessionMinutes, sessionVolume } from '../logica/volume';
 import { BigButton, Hair, Label, Num, Panel, Pill, fmtInt, fmtKg } from './estilo';
 import { useStart } from './comum';
 import { quickRoutine } from './onboarding';
+import { tTreino } from '../i18n';
+import { formatDate } from '@nothing/core/i18n';
 
 const LETTER = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
@@ -49,18 +51,18 @@ export function Hoje({ onTab }: { onTab: (t: 'planos' | 'progresso' | 'exercicio
       {/* Herói: o que fazer agora. */}
       {w.active ? (
         <View style={{ gap: 16 }}>
-          <Label color={theme.accent}>Treino em curso</Label>
+          <Label color={theme.accent}>{tTreino('ui_hoje.treino_curso')}</Label>
           <Dot size={40} numberOfLines={2}>{w.active.name}</Dot>
-          <BigButton label="Continuar" onPress={() => go('workout', 'agora')} />
+          <BigButton label={tTreino('ui_hoje.continuar')} onPress={() => go('workout', 'agora')} />
         </View>
       ) : planned ? (
         <View style={{ gap: 12 }}>
-          <Label>{doneToday ? 'Hoje, já treinou' : 'Treino de hoje'}</Label>
+          <Label>{doneToday ? tTreino('ui_hoje.hoje_ja_treinou') : tTreino('ui_hoje.treino_hoje')}</Label>
           <Dot size={44} numberOfLines={2} accessibilityRole="header">{planned.name}</Dot>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-            <Pill label={`${planned.items.length} exercícios`} />
-            <Pill label={`cerca de ${estimateMin(planned.items)} min`} />
-            {planned.items.some((i) => i.group) && <Pill label="Com circuito" />}
+            <Pill label={tTreino('ui_hoje.exercicios', { itemsLength: planned.items.length })} />
+            <Pill label={tTreino('ui_hoje.cerca_min', { v: estimateMin(planned.items) })} />
+            {planned.items.some((i) => i.group) && <Pill label={tTreino('ui_hoje.circuito')} />}
           </View>
           <View style={{ gap: 8, marginTop: 4 }}>
             {planned.items.slice(0, 5).map((it, i) => (
@@ -70,35 +72,35 @@ export function Hoje({ onTab }: { onTab: (t: 'planos' | 'progresso' | 'exercicio
                 <T size={13} muted>{it.ex.kind === 'forca' ? `${it.sets} x ${it.reps}` : `${it.sets} x ${it.seconds >= 120 ? `${Math.round(it.seconds / 60)} min` : `${it.seconds} s`}`}</T>
               </View>
             ))}
-            {planned.items.length > 5 && <T size={13} muted>{`e mais ${planned.items.length - 5}`}</T>}
+            {planned.items.length > 5 && <T size={13} muted>{tTreino('ui_hoje.mais', { v: planned.items.length - 5 })}</T>}
           </View>
-          <BigButton label={doneToday ? 'Treinar outra vez' : 'Começar'} kind={doneToday ? 'ghost' : 'accent'} disabled={!planned.items.length} onPress={() => start(planned)} style={{ marginTop: 8 }} />
+          <BigButton label={doneToday ? tTreino('ui_hoje.treinar_outra_vez') : tTreino('ui_hoje.comecar')} kind={doneToday ? 'ghost' : 'accent'} disabled={!planned.items.length} onPress={() => start(planned)} style={{ marginTop: 8 }} />
         </View>
       ) : w.routines.length ? (
         <View style={{ gap: 12 }}>
-          <Label>Hoje</Label>
-          <Dot size={44}>{doneToday ? 'Treino feito' : 'Dia de descanso'}</Dot>
-          <T size={15} muted>{doneToday ? 'Bom trabalho. Descansar também faz parte.' : nextPlanned ? `Próximo treino: ${plannedFor(nextPlanned, w)!.name}, ${DIAS[new Date(nextPlanned + 'T12:00').getDay()]}.` : 'Nada marcado para hoje no plano.'}</T>
+          <Label>{tTreino('ui_hoje.hoje')}</Label>
+          <Dot size={44}>{doneToday ? tTreino('ui_hoje.treino_feito') : tTreino('ui_hoje.dia_descanso')}</Dot>
+          <T size={15} muted>{doneToday ? tTreino('ui_hoje.bom_trabalho_descansar_tambem') : nextPlanned ? tTreino('ui_hoje.proximo_treino', { name: plannedFor(nextPlanned, w)!.name, v: DIAS[new Date(nextPlanned + 'T12:00').getDay()] }) : tTreino('ui_hoje.nada_marcado_hoje_plano')}</T>
           <View style={{ flexDirection: 'row', gap: 12, marginTop: 8 }}>
-            <BigButton kind="solid" label="Treinar na mesma" onPress={() => onTab('planos')} style={{ flex: 1 }} />
-            <BigButton kind="ghost" label="Livre" onPress={() => start(null)} style={{ minWidth: 100 }} />
+            <BigButton kind="solid" label={tTreino('ui_hoje.treinar_mesma')} onPress={() => onTab('planos')} style={{ flex: 1 }} />
+            <BigButton kind="ghost" label={tTreino('ui_hoje.livre')} onPress={() => start(null)} style={{ minWidth: 100 }} />
           </View>
         </View>
       ) : (
         <View style={{ gap: 12 }}>
-          <Label>Comece hoje</Label>
-          <Dot size={44}>Primeiro treino</Dot>
-          <T size={15} muted>Um treino curto de corpo inteiro, ajustado ao que respondeu. Ou escolha um plano para a semana.</T>
-          <BigButton label="Treino rápido de 20 a 30 minutos" onPress={quick} style={{ marginTop: 8 }} />
-          <BigButton kind="ghost" label="Escolher um plano" onPress={() => onTab('planos')} />
+          <Label>{tTreino('ui_hoje.comece_hoje')}</Label>
+          <Dot size={44}>{tTreino('ui_hoje.primeiro_treino')}</Dot>
+          <T size={15} muted>{tTreino('ui_hoje.treino_curto_corpo_inteiro')}</T>
+          <BigButton label={tTreino('ui_hoje.treino_rapido_20_30')} onPress={quick} style={{ marginTop: 8 }} />
+          <BigButton kind="ghost" label={tTreino('ui_hoje.escolher_plano')} onPress={() => onTab('planos')} />
         </View>
       )}
 
       {/* Semana em pontos, sem pressão. */}
-      <Pressable onPress={() => { tap('select'); onTab('progresso'); }} accessibilityRole="button" accessibilityLabel={`Esta semana: ${streak.thisWeek} de ${streak.target} treinos. Ver progresso`} style={{ gap: 12 }}>
+      <Pressable onPress={() => { tap('select'); onTab('progresso'); }} accessibilityRole="button" accessibilityLabel={tTreino('ui_hoje.esta_semana_treinos_ver', { thisWeek: streak.thisWeek, target: streak.target })} style={{ gap: 12 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-          <Label>Esta semana</Label>
-          <T size={13} muted>{streak.weeks > 1 ? `${streak.weeks} semanas seguidas` : `${streak.thisWeek} de ${streak.target}`}</T>
+          <Label>{tTreino('ui_hoje.esta_semana')}</Label>
+          <T size={13} muted>{streak.weeks > 1 ? tTreino('ui_hoje.semanas_seguidas', { weeks: streak.weeks }) : `${streak.thisWeek} de ${streak.target}`}</T>
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           {week.map((x) => {
@@ -118,8 +120,8 @@ export function Hoje({ onTab }: { onTab: (t: 'planos' | 'progresso' | 'exercicio
       </Pressable>
 
       {adj.length > 0 && !w.active && (
-        <Panel onPress={() => go('workout', 'treinador')} label="Abrir o treinador">
-          <Label>Hoje o treinador propõe</Label>
+        <Panel onPress={() => go('workout', 'treinador')} label={tTreino('ui_hoje.abrir_treinador')}>
+          <Label>{tTreino('ui_hoje.hoje_treinador_propoe')}</Label>
           <View style={{ gap: 8, marginTop: 12 }}>
             {adj.map((a) => (
               <View key={a.uid} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
@@ -133,11 +135,11 @@ export function Hoje({ onTab }: { onTab: (t: 'planos' | 'progresso' | 'exercicio
 
       {last && (
         <View style={{ gap: 12 }}>
-          <Label>Último treino</Label>
+          <Label>{tTreino('ui_hoje.ultimo_treino')}</Label>
           <Pressable onPress={() => { tap(); go('workout', 'treino', { id: last.id }); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
             <View style={{ flex: 1, gap: 2 }}>
               <T size={16} weight="700" numberOfLines={1}>{last.name}</T>
-              <T size={13} muted>{new Date(last.startedAt).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}</T>
+              <T size={13} muted>{formatDate(new Date(last.startedAt), { weekday: 'long', day: 'numeric', month: 'long' })}</T>
             </View>
             <Num value={String(sessionMinutes(last))} unit="min" size={24} />
             <Num value={fmtInt(sessionVolume(last))} unit="kg" size={24} />
@@ -149,12 +151,12 @@ export function Hoje({ onTab }: { onTab: (t: 'planos' | 'progresso' | 'exercicio
       <Hair />
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Pressable onPress={() => { tap(); go('workout', 'treinador'); }} accessibilityRole="button" style={{ flex: 1, minHeight: 64, borderRadius: theme.r.m, borderWidth: 1, borderColor: theme.line, padding: 16, justifyContent: 'center' }}>
-          <T size={15} weight="700">Treinador</T>
-          <T size={12} muted>Perguntas e ajustes</T>
+          <T size={15} weight="700">{tTreino('ui_hoje.treinador')}</T>
+          <T size={12} muted>{tTreino('ui_hoje.perguntas_ajustes')}</T>
         </Pressable>
         <Pressable onPress={() => { tap(); go('workout', 'corpo'); }} accessibilityRole="button" style={{ flex: 1, minHeight: 64, borderRadius: theme.r.m, borderWidth: 1, borderColor: theme.line, padding: 16, justifyContent: 'center' }}>
-          <T size={15} weight="700">Peso e medidas</T>
-          <T size={12} muted>{w.body.length && bodyOk ? `${fmtKg(w.body[w.body.length - 1].kg)} kg` : 'Registar'}</T>
+          <T size={15} weight="700">{tTreino('ui_hoje.peso_medidas')}</T>
+          <T size={12} muted>{w.body.length && bodyOk ? `${fmtKg(w.body[w.body.length - 1].kg)} kg` : tTreino('ui_hoje.registar')}</T>
         </Pressable>
       </View>
     </View>

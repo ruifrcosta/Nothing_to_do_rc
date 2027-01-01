@@ -13,6 +13,7 @@ import { duration, levelFromDb, recordGesture, waveform, MAX_VOICE_SECONDS, type
 import { downloadAttachment, localCopy } from './media';
 import { Waveform } from './pecas';
 import type { Attachment } from './conteudo';
+import { tChat } from './i18n';
 
 export function VoiceRecorder({ onDone, onError }: { onDone: (v: { uri: string; size: number; seconds: number; bars: number[] }) => void; onError: (msg: string) => void }) {
   const { theme } = useTheme();
@@ -86,18 +87,18 @@ export function VoiceRecorder({ onDone, onError }: { onDone: (v: { uri: string; 
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
           <T size={14} weight="700">{duration(secs)}</T>
           {mode === 'holding' ? (
-            <T size={12} muted style={{ flex: 1 }}>{gesture === 'cancelar' ? 'Solte para cancelar' : 'Deslize para a esquerda para cancelar, para cima para trancar'}</T>
+            <T size={12} muted style={{ flex: 1 }}>{gesture === 'cancelar' ? tChat('voz.solte_cancelar') : tChat('voz.deslize_esquerda_cancelar_cima')}</T>
           ) : (
             <View style={{ flexDirection: 'row', gap: 12, flex: 1, justifyContent: 'flex-end' }}>
-              <Pressable onPress={() => finish(false)} accessibilityRole="button"><T size={14} weight="700" muted>Cancelar</T></Pressable>
-              <Pressable onPress={() => finish(true)} accessibilityRole="button"><T size={14} weight="700" style={{ color: theme.accent }}>Enviar</T></Pressable>
+              <Pressable onPress={() => finish(false)} accessibilityRole="button"><T size={14} weight="700" muted>{tChat('voz.cancelar')}</T></Pressable>
+              <Pressable onPress={() => finish(true)} accessibilityRole="button"><T size={14} weight="700" style={{ color: theme.accent }}>{tChat('voz.enviar')}</T></Pressable>
             </View>
           )}
         </View>
       )}
       <Animated.View {...pan.panHandlers} style={{ transform: [{ scale: pulse }] }}
-        accessible accessibilityRole="button" accessibilityLabel="Gravar nota de voz" accessibilityHint="Toque sem soltar para gravar. Deslize para a esquerda para cancelar ou para cima para trancar."
-        accessibilityActions={[{ name: 'activate', label: 'Começar a gravar com as mãos livres' }]}
+        accessible accessibilityRole="button" accessibilityLabel={tChat('voz.gravar_nota_voz')} accessibilityHint={tChat('voz.toque_sem_soltar_gravar')}
+        accessibilityActions={[{ name: 'activate', get label() { return tChat('voz.comecar_gravar_maos_livres'); } }]}
         onAccessibilityAction={async () => { if (mode === 'idle') { setMode('locked'); await start(); } }}>
         <View style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: mode !== 'idle' ? theme.accent : theme.card, borderWidth: 1, borderColor: theme.line }}>
           <View style={{ width: 12, height: 18, borderRadius: 6, borderWidth: 2, borderColor: mode !== 'idle' ? theme.accentInk : theme.ink }} />
@@ -131,7 +132,7 @@ export function VoicePlayer({ a, conversationId, color }: { a: Attachment; conve
   const progress = total ? (st.currentTime ?? 0) / total : 0;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minWidth: 220 }}>
-      <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={st.playing ? 'Pausa' : 'Ouvir nota de voz'} hitSlop={6} style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.accent }}>
+      <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={st.playing ? tChat('voz.pausa') : tChat('voz.ouvir_nota_voz')} hitSlop={6} style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.accent }}>
         <T size={14} weight="700" style={{ color: theme.accentInk }}>{busy ? '...' : st.playing ? 'II' : '▶'}</T>
       </Pressable>
       <View style={{ flex: 1, gap: 2 }}>

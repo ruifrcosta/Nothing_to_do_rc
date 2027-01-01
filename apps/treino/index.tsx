@@ -28,6 +28,8 @@ import { ExerciseScreen, SessionScreen } from './ui/circuito';
 import './ponte';
 import './metrics';
 import './tools';
+import { tTreino } from './i18n';
+import { formatDate } from '@nothing/core/i18n';
 
 const TITLES: Record<TabKey, string> = { hoje: 'Treino', planos: 'Planos', exercicios: 'Exercícios', progresso: 'Progresso' };
 const SUBS: Record<TabKey, string> = {
@@ -40,7 +42,7 @@ function TreinoHome() {
   const w = useWorkout();
   const [tab, setTab] = useRouteState<TabKey>('tab', 'hoje');
   const [skipped, setSkipped] = useRouteState<boolean>('ob', false);
-  if (!w.ready) return <Screen title="Treino"><SkeletonList /></Screen>;
+  if (!w.ready) return <Screen title={tTreino('index.treino')}><SkeletonList /></Screen>;
   // Perguntas iniciais só para quem ainda não tem nada; quem vem da versão 1 entra directo.
   if (!w.perfil.feito && !w.routines.length && !w.sessions.length && !skipped) return <Onboarding onDone={() => setSkipped(true)} />;
   const bottom = TAB_H + Math.max(8, insets.bottom);
@@ -67,15 +69,16 @@ function TreinoCard() {
   const s = weeklyStreak(days, w.prefs.weeklyTarget ?? 3);
   return (
     <Card onPress={() => go('workout', w.active ? 'agora' : 'index')}>
-      <T size={12} muted weight="600">Treino</T>
-      <Dot size={24} numberOfLines={1} style={{ marginTop: 4 }}>{w.active ? 'Treino em curso' : planned ? planned.name : 'Dia de descanso'}</Dot>
-      <T size={13} muted>{`${s.thisWeek} de ${s.target} esta semana${s.weeks > 1 ? `, ${s.weeks} semanas seguidas` : ''}`}</T>
+      <T size={12} muted weight="600">{tTreino('index.treino')}</T>
+      <Dot size={24} numberOfLines={1} style={{ marginTop: 4 }}>{w.active ? tTreino('index.treino_curso') : planned ? planned.name : tTreino('index.dia_descanso')}</Dot>
+      <T size={13} muted>{tTreino('index.esta_semana', { thisWeek: s.thisWeek, target: s.target, v: s.weeks > 1 ? tTreino('index.semanas_seguidas', { weeks: s.weeks }) : '' })}</T>
     </Card>
   );
 }
 
 registerModule({
   id: 'workout',
+  en: { title: "Workout", tagline: "Plans, guided sessions, records and a coach" },
   title: 'Treino',
   glyph: 'T',
   tagline: 'Planos, sessão guiada, recordes e treinador',
@@ -96,7 +99,7 @@ registerModule({
       ...w.routines.filter((r) => r.name.toLowerCase().includes(n)).map((r) => ({ id: r.id, moduleId: 'workout', title: r.name, subtitle: `Rotina, ${r.items.length} exercícios`, screen: 'rotina', params: { id: r.id } })),
       ...CATALOGO.filter((e) => e.nome.toLowerCase().includes(n)).slice(0, 6).map((e) => ({ id: e.id, moduleId: 'workout', title: e.nome, subtitle: 'Exercício', screen: 'exercicio', params: { id: e.id } })),
       ...PLANS.filter((p) => p.name.toLowerCase().includes(n)).map((p) => ({ id: p.id, moduleId: 'workout', title: p.name, subtitle: 'Circuito guiado', screen: 'session', params: { planId: p.id } })),
-      ...w.sessions.filter((s) => s.name.toLowerCase().includes(n)).slice(-3).reverse().map((s) => ({ id: s.id, moduleId: 'workout', title: s.name, subtitle: `Treino de ${new Date(s.startedAt).toLocaleDateString('pt-PT')}`, screen: 'treino', params: { id: s.id } })),
+      ...w.sessions.filter((s) => s.name.toLowerCase().includes(n)).slice(-3).reverse().map((s) => ({ id: s.id, moduleId: 'workout', title: s.name, subtitle: `Treino de ${formatDate(new Date(s.startedAt), { day: 'numeric', month: 'long', year: 'numeric' })}`, screen: 'treino', params: { id: s.id } })),
     ];
   },
   sources: [

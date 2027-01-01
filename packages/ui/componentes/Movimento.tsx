@@ -3,6 +3,7 @@ import { Animated, Pressable, type StyleProp, type TextStyle, type ViewStyle } f
 import { useCountUp, useHeroFade, usePressScale, useStagger } from '../motion';
 import { withTap } from './toque';
 import { Dot, T } from './Texto';
+import { formatNumber } from '@nothing/core/i18n';
 
 /** Item de lista com entrada em cascata: passe a posição (0, 1, 2...). Só os primeiros esperam. */
 export function Stagger({ index, children, style }: { index: number; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
@@ -19,7 +20,7 @@ export function HeroFade({ id, children, style }: { id: string | number | null |
 /** Número que conta até ao valor novo. format recebe o valor intermédio (por omissão, inteiro com espaço nos milhares). */
 export function CountUp({ value, format, size = 16, muted, weight, dot, style }: { value: number; format?: (n: number) => string; size?: number; muted?: boolean; weight?: TextStyle['fontWeight']; dot?: boolean; style?: StyleProp<TextStyle> }) {
   const n = useCountUp(value);
-  const text = format ? format(n) : Math.round(n).toLocaleString('pt-PT');
+  const text = format ? format(n) : formatNumber(Math.round(n));
   return dot ? <Dot size={size} style={style}>{text}</Dot> : <T size={size} muted={muted} weight={weight} style={style}>{text}</T>;
 }
 

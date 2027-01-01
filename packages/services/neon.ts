@@ -8,6 +8,7 @@
 // O JWT dura 15 minutos: vem no cabeçalho set-auth-jwt de GET /get-session, ou de GET /token.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { env } from '@nothing/core/env';
+import { tServicos } from './i18n';
 
 const AUTH = env.neonAuthUrl.replace(/\/+$/, '');
 const API = env.neonDataApiUrl.replace(/\/+$/, '');
@@ -24,7 +25,7 @@ export class ChatError extends Error {
   }
 }
 
-export const OFFLINE_TEXT = 'Sem ligação à internet. As mensagens ficam guardadas e pode tentar de novo quando a ligação voltar.';
+export const OFFLINE_TEXT = (): string => tServicos('neon.sem_ligacao');
 
 let bearer: string | null | undefined;
 let jwt: { token: string; exp: number } | null = null;
@@ -47,7 +48,7 @@ async function request(url: string, init: RequestInit = {}): Promise<Response> {
   try {
     return await fetch(url, { ...init, signal: ctrl.signal, credentials: 'include' });
   } catch {
-    throw new ChatError(OFFLINE_TEXT, 'offline');
+    throw new ChatError(OFFLINE_TEXT(), 'offline');
   } finally {
     clearTimeout(timer);
   }

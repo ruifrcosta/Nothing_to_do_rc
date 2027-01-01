@@ -254,7 +254,7 @@ object AdBlock {
             if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
             "ok"
         } catch (e: Exception) {
-            lastError = "O Android não deixou ligar o bloqueio agora. Abra o NOTHING e tente de novo."
+            lastError = Lingua.s(ctx, R.string.adblock_erro_android)
             "error"
         }
     }
@@ -323,15 +323,15 @@ class AdBlockVpnService : VpnService() {
     }
 
     private fun begin() {
-        if (prepare(this) != null) { shutdown("Falta autorizar a VPN do NOTHING. Abra o bloqueio de anúncios e ligue de novo."); return }
+        if (prepare(this) != null) { shutdown(Lingua.s(this, R.string.adblock_erro_autorizar)); return }
         AdBlock.lastError = null
         stopping = false
         AdBlock.ensureLoaded(this)
         val fd = try { builder().establish() } catch (e: Exception) { null }
-        if (fd == null) { shutdown("O Android recusou a VPN do NOTHING. Confirme que nenhuma outra VPN está ligada."); return }
+        if (fd == null) { shutdown(Lingua.s(this, R.string.adblock_erro_recusou)); return }
         tun = fd
         val pipe = try { Os.pipe() } catch (e: ErrnoException) { null }
-        if (pipe == null) { shutdown("Não foi possível iniciar o bloqueio. Tente de novo."); return }
+        if (pipe == null) { shutdown(Lingua.s(this, R.string.adblock_erro_iniciar)); return }
         wake = pipe
         val r = DnsRelay(
             AdBlock.filter,
@@ -352,7 +352,7 @@ class AdBlockVpnService : VpnService() {
 
     private fun builder(): Builder {
         val b = Builder()
-            .setSession("NOTHING: bloqueio de anúncios")
+            .setSession(Lingua.s(this, R.string.adblock_sessao))
             .setMtu(MTU)
             .addAddress(V4_CLIENT, 24)
             .addDnsServer(V4_DNS)
@@ -407,33 +407,29 @@ class AdBlockVpnService : VpnService() {
 
     private fun channel() {
         val nm = getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Bloqueio de anúncios", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Aviso permanente enquanto o bloqueio de anúncios por DNS está ligado"
-                setShowBadge(false)
-            })
-        }
+        // Created every time: Android keeps the settings and only updates the name, so it follows the language.
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, Lingua.s(this, R.string.adblock_canal), NotificationManager.IMPORTANCE_LOW).apply {
+            description = Lingua.s(this@AdBlockVpnService, R.string.adblock_canal_desc)
+            setShowBadge(false)
+        })
     }
 
     private fun notification(today: Long): Notification {
         val open = AdBlock.openIntent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val stop = Intent(this, AdBlockVpnService::class.java).setAction(AdBlock.ACTION_STOP)
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        val text = when (today) {
-            0L -> "Nenhum pedido bloqueado hoje"
-            1L -> "1 pedido bloqueado hoje"
-            else -> "$today pedidos bloqueados hoje"
-        }
+        val text = if (today == 0L) Lingua.s(this, R.string.adblock_nenhum_hoje)
+            else Lingua.q(this, R.plurals.adblock_bloqueados_hoje, today.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), today.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_tile_adblock)
-            .setContentTitle("Bloqueio de anúncios ligado")
+            .setContentTitle(Lingua.s(this, R.string.adblock_ligado))
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setCategory(Notification.CATEGORY_SERVICE)
             .setContentIntent(PendingIntent.getActivity(this, 7411, open, flags))
-            .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_tile_adblock), "Desligar", PendingIntent.getService(this, 7412, stop, flags)).build())
+            .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_tile_adblock), Lingua.s(this, R.string.adblock_desligar), PendingIntent.getService(this, 7412, stop, flags)).build())
             .build()
     }
 
@@ -477,7 +473,7 @@ class AdBlockVpnService : VpnService() {
     /** Outra VPN ligou-se, ou a pessoa desligou a do NOTHING nas definições do Android. */
     override fun onRevoke() {
         AdBlock.setEnabled(this, false)
-        shutdown("O bloqueio desligou-se porque outra VPN foi ligada ou a VPN do NOTHING foi desligada no Android.")
+        shutdown(Lingua.s(this, R.string.adblock_erro_outra_vpn))
         super.onRevoke()
     }
 

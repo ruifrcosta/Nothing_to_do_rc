@@ -12,6 +12,8 @@ import { readEvents } from '@nothing/app-agenda';
 import { getPlace } from '@nothing/services/geo/location';
 import { describe, getWeather } from '@nothing/services/geo/weather';
 import { QUOTES, dayIndex } from '@nothing/services/offline';
+import { tLauncher } from './i18n';
+import { formatTime } from '@nothing/core/i18n';
 
 /* Ecrã de bloqueio dinâmico: a imagem do bloqueio é refeita quando a informação do dia muda. */
 
@@ -51,18 +53,18 @@ async function lockItems() {
       const e = r.events.find((x) => x.end.getTime() > Date.now());
       if (e) {
         const today = e.start.toDateString() === new Date().toDateString();
-        const when = e.allDay ? (today ? 'Hoje' : 'Amanhã') : `${today ? 'Hoje' : 'Amanhã'}, ${e.start.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`;
-        items.push({ label: `Agenda, ${when}`, text: e.title });
+        const when = e.allDay ? (today ? tLauncher('d_system.hoje') : tLauncher('d_system.amanha')) : `${today ? tLauncher('d_system.hoje') : tLauncher('d_system.amanha')}, ${formatTime(e.start)}`;
+        items.push({ label: tLauncher('d_system.agenda', { when }), text: e.title });
       }
     }
   } catch {}
   try {
     const p = await getPlace();
     const w = await getWeather(p.lat, p.lon);
-    items.push({ label: 'Tempo', text: `${Math.round(w.temp)} graus, ${describe(w.code).toLowerCase()}. Máxima ${Math.round(w.max)}, mínima ${Math.round(w.min)}.` });
+    items.push({ get label() { return tLauncher('d_system.tempo'); }, text: tLauncher('d_system.graus_maxima_minima', { Math: Math.round(w.temp), v: describe(w.code).toLowerCase(), Math2: Math.round(w.max), Math3: Math.round(w.min) }) });
   } catch {}
   const q = QUOTES[dayIndex(QUOTES.length)];
-  items.push({ label: 'Frase do dia', text: `${q.text} ${q.author}` });
+  items.push({ get label() { return tLauncher('d_system.frase_dia'); }, text: `${q.text} ${q.author}` });
   return items;
 }
 

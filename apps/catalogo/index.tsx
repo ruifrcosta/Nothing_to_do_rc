@@ -271,6 +271,7 @@ function CatalogCard() {
 
 registerModule({
   id: 'catalog',
+  en: { title: "APIs", tagline: "The whole public-apis catalogue, with search and saved items" },
   hidden: true,
   title: 'APIs',
   glyph: 'X',

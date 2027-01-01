@@ -15,6 +15,7 @@ import { ensureMic, hear, MIC_TEXT, errorCode, voiceErrorText } from '../apps/as
 import { GeneratedWidget } from './GeneratedWidget';
 import { COMO_JUNTAR, podeJuntarAoInicio, porNoInicio } from './inicio';
 import { caps } from './pecas';
+import { tLauncher } from '../i18n';
 
 /*
  * Criar widget por pedido: a pessoa escreve ou diz o que quer ver e a pré-visualização muda enquanto escreve (regras,
@@ -94,8 +95,8 @@ export function CriarSheet({ visivel, aoFechar, pedidoInicial, guardado }: Props
     try {
       const g = await gerar(pedido, catalogoActual(), { modelo: (m, s, n) => structured(m as ChatMsg[], s, n), preferirModelo: true });
       setGen(g); setEspec(g.espec); setSel(null); setGuardadoId(null); editadoAMao.current = false;
-      if (g.origem === 'regras') setNota('O modelo não deu uma resposta válida: fica a versão por regras.');
-    } catch { setNota('O modelo não respondeu. Fica a versão por regras.'); }
+      if (g.origem === 'regras') setNota(tLauncher('gerador_criar.modelo_nao_deu_resposta'));
+    } catch { setNota(tLauncher('gerador_criar.modelo_nao_respondeu_fica')); }
     finally { setACompor(false); }
   };
 
@@ -130,13 +131,13 @@ export function CriarSheet({ visivel, aoFechar, pedidoInicial, guardado }: Props
   const porInicio = async () => {
     if (!espec) return;
     const id = await guardar();
-    if (podeJuntarAoInicio() && (await porNoInicio(espec, { guardado: id ?? undefined, pedido }))) { tap('success'); setNota('Está no ecrã inicial.'); aoFechar(); return; }
+    if (podeJuntarAoInicio() && (await porNoInicio(espec, { guardado: id ?? undefined, pedido }))) { tap('success'); setNota(tLauncher('gerador_criar.esta_ecra_inicial')); aoFechar(); return; }
     setNota(COMO_JUNTAR);
   };
 
   const partilhar = async () => {
     if (!espec) return;
-    try { await Share.share({ message: `${espec.titulo}\nWidget do FDAIE: cole este código em Ecrã por pedido, Colar código.\n${codigoDe(espec)}` }); } catch {}
+    try { await Share.share({ message: tLauncher('gerador_criar.widget_fdaie_cole_este', { titulo: espec.titulo, v: codigoDe(espec) }) }); } catch {}
   };
 
   // Pré-visualização à escala da grelha do início (4 colunas, células quadradas).
@@ -151,14 +152,14 @@ export function CriarSheet({ visivel, aoFechar, pedidoInicial, guardado }: Props
     <Sheet visible={visivel} onClose={aoFechar}>
       <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 16, paddingBottom: 8 }}>
         <View style={{ gap: 2 }}>
-          <T size={20} weight="600" accessibilityRole="header">{guardado ? 'Ajustar widget' : 'Criar widget por pedido'}</T>
-          <T size={13} muted>Descreva o que quer ver. O widget usa os seus dados, no telefone.</T>
+          <T size={20} weight="600" accessibilityRole="header">{guardado ? tLauncher('gerador_criar.ajustar_widget') : tLauncher('gerador_criar.criar_widget_pedido')}</T>
+          <T size={13} muted>{tLauncher('gerador_criar.descreva_quer_ver_widget')}</T>
         </View>
 
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
-          <Field containerStyle={{ flex: 1 }} value={pedido} onChangeText={escrever} placeholder={aOuvir ? 'A ouvir' : 'Por exemplo: jejum e água lado a lado'} multiline maxLength={300}
-            returnKeyType="done" blurOnSubmit onSubmitEditing={() => { if (!espec && modeloPronto) comModelo(); }} accessibilityLabel="O que quer ver no widget" />
-          <Pressable onPress={() => { ouvir().catch(() => {}); }} accessibilityRole="button" accessibilityLabel={aOuvir ? 'A ouvir' : 'Dizer o pedido'} accessibilityState={{ busy: aOuvir }}
+          <Field containerStyle={{ flex: 1 }} value={pedido} onChangeText={escrever} placeholder={aOuvir ? tLauncher('gerador_criar.ouvir') : tLauncher('gerador_criar.exemplo_jejum_agua_lado')} multiline maxLength={300}
+            returnKeyType="done" blurOnSubmit onSubmitEditing={() => { if (!espec && modeloPronto) comModelo(); }} accessibilityLabel={tLauncher('gerador_criar.quer_ver_widget')} />
+          <Pressable onPress={() => { ouvir().catch(() => {}); }} accessibilityRole="button" accessibilityLabel={aOuvir ? tLauncher('gerador_criar.ouvir') : tLauncher('gerador_criar.dizer_pedido')} accessibilityState={{ busy: aOuvir }}
             style={({ pressed }) => ({ width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: aOuvir ? theme.accent : pressed ? theme.line : theme.card, borderWidth: aOuvir ? 0 : 1, borderColor: theme.line })}>
             <Microfone cor={aOuvir ? theme.accentInk : theme.ink} />
           </Pressable>
@@ -166,18 +167,18 @@ export function CriarSheet({ visivel, aoFechar, pedidoInicial, guardado }: Props
 
         {!pedido.trim() && sugestoes.map((s) => (
           <View key={s.chave} style={{ borderRadius: theme.r.m, borderWidth: 1, borderColor: theme.accent, padding: 16, gap: 8 }}>
-            <T size={11} style={[caps, { color: theme.accent }]}>Sugestão para si</T>
+            <T size={11} style={[caps, { color: theme.accent }]}>{tLauncher('gerador_criar.sugestao_si')}</T>
             <T size={14}>{s.motivo}</T>
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Chip label={`Criar: ${s.pedido}`} onPress={() => escrever(s.pedido)} />
-              <Chip label="Agora não" onPress={() => { dispensarSugestao(s.chave).catch(() => {}); setSugestoes((l) => l.filter((x) => x.chave !== s.chave)); }} />
+              <Chip label={tLauncher('gerador_criar.criar', { pedido: s.pedido })} onPress={() => escrever(s.pedido)} />
+              <Chip label={tLauncher('gerador_criar.agora_nao')} onPress={() => { dispensarSugestao(s.chave).catch(() => {}); setSugestoes((l) => l.filter((x) => x.chave !== s.chave)); }} />
             </View>
           </View>
         ))}
 
         {!pedido.trim() ? (
           <View style={{ gap: 8 }}>
-            <T size={11} muted style={caps}>Experimente</T>
+            <T size={11} muted style={caps}>{tLauncher('gerador_criar.experimente')}</T>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{EXEMPLOS.map((e) => <Chip key={e} label={e} onPress={() => escrever(e)} />)}</View>
           </View>
         ) : null}
@@ -185,27 +186,27 @@ export function CriarSheet({ visivel, aoFechar, pedidoInicial, guardado }: Props
         {espec && dim ? (
           <View style={{ gap: 12 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <T size={11} muted style={caps}>{ajustar ? 'Toque numa peça para a ajustar' : `Pré-visualização, ${espec.tamanho.w} x ${espec.tamanho.h}`}</T>
+              <T size={11} muted style={caps}>{ajustar ? tLauncher('gerador_criar.toque_numa_peca_ajustar') : tLauncher('gerador_criar.pre_visualizacao_x', { w: espec.tamanho.w, h: espec.tamanho.h })}</T>
               <Pressable onPress={() => { tap('select'); setAjustar((a) => !a); setSel(null); }} accessibilityRole="button" accessibilityState={{ selected: ajustar }} hitSlop={8} style={{ minHeight: 32, justifyContent: 'center' }}>
-                <T size={13} weight="600" style={{ color: ajustar ? theme.accent : theme.ink }}>{ajustar ? 'Concluir' : 'Ajustar'}</T>
+                <T size={13} weight="600" style={{ color: ajustar ? theme.accent : theme.ink }}>{ajustar ? tLauncher('gerador_criar.concluir') : tLauncher('gerador_criar.ajustar')}</T>
               </Pressable>
             </View>
             <Grelha largura={largura} celula={celula} gap={gap} linhas={espec.tamanho.h}>
               <GeneratedWidget spec={espec} size={dim} edicao={ajustar ? { seleccionado: sel, aoTocar: setSel } : undefined} />
             </Grelha>
             {gen && (gen.entendidos.length || gen.avisos.length) && !editadoAMao.current ? (
-              <T size={12} muted>{[gen.entendidos.length ? `Percebi: ${gen.entendidos.join(', ')}.` : '', gen.origem === 'modelo' ? 'Composto com o modelo do telefone.' : '', ...gen.avisos.slice(0, 2)].filter(Boolean).join(' ')}</T>
+              <T size={12} muted>{[gen.entendidos.length ? tLauncher('gerador_criar.percebi', { entendidos: gen.entendidos.join(', ') }) : '', gen.origem === 'modelo' ? tLauncher('gerador_criar.composto_modelo_telefone') : '', ...gen.avisos.slice(0, 2)].filter(Boolean).join(' ')}</T>
             ) : null}
           </View>
         ) : pedido.trim() && gen ? (
           <View style={{ gap: 8, paddingVertical: 8 }}>
-            <T size={14}>{gen.avisos[0] ?? 'Não percebi o que mostrar.'}</T>
-            {!modeloPronto ? <T size={12} muted>Com o modelo do FDAIE instalado, pedidos livres também funcionam.</T> : null}
+            <T size={14}>{gen.avisos[0] ?? tLauncher('gerador_criar.nao_percebi_mostrar')}</T>
+            {!modeloPronto ? <T size={12} muted>{tLauncher('gerador_criar.modelo_fdaie_instalado_pedidos')}</T> : null}
           </View>
         ) : null}
 
         {modeloPronto && pedido.trim() && !editadoAMao.current ? (
-          <Button kind="ghost" label={aCompor ? 'A compor com o modelo' : 'Compor com o modelo do telefone'} onPress={comModelo} disabled={aCompor} />
+          <Button kind="ghost" label={aCompor ? tLauncher('gerador_criar.compor_modelo') : tLauncher('gerador_criar.compor_modelo_telefone')} onPress={comModelo} disabled={aCompor} />
         ) : null}
 
         {ajustar && espec && cat ? (
@@ -219,10 +220,10 @@ export function CriarSheet({ visivel, aoFechar, pedidoInicial, guardado }: Props
                 {metricasPossiveis(peca, cat).length ? (
                   <Chips>{metricasPossiveis(peca, cat).slice(0, 10).map((m) => <Chip key={m.id} label={m.label} onPress={() => { const n = mudarMetrica(peca, m.id, cat); if (n) mudar((e) => aplicar(e, sel!, n, cat)); }} />)}</Chips>
                 ) : null}
-                <Chip label="Retirar esta peça" onPress={() => { mudar((e) => aplicar(e, sel!, null, cat)); setSel(null); }} />
+                <Chip label={tLauncher('gerador_criar.retirar_esta_peca')} onPress={() => { mudar((e) => aplicar(e, sel!, null, cat)); setSel(null); }} />
               </>
-            ) : <T size={13} muted>Toque numa peça da pré-visualização.</T>}
-            <T size={11} muted style={caps}>Tamanho</T>
+            ) : <T size={13} muted>{tLauncher('gerador_criar.toque_numa_peca_pre')}</T>}
+            <T size={11} muted style={caps}>{tLauncher('gerador_criar.tamanho')}</T>
             <Chips>{tamanhosPossiveis(espec.raiz).map((t) => <Chip key={`${t.w}x${t.h}`} label={`${t.w} x ${t.h}`} active={espec.tamanho.w === t.w && espec.tamanho.h === t.h} onPress={() => mudar((e) => mudarTamanho(e, t, cat))} />)}</Chips>
           </View>
         ) : null}
@@ -231,12 +232,12 @@ export function CriarSheet({ visivel, aoFechar, pedidoInicial, guardado }: Props
 
         {espec ? (
           <View style={{ gap: 8 }}>
-            <Button kind="accent" label="Pôr no ecrã inicial" onPress={() => { porInicio().catch(() => {}); }} />
+            <Button kind="accent" label={tLauncher('gerador_criar.ecra_inicial')} onPress={() => { porInicio().catch(() => {}); }} />
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Button style={{ flex: 1 }} kind="ghost" label={guardadoId ? 'Guardado' : 'Guardar'} disabled={!!guardadoId} onPress={() => { guardar().then(() => { tap('success'); setNota('Guardado na biblioteca.'); }).catch(() => {}); }} />
-              <Button style={{ flex: 1 }} kind="ghost" label="Partilhar" onPress={() => { partilhar().catch(() => {}); }} />
+              <Button style={{ flex: 1 }} kind="ghost" label={guardadoId ? tLauncher('gerador_criar.guardado') : tLauncher('gerador_criar.guardar')} disabled={!!guardadoId} onPress={() => { guardar().then(() => { tap('success'); setNota(tLauncher('gerador_criar.guardado_biblioteca')); }).catch(() => {}); }} />
+              <Button style={{ flex: 1 }} kind="ghost" label={tLauncher('gerador_criar.partilhar')} onPress={() => { partilhar().catch(() => {}); }} />
             </View>
-            <T size={11.5} muted>O código partilhado leva só a forma do widget, nunca os seus dados.</T>
+            <T size={11.5} muted>{tLauncher('gerador_criar.codigo_partilhado_leva_so')}</T>
           </View>
         ) : null}
       </ScrollView>

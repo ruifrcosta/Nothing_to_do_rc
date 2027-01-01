@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { AppState } from 'react-native';
 import { setAudioModeAsync, useAudioPlayer, type AudioStatus } from 'expo-audio';
 import { load, save } from './storage';
+import { tComum } from './i18n/comum';
 import { fadeVolume, indexAfterMove, queueAppend, queueInsertNext, queueMove, queueRemove, retryDelay } from './playerLogic';
 
 export type TrackKind = 'radio' | 'track' | 'podcast' | 'book' | 'story';
@@ -330,7 +331,7 @@ function PlayerOwner({ children }: { children: React.ReactNode }) {
       if (autoplay) player.play();
       if (fresh) getListenHistory().then((h) => save('player:history', [t, ...h.filter((x) => x.id !== t.id)].slice(0, 50))).catch(() => {});
     } catch {
-      setError('Este endereço não pode ser reproduzido aqui.');
+      setError(tComum('erro.leitor_endereco'));
     }
   }, [player, cancelRetry, setVolume]);
 
@@ -472,7 +473,7 @@ function PlayerOwner({ children }: { children: React.ReactNode }) {
       }
       wantPlay.current = true;
       player.play();
-    } catch { setError('O leitor não respondeu. Tente de novo.'); }
+    } catch { setError(tComum('erro.leitor_sem_resposta')); }
   }, [player, rememberPosition, cancelRetry, load_]);
   const seekBy = useCallback((s: number) => { player.seekTo(Math.max(0, progressValue.position + s)).catch(() => {}); }, [player]);
   const seekTo = useCallback((s: number) => {

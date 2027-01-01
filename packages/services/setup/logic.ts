@@ -4,6 +4,7 @@
  * cada um, o que cada app autónoma precisa, quando o assistente abre sozinho e quando o aviso do início aparece.
  * A leitura do telefone fica em native.ts; os ecrãs em ui.tsx.
  */
+import { tSetup, type SetupKey } from './i18n';
 
 export type SetupId =
   | 'ecra_inicial' | 'notificacoes' | 'definicoes_restritas' | 'acesso_notificacoes' | 'acessibilidade'
@@ -21,34 +22,47 @@ export const ORDER: SetupId[] = [
   'bluetooth', 'saude_connect', 'instalar_apps', 'vpn', 'centro_proprio', 'modelo',
 ];
 
+/** Steps of the wizard: the setup steps plus the language, which comes first on the first run. */
+export type WizardStep = SetupId | 'lingua';
+
 export type Importance = 'essencial' | 'recomendado' | 'opcional';
 /** ok: pronto. falta: por fazer. confirmar: o Android não deixa ler; a pessoa confirma que fez. */
 export type ItemState = 'ok' | 'falta' | 'confirmar';
 
-export type ItemDef = { id: SetupId; title: string; reason: string; importance: Importance; action: string };
+export type ItemDef = { id: SetupId; readonly title: string; readonly reason: string; importance: Importance; readonly action: string };
+
+/** Text of a step in the current language (catalogue keys item.<id>.titulo, .motivo, .accao). */
+function itemDef(id: SetupId, importance: Importance): ItemDef {
+  return {
+    id, importance,
+    get title() { return tSetup(`item.${id}.titulo` as SetupKey); },
+    get reason() { return tSetup(`item.${id}.motivo` as SetupKey); },
+    get action() { return tSetup(`item.${id}.accao` as SetupKey); },
+  };
+}
 
 export const ITEMS: Record<SetupId, ItemDef> = {
-  ecra_inicial: { id: 'ecra_inicial', title: 'Ecrã inicial', reason: 'O botão de início do telefone passa a abrir o NOTHING.', importance: 'essencial', action: 'Escolher o NOTHING' },
-  notificacoes: { id: 'notificacoes', title: 'Notificações', reason: 'Para os avisos do NOTHING e os controlos da música no ecrã de bloqueio.', importance: 'essencial', action: 'Permitir notificações' },
-  definicoes_restritas: { id: 'definicoes_restritas', title: 'Definições restritas', reason: 'O Android bloqueia a acessibilidade e o acesso às notificações nas apps instaladas fora da loja até as permitir.', importance: 'essencial', action: 'Abrir informações da app' },
-  acesso_notificacoes: { id: 'acesso_notificacoes', title: 'Acesso às notificações', reason: 'Para a Central mostrar as notificações e controlar a música de outras apps.', importance: 'essencial', action: 'Abrir Acesso às notificações' },
-  acessibilidade: { id: 'acessibilidade', title: 'Controlo do telefone', reason: 'Para o FDAIE tocar, deslizar e escrever nas apps quando lhe pedir.', importance: 'recomendado', action: 'Abrir Acessibilidade' },
-  bateria: { id: 'bateria', title: 'Bateria sem restrições', reason: 'Para o sistema não fechar o NOTHING em segundo plano.', importance: 'recomendado', action: 'Tirar as restrições' },
-  arranque: { id: 'arranque', title: 'Arranque de apps', reason: 'Na Huawei, o gestor de arranque fecha o NOTHING se não o deixar correr sozinho.', importance: 'recomendado', action: 'Abrir Arranque de apps' },
-  utilizacao: { id: 'utilizacao', title: 'Acesso de utilização', reason: 'Para sugerir apps conforme o uso que faz do telefone.', importance: 'opcional', action: 'Abrir Acesso de utilização' },
-  alarmes: { id: 'alarmes', title: 'Alarmes e lembretes', reason: 'Para os avisos do jejum, das tarefas e da agenda chegarem à hora certa.', importance: 'recomendado', action: 'Permitir alarmes' },
-  localizacao: { id: 'localizacao', title: 'Localização', reason: 'Para o tempo, os mapas e os lugares perto de si.', importance: 'recomendado', action: 'Permitir localização' },
-  calendario: { id: 'calendario', title: 'Calendário', reason: 'Para ver e criar eventos na agenda e no widget do início.', importance: 'recomendado', action: 'Permitir calendário' },
-  actividade: { id: 'actividade', title: 'Actividade física', reason: 'Para contar os passos com o sensor do telefone.', importance: 'recomendado', action: 'Permitir actividade física' },
-  bluetooth: { id: 'bluetooth', title: 'Dispositivos próximos', reason: 'Para o Perto de mim encontrar telefones ao lado sem Internet.', importance: 'recomendado', action: 'Permitir dispositivos próximos' },
-  saude_connect: { id: 'saude_connect', title: 'Health Connect', reason: 'Para ler passos, sono e ritmo cardíaco do relógio ou da pulseira.', importance: 'opcional', action: 'Abrir Health Connect' },
-  instalar_apps: { id: 'instalar_apps', title: 'Instalar apps', reason: 'Para a NOTHING Store e as actualizações instalarem apps.', importance: 'recomendado', action: 'Permitir instalar apps' },
-  vpn: { id: 'vpn', title: 'VPN do bloqueio de anúncios', reason: 'Autoriza a VPN local que bloqueia anúncios em todo o telefone. Nada sai do telefone.', importance: 'opcional', action: 'Autorizar a VPN' },
-  ecra_completo: { id: 'ecra_completo', title: 'Alarme em ecrã completo', reason: 'Para o alarme do Relógio aparecer por cima do ecrã de bloqueio, com Adiar e Parar.', importance: 'recomendado', action: 'Permitir ecrã completo' },
-  multimedia: { id: 'multimedia', title: 'Fotografias, vídeos e áudio', reason: 'Para os Ficheiros e a Galeria mostrarem o que está guardado no telefone.', importance: 'recomendado', action: 'Permitir acesso' },
-  camara: { id: 'camara', title: 'Câmara', reason: 'Para fotografar refeições nas Calorias e juntar fotografias às Notas, com a câmara do próprio NOTHING.', importance: 'opcional', action: 'Permitir a câmara' },
-  centro_proprio: { id: 'centro_proprio', title: 'Centro do NOTHING', reason: 'Puxar do topo do ecrã, em qualquer app, abre o centro de notificações e controlo com as cores do seu tema, em vez do painel do telefone.', importance: 'opcional', action: 'Ligar o centro' },
-  modelo: { id: 'modelo', title: 'Modelo do FDAIE', reason: 'Descarregue um modelo para o FDAIE responder sem Internet.', importance: 'opcional', action: 'Escolher o modelo' },
+  ecra_inicial: itemDef('ecra_inicial', 'essencial'),
+  notificacoes: itemDef('notificacoes', 'essencial'),
+  definicoes_restritas: itemDef('definicoes_restritas', 'essencial'),
+  acesso_notificacoes: itemDef('acesso_notificacoes', 'essencial'),
+  acessibilidade: itemDef('acessibilidade', 'recomendado'),
+  bateria: itemDef('bateria', 'recomendado'),
+  arranque: itemDef('arranque', 'recomendado'),
+  utilizacao: itemDef('utilizacao', 'opcional'),
+  alarmes: itemDef('alarmes', 'recomendado'),
+  localizacao: itemDef('localizacao', 'recomendado'),
+  calendario: itemDef('calendario', 'recomendado'),
+  actividade: itemDef('actividade', 'recomendado'),
+  bluetooth: itemDef('bluetooth', 'recomendado'),
+  saude_connect: itemDef('saude_connect', 'opcional'),
+  instalar_apps: itemDef('instalar_apps', 'recomendado'),
+  vpn: itemDef('vpn', 'opcional'),
+  ecra_completo: itemDef('ecra_completo', 'recomendado'),
+  multimedia: itemDef('multimedia', 'recomendado'),
+  camara: itemDef('camara', 'opcional'),
+  centro_proprio: itemDef('centro_proprio', 'opcional'),
+  modelo: itemDef('modelo', 'opcional'),
 };
 
 /** O que se sabe do telefone e da compilação para decidir que passos existem. */
@@ -315,7 +329,7 @@ export function bannerVisible(h: Health, m: Memory, now = Date.now()): boolean {
 
 /** Texto do estado, para as listas. */
 export function stateLabel(s: ItemState): string {
-  return s === 'ok' ? 'Pronto' : s === 'confirmar' ? 'Por confirmar' : 'Falta';
+  return s === 'ok' ? tSetup('estado.pronto') : s === 'confirmar' ? tSetup('estado.por_confirmar') : tSetup('estado.falta');
 }
 
 /** Autorizações de execução do Perto de mim, iguais às de apps/chat/nearbyProto.ts (sem Google, o modo Bluetooth). */
@@ -351,38 +365,38 @@ export function deviceHints(id: SetupId, f: Facts): string[] {
   const out: string[] = [];
   switch (id) {
     case 'ecra_inicial':
-      if (f.huawei) out.push('Na Huawei: Definições, Apps, Apps predefinidas, Iniciador, e escolha NOTHING.');
-      if (f.samsung) out.push('Na Samsung: Definições, Aplicações, Aplicações predefinidas, Aplicação inicial, e escolha NOTHING.');
+      if (f.huawei) out.push(tSetup('dica.huawei_ecra_inicial'));
+      if (f.samsung) out.push(tSetup('dica.samsung_ecra_inicial'));
       break;
     case 'definicoes_restritas':
-      if (f.autoBlockerHint) out.push('Se não aparecer Permitir definições restritas, desligue o Bloqueio automático em Definições, Segurança e privacidade, Bloqueio automático, e tente de novo. Pode voltar a ligá-lo no fim.');
+      if (f.autoBlockerHint) out.push(tSetup('dica.bloqueio_automatico'));
       break;
     case 'acesso_notificacoes':
-      if (f.samsung) out.push('Na Samsung, ligue NOTHING na lista e confirme em Permitir.');
+      if (f.samsung) out.push(tSetup('dica.samsung_acesso_notificacoes'));
       break;
     case 'acessibilidade':
-      if (f.samsung) out.push('Na Samsung: Acessibilidade, Aplicações instaladas, NOTHING, controlo do telefone pelo FDAIE, e ligue o interruptor.');
-      else if (f.huawei) out.push('Na Huawei, procure NOTHING na lista de serviços instalados e ligue o interruptor.');
+      if (f.samsung) out.push(tSetup('dica.samsung_acessibilidade'));
+      else if (f.huawei) out.push(tSetup('dica.huawei_acessibilidade'));
       break;
     case 'centro_proprio':
-      if (f.samsung) out.push('Na Samsung: Acessibilidade, Aplicações instaladas, NOTHING, centro de notificações e controlo, e ligue o interruptor.');
-      else if (f.huawei) out.push('Na Huawei: Acessibilidade, NOTHING, centro de notificações e controlo, e ligue o interruptor.');
+      if (f.samsung) out.push(tSetup('dica.samsung_centro'));
+      else if (f.huawei) out.push(tSetup('dica.huawei_centro'));
       break;
     case 'bateria':
-      if (f.samsung) out.push('Na Samsung: Aplicações, NOTHING, Bateria, e escolha Sem restrições.');
-      if (f.huawei) out.push('Na Huawei, faça também o passo Arranque de apps.');
+      if (f.samsung) out.push(tSetup('dica.samsung_bateria'));
+      if (f.huawei) out.push(tSetup('dica.huawei_bateria'));
       break;
     case 'arranque':
-      out.push('Em Arranque de apps, toque em NOTHING, desligue Gerir automaticamente e ligue as três opções.');
+      out.push(tSetup('dica.arranque'));
       break;
     case 'localizacao':
-      if (!f.hasGms) out.push('Sem serviços Google, a posição vem do GPS e da rede do próprio telefone e pode demorar mais.');
+      if (!f.hasGms) out.push(tSetup('dica.sem_google_localizacao'));
       break;
     case 'bluetooth':
-      if (!f.hasGms) out.push('Sem serviços Google, o Perto de mim usa o Bluetooth do telefone e só encontra telefones no mesmo modo.');
+      if (!f.hasGms) out.push(tSetup('dica.sem_google_bluetooth'));
       break;
     case 'notificacoes':
-      if (!f.hasGms && f.android) out.push('Os avisos do NOTHING são criados no próprio telefone e funcionam sem serviços Google.');
+      if (!f.hasGms && f.android) out.push(tSetup('dica.sem_google_avisos'));
       break;
     default:
       break;
@@ -391,16 +405,17 @@ export function deviceHints(id: SetupId, f: Facts): string[] {
 }
 
 /** Sequência ilustrada das definições restritas: onde tocar, ecrã a ecrã. */
-export type GuideStep = { screen: string; tap: string; note?: string };
+export type GuideStep = { screen: string; tap: string; note?: string; /** The step is the three-dot menu (drawn as dots). */ dots?: boolean };
 
+/** Screens are named as Android names them in the language the person chose (most phones match it). */
 export function restrictedGuide(f: Facts): GuideStep[] {
-  const service = f.accessibilityComponent ? 'Acessibilidade' : 'Acesso às notificações';
+  const service = f.accessibilityComponent ? tSetup('guia.acessibilidade') : tSetup('guia.acesso_notificacoes');
   return [
-    { screen: service, tap: 'NOTHING', note: 'Tente ligar. O Android mostra Definição restrita: toque em OK.' },
-    { screen: 'Definições', tap: 'Aplicações' },
-    { screen: 'Aplicações', tap: 'NOTHING' },
-    { screen: 'NOTHING', tap: 'Três pontos, no canto de cima' },
-    { screen: 'Menu', tap: 'Permitir definições restritas', note: 'Confirme com o PIN ou a impressão digital.' },
-    { screen: service, tap: 'Ligar o NOTHING' },
+    { screen: service, tap: 'NOTHING', note: tSetup('guia.tente_ligar') },
+    { screen: tSetup('guia.definicoes'), tap: tSetup('guia.aplicacoes') },
+    { screen: tSetup('guia.aplicacoes'), tap: 'NOTHING' },
+    { screen: 'NOTHING', tap: tSetup('guia.tres_pontos'), dots: true },
+    { screen: tSetup('guia.menu'), tap: tSetup('guia.permitir_restritas'), note: tSetup('guia.confirme_pin') },
+    { screen: service, tap: tSetup('guia.ligar_nothing') },
   ];
 }

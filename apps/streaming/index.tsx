@@ -1034,6 +1034,7 @@ function TmdbScreen({ params }: ScreenProps) {
 
 registerModule({
   id: 'streaming',
+  en: { title: "Films and series", tagline: "Free films, official channels, series and live TV" },
   title: 'Filmes e séries',
   glyph: 'F',
   tagline: 'Filmes livres, canais oficiais, séries e TV em directo',

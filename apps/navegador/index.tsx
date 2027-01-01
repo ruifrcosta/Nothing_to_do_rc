@@ -711,6 +711,7 @@ function Navegador({ params }: { params: Record<string, any> }) {
 
 registerModule({
   id: 'browser',
+  en: { title: "Browser", tagline: "FDAIE browser with private search" },
   title: 'Navegador',
   glyph: 'W',
   tagline: 'Navegador FDAIE com pesquisa privada',

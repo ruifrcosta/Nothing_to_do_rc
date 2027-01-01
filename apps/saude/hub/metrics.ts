@@ -8,6 +8,7 @@ import { loadTreino } from '@nothing/services/treino/ponte';
 import {
   fastingPoints, kcalPoints, moodPoints, sleepPoints, stepPoints, waterPoints, weightPoints, type HcDayLite,
 } from './logic';
+import { tSaude } from '../i18n';
 
 /*
  * Séries da família Saúde no registo de métricas do FDAIE (packages/services/dados/metrics.ts), para os modelos
@@ -42,7 +43,7 @@ export function registerHealthMetrics() {
   done = true;
 
   registerMetric({
-    id: 'saude.jejum.horas', label: 'Horas de jejum', unit: 'h', app: APP, daily: 'max', higherIsBetter: undefined,
+    id: 'saude.jejum.horas', get label() { return tSaude('hub_metrics.horas_jejum'); }, unit: 'h', app: APP, daily: 'max', higherIsBetter: undefined,
     read: (days) => guard(async () => {
       const f = await getFasting();
       return fastingPoints(f.history, Date.now(), days);
@@ -50,19 +51,19 @@ export function registerHealthMetrics() {
   });
 
   registerMetric({
-    id: 'saude.agua.ml', label: 'Água', unit: 'ml', app: APP, daily: 'sum', higherIsBetter: true,
+    id: 'saude.agua.ml', get label() { return tSaude('hub_metrics.agua'); }, unit: 'ml', app: APP, daily: 'sum', higherIsBetter: true,
     read: (days) => guard(async () => waterPoints(await read<WaterLog>(KEYS.water, {}), await hcDays(), Date.now(), days)),
   });
 
   // 'saude.treino.min' é registada pela app Treino (apps/treino/metrics.ts).
 
   registerMetric({
-    id: 'saude.sono.h', label: 'Horas de sono', unit: 'h', app: APP, daily: 'last', higherIsBetter: true,
+    id: 'saude.sono.h', get label() { return tSaude('hub_metrics.horas_sono'); }, unit: 'h', app: APP, daily: 'last', higherIsBetter: true,
     read: (days) => guard(async () => sleepPoints(await read<Night[]>(KEYS.sleep, []), await hcDays(), Date.now(), days)),
   });
 
   registerMetric({
-    id: 'saude.humor', label: 'Humor', unit: '1-5', app: APP, daily: 'mean', higherIsBetter: true,
+    id: 'saude.humor', get label() { return tSaude('hub_metrics.humor'); }, unit: '1-5', app: APP, daily: 'mean', higherIsBetter: true,
     read: (days) => guard(async () => {
       const entries = await read<Entry[]>(KEYS.journal, []);
       // Só o dia, a hora e o humor; o texto do diário nunca é lido.
@@ -71,7 +72,7 @@ export function registerHealthMetrics() {
   });
 
   registerMetric({
-    id: 'saude.kcal', label: 'Calorias registadas', unit: 'kcal', app: APP, daily: 'sum', higherIsBetter: undefined,
+    id: 'saude.kcal', get label() { return tSaude('hub_metrics.calorias_registadas'); }, unit: 'kcal', app: APP, daily: 'sum', higherIsBetter: undefined,
     read: (days) => guard(async () => {
       if (!(await bodyDataAllowed())) return [];
       const d = await db();
@@ -82,7 +83,7 @@ export function registerHealthMetrics() {
   });
 
   registerMetric({
-    id: 'saude.passos', label: 'Passos', unit: 'passos', app: APP, daily: 'max', higherIsBetter: true,
+    id: 'saude.passos', get label() { return tSaude('hub_metrics.passos'); }, unit: 'passos', app: APP, daily: 'max', higherIsBetter: true,
     read: (days) => guard(async () => {
       const phone: Record<string, number> = {};
       try { for (const r of await loadRows<{ day: string; steps: number }>('wellbeing_steps')) if (r && typeof r.day === 'string') phone[r.day] = Number(r.steps) || 0; } catch {}
@@ -91,7 +92,7 @@ export function registerHealthMetrics() {
   });
 
   registerMetric({
-    id: 'saude.peso', label: 'Peso', unit: 'kg', app: APP, daily: 'last', higherIsBetter: undefined,
+    id: 'saude.peso', get label() { return tSaude('hub_metrics.peso'); }, unit: 'kg', app: APP, daily: 'last', higherIsBetter: undefined,
     read: (days) => guard(async () => {
       if (!(await bodyDataAllowed())) return [];
       const w = await loadTreino();

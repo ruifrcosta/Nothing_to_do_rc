@@ -23,6 +23,7 @@ import { useAgentRunner } from '../agentico/runner';
 import { GlyphRing } from './glifo';
 import '../agentico/registar';
 import { AgentCardStack, NextActionsRow, useGlyph, useHomeSignals, useNextActions, useRunAction } from './accoes';
+import { tLauncher } from '../i18n';
 
 /*
  * Barra FDAIE. No ecrã inicial é uma linha fina com o anel de pontos e o microfone; ao tocar abre o painel do
@@ -68,14 +69,14 @@ export function CommandBar({ signals }: { signals: HomeSignals }) {
   const open = (voice = false) => { tap('light'); openAgentPanel({ kind: 'escrever', voice }); };
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52, borderRadius: 26, paddingLeft: 12, paddingRight: 4, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
-      <Pressable onPress={() => open(false)} onLongPress={() => { tap('select'); go('agentes'); }} delayLongPress={450} accessibilityRole="button" accessibilityLabel={`${glyph.label}. Abrir a barra FDAIE`} accessibilityHint="Toque sem largar para abrir os Agentes" hitSlop={6} style={{ minHeight: 44, justifyContent: 'center' }}>
+      <Pressable onPress={() => open(false)} onLongPress={() => { tap('select'); go('agentes'); }} delayLongPress={450} accessibilityRole="button" accessibilityLabel={tLauncher('barra.abrir_barra_fdaie', { glyphLabel: glyph.label })} accessibilityHint={tLauncher('barra.toque_sem_largar_abrir')} hitSlop={6} style={{ minHeight: 44, justifyContent: 'center' }}>
         <GlyphRing state={glyph} size={24} />
       </Pressable>
-      <Pressable onPress={() => open(false)} accessibilityRole="search" accessibilityLabel="Barra FDAIE. Escreva um pedido ou um objectivo" style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
-        <T muted size={15} numberOfLines={1}>{glyph.kind === 'agente' ? 'O agente está a trabalhar' : 'Pedir ao FDAIE'}</T>
+      <Pressable onPress={() => open(false)} accessibilityRole="search" accessibilityLabel={tLauncher('barra.barra_fdaie_escreva_pedido')} style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
+        <T muted size={15} numberOfLines={1}>{glyph.kind === 'agente' ? tLauncher('barra.agente_esta_trabalhar') : tLauncher('barra.pedir_ao_fdaie')}</T>
       </Pressable>
       {micAvailable() && (
-        <Pressable onPress={() => open(true)} accessibilityRole="button" accessibilityLabel="Falar com o FDAIE" hitSlop={4}
+        <Pressable onPress={() => open(true)} accessibilityRole="button" accessibilityLabel={tLauncher('barra.falar_fdaie')} hitSlop={4}
           style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? theme.line : 'transparent' })}>
           <MicGlyph />
         </Pressable>
@@ -106,7 +107,7 @@ function useBarSources(open: boolean) {
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    cachedInbox().then((l) => { if (alive) setContacts((Array.isArray(l) ? l : []).filter((c) => !c.blocked).map((c) => ({ id: c.conversation_id, name: c.is_group ? c.title || 'Grupo' : c.other_name || 'Conversa', unread: Number(c.unread) || 0 }))); }).catch(() => {});
+    cachedInbox().then((l) => { if (alive) setContacts((Array.isArray(l) ? l : []).filter((c) => !c.blocked).map((c) => ({ id: c.conversation_id, name: c.is_group ? c.title || tLauncher('barra.grupo') : c.other_name || tLauncher('barra.conversa'), unread: Number(c.unread) || 0 }))); }).catch(() => {});
     loadToolWeights().then((w) => { if (alive) setWeights(w); }).catch(() => {});
     if (!safeModeActive() && !getSafeMode('assistant')) refreshLlm().then((s) => { if (alive) setModelReady(s.status === 'ready'); }).catch(() => {});
     return () => { alive = false; };
@@ -245,25 +246,25 @@ function AgentPanel({ runner, q, setQ, focusSeq, voiceSeq }: { runner: Runner; q
   return (
     <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={close}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.mode === 'dark' ? 'rgba(0,0,0,0.72)' : 'rgba(10,10,10,0.38)', opacity: enter }]}>
-        <Pressable style={{ flex: 1 }} onPress={close} accessibilityLabel="Fechar a barra FDAIE" />
+        <Pressable style={{ flex: 1 }} onPress={close} accessibilityLabel={tLauncher('barra.fechar_barra_fdaie')} />
       </Animated.View>
       <Animated.View accessibilityViewIsModal style={{ position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center', opacity: enter, transform: [{ translateY }] }}>
         <View style={{ width: '100%', maxWidth: 640, paddingTop: insets.top + 10, paddingHorizontal: 12 }}>
           <Opaco><View style={{ backgroundColor: theme.solid, borderRadius: 28, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, overflow: 'hidden', maxHeight: 640 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16, paddingRight: 8, minHeight: 60, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
-              <GlyphRing state={listening ? { kind: 'musica', progress: null, label: 'A ouvir' } : glyph} size={24} />
+              <GlyphRing state={listening ? { kind: 'musica', progress: null, get label() { return tLauncher('barra.ouvir'); } } : glyph} size={24} />
               <TextInput ref={input} value={q} onChangeText={(t) => { setQ(t); if (runner.trace && !runner.running) runner.reset(); }}
-                placeholder={listening ? 'A ouvir' : 'Peça ou descreva um objectivo'} placeholderTextColor={theme.muted}
+                placeholder={listening ? tLauncher('barra.ouvir') : tLauncher('barra.peca_ou_descreva_objectivo')} placeholderTextColor={theme.muted}
                 returnKeyType="go" onSubmitEditing={() => submit(q)} blurOnSubmit={false} autoCorrect
-                accessibilityLabel="Pedido ao FDAIE"
+                accessibilityLabel={tLauncher('barra.pedido_ao_fdaie')}
                 style={{ flex: 1, minHeight: 48, fontSize: 17, color: theme.ink, paddingVertical: 12 }} />
               {micAvailable() && (
-                <Pressable onPress={() => { listen().catch(() => {}); }} accessibilityRole="button" accessibilityLabel={listening ? 'A ouvir' : 'Falar'} accessibilityState={{ busy: listening }}
+                <Pressable onPress={() => { listen().catch(() => {}); }} accessibilityRole="button" accessibilityLabel={listening ? tLauncher('barra.ouvir') : tLauncher('barra.falar')} accessibilityState={{ busy: listening }}
                   style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed || listening ? theme.line : 'transparent' })}>
                   <MicGlyph active={listening} />
                 </Pressable>
               )}
-              <Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Fechar" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={tLauncher('barra.fechar')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
                 <View style={{ width: 14, height: 14 }}>
                   <View style={{ position: 'absolute', top: 6, width: 14, height: 1.6, backgroundColor: theme.ink, transform: [{ rotate: '45deg' }] }} />
                   <View style={{ position: 'absolute', top: 6, width: 14, height: 1.6, backgroundColor: theme.ink, transform: [{ rotate: '-45deg' }] }} />
@@ -281,12 +282,12 @@ function AgentPanel({ runner, q, setQ, focusSeq, voiceSeq }: { runner: Runner; q
                     onSuggest={(s) => { runner.runStep(s.tool, s.args, s.label, { explicit: true }).catch(() => {}); }} />
                   {runner.ask && (
                     <View style={{ borderRadius: 24, padding: 16, gap: 12, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.accent }} accessibilityLiveRegion="polite">
-                      <T size={12} muted>Confirmação</T>
+                      <T size={12} muted>{tLauncher('barra.confirmacao')}</T>
                       <T weight="600">{runner.ask.text}</T>
                       {!!runner.ask.warn && <T size={13} style={{ color: theme.accent }}>{runner.ask.warn}</T>}
                       <View style={{ flexDirection: 'row', gap: 8 }}>
-                        <View style={{ flex: 1 }}><Button kind="accent" label="Confirmar" onPress={() => runner.answer(true)} /></View>
-                        <View style={{ flex: 1 }}><Button kind="ghost" label="Cancelar" onPress={() => runner.answer(false)} /></View>
+                        <View style={{ flex: 1 }}><Button kind="accent" label={tLauncher('barra.confirmar')} onPress={() => runner.answer(true)} /></View>
+                        <View style={{ flex: 1 }}><Button kind="ghost" label={tLauncher('barra.cancelar')} onPress={() => runner.answer(false)} /></View>
                       </View>
                     </View>
                   )}
@@ -294,8 +295,8 @@ function AgentPanel({ runner, q, setQ, focusSeq, voiceSeq }: { runner: Runner; q
                     <View style={{ paddingHorizontal: 4, gap: 12 }}>
                       <T style={{ lineHeight: 22 }} selectable>{runner.trace.final}</T>
                       <View style={{ flexDirection: 'row', gap: 8 }}>
-                        <View style={{ flex: 1 }}><Button kind="ghost" label="Novo pedido" onPress={() => { runner.reset(); setQ(''); input.current?.focus(); }} /></View>
-                        <View style={{ flex: 1 }}><Button kind="ghost" label="Continuar no FDAIE" onPress={() => { const g = runner.trace?.goal ?? q; close(); go('assistant', 'index', { q: g }); }} /></View>
+                        <View style={{ flex: 1 }}><Button kind="ghost" label={tLauncher('barra.novo_pedido')} onPress={() => { runner.reset(); setQ(''); input.current?.focus(); }} /></View>
+                        <View style={{ flex: 1 }}><Button kind="ghost" label={tLauncher('barra.continuar_fdaie')} onPress={() => { const g = runner.trace?.goal ?? q; close(); go('assistant', 'index', { q: g }); }} /></View>
                       </View>
                     </View>
                   )}
@@ -306,20 +307,20 @@ function AgentPanel({ runner, q, setQ, focusSeq, voiceSeq }: { runner: Runner; q
 
               {!showRun && !q.trim() && (
                 <>
-                  {next.length > 0 && <Dot size={14} color={theme.muted} style={{ paddingHorizontal: 4, letterSpacing: 2 }}>PARA AGORA</Dot>}
+                  {next.length > 0 && <Dot size={14} color={theme.muted} style={{ paddingHorizontal: 4, letterSpacing: 2 }}>{tLauncher('barra.agora')}</Dot>}
                   {next.map((a) => (
                     <BarRow key={a.id} item={{ id: a.id, kind: a.tool ? 'fazer' : 'app', title: a.label, subtitle: a.reason, score: a.score, risk: a.risk }} onPress={() => runAction(a)} />
                   ))}
-                  <Dot size={14} color={theme.muted} style={{ paddingHorizontal: 4, paddingTop: 8, letterSpacing: 2 }}>EXPERIMENTE</Dot>
+                  <Dot size={14} color={theme.muted} style={{ paddingHorizontal: 4, paddingTop: 8, letterSpacing: 2 }}>{tLauncher('barra.experimente')}</Dot>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {EXAMPLES.map((e) => (
-                      <Pressable key={e} onPress={() => { tap('light'); setQ(e); input.current?.focus(); }} accessibilityRole="button" accessibilityLabel={`Escrever: ${e}`}
+                      <Pressable key={e} onPress={() => { tap('light'); setQ(e); input.current?.focus(); }} accessibilityRole="button" accessibilityLabel={tLauncher('barra.escrever', { e })}
                         style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 16, borderRadius: 22, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
                         <T size={13}>{e}</T>
                       </Pressable>
                     ))}
                   </View>
-                  <T size={12} muted style={{ paddingHorizontal: 4, paddingTop: 4 }}>O que só lê corre logo. O que muda dados fica com Desfazer. O que chega a outra pessoa, a outra app ou gasta dinheiro pede sempre a sua confirmação.</T>
+                  <T size={12} muted style={{ paddingHorizontal: 4, paddingTop: 4 }}>{tLauncher('barra.so_le_corre_logo')}</T>
                 </>
               )}
             </ScrollView>

@@ -15,6 +15,7 @@ import { guardarNaBiblioteca, registarObservacoes } from '@nothing/services/gera
 import { GeneratedWidget } from './GeneratedWidget';
 import { COMO_JUNTAR, podeJuntarAoInicio, porNoInicio } from './inicio';
 import { caps } from './pecas';
+import { tLauncher } from '../i18n';
 
 /*
  * Painel por pedido: o mesmo formato dos widgets, com mais espaço. Aberto pela barra FDAIE ("mostra-me o meu dia")
@@ -32,7 +33,7 @@ export function PainelScreen({ params }: ScreenProps) {
   const { width } = useWindowDimensions();
   const { setParams } = useNav();
   const llm = useLlm();
-  const pedido = typeof params?.pedido === 'string' && params.pedido.trim() ? params.pedido : 'o meu dia';
+  const pedido = typeof params?.pedido === 'string' && params.pedido.trim() ? params.pedido : tLauncher.in('pt', 'gerador_painel.meu_dia');
   const [texto, setTexto] = useState(pedido);
   const [gen, setGen] = useState<Geracao | null>(null);
   const [aCompor, setACompor] = useState(false);
@@ -60,32 +61,32 @@ export function PainelScreen({ params }: ScreenProps) {
     const w = comporPorRegras(pedido, catalogoActual()).espec ?? espec;
     if (!w) return;
     const g = await guardarNaBiblioteca(w, pedido, gen?.origem ?? 'regras');
-    if (eInicio && podeJuntarAoInicio() && (await porNoInicio(w, { guardado: g.id, pedido }))) { tap('success'); setNota('Está no ecrã inicial.'); return; }
+    if (eInicio && podeJuntarAoInicio() && (await porNoInicio(w, { guardado: g.id, pedido }))) { tap('success'); setNota(tLauncher('gerador_painel.esta_ecra_inicial')); return; }
     tap('success');
-    setNota(eInicio ? COMO_JUNTAR : 'Guardado na biblioteca do Ecrã por pedido.');
+    setNota(eInicio ? COMO_JUNTAR : tLauncher('gerador_painel.guardado_biblioteca_ecra_pedido'));
   };
 
   return (
-    <Screen title={espec?.titulo ?? 'Painel por pedido'} subtitle="Painel por pedido, com os seus dados">
+    <Screen title={espec?.titulo ?? tLauncher('gerador_painel.painel_pedido')} subtitle={tLauncher('gerador_painel.painel_pedido_seus_dados')}>
       <View style={{ gap: 16 }}>
-        <Field value={texto} onChangeText={setTexto} placeholder="Mostra-me o meu dia" returnKeyType="go" accessibilityLabel="Pedir outro painel"
+        <Field value={texto} onChangeText={setTexto} placeholder={tLauncher('gerador_painel.mostra_me_meu_dia')} returnKeyType="go" accessibilityLabel={tLauncher('gerador_painel.pedir_outro_painel')}
           onSubmitEditing={() => { if (texto.trim() && texto.trim() !== pedido) setParams({ pedido: texto.trim() }); }} />
         {espec ? blocosDoPainel(espec).map((b, i) => (
           <GeneratedWidget key={`${i}-${JSON.stringify(b.raiz).length}`} spec={b} size={{ width: largura, height: Math.max(110, b.tamanho.h * 92) }} modo="painel" titulo={false} />
         )) : aCompor ? (
-          <T size={14} muted>A compor com o modelo do telefone.</T>
+          <T size={14} muted>{tLauncher('gerador_painel.compor_modelo_telefone')}</T>
         ) : (
-          <EmptyState title="Não percebi o que mostrar" hint={gen?.avisos[0] ?? 'Experimente: o meu dia, saúde de hoje, jejum e água.'} />
+          <EmptyState title={tLauncher('gerador_painel.nao_percebi_mostrar')} hint={gen?.avisos[0] ?? tLauncher('gerador_painel.experimente_meu_dia_saude')} />
         )}
         {gen?.avisos.length && espec ? <T size={12} muted>{gen.avisos.slice(0, 2).join(' ')}</T> : null}
         {nota ? <T size={13} style={{ color: theme.accent }} accessibilityLiveRegion="polite">{nota}</T> : null}
         {espec ? (
           <View style={{ gap: 8 }}>
-            <Button kind="accent" label="Pôr no ecrã inicial como widget" onPress={() => { guardarComoWidget(true).catch(() => {}); }} />
-            <Button kind="ghost" label="Guardar na biblioteca" onPress={() => { guardarComoWidget(false).catch(() => {}); }} />
+            <Button kind="accent" label={tLauncher('gerador_painel.ecra_inicial_como_widget')} onPress={() => { guardarComoWidget(true).catch(() => {}); }} />
+            <Button kind="ghost" label={tLauncher('gerador_painel.guardar_biblioteca')} onPress={() => { guardarComoWidget(false).catch(() => {}); }} />
           </View>
         ) : null}
-        <T size={11} muted style={caps}>{gen?.origem === 'modelo' ? 'Composto com o modelo do telefone' : 'Composto por regras, no telefone'}</T>
+        <T size={11} muted style={caps}>{gen?.origem === 'modelo' ? tLauncher('gerador_painel.composto_modelo_telefone') : tLauncher('gerador_painel.composto_regras_telefone')}</T>
       </View>
     </Screen>
   );

@@ -20,6 +20,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   compilar:
+    # Só corre no repositório público de distribuição, ou onde FDAIE_CI=on (custo zero no privado).
+    if: github.repository == 'ruifrcosta/Nothing_to_do_rc' || vars.FDAIE_CI == 'on'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     outputs:
@@ -94,7 +96,7 @@ jobs:
 
   publicar:
     needs: compilar
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: (github.repository == 'ruifrcosta/Nothing_to_do_rc' || vars.FDAIE_CI == 'on') && (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
       contents: write

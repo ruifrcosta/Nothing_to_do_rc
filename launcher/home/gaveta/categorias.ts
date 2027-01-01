@@ -1,4 +1,5 @@
 import { fold } from '@nothing/core/texto';
+import { tLauncher } from '../../i18n';
 
 /*
  * Gaveta por categorias (docs/GAVETA.md): em que categoria fica cada app, pela ordem
@@ -8,7 +9,7 @@ import { fold } from '@nothing/core/texto';
  *   4. a categoria que a própria app declara ao Android (ApplicationInfo.category, API 26);
  *   5. famílias de pacotes (com.supercell., com.king.) e palavras no nome e no pacote;
  *   6. apps do sistema em Utilidades; o resto em Outras.
- * Lógica pura, sem React nem módulos nativos. Testada em __tests__/gaveta-categorias.test.ts.
+ * Lógica pura, sem React nem módulos nativos (os nomes vêm do catálogo do launcher, docs/I18N.md). Testada em __tests__/gaveta-categorias.test.ts.
  */
 
 export type CatId =
@@ -18,24 +19,13 @@ export type CatId =
 /** Mosaicos especiais do topo, que não são categorias (uma app nunca é movida para eles). */
 export type EspecialId = 'sugestoes' | 'recentes';
 
-export const CATEGORIAS: { id: CatId; nome: string }[] = [
-  { id: 'fdaie', nome: 'FDAIE' },
-  { id: 'social', nome: 'Social e Conversas' },
-  { id: 'produtividade', nome: 'Produtividade e Finanças' },
-  { id: 'utilidades', nome: 'Utilidades' },
-  { id: 'criatividade', nome: 'Criatividade' },
-  { id: 'entretenimento', nome: 'Entretenimento' },
-  { id: 'musica', nome: 'Música e Áudio' },
-  { id: 'leitura', nome: 'Leitura e Notícias' },
-  { id: 'saude', nome: 'Saúde e Desporto' },
-  { id: 'educacao', nome: 'Educação' },
-  { id: 'jogos', nome: 'Jogos' },
-  { id: 'viagens', nome: 'Viagens e Mapas' },
-  { id: 'compras', nome: 'Compras e Comida' },
-  { id: 'informacao', nome: 'Informação e Referência' },
-  { id: 'outras', nome: 'Outras' },
-];
-export const ESPECIAIS: Record<EspecialId, string> = { sugestoes: 'Sugestões', recentes: 'Adicionadas recentemente' };
+/** Name of each category in the chosen language (launcher catalogue, keys gaveta_cat.<id>). */
+const catNome = (id: CatId | EspecialId) => tLauncher(`gaveta_cat.${id}`);
+export const CATEGORIAS: { id: CatId; readonly nome: string }[] = ([
+  'fdaie', 'social', 'produtividade', 'utilidades', 'criatividade', 'entretenimento', 'musica', 'leitura',
+  'saude', 'educacao', 'jogos', 'viagens', 'compras', 'informacao', 'outras',
+] as CatId[]).map((id) => ({ id, get nome() { return catNome(id); } }));
+export const ESPECIAIS: Readonly<Record<EspecialId, string>> = { get sugestoes() { return catNome('sugestoes'); }, get recentes() { return catNome('recentes'); } };
 
 const IDS = new Set<string>(CATEGORIAS.map((c) => c.id));
 export const eCategoria = (x: unknown): x is CatId => typeof x === 'string' && IDS.has(x);
@@ -301,11 +291,11 @@ export class CacheCategorias {
 /* ---------------------------------------------------------------- arrumação guardada */
 
 export type ModoGaveta = 'categorias' | 'lista' | 'grelha';
-export const MODOS: { id: ModoGaveta; nome: string; nota: string }[] = [
-  { id: 'categorias', nome: 'Categorias', nota: 'Mosaicos por categoria, com Sugestões e Adicionadas recentemente no topo' },
-  { id: 'lista', nome: 'Lista A a Z', nota: 'Todas as apps por ordem alfabética, com o índice de letras' },
-  { id: 'grelha', nome: 'Grelha', nota: 'A grelha de ícones com pastas, separadores e ordem à escolha' },
-];
+export const MODOS: { id: ModoGaveta; readonly nome: string; readonly nota: string }[] = (['categorias', 'lista', 'grelha'] as ModoGaveta[]).map((id) => ({
+  id,
+  get nome() { return tLauncher(`gaveta_modo.${id}.nome`); },
+  get nota() { return tLauncher(`gaveta_modo.${id}.nota`); },
+}));
 
 export type Arrumacao = {
   modo: ModoGaveta;

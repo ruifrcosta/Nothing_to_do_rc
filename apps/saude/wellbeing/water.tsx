@@ -7,6 +7,8 @@ import { useUndo } from '@nothing/services/undo';
 import { hcWriteWater } from '../health/connect';
 import { Bars, DotRing } from './charts';
 import { KEYS, WEEKDAY_ABBR, addDays, dayKey, fmtDay, fmtInt, todayKey, useSettings, useStored, waterGoalOf, waterOn, type WaterLog } from './store';
+import { tSaude } from '../i18n';
+import { formatNumber } from '@nothing/core/i18n';
 
 export function useWater() {
   const [log, setLog] = useStored<WaterLog>(KEYS.water, {});
@@ -19,7 +21,7 @@ export function useWater() {
   return { log, setLog, add, undoLast };
 }
 
-export const fmtMl = (ml: number) => (ml >= 1000 ? `${(ml / 1000).toLocaleString('pt-PT', { maximumFractionDigits: 2 })} l` : `${Math.round(ml)} ml`);
+export const fmtMl = (ml: number) => (ml >= 1000 ? `${formatNumber(ml / 1000, { maximumFractionDigits: 2 })} l` : `${Math.round(ml)} ml`);
 
 /** Água: meta pelo peso, botões rápidos, anel de progresso e histórico. */
 export function WaterScreen() {
@@ -54,40 +56,40 @@ export function WaterScreen() {
   const entries = log[todayKey()] ?? [];
 
   return (
-    <Screen title="Água">
+    <Screen title={tSaude('wellbeing_water.agua')}>
       <Card style={{ alignItems: 'center', paddingVertical: 28 }}>
         <DotRing value={f} size={200} label={`${fmtMl(today)} de ${fmtMl(goal)}`}>
           <CountUp value={today} dot size={34} format={(n) => fmtMl(n)} />
           <T muted size={13}>{`de ${fmtMl(goal)}`}</T>
         </DotRing>
         <T size={14} muted style={{ marginTop: 12, textAlign: 'center' }}>
-          {today >= goal ? 'Meta de hoje cumprida.' : `Faltam ${fmtMl(goal - today)}, cerca de ${Math.ceil((goal - today) / 250)} copos.`}
+          {today >= goal ? tSaude('wellbeing_water.meta_hoje_cumprida') : tSaude('wellbeing_water.faltam_cerca_copos', { v: fmtMl(goal - today), Math: Math.ceil((goal - today) / 250) })}
         </T>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 20, alignSelf: 'stretch' }}>
-          <Button kind="accent" label="Copo 250 ml" onPress={() => quick(250)} style={{ flex: 1 }} />
-          <Button label="Garrafa 500 ml" onPress={() => quick(500)} style={{ flex: 1 }} />
+          <Button kind="accent" label={tSaude('wellbeing_water.copo_250_ml')} onPress={() => quick(250)} style={{ flex: 1 }} />
+          <Button label={tSaude('wellbeing_water.garrafa_500_ml')} onPress={() => quick(500)} style={{ flex: 1 }} />
         </View>
       </Card>
       {undo.bar}
 
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-        <Field value={custom} onChangeText={setCustom} placeholder="Outra quantidade em ml" keyboardType="number-pad" maxLength={4} onSubmitEditing={addCustom} returnKeyType="done" style={{ flex: 1 }} />
-        <Button kind="ghost" label="Juntar" onPress={addCustom} disabled={!parseInt(custom, 10)} />
+        <Field value={custom} onChangeText={setCustom} placeholder={tSaude('wellbeing_water.outra_quantidade_ml')} keyboardType="number-pad" maxLength={4} onSubmitEditing={addCustom} returnKeyType="done" style={{ flex: 1 }} />
+        <Button kind="ghost" label={tSaude('wellbeing_water.juntar')} onPress={addCustom} disabled={!parseInt(custom, 10)} />
       </View>
 
       {entries.length > 0 && (
         <>
-          <SectionTitle action={<Button kind="ghost" label="Desfazer último" onPress={() => { undoLast(); tap('select'); }} style={{ minHeight: 36 }} />}>Hoje</SectionTitle>
+          <SectionTitle action={<Button kind="ghost" label={tSaude('wellbeing_water.desfazer_ultimo')} onPress={() => { undoLast(); tap('select'); }} style={{ minHeight: 36 }} />}>{tSaude('wellbeing_water.hoje')}</SectionTitle>
           <T size={14} muted>{entries.map(fmtMl).join(', ')}</T>
         </>
       )}
 
-      <SectionTitle>Últimos 7 dias</SectionTitle>
+      <SectionTitle>{tSaude('wellbeing_water.ultimos_7_dias')}</SectionTitle>
       <Bars data={bars} goal={goal} format={fmtMl} />
-      <T size={12} muted>{avg > 0 ? `Média dos dias anteriores com registo: ${fmtMl(avg)}. A linha marca a meta.` : 'A linha marca a meta diária.'}</T>
+      <T size={12} muted>{avg > 0 ? tSaude('wellbeing_water.media_dias_anteriores_registo', { v: fmtMl(avg) }) : tSaude('wellbeing_water.linha_marca_meta_diaria')}</T>
 
-      <SectionTitle>Histórico</SectionTitle>
-      {history.length === 0 ? <T muted size={14}>Os dias anteriores aparecem aqui.</T> : (
+      <SectionTitle>{tSaude('wellbeing_water.historico')}</SectionTitle>
+      {history.length === 0 ? <T muted size={14}>{tSaude('wellbeing_water.dias_anteriores_aparecem_aqui')}</T> : (
         <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
           {history.map((k) => {
             const v = waterOn(log, k);
@@ -96,9 +98,9 @@ export function WaterScreen() {
         </Card>
       )}
 
-      <SectionTitle>Meta</SectionTitle>
+      <SectionTitle>{tSaude('wellbeing_water.meta')}</SectionTitle>
       <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
-        <Row title={`Meta diária: ${fmtMl(goal)}`} subtitle={settings.waterGoal ? 'Escolhida por si' : settings.weightKg ? `Calculada pelo peso (${fmtInt(settings.weightKg)} kg, 35 ml por quilo)` : 'Valor de referência. Escreva o peso nas definições para a calcular.'}
+        <Row title={tSaude('wellbeing_water.meta_diaria', { v: fmtMl(goal) })} subtitle={settings.waterGoal ? tSaude('wellbeing_water.escolhida_si') : settings.weightKg ? tSaude('wellbeing_water.calculada_pelo_peso_kg', { v: fmtInt(settings.weightKg) }) : tSaude('wellbeing_water.valor_referencia_escreva_peso')}
           onPress={() => go('wellbeing', 'definicoes')} />
       </Card>
     </Screen>

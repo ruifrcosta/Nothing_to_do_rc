@@ -505,6 +505,7 @@ function EstantesScreen() {
 
 registerModule({
   id: 'reading',
+  en: { title: "Reading", tagline: "Free books, articles and recommendations" },
   title: 'Leitura',
   glyph: 'L',
   tagline: 'Livros livres, artigos e recomendações',

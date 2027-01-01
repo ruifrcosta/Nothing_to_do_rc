@@ -25,6 +25,7 @@ definirJuntarAoInicio(async (tipo, opts, t) => {
 
 registerModule({
   id: 'gerador',
+  en: { title: "Screen on request", tagline: "Widgets and panels made from what you ask for, with your data" },
   title: 'Ecrã por pedido',
   glyph: 'G',
   tagline: 'Widgets e painéis feitos a partir do que pede, com os seus dados',

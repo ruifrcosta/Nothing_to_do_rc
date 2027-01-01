@@ -490,6 +490,7 @@ function ClockCard() {
 
 registerModule({
   id: 'clock',
+  en: { title: "Clock", tagline: "Alarms, timer, stopwatch and world clock" },
   title: 'Relógio',
   glyph: 'R',
   tagline: 'Alarmes, temporizador, cronómetro e relógio mundial',

@@ -1,5 +1,6 @@
 import type { BarPos, ClockPos, DockPos, HomeStyle, IconSize, LauncherPrefs } from '@nothing/core/launcher';
 import type { Placed } from '../widgetRegistry';
+import { tLauncher } from '../../i18n';
 
 /*
  * Disposições do ecrã inicial, posições (relógio, barra FDAIE, barra de apps) e predefinições que juntam
@@ -11,11 +12,11 @@ export type LayoutInfo = { id: HomeStyle; label: string; desc: string; novo?: bo
 /** Grupos da galeria: cada disposição e cada predefinição pertence a um. */
 export type Grupo = 'minimo' | 'lista' | 'mosaico' | 'widgets' | 'tipografico';
 export const GRUPOS: { id: Grupo; nome: string; nota: string }[] = [
-  { id: 'minimo', nome: 'Mínimo', nota: 'Pouco no ecrã, relógio e o essencial.' },
-  { id: 'lista', nome: 'Lista', nota: 'Nomes das apps em letra grande e índice alfabético.' },
-  { id: 'mosaico', nome: 'Mosaico', nota: 'Blocos e colunas de widgets com dados reais.' },
-  { id: 'widgets', nome: 'Widgets', nota: 'Páginas livres de widgets e apps.' },
-  { id: 'tipografico', nome: 'Tipográfico', nota: 'Revista, matriz de pontos e linha do tempo.' },
+  { id: 'minimo', get nome() { return tLauncher('d_disposicoes.grupo_minimo'); }, get nota() { return tLauncher('d_disposicoes.grupo_minimo_nota'); } },
+  { id: 'lista', get nome() { return tLauncher('d_disposicoes.grupo_lista'); }, get nota() { return tLauncher('d_disposicoes.grupo_lista_nota'); } },
+  { id: 'mosaico', get nome() { return tLauncher('d_disposicoes.grupo_mosaico'); }, get nota() { return tLauncher('d_disposicoes.grupo_mosaico_nota'); } },
+  { id: 'widgets', get nome() { return tLauncher('d_disposicoes.grupo_widgets'); }, get nota() { return tLauncher('d_disposicoes.grupo_widgets_nota'); } },
+  { id: 'tipografico', get nome() { return tLauncher('d_disposicoes.grupo_tipografico'); }, get nota() { return tLauncher('d_disposicoes.grupo_tipografico_nota'); } },
 ];
 /** Grupo de cada disposição. */
 export const GRUPO_DA_DISPOSICAO: Record<HomeStyle, Grupo> = {
@@ -26,39 +27,39 @@ export const GRUPO_DA_DISPOSICAO: Record<HomeStyle, Grupo> = {
 };
 
 export const LAYOUTS: LayoutInfo[] = [
-  { id: 'widgets', label: 'Widgets', desc: 'Grelha livre de widgets com dados reais, várias páginas.', umaMao: 'Deslize para baixo em qualquer ponto para as notificações.' },
-  { id: 'lista', label: 'Lista', desc: 'Favoritas em letra grande, índice alfabético na beira e notificações na linha.', novo: true, umaMao: 'O índice fica na beira, onde o polegar chega sem esticar.' },
-  { id: 'mosaico', label: 'Mosaico', desc: 'Widgets em blocos de tamanhos diferentes, encaixados como um mosaico.', novo: true, umaMao: 'O bloco grande fica ao alcance do polegar.' },
-  { id: 'colunas', label: 'Colunas', desc: 'Duas colunas de widgets que descem lado a lado.', novo: true, umaMao: 'Cada coluna lê-se de cima para baixo com uma só mão.' },
-  { id: 'foco', label: 'Foco', desc: 'Um só widget grande, o que mais interessa agora, e a barra FDAIE.', novo: true, umaMao: 'Tudo cabe num ecrã, sem rolar.' },
-  { id: 'periferico', label: 'Polegar', desc: 'Tudo na metade de baixo, ao alcance do polegar.', novo: true, umaMao: 'A metade de cima fica livre; nada exige esticar o dedo.' },
-  { id: 'editorial', label: 'Editorial', desc: 'Início tipográfico, como a primeira página de uma revista.', novo: true, umaMao: 'As apps são palavras grandes, fáceis de acertar.' },
-  { id: 'matriz', label: 'Matriz', desc: 'Relógio em matriz de pontos, anéis de luz e apps em pontos.', novo: true, umaMao: 'Os anéis e as apps ficam na metade de baixo.' },
-  { id: 'linha', label: 'Linha do tempo', desc: 'O dia numa linha vertical: agenda, tarefas, jejum, alarmes e sol.', novo: true, umaMao: 'O agora aparece sempre no centro do ecrã.' },
-  { id: 'laterais', label: 'Painéis laterais', desc: 'Deslize para a esquerda para os widgets e para a direita para as apps.', novo: true, umaMao: 'O centro tem só o relógio e a barra.' },
-  { id: 'inteligente', label: 'Inteligente', desc: 'Sugere apps conforme a hora e o uso.', umaMao: 'As sugestões ficam no topo.' },
-  { id: 'grelha', label: 'Grelha', desc: 'Todas as apps do NOTHING numa grelha.', umaMao: 'Pode reduzir as colunas para ícones maiores.' },
-  { id: 'minimal', label: 'Mínimo', desc: 'Relógio grande e nomes das apps, sem ícones.', umaMao: 'Os nomes são alvos grandes.' },
-  { id: 'paginas', label: 'Páginas', desc: 'Ecrãs na horizontal, sem deslizar para baixo.', umaMao: 'Mude de página com o polegar.' },
-  { id: 'painel', label: 'Painel', desc: 'Só os cartões com a informação do dia.', umaMao: 'Os cartões descem por baixo do relógio.' },
+  { id: 'widgets', get label() { return tLauncher('d_disposicoes.widgets'); }, get desc() { return tLauncher('d_disposicoes.grelha_livre_widgets_dados'); }, umaMao: 'Deslize para baixo em qualquer ponto para as notificações.' },
+  { id: 'lista', get label() { return tLauncher('d_disposicoes.lista'); }, get desc() { return tLauncher('d_disposicoes.favoritas_letra_grande_indice'); }, novo: true, umaMao: 'O índice fica na beira, onde o polegar chega sem esticar.' },
+  { id: 'mosaico', get label() { return tLauncher('d_disposicoes.mosaico'); }, get desc() { return tLauncher('d_disposicoes.widgets_blocos_tamanhos_diferentes'); }, novo: true, umaMao: 'O bloco grande fica ao alcance do polegar.' },
+  { id: 'colunas', get label() { return tLauncher('d_disposicoes.colunas'); }, get desc() { return tLauncher('d_disposicoes.duas_colunas_widgets_descem'); }, novo: true, umaMao: 'Cada coluna lê-se de cima para baixo com uma só mão.' },
+  { id: 'foco', get label() { return tLauncher('d_disposicoes.foco'); }, get desc() { return tLauncher('d_disposicoes.so_widget_grande_mais'); }, novo: true, umaMao: 'Tudo cabe num ecrã, sem rolar.' },
+  { id: 'periferico', get label() { return tLauncher('d_disposicoes.polegar'); }, get desc() { return tLauncher('d_disposicoes.tudo_metade_baixo_ao'); }, novo: true, umaMao: 'A metade de cima fica livre; nada exige esticar o dedo.' },
+  { id: 'editorial', get label() { return tLauncher('d_disposicoes.editorial'); }, get desc() { return tLauncher('d_disposicoes.inicio_tipografico_como_primeira'); }, novo: true, umaMao: 'As apps são palavras grandes, fáceis de acertar.' },
+  { id: 'matriz', get label() { return tLauncher('d_disposicoes.matriz'); }, get desc() { return tLauncher('d_disposicoes.relogio_matriz_pontos_aneis'); }, novo: true, umaMao: 'Os anéis e as apps ficam na metade de baixo.' },
+  { id: 'linha', get label() { return tLauncher('d_disposicoes.linha_tempo'); }, get desc() { return tLauncher('d_disposicoes.dia_numa_linha_vertical'); }, novo: true, umaMao: 'O agora aparece sempre no centro do ecrã.' },
+  { id: 'laterais', get label() { return tLauncher('d_disposicoes.paineis_laterais'); }, get desc() { return tLauncher('d_disposicoes.deslize_esquerda_widgets_direita'); }, novo: true, umaMao: 'O centro tem só o relógio e a barra.' },
+  { id: 'inteligente', get label() { return tLauncher('d_disposicoes.inteligente'); }, get desc() { return tLauncher('d_disposicoes.sugere_apps_conforme_hora'); }, umaMao: 'As sugestões ficam no topo.' },
+  { id: 'grelha', get label() { return tLauncher('d_disposicoes.grelha'); }, get desc() { return tLauncher('d_disposicoes.todas_apps_nothing_numa'); }, umaMao: 'Pode reduzir as colunas para ícones maiores.' },
+  { id: 'minimal', get label() { return tLauncher('d_disposicoes.minimo'); }, get desc() { return tLauncher('d_disposicoes.relogio_grande_nomes_apps'); }, umaMao: 'Os nomes são alvos grandes.' },
+  { id: 'paginas', get label() { return tLauncher('d_disposicoes.paginas'); }, get desc() { return tLauncher('d_disposicoes.ecras_horizontal_sem_deslizar'); }, umaMao: 'Mude de página com o polegar.' },
+  { id: 'painel', get label() { return tLauncher('d_disposicoes.painel'); }, get desc() { return tLauncher('d_disposicoes.so_cartoes_informacao_dia'); }, umaMao: 'Os cartões descem por baixo do relógio.' },
 ];
 export const NEW_LAYOUTS = LAYOUTS.filter((l) => l.novo).map((l) => l.id);
 export const isNewLayout = (s: HomeStyle) => NEW_LAYOUTS.includes(s);
 
 export const CLOCK_POSITIONS: { id: ClockPos; label: string }[] = [
-  { id: 'topo', label: 'Em cima' }, { id: 'centro', label: 'Ao centro' }, { id: 'fundo', label: 'Em baixo' }, { id: 'lado', label: 'De lado' }, { id: 'escondido', label: 'Escondido' },
+  { id: 'topo', get label() { return tLauncher('d_disposicoes.cima'); } }, { id: 'centro', get label() { return tLauncher('d_disposicoes.ao_centro'); } }, { id: 'fundo', get label() { return tLauncher('d_disposicoes.baixo'); } }, { id: 'lado', get label() { return tLauncher('d_disposicoes.lado'); } }, { id: 'escondido', get label() { return tLauncher('d_disposicoes.escondido'); } },
 ];
 export const BAR_POSITIONS: { id: BarPos; label: string }[] = [
-  { id: 'topo', label: 'Em cima' }, { id: 'fundo', label: 'Em baixo' }, { id: 'flutuante', label: 'A flutuar' },
+  { id: 'topo', get label() { return tLauncher('d_disposicoes.cima'); } }, { id: 'fundo', get label() { return tLauncher('d_disposicoes.baixo'); } }, { id: 'flutuante', get label() { return tLauncher('d_disposicoes.flutuar'); } },
 ];
 export const DOCK_POSITIONS: { id: DockPos; label: string }[] = [
-  { id: 'fundo', label: 'Em baixo' }, { id: 'lado', label: 'Coluna lateral' }, { id: 'escondida', label: 'Escondida' },
+  { id: 'fundo', get label() { return tLauncher('d_disposicoes.baixo'); } }, { id: 'lado', get label() { return tLauncher('d_disposicoes.coluna_lateral'); } }, { id: 'escondida', get label() { return tLauncher('d_disposicoes.escondida'); } },
 ];
 export const ICON_SIZES: { id: IconSize; label: string }[] = [
-  { id: 'pequeno', label: 'Pequenos' }, { id: 'medio', label: 'Médios' }, { id: 'grande', label: 'Grandes' },
+  { id: 'pequeno', get label() { return tLauncher('d_disposicoes.pequenos'); } }, { id: 'medio', get label() { return tLauncher('d_disposicoes.medios'); } }, { id: 'grande', get label() { return tLauncher('d_disposicoes.grandes'); } },
 ];
 export const DENSITIES: { id: 0 | 4 | 5 | 6; label: string }[] = [
-  { id: 4, label: 'Folgada' }, { id: 0, label: 'Automática' }, { id: 5, label: 'Normal' }, { id: 6, label: 'Densa' },
+  { id: 4, get label() { return tLauncher('d_disposicoes.folgada'); } }, { id: 0, get label() { return tLauncher('d_disposicoes.automatica'); } }, { id: 5, get label() { return tLauncher('d_disposicoes.normal'); } }, { id: 6, get label() { return tLauncher('d_disposicoes.densa'); } },
 ];
 
 /** Posições efectivas, com os valores de origem para cópias antigas. */
@@ -93,97 +94,97 @@ export function presetsPorGrupo(lista: Preset[] = PRESETS): { grupo: (typeof GRU
 
 export const PRESETS: Preset[] = [
   {
-    id: 'fdaie', name: 'FDAIE', desc: 'A identidade de origem: relógio com o Cursor, agenda, saúde e música, em grafite e brasa.', style: 'widgets',
+    id: 'fdaie', get name() { return tLauncher('d_disposicoes.nome_fdaie'); }, get desc() { return tLauncher('d_disposicoes.identidade_origem_relogio_cursor'); }, style: 'widgets',
     prefs: { clockPos: 'topo', barPos: 'topo', dockPos: 'fundo', homeCols: 0, homeRows: 0, labels: true },
     pages: [[['agenda-contagem', 4, 1], ['saude-hoje', 2, 2], ['musica-agora', 2, 2], ['tarefas-hoje', 4, 2]], [['citacao', 4, 2], ['nota-fixada', 2, 2], ['jejum', 2, 2]]],
     theme: { estilo: 'fdaie', destaque: null },
   },
   {
-    id: 'lista', name: 'Lista', desc: 'Só nomes, em letra grande, e um índice alfabético. Sem ícones nem cartões.', style: 'lista',
+    id: 'lista', get name() { return tLauncher('d_disposicoes.nome_lista'); }, get desc() { return tLauncher('d_disposicoes.so_nomes_letra_grande'); }, style: 'lista',
     prefs: { clockPos: 'topo', barPos: 'flutuante', dockPos: 'escondida', labels: true },
     pages: [[['agenda-contagem', 4, 1]]],
     theme: { estilo: 'lista', destaque: null },
   },
   {
-    id: 'lista-papel', name: 'Lista clara', desc: 'A Lista em papel quente, com o cobalto como destaque.', style: 'lista',
+    id: 'lista-papel', get name() { return tLauncher('d_disposicoes.nome_lista_papel'); }, get desc() { return tLauncher('d_disposicoes.lista_papel_quente_cobalto'); }, style: 'lista',
     prefs: { clockPos: 'topo', barPos: 'flutuante', dockPos: 'escondida', labels: true },
     pages: [[['agenda-contagem', 4, 1]]],
     theme: { estilo: 'fdaie-papel', destaque: null },
   },
   {
-    id: 'classico', name: 'NOTHING', desc: 'Relógio em pontos, saúde do dia e música, no tema de origem.', style: 'widgets',
+    id: 'classico', get name() { return tLauncher('d_disposicoes.nome_classico'); }, get desc() { return tLauncher('d_disposicoes.relogio_pontos_saude_dia'); }, style: 'widgets',
     prefs: { clockPos: 'topo', barPos: 'topo', dockPos: 'fundo', homeCols: 0, homeRows: 0, labels: true },
     pages: [[['relogio-matriz', 4, 2], ['saude-hoje', 2, 2], ['jejum', 2, 2], ['agenda-contagem', 4, 1], ['musica-agora', 4, 1]], [['tarefas-hoje', 4, 2], ['nota-fixada', 2, 2], ['citacao', 2, 2]]],
     theme: { estilo: 'nothing', destaque: null },
   },
   {
-    id: 'matriz', name: 'Matriz', desc: 'Tudo em pontos de luz: relógio, anéis de bateria e de jejum.', style: 'matriz',
+    id: 'matriz', get name() { return tLauncher('d_disposicoes.nome_matriz'); }, get desc() { return tLauncher('d_disposicoes.tudo_pontos_luz_relogio'); }, style: 'matriz',
     prefs: { clockPos: 'centro', barPos: 'fundo', dockPos: 'fundo', labels: false },
     pages: [[['bateria-glifo', 2, 2], ['jejum', 2, 2], ['passos-treino', 4, 1]]],
     theme: { estilo: 'matriz', destaque: null },
   },
   {
-    id: 'editorial', name: 'Revista', desc: 'Manchete, agenda em texto e apps como índice.', style: 'editorial',
+    id: 'editorial', get name() { return tLauncher('d_disposicoes.nome_editorial'); }, get desc() { return tLauncher('d_disposicoes.manchete_agenda_texto_apps'); }, style: 'editorial',
     prefs: { clockPos: 'topo', barPos: 'fundo', dockPos: 'escondida', labels: true },
     pages: [[['manchete', 4, 2], ['agenda-contagem', 4, 1], ['citacao', 4, 1]]],
     theme: { estilo: 'jornal', destaque: null },
   },
   {
-    id: 'foco', name: 'Foco', desc: 'Um só widget, o que interessa agora, num ecrã escuro e calmo.', style: 'foco',
+    id: 'foco', get name() { return tLauncher('d_disposicoes.nome_foco'); }, get desc() { return tLauncher('d_disposicoes.so_widget_interessa_agora'); }, style: 'foco',
     prefs: { clockPos: 'topo', barPos: 'fundo', dockPos: 'escondida', labels: false },
     pages: [[['pilha', 4, 4, { stack: ['agenda-contagem', 'jejum', 'musica-agora', 'tarefas-hoje', 'temporizador', 'saude-hoje'] }]]],
     theme: { estilo: 'amoled', destaque: null },
   },
   {
-    id: 'polegar', name: 'Polegar', desc: 'Para usar com uma só mão: tudo na metade de baixo.', style: 'periferico',
+    id: 'polegar', get name() { return tLauncher('d_disposicoes.nome_polegar'); }, get desc() { return tLauncher('d_disposicoes.usar_so_mao_tudo'); }, style: 'periferico',
     prefs: { clockPos: 'fundo', barPos: 'fundo', dockPos: 'fundo', iconSize: 'grande', labels: false },
     pages: [[['pilha', 2, 2, { stack: ['agenda-contagem', 'musica-agora', 'jejum', 'tempo-horas'] }], ['atalhos', 2, 2], ['fdaie-sugestoes', 4, 1]]],
     theme: { estilo: 'grafite-suave', destaque: null },
   },
   {
-    id: 'colunas', name: 'Duas colunas', desc: 'Colunas de widgets para ler de relance.', style: 'colunas',
+    id: 'colunas', get name() { return tLauncher('d_disposicoes.nome_colunas'); }, get desc() { return tLauncher('d_disposicoes.colunas_widgets_ler_relance'); }, style: 'colunas',
     prefs: { clockPos: 'topo', barPos: 'topo', dockPos: 'fundo' },
     pages: [[['tempo-horas', 2, 2], ['agenda-contagem', 2, 2], ['agua', 2, 2], ['tarefas-hoje', 2, 3], ['sono', 2, 2], ['carteira-mes', 2, 2], ['noticias-ia', 2, 2]]],
     theme: { estilo: 'papel', destaque: null },
   },
   {
-    id: 'mosaico', name: 'Blocos', desc: 'Blocos de tamanhos diferentes, em vidro cinzento.', style: 'mosaico',
+    id: 'mosaico', get name() { return tLauncher('d_disposicoes.nome_mosaico'); }, get desc() { return tLauncher('d_disposicoes.blocos_tamanhos_diferentes_vidro'); }, style: 'mosaico',
     prefs: { clockPos: 'topo', barPos: 'flutuante', dockPos: 'fundo' },
     pages: [[['relogio-matriz', 4, 2], ['saude-hoje', 2, 2], ['tempo-horas', 2, 2], ['musica-agora', 4, 1], ['sol-lua', 2, 1], ['bateria-glifo', 2, 1]]],
     theme: { estilo: 'vidro-cinza', destaque: null },
   },
   {
-    id: 'dia', name: 'O meu dia', desc: 'Linha do tempo com a agenda, as tarefas, o jejum e o sol.', style: 'linha',
+    id: 'dia', get name() { return tLauncher('d_disposicoes.nome_dia'); }, get desc() { return tLauncher('d_disposicoes.linha_tempo_agenda_tarefas'); }, style: 'linha',
     prefs: { clockPos: 'topo', barPos: 'fundo', dockPos: 'fundo' },
     pages: [[['agenda-contagem', 4, 1], ['tarefas-hoje', 4, 2]]],
     theme: { estilo: 'clareza', destaque: null },
   },
   {
-    id: 'laterais', name: 'Três painéis', desc: 'Widgets à esquerda, apps à direita, o centro limpo.', style: 'laterais',
+    id: 'laterais', get name() { return tLauncher('d_disposicoes.nome_laterais'); }, get desc() { return tLauncher('d_disposicoes.widgets_esquerda_apps_direita'); }, style: 'laterais',
     prefs: { clockPos: 'centro', barPos: 'fundo', dockPos: 'escondida' },
     pages: [[['relogio-mundial', 4, 2], ['agenda-contagem', 4, 1], ['tarefas-hoje', 4, 2], ['carteira-mes', 2, 2], ['por-ler', 2, 2]]],
     theme: { estilo: 'noite-profunda', destaque: null },
   },
   {
-    id: 'atleta', name: 'Treino e saúde', desc: 'Pontuação do dia, jejum, água, passos e sono.', style: 'widgets',
+    id: 'atleta', get name() { return tLauncher('d_disposicoes.nome_atleta'); }, get desc() { return tLauncher('d_disposicoes.pontuacao_dia_jejum_agua'); }, style: 'widgets',
     prefs: { clockPos: 'topo', barPos: 'topo', dockPos: 'fundo', homeCols: 4, homeRows: 6 },
     pages: [[['saude-hoje', 2, 2], ['jejum', 2, 2], ['agua', 4, 1], ['passos-treino', 4, 1], ['sono', 2, 2], ['humor-semana', 2, 2]], [['calorias-dia', 4, 2], ['temporizador', 2, 2], ['cronometro', 2, 2]]],
     theme: { estilo: 'tonal-verde', destaque: null },
   },
   {
-    id: 'produtivo', name: 'Trabalho', desc: 'Agenda, tarefas, nota fixada e mensagens, numa grelha densa.', style: 'widgets',
+    id: 'produtivo', get name() { return tLauncher('d_disposicoes.nome_produtivo'); }, get desc() { return tLauncher('d_disposicoes.agenda_tarefas_nota_fixada'); }, style: 'widgets',
     prefs: { clockPos: 'topo', barPos: 'topo', dockPos: 'fundo', homeCols: 5, homeRows: 7 },
     pages: [[['agenda-contagem', 4, 1], ['por-ler', 1, 1], ['tarefas-hoje', 3, 3], ['nota-fixada', 2, 2], ['intencao', 4, 1], ['fdaie-sugestoes', 4, 1]]],
     theme: { estilo: 'branco-absoluto', destaque: null },
   },
   {
-    id: 'luanda', name: 'Luanda', desc: 'Hora do mundo, tempo, rádio e notícias, nas cores de Luanda.', style: 'widgets',
+    id: 'luanda', get name() { return tLauncher('d_disposicoes.nome_luanda'); }, get desc() { return tLauncher('d_disposicoes.hora_mundo_tempo_radio'); }, style: 'widgets',
     prefs: { clockPos: 'topo', barPos: 'topo', dockPos: 'fundo' },
     pages: [[['relogio-mundial', 4, 2], ['tempo-horas', 4, 2], ['radio-favorita', 2, 2], ['sol-lua', 2, 2], ['noticias-ia', 4, 2]]],
     theme: { estilo: 'luanda', destaque: null },
   },
   {
-    id: 'lateral', name: 'Coluna de apps', desc: 'Nomes grandes, relógio de lado e apps numa coluna à direita.', style: 'minimal',
+    id: 'lateral', get name() { return tLauncher('d_disposicoes.nome_lateral'); }, get desc() { return tLauncher('d_disposicoes.nomes_grandes_relogio_lado'); }, style: 'minimal',
     prefs: { clockPos: 'lado', barPos: 'flutuante', dockPos: 'lado', labels: true },
     pages: [[['citacao', 4, 2]]],
     theme: { estilo: 'tinta-electronica', destaque: null },
@@ -239,11 +240,11 @@ export function dayTimeline(o: {
     if (!inDay(at)) continue;
     out.push({ id: `t${t.id}`, at, kind: 'tarefa', title: t.title, detail: t.dueAt ? undefined : 'Sem hora', past: false, open: { module: 'tasks' } });
   }
-  if (o.fastEnd && inDay(o.fastEnd)) out.push({ id: 'jejum', at: o.fastEnd, kind: 'jejum', title: 'Fim do jejum', past: o.fastEnd <= o.now, open: { module: 'fasting' } });
+  if (o.fastEnd && inDay(o.fastEnd)) out.push({ id: 'jejum', at: o.fastEnd, kind: 'jejum', get title() { return tLauncher('d_disposicoes.fim_jejum'); }, past: o.fastEnd <= o.now, open: { module: 'fasting' } });
   for (const a of o.alarms ?? []) if (inDay(a.at)) out.push({ id: `a${a.id}`, at: a.at, kind: 'alarme', title: a.label || 'Alarme', past: a.at <= o.now, open: { module: 'clock' } });
-  if (o.sunrise && inDay(o.sunrise)) out.push({ id: 'nascer', at: o.sunrise, kind: 'sol', title: 'Nascer do sol', past: o.sunrise <= o.now });
-  if (o.sunset && inDay(o.sunset)) out.push({ id: 'por', at: o.sunset, kind: 'sol', title: 'Pôr do sol', past: o.sunset <= o.now });
-  out.push({ id: 'agora', at: o.now, kind: 'agora', title: 'Agora', past: false });
+  if (o.sunrise && inDay(o.sunrise)) out.push({ id: 'nascer', at: o.sunrise, kind: 'sol', get title() { return tLauncher('d_disposicoes.nascer_sol'); }, past: o.sunrise <= o.now });
+  if (o.sunset && inDay(o.sunset)) out.push({ id: 'por', at: o.sunset, kind: 'sol', get title() { return tLauncher('d_disposicoes.sol'); }, past: o.sunset <= o.now });
+  out.push({ id: 'agora', at: o.now, kind: 'agora', get title() { return tLauncher('d_disposicoes.agora'); }, past: false });
   return out.sort((a, b) => a.at - b.at || (a.kind === 'agora' ? 1 : b.kind === 'agora' ? -1 : 0));
 }
 

@@ -19,6 +19,8 @@ import { actionWeights, candidateActions, emptySignals, glyphState, rankActions,
 import { homeCards } from '../agentico/organizar';
 import { dismissCard, getDismissedCards, openAgentPanel, recordActionFb, useActionFb, useAgentBusy } from '../agentico/store';
 import { controlPoll, mediaPoll, usePoller } from './ecra/base';
+import { tLauncher } from '../i18n';
+import { formatTime } from '@nothing/core/i18n';
 
 /*
  * O FDAIE no ecrã inicial: os sinais do momento (lidos depois de o início aparecer, nunca no primeiro desenho),
@@ -153,12 +155,12 @@ export const NextActionsRow = memo(function NextActionsRow({ actions, compact }:
   const shown = actions.slice(0, width < 600 ? 4 : 5);
   if (!shown.length) return null;
   return (
-    <View accessibilityLabel="Acções sugeridas para agora">
+    <View accessibilityLabel={tLauncher('accoes.accoes_sugeridas_agora')}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {shown.map((a, i) => (
           <Pressable key={a.id} onPress={() => run(a)}
             onLongPress={() => { tap('warn'); recordActionFb(a.id, 'dispensa').catch(() => {}); }} delayLongPress={450}
-            accessibilityRole="button" accessibilityLabel={a.label} accessibilityHint={`${a.reason} Toque sem largar para esconder durante umas horas.`}
+            accessibilityRole="button" accessibilityLabel={a.label} accessibilityHint={tLauncher('accoes.toque_sem_largar_esconder', { reason: a.reason })}
             style={({ pressed }) => ({
               minHeight: 44, paddingHorizontal: compact ? 14 : 16, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8,
               backgroundColor: i === 0 ? theme.invert : theme.card, borderWidth: i === 0 ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line,
@@ -198,13 +200,13 @@ export function AgentCardStack() {
         <View key={c.id} style={{ borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, paddingHorizontal: 16, paddingVertical: 12, gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />
-            <T size={12} muted style={{ flex: 1 }} numberOfLines={1}>{`${c.title}, ${new Date(c.at).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`}</T>
+            <T size={12} muted style={{ flex: 1 }} numberOfLines={1}>{`${c.title}, ${formatTime(new Date(c.at))}`}</T>
             {!open && cards.length > 1 && i === 0 && (
-              <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`Ver os ${cards.length} cartões`} hitSlop={8} style={{ minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' }}>
+              <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={tLauncher('accoes.ver_cartoes', { cardsLength: cards.length })} hitSlop={8} style={{ minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' }}>
                 <Dot size={14} color={theme.muted}>{`+${cards.length - 1}`}</Dot>
               </Pressable>
             )}
-            <Pressable onPress={() => dismiss(c)} accessibilityRole="button" accessibilityLabel="Dispensar este cartão" hitSlop={8} style={{ minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' }}>
+            <Pressable onPress={() => dismiss(c)} accessibilityRole="button" accessibilityLabel={tLauncher('accoes.dispensar_este_cartao')} hitSlop={8} style={{ minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' }}>
               <View style={{ width: 12, height: 12 }}>
                 <View style={{ position: 'absolute', top: 5.4, width: 12, height: 1.2, backgroundColor: theme.muted, transform: [{ rotate: '45deg' }] }} />
                 <View style={{ position: 'absolute', top: 5.4, width: 12, height: 1.2, backgroundColor: theme.muted, transform: [{ rotate: '-45deg' }] }} />
@@ -212,7 +214,7 @@ export function AgentCardStack() {
             </Pressable>
           </View>
           <T size={14} numberOfLines={open ? 6 : 3} style={{ lineHeight: 20 }}>{c.text}</T>
-          {c.outside && <T size={12} muted>Texto de fontes externas, mostrado como informação.</T>}
+          {c.outside && <T size={12} muted>{tLauncher('accoes.texto_fontes_externas_mostrado')}</T>}
           {c.suggestions.length > 0 && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 }}>
               {c.suggestions.slice(0, 2).map((s, k) => (

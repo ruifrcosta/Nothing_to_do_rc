@@ -10,6 +10,7 @@ import {
   MIC_TEXT, cancelListening, createSpeaker, ensureMic, errorCode, getVoicePrefs, hasMic, hear, isStopPhrase, micLevel,
   parseYesNo, recognitionAvailable, silence, speakNow, useVoicePrefs, voiceErrorText, voiceSupported, wakeMatch, type Speaker,
 } from './voice';
+import { tLauncher } from '../../i18n';
 
 /*
  * Modo de voz do FDAIE: ecrã inteiro, um círculo de pontos que reage ao microfone, o que a pessoa diz
@@ -91,7 +92,7 @@ export function VoiceMode({ ask, stop, bind, onClose, onKeyboard, onSettings, fi
     const id = ++loop.current;
     const live = () => alive.current && loop.current === id;
     setNote(null);
-    if (!voiceSupported()) { setPhase('error'); setNote('O modo de voz precisa da versão mais recente do NOTHING instalada no Android.'); return; }
+    if (!voiceSupported()) { setPhase('error'); setNote(tLauncher('assistente_voz.modo_voz_precisa_versao')); return; }
     let empties = 0;
     let next = first?.trim() || undefined;
     while (live()) {
@@ -111,7 +112,7 @@ export function VoiceMode({ ask, stop, bind, onClose, onKeyboard, onSettings, fi
           if (code === 'cancelled') return;
           if (code === 'empty') {
             empties += 1;
-            if (empties >= 2 || !getVoicePrefs().handsFree) { setPhase('idle'); setNote('Não ouvi nada. Toque no círculo quando quiser falar.'); return; }
+            if (empties >= 2 || !getVoicePrefs().handsFree) { setPhase('idle'); setNote(tLauncher('assistente_voz.nao_ouvi_nada_toque')); return; }
             continue;
           }
           setPhase('error'); setNote(voiceErrorText(code)); return;
@@ -121,8 +122,8 @@ export function VoiceMode({ ask, stop, bind, onClose, onKeyboard, onSettings, fi
       empties = 0;
       setHeard(text);
       if (isStopPhrase(text)) {
-        setReply('Até já.'); setPhase('speak');
-        await speakNow('Até já.');
+        setReply(tLauncher('assistente_voz.ate_ja')); setPhase('speak');
+        await speakNow(tLauncher('assistente_voz.ate_ja'));
         if (live()) onClose();
         return;
       }
@@ -149,12 +150,12 @@ export function VoiceMode({ ask, stop, bind, onClose, onKeyboard, onSettings, fi
       let out: string | null = null;
       const p = ask(text, io);
       asking.current = p;
-      try { out = await p; } catch { out = 'Não consegui responder agora.'; } finally { if (asking.current === p) asking.current = null; }
+      try { out = await p; } catch { out = tLauncher('assistente_voz.nao_consegui_responder_agora'); } finally { if (asking.current === p) asking.current = null; }
       if (!live()) { sp.abandon(); return; }
       if (out) {
         setReply(out); setPhase('speak');
         const r = await sp.finish(out);
-        if (r === 'unavailable') setNote('Este telefone não tem voz em português. Instale-a em Definições do Android, Sistema, Idiomas e introdução, Saída de texto para voz.');
+        if (r === 'unavailable') setNote(tLauncher('assistente_voz.este_telefone_nao_tem'));
       } else {
         await sp.wait();
       }
@@ -183,7 +184,7 @@ export function VoiceMode({ ask, stop, bind, onClose, onKeyboard, onSettings, fi
     setQuestion(q); setPhase('confirm');
     (async () => {
       for (let i = 0; i < 2 && !done; i++) {
-        const r = await speakNow(i === 0 ? `${q} Confirmas? Diz sim ou não.` : 'Não percebi. Diz sim ou não.');
+        const r = await speakNow(i === 0 ? tLauncher('assistente_voz.confirmas_diz_sim_ou', { q }) : tLauncher('assistente_voz.nao_percebi_diz_sim'));
         // Tocar no círculo corta a pergunta falada e passa logo a ouvir.
         if (done || !alive.current || (r === 'unavailable' && i > 0)) return;
         if ((await ensureMic()) !== 'ok') return;
@@ -196,7 +197,7 @@ export function VoiceMode({ ask, stop, bind, onClose, onKeyboard, onSettings, fi
           if (done || errorCode(e) === 'cancelled') return;
         }
       }
-      if (!done) { await speakNow('Não percebi, por isso não fiz.'); settle(false); }
+      if (!done) { await speakNow(tLauncher('assistente_voz.nao_percebi_isso_nao')); settle(false); }
     })();
   });
 
@@ -260,14 +261,14 @@ export function VoiceMode({ ask, stop, bind, onClose, onKeyboard, onSettings, fi
       <Opaco>
       <View style={{ flex: 1, backgroundColor: theme.solid, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 }}>
-          <IconButton label="Fechar o modo de voz" onPress={close}>
+          <IconButton label={tLauncher('assistente_voz.fechar_modo_voz')} onPress={close}>
             <View style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>
               <View style={{ position: 'absolute', width: 18, height: 1.6, backgroundColor: theme.ink, transform: [{ rotate: '45deg' }] }} />
               <View style={{ position: 'absolute', width: 18, height: 1.6, backgroundColor: theme.ink, transform: [{ rotate: '-45deg' }] }} />
             </View>
           </IconButton>
           <T size={13} muted>FDAIE</T>
-          <IconButton label="Definições de voz" onPress={() => { close(); onSettings(); }}>
+          <IconButton label={tLauncher('assistente_voz.definicoes_voz')} onPress={() => { close(); onSettings(); }}>
             <View style={{ flexDirection: 'row', gap: 4 }}>
               {[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: theme.ink }} />)}
             </View>
@@ -295,13 +296,13 @@ export function VoiceMode({ ask, stop, bind, onClose, onKeyboard, onSettings, fi
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12, paddingTop: 16, paddingHorizontal: 20 }}>
           {question ? (
             <>
-              <Button kind="accent" label="Sim" onPress={() => settleConfirm.current?.(true)} />
-              <Button kind="ghost" label="Não" onPress={() => settleConfirm.current?.(false)} />
+              <Button kind="accent" label={tLauncher('assistente_voz.sim')} onPress={() => settleConfirm.current?.(true)} />
+              <Button kind="ghost" label={tLauncher('assistente_voz.nao')} onPress={() => settleConfirm.current?.(false)} />
             </>
           ) : (
             <>
-              <Button kind="ghost" label="Escrever" onPress={() => { close(); onKeyboard(); }} />
-              {prefs.handsFree && <T size={12} muted style={{ flexShrink: 1 }}>Diga "obrigado" para terminar.</T>}
+              <Button kind="ghost" label={tLauncher('assistente_voz.escrever')} onPress={() => { close(); onKeyboard(); }} />
+              {prefs.handsFree && <T size={12} muted style={{ flexShrink: 1 }}>{tLauncher('assistente_voz.diga_obrigado_terminar')}</T>}
             </>
           )}
         </View>

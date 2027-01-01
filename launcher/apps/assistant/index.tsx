@@ -20,7 +20,7 @@ import { acceptPattern, contextAnswer, contextFor, dueRoutines, memory, memoryCo
 import { commandCategory, daysPhrase, logCommand, logFeedback, logMedia, minuteText, refreshPatterns, replyOk, setPatternStatus } from '@nothing/core/learn';
 import { LearnedScreen, labelFor, openMapFor, useFdaieSuggestions } from '../../learnUi';
 import { API_TYPES, setApiHandler } from '@nothing/core/api';
-import { ACTION_PREFIX, LOOKS_LIKE_ACTION, SYSTEM, VOICE_SYSTEM, contextLine } from './prompt';
+import { LOOKS_LIKE_ACTION, actionPrefix, contextLine, systemPrompt, voiceSystemPrompt } from './prompt';
 import { VoiceMode, WakeListener, type VoiceApi, type VoiceIO } from './VoiceMode';
 import { VoiceSettings } from './VoiceSettings';
 import { getVoicePrefs, loadVoicePrefs, voiceSupported } from './voice';
@@ -49,6 +49,8 @@ import { carregarPerfil, guardarPerfil, perfilContexto } from '@nothing/services
 import { canWarm as canWarmBase, prepararAgente } from '@nothing/services/agente/aquecer';
 import { openSetup } from '@nothing/services/setup/store';
 import { AgentCardView, AgentRunView, emptyTrace, undoKey, undos } from './agentChat';
+import { tLauncher } from '../../i18n';
+import { formatDate, formatTime } from '@nothing/core/i18n';
 
 registerApiTools();
 
@@ -103,126 +105,126 @@ const SYSTEM_DONE: Record<string, string> = {
 /** Acções que precisam do serviço de controlo: sem ele, o FDAIE explica como o ligar. */
 function needControl(): string | null {
   const st = controlStatus();
-  if (st === 'unsupported') return 'O controlo do telefone só funciona na app instalada no Android.';
+  if (st === 'unsupported') return tLauncher('assistente.controlo_telefone_so_funciona');
   if (st === 'off') return controlOff();
   return null;
 }
 
 /** Acções no telefone, pedidas por comando local ou pelo modelo no servidor. */
 async function runAction(a: Action, d: Device): Promise<string | null> {
-  if (a.type === 'torch' && Ponto) { Ponto.setTorch(a.on !== false); return a.on === false ? 'Lanterna desligada.' : 'Lanterna ligada.'; }
+  if (a.type === 'torch' && Ponto) { Ponto.setTorch(a.on !== false); return a.on === false ? tLauncher('assistente.lanterna_desligada') : tLauncher('assistente.lanterna_ligada'); }
   if (a.type === 'open_module' && a.id) {
     const m = getModules().find((x) => x.id === a.id || fold(x.title) === fold(a.id!));
-    if (m) { d.go(m.id); return `A abrir ${m.title}.`; }
+    if (m) { d.go(m.id); return tLauncher('assistente.abrir', { mTitle: m.title }); }
     const app = d.apps.find((x) => fold(x.label) === fold(a.id!)) ?? d.apps.find((x) => fold(x.label).startsWith(fold(a.id!)));
-    if (app) { openInstalled(app); return `A abrir ${app.label}.`; }
+    if (app) { openInstalled(app); return tLauncher('assistente.abrir_2', { appLabel: app.label }); }
     return null;
   }
-  if (a.type === 'play' && a.query) return (await d.play(a.query)) ? `A tocar ${a.query}.` : `Não encontrei ${a.query}.`;
-  if (a.type === 'battery' && Ponto) { const st = Ponto.controlState(); return `Bateria a ${st.battery}%${st.charging ? ', a carregar' : ''}.`; }
+  if (a.type === 'play' && a.query) return (await d.play(a.query)) ? tLauncher('assistente.tocar', { query: a.query }) : tLauncher('assistente.nao_encontrei', { query: a.query });
+  if (a.type === 'battery' && Ponto) { const st = Ponto.controlState(); return tLauncher('assistente.bateria', { battery: st.battery, v: st.charging ? tLauncher('assistente.carregar') : '' }); }
   if (a.type === 'volume' && Ponto && typeof a.value === 'number') {
     const st = Ponto.controlState();
     Ponto.setVolume(Math.round((Math.max(0, Math.min(100, a.value)) / 100) * st.volumeMax));
-    return `Volume a ${Math.round(a.value)}%.`;
+    return tLauncher('assistente.volume', { Math: Math.round(a.value) });
   }
   if (a.type === 'brightness' && Ponto && typeof a.value === 'number') {
     const ok = Ponto.setBrightness(Math.round((Math.max(1, Math.min(100, a.value)) / 100) * 255));
-    if (!ok) { Ponto.openWriteSettings(); return 'Para mudar o brilho, autorize o NOTHING em Modificar definições do sistema e peça de novo.'; }
-    return `Brilho a ${Math.round(a.value)}%.`;
+    if (!ok) { Ponto.openWriteSettings(); return tLauncher('assistente.mudar_brilho_autorize_nothing'); }
+    return tLauncher('assistente.brilho', { Math: Math.round(a.value) });
   }
   if (a.type === 'dnd' && Ponto) {
     const ok = Ponto.setDnd(a.on !== false);
-    if (!ok) { Ponto.openDndAccess(); return 'Para ligar o Não incomodar, autorize o NOTHING e peça de novo.'; }
-    return a.on === false ? 'Não incomodar desligado.' : 'Não incomodar ligado.';
+    if (!ok) { Ponto.openDndAccess(); return tLauncher('assistente.ligar_nao_incomodar_autorize'); }
+    return a.on === false ? tLauncher('assistente.nao_incomodar_desligado') : tLauncher('assistente.nao_incomodar_ligado');
   }
   if (a.type === 'set_style' && a.id) {
     const map: Record<string, HomeStyle> = { widgets: 'widgets', grelha: 'grelha', inteligente: 'inteligente', minimal: 'minimal', paginas: 'paginas', painel: 'painel', editorial: 'editorial', revista: 'editorial', colunas: 'colunas', foco: 'foco', matriz: 'matriz', polegar: 'periferico', periferico: 'periferico', laterais: 'laterais', paineis: 'laterais', linha: 'linha', 'linha do tempo': 'linha', mosaico: 'mosaico', blocos: 'mosaico' };
     const st = map[fold(a.id)];
     if (!st) return null;
     setPrefs({ style: st });
-    return `Ecrã inicial no estilo ${a.id}.`;
+    return tLauncher('assistente.ecra_inicial_estilo', { id: a.id });
   }
   if (a.type === 'add_widget' && a.id) {
     const labels = widgetLabels();
     const t = Object.keys(labels).find((k) => k === a.id || fold(labels[k]).includes(fold(a.id!)));
-    if (!t) return `Não conheço o widget ${a.id}.`;
+    if (!t) return tLauncher('assistente.nao_conheco_widget', { id: a.id });
     addWidget(t);
-    return `Juntei o widget ${labels[t]} ao ecrã inicial.`;
+    return tLauncher('assistente.juntei_widget_ao_ecra', { v: labels[t] });
   }
-  if (a.type === 'open_settings') { d.go(null, 'settings', a.id ? { section: a.id } : undefined); return 'A abrir as Definições.'; }
+  if (a.type === 'open_settings') { d.go(null, 'settings', a.id ? { section: a.id } : undefined); return tLauncher('assistente.abrir_definicoes'); }
   if (a.type === 'set_alarm' && typeof a.value === 'number') return (await createAlarm({ hour: Math.floor(a.value / 60) % 24, minute: Math.round(a.value % 60), label: a.query || '' })).text;
   if (a.type === 'set_timer' && typeof a.value === 'number' && a.value > 0) return (await startTimerWithText(Math.round(a.value), a.query || '')).text;
-  if (a.type === 'show_alarms') { d.go('clock'); return 'A abrir os alarmes do Relógio.'; }
+  if (a.type === 'show_alarms') { d.go('clock'); return tLauncher('assistente.abrir_alarmes_relogio'); }
   if (a.type === 'call' && a.query) {
     const num = a.query.replace(/[^\d+]/g, '');
-    if (num.length < 6) return 'Não percebi o número.';
-    return Ponto?.dial(num) ? `Marcador aberto com ${num}. Toque em ligar para fazer a chamada.` : 'Não consegui abrir o marcador.';
+    if (num.length < 6) return tLauncher('assistente.nao_percebi_numero');
+    return Ponto?.dial(num) ? tLauncher('assistente.marcador_aberto_toque_ligar', { num }) : tLauncher('assistente.nao_consegui_abrir_marcador');
   }
   if (a.type === 'reminder' && a.query) {
     const mins = typeof a.value === 'number' && a.value > 0 ? a.value : 60;
     try {
       const st = await readEvents(1);
-      if (!st.writable) return 'Para criar lembretes, autorize o calendário e tenha um calendário com escrita no telefone.';
+      if (!st.writable) return tLauncher('assistente.criar_lembretes_autorize_calendario');
       const start = new Date(Date.now() + mins * 60000);
-      await Calendar.createEventAsync(st.writable, { title: a.query, startDate: start, endDate: new Date(start.getTime() + 15 * 60000), alarms: [{ relativeOffset: 0 }], notes: 'Criado pelo FDAIE' });
-      return `Lembrete "${a.query}" para as ${start.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}${start.toDateString() !== new Date().toDateString() ? ' de amanhã' : ''}, com aviso.`;
-    } catch { return 'O calendário não aceitou o lembrete.'; }
+      await Calendar.createEventAsync(st.writable, { title: a.query, startDate: start, endDate: new Date(start.getTime() + 15 * 60000), alarms: [{ relativeOffset: 0 }], notes: tLauncher('assistente.criado_pelo_fdaie') });
+      return tLauncher('assistente.lembrete_aviso', { query: a.query, v: formatTime(start), v2: start.toDateString() !== new Date().toDateString() ? tLauncher('assistente.amanha') : '' });
+    } catch { return tLauncher('assistente.calendario_nao_aceitou_lembrete'); }
   }
   if (a.type === 'search' && a.query) {
     const g = await globalSearch(a.query).catch(() => []);
     const hits = g.flatMap((x) => x.results.slice(0, 2).map((r) => `${r.title} (${x.title})`)).slice(0, 5);
     d.go(null, 'search', { q: a.query });
-    return hits.length ? `Encontrei: ${hits.join('; ')}. Abri a pesquisa com tudo.` : `Não encontrei nada sobre ${a.query}.`;
+    return hits.length ? tLauncher('assistente.encontrei_abri_pesquisa_tudo', { hits: hits.join('; ') }) : tLauncher('assistente.nao_encontrei_nada_sobre', { query: a.query });
   }
   if (a.type === 'set_theme' && a.id) {
     const t = READY_THEMES.find((x) => fold(x.name).includes(fold(a.id!)) || x.id === a.id);
-    if (!t) return `Não conheço o tema ${a.id}. Há: ${READY_THEMES.map((x) => x.name).join(', ')}.`;
+    if (!t) return tLauncher('assistente.nao_conheco_tema_ha', { id: a.id, v: READY_THEMES.map((x) => x.name).join(', ') });
     const r = await applyReadyTheme(t, { lock: false });
-    return r.ok ? `Tema ${t.name} aplicado.` : `Tema ${t.name} aplicado, sem o fundo do Android.`;
+    return r.ok ? tLauncher('assistente.tema_aplicado', { tName: t.name }) : tLauncher('assistente.tema_aplicado_sem_fundo', { tName: t.name });
   }
   if (a.type === 'set_lock_theme' && a.id) {
     const st = LOCK_STYLES.find((x) => x.id === fold(a.id!) || fold(x.name) === fold(a.id!));
-    if (!st) return `Os temas de bloqueio são: ${LOCK_STYLES.map((x) => x.name).join(', ')}.`;
-    if (!Ponto) return 'O bloqueio só muda na app instalada no Android.';
+    if (!st) return tLauncher('assistente.temas_bloqueio_sao', { v: LOCK_STYLES.map((x) => x.name).join(', ') });
+    if (!Ponto) return tLauncher('assistente.bloqueio_so_muda_app');
     const cur = await getLockLook();
     await setLockLook({ ...cur, style: st.id });
-    return `Ecrã de bloqueio com o tema ${st.name}.`;
+    return tLauncher('assistente.ecra_bloqueio_tema', { stName: st.name });
   }
   if (a.type === 'add_task' && a.query) {
     const t = await loadTasks();
     await saveTasks([...t, { id: String(Date.now()), text: a.query.slice(0, 200), done: false }]);
-    return `Adicionei "${a.query}" às suas tarefas.`;
+    return tLauncher('assistente.adicionei_suas_tarefas', { query: a.query });
   }
   if (a.type === 'open_panel' && a.id) {
-    if (!Ponto) return 'Os painéis do Android só abrem na app instalada.';
+    if (!Ponto) return tLauncher('assistente.paineis_android_so_abrem');
     const k = PANELS[fold(a.id).replace(/^(o |a |as |os )/, '')];
-    if (!k) return `Os painéis que abro são: Wi-Fi, dados, Bluetooth, volume, NFC, localização, modo avião, bateria, ecrã e ponto de acesso.`;
-    return Ponto.openPanel(k) ? 'Abri o painel do Android. O Android só deixa ligar e desligar isto no próprio painel: toque no interruptor.' : 'Não consegui abrir esse painel.';
+    if (!k) return tLauncher('assistente.paineis_abro_sao_wi');
+    return Ponto.openPanel(k) ? tLauncher('assistente.abri_painel_android_android') : tLauncher('assistente.nao_consegui_abrir_esse');
   }
   if (a.type === 'media' && Ponto) {
     const act = a.id === 'next' || a.id === 'previous' ? a.id : 'toggle';
     if (!Ponto.hasMediaAccess()) {
       if (!openSetup('acesso_notificacoes')) Ponto.openMediaAccess();
-      return 'Para controlar a música de outras apps, falta o acesso às notificações. Abri a configuração nesse passo: siga-a e peça de novo.';
+      return tLauncher('assistente.controlar_musica_outras_apps');
     }
     Ponto.mediaAction(act);
-    return act === 'next' ? 'Seguinte.' : act === 'previous' ? 'Anterior.' : 'Feito.';
+    return act === 'next' ? tLauncher('assistente.seguinte') : act === 'previous' ? tLauncher('assistente.anterior') : tLauncher('assistente.feito');
   }
   if (a.type === 'ringer' && Ponto && a.id) {
     const mode = a.id === 'silent' || a.id === 'vibrate' ? a.id : 'normal';
-    if (!Ponto.setRinger(mode)) { Ponto.openDndAccess(); return 'Para mudar o modo do toque, autorize o NOTHING no acesso ao Não incomodar e peça de novo.'; }
-    return mode === 'silent' ? 'Telefone em silêncio.' : mode === 'vibrate' ? 'Telefone a vibrar.' : 'Toque normal.';
+    if (!Ponto.setRinger(mode)) { Ponto.openDndAccess(); return tLauncher('assistente.mudar_modo_toque_autorize'); }
+    return mode === 'silent' ? tLauncher('assistente.telefone_silencio') : mode === 'vibrate' ? tLauncher('assistente.telefone_vibrar') : tLauncher('assistente.toque_normal');
   }
   if (a.type === 'sound') {
     if (a.id) {
       const n = applySoundPreset(a.id);
-      if (n) return `Centro de som ligado com a predefinição ${n}.`;
+      if (n) return tLauncher('assistente.centro_som_ligado_predefinicao', { n });
     }
     d.go('sound');
-    return 'A abrir o centro de som.';
+    return tLauncher('assistente.abrir_centro_som');
   }
   if (a.type === 'phone_task' && a.query) {
-    if (!d.task) return 'As tarefas no telefone só correm a partir do chat do FDAIE.';
+    if (!d.task) return tLauncher('assistente.tarefas_telefone_so_correm');
     return d.task(a.query);
   }
   if (a.type === 'system' && a.id) {
@@ -239,44 +241,44 @@ async function runAction(a: Action, d: Device): Promise<string | null> {
       if (!r.ok) return resultText(r.reason ?? 'failed');
       const { nodes } = screenSummary(r, 24);
       const text = nodes.filter((n) => n.text).map((n) => n.text).join('. ');
-      return text ? `No ecrã: ${text.slice(0, 900)}.` : 'Não encontrei texto no ecrã.';
-    } catch { return 'Não consegui ler o ecrã.'; }
+      return text ? tLauncher('assistente.ecra', { text: text.slice(0, 900) }) : tLauncher('assistente.nao_encontrei_texto_ecra');
+    } catch { return tLauncher('assistente.nao_consegui_ler_ecra'); }
   }
   if ((a.type === 'tap' || a.type === 'long_press') && a.query) {
     const off = needControl(); if (off) return off;
     if (isRisky(a.query)) {
-      if (!d.confirm) return 'Esse toque pode enviar, apagar ou pagar algo: peça-o no chat do FDAIE para eu confirmar consigo.';
-      if (!(await d.confirm(`Posso tocar em "${a.query}"? Pode enviar, apagar, ligar, pagar ou aceitar algo.`))) return 'Não toquei.';
+      if (!d.confirm) return tLauncher('assistente.esse_toque_pode_enviar');
+      if (!(await d.confirm(tLauncher('assistente.posso_tocar_pode_enviar', { query: a.query })))) return tLauncher('assistente.nao_toquei');
     }
     const away = await toTargetApp(); if (away) return away;
     const r = a.type === 'tap' ? await Ponto!.tapText(a.query) : await Ponto!.longPressText(a.query);
-    const out = r === 'ok' ? `Toquei em ${a.query}.` : resultText(r);
-    try { Ponto!.toast(`FDAIE: ${out}`); } catch {}
+    const out = r === 'ok' ? tLauncher('assistente.toquei', { query: a.query }) : resultText(r);
+    try { Ponto!.toast(tLauncher('assistente.fdaie', { out })); } catch {}
     return out;
   }
   if (a.type === 'scroll') {
     const off = needControl() ?? (await toTargetApp()); if (off) return off;
     const dir = a.id === 'up' || a.id === 'left' || a.id === 'right' ? a.id : 'down';
     const r = await Ponto!.scroll(dir);
-    const out = r === 'ok' ? 'Deslizei.' : resultText(r);
-    try { Ponto!.toast(`FDAIE: ${out}`); } catch {}
+    const out = r === 'ok' ? tLauncher('assistente.deslizei') : resultText(r);
+    try { Ponto!.toast(tLauncher('assistente.fdaie', { out })); } catch {}
     return out;
   }
   if (a.type === 'type_text' && a.query) {
     const off = needControl() ?? (await toTargetApp()); if (off) return off;
     const r = await Ponto!.typeText(a.query);
-    const out = r === 'ok' ? 'Escrevi no campo. Não enviei nada.' : resultText(r);
-    try { Ponto!.toast(`FDAIE: ${out}`); } catch {}
+    const out = r === 'ok' ? tLauncher('assistente.escrevi_campo_nao_enviei') : resultText(r);
+    try { Ponto!.toast(tLauncher('assistente.fdaie', { out })); } catch {}
     return out;
   }
   if (a.type === 'write_pdf' && a.query) {
-    if (!Ponto) return 'Os PDF só se criam na app instalada no Android.';
+    if (!Ponto) return tLauncher('assistente.pdf_so_criam_app');
     try {
-      const title = (a.id || a.query.split(/[.\n]/)[0] || 'Documento').slice(0, 60);
+      const title = (a.id || a.query.split(/[.\n]/)[0] || tLauncher('assistente.documento')).slice(0, 60);
       const f = await Ponto.writePdf(title, a.query, title);
       const opened = await openPdf(f.uri);
-      return `Criei o PDF ${f.name}, com ${f.pages} ${f.pages === 1 ? 'página' : 'páginas'}.${opened ? ' Abri-o para ver.' : ' Fica em Documentos do NOTHING.'}`;
-    } catch { return 'Não consegui criar o PDF. Verifique o espaço livre e tente de novo.'; }
+      return tLauncher('assistente.criei_pdf', { fName: f.name, pages: f.pages, v: f.pages === 1 ? tLauncher('assistente.pagina') : tLauncher('assistente.paginas'), v2: opened ? tLauncher('assistente.abri_ver') : tLauncher('assistente.fica_documentos_nothing') });
+    } catch { return tLauncher('assistente.nao_consegui_criar_pdf'); }
   }
   return null;
 }
@@ -376,12 +378,12 @@ async function runLearnedStep(step: string, d: Device): Promise<string | null> {
 /** Comandos que o FDAIE entende no próprio telefone, sem rede nem modelo. */
 async function device(input: string, d: Device): Promise<string | null> {
   const t = fold(input.trim()).replace(/[.!?]+$/, '');
-  if (/^(que horas sao|horas)$/.test(t)) return `São ${new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}.`;
+  if (/^(que horas sao|horas)$/.test(t)) return tLauncher('assistente.sao', { v: formatTime(new Date()) });
   // Controlo do telefone: tarefas em vários passos e acções directas.
   const raw = input.trim().replace(/[.!]+$/, '');
   const task = raw.match(/^(?:faz|faça|fazer|no telefone|controla|tarefa no telefone)\s*:\s*(.+)$/i);
   if (task) return runAction({ type: 'phone_task', query: task[1] }, d);
-  if (/^(controlo do telefone|controlar o telefone|ligar o controlo|activar o controlo|ativar o controlo)$/.test(t)) { d.go('assistant', 'control'); return 'A abrir o controlo do telefone.'; }
+  if (/^(controlo do telefone|controlar o telefone|ligar o controlo|activar o controlo|ativar o controlo)$/.test(t)) { d.go('assistant', 'control'); return tLauncher('assistente.abrir_controlo_telefone'); }
   const typ = raw.match(/^(?:escreve|escrever|digita|digitar)(?:\s+aqui|\s+no campo)?\s*:\s*(.+)$/i) ?? raw.match(/^(?:escreve|escrever|digita|digitar)\s+(?:aqui|no campo)\s+(.+)$/i);
   if (typ) return runAction({ type: 'type_text', query: typ[1] }, d);
   const longM = t.match(/^(?:toque longo|pressiona sem largar|mantem premido) (?:no |na |em )?(.+)$/);
@@ -416,7 +418,7 @@ async function device(input: string, d: Device): Promise<string | null> {
   if (/^(musica |radio )?(seguinte|proxima musica)$/.test(t) && Ponto?.media().active) return runAction({ type: 'media', id: 'next' }, d);
   if (/^(musica |radio )?(anterior|musica anterior)$/.test(t) && Ponto?.media().active) return runAction({ type: 'media', id: 'previous' }, d);
   const torch = t.match(/^(ligar|ligue|liga|acender|acende|desligar|desligue|desliga|apagar|apaga) (a )?lanterna$/);
-  if (torch) return Ponto ? runAction({ type: 'torch', on: !/^(des|apag)/.test(torch[1]) }, d) : 'A lanterna só funciona na app instalada no Android.';
+  if (torch) return Ponto ? runAction({ type: 'torch', on: !/^(des|apag)/.test(torch[1]) }, d) : tLauncher('assistente.lanterna_so_funciona_app');
   // "põe/mete" só toca com "rádio" ou "música": "põe um alarme às 7" não é música.
   const play = t.match(/^(?:tocar|toca|toque|ouvir|(?:por|poe|mete) (?:a )?(?=radio|musica)) ?(?:a )?(?:radio |musica )?(.+)$/);
   if (play) return runAction({ type: 'play', query: play[1] }, d);
@@ -435,7 +437,7 @@ async function device(input: string, d: Device): Promise<string | null> {
   if (alarm) {
     let h = Number(alarm[1]); const m = Number(alarm[2] ?? 0);
     if ((alarm[3] === 'tarde' || alarm[3] === 'noite') && h < 12) h += 12;
-    if (h > 23 || m > 59) return 'Não percebi a hora do alarme.';
+    if (h > 23 || m > 59) return tLauncher('assistente.nao_percebi_hora_alarme');
     return runAction({ type: 'set_alarm', value: h * 60 + m }, d);
   }
   const timer = t.match(/^(?:temporizador|timer|cronometro|contagem)(?: de)? (\d{1,3}) ?(segundos?|s|minutos?|min|m|horas?|h)$/);
@@ -460,10 +462,10 @@ async function device(input: string, d: Device): Promise<string | null> {
   if (theme) return runAction({ type: 'set_theme', id: theme[1] }, d);
   const lock = t.match(/^(?:bloqueio|ecra de bloqueio|tema do bloqueio) (.+)$/);
   if (lock) return runAction({ type: 'set_lock_theme', id: lock[1] }, d);
-  if (/^(mudar|trocar|escolher) (?:o )?fundo$/.test(t)) { d.go(null, 'settings', { section: 'fundo' }); return 'A abrir o fundo e os widgets.'; }
+  if (/^(mudar|trocar|escolher) (?:o )?fundo$/.test(t)) { d.go(null, 'settings', { section: 'fundo' }); return tLauncher('assistente.abrir_fundo_widgets'); }
   if (/^(definicoes|abrir definicoes|abre as definicoes)$/.test(t)) return runAction({ type: 'open_settings' }, d);
   const open = t.match(/^(?:abrir|abre|abra|iniciar) (?:o |a )?(.+)$/);
-  if (open) return (await runAction({ type: 'open_module', id: open[1] }, d)) ?? `Não encontrei ${open[1]} no telefone.`;
+  if (open) return (await runAction({ type: 'open_module', id: open[1] }, d)) ?? tLauncher('assistente.nao_encontrei_telefone', { v: open[1] });
   return null;
 }
 type Task = { id: string; text: string; done: boolean };
@@ -479,18 +481,18 @@ async function local(input: string, tasks: Task[]): Promise<{ reply: string; tas
   const add = t.match(/^(?:adicionar|adiciona|nova tarefa|lembrar(?: de)?|tarefa)[:\s]+(.+)$/i);
   if (add) {
     const next = [...tasks, { id: String(Date.now()), text: add[1], done: false }];
-    return { reply: `Adicionei "${add[1]}" às suas tarefas.`, tasks: next };
+    return { reply: tLauncher('assistente.adicionei_suas_tarefas_2', { v: add[1] }), tasks: next };
   }
   if (/^(tarefas|lista|o que tenho)\??$/i.test(t)) {
     const open = tasks.filter((x) => !x.done);
-    return { reply: open.length ? `Tem ${open.length} tarefas: ${open.map((x, i) => `${i + 1}. ${x.text}`).join('; ')}.` : 'Não tem tarefas pendentes.', tasks };
+    return { reply: open.length ? tLauncher('assistente.tem_tarefas', { openLength: open.length, v: open.map((x, i) => `${i + 1}. ${x.text}`).join('; ') }) : tLauncher('assistente.nao_tem_tarefas_pendentes'), tasks };
   }
   const done = t.match(/^(?:concluir|feito|feita)\s+(\d+)$/i);
   if (done) {
     const open = tasks.filter((x) => !x.done);
     const target = open[Number(done[1]) - 1];
-    if (!target) return { reply: 'Não encontrei essa tarefa.', tasks };
-    return { reply: `Marquei "${target.text}" como feita.`, tasks: tasks.map((x) => (x.id === target.id ? { ...x, done: true } : x)) };
+    if (!target) return { reply: tLauncher('assistente.nao_encontrei_essa_tarefa'), tasks };
+    return { reply: tLauncher('assistente.marquei_como_feita', { text: target.text }), tasks: tasks.map((x) => (x.id === target.id ? { ...x, done: true } : x)) };
   }
   return null;
 }
@@ -517,7 +519,7 @@ async function onDevice(history: Msg[], tasks: Task[], nowPlaying: string | null
   // Execuções do agente e cartões automáticos ficam fora: podem trazer texto de fora (notícias, páginas).
   const past = history.filter((m) => !m.steps && !m.confirm && !m.proposal && !m.agent && !m.card && m.content !== '...').slice(-6).map((m) => ({ role: m.role, content: m.content.slice(0, 700) }) as ChatMsg);
   const last = past[past.length - 1];
-  if (!last) return { reply: 'Diga-me o que precisa.' };
+  if (!last) return { reply: tLauncher('assistente.diga_me_precisa') };
   const question = last.content;
   // Factos escolhidos pela pergunta e preferências aprendidas (confirmadas ou marcadas como inferidas).
   const c = await contextFor(question);
@@ -526,12 +528,12 @@ async function onDevice(history: Msg[], tasks: Task[], nowPlaying: string | null
   last.content = `${line}\n${question}`;
   if (LOOKS_LIKE_ACTION.test(fold(question))) {
     // Para escolher a acção basta a pergunta e a troca anterior.
-    const r = await structured<{ reply: string; action: Action }>([...ACTION_PREFIX, ...past.slice(-3)], SCHEMA);
+    const r = await structured<{ reply: string; action: Action }>([...actionPrefix(), ...past.slice(-3)], SCHEMA);
     if (r && r.action?.type && r.action.type !== 'none') return { reply: (r.reply ?? '').trim(), action: r.action };
   }
   // Por voz, respostas de uma ou duas frases: menos texto para gerar e para ouvir.
-  if (voice) return { reply: await chat([{ role: 'system', content: VOICE_SYSTEM }, ...past], onText, { maxTokens: 120 }) };
-  return { reply: await chat([{ role: 'system', content: SYSTEM }, ...past], onText) };
+  if (voice) return { reply: await chat([{ role: 'system', content: voiceSystemPrompt() }, ...past], onText, { maxTokens: 120 }) };
+  return { reply: await chat([{ role: 'system', content: systemPrompt() }, ...past], onText) };
 }
 
 /**
@@ -591,7 +593,7 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
     setTimeout(pullCards, 600);
     load<Msg[]>('fdaie:history', []).then((h) => {
       if (!alive) return;
-      const clean = (Array.isArray(h) ? h : []).filter((m) => m && typeof m.content === 'string' && m.content !== WELCOME.content && !m.content.startsWith('Olá, sou o FDAIE') && !m.confirm);
+      const clean = (Array.isArray(h) ? h : []).filter((m) => m && typeof m.content === 'string' && m.content !== WELCOME.content && !m.content.startsWith(tLauncher('assistente.ola_sou_fdaie')) && !m.confirm);
       if (clean.length && msgsRef.current.length <= 1) { msgsRef.current = [WELCOME, ...clean]; setMsgsState(msgsRef.current); }
     }).catch(() => {}).finally(() => { if (alive && !startVoice) proposeLearned().catch(() => {}); });
     load<boolean>('fdaie:voice', false).then((v) => { if (alive) setVoiceOut(v); });
@@ -644,10 +646,10 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
     if (!p) return;
     if (yes) {
       const name = await acceptPattern(p, labelFor(p, appsRef.current) ?? p.target);
-      append({ role: 'assistant', content: `Combinado. A rotina ${name} corre sozinha ${daysPhrase(p.days)} por volta das ${minuteText(p.minute)}, quando o NOTHING estiver no ecrã. Pode desligá-la em O que o FDAIE aprendeu.` });
+      append({ role: 'assistant', content: tLauncher('assistente.combinado_rotina_corre_sozinha', { name, v: daysPhrase(p.days), v2: minuteText(p.minute) }) });
     } else {
       await setPatternStatus(id, 'recusado');
-      append({ role: 'assistant', content: 'Está bem, não volto a propor isto.' });
+      append({ role: 'assistant', content: tLauncher('assistente.esta_bem_nao_volto') });
     }
   };
   const patchAt = (idx: number, p: Partial<Msg>) => setMsgs(msgsRef.current.map((x, i) => (i === idx ? { ...x, ...p } : x)));
@@ -686,16 +688,16 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
 
   /** Tarefa em vários passos no telefone, com cada passo à vista no chat. */
   const runTask = async (goal: string): Promise<string> => {
-    if (taskState.running) return 'Já há uma tarefa a correr no telefone. Toque em Parar antes de pedir outra.';
+    if (taskState.running) return tLauncher('assistente.ja_ha_tarefa_correr');
     // Por voz, diz o que vai fazer antes de começar.
     if (ioRef.current) {
-      try { await ioRef.current.announce(`Vou fazer isto no telefone: ${goal}.`); } catch {}
-      if (stopRef.current) return 'Parei, como pediu.';
+      try { await ioRef.current.announce(tLauncher('assistente.vou_fazer_isto_telefone', { goal })); } catch {}
+      if (stopRef.current) return tLauncher('assistente.parei_como_pediu');
     }
     stopRef.current = false;
     taskState.stop = false;
     setTaskRunning(true);
-    const idx = append({ role: 'assistant', content: `Tarefa: ${goal}`, steps: [], running: true });
+    const idx = append({ role: 'assistant', content: tLauncher('assistente.tarefa', { goal }), steps: [], running: true });
     try {
       const reply = await runPhoneTask(goal, {
         onStep: (steps) => patchAt(idx, { steps }),
@@ -710,7 +712,7 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
           return { label: app.label, package: app.package };
         },
       });
-      try { Ponto?.toast(`FDAIE: ${reply}`); } catch {}
+      try { Ponto?.toast(tLauncher('assistente.fdaie_2', { reply })); } catch {}
       return reply;
     } catch (e) {
       return llmErrorText(e);
@@ -744,7 +746,7 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
   };
   const agentHooks = (idx: number) => ({
     onUpdate: (t: RunTrace) => patchAgent(idx, t),
-    confirm: (c: ConfirmRequest) => confirm(`Confirma este passo? ${c.text}`, { warn: c.warn }),
+    confirm: (c: ConfirmRequest) => confirm(tLauncher('assistente.confirma_este_passo', { text: c.text }), { warn: c.warn }),
     shouldStop: () => stopRef.current || taskState.stop,
     onUndo: (n: number, fn: () => Promise<void>, runId: string) => { undos.set(undoKey(runId, n), fn); },
   });
@@ -754,7 +756,7 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
    * ou null quando nenhuma ferramenta serve o pedido (segue para a conversa normal).
    */
   const runGoal = async (goal: string): Promise<string | null> => {
-    if (taskState.running) return 'Já há uma tarefa a correr no telefone. Toque em Parar antes de pedir outra.';
+    if (taskState.running) return tLauncher('assistente.ja_ha_tarefa_correr');
     stopRef.current = false;
     taskState.stop = false;
     setTaskRunning(true);
@@ -764,8 +766,8 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
       const safeAll = safeModeActive() || getSafeMode('assistant');
       const modelReady = llm.status === 'ready' && !safeAll;
       const perfil = perfilContexto(convRef.current.perfil);
-      const agora = new Date().toLocaleString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-      const context = c ? `Agora: ${agora}. Bateria ${c.battery ?? '?'}%. ${c.nextEvent ? `Próximo evento: ${c.nextEvent}. ` : ''}${perfil ? `Perfil: ${perfil}. ` : ''}${c.facts.length ? `Sobre a pessoa: ${c.facts.slice(0, 5).join('; ')}.` : ''}`.trim() : undefined;
+      const agora = formatDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+      const context = c ? tLauncher('assistente.agora_bateria', { agora, v: c.battery ?? '?', v2: c.nextEvent ? tLauncher('assistente.proximo_evento', { nextEvent: c.nextEvent }) : '', v3: perfil ? tLauncher('assistente.perfil', { perfil }) : '', v4: c.facts.length ? tLauncher('assistente.sobre_pessoa', { v: c.facts.slice(0, 5).join('; ') }) : '' }).trim() : undefined;
       const trace = await runAgent(goal, agentHooks(idx), {
         origin: 'agent',
         model: modelReady ? (msgs, schema, max, onText) => structured(msgs as ChatMsg[], schema, max, onText) : null,
@@ -785,7 +787,7 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
       saveTrace(traceSummary(trace)).catch(() => {});
       // O estado da conversa (seguimentos e pergunta pendente) é actualizado no fim do turno com este registo.
       lastTraceRef.current = trace;
-      return trace.final ?? 'Terminei.';
+      return trace.final ?? tLauncher('assistente.terminei');
     } catch (e) {
       return llmErrorText(e);
     } finally {
@@ -808,14 +810,14 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
         : m)));
       if (tool) recordToolFeedback(tool, 'desfeito').catch(() => {});
     } catch {
-      append({ role: 'assistant', content: 'Não consegui desfazer este passo.' });
+      append({ role: 'assistant', content: tLauncher('assistente.nao_consegui_desfazer_este') });
     }
   };
 
   /** Sugestão tocada pela pessoa (do agente ou de um agente automático): corre esse passo, com confirmação se for externo. */
   const runSuggestion = async (s: Suggestion | CardSuggestion) => {
     const tool = getTool(s.tool);
-    if (!tool) { append({ role: 'assistant', content: 'Esta sugestão já não está disponível.' }); return; }
+    if (!tool) { append({ role: 'assistant', content: tLauncher('assistente.esta_sugestao_ja_nao') }); return; }
     if (busyRef.current || taskState.running) return;
     busyRef.current = true;
     setBusy(true);
@@ -850,19 +852,19 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
     if (rt?.reply) return rt.reply;
     if (rt?.run && depth < 2) {
       const out: string[] = [];
-      for (const step of rt.run.steps) out.push((await handleLocal(step, depth + 1)) ?? `Não consegui: ${step}.`);
-      return `Rotina ${rt.run.name}. ${out.join(' ')}`;
+      for (const step of rt.run.steps) out.push((await handleLocal(step, depth + 1)) ?? tLauncher('assistente.nao_consegui', { step }));
+      return tLauncher('assistente.rotina', { runName: rt.run.name, out: out.join(' ') });
     }
     const ctx = await contextAnswer(q);
     if (ctx) return ctx;
     const n = fold(q).replace(/[.!?]+$/, '');
-    if (/^(parar|pausa|pausar|continuar|retomar)( a)?( musica| radio)?$/.test(n) && player.track) { player.toggle(); return player.playing ? 'Pausa.' : 'A continuar.'; }
+    if (/^(parar|pausa|pausar|continuar|retomar)( a)?( musica| radio)?$/.test(n) && player.track) { player.toggle(); return player.playing ? tLauncher('assistente.pausa') : tLauncher('assistente.continuar'); }
     if (/^(parar|pausa|pausar|continuar|retomar)( a)?( musica)?$/.test(n) && !player.track && Ponto?.media().active) return runAction({ type: 'media', id: 'toggle' }, dev);
-    if (/^(proxima|seguinte|proxima musica)$/.test(n) && player.track) { player.next(); return 'Seguinte.'; }
+    if (/^(proxima|seguinte|proxima musica)$/.test(n) && player.track) { player.next(); return tLauncher('assistente.seguinte'); }
     if (/^(o que esta a tocar|que musica e esta)$/.test(n)) {
       if (player.track) return `${player.track.title}, ${player.track.subtitle}.`;
       try { const m = Ponto?.media(); if (m?.active && m.title) return `${m.title}${m.artist ? `, ${m.artist}` : ''}.`; } catch {}
-      return 'Nada a tocar agora.';
+      return tLauncher('assistente.nada_tocar_agora');
     }
     const l = await local(q, tasksRef.current);
     if (l) { updateTasks(l.tasks); return l.reply; }
@@ -905,7 +907,7 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
       setMsgs(msgsRef.current);
       saveTrace(traceSummary(trace)).catch(() => {});
       lastTraceRef.current = trace;
-      return trace.final ?? 'Terminei.';
+      return trace.final ?? tLauncher('assistente.terminei');
     } finally {
       const m = msgsRef.current[idx];
       if (m?.agent?.running) patchAgent(idx, m.agent.trace, false);
@@ -964,7 +966,7 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
         // "O que sabes de mim": o perfil e os factos guardados com "lembra-te que".
         if (/^(?:Sei isto|Ainda não sei)/.test(reply)) {
           const f = (await memory().catch(() => [])).map((x) => x.text);
-          if (f.length) reply = /^Ainda/.test(reply) ? `Sei isto: ${f.join('; ')}.` : `${reply.replace(/\.$/, '')}; ${f.join('; ')}.`;
+          if (f.length) reply = /^Ainda/.test(reply) ? tLauncher('assistente.sei_isto', { f: f.join('; ') }) : `${reply.replace(/\.$/, '')}; ${f.join('; ')}.`;
         }
         return fechar(reply);
       }
@@ -987,7 +989,7 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
       if (d.tipo === 'local' && d.resposta) return fechar(d.resposta);
       if (d.tipo === 'conhecimento') {
         const idx = append({ role: 'assistant', content: '...' });
-        const modelo = modelReady ? (p: string) => chat([{ role: 'system', content: `${SYSTEM}\nResponde a perguntas de cultura geral em duas a quatro frases. Se não tiveres a certeza, diz.` }, { role: 'user', content: p }], (partial) => { streamAt(idx, partial); io?.onStream(partial); }, { maxTokens: 220 }) : null;
+        const modelo = modelReady ? (p: string) => chat([{ role: 'system', content: tLauncher('assistente.responde_perguntas_cultura_geral', { SYSTEM: systemPrompt() }) }, { role: 'user', content: p }], (partial) => { streamAt(idx, partial); io?.onStream(partial); }, { maxTokens: 220 }) : null;
         try {
           const r = await responderConhecimento(d.termo, q, { tools, modelo });
           lastTraceRef.current = null;
@@ -1020,15 +1022,15 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
       }
       if (llm.status !== 'ready') {
         const msg = llm.status === 'downloading'
-          ? `O modelo do FDAIE está a descarregar (${Math.round(llm.progress * 100)}%). Os comandos no telefone já funcionam.`
-          : 'Para conversar e fazer tarefas nas apps, escolha um modelo do FDAIE no cartão acima. Fica no telefone e funciona sem internet. Os comandos no telefone já funcionam.';
+          ? tLauncher('assistente.modelo_fdaie_esta_descarregar', { Math: Math.round(llm.progress * 100) })
+          : tLauncher('assistente.conversar_fazer_tarefas_nas');
         append({ role: 'assistant', content: msg });
-        return io ? (llm.status === 'downloading' ? 'O modelo ainda está a descarregar. Os comandos no telefone já funcionam.' : 'Para conversar, escolha primeiro um modelo do FDAIE no chat. Os comandos no telefone já funcionam.') : msg;
+        return io ? (llm.status === 'downloading' ? tLauncher('assistente.modelo_ainda_esta_descarregar') : tLauncher('assistente.conversar_escolha_primeiro_modelo')) : msg;
       }
       const history = msgsRef.current.filter((m) => m.content !== WELCOME.content);
       const idx = append({ role: 'assistant', content: '...' });
       let nowPlaying: string | null = null;
-      if (player.track) nowPlaying = `${player.track.title}${player.track.subtitle ? `, ${player.track.subtitle}` : ''} (no NOTHING)`;
+      if (player.track) nowPlaying = tLauncher('assistente.nothing', { trackTitle: player.track.title, v: player.track.subtitle ? `, ${player.track.subtitle}` : '' });
       try {
         const r = await onDevice(history, tasksRef.current, nowPlaying, (partial) => { streamAt(idx, partial); io?.onStream(partial); }, !!io);
         let reply = r.reply;
@@ -1036,25 +1038,25 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
         let spoken: string | null = null;
         if (r.action?.type === 'add_task' && r.action.query) {
           updateTasks([...tasksRef.current, { id: String(Date.now()), text: r.action.query.slice(0, 200), done: false }]);
-          if (!reply) reply = `Adicionei "${r.action.query}" às suas tarefas.`;
+          if (!reply) reply = tLauncher('assistente.adicionei_suas_tarefas', { query: r.action.query });
         } else if (r.action) {
           if (r.action.type === 'phone_task') {
-            patchAt(idx, { content: reply || 'Vou fazer isso no telefone.' });
+            patchAt(idx, { content: reply || tLauncher('assistente.vou_fazer_isso_telefone') });
             const done = await runAction(r.action, dev);
             if (done) { append({ role: 'assistant', content: done }); say(done); }
             return done;
           }
           if (io && reply) { await io.announce(reply); spoken = reply; }
-          if (stopRef.current) { patchAt(idx, { content: `${reply} Parei, como pediu.`.trim() }); return null; }
+          if (stopRef.current) { patchAt(idx, { content: tLauncher('assistente.parei_como_pediu_2', { reply }).trim() }); return null; }
           const done = await runAction(r.action, dev);
           if (done && !reply.includes(done)) reply = `${reply} ${done}`.trim();
-          if (!done && !reply) reply = 'Não consegui fazer isso no telefone.';
+          if (!done && !reply) reply = tLauncher('assistente.nao_consegui_fazer_isso');
         }
-        patchAt(idx, { content: reply || 'Feito.' });
+        patchAt(idx, { content: reply || tLauncher('assistente.feito') });
         convRef.current = depoisDoTurno(convRef.current, q, { decisao: d, passos: [], final: reply, now: Date.now() });
         say(reply);
         if (spoken !== null) return reply.startsWith(spoken) ? reply.slice(spoken.length).trim() || null : reply;
-        return reply || 'Feito.';
+        return reply || tLauncher('assistente.feito');
       } catch (e) {
         const msg = llmErrorText(e);
         patchAt(idx, { content: msg });
@@ -1078,7 +1080,7 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
   const lastAssistant = (() => { for (let i = msgs.length - 1; i > 0; i--) if (msgs[i].role === 'assistant' && !msgs[i].steps && !msgs[i].confirm && !msgs[i].proposal && !msgs[i].agent && !msgs[i].card) return i; return -1; })();
   const empty = msgs.length <= 1;
   const voiceToggle = (
-    <IconButton label={voiceOut ? 'Desligar respostas em voz' : 'Ligar respostas em voz'} active={voiceOut} size={40}
+    <IconButton label={voiceOut ? tLauncher('assistente.desligar_respostas_voz') : tLauncher('assistente.ligar_respostas_voz')} active={voiceOut} size={40}
       onPress={() => { const v = !voiceOut; setVoiceOut(v); save('fdaie:voice', v); if (!v) try { Ponto?.silence(); } catch {} }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
         {[8, 14, 10].map((h, i) => <View key={i} style={{ width: 3, height: h, borderRadius: 2, backgroundColor: voiceOut ? theme.accentInk : theme.ink }} />)}
@@ -1090,30 +1092,30 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
       <ScrollView ref={scroll} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 16, gap: 16, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
         {llm.status !== 'ready' && <ModelCard state={llm} />}
         {control === 'off' && (
-          <Pressable onPress={() => go('assistant', 'control')} accessibilityRole="button" accessibilityLabel="Ligar o controlo do telefone"
+          <Pressable onPress={() => go('assistant', 'control')} accessibilityRole="button" accessibilityLabel={tLauncher('assistente.ligar_controlo_telefone')}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
             <View style={{ width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: theme.muted }} />
-            <T size={14} style={{ flex: 1 }}>Controlo do telefone desligado</T>
-            <T size={13} muted>Como ligar</T>
+            <T size={14} style={{ flex: 1 }}>{tLauncher('assistente.controlo_telefone_desligado')}</T>
+            <T size={13} muted>{tLauncher('assistente.como_ligar')}</T>
           </Pressable>
         )}
         {taskRunning && !busy && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
-            <T size={14} style={{ flex: 1 }}>Uma tarefa no telefone está a correr.</T>
-            <Button kind="ghost" label="Parar" onPress={stopAll} />
+            <T size={14} style={{ flex: 1 }}>{tLauncher('assistente.tarefa_telefone_esta_correr')}</T>
+            <Button kind="ghost" label={tLauncher('assistente.parar')} onPress={stopAll} />
           </View>
         )}
         {open.length > 0 && (
-          <Pressable onPress={() => setShowTasks((v) => !v)} accessibilityRole="button" accessibilityLabel={`${open.length} tarefas por fazer`}
+          <Pressable onPress={() => setShowTasks((v) => !v)} accessibilityRole="button" accessibilityLabel={tLauncher('assistente.tarefas_fazer', { openLength: open.length })}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
-            <T size={14} weight="600" style={{ flex: 1 }}>{`${open.length} ${open.length === 1 ? 'tarefa' : 'tarefas'} por fazer`}</T>
-            <T size={13} muted>{showTasks ? 'Esconder' : 'Ver'}</T>
+            <T size={14} weight="600" style={{ flex: 1 }}>{tLauncher('assistente.fazer', { openLength: open.length, v: open.length === 1 ? 'tarefa' : 'tarefas' })}</T>
+            <T size={13} muted>{showTasks ? tLauncher('assistente.esconder') : tLauncher('assistente.ver')}</T>
           </Pressable>
         )}
         {showTasks && open.map((t) => (
-          <Pressable key={t.id} onPress={() => updateTasks(tasks.map((x) => (x.id === t.id ? { ...x, done: true } : x)))} accessibilityRole="checkbox" accessibilityState={{ checked: false }} accessibilityLabel={`Marcar como feita: ${t.text}`}
+          <Pressable key={t.id} onPress={() => updateTasks(tasks.map((x) => (x.id === t.id ? { ...x, done: true } : x)))} accessibilityRole="checkbox" accessibilityState={{ checked: false }} accessibilityLabel={tLauncher('assistente.marcar_como_feita', { text: t.text })}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
             <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: theme.muted }} />
             <T style={{ flex: 1 }}>{t.text}</T>
@@ -1123,9 +1125,9 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
           <View style={{ flex: 1, justifyContent: 'center', gap: 20, paddingVertical: 24 }}>
             <View style={{ gap: 8 }}>
               <Dot size={40}>{greeting()}</Dot>
-              <T muted>Corro no seu telefone. Peça por escrito ou pela voz.</T>
+              <T muted>{tLauncher('assistente.corro_seu_telefone_peca')}</T>
             </View>
-            <T size={13} muted>Sugestões do FDAIE</T>
+            <T size={13} muted>{tLauncher('assistente.sugestoes_fdaie')}</T>
             <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, marginTop: -12 }}>
               {picks.slice(0, 5).map((sug) => (
                 <Pressable key={sug.id} onPress={() => { sug.run(); }} accessibilityRole="button"
@@ -1153,28 +1155,28 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
                     {m.confirm && !!m.warn && <T size={13} style={{ color: theme.accent }}>{m.warn}</T>}
                     {m.proposal && (m.proposal.state === 'ask' ? (
                       <View style={{ flexDirection: 'row', gap: 8 }}>
-                        <Button kind="accent" label="Sim, faça sozinho" onPress={() => { answerProposal(m.proposal!.id, true).catch(() => {}); }} />
-                        <Button kind="ghost" label="Não" onPress={() => { answerProposal(m.proposal!.id, false).catch(() => {}); }} />
+                        <Button kind="accent" label={tLauncher('assistente.sim_faca_sozinho')} onPress={() => { answerProposal(m.proposal!.id, true).catch(() => {}); }} />
+                        <Button kind="ghost" label={tLauncher('assistente.nao')} onPress={() => { answerProposal(m.proposal!.id, false).catch(() => {}); }} />
                       </View>
-                    ) : <T size={13} muted>{m.proposal.state === 'yes' ? 'Rotina ligada.' : 'Não volto a propor.'}</T>)}
+                    ) : <T size={13} muted>{m.proposal.state === 'yes' ? tLauncher('assistente.rotina_ligada') : tLauncher('assistente.nao_volto_propor')}</T>)}
                     {!m.confirm && !m.proposal && m.content !== '...' && (m.fb
-                      ? <T size={12} muted>{m.fb > 0 ? 'Marcada como útil.' : 'Marcada como não útil. Vou ajustar.'}</T>
+                      ? <T size={12} muted>{m.fb > 0 ? tLauncher('assistente.marcada_como_util') : tLauncher('assistente.marcada_como_nao_util')}</T>
                       : i + 1 === lastAssistant && !busy && (
                         <View style={{ flexDirection: 'row', gap: 20 }}>
-                          <Pressable onPress={() => rate(i + 1, 1)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Resposta útil" style={{ minHeight: 32, justifyContent: 'center' }}>
-                            <T size={13} muted>Útil</T>
+                          <Pressable onPress={() => rate(i + 1, 1)} hitSlop={10} accessibilityRole="button" accessibilityLabel={tLauncher('assistente.resposta_util')} style={{ minHeight: 32, justifyContent: 'center' }}>
+                            <T size={13} muted>{tLauncher('assistente.util')}</T>
                           </Pressable>
-                          <Pressable onPress={() => rate(i + 1, -1)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Resposta não útil" style={{ minHeight: 32, justifyContent: 'center' }}>
-                            <T size={13} muted>Não útil</T>
+                          <Pressable onPress={() => rate(i + 1, -1)} hitSlop={10} accessibilityRole="button" accessibilityLabel={tLauncher('assistente.resposta_nao_util')} style={{ minHeight: 32, justifyContent: 'center' }}>
+                            <T size={13} muted>{tLauncher('assistente.nao_util')}</T>
                           </Pressable>
                         </View>
                       ))}
                     {m.confirm && (m.confirm.state === 'ask' ? (
                       <View style={{ flexDirection: 'row', gap: 8 }}>
-                        <Button kind="accent" label="Confirmar" onPress={() => answer(m.confirm!.id, true)} />
-                        <Button kind="ghost" label="Cancelar" onPress={() => answer(m.confirm!.id, false)} />
+                        <Button kind="accent" label={tLauncher('assistente.confirmar')} onPress={() => answer(m.confirm!.id, true)} />
+                        <Button kind="ghost" label={tLauncher('assistente.cancelar')} onPress={() => answer(m.confirm!.id, false)} />
                       </View>
-                    ) : <T size={13} muted>{m.confirm.state === 'yes' ? 'Confirmado.' : 'Cancelado.'}</T>)}
+                    ) : <T size={13} muted>{m.confirm.state === 'yes' ? tLauncher('assistente.confirmado') : tLauncher('assistente.cancelado')}</T>)}
                   </View>
                 </View>
               ))
@@ -1184,24 +1186,24 @@ function AssistantHome({ startVoice = false }: Partial<ScreenProps> & { startVoi
         {!empty && !text && !busy && (
           <Chips>
             {picks.slice(0, 4).map((sug) => <Chip key={sug.id} label={sug.label} onPress={() => { sug.run(); }} />)}
-            <Chip label="O que aprendi" onPress={() => go('assistant', 'aprendeu')} />
-            <Chip label="Controlo do telefone" onPress={() => go('assistant', 'control')} />
-            <Chip label="Agentes" onPress={() => go('agentes')} />
-            <Chip label="Voz" onPress={() => go('assistant', 'voz')} />
-            <Chip label="Limpar conversa" onPress={clearHistory} />
+            <Chip label={tLauncher('assistente.aprendi')} onPress={() => go('assistant', 'aprendeu')} />
+            <Chip label={tLauncher('assistente.controlo_telefone')} onPress={() => go('assistant', 'control')} />
+            <Chip label={tLauncher('assistente.agentes')} onPress={() => go('agentes')} />
+            <Chip label={tLauncher('assistente.voz')} onPress={() => go('assistant', 'voz')} />
+            <Chip label={tLauncher('assistente.limpar_conversa')} onPress={clearHistory} />
           </Chips>
         )}
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, padding: 8, borderRadius: 28, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
-          <TextInput ref={input} value={text} onChangeText={setText} placeholder="Pergunte ou peça algo" placeholderTextColor={theme.muted}
+          <TextInput ref={input} value={text} onChangeText={setText} placeholder={tLauncher('assistente.pergunte_ou_peca_algo')} placeholderTextColor={theme.muted}
             onSubmitEditing={() => send()} returnKeyType="send" multiline blurOnSubmit
-            style={{ flex: 1, minHeight: 44, maxHeight: 120, paddingHorizontal: 16, paddingVertical: 12, fontSize: 16, color: theme.ink }} accessibilityLabel="Mensagem para o FDAIE" />
+            style={{ flex: 1, minHeight: 44, maxHeight: 120, paddingHorizontal: 16, paddingVertical: 12, fontSize: 16, color: theme.ink }} accessibilityLabel={tLauncher('assistente.mensagem_fdaie')} />
           {!!Ponto && !text.trim() && (
-            <IconButton label="Falar com o FDAIE" onPress={openVoice} size={44}>
+            <IconButton label={tLauncher('assistente.falar_fdaie')} onPress={openVoice} size={44}>
               <View style={{ width: 10, height: 16, borderRadius: 5, backgroundColor: theme.ink }} />
             </IconButton>
           )}
           {(!!text.trim() || busy) && (
-            <IconButton label={busy ? 'Parar' : 'Enviar'} active onPress={() => (busy ? stopAll() : send())} size={44}>
+            <IconButton label={busy ? tLauncher('assistente.parar') : tLauncher('assistente.enviar')} active onPress={() => (busy ? stopAll() : send())} size={44}>
               {busy
                 ? <View style={{ width: 12, height: 12, borderRadius: 2, backgroundColor: theme.accentInk }} />
                 : <View style={{ width: 10, height: 10, borderLeftWidth: 2.5, borderTopWidth: 2.5, borderColor: theme.accentInk, transform: [{ rotate: '45deg' }], marginTop: 4 }} />}
@@ -1229,7 +1231,7 @@ function VoiceScreen() { return <AssistantHome startVoice />; }
 
 function greeting() {
   const h = new Date().getHours();
-  return h < 12 ? 'Bom dia' : h < 19 ? 'Boa tarde' : 'Boa noite';
+  return h < 12 ? tLauncher('assistente.bom_dia') : h < 19 ? tLauncher('assistente.boa_tarde') : tLauncher('assistente.boa_noite');
 }
 
 /** Três pontos que acendem em sequência enquanto o modelo pensa. */
@@ -1245,7 +1247,7 @@ function Thinking() {
     return () => loop.stop();
   }, [vals]);
   return (
-    <View style={{ flexDirection: 'row', gap: 8, paddingVertical: 8 }} accessibilityLabel="A pensar">
+    <View style={{ flexDirection: 'row', gap: 8, paddingVertical: 8 }} accessibilityLabel={tLauncher('assistente.pensar')}>
       {vals.map((v, i) => <Animated.View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.ink, opacity: v }} />)}
     </View>
   );
@@ -1255,23 +1257,23 @@ function Thinking() {
 function StepsView({ title, steps, running, onStop }: { title: string; steps: Step[]; running: boolean; onStop: () => void }) {
   const { theme } = useTheme();
   const mark = (st: Step['status']) => (st === 'ok' ? theme.ink : st === 'run' || st === 'wait' ? theme.accent : st === 'fail' ? theme.accent : theme.muted);
-  const word = (st: Step['status']) => (st === 'ok' ? 'feito' : st === 'run' ? 'a fazer' : st === 'wait' ? 'à espera da sua confirmação' : st === 'fail' ? 'falhou' : 'parado');
+  const word = (st: Step['status']) => (st === 'ok' ? 'feito' : st === 'run' ? tLauncher('assistente.fazer_2') : st === 'wait' ? tLauncher('assistente.espera_sua_confirmacao') : st === 'fail' ? 'falhou' : 'parado');
   return (
     <View style={{ borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, paddingHorizontal: 16, paddingVertical: 12, gap: 4 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 36 }}>
         <T weight="700" style={{ flex: 1 }} numberOfLines={2}>{title}</T>
-        {running && <Button kind="ghost" label="Parar" onPress={onStop} />}
+        {running && <Button kind="ghost" label={tLauncher('assistente.parar')} onPress={onStop} />}
       </View>
       {steps.length === 0 && running && <Thinking />}
       {steps.map((st) => (
-        <View key={st.n} accessible accessibilityLabel={`Passo ${st.n}: ${st.text}, ${word(st.status)}`}
+        <View key={st.n} accessible accessibilityLabel={tLauncher('assistente.passo', { n: st.n, text: st.text, v: word(st.status) })}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: mark(st.status), opacity: st.status === 'stop' ? 0.5 : 1 }} />
           <T size={14} style={{ flex: 1 }}>{st.text}</T>
           <T size={12} muted>{word(st.status)}</T>
         </View>
       ))}
-      {!running && steps.length > 0 && <T size={12} muted style={{ paddingTop: 4 }}>{`${steps.filter((x) => x.status === 'ok').length} de ${steps.length} passos feitos`}</T>}
+      {!running && steps.length > 0 && <T size={12} muted style={{ paddingTop: 4 }}>{tLauncher('assistente.passos_feitos', { length: steps.filter((x) => x.status === 'ok').length, stepsLength: steps.length })}</T>}
     </View>
   );
 }
@@ -1286,8 +1288,8 @@ function ModelCard({ state }: { state: LlmState }) {
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
-        <T size={12} muted style={{ flex: 1 }}>{`Modelo ${m?.label ?? ''} no telefone. Nada sai do aparelho.`}</T>
-        <Chip label="Modelos" onPress={() => go('assistant', 'models')} />
+        <T size={12} muted style={{ flex: 1 }}>{tLauncher('assistente.modelo_telefone_nada_sai', { v: m?.label ?? '' })}</T>
+        <Chip label={tLauncher('assistente.modelos')} onPress={() => go('assistant', 'models')} />
       </View>
     );
   }
@@ -1295,24 +1297,24 @@ function ModelCard({ state }: { state: LlmState }) {
   const dlModel = dl ? MODELS.find((x) => x.id === dl.id) : null;
   return (
     <Card>
-      <Dot size={20}>Modelo no telefone</Dot>
+      <Dot size={20}>{tLauncher('assistente.modelo_telefone')}</Dot>
       <T muted size={13} style={{ marginTop: 8 }}>{mgr.installed.length
-        ? 'Os modelos no telefone não cabem na memória deste aparelho, ou nenhum está escolhido. Escolha um em Modelos.'
-        : 'O FDAIE conversa com um modelo de linguagem que corre no seu telefone, sem servidor nem conta. Em Modelos vê os que este telefone aguenta e o recomendado.'}</T>
+        ? tLauncher('assistente.modelos_telefone_nao_cabem')
+        : tLauncher('assistente.fdaie_conversa_modelo_linguagem')}</T>
       {dl ? (
         <View style={{ marginTop: 16, gap: 12 }}>
           <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.line, overflow: 'hidden' }}>
             <View style={{ width: `${Math.round(dl.progress * 100)}%`, height: 6, backgroundColor: theme.accent }} />
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <T size={13} style={{ flex: 1 }}>{`${dlModel?.label ?? 'Modelo'}: ${Math.round(dl.progress * 100)}% descarregado`}</T>
-            <Chip label="Cancelar" onPress={cancelDownload} />
+            <T size={13} style={{ flex: 1 }}>{tLauncher('assistente.descarregado', { v: dlModel?.label ?? tLauncher('assistente.modelo'), Math: Math.round(dl.progress * 100) })}</T>
+            <Chip label={tLauncher('assistente.cancelar')} onPress={cancelDownload} />
           </View>
         </View>
       ) : (
         <View style={{ marginTop: 12, gap: 8 }}>
           {state.status === 'error' && <T size={13} style={{ color: theme.accent }}>{state.message}</T>}
-          <Button kind="accent" label="Escolher um modelo" onPress={() => go('assistant', 'models')} />
+          <Button kind="accent" label={tLauncher('assistente.escolher_modelo')} onPress={() => go('assistant', 'models')} />
         </View>
       )}
     </Card>
@@ -1327,19 +1329,20 @@ function AssistantCard() {
   return (
     <Card onPress={() => go('assistant')} tone="accent">
       <T size={12} tone="accentInk" style={{ opacity: 0.85 }} weight="600">FDAIE</T>
-      <Dot size={24} color={theme.accentInk} style={{ marginTop: 4 }}>{open.length ? `${open.length} tarefas por fazer` : 'Em que posso ajudar?'}</Dot>
+      <Dot size={24} color={theme.accentInk} style={{ marginTop: 4 }}>{open.length ? tLauncher('assistente.tarefas_fazer', { openLength: open.length }) : tLauncher('assistente.posso_ajudar')}</Dot>
     </Card>
   );
 }
 
 registerModule({
   id: 'assistant',
+  en: { title: "FDAIE", tagline: "NOTHING's assistant: apps, music, tasks and your day" },
   title: 'FDAIE',
   glyph: 'F',
   tagline: 'O assistente do NOTHING: apps, música, tarefas e o seu dia',
   order: 0,
   screens: { index: AssistantHome, control: ControlScreen, voice: VoiceScreen, voz: VoiceSettings, models: ModelsScreen, aprendeu: LearnedScreen },
   HomeCard: AssistantCard,
-  search: async (q) => [{ id: 'ask', moduleId: 'assistant', title: `Perguntar ao FDAIE: ${q}`, subtitle: 'FDAIE', screen: 'index', params: { q } }],
+  search: async (q) => [{ id: 'ask', moduleId: 'assistant', title: tLauncher('assistente.perguntar_ao_fdaie', { q }), subtitle: 'FDAIE', screen: 'index', params: { q } }],
   sources: [{ name: 'llama.rn (llama.cpp) com modelos GGUF do Hugging Face, no telefone', url: 'https://github.com/mybigday/llama.rn', licence: 'MIT (llama.rn, llama.cpp); cada modelo mostra a sua licença no ecrã Modelos' }],
 });

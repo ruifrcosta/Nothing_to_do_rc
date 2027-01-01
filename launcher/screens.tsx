@@ -44,7 +44,7 @@ import { CANAL } from '@nothing/core/solo';
 import { checkUpdate, currentVersion, lockEnabled, refreshLockScreen, setLockEnabled, UNVERIFIED_UPDATE, useInstaller, useUpdate } from './system';
 import { clearUsage, learningEnabled, scoreNow, setLearning } from '@nothing/core/usage';
 import { isPreview } from '@nothing/core/preview';
-import { Button, Card, Chip, Chips, Dot, Field, Loading, Row, Screen, SectionTitle, Stagger, T, Glass, Sheet, setBlur, setHaptics, tap, alerta, aviso, Segmented, SwitchRow } from '@nothing/ui/componentes';
+import { Button, Card, Chip, Chips, Dot, Field, Loading, Row, Screen, SectionTitle, Stagger, T, Glass, Sheet, setBlur, setHaptics, tap, alerta, aviso, Segmented, SwitchRow, LanguageSection } from '@nothing/ui/componentes';
 import { AppIcon, AppMenu, DOCK_SPACE, Dock, ModuleIcon, useGridColumns, type MenuTarget } from './launcherUi';
 import { currentHome, device, fold, isHuaweiChina, getMono, launcherAvailable, openHomeSettings, openInstalled, setMono, setPrefs, storeName, toggleHidden, useInstalledApps, useIsDefaultLauncher, usePrefs, type HomeStyle } from '@nothing/core/launcher';
 import { load, save } from '@nothing/core/storage';
@@ -59,13 +59,15 @@ import { MiniPlayer as SharedMiniPlayer } from '@nothing/services/media/miniPlay
 import { KeyboardSettings } from './apps/ponto/keyboardSettings';
 import { SetupBanner, SetupStatusSection, openSetup } from '@nothing/services/setup';
 import { AgentBlock } from './home/barra';
-import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from './settingsSections';
+import { SETTINGS_GROUPS, SETTINGS_SECTIONS, settingsGroupLabel } from './settingsSections';
 import { filterSections, groupSections } from './agentico/organizar';
 import { clearActionFb, setAgentPrefs, useAgentPrefs } from './agentico/store';
+import { tLauncher } from './i18n';
+import { formatDate, formatDateTime } from '@nothing/core/i18n';
 
 function greeting() {
   const h = new Date().getHours();
-  return h < 12 ? 'Bom dia' : h < 19 ? 'Boa tarde' : 'Boa noite';
+  return h < 12 ? tLauncher('inicio.bom_dia') : h < 19 ? tLauncher('inicio.boa_tarde') : tLauncher('inicio.boa_noite');
 }
 
 function Clock({ big }: { big?: boolean }) {
@@ -156,7 +158,7 @@ function HomeInner() {
   const pages = usePages();
   const wall = useWall();
   const motion = useDrawerMotion();
-  const date = new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' });
+  const date = formatDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long' });
   // "Terça-feira, 29 de dezembro": maiúscula só no início, como se escreve em português.
   const dateLabel = capitalise(date);
   // O cabeçalho usa Stagger (valor animado próprio): um valor partilhado parava a meio quando a disposição
@@ -284,21 +286,21 @@ function HomeInner() {
   const header = (
     <Stagger index={0} style={{ paddingTop: 8, gap: 2 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Pressable onPress={() => go('assistant')} onLongPress={() => { tap('select'); showRecents(); }} delayLongPress={400} accessibilityRole="button" accessibilityLabel="Falar com o FDAIE" accessibilityHint="Toque sem largar para ver as apps recentes" hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
+        <Pressable onPress={() => go('assistant')} onLongPress={() => { tap('select'); showRecents(); }} delayLongPress={400} accessibilityRole="button" accessibilityLabel={tLauncher('inicio.falar_fdaie')} accessibilityHint={tLauncher('inicio.toque_sem_largar_ver')} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
           <Marca size={14} />
           <Etiqueta size={12} color={theme.ink} style={{ letterSpacing: 3 }}>FDAIE</Etiqueta>
           {usaMarca(theme) && <TresBarras altura={10} />}
         </Pressable>
         <View style={{ flexDirection: 'row' }}>
-          {iconBtn('Pesquisar em tudo', () => go(null, 'search'), searchGlyph, 'search')}
-          {iconBtn('Definições', () => go(null, 'settings'), moreGlyph)}
+          {iconBtn(tLauncher('inicio.pesquisar_tudo'), () => go(null, 'search'), searchGlyph, 'search')}
+          {iconBtn(tLauncher('inicio.definicoes'), () => go(null, 'settings'), moreGlyph)}
         </View>
       </View>
       {pos.clock === 'lado' ? (
         <View style={{ paddingTop: 8 }}><ClockBlock pos="lado" onLongPress={() => setPicker(true)} /></View>
       ) : pos.clock !== 'escondido' && (
         <View style={{ alignItems: pos.clock === 'centro' ? 'center' : 'flex-start', paddingVertical: pos.clock === 'centro' ? 16 : 0 }}>
-          <Pressable onLongPress={() => setPicker(true)} delayLongPress={400} accessibilityRole="button" accessibilityLabel="Relógio. Toque sem largar para mudar o estilo do ecrã inicial" style={{ paddingTop: style === 'minimal' ? 24 : 8 }}>
+          <Pressable onLongPress={() => setPicker(true)} delayLongPress={400} accessibilityRole="button" accessibilityLabel={tLauncher('inicio.relogio_toque_sem_largar')} style={{ paddingTop: style === 'minimal' ? 24 : 8 }}>
             <Enquadrar tamanho={12} folga={8}>{style === 'minimal' || pos.clock === 'centro' ? <Clock big /> : <Clock />}</Enquadrar>
           </Pressable>
           <Etiqueta size={12} upper={false} style={{ marginTop: 4 }}>{`${greeting()}, ${date}`}</Etiqueta>
@@ -308,8 +310,8 @@ function HomeInner() {
   );
 
   const search = (
-    <Pressable onPress={() => go(null, 'search')} accessibilityRole="search" accessibilityLabel="Pesquisar em tudo">
-      <View pointerEvents="none"><Field placeholder={launcherAvailable() ? 'Pesquisar apps, música, livros, lugares' : 'Pesquisar música, séries, livros, lugares'} editable={false} /></View>
+    <Pressable onPress={() => go(null, 'search')} accessibilityRole="search" accessibilityLabel={tLauncher('inicio.pesquisar_tudo')}>
+      <View pointerEvents="none"><Field placeholder={launcherAvailable() ? tLauncher('inicio.pesquisar_apps_musica_livros') : tLauncher('inicio.pesquisar_musica_series_livros')} editable={false} /></View>
     </Pressable>
   );
 
@@ -335,10 +337,10 @@ function HomeInner() {
           {usaMarca(theme) && <TresBarras altura={9} />}
         </View>
         <View style={[{ flexDirection: 'row' }, theme.sobreImagem && { backgroundColor: theme.card, borderRadius: theme.r.pill }]}>
-          <Pressable onPress={() => go(null, 'search')} accessibilityRole="search" accessibilityLabel="Pesquisar" hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable onPress={() => go(null, 'search')} accessibilityRole="search" accessibilityLabel={tLauncher('inicio.pesquisar')} hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 15, height: 15, borderRadius: 8, borderWidth: 2, borderColor: theme.ink }} />
           </Pressable>
-          <Pressable onPress={() => go(null, 'settings')} accessibilityRole="button" accessibilityLabel="Definições" hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable onPress={() => go(null, 'settings')} accessibilityRole="button" accessibilityLabel={tLauncher('inicio.definicoes')} hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === 2 ? theme.accent : theme.ink }} />)}</View>
           </Pressable>
         </View>
@@ -370,7 +372,7 @@ function HomeInner() {
           </ScrollView>
         </Animated.View>
         {pages.length > 1 && (
-          <View pointerEvents="none" style={{ position: 'absolute', bottom: (edit ? 150 : DOCK_SPACE - 4) + insets.bottom, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 8 }} accessibilityLabel={`Página ${page + 1} de ${pages.length}`}>
+          <View pointerEvents="none" style={{ position: 'absolute', bottom: (edit ? 150 : DOCK_SPACE - 4) + insets.bottom, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 8 }} accessibilityLabel={tLauncher('inicio.pagina', { v: page + 1, pagesLength: pages.length })}>
             {pages.map((_, i) => <View key={i} style={{ width: i === page ? 16 : 6, height: 6, borderRadius: 3, backgroundColor: i === page ? theme.accent : theme.line }} />)}
           </View>
         )}
@@ -406,7 +408,7 @@ function HomeInner() {
             ))}
           </ScrollView>
         </Animated.View>
-        <View pointerEvents="none" style={{ position: 'absolute', bottom: DOCK_SPACE + insets.bottom - 6, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 8 }} accessibilityLabel={`Página ${page + 1} de ${grid.length + 1}`}>
+        <View pointerEvents="none" style={{ position: 'absolute', bottom: DOCK_SPACE + insets.bottom - 6, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 8 }} accessibilityLabel={tLauncher('inicio.pagina_2', { v: page + 1, v2: grid.length + 1 })}>
           {Array.from({ length: grid.length + 1 }).map((_, i) => <View key={i} style={{ width: i === page ? 16 : 6, height: 6, borderRadius: 3, backgroundColor: i === page ? theme.accent : theme.line }} />)}
         </View>
       </Pressable>
@@ -418,7 +420,7 @@ function HomeInner() {
           {header}
           {isPreview() && (
             <Card>
-              <T size={13}>Pré-visualização web. Esta página bloqueia ligações a outros servidores, por isso as fontes em directo aparecem como conteúdo offline.</T>
+              <T size={13}>{tLauncher('inicio.pre_visualizacao_web_esta')}</T>
             </Card>
           )}
           {pos.bar === 'topo' && <AgentBlock fallback={style !== 'minimal' ? search : null} compact={style === 'minimal'} />}
@@ -427,18 +429,18 @@ function HomeInner() {
           {style === 'inteligente' && (
             <>
               {/* Sem sugestões, a primeira secção mostra as mais usadas e a segunda só as restantes (antes repetia as mesmas apps com o mesmo título). */}
-              <SectionTitle>{suggested.length ? 'Para agora' : 'Mais usadas'}</SectionTitle>
+              <SectionTitle>{suggested.length ? tLauncher('inicio.agora') : tLauncher('inicio.mais_usadas')}</SectionTitle>
               <IconGrid items={suggested.length ? suggested.slice(0, cols * 2) : byScore(modItems).slice(0, cols * 2)} onMenu={setMenu} />
-              <SectionTitle>{suggested.length ? 'Apps do NOTHING' : 'Outras apps'}</SectionTitle>
+              <SectionTitle>{suggested.length ? tLauncher('inicio.apps_nothing') : tLauncher('inicio.outras_apps')}</SectionTitle>
               <IconGrid items={suggested.length ? byScore(modItems) : byScore(modItems).slice(cols * 2)} onMenu={setMenu} />
-              <SectionTitle>Para si</SectionTitle>
+              <SectionTitle>{tLauncher('inicio.si')}</SectionTitle>
               <Cards />
             </>
           )}
           {style === 'grelha' && (
             <>
               <IconGrid items={modItems} onMenu={setMenu} />
-              <SectionTitle>Para si</SectionTitle>
+              <SectionTitle>{tLauncher('inicio.si')}</SectionTitle>
               <Cards />
             </>
           )}
@@ -455,7 +457,7 @@ function HomeInner() {
                   <Dot size={30} numberOfLines={1}>{it.label}</Dot>
                 </Pressable>
               ))}
-              <Pressable onPress={motion.open} accessibilityRole="button" style={{ paddingVertical: 8, minHeight: 44 }}><T muted>Todas as apps</T></Pressable>
+              <Pressable onPress={motion.open} accessibilityRole="button" style={{ paddingVertical: 8, minHeight: 44 }}><T muted>{tLauncher('inicio.todas_apps')}</T></Pressable>
             </View>
           )}
           {pos.bar === 'fundo' && <AgentBlock compact />}
@@ -478,9 +480,9 @@ function HomeInner() {
             widgets={style === 'widgets'}
             pageCount={pages.length}
             onNewPage={() => { addPage(); tap('success'); }}
-            onRemovePage={() => Alert.alert('Apagar esta página?', 'Os widgets desta página saem do ecrã inicial.', [
-              { text: 'Cancelar', style: 'cancel' },
-              { text: 'Apagar', style: 'destructive', onPress: () => { removePage(page); setPage(Math.max(0, page - 1)); } },
+            onRemovePage={() => Alert.alert(tLauncher('inicio.apagar_esta_pagina_2'), tLauncher('inicio.widgets_desta_pagina_saem'), [
+              { text: tLauncher('inicio.cancelar'), style: 'cancel' },
+              { text: tLauncher('inicio.apagar'), style: 'destructive', onPress: () => { removePage(page); setPage(Math.max(0, page - 1)); } },
             ])}
             onStyle={() => setGallery('disposicao')}
             onGallery={() => setGallery('predefinicoes')}
@@ -532,19 +534,19 @@ function EditBar({ widgets, pageCount, onNewPage, onRemovePage, onStyle, onGalle
   };
   // Uma só entrada para o aspecto: Personalizar (estilo, cores, letra, fundo, ícones, widgets e disposição).
   const items = [
-    { label: 'Personalizar', on: onThemes },
-    { label: 'Fundo', on: onWall },
-    { label: 'Widgets', on: onWidgets },
-    { label: 'Definições', on: onSettings },
+    { get label() { return tLauncher('inicio.personalizar'); }, on: onThemes },
+    { get label() { return tLauncher('inicio.fundo'); }, on: onWall },
+    { get label() { return tLauncher('inicio.widgets'); }, on: onWidgets },
+    { get label() { return tLauncher('inicio.definicoes'); }, on: onSettings },
   ];
   return (
     <Animated.View style={[fade, { position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: insets.bottom + 12, paddingHorizontal: 16, gap: 12, alignItems: 'center' }]}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
-        <EditPill label="Desfazer" onPress={onUndo} disabled={!canUndo} />
-        <EditPill label="Refazer" onPress={onRedo} disabled={!canRedo} />
-        {widgets && <EditPill label="Nova página" onPress={onNewPage} />}
-        {widgets && pageCount > 1 && <EditPill label="Apagar esta página" onPress={onRemovePage} />}
-        <EditPill label="Concluído" accent onPress={onDone} />
+        <EditPill label={tLauncher('inicio.desfazer')} onPress={onUndo} disabled={!canUndo} />
+        <EditPill label={tLauncher('inicio.refazer')} onPress={onRedo} disabled={!canRedo} />
+        {widgets && <EditPill label={tLauncher('inicio.nova_pagina')} onPress={onNewPage} />}
+        {widgets && pageCount > 1 && <EditPill label={tLauncher('inicio.apagar_esta_pagina')} onPress={onRemovePage} />}
+        <EditPill label={tLauncher('inicio.concluido')} accent onPress={onDone} />
       </View>
       <Glass strong style={{ borderRadius: 28, width: '100%', maxWidth: 560 }}>
         <View style={{ flexDirection: 'row', paddingVertical: 10 }}>
@@ -602,25 +604,25 @@ export function SearchScreen() {
   // Acções do agente para o texto escrito: sem rede, logo à primeira letra que chega.
   const actions = useMemo(() => searchActions(q, 3), [q]);
   return (
-    <Screen title="Pesquisar">
-      <Field autoFocus placeholder="Procure ou peça uma acção" value={q} onChangeText={setQ} returnKeyType="search" accessibilityLabel="Pesquisa global" />
+    <Screen title={tLauncher('inicio.pesquisar')}>
+      <Field autoFocus placeholder={tLauncher('inicio.procure_ou_peca_accao')} value={q} onChangeText={setQ} returnKeyType="search" accessibilityLabel={tLauncher('inicio.pesquisa_global')} />
       {actions.length > 0 && (
         <View>
-          <SectionTitle>Fazer</SectionTitle>
+          <SectionTitle>{tLauncher('inicio.fazer')}</SectionTitle>
           {actions.map((a) => <Row key={a.id} title={a.title} subtitle={a.subtitle} onPress={a.run} left={<View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: a.risk === 'external' ? 'transparent' : theme.accent, borderWidth: a.risk === 'external' ? 1.5 : 0, borderColor: theme.accent }} />} />)}
         </View>
       )}
       {appHits.length > 0 && (
         <View>
-          <SectionTitle>Apps</SectionTitle>
+          <SectionTitle>{tLauncher('inicio.apps')}</SectionTitle>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
             {appHits.map((a) => <AppIcon key={a.package + a.activity} label={a.label} image={a.icon} size={icon} width={cell} onPress={() => openInstalled(a)} />)}
           </View>
         </View>
       )}
       {!q.trim() && <LearnSearchEmpty />}
-      {busy && (res?.length ? <T size={13} muted>A procurar noutras fontes</T> : <Loading label="A procurar em todos os módulos" />)}
-      {res?.length === 0 && !busy && <T muted>Sem resultados.</T>}
+      {busy && (res?.length ? <T size={13} muted>{tLauncher('inicio.procurar_noutras_fontes')}</T> : <Loading label={tLauncher('inicio.procurar_todos_modulos')} />)}
+      {res?.length === 0 && !busy && <T muted>{tLauncher('inicio.sem_resultados')}</T>}
       {res?.map((g) => (
         <View key={g.moduleId}>
           <SectionTitle>{g.title}</SectionTitle>
@@ -640,13 +642,13 @@ const UPDATE_ERRORS: Record<string, string> = {
   'sem-resumo': UNVERIFIED_UPDATE,
 };
 function updateErrorText(e: string | null) {
-  if (!e) return 'A actualização falhou. Tente de novo.';
+  if (!e) return tLauncher('inicio.actualizacao_falhou_tente_novo');
   if (UPDATE_ERRORS[e]) return UPDATE_ERRORS[e];
-  if (/^http /.test(e)) return `O servidor de versões respondeu ${e.slice(5)}. Tente de novo dentro de minutos.`;
-  if (/timeout|timed out|Unable to resolve|failed to connect/i.test(e)) return 'Sem ligação estável durante a descarga. Tente de novo com Wi-Fi.';
-  if (/conflict|signature|assinatura|INSTALL_FAILED_UPDATE_INCOMPATIBLE/i.test(e)) return 'O Android recusou: a versão instalada foi assinada de outra forma. Instale a nova a partir do link directo.';
-  if (/storage|space|espaço/i.test(e)) return 'Falta espaço no telefone para a versão nova.';
-  return `A actualização falhou (${e}). Tente de novo.`;
+  if (/^http /.test(e)) return tLauncher('inicio.servidor_versoes_respondeu_tente', { e: e.slice(5) });
+  if (/timeout|timed out|Unable to resolve|failed to connect/i.test(e)) return tLauncher('inicio.sem_ligacao_estavel_durante');
+  if (/conflict|signature|assinatura|INSTALL_FAILED_UPDATE_INCOMPATIBLE/i.test(e)) return tLauncher('inicio.android_recusou_versao_instalada');
+  if (/storage|space|espaço/i.test(e)) return tLauncher('inicio.falta_espaco_telefone_versao');
+  return tLauncher('inicio.actualizacao_falhou_tente_novo_2', { e });
 }
 
 function UpdateBanner() {
@@ -659,24 +661,24 @@ function UpdateBanner() {
   const start = () => {
     setNote(null);
     const r = install(u);
-    if (r === 'permission') setNote('Autorize o NOTHING a instalar actualizações e toque de novo em Actualizar.');
+    if (r === 'permission') setNote(tLauncher('inicio.autorize_nothing_instalar_actualizacoes'));
     if (r === 'unverified') setNote(UNVERIFIED_UPDATE);
   };
-  const text = st === 'downloading' ? `A descarregar, ${Math.max(0, progress.progress)}%`
-    : st === 'installing' ? 'A entregar ao instalador do Android.'
-    : st === 'confirm' ? 'Falta confirmar a instalação no ecrã do Android.'
-    : st === 'done' ? 'Instalada. O NOTHING reinicia com a versão nova.'
-    : u.sha256 ? 'Há uma versão nova do NOTHING. Descarrega aqui e o Android pede para confirmar a instalação.'
+  const text = st === 'downloading' ? tLauncher('inicio.descarregar', { Math: Math.max(0, progress.progress) })
+    : st === 'installing' ? tLauncher('inicio.entregar_ao_instalador_android')
+    : st === 'confirm' ? tLauncher('inicio.falta_confirmar_instalacao_ecra')
+    : st === 'done' ? tLauncher('inicio.instalada_nothing_reinicia_versao')
+    : u.sha256 ? tLauncher('inicio.ha_versao_nova_nothing')
     : UNVERIFIED_UPDATE;
   return (
     <Card>
-      <Dot size={20}>Versão {u.version}</Dot>
+      <Dot size={20}>{tLauncher('inicio.versao', { version: u.version })}</Dot>
       <T size={14} muted style={{ marginTop: 8 }}>{text}</T>
       {st === 'error' && <T size={13} style={{ marginTop: 8, color: theme.danger }}>{updateErrorText(progress.error)}</T>}
       {note && <T size={13} muted style={{ marginTop: 8 }}>{note}</T>}
-      {st === 'confirm' && !!Ponto?.confirmUpdate && <View style={{ marginTop: 12 }}><Button kind="accent" label="Confirmar instalação" onPress={() => { if (!Ponto?.confirmUpdate?.()) setNote('O Android não abriu a confirmação. Toque em Actualizar para descarregar de novo.'); }} /></View>}
-      {(st === 'idle' || st === 'error' || st === 'confirm') && !!u.sha256 && <View style={{ marginTop: 12 }}><Button kind={st === 'confirm' ? 'ghost' : 'accent'} label={st === 'confirm' ? 'Descarregar de novo' : 'Actualizar'} onPress={start} /></View>}
-      {st === 'installing' && <View style={{ marginTop: 12 }}><Button kind="ghost" label="Tentar de novo" onPress={start} /></View>}
+      {st === 'confirm' && !!Ponto?.confirmUpdate && <View style={{ marginTop: 12 }}><Button kind="accent" label={tLauncher('inicio.confirmar_instalacao')} onPress={() => { if (!Ponto?.confirmUpdate?.()) setNote(tLauncher('inicio.android_nao_abriu_confirmacao')); }} /></View>}
+      {(st === 'idle' || st === 'error' || st === 'confirm') && !!u.sha256 && <View style={{ marginTop: 12 }}><Button kind={st === 'confirm' ? 'ghost' : 'accent'} label={st === 'confirm' ? tLauncher('inicio.descarregar_novo') : tLauncher('inicio.actualizar')} onPress={start} /></View>}
+      {st === 'installing' && <View style={{ marginTop: 12 }}><Button kind="ghost" label={tLauncher('inicio.tentar_novo')} onPress={start} /></View>}
     </Card>
   );
 }
@@ -686,19 +688,19 @@ function LockSettings() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { lockEnabled().then(setLock); }, []);
-  if (!Ponto) return <T muted>Disponível na app instalada no Android.</T>;
+  if (!Ponto) return <T muted>{tLauncher('inicio.disponivel_app_instalada_android')}</T>;
   return (
     <>
-      <SectionTitle>Fundo do bloqueio</SectionTitle>
-      <T size={14} muted>O NOTHING desenha o fundo do bloqueio com a semana, a agenda, o tempo e a frase do dia, e refaz-o quando a informação muda. O relógio, o PIN e a impressão digital continuam a ser os do Android.</T>
+      <SectionTitle>{tLauncher('inicio.fundo_bloqueio')}</SectionTitle>
+      <T size={14} muted>{tLauncher('inicio.nothing_desenha_fundo_bloqueio')}</T>
       <Chips>
-        <Chip label="Dinâmico" active={lock} onPress={async () => { setLock(true); setBusy(true); const ok = await setLockEnabled(true).then(() => true).catch(() => false); setBusy(false); setMsg(ok ? 'Fundo do bloqueio aplicado.' : 'O Android não deixou mudar o fundo do bloqueio.'); }} />
-        <Chip label="Desligado" active={!lock} onPress={() => { setLock(false); setLockEnabled(false); setMsg('O fundo actual fica até escolher outro.'); }} />
+        <Chip label={tLauncher('inicio.dinamico')} active={lock} onPress={async () => { setLock(true); setBusy(true); const ok = await setLockEnabled(true).then(() => true).catch(() => false); setBusy(false); setMsg(ok ? tLauncher('inicio.fundo_bloqueio_aplicado') : tLauncher('inicio.android_nao_deixou_mudar')); }} />
+        <Chip label={tLauncher('inicio.desligado')} active={!lock} onPress={() => { setLock(false); setLockEnabled(false); setMsg(tLauncher('inicio.fundo_actual_fica_ate')); }} />
       </Chips>
-      {lock && <Button kind="ghost" label={busy ? 'A aplicar' : 'Actualizar agora'} onPress={async () => { setBusy(true); const ok = await refreshLockScreen(true); setBusy(false); setMsg(ok ? 'Fundo do bloqueio actualizado.' : 'O Android não deixou mudar o fundo do bloqueio.'); }} />}
-      <SectionTitle>Fundo animado</SectionTitle>
-      <T size={14} muted>Relógio em pontos, semana e bateria, redesenhado a cada minuto e parado com o ecrã desligado. Nos aparelhos que o permitem, o Android deixa aplicá-lo também ao bloqueio.</T>
-      <Button kind="ghost" label="Escolher o fundo animado" onPress={() => Ponto?.openLiveWallpaper()} />
+      {lock && <Button kind="ghost" label={busy ? tLauncher('inicio.aplicar') : tLauncher('inicio.actualizar_agora')} onPress={async () => { setBusy(true); const ok = await refreshLockScreen(true); setBusy(false); setMsg(ok ? tLauncher('inicio.fundo_bloqueio_actualizado') : tLauncher('inicio.android_nao_deixou_mudar')); }} />}
+      <SectionTitle>{tLauncher('inicio.fundo_animado')}</SectionTitle>
+      <T size={14} muted>{tLauncher('inicio.relogio_pontos_semana_bateria')}</T>
+      <Button kind="ghost" label={tLauncher('inicio.escolher_fundo_animado')} onPress={() => Ponto?.openLiveWallpaper()} />
       {msg && <T size={13} muted>{msg}</T>}
     </>
   );
@@ -709,17 +711,17 @@ function UpdateSettings() {
   const v = currentVersion();
   return (
     <>
-      <SectionTitle>Versão e actualizações</SectionTitle>
-      <T size={14} muted>{v ? `Versão instalada: ${v.name} (compilação ${v.code}). ` : ''}O NOTHING procura versões novas ao abrir e mostra um aviso no ecrã inicial. A instalação pede sempre a sua confirmação.</T>
-      {CANAL === 'play' && <T size={14} muted>Esta versão veio da Play Store, que trata das actualizações.</T>}
-      {!!Ponto && CANAL !== 'play' && <Button kind="ghost" label="Procurar actualização" onPress={async () => { try { const u = await checkUpdate(true); setMsg(u ? `Versão ${u.version} disponível no ecrã inicial.` : 'Já tem a versão mais recente.'); } catch { setMsg('Sem ligação ao servidor de versões.'); } }} />}
+      <SectionTitle>{tLauncher('inicio.versao_actualizacoes')}</SectionTitle>
+      <T size={14} muted>{tLauncher('inicio.nothing_procura_versoes_novas', { v: v ? tLauncher('inicio.versao_instalada_compilacao', { vName: v.name, code: v.code }) : '' })}</T>
+      {CANAL === 'play' && <T size={14} muted>{tLauncher('inicio.esta_versao_veio_play')}</T>}
+      {!!Ponto && CANAL !== 'play' && <Button kind="ghost" label={tLauncher('inicio.procurar_actualizacao')} onPress={async () => { try { const u = await checkUpdate(true); setMsg(u ? tLauncher('inicio.versao_disponivel_ecra_inicial', { version: u.version }) : tLauncher('inicio.ja_tem_versao_mais')); } catch { setMsg(tLauncher('inicio.sem_ligacao_ao_servidor')); } }} />}
       <UpdateBanner />
       {msg && <T size={13} muted>{msg}</T>}
     </>
   );
 }
 
-const DRAWER_SORTS: { id: SortMode; label: string }[] = [{ id: 'az', label: 'A a Z' }, { id: 'uso', label: 'Mais usadas' }, { id: 'recentes', label: 'Instaladas recentemente' }];
+const DRAWER_SORTS: { id: SortMode; label: string }[] = [{ id: 'az', get label() { return tLauncher('inicio.z'); } }, { id: 'uso', get label() { return tLauncher('inicio.mais_usadas'); } }, { id: 'recentes', get label() { return tLauncher('inicio.instaladas_recentemente'); } }];
 
 function HomeSettings() {
   const { theme } = useTheme();
@@ -727,29 +729,29 @@ function HomeSettings() {
   const { go } = useNav();
   const { base, hiddenList, folders } = useDrawerEntries();
   const drawer = useDrawer();
-  const showLabel = <T size={14} weight="600" style={{ color: theme.accent }}>Mostrar</T>;
+  const showLabel = <T size={14} weight="600" style={{ color: theme.accent }}>{tLauncher('inicio.mostrar')}</T>;
   return (
     <>
-      <Row title="Disposição, grelha, posições e ícones" subtitle="No Personalizar, com pré-visualização" onPress={() => go('ponto', 'index', { sep: 'disposicao' })} />
-      <T size={13} muted>Toque sem largar num espaço vazio do ecrã inicial para editar páginas e widgets no sítio. Toque sem largar num widget para o mover, redimensionar ou remover.</T>
-      <T size={14} muted>Colunas de apps na gaveta e nas grelhas</T>
-      <Chips>{([0, 4, 5, 6] as const).map((v) => <Chip key={v} label={v ? String(v) : 'Automático'} active={prefs.columns === v} onPress={() => setPrefs({ columns: v })} />)}</Chips>
+      <Row title={tLauncher('inicio.disposicao_grelha_posicoes_icones')} subtitle={tLauncher('inicio.personalizar_pre_visualizacao')} onPress={() => go('ponto', 'index', { sep: 'disposicao' })} />
+      <T size={13} muted>{tLauncher('inicio.toque_sem_largar_num')}</T>
+      <T size={14} muted>{tLauncher('inicio.colunas_apps_gaveta_nas')}</T>
+      <Chips>{([0, 4, 5, 6] as const).map((v) => <Chip key={v} label={v ? String(v) : tLauncher('inicio.automatico')} active={prefs.columns === v} onPress={() => setPrefs({ columns: v })} />)}</Chips>
 
-      <SectionTitle>Gaveta de apps</SectionTitle>
+      <SectionTitle>{tLauncher('inicio.gaveta_apps')}</SectionTitle>
       <OrganizarGaveta titulo={false} />
-      <T size={14} muted>Ordem na grelha</T>
+      <T size={14} muted>{tLauncher('inicio.ordem_grelha')}</T>
       <Chips>{DRAWER_SORTS.map((s) => <Chip key={s.id} label={s.label} active={prefs.sort === s.id} onPress={() => setPrefs({ sort: s.id })} />)}</Chips>
-      {prefs.sort === 'recentes' && <T size={13} muted>O Android não dá a data de instalação a esta lista: conta a partir do momento em que o NOTHING viu a app pela primeira vez.</T>}
+      {prefs.sort === 'recentes' && <T size={13} muted>{tLauncher('inicio.android_nao_data_instalacao')}</T>}
       {launcherAvailable() && (
-        <Segmented label="Separadores da gaveta" options={[['sim', 'Com separadores'], ['nao', 'Sem separadores']] as const} value={prefs.drawerTabs ? 'sim' : 'nao'} onChange={(k) => setPrefs({ drawerTabs: k === 'sim' })} />
+        <Segmented label={tLauncher('inicio.separadores_gaveta')} options={[['sim', tLauncher('inicio.separadores')], ['nao', tLauncher('inicio.sem_separadores')]] as const} value={prefs.drawerTabs ? 'sim' : 'nao'} onChange={(k) => setPrefs({ drawerTabs: k === 'sim' })} />
       )}
-      <T size={13} muted>Deslize para cima no ecrã inicial para abrir a gaveta e para baixo, no topo da lista, para a fechar. Toque sem largar numa app para a esconder, duplicar ou juntar numa pasta; arraste uma app para cima de outra para criar uma pasta.</T>
+      <T size={13} muted>{tLauncher('inicio.deslize_cima_ecra_inicial')}</T>
 
-      <SectionTitle>Apps escondidas</SectionTitle>
-      {hiddenList.length === 0 ? <T size={14} muted>Nenhuma app escondida. Para esconder, toque sem largar numa app e escolha Esconder.</T> : (
+      <SectionTitle>{tLauncher('inicio.apps_escondidas')}</SectionTitle>
+      {hiddenList.length === 0 ? <T size={14} muted>{tLauncher('inicio.nenhuma_app_escondida_esconder')}</T> : (
         <Card>
           {hiddenList.map((e) => (
-            <Row key={e.key} title={e.label} subtitle={e.kind === 'dup' ? 'Atalho duplicado' : e.kind === 'module' ? 'App do NOTHING' : 'App do telefone'} right={showLabel}
+            <Row key={e.key} title={e.label} subtitle={e.kind === 'dup' ? tLauncher('inicio.atalho_duplicado') : e.kind === 'module' ? tLauncher('inicio.app_nothing') : tLauncher('inicio.app_telefone')} right={showLabel}
               onPress={() => toggleHidden(e.kind === 'app' ? e.app!.package : e.key)} />
           ))}
         </Card>
@@ -757,11 +759,11 @@ function HomeSettings() {
 
       {drawer.dups.length > 0 && (
         <>
-          <SectionTitle>Atalhos duplicados</SectionTitle>
+          <SectionTitle>{tLauncher('inicio.atalhos_duplicados')}</SectionTitle>
           <Card>
             {drawer.dups.map((d) => {
               const e = base.get(`d:${d.id}`);
-              return <Row key={d.id} title={d.label} subtitle={e ? 'Toque para apagar o atalho. A app continua instalada.' : 'A app original já não está instalada. Toque para apagar.'} right={<T size={14} weight="600" style={{ color: theme.accent }}>Apagar</T>} onPress={() => removeDuplicate(d.id)} />;
+              return <Row key={d.id} title={d.label} subtitle={e ? tLauncher('inicio.toque_apagar_atalho_app') : tLauncher('inicio.app_original_ja_nao')} right={<T size={14} weight="600" style={{ color: theme.accent }}>{tLauncher('inicio.apagar')}</T>} onPress={() => removeDuplicate(d.id)} />;
             })}
           </Card>
         </>
@@ -769,10 +771,10 @@ function HomeSettings() {
 
       {folders.length > 0 && (
         <>
-          <SectionTitle>Pastas</SectionTitle>
+          <SectionTitle>{tLauncher('inicio.pastas')}</SectionTitle>
           <Card>
             {folders.map((f) => (
-              <Row key={f.key} title={f.label} subtitle={`${f.children!.length} apps. Toque para desfazer a pasta`} right={<T size={14} weight="600" style={{ color: theme.accent }}>Desfazer</T>} onPress={() => deleteFolder(f.folder!.id)} />
+              <Row key={f.key} title={f.label} subtitle={tLauncher('inicio.apps_toque_desfazer_pasta', { length: f.children!.length })} right={<T size={14} weight="600" style={{ color: theme.accent }}>{tLauncher('inicio.desfazer')}</T>} onPress={() => deleteFolder(f.folder!.id)} />
             ))}
           </Card>
         </>
@@ -792,38 +794,38 @@ function LauncherSettings() {
   const choose = (v: boolean) => { setMonoState(v); setMono(v); };
   const ask = () => {
     const r = openHomeSettings();
-    setMsg(r === 'held' ? 'O NOTHING já é o ecrã inicial.' : r === 'requested' ? 'Escolha NOTHING na janela do Android.' : r === 'settings' ? 'Escolha NOTHING em Ecrã inicial (ou Iniciador) e volte aqui.' : 'Este aparelho não abriu nenhuma escolha. Siga os passos abaixo.');
+    setMsg(r === 'held' ? tLauncher('inicio.nothing_ja_ecra_inicial') : r === 'requested' ? tLauncher('inicio.escolha_nothing_janela_android') : r === 'settings' ? tLauncher('inicio.escolha_nothing_ecra_inicial') : tLauncher('inicio.este_aparelho_nao_abriu'));
   };
   return (
     <>
-      <SectionTitle>Ecrã inicial do telefone</SectionTitle>
-      <Row title={isDefault ? 'O NOTHING é o ecrã inicial' : 'Tornar o NOTHING o ecrã inicial'} subtitle={isDefault ? 'O botão de início abre o NOTHING' : home ? `Hoje o botão de início abre ${home}` : 'Toque para escolher'} onPress={ask} />
+      <SectionTitle>{tLauncher('inicio.ecra_inicial_telefone')}</SectionTitle>
+      <Row title={isDefault ? tLauncher('inicio.nothing_ecra_inicial') : tLauncher('inicio.tornar_nothing_ecra_inicial')} subtitle={isDefault ? tLauncher('inicio.botao_inicio_abre_nothing') : home ? tLauncher('inicio.hoje_botao_inicio_abre', { home }) : tLauncher('inicio.toque_escolher')} onPress={ask} />
       {!isDefault && (
         <>
-          <Row title="Abrir as apps predefinidas" subtitle="Escolher o ecrã inicial nas definições do Android" onPress={() => { Ponto?.openDefaultAppsSettings(); }} />
-          <Row title="Mostrar a escolha do Android" subtitle="Funciona quando nenhum ecrã inicial está fixado como predefinido" onPress={() => { Ponto?.showHomeChooser(); }} />
+          <Row title={tLauncher('inicio.abrir_apps_predefinidas')} subtitle={tLauncher('inicio.escolher_ecra_inicial_nas')} onPress={() => { Ponto?.openDefaultAppsSettings(); }} />
+          <Row title={tLauncher('inicio.mostrar_escolha_android')} subtitle={tLauncher('inicio.funciona_quando_nenhum_ecra')} onPress={() => { Ponto?.showHomeChooser(); }} />
           {isHuaweiChina(d) && (
             <Card>
-              <T weight="600">{`${d?.model ?? 'Este Huawei'}: versão chinesa`}</T>
-              <T size={14} muted style={{ marginTop: 8 }}>Nos Huawei e Honor vendidos na China, a Huawei bloqueia a escolha de outro ecrã inicial desde o EMUI 9, e o HarmonyOS 4 mantém esse bloqueio. Não é uma falha do NOTHING e não há forma oficial de o contornar sem mexer no sistema.</T>
-              <T size={14} muted style={{ marginTop: 8 }}>Neste telefone, o NOTHING funciona como app: ponha o ícone do NOTHING na barra do ecrã inicial da Huawei, junte os widgets do NOTHING (toque sem largar no ecrã da Huawei, Widgets) e use os atalhos FDAIE e Música nas Definições rápidas.</T>
+              <T weight="600">{tLauncher('inicio.versao_chinesa', { v: d?.model ?? tLauncher('inicio.este_huawei') })}</T>
+              <T size={14} muted style={{ marginTop: 8 }}>{tLauncher('inicio.nos_huawei_honor_vendidos')}</T>
+              <T size={14} muted style={{ marginTop: 8 }}>{tLauncher('inicio.neste_telefone_nothing_funciona')}</T>
             </Card>
           )}
           {d?.isHuawei && !isHuaweiChina(d) && (
             <Card>
-              <T weight="600">No Huawei</T>
-              <T size={14} muted style={{ marginTop: 8 }}>1. Definições, Apps, Apps predefinidas, Iniciador (ou Ecrã inicial): escolha NOTHING.</T>
-              <T size={14} muted>2. Definições, Bateria, Arranque de apps: em NOTHING, desligue Gerir automaticamente e ligue as três opções.</T>
-              <T size={14} muted>3. Se o Iniciador não mostrar o NOTHING, reinicie o telefone depois de instalar e volte a ver.</T>
-              <T size={14} muted>4. Em alguns EMUI, a navegação por gestos só funciona com o ecrã inicial da Huawei; use os três botões.</T>
-              <T size={13} muted style={{ marginTop: 8 }}>O HarmonyOS NEXT (5.0 e seguintes) não instala APKs, por isso não pode usar o NOTHING.</T>
+              <T weight="600">{tLauncher('inicio.huawei')}</T>
+              <T size={14} muted style={{ marginTop: 8 }}>{tLauncher('inicio.1_definicoes_apps_apps')}</T>
+              <T size={14} muted>{tLauncher('inicio.2_definicoes_bateria_arranque')}</T>
+              <T size={14} muted>{tLauncher('inicio.3_iniciador_nao_mostrar')}</T>
+              <T size={14} muted>{tLauncher('inicio.4_alguns_emui_navegacao')}</T>
+              <T size={13} muted style={{ marginTop: 8 }}>{tLauncher('inicio.harmonyos_next_5_0')}</T>
             </Card>
           )}
         </>
       )}
       {msg && <T size={13} muted>{msg}</T>}
       <DeviceLimits />
-      {d && <T size={12} muted>{`${d.manufacturer} ${d.model}, ${d.isTablet ? 'tablet' : 'telefone'}. Loja usada para instalar apps: ${storeName()}.`}</T>}
+      {d && <T size={12} muted>{tLauncher('inicio.loja_usada_instalar_apps', { manufacturer: d.manufacturer, model: d.model, v: d.isTablet ? 'tablet' : 'telefone', v2: storeName() })}</T>}
     </>
   );
 }
@@ -835,7 +837,7 @@ function DeviceLimits() {
   if (!caps.android || list.length === 0) return null;
   return (
     <Card>
-      <T weight="600">{caps.hasGms ? 'Neste telefone' : 'Neste telefone, sem serviços Google'}</T>
+      <T weight="600">{caps.hasGms ? tLauncher('inicio.neste_telefone') : tLauncher('inicio.neste_telefone_sem_servicos')}</T>
       {list.map((x) => <T key={x.feature} size={14} muted style={{ marginTop: 8 }}>{x.support.reason}</T>)}
     </Card>
   );
@@ -846,7 +848,7 @@ function InternalAccess() {
   const { go } = useNav();
   return (
     <Pressable onLongPress={() => go('catalog')} delayLongPress={2000} accessible={false}>
-      <T size={12} muted>NOTHING, edição Ponto</T>
+      <T size={12} muted>{tLauncher('inicio.nothing_edicao_ponto')}</T>
     </Pressable>
   );
 }
@@ -866,37 +868,37 @@ function NotificationSettings() {
   if (!Ponto) return null;
   const shade = systemShadeSupported();
   const canPin = canPinShortcuts();
-  const tile = (k: 'fdaie' | 'music') => { const ok = Ponto!.requestTile(k); setMsg(ok ? 'O Android vai perguntar se quer juntar o atalho.' : 'Junte o atalho ao editar as Definições rápidas, no lápis do painel do Android.'); };
+  const tile = (k: 'fdaie' | 'music') => { const ok = Ponto!.requestTile(k); setMsg(ok ? tLauncher('inicio.android_vai_perguntar_quer') : tLauncher('inicio.junte_atalho_ao_editar')); };
   return (
     <>
-      <SectionTitle>Painel do telefone</SectionTitle>
+      <SectionTitle>{tLauncher('inicio.painel_telefone')}</SectionTitle>
       <T size={14} muted>{shade
-        ? 'Puxe para baixo em qualquer ponto do ecrã inicial para abrir o painel de notificações do telefone. Com dois dedos, abre as definições rápidas. O aspecto do painel segue o tema do telefone: para o pôr com as cores do NOTHING, use Aparência, Aplicar ao telefone.'
-        : 'Este telefone não deixa outras apps abrir o painel de notificações. O puxar para baixo abre a Central do NOTHING.'}</T>
-      <T size={13} muted weight="600">Ao puxar para baixo no ecrã inicial</T>
+        ? tLauncher('inicio.puxe_baixo_qualquer_ponto')
+        : tLauncher('inicio.este_telefone_nao_deixa')}</T>
+      <T size={13} muted weight="600">{tLauncher('inicio.ao_puxar_baixo_ecra')}</T>
       <Chips>
-        {shade && <Chip label="Painel do telefone" active={cp.pull === 'sistema'} onPress={() => setCentralPrefs({ pull: 'sistema' })} />}
-        <Chip label="Central do NOTHING" active={cp.pull === 'nothing' || !shade} onPress={() => setCentralPrefs({ pull: 'nothing' })} />
+        {shade && <Chip label={tLauncher('inicio.painel_telefone')} active={cp.pull === 'sistema'} onPress={() => setCentralPrefs({ pull: 'sistema' })} />}
+        <Chip label={tLauncher('inicio.central_nothing')} active={cp.pull === 'nothing' || !shade} onPress={() => setCentralPrefs({ pull: 'nothing' })} />
       </Chips>
-      <SectionTitle>Central do NOTHING</SectionTitle>
-      <T size={14} muted>Fica disponível aqui para o que o painel do telefone não tem: histórico das notificações, adiar uma notificação e o FDAIE junto da música. Já não tem botão no ecrã inicial.</T>
-      <Row title="Abrir a Central" onPress={() => go(null, 'central')} />
-      <SwitchRow title="Puxar do topo nas apps" subtitle="Abre a Central a partir da faixa logo abaixo da barra de estado, dentro das apps do FDAIE" value={!!cp.edge} onValueChange={(v) => setCentralPrefs({ edge: v })} />
-      <Row title="Acesso às notificações" value={st?.notificationAccess ? 'Ligado' : 'Desligado'} subtitle="Necessário para ver e limpar notificações e controlar a música de outras apps" onPress={() => { if (!openSetup('acesso_notificacoes')) Ponto?.openNotificationAccess(); }} />
-      <Row title="Não incomodar" value={st?.dndAccess ? 'Autorizado' : 'Por autorizar'} subtitle="Permite ligar o Não incomodar a partir da Central" onPress={() => Ponto?.openDndAccess()} />
-      <Row title="Notificações do NOTHING" subtitle="Leitor de música e avisos da app, nas definições do Android" onPress={() => Ponto?.openAppNotifications()} />
-      <SectionTitle>Definições rápidas do Android</SectionTitle>
-      <T size={14} muted>Dois atalhos para o painel do Android: FDAIE e Música. Abrem o NOTHING no ecrã certo.</T>
-      <Row title="Juntar o atalho FDAIE" onPress={() => tile('fdaie')} />
-      <Row title="Juntar o atalho Música" onPress={() => tile('music')} />
+      <SectionTitle>{tLauncher('inicio.central_nothing')}</SectionTitle>
+      <T size={14} muted>{tLauncher('inicio.fica_disponivel_aqui_painel')}</T>
+      <Row title={tLauncher('inicio.abrir_central')} onPress={() => go(null, 'central')} />
+      <SwitchRow title={tLauncher('inicio.puxar_topo_nas_apps')} subtitle={tLauncher('inicio.abre_central_partir_faixa')} value={!!cp.edge} onValueChange={(v) => setCentralPrefs({ edge: v })} />
+      <Row title={tLauncher('inicio.acesso_notificacoes')} value={st?.notificationAccess ? tLauncher('inicio.ligado_2') : tLauncher('inicio.desligado')} subtitle={tLauncher('inicio.necessario_ver_limpar_notificacoes')} onPress={() => { if (!openSetup('acesso_notificacoes')) Ponto?.openNotificationAccess(); }} />
+      <Row title={tLauncher('inicio.nao_incomodar')} value={st?.dndAccess ? tLauncher('inicio.autorizado') : tLauncher('inicio.autorizar')} subtitle={tLauncher('inicio.permite_ligar_nao_incomodar')} onPress={() => Ponto?.openDndAccess()} />
+      <Row title={tLauncher('inicio.notificacoes_nothing')} subtitle={tLauncher('inicio.leitor_musica_avisos_app')} onPress={() => Ponto?.openAppNotifications()} />
+      <SectionTitle>{tLauncher('inicio.definicoes_rapidas_android')}</SectionTitle>
+      <T size={14} muted>{tLauncher('inicio.dois_atalhos_painel_android')}</T>
+      <Row title={tLauncher('inicio.juntar_atalho_fdaie')} onPress={() => tile('fdaie')} />
+      <Row title={tLauncher('inicio.juntar_atalho_musica')} onPress={() => tile('music')} />
       {msg && <T size={13} muted>{msg}</T>}
-      <SectionTitle>Apps do NOTHING</SectionTitle>
-      <T size={14} muted>Cada app do NOTHING guarda o ecrã onde estava quando sai dela. Toque sem largar no ícone do NOTHING, em qualquer ecrã inicial, para abrir as apps mais usadas.</T>
-      <Row title="Apps recentes" subtitle="Voltar a uma app aberta ou fechá-la" onPress={showRecents} />
-      {canPin && <Row title="Pôr uma app no ecrã do telefone" subtitle="Ícone próprio noutro ecrã inicial, por exemplo a Carteira" onPress={() => setPinOpen(true)} />}
+      <SectionTitle>{tLauncher('inicio.apps_nothing')}</SectionTitle>
+      <T size={14} muted>{tLauncher('inicio.cada_app_nothing_guarda')}</T>
+      <Row title={tLauncher('inicio.apps_recentes')} subtitle={tLauncher('inicio.voltar_app_aberta_ou')} onPress={showRecents} />
+      {canPin && <Row title={tLauncher('inicio.app_ecra_telefone')} subtitle={tLauncher('inicio.icone_proprio_noutro_ecra')} onPress={() => setPinOpen(true)} />}
       <Sheet visible={pinOpen} onClose={() => setPinOpen(false)} style={{ paddingHorizontal: 24, gap: 4 }}>
-        <Dot size={22}>Pôr no ecrã do telefone</Dot>
-        <T size={14} muted style={{ marginBottom: 8 }}>O ecrã inicial do telefone pede confirmação. O ícone abre a app directamente no NOTHING.</T>
+        <Dot size={22}>{tLauncher('inicio.ecra_telefone')}</Dot>
+        <T size={14} muted style={{ marginBottom: 8 }}>{tLauncher('inicio.ecra_inicial_telefone_pede')}</T>
         <ScrollView style={{ maxHeight: 420 }}>
           {getModules().map((m) => <Row key={m.id} title={m.title} subtitle={m.tagline} onPress={() => { setPinOpen(false); pinToPhone(m.id, theme.accent); }} />)}
         </ScrollView>
@@ -924,40 +926,40 @@ function PerformanceSettings() {
     await AsyncStorage.multiRemove(keys);
     try { Ponto?.clearIconCache(); } catch {}
     read();
-    setMsg(`Cache limpa: ${keys.length} respostas guardadas e os ícones das apps. Os ícones voltam a ser criados ao abrir a gaveta.`);
+    setMsg(tLauncher('inicio.cache_limpa_respostas_guardadas', { keysLength: keys.length }));
   };
   return (
     <>
       <MotionSection />
-      <SectionTitle>Vibração ao tocar</SectionTitle>
+      <SectionTitle>{tLauncher('inicio.vibracao_ao_tocar')}</SectionTitle>
       <Chips>
-        <Chip label="Ligada" active={haptic} onPress={() => { setHaptic(true); setHaptics(true); save('haptics', true); }} />
-        <Chip label="Desligada" active={!haptic} onPress={() => { setHaptic(false); setHaptics(false); save('haptics', false); }} />
+        <Chip label={tLauncher('inicio.ligada')} active={haptic} onPress={() => { setHaptic(true); setHaptics(true); save('haptics', true); }} />
+        <Chip label={tLauncher('inicio.desligada')} active={!haptic} onPress={() => { setHaptic(false); setHaptics(false); save('haptics', false); }} />
       </Chips>
       <SafeModeNote onBlurChange={setBlurS} />
-      <SectionTitle>Desfocagem</SectionTitle>
+      <SectionTitle>{tLauncher('inicio.desfocagem')}</SectionTitle>
       <Chips>
-        <Chip label="Ligada" active={blur} onPress={() => { setBlurS(true); setBlur(true); save('blur', true); }} />
-        <Chip label="Desligada" active={!blur} onPress={() => { setBlurS(false); setBlur(false); save('blur', false); }} />
+        <Chip label={tLauncher('inicio.ligada')} active={blur} onPress={() => { setBlurS(true); setBlur(true); save('blur', true); }} />
+        <Chip label={tLauncher('inicio.desligada')} active={!blur} onPress={() => { setBlurS(false); setBlur(false); save('blur', false); }} />
       </Chips>
-      <T size={13} muted>Vidro translúcido no leitor e nos painéis, a partir do Android 12. Desligar poupa bateria em telefones mais lentos.</T>
+      <T size={13} muted>{tLauncher('inicio.vidro_translucido_leitor_nos')}</T>
       {!!Ponto && (
         <>
-          <SectionTitle>Segundo plano</SectionTitle>
-          <T size={14} muted>{d?.isHuawei ? 'No Huawei, o gestor de arranque pode fechar o NOTHING e voltar ao ecrã inicial da Huawei. Em Arranque de apps, desligue Gerir automaticamente e ligue as três opções para o NOTHING.' : 'Se o Android fechar o NOTHING em segundo plano, o ecrã inicial demora a voltar. Retire o NOTHING da optimização de bateria.'}</T>
-          <Row title={bg ? 'Optimização de bateria: o NOTHING está isento' : 'Optimização de bateria: o NOTHING pode ser fechado'} subtitle={d?.isHuawei ? 'Abrir o gestor de arranque' : 'Abrir as definições de bateria'} onPress={() => Ponto?.openBackgroundSettings()} />
-          <SectionTitle>Armazenamento</SectionTitle>
-          {info && <T size={14} muted>{`Cache: ${fmtBytes(info.cache)}. Dados da app: ${fmtBytes(info.data)}.`}</T>}
-          <Button kind="ghost" label="Limpar a cache" onPress={clear} />
+          <SectionTitle>{tLauncher('inicio.segundo_plano')}</SectionTitle>
+          <T size={14} muted>{d?.isHuawei ? tLauncher('inicio.huawei_gestor_arranque_pode') : tLauncher('inicio.android_fechar_nothing_segundo')}</T>
+          <Row title={bg ? tLauncher('inicio.optimizacao_bateria_nothing_esta') : tLauncher('inicio.optimizacao_bateria_nothing_pode')} subtitle={d?.isHuawei ? tLauncher('inicio.abrir_gestor_arranque') : tLauncher('inicio.abrir_definicoes_bateria')} onPress={() => Ponto?.openBackgroundSettings()} />
+          <SectionTitle>{tLauncher('inicio.armazenamento')}</SectionTitle>
+          {info && <T size={14} muted>{tLauncher('inicio.cache_dados_app', { v: fmtBytes(info.cache), v2: fmtBytes(info.data) })}</T>}
+          <Button kind="ghost" label={tLauncher('inicio.limpar_cache')} onPress={clear} />
           {msg && <T size={13} muted>{msg}</T>}
-          <SectionTitle>Diagnóstico</SectionTitle>
+          <SectionTitle>{tLauncher('inicio.diagnostico')}</SectionTitle>
           <T size={13} muted selectable>{[
-            d ? `${d.manufacturer} ${d.model}, Android API ${d.sdk}, ${d.isTablet ? 'tablet' : 'telefone'}` : '',
-            d ? `Serviços: ${d.hasPlayStore ? 'Google Play' : 'sem Google Play'}${d.hasAppGallery ? ', AppGallery' : ''}` : '',
-            `Ecrã inicial: ${isDefault ? 'NOTHING' : 'outro launcher'}`,
-            v ? `Versão ${v.name} (${v.code})` : '',
+            d ? tLauncher('inicio.android_api', { manufacturer: d.manufacturer, model: d.model, sdk: d.sdk, v: d.isTablet ? 'tablet' : 'telefone' }) : '',
+            d ? tLauncher('inicio.servicos', { v: d.hasPlayStore ? tLauncher('inicio.google_play') : tLauncher('inicio.sem_google_play'), v2: d.hasAppGallery ? tLauncher('inicio.appgallery') : '' }) : '',
+            tLauncher('inicio.ecra_inicial', { v: isDefault ? 'NOTHING' : tLauncher('inicio.outro_launcher') }),
+            v ? tLauncher('inicio.versao_2', { vName: v.name, code: v.code }) : '',
           ].filter(Boolean).join('\n')}</T>
-          <T size={12} muted>Pode copiar este texto e enviá-lo quando relatar um problema.</T>
+          <T size={12} muted>{tLauncher('inicio.pode_copiar_este_texto')}</T>
         </>
       )}
     </>
@@ -972,20 +974,20 @@ function PrivacySettings() {
   return (
     <>
       <SecuritySettings />
-      <SectionTitle>Dados</SectionTitle>
-      <T size={14} muted>Tarefas, progresso, favoritos, widgets e preferências ficam só neste aparelho. A localização é usada no momento para o tempo e para lugares próximos, e não é guardada. O chat e o FDAIE, quando ligados a um servidor, enviam o que escrever para esse servidor.</T>
-      <SectionTitle>Aprendizagem no aparelho</SectionTitle>
-      <T size={14} muted>O FDAIE aprende com as apps que abre, as pesquisas, os pedidos e a música, para prever a próxima app e sugerir rotinas. Pode ver, corrigir ou apagar tudo em Assistente FDAIE, O que o FDAIE aprendeu. Nada disto sai do telefone; a sincronização com a nuvem é opcional e não inclui o que o FDAIE aprende.</T>
+      <SectionTitle>{tLauncher('inicio.dados')}</SectionTitle>
+      <T size={14} muted>{tLauncher('inicio.tarefas_progresso_favoritos_widgets')}</T>
+      <SectionTitle>{tLauncher('inicio.aprendizagem_aparelho')}</SectionTitle>
+      <T size={14} muted>{tLauncher('inicio.fdaie_aprende_apps_abre')}</T>
       <Chips>
-        <Chip label="Ligada" active={learn} onPress={() => { setLearn(true); setLearning(true); }} />
-        <Chip label="Desligada" active={!learn} onPress={() => { setLearn(false); setLearning(false); }} />
+        <Chip label={tLauncher('inicio.ligada')} active={learn} onPress={() => { setLearn(true); setLearning(true); }} />
+        <Chip label={tLauncher('inicio.desligada')} active={!learn} onPress={() => { setLearn(false); setLearning(false); }} />
       </Chips>
-      <Button kind="ghost" label="Apagar o que foi aprendido" onPress={async () => { await clearUsage(); setMsg('Aprendizagem apagada.'); }} />
+      <Button kind="ghost" label={tLauncher('inicio.apagar_foi_aprendido')} onPress={async () => { await clearUsage(); setMsg(tLauncher('inicio.aprendizagem_apagada')); }} />
       {!!Ponto && (
         <>
-          <SectionTitle>Permissões</SectionTitle>
-          <Row title="Estado das autorizações" subtitle="O que está pronto e o que falta, com o ecrã certo para cada uma" onPress={() => go(null, 'settings', { section: 'autorizacoes' })} />
-          <Row title="Permissões do NOTHING" subtitle="Localização, calendário, notificações e outras, nas definições do Android" onPress={() => Ponto?.openOwnAppInfo()} />
+          <SectionTitle>{tLauncher('inicio.permissoes')}</SectionTitle>
+          <Row title={tLauncher('inicio.estado_autorizacoes')} subtitle={tLauncher('inicio.esta_pronto_falta_ecra')} onPress={() => go(null, 'settings', { section: 'autorizacoes' })} />
+          <Row title={tLauncher('inicio.permissoes_nothing')} subtitle={tLauncher('inicio.localizacao_calendario_notificacoes_outras')} onPress={() => Ponto?.openOwnAppInfo()} />
         </>
       )}
       {msg && <T size={13} muted>{msg}</T>}
@@ -1007,18 +1009,18 @@ function ErrorLogSettings() {
   }, []);
   useEffect(refresh, [refresh]);
   const text = [
-    native ? `Nativo ${native.at ? new Date(native.at).toLocaleString('pt-PT') : ''}: ${(native.text ?? '').slice(0, 600)}` : '',
-    ...log.map((e) => `${new Date(e.at).toLocaleString('pt-PT')} ${e.module}${e.fatal ? ' (fechou)' : ''}: ${e.message}\n${e.stack ?? ''}`),
+    native ? tLauncher('inicio.nativo', { v: native.at ? formatDateTime(new Date(native.at), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '', v2: (native.text ?? '').slice(0, 600) }) : '',
+    ...log.map((e) => `${formatDateTime(new Date(e.at), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })} ${e.module}${e.fatal ? ' (fechou)' : ''}: ${e.message}\n${e.stack ?? ''}`),
   ].filter(Boolean).join('\n\n');
   return (
     <>
-      <SectionTitle>Registo de erros</SectionTitle>
+      <SectionTitle>{tLauncher('inicio.registo_erros')}</SectionTitle>
       {!log.length && !native
-        ? <T size={14} muted>Sem erros registados.</T>
+        ? <T size={14} muted>{tLauncher('inicio.sem_erros_registados')}</T>
         : <>
-            <T size={14} muted>{`${log.length} ${log.length === 1 ? 'erro' : 'erros'} na app${native ? ' e 1 erro nativo' : ''}. O último: ${log[0]?.message ?? (native?.text ?? '').split('\n')[0]}`}</T>
-            <Row title="Partilhar o registo" subtitle="Envia o texto dos erros para análise" onPress={() => Share.share({ message: text.slice(0, 20000) }).catch(() => {})} />
-            <Row title="Limpar o registo" onPress={async () => { await clearErrorLog(); try { (Ponto as any)?.clearNativeCrash?.(); } catch {} refresh(); }} />
+            <T size={14} muted>{tLauncher('inicio.app_ultimo', { logLength: log.length, v: log.length === 1 ? 'erro' : 'erros', v2: native ? tLauncher('inicio.1_erro_nativo') : '', v3: log[0]?.message ?? (native?.text ?? '').split('\n')[0] })}</T>
+            <Row title={tLauncher('inicio.partilhar_registo')} subtitle={tLauncher('inicio.envia_texto_erros_analise')} onPress={() => Share.share({ message: text.slice(0, 20000) }).catch(() => {})} />
+            <Row title={tLauncher('inicio.limpar_registo')} onPress={async () => { await clearErrorLog(); try { (Ponto as any)?.clearNativeCrash?.(); } catch {} refresh(); }} />
           </>}
       <DiagSettings />
     </>
@@ -1030,9 +1032,9 @@ function AboutSettings() {
     <>
       <UpdateSettings />
       <ErrorLogSettings />
-      <SectionTitle>Avisos legais</SectionTitle>
-      <T size={13} muted>NOTHING, código aberto com licença MIT. A fonte Doto segue a SIL Open Font License 1.1. As fontes de dados e as suas licenças estão listadas no repositório.</T>
-      <Row title="Licença e fontes de dados" subtitle="github.com/ruifrcosta/Nothing_to_do_rc" onPress={() => { openInside('https://github.com/ruifrcosta/Nothing_to_do_rc#2-fontes-de-dados', { title: 'Licença e fontes de dados' }); }} />
+      <SectionTitle>{tLauncher('inicio.avisos_legais')}</SectionTitle>
+      <T size={13} muted>{tLauncher('inicio.nothing_codigo_aberto_licenca')}</T>
+      <Row title={tLauncher('inicio.licenca_fontes_dados')} subtitle={tLauncher('inicio.github_ruifrcosta_nothing_to')} onPress={() => { openInside('https://github.com/ruifrcosta/Nothing_to_do_rc#2-fontes-de-dados', { get title() { return tLauncher('inicio.licenca_fontes_dados'); } }); }} />
       <InternalAccess />
     </>
   );
@@ -1045,16 +1047,16 @@ function AssistantSettings() {
   useEffect(() => { load<boolean>('fdaie:voice', false).then(setVoice); }, []);
   return (
     <>
-      <SectionTitle>Modelo no telefone</SectionTitle>
-      <T size={14} muted>O FDAIE conversa com um modelo de linguagem que corre no telefone. Só pode escolher os modelos que este aparelho aguenta.</T>
+      <SectionTitle>{tLauncher('inicio.modelo_telefone')}</SectionTitle>
+      <T size={14} muted>{tLauncher('inicio.fdaie_conversa_modelo_linguagem')}</T>
       <ModelManager specs={specs} refresh={refresh} />
-      <Row title="Abrir o ecrã Modelos" subtitle="A mesma lista, em ecrã próprio" onPress={() => go('assistant', 'models')} />
-      <SectionTitle>Voz</SectionTitle>
-      <SwitchRow title="Respostas em voz" subtitle="O FDAIE lê as respostas em voz alta. Desligado, responde só em texto." value={voice} onValueChange={(v) => { setVoice(v); save('fdaie:voice', v); }} />
-      <SectionTitle>Memória</SectionTitle>
-      <Row title="O que o FDAIE aprendeu" subtitle="Factos, preferências, rotinas e uso: ver, corrigir, apagar, pausar, exportar" onPress={() => go('assistant', 'aprendeu')} />
-      <Row title="Apagar a memória do FDAIE" destructive subtitle="Esquece o que lhe pediu para lembrar" onPress={() => alerta('Apagar a memória?', 'O FDAIE esquece tudo o que lhe pediu para lembrar.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => { save('fdaie:memory', []); } }])} />
-      <Row title="Apagar a conversa" destructive subtitle="Limpa o histórico guardado no telefone" onPress={() => alerta('Apagar a conversa?', 'O histórico da conversa com o FDAIE sai deste telefone. A memória fica.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => { save('fdaie:history', []); aviso('Conversa apagada'); } }])} />
+      <Row title={tLauncher('inicio.abrir_ecra_modelos')} subtitle={tLauncher('inicio.mesma_lista_ecra_proprio')} onPress={() => go('assistant', 'models')} />
+      <SectionTitle>{tLauncher('inicio.voz')}</SectionTitle>
+      <SwitchRow title={tLauncher('inicio.respostas_voz')} subtitle={tLauncher('inicio.fdaie_le_respostas_voz')} value={voice} onValueChange={(v) => { setVoice(v); save('fdaie:voice', v); }} />
+      <SectionTitle>{tLauncher('inicio.memoria')}</SectionTitle>
+      <Row title={tLauncher('inicio.fdaie_aprendeu')} subtitle={tLauncher('inicio.factos_preferencias_rotinas_uso')} onPress={() => go('assistant', 'aprendeu')} />
+      <Row title={tLauncher('inicio.apagar_memoria_fdaie')} destructive subtitle={tLauncher('inicio.esquece_lhe_pediu_lembrar')} onPress={() => alerta(tLauncher('inicio.apagar_memoria'), tLauncher('inicio.fdaie_esquece_tudo_lhe'), [{ text: tLauncher('inicio.cancelar'), style: 'cancel' }, { text: tLauncher('inicio.apagar'), style: 'destructive', onPress: () => { save('fdaie:memory', []); } }])} />
+      <Row title={tLauncher('inicio.apagar_conversa')} destructive subtitle={tLauncher('inicio.limpa_historico_guardado_telefone')} onPress={() => alerta(tLauncher('inicio.apagar_conversa_2'), tLauncher('inicio.historico_conversa_fdaie_sai'), [{ text: tLauncher('inicio.cancelar'), style: 'cancel' }, { text: tLauncher('inicio.apagar'), style: 'destructive', onPress: () => { save('fdaie:history', []); aviso(tLauncher('inicio.conversa_apagada')); } }])} />
     </>
   );
 }
@@ -1070,6 +1072,7 @@ export function SettingsScreen({ params }: { params?: { section?: string } }) {
   if (!section) return <SettingsIndex />;
   return (
     <Screen title={section.title}>
+      {section.id === 'lingua' && <LanguageSection title={false} />}
       {section.id === 'autorizacoes' && <SetupStatusSection title={null} />}
       {section.id === 'ambientes' && <AmbientesSettings />}
       {section.id === 'inicio' && <><LauncherSettings /><AgentHomeSettings /><HomeSettings /><ModuleIconSettings /></>}
@@ -1083,7 +1086,7 @@ export function SettingsScreen({ params }: { params?: { section?: string } }) {
       {section.id === 'copia' && <BackupSettings />}
       {section.id === 'assistente' && <AssistantSettings />}
       {section.id === 'sobre' && <AboutSettings />}
-      {section.id === 'agentes' && <Row title="Abrir os Agentes" subtitle={section.desc} onPress={() => go('agentes')} />}
+      {section.id === 'agentes' && <Row title={tLauncher('inicio.abrir_agentes')} subtitle={section.desc} onPress={() => go('agentes')} />}
     </Screen>
   );
 }
@@ -1095,18 +1098,18 @@ function SettingsIndex() {
   const open = (id: string) => { if (id === 'agentes') go('agentes'); else if (id === 'personalizar') go('ponto'); else go(null, 'settings', { section: id }); };
   const found = q.trim() ? filterSections(SETTINGS_SECTIONS, q) : null;
   return (
-    <Screen title="Definições">
-      <Field placeholder="Procurar nas Definições" value={q} onChangeText={setQ} returnKeyType="search" accessibilityLabel="Procurar nas Definições" />
+    <Screen title={tLauncher('inicio.definicoes')}>
+      <Field placeholder={tLauncher('inicio.procurar_nas_definicoes')} value={q} onChangeText={setQ} returnKeyType="search" accessibilityLabel={tLauncher('inicio.procurar_nas_definicoes')} />
       {!found && <LinhaPersonalizar />}
       {found ? (
         found.length ? (
-          <Card>{found.map((x) => <Row key={x.id} title={x.title} subtitle={`${x.group}. ${x.desc}`} onPress={() => open(x.id)} />)}</Card>
-        ) : <T muted>{`Nada nas Definições com "${q.trim()}". Peça ao FDAIE na barra do ecrã inicial.`}</T>
+          <Card>{found.map((x) => <Row key={x.id} title={x.title} subtitle={`${settingsGroupLabel(x.group)}. ${x.desc}`} onPress={() => open(x.id)} />)}</Card>
+        ) : <T muted>{tLauncher('inicio.nada_nas_definicoes_peca', { q: q.trim() })}</T>
       ) : groupSections(SETTINGS_SECTIONS.filter((x) => x.id !== 'personalizar'), SETTINGS_GROUPS).map((g) => (
         <View key={g.group} style={{ gap: 8 }}>
           {/* Mesmo título de secção que o resto das apps; os pontos cinzentos de 13 px quase não se liam.
               Um grupo com uma só linha do mesmo nome ("Sobre") dispensa o título, que só repetia a linha. */}
-          {!(g.items.length === 1 && g.items[0].title === g.group) && <SectionTitle>{g.group}</SectionTitle>}
+          {!(g.items.length === 1 && g.items[0].title === settingsGroupLabel(g.group)) && <SectionTitle>{settingsGroupLabel(g.group)}</SectionTitle>}
           <Card>{g.items.map((x) => <Row key={x.id} title={x.title} subtitle={x.desc} onPress={() => open(x.id)} />)}</Card>
         </View>
       ))}
@@ -1120,20 +1123,20 @@ function AgentHomeSettings() {
   const [msg, setMsg] = useState<string | null>(null);
   const opt = (label: string, on: boolean, set: (v: boolean) => void) => (
     <Chips>
-      <Chip label={`${label}: ligado`} active={on} onPress={() => set(true)} />
-      <Chip label="Desligado" active={!on} onPress={() => set(false)} />
+      <Chip label={tLauncher('inicio.ligado', { label })} active={on} onPress={() => set(true)} />
+      <Chip label={tLauncher('inicio.desligado')} active={!on} onPress={() => set(false)} />
     </Chips>
   );
   return (
     <>
-      <SectionTitle>FDAIE no ecrã inicial</SectionTitle>
-      <T size={14} muted>A barra FDAIE aparece em todos os estilos: escreva ou diga um pedido. O que só lê corre logo, o que muda dados fica com Desfazer e o que chega a outra pessoa pede confirmação. O interruptor Agente pode agir, nos Agentes, também vale aqui.</T>
-      {opt('Barra FDAIE', p.bar, (v) => { setAgentPrefs({ bar: v }).catch(() => {}); })}
-      <T size={14} muted>Acções sugeridas para agora: mudam com a hora, o jejum, a música, as mensagens, o próximo evento e a bateria. Toque sem largar numa acção para a esconder durante umas horas.</T>
-      {opt('Acções sugeridas', p.actions, (v) => { setAgentPrefs({ actions: v }).catch(() => {}); })}
-      <T size={14} muted>Cartões dos agentes automáticos que ligou nos Agentes.</T>
-      {opt('Cartões dos agentes', p.cards, (v) => { setAgentPrefs({ cards: v }).catch(() => {}); })}
-      <Button kind="ghost" label="Esquecer o que as sugestões aprenderam" onPress={() => { clearActionFb().then(() => setMsg('As sugestões voltam à ordem de origem.')).catch(() => {}); }} />
+      <SectionTitle>{tLauncher('inicio.fdaie_ecra_inicial')}</SectionTitle>
+      <T size={14} muted>{tLauncher('inicio.barra_fdaie_aparece_todos')}</T>
+      {opt(tLauncher('inicio.barra_fdaie'), p.bar, (v) => { setAgentPrefs({ bar: v }).catch(() => {}); })}
+      <T size={14} muted>{tLauncher('inicio.accoes_sugeridas_agora_mudam')}</T>
+      {opt(tLauncher('inicio.accoes_sugeridas'), p.actions, (v) => { setAgentPrefs({ actions: v }).catch(() => {}); })}
+      <T size={14} muted>{tLauncher('inicio.cartoes_agentes_automaticos_ligou')}</T>
+      {opt(tLauncher('inicio.cartoes_agentes'), p.cards, (v) => { setAgentPrefs({ cards: v }).catch(() => {}); })}
+      <Button kind="ghost" label={tLauncher('inicio.esquecer_sugestoes_aprenderam')} onPress={() => { clearActionFb().then(() => setMsg(tLauncher('inicio.sugestoes_voltam_ordem_origem'))).catch(() => {}); }} />
       {msg && <T size={13} muted>{msg}</T>}
     </>
   );
@@ -1144,7 +1147,7 @@ function AgentHomeSettings() {
 export const MiniPlayer = () => <SharedMiniPlayer homeOffset={DOCK_SPACE} />;
 
 export function NotFound() {
-  return <Screen title="NOTHING"><T>Este ecrã não existe.</T></Screen>;
+  return <Screen title="NOTHING"><T>{tLauncher('inicio.este_ecra_nao_existe')}</T></Screen>;
 }
 
 export function resolveScreen(moduleId: string | null, screen: string) {

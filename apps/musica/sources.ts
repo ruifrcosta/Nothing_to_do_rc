@@ -3,6 +3,8 @@ import { env } from '@nothing/core/env';
 import { secretLoad, secretSave } from '@nothing/core/security';
 import type { Track } from '@nothing/core/player';
 import { setJamendoKeyLoader } from '@nothing/services/musica/catalogo';
+import { tMusica } from './i18n';
+import { formatNumber } from '@nothing/core/i18n';
 
 /*
  * Mais fontes de música, todas legais:
@@ -16,7 +18,7 @@ export type MusicTrack = Track & { duration: number; plays?: number; preview?: b
 // ---- Deezer
 
 const DZ = 'https://api.deezer.com';
-export const SAMPLE_LABEL = 'Amostra de 30 segundos';
+export const SAMPLE_LABEL = (): string => tMusica('sources.amostra_30_segundos');
 
 type DzArtist = { id: number; name: string; picture_medium?: string; picture_xl?: string; nb_fan?: number; link?: string };
 type DzAlbum = { id: number; title: string; cover_medium?: string; cover_xl?: string; artist?: DzArtist; link?: string; release_date?: string; nb_tracks?: number };
@@ -33,7 +35,7 @@ const dzTrack = (t: DzTrack, album?: DzAlbum): MusicTrack | null => {
   if (!t?.id || !t.preview || t.readable === false) return null;
   const al = t.album ?? album;
   return {
-    id: `dz:${t.id}`, title: (t.title_short ?? t.title ?? '').trim(), subtitle: `${t.artist?.name ?? al?.artist?.name ?? 'Artista'}, ${SAMPLE_LABEL.toLowerCase()}`,
+    id: `dz:${t.id}`, title: (t.title_short ?? t.title ?? '').trim(), subtitle: `${t.artist?.name ?? al?.artist?.name ?? 'Artista'}, ${SAMPLE_LABEL().toLowerCase()}`,
     uri: t.preview.replace(/^http:/, 'https:'), kind: 'track', artwork: al?.cover_medium ?? t.artist?.picture_medium, homepage: t.link,
     artistId: t.artist?.id ? String(t.artist.id) : undefined, duration: Number(t.duration) || 30, preview: true,
   };
@@ -48,13 +50,13 @@ export async function deezerChart(): Promise<{ tracks: MusicTrack[]; albums: DzC
   return {
     tracks: dzTracks(r.tracks?.data),
     albums: (r.albums?.data ?? []).filter((a) => a?.id).map((a) => ({ id: String(a.id), title: a.title, subtitle: a.artist?.name ?? '', artwork: a.cover_medium })),
-    artists: (r.artists?.data ?? []).filter((a) => a?.id).map((a) => ({ id: String(a.id), title: a.name, subtitle: 'Artista', artwork: a.picture_medium })),
+    artists: (r.artists?.data ?? []).filter((a) => a?.id).map((a) => ({ id: String(a.id), title: a.name, get subtitle() { return tMusica('sources.artista'); }, artwork: a.picture_medium })),
   };
 }
 
 export const deezerSearch = async (q: string) => dzTracks((await dz<{ data?: DzTrack[] }>('/search', { q, limit: 25 })).data);
 export const deezerSearchArtists = async (q: string): Promise<DzCard[]> =>
-  ((await dz<{ data?: DzArtist[] }>('/search/artist', { q, limit: 10 })).data ?? []).filter((a) => a?.id).map((a) => ({ id: String(a.id), title: a.name, subtitle: a.nb_fan ? `${a.nb_fan.toLocaleString('pt-PT')} fãs no Deezer` : 'Artista', artwork: a.picture_medium }));
+  ((await dz<{ data?: DzArtist[] }>('/search/artist', { q, limit: 10 })).data ?? []).filter((a) => a?.id).map((a) => ({ id: String(a.id), title: a.name, subtitle: a.nb_fan ? `${formatNumber(a.nb_fan)} fãs no Deezer` : 'Artista', artwork: a.picture_medium }));
 
 export const deezerSearchAlbums = async (q: string): Promise<DzCard[]> =>
   ((await dz<{ data?: DzAlbum[] }>('/search/album', { q, limit: 10 })).data ?? []).filter((a) => a?.id).map((a) => ({ id: String(a.id), title: a.title, subtitle: a.artist?.name ?? '', artwork: a.cover_medium }));
@@ -132,11 +134,11 @@ export async function jamendo(p: { tags?: string; search?: string; order?: strin
 
 /** Géneros lusófonos primeiro: cada um tem o termo para cada fonte. */
 export const LUSO_GENRES: { id: string; label: string; audius: string; deezer: string; jamendo: string; cc: string }[] = [
-  { id: 'kizomba', label: 'Kizomba', audius: 'kizomba', deezer: 'kizomba', jamendo: 'kizomba', cc: 'african' },
-  { id: 'semba', label: 'Semba', audius: 'semba', deezer: 'semba angola', jamendo: 'african', cc: 'african' },
-  { id: 'kuduro', label: 'Kuduro', audius: 'kuduro', deezer: 'kuduro', jamendo: 'kuduro', cc: 'african' },
-  { id: 'fado', label: 'Fado', audius: 'fado', deezer: 'fado', jamendo: 'fado', cc: 'portuguese' },
+  { id: 'kizomba', get label() { return tMusica('sources.kizomba'); }, audius: 'kizomba', deezer: 'kizomba', jamendo: 'kizomba', cc: 'african' },
+  { id: 'semba', get label() { return tMusica('sources.semba'); }, audius: 'semba', deezer: 'semba angola', jamendo: 'african', cc: 'african' },
+  { id: 'kuduro', get label() { return tMusica('sources.kuduro'); }, audius: 'kuduro', deezer: 'kuduro', jamendo: 'kuduro', cc: 'african' },
+  { id: 'fado', get label() { return tMusica('sources.fado'); }, audius: 'fado', deezer: 'fado', jamendo: 'fado', cc: 'portuguese' },
   { id: 'mpb', label: 'MPB', audius: 'mpb', deezer: 'mpb', jamendo: 'bossanova', cc: 'brazilian' },
-  { id: 'afrobeats', label: 'Afrobeats', audius: 'afrobeats', deezer: 'afrobeats', jamendo: 'afrobeat', cc: 'afrobeat' },
-  { id: 'gospel', label: 'Gospel', audius: 'gospel', deezer: 'gospel angola', jamendo: 'gospel', cc: 'gospel' },
+  { id: 'afrobeats', get label() { return tMusica('sources.afrobeats'); }, audius: 'afrobeats', deezer: 'afrobeats', jamendo: 'afrobeat', cc: 'afrobeat' },
+  { id: 'gospel', get label() { return tMusica('sources.gospel'); }, audius: 'gospel', deezer: 'gospel angola', jamendo: 'gospel', cc: 'gospel' },
 ];

@@ -1,7 +1,7 @@
 import { AppState } from 'react-native';
 import { MODELS, prefill, warmUp, type LlmState } from '@nothing/core/llm';
 import { readDeviceSpecs, type DeviceSpecs } from '@nothing/core/device';
-import { AGENT_SYSTEM } from './prompt';
+import { agentSystem } from './prompt';
 
 /*
  * Preparar o agente antes do pedido: carregar o modelo e ler já o início fixo do prompt do agente, para a
@@ -18,8 +18,8 @@ export function canWarm(modelBytes: number, d: Pick<DeviceSpecs, 'availRam' | 'l
   return d.availRam > modelBytes * 1.5 + 300 * 1048576;
 }
 
-/** Prefixo fixo de todos os pedidos do agente (o que fica em cache). */
-export const AGENT_PREFIX = [{ role: 'system' as const, content: AGENT_SYSTEM }];
+/** Prefixo fixo de todos os pedidos do agente (o que fica em cache), na língua escolhida. */
+export const agentPrefix = () => [{ role: 'system' as const, content: agentSystem() }];
 
 let preparing: Promise<boolean> | null = null;
 
@@ -33,7 +33,7 @@ export function prepararAgente(llm: LlmState, o: { safe?: boolean } = {}): Promi
       const d = await readDeviceSpecs();
       if (!canWarm(bytes, d)) return false;
       await warmUp();
-      await prefill(AGENT_PREFIX);
+      await prefill(agentPrefix());
       return true;
     } catch { return false; } finally { preparing = null; }
   })();

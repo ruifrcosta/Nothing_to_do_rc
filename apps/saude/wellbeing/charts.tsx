@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
 import { Dot, T, tap, Stepper as UiStepper } from '@nothing/ui/componentes';
+import { tSaude } from '../i18n';
 
 /**
  * Gráficos da app Bem-estar, desenhados com Views: anel de pontos, barras, mapa de dias e linha de pontos.
@@ -16,7 +17,7 @@ export function DotRing({ value, size = 180, dots = 40, children, label }: { val
   const dot = Math.max(4, Math.round(size / 26));
   const r = size / 2 - dot;
   return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} accessible accessibilityLabel={label ?? `${Math.round(v * 100)} por cento`}>
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} accessible accessibilityLabel={label ?? tSaude('wellbeing_charts.cento', { Math: Math.round(v * 100) })}>
       {Array.from({ length: dots }, (_, i) => {
         const a = (i / dots) * Math.PI * 2 - Math.PI / 2;
         const on = i < lit;
@@ -64,7 +65,7 @@ export function ProgressRows({ rows }: { rows: { label: string; done: number; ex
       {rows.map((r, i) => {
         const f = r.expected > 0 ? Math.min(1, r.done / r.expected) : 0;
         return (
-          <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }} accessible accessibilityLabel={`${r.label}: ${r.done} de ${r.expected}`}>
+          <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }} accessible accessibilityLabel={tSaude('wellbeing_charts.de', { rLabel: r.label, done: r.done, expected: r.expected })}>
             <T size={13} muted style={{ width: 56 }} numberOfLines={1}>{r.label}</T>
             <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: theme.line, overflow: 'hidden' }}>
               <View style={{ width: `${Math.round(f * 100)}%`, height: 8, borderRadius: 4, backgroundColor: i === rows.length - 1 ? theme.accent : theme.ink }} />
@@ -119,7 +120,7 @@ export function DotLine({ values, height = 90 }: { values: number[]; height?: nu
   const { theme } = useTheme();
   if (!values.length) return null;
   return (
-    <View style={{ height, flexDirection: 'row', alignItems: 'stretch', gap: 2 }} accessible accessibilityLabel={`Força de ${values[0]} a ${values[values.length - 1]} por cento`}>
+    <View style={{ height, flexDirection: 'row', alignItems: 'stretch', gap: 2 }} accessible accessibilityLabel={tSaude('wellbeing_charts.forca_cento', { v: values[0], v2: values[values.length - 1] })}>
       {values.map((v, i) => (
         <View key={i} style={{ flex: 1, justifyContent: 'flex-end' }}>
           <View style={{ height: 5, borderRadius: 3, marginBottom: Math.max(0, (Math.min(100, v) / 100) * (height - 5)), backgroundColor: i === values.length - 1 ? theme.accent : theme.ink, opacity: i === values.length - 1 ? 1 : 0.35 + (i / values.length) * 0.5 }} />

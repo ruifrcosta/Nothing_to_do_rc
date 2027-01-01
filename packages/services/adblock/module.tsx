@@ -256,6 +256,7 @@ export function registerAdblock() {
   if (hasModule('adblock')) return;
   registerModule({
     id: 'adblock',
+    en: { title: "Ad blocking", tagline: "Ads and trackers blocked by DNS and inside NOTHING pages" },
     title: 'Bloqueio de anúncios',
     glyph: 'B',
     tagline: 'Anúncios e rastreadores bloqueados por DNS e dentro das páginas do NOTHING',

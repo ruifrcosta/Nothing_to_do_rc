@@ -8,6 +8,7 @@ import { Button, Card, Chip, Chips, Dot, EmptyState, Field, IconButton, Row, Scr
 import { Bars, LevelDots, LevelPicker } from './charts';
 import { Plus } from './habits';
 import { KEYS, MOODS, addDays, dayKey, fmtDay, pad2, todayKey, uid, useSettings, useStored, type Entry } from './store';
+import { tSaude } from '../i18n';
 
 export function useJournal() {
   const [entries, setEntries, ready] = useStored<Entry[]>(KEYS.journal, []);
@@ -50,12 +51,12 @@ function useLock() {
 
 function Locked({ ask, msg }: { ask: () => void; msg: string | null }) {
   return (
-    <Screen title="Diário">
+    <Screen title={tSaude('wellbeing_journal.diario')}>
       <Card style={{ paddingVertical: 28 }}>
-        <Dot size={28}>Diário bloqueado</Dot>
-        <T muted size={14} style={{ marginTop: 8 }}>Use o bloqueio do telefone para abrir.</T>
+        <Dot size={28}>{tSaude('wellbeing_journal.diario_bloqueado')}</Dot>
+        <T muted size={14} style={{ marginTop: 8 }}>{tSaude('wellbeing_journal.use_bloqueio_telefone_abrir')}</T>
         {!!msg && <T size={14} style={{ marginTop: 8 }}>{msg}</T>}
-        <Button kind="accent" label="Desbloquear" onPress={ask} style={{ marginTop: 20 }} />
+        <Button kind="accent" label={tSaude('wellbeing_journal.desbloquear')} onPress={ask} style={{ marginTop: 20 }} />
       </Card>
     </Screen>
   );
@@ -92,14 +93,14 @@ export function JournalScreen() {
   });
 
   return (
-    <Screen title="Diário" right={<IconButton label="Nova entrada" onPress={() => go('wellbeing', 'entrada')}><Plus /></IconButton>}>
+    <Screen title={tSaude('wellbeing_journal.diario')} right={<IconButton label={tSaude('wellbeing_journal.nova_entrada')} onPress={() => go('wellbeing', 'entrada')}><Plus /></IconButton>}>
       <Card style={{ paddingVertical: 24 }}>
-        <T size={13} weight="600" style={{ color: theme.accent }}>{todays.length ? 'Hoje' : 'Como está hoje?'}</T>
+        <T size={13} weight="600" style={{ color: theme.accent }}>{todays.length ? tSaude('wellbeing_journal.hoje') : tSaude('wellbeing_journal.como_esta_hoje')}</T>
         {todays.length ? (
           <>
             <Dot size={28} style={{ marginTop: 8 }}>{MOODS[todays[0].mood - 1]}</Dot>
             <T muted size={14} numberOfLines={2}>{titleOf(todays[0])}</T>
-            <Button kind="ghost" label="Escrever outra entrada" onPress={() => go('wellbeing', 'entrada')} style={{ marginTop: 16 }} />
+            <Button kind="ghost" label={tSaude('wellbeing_journal.escrever_outra_entrada')} onPress={() => go('wellbeing', 'entrada')} style={{ marginTop: 16 }} />
           </>
         ) : (
           <View style={{ marginTop: 12 }}>
@@ -110,23 +111,23 @@ export function JournalScreen() {
 
       {entries.length > 0 && (
         <>
-          <SectionTitle>Humor, últimas duas semanas</SectionTitle>
+          <SectionTitle>{tSaude('wellbeing_journal.humor_ultimas_duas_semanas')}</SectionTitle>
           <Bars data={moodBars} height={80} format={(v) => (v ? MOODS[Math.round(v) - 1] : 'sem registo')} />
         </>
       )}
 
-      <SectionTitle>Entradas</SectionTitle>
-      {entries.length > 0 && <SearchField value={typed} onChangeText={(v) => { setTyped(v); if (!v) setQuery(''); }} onSubmit={setQuery} placeholder="Pesquisar no diário" />}
+      <SectionTitle>{tSaude('wellbeing_journal.entradas')}</SectionTitle>
+      {entries.length > 0 && <SearchField value={typed} onChangeText={(v) => { setTyped(v); if (!v) setQuery(''); }} onSubmit={setQuery} placeholder={tSaude('wellbeing_journal.pesquisar_diario')} />}
       {tags.length > 0 && (
         <Chips>
-          <Chip label="Todas" active={!tag} onPress={() => setTag(null)} />
+          <Chip label={tSaude('wellbeing_journal.todas')} active={!tag} onPress={() => setTag(null)} />
           {tags.map((t) => <Chip key={t} label={t} active={tag === t} onPress={() => setTag(tag === t ? null : t)} />)}
         </Chips>
       )}
       {ready && entries.length === 0 ? (
-        <EmptyState title="Ainda sem entradas" hint="Escolha como se sente para começar a primeira." action={{ label: 'Escrever', onPress: () => go('wellbeing', 'entrada') }} />
+        <EmptyState title={tSaude('wellbeing_journal.ainda_sem_entradas')} hint={tSaude('wellbeing_journal.escolha_como_sente_comecar')} action={{ get label() { return tSaude('wellbeing_journal.escrever'); }, onPress: () => go('wellbeing', 'entrada') }} />
       ) : shown.length === 0 ? (
-        <EmptyState title="Nada encontrado" hint="Experimente outra palavra ou outra etiqueta." />
+        <EmptyState title={tSaude('wellbeing_journal.nada_encontrado')} hint={tSaude('wellbeing_journal.experimente_outra_palavra_ou')} />
       ) : (
         <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
           {shown.slice(0, 100).map((e) => (
@@ -135,7 +136,7 @@ export function JournalScreen() {
           ))}
         </Card>
       )}
-      <T size={12} muted>{canLock() ? 'O diário fica só neste telefone. Pode pedir o bloqueio do telefone para o abrir nas definições da app.' : 'O diário fica só neste telefone e não sai dele.'}</T>
+      <T size={12} muted>{canLock() ? tSaude('wellbeing_journal.diario_fica_so_neste') : tSaude('wellbeing_journal.diario_fica_so_neste_2')}</T>
     </Screen>
   );
 }
@@ -160,7 +161,7 @@ export function EntryScreen({ params }: ScreenProps) {
   const known = useMemo(() => [...new Set(entries.flatMap((e) => e.tags))].slice(0, 16), [entries]);
   if (!lock.open) return <Locked ask={lock.ask} msg={lock.msg} />;
   if (params.id && ready && !editing) {
-    return <Screen title="Entrada"><EmptyState title="Entrada não encontrada" hint="Pode ter sido apagada." action={{ label: 'Voltar', onPress: back }} /></Screen>;
+    return <Screen title={tSaude('wellbeing_journal.entrada')}><EmptyState title={tSaude('wellbeing_journal.entrada_nao_encontrada')} hint={tSaude('wellbeing_journal.pode_ter_sido_apagada')} action={{ get label() { return tSaude('wellbeing_journal.voltar'); }, onPress: back }} /></Screen>;
   }
 
   const addTag = () => {
@@ -179,28 +180,28 @@ export function EntryScreen({ params }: ScreenProps) {
     tap('success');
     back();
   };
-  const remove = () => editing && alerta('Apagar entrada', 'Apagar esta entrada do diário? Não é possível desfazer.', [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: 'Apagar', style: 'destructive', onPress: () => { setEntries(entries.filter((x) => x.id !== editing.id)); back(); } },
+  const remove = () => editing && alerta(tSaude('wellbeing_journal.apagar_entrada'), tSaude('wellbeing_journal.apagar_esta_entrada_diario'), [
+    { text: tSaude('wellbeing_journal.cancelar'), style: 'cancel' },
+    { text: tSaude('wellbeing_journal.apagar'), style: 'destructive', onPress: () => { setEntries(entries.filter((x) => x.id !== editing.id)); back(); } },
   ]);
 
   return (
-    <Screen title={editing ? fmtDay(editing.day) : 'Nova entrada'}>
-      <SectionTitle>Como se sente</SectionTitle>
+    <Screen title={editing ? fmtDay(editing.day) : tSaude('wellbeing_journal.nova_entrada')}>
+      <SectionTitle>{tSaude('wellbeing_journal.como_sente')}</SectionTitle>
       <LevelPicker value={mood} onChange={setMood} names={MOODS} />
-      <Field value={text} onChangeText={setText} placeholder="O que aconteceu hoje, o que pensou, o que quer lembrar" multiline maxHeight={360} maxLength={4000} counter containerStyle={{ marginTop: 8 }} />
-      <SectionTitle>Etiquetas</SectionTitle>
+      <Field value={text} onChangeText={setText} placeholder={tSaude('wellbeing_journal.aconteceu_hoje_pensou_quer')} multiline maxHeight={360} maxLength={4000} counter containerStyle={{ marginTop: 8 }} />
+      <SectionTitle>{tSaude('wellbeing_journal.etiquetas')}</SectionTitle>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-        <Field value={newTag} onChangeText={setNewTag} placeholder="trabalho, família, treino" onSubmitEditing={addTag} returnKeyType="done" maxLength={24} style={{ flex: 1 }} autoCapitalize="none" />
-        <Button kind="ghost" label="Juntar" onPress={addTag} disabled={!newTag.trim()} />
+        <Field value={newTag} onChangeText={setNewTag} placeholder={tSaude('wellbeing_journal.trabalho_familia_treino')} onSubmitEditing={addTag} returnKeyType="done" maxLength={24} style={{ flex: 1 }} autoCapitalize="none" />
+        <Button kind="ghost" label={tSaude('wellbeing_journal.juntar')} onPress={addTag} disabled={!newTag.trim()} />
       </View>
       {(tags.length > 0 || known.length > 0) && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {[...new Set([...tags, ...known])].map((t) => <Chip key={t} label={t} active={tags.includes(t)} onPress={() => toggleTag(t)} />)}
         </View>
       )}
-      <Button label="Guardar" onPress={saveEntry} style={{ marginTop: 12 }} />
-      {editing && <Button kind="ghost" label="Apagar entrada" onPress={remove} />}
+      <Button label={tSaude('wellbeing_journal.guardar')} onPress={saveEntry} style={{ marginTop: 12 }} />
+      {editing && <Button kind="ghost" label={tSaude('wellbeing_journal.apagar_entrada')} onPress={remove} />}
     </Screen>
   );
 }

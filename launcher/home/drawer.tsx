@@ -25,6 +25,7 @@ import { Biblioteca, CategoriaAberta, categoriaItem, itensDaGaveta, useMosaicos,
 import { ListaAZ } from './gaveta/listaAZ';
 import { GerirCategoria, GerirCategorias, MoverFolha } from './gaveta/gerir';
 import { OrganizarGaveta } from './gaveta/definicoes';
+import { tLauncher } from '../i18n';
 
 /**
  * Gaveta de apps do FDAIE: três arrumações (docs/GAVETA.md). Categorias, por omissão, como a Biblioteca de apps
@@ -235,11 +236,11 @@ const Cell = memo(function Cell({ entry, width, size, labels, labelSize, hover, 
 });
 
 type Tab = 'todas' | 'telefone' | 'nothing' | 'pastas';
-const TABS: { id: Tab; label: string }[] = [{ id: 'todas', label: 'Todas' }, { id: 'telefone', label: 'Telefone' }, { id: 'nothing', label: 'FDAIE' }, { id: 'pastas', label: 'Pastas' }];
+const TABS: { id: Tab; label: string }[] = [{ id: 'todas', get label() { return tLauncher('gaveta.todas'); } }, { id: 'telefone', get label() { return tLauncher('gaveta.telefone'); } }, { id: 'nothing', label: 'FDAIE' }, { id: 'pastas', get label() { return tLauncher('gaveta.pastas'); } }];
 const SORTS: { id: SortMode; label: string; desc: string }[] = [
-  { id: 'az', label: 'A a Z', desc: 'Por ordem alfabética, com a barra de letras' },
-  { id: 'uso', label: 'Mais usadas', desc: 'As que abre mais vezes primeiro' },
-  { id: 'recentes', label: 'Instaladas recentemente', desc: 'Conta desde que o NOTHING viu a app pela primeira vez' },
+  { id: 'az', get label() { return tLauncher('gaveta.z'); }, get desc() { return tLauncher('gaveta.ordem_alfabetica_barra_letras'); } },
+  { id: 'uso', get label() { return tLauncher('gaveta.mais_usadas'); }, get desc() { return tLauncher('gaveta.abre_mais_vezes_primeiro'); } },
+  { id: 'recentes', get label() { return tLauncher('gaveta.instaladas_recentemente'); }, get desc() { return tLauncher('gaveta.conta_desde_nothing_viu'); } },
 ];
 
 /** Pontuação da pesquisa: começa pelo termo, depois uma palavra que começa pelo termo, depois contém. */
@@ -429,7 +430,7 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
     }
     if (target.kind === 'folder') { await addToFolder(target.folder!.id, src.key); tap('success'); return; }
     if (src.kind === 'folder') { await addToFolder(src.folder!.id, target.key); tap('success'); return; }
-    const id = await createFolder([target.key, src.key], 'Pasta');
+    const id = await createFolder([target.key, src.key], tLauncher('gaveta.pasta_2'));
     tap('success');
     setFolderOpen(id);
   };
@@ -556,7 +557,7 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
       setSelect(null);
       setFolderOpen(id);
     } else if (select.keys.length >= 2) {
-      const id = await createFolder(select.keys, 'Pasta');
+      const id = await createFolder(select.keys, tLauncher('gaveta.pasta_2'));
       setSelect(null);
       setFolderOpen(id);
     }
@@ -574,10 +575,10 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
     gerir: (m) => { if (!m.especial) setGerirCat(m.id as CatId); },
   };
   const listaPesquisa = useMemo(() => (f ? list.filter((e) => e.kind !== 'folder') : []), [f, list]);
-  const rodape = !launcherAvailable() && !demo() ? <T size="apoio" muted style={{ paddingHorizontal: PAD, marginTop: 8 }}>As apps instaladas aparecem aqui na app Android.</T> : undefined;
+  const rodape = !launcherAvailable() && !demo() ? <T size="apoio" muted style={{ paddingHorizontal: PAD, marginTop: 8 }}>{tLauncher('gaveta.apps_instaladas_aparecem_aqui')}</T> : undefined;
   const semResultados = (
-    <EmptyState title="Nenhuma app com esse nome" hint="Procure também em música, livros, lugares e conteúdos."
-      action={{ label: 'Procurar em tudo', onPress: () => { const term = q; if (standalone) onClose(); else motion?.close(true); go(null, 'search', { q: term }); } }} />
+    <EmptyState title={tLauncher('gaveta.nenhuma_app_esse_nome')} hint={tLauncher('gaveta.procure_tambem_musica_livros')}
+      action={{ get label() { return tLauncher('gaveta.procurar_tudo'); }, onPress: () => { const term = q; if (standalone) onClose(); else motion?.close(true); go(null, 'search', { q: term }); } }} />
   );
   const itemMover = mover ? itensG.find((it) => it.key === mover.key) ?? null : null;
   const podeMover = modo === 'categorias' && !!menuEntry && menuEntry.kind !== 'dup' && itensG.some((it) => it.key === menuEntry.key);
@@ -587,7 +588,7 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
     <View ref={rootRef} onLayout={measure} onTouchEnd={() => { toqueNoCorpo.current = false; }} onTouchCancel={() => { toqueNoCorpo.current = false; }}
       style={{ flex: 1, paddingTop: insets.top + (standalone ? 8 : 4) }} {...pan.panHandlers}>
       {!standalone && (
-        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar a gaveta" hitSlop={10} style={{ alignItems: 'center', paddingBottom: 8 }}>
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={tLauncher('gaveta.fechar_gaveta')} hitSlop={10} style={{ alignItems: 'center', paddingBottom: 8 }}>
           <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line }} />
         </Pressable>
       )}
@@ -595,32 +596,32 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
         {select ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 50, gap: 12 }}>
             <View style={{ flex: 1 }}>
-              <Dot size={22}>{select.keys.length === 1 ? '1 seleccionada' : `${select.keys.length} seleccionadas`}</Dot>
-              <T size={13} muted>{select.folderId ? 'Toque nas apps a juntar à pasta' : 'Escolha duas apps ou mais para a pasta nova'}</T>
+              <Dot size={22}>{select.keys.length === 1 ? tLauncher('gaveta.1_seleccionada') : `${select.keys.length} seleccionadas`}</Dot>
+              <T size={13} muted>{select.folderId ? tLauncher('gaveta.toque_nas_apps_juntar') : tLauncher('gaveta.escolha_duas_apps_ou')}</T>
             </View>
-            <Button kind="ghost" label="Cancelar" onPress={() => setSelect(null)} />
+            <Button kind="ghost" label={tLauncher('gaveta.cancelar')} onPress={() => setSelect(null)} />
           </View>
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ flex: 1 }}>
               {vista === 'biblioteca' ? (
                 // Nos mosaicos, tocar na pesquisa abre a lista de A a Z com o teclado, como no iPhone.
-                <Pressable onPress={() => { tap('light'); setAz('toque'); }} accessibilityRole="button" accessibilityLabel="Procurar apps" accessibilityHint="Abre todas as apps de A a Z">
-                  <View pointerEvents="none" importantForAccessibility="no-hide-descendants"><SearchField value="" onChangeText={() => {}} placeholder="Procurar apps" /></View>
+                <Pressable onPress={() => { tap('light'); setAz('toque'); }} accessibilityRole="button" accessibilityLabel={tLauncher('gaveta.procurar_apps')} accessibilityHint={tLauncher('gaveta.abre_todas_apps_z')}>
+                  <View pointerEvents="none" importantForAccessibility="no-hide-descendants"><SearchField value="" onChangeText={() => {}} placeholder={tLauncher('gaveta.procurar_apps')} /></View>
                 </Pressable>
               ) : (
-                <SearchField key={az ?? 'pesquisa'} value={q} onChangeText={setQ} placeholder="Procurar apps" autoFocus={az === 'toque'}
+                <SearchField key={az ?? 'pesquisa'} value={q} onChangeText={setQ} placeholder={tLauncher('gaveta.procurar_apps')} autoFocus={az === 'toque'}
                   onSubmit={() => { if (list[0] && list[0].kind !== 'folder') openEntry(list[0]); }} />
               )}
             </View>
             {az ? (
-              <Button kind="text" label="Categorias" accessibilityHint="Volta aos mosaicos das categorias" onPress={() => { setQ(''); setAz(null); Keyboard.dismiss(); }} />
+              <Button kind="text" label={tLauncher('gaveta.categorias')} accessibilityHint={tLauncher('gaveta.volta_aos_mosaicos_categorias')} onPress={() => { setQ(''); setAz(null); Keyboard.dismiss(); }} />
             ) : (
-              <IconButton label="Apps recentes do FDAIE" onPress={() => { tap('select'); showRecents(); }}>
+              <IconButton label={tLauncher('gaveta.apps_recentes_fdaie')} onPress={() => { tap('select'); showRecents(); }}>
                 <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1].map((i) => <View key={i} style={{ width: 7, height: 12, borderRadius: 2.5, borderWidth: 1.5, borderColor: i ? theme.accent : theme.ink }} />)}</View>
               </IconButton>
             )}
-            <IconButton label="Opções da gaveta" onPress={() => setOptions(true)}>
+            <IconButton label={tLauncher('gaveta.opcoes_gaveta')} onPress={() => setOptions(true)}>
               <View style={{ gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: i === 1 ? theme.accent : theme.ink }} />)}</View>
             </IconButton>
           </View>
@@ -634,7 +635,7 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
         )}
         {!f && !select && vista === 'grelha' && (effTab === 'nothing' || !showTabs) && (
           <Chips>
-            <Chip label="Todas as categorias" active={!cat} onPress={() => setCat(null)} />
+            <Chip label={tLauncher('gaveta.todas_categorias')} active={!cat} onPress={() => setCat(null)} />
             {categoriesIn(visible.filter((e) => !!e.module).map((e) => e.module!.id)).map((c) => <Chip key={c} label={CATEGORY_LABEL[c]} active={cat === c} onPress={() => { setCat(c); listRef.current?.scrollToOffset({ offset: 0, animated: false }); }} />)}
           </Chips>
         )}
@@ -642,7 +643,7 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
 
       <View ref={listBox} onLayout={measure} onTouchStart={() => { toqueNoCorpo.current = true; }} style={{ flex: 1, marginTop: 8 }}>
         {vista === 'biblioteca' ? (
-          loading && !mosaicos.length ? <Loading label="A ler as apps instaladas" /> : (
+          loading && !mosaicos.length ? <Loading label={tLauncher('gaveta.ler_apps_instaladas')} /> : (
             <Animated.View style={[{ flex: 1 }, gridIn]}>
               <IconPlayContext.Provider value={playKey}>
                 <Biblioteca mosaicos={mosaicos} margem={PAD} accoes={accoes} onScrollY={(y) => { scrollY.current = y; }} onPuxar={() => setAz('puxar')} rodape={rodape} />
@@ -650,16 +651,16 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
             </Animated.View>
           )
         ) : vista === 'lista' ? (
-          loading && !visible.length ? <Loading label="A ler as apps instaladas" /> : f && !listaPesquisa.length ? semResultados : (
+          loading && !visible.length ? <Loading label={tLauncher('gaveta.ler_apps_instaladas')} /> : f && !listaPesquisa.length ? semResultados : (
             <ListaAZ entradas={f ? listaPesquisa : visible} pesquisa={!!f} margem={PAD} onAbrir={openEntry} onMenu={abrirMenu}
               onVoltar={az ? () => { setQ(''); setAz(null); Keyboard.dismiss(); } : undefined}
               onScrollY={(y) => { scrollY.current = y; }} categoriaDe={modo === 'categorias' ? (e) => nomeCat.get(e.key) : undefined} rodape={rodape} />
           )
-        ) : loading && !list.length ? <Loading label="A ler as apps instaladas" /> : !list.length ? (
+        ) : loading && !list.length ? <Loading label={tLauncher('gaveta.ler_apps_instaladas')} /> : !list.length ? (
           <EmptyState
-            title={f ? 'Nenhuma app com esse nome' : effTab === 'pastas' ? 'Ainda não há pastas' : 'Sem apps para mostrar'}
-            hint={f ? 'Procure também em música, livros, lugares e conteúdos.' : effTab === 'pastas' ? 'Arraste uma app para cima de outra para criar uma pasta.' : undefined}
-            action={f ? { label: 'Procurar em tudo', onPress: () => { const term = q; if (standalone) onClose(); else motion?.close(true); go(null, 'search', { q: term }); } } : undefined}
+            title={f ? tLauncher('gaveta.nenhuma_app_esse_nome') : effTab === 'pastas' ? tLauncher('gaveta.ainda_nao_ha_pastas') : tLauncher('gaveta.sem_apps_mostrar')}
+            hint={f ? tLauncher('gaveta.procure_tambem_musica_livros') : effTab === 'pastas' ? tLauncher('gaveta.arraste_app_cima_outra') : undefined}
+            action={f ? { get label() { return tLauncher('gaveta.procurar_tudo'); }, onPress: () => { const term = q; if (standalone) onClose(); else motion?.close(true); go(null, 'search', { q: term }); } } : undefined}
           />
         ) : (
           <Animated.View style={[{ flex: 1 }, gridIn]}>
@@ -696,7 +697,7 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
           </Animated.View>
         )}
         {showRail && (
-          <View ref={railRef} onLayout={measure} {...rail.panHandlers} accessibilityLabel="Barra de letras: deslize para saltar para uma letra"
+          <View ref={railRef} onLayout={measure} {...rail.panHandlers} accessibilityLabel={tLauncher('gaveta.barra_letras_deslize_saltar')}
             style={{ position: 'absolute', right: 2, top: 8, bottom: insets.bottom + 24, width: 18, justifyContent: 'space-around', alignItems: 'center' }}>
             {letters.order.map((l) => <T key={l} size={10} weight="700" muted={railLetter !== l} style={railLetter === l ? { color: theme.accent } : undefined}>{l}</T>)}
           </View>
@@ -713,7 +714,7 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
 
       {select && (
         <View style={{ position: 'absolute', left: PAD, right: PAD, bottom: insets.bottom + 16 }}>
-          <Button kind="accent" disabled={!canConfirm} label={select.folderId ? 'Juntar à pasta' : 'Criar pasta'} onPress={confirmSelect} />
+          <Button kind="accent" disabled={!canConfirm} label={select.folderId ? tLauncher('gaveta.juntar_pasta') : tLauncher('gaveta.criar_pasta')} onPress={confirmSelect} />
         </View>
       )}
 
@@ -727,7 +728,7 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
 
       <AppMenu target={menu} onClose={() => { setMenu(null); setMenuEntry(null); }} onSelectForFolder={(key) => { setFolderOpen(null); setQ(''); setSelect({ keys: [key] }); }}
         extra={podeMover ? (
-          <Row title="Mover para categoria" subtitle={nomeCat.get(menuEntry!.key)} onPress={() => { const e = menuEntry; setMenu(null); setMenuEntry(null); setMover(e); }} />
+          <Row title={tLauncher('gaveta.mover_categoria')} subtitle={nomeCat.get(menuEntry!.key)} onPress={() => { const e = menuEntry; setMenu(null); setMenuEntry(null); setMover(e); }} />
         ) : undefined} />
       <MoverFolha app={itemMover} actual={itemMover ? categoriaItem(itemMover, arr.mover) : null} onFechar={() => setMover(null)} />
       <GerirCategoria id={gerirCat} onFechar={() => setGerirCat(null)} onTodas={() => setGerirTodas(true)} />
@@ -786,20 +787,20 @@ function FolderSheet({ entry, origem, onClose, onOpen, onMenu, onAddApps }: { en
   const saveName = () => { if (name.trim() && name.trim() !== folder.name) updateFolder(folder.id, { name }); };
   const fechar = () => { saveName(); onClose(); };
   return (
-    <Expansao visible={!!entry} origem={origem} onClose={fechar} accessibilityLabel={`Pasta ${folder.name}`}>
+    <Expansao visible={!!entry} origem={origem} onClose={fechar} accessibilityLabel={tLauncher('gaveta.pasta', { folderName: folder.name })}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 }}>
         {editar
-          ? <View style={{ flex: 1 }}><Field value={name} onChangeText={setName} onEndEditing={saveName} onSubmitEditing={saveName} placeholder="Nome da pasta" accessibilityLabel="Nome da pasta" maxLength={30} returnKeyType="done" /></View>
+          ? <View style={{ flex: 1 }}><Field value={name} onChangeText={setName} onEndEditing={saveName} onSubmitEditing={saveName} placeholder={tLauncher('gaveta.nome_pasta')} accessibilityLabel={tLauncher('gaveta.nome_pasta')} maxLength={30} returnKeyType="done" /></View>
           : <Dot size="titulo" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>{folder.name}</Dot>}
-        <Button kind="text" size="s" label={editar ? 'Feito' : 'Editar'} onPress={() => { if (editar) saveName(); setEditar(!editar); }} />
+        <Button kind="text" size="s" label={editar ? tLauncher('gaveta.feito') : tLauncher('gaveta.editar')} onPress={() => { if (editar) saveName(); setEditar(!editar); }} />
       </View>
       {editar && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingVertical: 4 }} accessibilityLabel="Cor da pasta">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingVertical: 4 }} accessibilityLabel={tLauncher('gaveta.cor_pasta')}>
           {FOLDER_COLORS.map((c) => {
             const t = folderTint(c.id, theme);
             const on = folder.color === c.id;
             return (
-              <Pressable key={c.id} onPress={() => { tap('select'); updateFolder(folder.id, { color: c.id }); }} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={`Cor ${c.label}`} hitSlop={8}
+              <Pressable key={c.id} onPress={() => { tap('select'); updateFolder(folder.id, { color: c.id }); }} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={tLauncher('gaveta.cor', { cLabel: c.label })} hitSlop={8}
                 style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: t.bg, borderWidth: on ? 3 : t.border ? StyleSheet.hairlineWidth : 0, borderColor: on ? theme.ink : theme.line }} />
             );
           })}
@@ -813,8 +814,8 @@ function FolderSheet({ entry, origem, onClose, onOpen, onMenu, onAddApps }: { en
       </View>
       {editar && (
         <>
-          <Row title="Juntar apps" subtitle="Escolha na gaveta as apps a pôr nesta pasta" onPress={onAddApps} />
-          <Row title="Desfazer a pasta" destructive subtitle="As apps voltam para a gaveta" onPress={() => { onClose(); deleteFolder(folder.id); }} />
+          <Row title={tLauncher('gaveta.juntar_apps')} subtitle={tLauncher('gaveta.escolha_gaveta_apps_nesta')} onPress={onAddApps} />
+          <Row title={tLauncher('gaveta.desfazer_pasta')} destructive subtitle={tLauncher('gaveta.apps_voltam_gaveta')} onPress={() => { onClose(); deleteFolder(folder.id); }} />
         </>
       )}
     </Expansao>
@@ -828,12 +829,12 @@ function OptionsSheet({ open, onClose, onSelect, onHidden, modo, onGerir }: { op
   if (!open) return null;
   const dot = <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: theme.accent }} />;
   return (
-    <Sheet visible onClose={onClose} title="Gaveta" style={{ paddingHorizontal: 24, gap: 4 }}>
+    <Sheet visible onClose={onClose} title={tLauncher('gaveta.gaveta')} style={{ paddingHorizontal: 24, gap: 4 }}>
       <OrganizarGaveta titulo={false} onGerir={onGerir} />
       {modo === 'grelha' && SORTS.map((s) => <Row key={s.id} title={s.label} subtitle={s.desc} right={prefs.sort === s.id ? dot : <View style={{ width: 10 }} />} onPress={() => setPrefs({ sort: s.id })} />)}
-      {modo === 'grelha' && launcherAvailable() && <Row title={prefs.drawerTabs ? 'Esconder os separadores' : 'Mostrar os separadores'} subtitle="Todas, Telefone, FDAIE e Pastas" onPress={() => setPrefs({ drawerTabs: !prefs.drawerTabs })} />}
-      <Row title="Seleccionar" subtitle="Escolher várias apps para uma pasta nova" onPress={onSelect} />
-      <Row title="Apps escondidas" subtitle={prefs.hidden.length ? `${prefs.hidden.length} escondidas. Mostrar de novo nas definições` : 'Nenhuma app escondida'} onPress={onHidden} />
+      {modo === 'grelha' && launcherAvailable() && <Row title={prefs.drawerTabs ? tLauncher('gaveta.esconder_separadores') : tLauncher('gaveta.mostrar_separadores')} subtitle={tLauncher('gaveta.todas_telefone_fdaie_pastas')} onPress={() => setPrefs({ drawerTabs: !prefs.drawerTabs })} />}
+      <Row title={tLauncher('gaveta.seleccionar')} subtitle={tLauncher('gaveta.escolher_varias_apps_pasta')} onPress={onSelect} />
+      <Row title={tLauncher('gaveta.apps_escondidas')} subtitle={prefs.hidden.length ? tLauncher('gaveta.escondidas_mostrar_novo_nas', { hiddenLength: prefs.hidden.length }) : tLauncher('gaveta.nenhuma_app_escondida')} onPress={onHidden} />
     </Sheet>
   );
 }

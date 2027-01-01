@@ -8,6 +8,7 @@ import { Button, Card, ESPACO, EmptyState, Progress, Row, Screen, SectionTitle, 
 import { estimar, fmtBytes, niveisPorOmissao, planear, ZONAS, type PacoteGuardado, type Parte, type Zona } from '@nothing/services/mapas/offline';
 import type { Caixa } from '@nothing/services/mapas/geo';
 import { apagarPacote, descarregarExtras, descarregarParte, disponivel, espacoLivre, novoPacote, pacotes } from '../offlineStore';
+import { tMapas } from '../i18n';
 
 type EmCurso = { id: string; parte: number; feitos: number; total: number; bytes: number } | null;
 const partesDe = new Map<string, Parte[]>();
@@ -27,9 +28,9 @@ export function OfflineScreen({ params }: { params?: Record<string, unknown> }) 
     const e = estimar(z.caixa, z0, z1);
     const partes = planear(z.caixa, z0, z1);
     const falta = livre != null && e.bytes * 1.2 > livre;
-    alerta(`Descarregar ${z.nome}?`, `Cerca de ${fmtBytes(e.bytes)} em ${partes.length} ${partes.length === 1 ? 'parte' : 'partes'}, até ao nível ${z1}. ${falta ? 'Pode não haver espaço livre suficiente. ' : ''}Cada parte começa com um toque seu.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Preparar', onPress: () => { const r = novoPacote(z.nome, z.caixa, z0, z1); partesDe.set(r.pacote.id, r.partes); tap('success'); } },
+    alerta(tMapas('offline.descarregar', { nome: z.nome }), tMapas('offline.cerca_ate_ao_nivel', { v: fmtBytes(e.bytes), partesLength: partes.length, v2: partes.length === 1 ? 'parte' : 'partes', z1, v3: falta ? tMapas('offline.pode_nao_haver_espaco') : '' }), [
+      { text: tMapas('offline.cancelar'), style: 'cancel' },
+      { text: tMapas('offline.preparar'), onPress: () => { const r = novoPacote(z.nome, z.caixa, z0, z1); partesDe.set(r.pacote.id, r.partes); tap('success'); } },
     ]);
   };
 
@@ -45,36 +46,36 @@ export function OfflineScreen({ params }: { params?: Record<string, unknown> }) 
       if (!cancelar.current && i + 1 >= partes.length && (p.comPesquisa || p.comRotas)) {
         setCurso({ id: p.id, parte: i, feitos: 1, total: 1, bytes: 0 });
         const x = await descarregarExtras(p).catch(() => null);
-        aviso(x ? `Pronto sem rede: ${x.lugares} lugares para pesquisar${p.comRotas ? ` e ${x.nos} cruzamentos para rotas` : ''}` : 'Mapa guardado. A pesquisa sem rede falhou; tente de novo mais tarde.');
+        aviso(x ? tMapas('offline.pronto_sem_rede_lugares', { lugares: x.lugares, v: p.comRotas ? tMapas('offline.cruzamentos_rotas', { nos: x.nos }) : '' }) : tMapas('offline.mapa_guardado_pesquisa_sem'));
       }
-    } catch { aviso('A descarga falhou. Verifique a ligação e continue mais tarde.'); }
+    } catch { aviso(tMapas('offline.descarga_falhou_verifique_ligacao')); }
     setCurso(null);
   };
 
-  const apagar = (p: PacoteGuardado) => alerta(`Apagar ${p.nome}?`, `Liberta cerca de ${fmtBytes(p.bytes)}. O mapa desta zona deixa de funcionar sem rede.`, [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: 'Apagar', style: 'destructive', onPress: () => { apagarPacote(p.id).then(() => aviso('Mapa apagado')); } },
+  const apagar = (p: PacoteGuardado) => alerta(tMapas('offline.apagar', { nome: p.nome }), tMapas('offline.liberta_cerca_mapa_desta', { v: fmtBytes(p.bytes) }), [
+    { text: tMapas('offline.cancelar'), style: 'cancel' },
+    { text: tMapas('offline.apagar_2'), style: 'destructive', onPress: () => { apagarPacote(p.id).then(() => aviso(tMapas('offline.mapa_apagado'))); } },
   ]);
 
   return (
-    <Screen title="Mapas sem rede" subtitle={livre != null ? `${fmtBytes(livre)} livres no telefone` : undefined}>
-      {!disponivel && <Card><T size="apoio" muted>Os mapas sem rede só funcionam na app instalada no telefone.</T></Card>}
-      <T size="apoio" muted>O mapa guarda as linhas da zona até ao nível 14 e amplia-as sem perder nitidez. Em zonas do tamanho de uma cidade guarda também a pesquisa de lugares e as rotas de carro.</T>
+    <Screen title={tMapas('offline.mapas_sem_rede')} subtitle={livre != null ? tMapas('offline.livres_telefone', { v: fmtBytes(livre) }) : undefined}>
+      {!disponivel && <Card><T size="apoio" muted>{tMapas('offline.mapas_sem_rede_so')}</T></Card>}
+      <T size="apoio" muted>{tMapas('offline.mapa_guarda_linhas_zona')}</T>
       {lista.length > 0 && (
         <View>
-          <SectionTitle>Guardados</SectionTitle>
+          <SectionTitle>{tMapas('offline.guardados')}</SectionTitle>
           <Card>
             {lista.map((p) => {
               const c = curso?.id === p.id ? curso : null;
               const completo = p.partesFeitas >= p.partesTotal;
               return (
                 <View key={p.id} style={{ paddingVertical: ESPACO.s, gap: ESPACO.s }}>
-                  <Row title={p.nome} subtitle={completo ? `${fmtBytes(p.bytes)}, pronto sem rede${p.comRotas ? ', com rotas' : ''}` : `Parte ${p.partesFeitas + 1} de ${p.partesTotal} por descarregar`} />
-                  {c && <Progress value={c.total ? c.feitos / c.total : 0} label={`Parte ${c.parte + 1}: ${c.feitos} de ${c.total} mosaicos`} />}
+                  <Row title={p.nome} subtitle={completo ? tMapas('offline.pronto_sem_rede', { v: fmtBytes(p.bytes), v2: p.comRotas ? tMapas('offline.rotas') : '' }) : tMapas('offline.parte_descarregar', { v: p.partesFeitas + 1, partesTotal: p.partesTotal })} />
+                  {c && <Progress value={c.total ? c.feitos / c.total : 0} label={tMapas('offline.parte_mosaicos', { v: c.parte + 1, feitos: c.feitos, cTotal: c.total })} />}
                   <View style={{ flexDirection: 'row', gap: ESPACO.s, flexWrap: 'wrap' }}>
-                    {!completo && !c && <Button size="s" label={p.partesFeitas ? `Descarregar a parte ${p.partesFeitas + 1}` : 'Descarregar'} onPress={() => continuar(p)} disabled={!!curso || !disponivel} />}
-                    {c && <Button kind="ghost" size="s" label="Parar" onPress={() => { cancelar.current = true; }} />}
-                    {!c && <Button kind="danger" size="s" label="Apagar" onPress={() => apagar(p)} />}
+                    {!completo && !c && <Button size="s" label={p.partesFeitas ? tMapas('offline.descarregar_parte', { v: p.partesFeitas + 1 }) : tMapas('offline.descarregar_2')} onPress={() => continuar(p)} disabled={!!curso || !disponivel} />}
+                    {c && <Button kind="ghost" size="s" label={tMapas('offline.parar')} onPress={() => { cancelar.current = true; }} />}
+                    {!c && <Button kind="danger" size="s" label={tMapas('offline.apagar_2')} onPress={() => apagar(p)} />}
                   </View>
                 </View>
               );
@@ -83,18 +84,18 @@ export function OfflineScreen({ params }: { params?: Record<string, unknown> }) 
         </View>
       )}
       <View>
-        <SectionTitle>Zonas</SectionTitle>
-        {zonas.length === 0 ? <EmptyState title="Sem zonas" hint="Mova o mapa para a zona que quer guardar." /> : (
+        <SectionTitle>{tMapas('offline.zonas')}</SectionTitle>
+        {zonas.length === 0 ? <EmptyState title={tMapas('offline.sem_zonas')} hint={tMapas('offline.mova_mapa_zona_quer')} /> : (
           <Card>
             {zonas.map((z) => {
               const [z0, z1] = niveisPorOmissao(z.caixa);
               const e = estimar(z.caixa, z0, z1);
-              return <Row key={z.id} title={z.nome} subtitle={`Cerca de ${fmtBytes(e.bytes)}, até ao nível ${z1}`} onPress={() => criar(z)} accessibilityHint="Prepara a descarga desta zona" />;
+              return <Row key={z.id} title={z.nome} subtitle={tMapas('offline.cerca_ate_ao_nivel_2', { v: fmtBytes(e.bytes), z1 })} onPress={() => criar(z)} accessibilityHint={tMapas('offline.prepara_descarga_desta_zona')} />;
             })}
           </Card>
         )}
       </View>
-      <T size="legenda" muted>Mosaicos do OpenFreeMap (dados © colaboradores do OpenStreetMap, OpenMapTiles). Cada parte tem no máximo 3000 mosaicos e 50 MB, como pedem os termos do OpenFreeMap. A pesquisa e as rotas sem rede vêm do Overpass.</T>
+      <T size="legenda" muted>{tMapas('offline.mosaicos_openfreemap_dados_colaboradores')}</T>
     </Screen>
   );
 }

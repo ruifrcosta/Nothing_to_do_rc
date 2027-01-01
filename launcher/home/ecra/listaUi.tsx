@@ -17,6 +17,8 @@ import {
   LETRAS, favoritasIniciais, favoritasValidas, gestoLinha, juntarFavorita, letraNaPosicao, letrasComApps, onda, pacoteDe,
   reporFavorita, resumoNotificacoes, seccaoMaisProxima, seccoes, tirarFavorita, type Desfazer, type NotifResumo,
 } from './lista';
+import { tLauncher } from '../../i18n';
+import { formatDate } from '@nothing/core/i18n';
 
 /*
  * Modo Lista do ecrã inicial (identidade FDAIE, docs/os/IDENTIDADE-FDAIE.md). Favoritas numa lista vertical em
@@ -65,8 +67,8 @@ function Linha({ it, icones, notif, onMenu, onTirar, largura, size }: { it: List
   return (
     <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: x }] }}>
       <Pressable onPress={() => { tap('light'); it.open(); }} onLongPress={() => { tap('warn'); onMenu(); }} delayLongPress={380}
-        accessibilityRole="button" accessibilityLabel={`${it.label}${notif ? `, ${notif.n} ${notif.n === 1 ? 'notificação' : 'notificações'}` : ''}`}
-        accessibilityHint="Deslize para a direita para os atalhos, para a esquerda para tirar das favoritas"
+        accessibilityRole="button" accessibilityLabel={`${it.label}${notif ? `, ${notif.n} ${notif.n === 1 ? tLauncher('ecra_lista.notificacao') : tLauncher('ecra_lista.notificacoes')}` : ''}`}
+        accessibilityHint={tLauncher('ecra_lista.deslize_direita_atalhos_esquerda')}
         style={({ pressed }) => ({ paddingVertical: size * 0.22, opacity: pressed ? 0.5 : 1, flexDirection: 'row', alignItems: 'center', gap: 16 })}>
         {icones && <IconFace size={Math.round(size * 0.82)} image={it.image} glyph={it.glyph} label={it.label} moduleId={moduleId} />}
         <View style={{ flex: 1 }}>
@@ -155,9 +157,9 @@ export function ListaHome({ items, suggested, onMenu, onEdit, openDrawer }: Prop
       <ScrollView ref={scroll} showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingTop: insets.top + 24, paddingLeft: 24, paddingRight: 52, paddingBottom: insets.bottom + 140, maxWidth: 760, width: '100%', alignSelf: 'center', minHeight: height }}>
         <Pressable onLongPress={() => { tap('warn'); setOpcoesAbertas(true); }} onPress={() => { if (todas) { setTodas(false); scroll.current?.scrollTo({ y: 0, animated: true }); } }} delayLongPress={420}
-          accessibilityRole="button" accessibilityLabel={`São ${now.getHours()} e ${now.getMinutes()}. Toque sem largar para as opções da lista`} style={{ gap: 4, marginBottom: 28 }}>
+          accessibilityRole="button" accessibilityLabel={tLauncher('ecra_lista.sao_toque_sem_largar', { now: now.getHours(), now2: now.getMinutes() })} style={{ gap: 4, marginBottom: 28 }}>
           <Numeral hh={hh(now)} mm={mm(now)} size={64} blink />
-          <Etiqueta size={12} upper={false}>{capitalise(now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))}</Etiqueta>
+          <Etiqueta size={12} upper={false}>{capitalise(formatDate(now, { weekday: 'long', day: 'numeric', month: 'long' }))}</Etiqueta>
         </Pressable>
         {widget && !todas && (
           <View style={{ marginBottom: 24 }}>
@@ -170,11 +172,11 @@ export function ListaHome({ items, suggested, onMenu, onEdit, openDrawer }: Prop
               <Linha key={it.key} it={it} icones={opc.icones} size={size} largura={width} notif={pacoteDe(it.key) ? notifs[pacoteDe(it.key)!] : undefined}
                 onMenu={() => onMenu(it.menu)} onTirar={() => tirar(it)} />
             ))}
-            {lista.length === 0 && <T muted>Sem favoritas. Use o índice à direita para encontrar uma app e toque sem largar para a juntar.</T>}
-            <Pressable onPress={() => { tap('light'); setTodas(true); }} onLongPress={openDrawer} accessibilityRole="button" accessibilityLabel="Todas as apps"
+            {lista.length === 0 && <T muted>{tLauncher('ecra_lista.sem_favoritas_use_indice')}</T>}
+            <Pressable onPress={() => { tap('light'); setTodas(true); }} onLongPress={openDrawer} accessibilityRole="button" accessibilityLabel={tLauncher('ecra_lista.todas_apps')}
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 20, opacity: pressed ? 0.5 : 1 })}>
               <Cursor size={18} />
-              <T muted size={15}>Todas as apps</T>
+              <T muted size={15}>{tLauncher('ecra_lista.todas_apps')}</T>
             </Pressable>
           </>
         ) : (
@@ -188,7 +190,7 @@ export function ListaHome({ items, suggested, onMenu, onEdit, openDrawer }: Prop
                       onMenu={() => onMenu(it.menu)} onTirar={favKeys.has(it.key) ? () => tirar(it) : undefined} />
                   </View>
                   <Pressable onPress={() => { tap('select'); guardarFavs(favKeys.has(it.key) ? lista.map((x) => x.key).filter((k) => k !== it.key) : juntarFavorita(lista.map((x) => x.key), it.key)); }}
-                    accessibilityRole="button" accessibilityLabel={favKeys.has(it.key) ? `Tirar ${it.label} das favoritas` : `Juntar ${it.label} às favoritas`} hitSlop={8}
+                    accessibilityRole="button" accessibilityLabel={favKeys.has(it.key) ? tLauncher('ecra_lista.tirar_favoritas', { itLabel: it.label }) : tLauncher('ecra_lista.juntar_favoritas', { itLabel: it.label })} hitSlop={8}
                     style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
                     {favKeys.has(it.key) ? <Cursor size={16} /> : <View style={{ width: 6, height: 6, borderRadius: 3, borderWidth: 1, borderColor: theme.muted }} />}
                   </Pressable>
@@ -201,7 +203,7 @@ export function ListaHome({ items, suggested, onMenu, onEdit, openDrawer }: Prop
 
       {/* Índice alfabético na beira direita, com efeito de onda. */}
       <View {...indice.panHandlers} onLayout={(e) => { indexH.current = e.nativeEvent.layout.height; }}
-        accessibilityRole="adjustable" accessibilityLabel="Índice alfabético. Arraste para ir a uma letra"
+        accessibilityRole="adjustable" accessibilityLabel={tLauncher('ecra_lista.indice_alfabetico_arraste_ir')}
         style={{ position: 'absolute', right: 0, top: insets.top + 96, bottom: insets.bottom + 120, width: 40, paddingRight: 12 }}>
         <View pointerEvents="none" style={{ flex: 1, justifyContent: 'space-between', alignItems: 'flex-end' }}>
         {LETRAS.map((l, i) => {
@@ -222,23 +224,23 @@ export function ListaHome({ items, suggested, onMenu, onEdit, openDrawer }: Prop
 
       {desfazer && (
         <View style={{ position: 'absolute', left: 20, right: 20, bottom: insets.bottom + 96, borderRadius: theme.r.pill, backgroundColor: theme.invert, paddingHorizontal: 20, height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <T size={14} style={{ color: theme.onInvert, flexShrink: 1 }} numberOfLines={1}>{`${desfazer.label} saiu das favoritas`}</T>
+          <T size={14} style={{ color: theme.onInvert, flexShrink: 1 }} numberOfLines={1}>{tLauncher('ecra_lista.saiu_favoritas', { desfazerLabel: desfazer.label })}</T>
           <Pressable onPress={() => { tap('success'); guardarFavs(reporFavorita(lista.map((x) => x.key), desfazer.d)); setDesfazer(null); }} accessibilityRole="button" hitSlop={10}>
-            <T size={14} weight="700" style={{ color: theme.onInvert }}>Desfazer</T>
+            <T size={14} weight="700" style={{ color: theme.onInvert }}>{tLauncher('ecra_lista.desfazer')}</T>
           </Pressable>
         </View>
       )}
 
       <Sheet visible={opcoesAbertas} onClose={() => setOpcoesAbertas(false)}>
-        <Etiqueta size={12}>Lista</Etiqueta>
-        {([['icones', 'Ícones pequenos ao lado dos nomes'], ['widget', 'Um widget no topo (o primeiro da página 1)'], ['notificacoes', 'Pontos e pré-visualização das notificações']] as [keyof Opcoes, string][]).map(([k, l]) => (
+        <Etiqueta size={12}>{tLauncher('ecra_lista.lista')}</Etiqueta>
+        {([['icones', tLauncher('ecra_lista.icones_pequenos_ao_lado')], ['widget', tLauncher('ecra_lista.widget_topo_primeiro_pagina')], ['notificacoes', tLauncher('ecra_lista.pontos_pre_visualizacao_notificacoes')]] as [keyof Opcoes, string][]).map(([k, l]) => (
           <View key={k} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, gap: 12 }}>
             <T size={15} style={{ flex: 1 }}>{l}</T>
             <Switch value={opc[k]} onValueChange={(v) => { mudarOpc({ [k]: v } as Partial<Opcoes>); }} label={l} />
           </View>
         ))}
-        <Pressable onPress={() => { setOpcoesAbertas(false); onEdit(); }} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center' }}><T size={15}>Editar o ecrã inicial</T></Pressable>
-        <T size={12} muted>Deslize uma app para a direita para os atalhos e para a esquerda para a tirar das favoritas. No índice, arraste o dedo para ir a uma letra.</T>
+        <Pressable onPress={() => { setOpcoesAbertas(false); onEdit(); }} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center' }}><T size={15}>{tLauncher('ecra_lista.editar_ecra_inicial')}</T></Pressable>
+        <T size={12} muted>{tLauncher('ecra_lista.deslize_app_direita_atalhos')}</T>
       </Sheet>
     </View>
   );
@@ -253,7 +255,7 @@ export function ListaPreview({ items, width }: { items: { key: string; label: st
   return (
     <View style={{ width, padding: 20 * k, borderRadius: 26, backgroundColor: theme.solid === 'transparent' ? theme.card : theme.solid, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, gap: 8 * k }}>
       <Numeral hh={hh(now)} mm={mm(now)} size={44 * k} />
-      <Etiqueta size={11} upper={false} style={{ marginBottom: 12 * k }}>{capitalise(now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))}</Etiqueta>
+      <Etiqueta size={11} upper={false} style={{ marginBottom: 12 * k }}>{capitalise(formatDate(now, { weekday: 'long', day: 'numeric', month: 'long' }))}</Etiqueta>
       <View style={{ flexDirection: 'row' }}>
         <View style={{ flex: 1, gap: 4 * k }}>
           {nomes.map((n, i) => (

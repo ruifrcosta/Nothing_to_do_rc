@@ -3,6 +3,7 @@
 // A autorização só é pedida depois de explicar para que serve, nunca ao abrir.
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import { tTreino } from './i18n';
 
 const CHANNEL = 'treino';
 let channelReady = false;
@@ -39,7 +40,7 @@ export async function scheduleRestEnd(at: number, next: string) {
   try {
     await ensureChannel();
     pendingId = await Notifications.scheduleNotificationAsync({
-      content: { title: 'Descanso terminado', body: next ? `A seguir: ${next}` : 'Pronto para a série seguinte.', data: { app: 'workout', kind: 'descanso' }, sound: true },
+      content: { get title() { return tTreino('avisos.descanso_terminado'); }, body: next ? `A seguir: ${next}` : 'Pronto para a série seguinte.', data: { app: 'workout', kind: 'descanso' }, sound: true },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL },
     });
   } catch { pendingId = null; }

@@ -19,6 +19,7 @@ import {
 import { smsUri } from './phone';
 import { Arrow, Avatar, hora, useSessionValue } from './ui';
 import { setNearbyKeys } from './presenca';
+import { tChat } from './i18n';
 
 type Line = { id: string; mine: boolean; text: string; at: number; state: 'sending' | 'sent' | 'received' | 'failed' };
 
@@ -130,11 +131,11 @@ export function NearbyScreen() {
 
   const start = async () => {
     if (!native) return;
-    if (!me) return setError('Este telefone não consegue criar a chave de cifra. Actualize a app.');
+    if (!me) return setError(tChat('perto.este_telefone_nao_consegue'));
     setBusy(true); setError('');
     try {
       if (!(await askPermissions())) {
-        setError('Sem autorização para o Bluetooth e os dispositivos próximos. Pode autorizar nas definições do Android, em Apps, NOTHING, Autorizações.');
+        setError(tChat('perto.sem_autorizacao_bluetooth_dispositivos'));
         return;
       }
       await native.startAdvertising(name.trim() || 'Pessoa NOTHING');
@@ -177,15 +178,15 @@ export function NearbyScreen() {
 
   if (Platform.OS !== 'android' || !native) {
     return (
-      <Screen title="Perto de mim">
-        <EmptyState title="Só no telefone Android" hint="O Perto de mim precisa do FDAIE instalado num telefone Android com os serviços Google Play. Se já o tem, actualize a app." />
+      <Screen title={tChat('perto.perto_mim')}>
+        <EmptyState title={tChat('perto.so_telefone_android')} hint={tChat('perto.perto_mim_precisa_fdaie')} />
       </Screen>
     );
   }
   if (!available) {
     return (
-      <Screen title="Perto de mim">
-        <EmptyState title="Indisponível neste telefone" hint={featureSupport(caps, 'nearby').reason ?? 'Este telefone não tem Bluetooth nem serviços Google, por isso o Perto de mim não funciona.'} />
+      <Screen title={tChat('perto.perto_mim')}>
+        <EmptyState title={tChat('perto.indisponivel_neste_telefone')} hint={featureSupport(caps, 'nearby').reason ?? tChat('perto.este_telefone_nao_tem')} />
       </Screen>
     );
   }
@@ -202,18 +203,18 @@ export function NearbyScreen() {
     const known = current.userId && current.key ? checkKey(pins[current.userId], current.key) : null;
     const list = lines[current.endpointId] ?? [];
     return (
-      <Screen title={current.name} subtitle="Perto de mim, cifrada ponta a ponta" scroll={false}>
+      <Screen title={current.name} subtitle={tChat('perto.perto_mim_cifrada_ponta')} scroll={false}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 12, gap: 8 }} keyboardShouldPersistTaps="handled">
-          {!current.key && <T size={13} muted>A trocar chaves com o outro telefone.</T>}
-          {known === 'verified' || known === 'same' ? <T size={13} muted>É a mesma chave que conhece desta pessoa nas Conversas.</T> : null}
-          {known === 'changed' || known === 'old' ? <T size={13} style={{ color: theme.accent }}>Atenção: esta chave é diferente da que conhece desta pessoa nas Conversas. Confirme o número de segurança.</T> : null}
+          {!current.key && <T size={13} muted>{tChat('perto.trocar_chaves_outro_telefone')}</T>}
+          {known === 'verified' || known === 'same' ? <T size={13} muted>{tChat('perto.mesma_chave_conhece_desta')}</T> : null}
+          {known === 'changed' || known === 'old' ? <T size={13} style={{ color: theme.accent }}>{tChat('perto.atencao_esta_chave_diferente')}</T> : null}
           {number.length > 0 && (
             <Card>
-              <T size={13} muted>Número de segurança. Comparem nos dois telefones antes de escrever algo importante.</T>
+              <T size={13} muted>{tChat('perto.numero_seguranca_comparem_nos')}</T>
               {number.map((l, i) => <T key={i} size={16} weight="600" selectable style={{ letterSpacing: 2, textAlign: 'center', marginTop: i ? 2 : 6 }}>{l}</T>)}
             </Card>
           )}
-          {list.length === 0 && <T size={13} muted style={{ alignSelf: 'center', marginTop: 12 }}>As mensagens daqui não ficam guardadas: desaparecem quando sair deste ecrã.</T>}
+          {list.length === 0 && <T size={13} muted style={{ alignSelf: 'center', marginTop: 12 }}>{tChat('perto.mensagens_daqui_nao_ficam')}</T>}
           {list.map((l) => (
             <Bubble key={l.id} mine={l.mine} text={l.text} meta={`${hora(new Date(l.at).toISOString())}${l.mine ? (l.state === 'sending' ? ', a enviar' : l.state === 'failed' ? ', não enviada' : ', entregue') : ''}`} />
           ))}
@@ -221,9 +222,9 @@ export function NearbyScreen() {
         <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
           {!!error && <T size={13} accessibilityLiveRegion="polite">{error}</T>}
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
-            <Field value={text} onChangeText={setText} placeholder="Mensagem cifrada" multiline maxHeight={140} maxLength={NEARBY_TEXT_MAX} accessibilityLabel="Mensagem"
+            <Field value={text} onChangeText={setText} placeholder={tChat('perto.mensagem_cifrada')} multiline maxHeight={140} maxLength={NEARBY_TEXT_MAX} accessibilityLabel={tChat('perto.mensagem')}
               style={{ flex: 1, minHeight: 48, borderRadius: 24, paddingTop: 12, paddingBottom: 12 }} />
-            <IconButton label="Enviar mensagem" onPress={submit} active={!!text.trim() && !!current.key} size={48}>
+            <IconButton label={tChat('perto.enviar_mensagem')} onPress={submit} active={!!text.trim() && !!current.key} size={48}>
               <Arrow color={text.trim() && current.key ? theme.accentInk : theme.muted} />
             </IconButton>
           </View>
@@ -236,22 +237,22 @@ export function NearbyScreen() {
   const connected = peers.filter((p) => p.phase === 'connected');
   const found = peers.filter((p) => p.phase === 'found');
   return (
-    <Screen title="Perto de mim">
+    <Screen title={tChat('perto.perto_mim')}>
       <Card>
-        <Dot size={22}>Sem internet e sem custo</Dot>
-        <T size={14} style={{ marginTop: 8, lineHeight: 21 }}>As mensagens vão directamente de telefone para telefone, por Bluetooth e Wi-Fi, até algumas dezenas de metros, e são cifradas ponta a ponta. Os dois telefones precisam do FDAIE e de estar com este ecrã aberto.</T>
-        <T size={13} muted style={{ marginTop: 8, lineHeight: 20 }}>Para longe e sem internet, só há a SMS, que passa pelo operador e é cobrada conforme o tarifário.</T>
+        <Dot size={22}>{tChat('perto.sem_internet_sem_custo')}</Dot>
+        <T size={14} style={{ marginTop: 8, lineHeight: 21 }}>{tChat('perto.mensagens_vao_directamente_telefone')}</T>
+        <T size={13} muted style={{ marginTop: 8, lineHeight: 20 }}>{tChat('perto.longe_sem_internet_so')}</T>
       </Card>
       {!running ? (
         <>
-          <Field label="Nome que os outros vêem" placeholder="Pessoa NOTHING" value={name} onChangeText={setName} maxLength={40} helper="Qualquer telefone próximo com o FDAIE vê este nome enquanto procura." />
-          {transport === 'bluetooth' && <T size={13} muted style={{ lineHeight: 20 }}>Modo Bluetooth: encontra só telefones com o Perto de mim também em modo Bluetooth (por exemplo, Huawei sem serviços Google). O Android pede para tornar o telefone visível durante 5 minutos. Mostra o nome Bluetooth do telefone até a ligação ser aceite.</T>}
-          {canSwitch && <Button kind="ghost" label={transport === 'bluetooth' ? 'Voltar ao modo normal' : 'Falar com telefones Huawei (modo Bluetooth)'} onPress={switchTransport} />}
-          <T size={13} muted style={{ lineHeight: 20 }}>Ao começar, o Android pede autorização para usar o Bluetooth e encontrar dispositivos próximos (em versões antigas, a localização). O FDAIE não guarda a sua localização.</T>
+          <Field label={tChat('perto.nome_outros_veem')} placeholder={tChat('perto.pessoa_nothing')} value={name} onChangeText={setName} maxLength={40} helper={tChat('perto.qualquer_telefone_proximo_fdaie')} />
+          {transport === 'bluetooth' && <T size={13} muted style={{ lineHeight: 20 }}>{tChat('perto.modo_bluetooth_encontra_so')}</T>}
+          {canSwitch && <Button kind="ghost" label={transport === 'bluetooth' ? tChat('perto.voltar_ao_modo_normal') : tChat('perto.falar_telefones_huawei_modo')} onPress={switchTransport} />}
+          <T size={13} muted style={{ lineHeight: 20 }}>{tChat('perto.ao_comecar_android_pede')}</T>
           {!!error && <T size={14} accessibilityLiveRegion="polite">{error}</T>}
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button label={busy ? 'A começar' : 'Começar a procurar'} onPress={start} disabled={busy} />
-            <Button kind="ghost" label="Voltar" onPress={back} />
+            <Button label={busy ? tChat('perto.comecar') : tChat('perto.comecar_procurar')} onPress={start} disabled={busy} />
+            <Button kind="ghost" label={tChat('perto.voltar')} onPress={back} />
           </View>
         </>
       ) : (
@@ -259,18 +260,18 @@ export function NearbyScreen() {
           {!!error && <T size={14} accessibilityLiveRegion="polite">{error}</T>}
           {incoming.map((p) => (
             <Card key={p.endpointId}>
-              <T weight="700">{p.phase === 'incoming' ? `${p.name} quer ligar-se` : `A ligar a ${p.name}`}</T>
-              <T size={13} muted style={{ marginTop: 4 }}>Confirme que o outro telefone mostra os mesmos algarismos:</T>
+              <T weight="700">{p.phase === 'incoming' ? tChat('perto.quer_ligar', { pName: p.name }) : tChat('perto.ligar', { pName: p.name })}</T>
+              <T size={13} muted style={{ marginTop: 4 }}>{tChat('perto.confirme_outro_telefone_mostra')}</T>
               <T size={28} weight="700" style={{ letterSpacing: 6, textAlign: 'center', marginVertical: 8, color: theme.accent }}>{p.digits ?? ''}</T>
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Button label="São iguais, aceitar" onPress={() => answer(p, true)} />
-                <Button kind="ghost" label="Recusar" onPress={() => answer(p, false)} />
+                <Button label={tChat('perto.sao_iguais_aceitar')} onPress={() => answer(p, true)} />
+                <Button kind="ghost" label={tChat('perto.recusar')} onPress={() => answer(p, false)} />
               </View>
             </Card>
           ))}
           {connected.length > 0 && (
             <>
-              <SectionTitle>Ligados</SectionTitle>
+              <SectionTitle>{tChat('perto.ligados')}</SectionTitle>
               <Card>
                 {connected.map((p) => (
                   <Row key={p.endpointId} left={<Avatar name={p.name} colour={2} size={40} />} title={p.name} subtitle={`${(lines[p.endpointId] ?? []).length} mensagens`} onPress={() => setOpen(p.endpointId)} />
@@ -278,26 +279,26 @@ export function NearbyScreen() {
               </Card>
             </>
           )}
-          <SectionTitle>Por perto</SectionTitle>
+          <SectionTitle>{tChat('perto.perto')}</SectionTitle>
           {found.length === 0 ? (
-            <T size={14} muted>À procura de telefones com o Perto de mim aberto.</T>
+            <T size={14} muted>{tChat('perto.procura_telefones_perto_mim')}</T>
           ) : (
             <Card>
-              {found.map((p) => <Row key={p.endpointId} left={<Avatar name={p.name} colour={3} size={40} />} title={p.name} right={<Button kind="ghost" label="Ligar" onPress={() => connect(p)} />} />)}
+              {found.map((p) => <Row key={p.endpointId} left={<Avatar name={p.name} colour={3} size={40} />} title={p.name} right={<Button kind="ghost" label={tChat('perto.ligar_2')} onPress={() => connect(p)} />} />)}
             </Card>
           )}
-          <View style={{ flexDirection: 'row', gap: 8 }}><Button kind="ghost" label="Parar" onPress={stop} /></View>
+          <View style={{ flexDirection: 'row', gap: 8 }}><Button kind="ghost" label={tChat('perto.parar')} onPress={stop} /></View>
         </>
       )}
       <Card>
-        <Row title="Enviar uma SMS" subtitle="Abre as mensagens do telefone. A SMS não é cifrada e é cobrada pelo operador." onPress={() => {
-          alerta('Enviar uma SMS?', 'A SMS passa pelo operador, não é cifrada e é cobrada conforme o seu tarifário.', [
-            { text: 'Cancelar', style: 'cancel' },
-            { text: 'Abrir as mensagens', onPress: () => openInside(smsUri('')) },
+        <Row title={tChat('perto.enviar_sms')} subtitle={tChat('perto.abre_mensagens_telefone_sms')} onPress={() => {
+          alerta(tChat('perto.enviar_sms_2'), tChat('perto.sms_passa_pelo_operador'), [
+            { text: tChat('perto.cancelar'), style: 'cancel' },
+            { text: tChat('perto.abrir_mensagens'), onPress: () => openInside(smsUri('')) },
           ]);
         }} />
       </Card>
-      <Attribution>{transport === 'bluetooth' ? 'Usa o Bluetooth do próprio Android, sem serviços Google.' : 'Usa o Nearby Connections dos serviços Google Play.'}</Attribution>
+      <Attribution>{transport === 'bluetooth' ? tChat('perto.usa_bluetooth_proprio_android') : tChat('perto.usa_nearby_connections_servicos')}</Attribution>
     </Screen>
   );
 }

@@ -8,6 +8,7 @@ import { elevacao, linha } from './tokens';
 import { T } from './Texto';
 import { Button } from './Botao';
 
+import { tUi } from '../i18n';
 /*
  * Diálogo do FDAIE: perguntas que pedem uma decisão (apagar, sair, descartar) e avisos que pedem leitura.
  * Mesma assinatura do Alert.alert do React Native, para trocar sem mudar a lógica:
@@ -28,14 +29,14 @@ const emitir = () => ouvintes.forEach((f) => f(fila));
 
 /** Mostra um diálogo. Com um só botão (ou nenhum), é um aviso com OK. */
 export function alerta(title: string, message?: string, buttons?: BotaoAlerta[], opts?: OpcoesAlerta) {
-  const bs = buttons && buttons.length ? buttons : [{ text: 'OK' }];
+  const bs = buttons && buttons.length ? buttons : [{ text: tUi('dialogo.ok') }];
   if (anfitrioes === 0) { Alert.alert(title, message, bs, opts); return; }
   fila = [...fila, { id: ++seq, title, message, buttons: bs, opts }];
   emitir();
 }
 
 /** Pergunta de sim ou não. Resolve true quando a pessoa confirma. */
-export function confirmar({ titulo, mensagem, accao = 'Continuar', cancelar = 'Cancelar', destrutivo = false }: { titulo: string; mensagem?: string; accao?: string; cancelar?: string; destrutivo?: boolean }): Promise<boolean> {
+export function confirmar({ titulo, mensagem, accao = tUi('dialogo.continuar'), cancelar = tUi('dialogo.cancelar'), destrutivo = false }: { titulo: string; mensagem?: string; accao?: string; cancelar?: string; destrutivo?: boolean }): Promise<boolean> {
   return new Promise((res) => alerta(titulo, mensagem, [
     { text: cancelar, style: 'cancel', onPress: () => res(false) },
     { text: accao, style: destrutivo ? 'destructive' : 'default', onPress: () => res(true) },
@@ -74,7 +75,7 @@ function Caixa({ p }: { p: Pedido }) {
   return (
     <Modal visible transparent animationType="none" onRequestClose={dispensar} statusBarTranslucent>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.5)', opacity: v }]}>
-        <Pressable style={{ flex: 1 }} onPress={dispensar} accessibilityRole="button" accessibilityLabel={cancel?.text ?? 'Fechar'} />
+        <Pressable style={{ flex: 1 }} onPress={dispensar} accessibilityRole="button" accessibilityLabel={cancel?.text ?? tUi('dialogo.fechar')} />
       </Animated.View>
       <View pointerEvents="box-none" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         <Animated.View accessibilityViewIsModal accessibilityLiveRegion="assertive"

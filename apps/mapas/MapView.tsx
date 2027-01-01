@@ -8,6 +8,7 @@ import { estiloMarca } from '@nothing/services/mapas/estilo';
 import { RELEVO, ZOOM_MAX } from '@nothing/services/mapas/fontes';
 import type { Relato } from '@nothing/services/mapas/multidao';
 import { OLMS_JS, OL_JS } from './vendor/openlayers';
+import { tMapas } from './i18n';
 
 // As definições de tipos da WebView ainda não acompanham o React 19; o componente funciona igual.
 const WebView = RNWebView as unknown as React.ComponentType<any>;
@@ -281,25 +282,25 @@ export const MapView = forwardRef<MapHandle, MapProps>(function MapView(props, r
 
   const falha = failed && (
     <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', padding: 32, gap: 12, backgroundColor: theme.bg }]}>
-      <T weight="700" style={{ textAlign: 'center' }}>O mapa não carregou</T>
+      <T weight="700" style={{ textAlign: 'center' }}>{tMapas('mapview.mapa_nao_carregou')}</T>
       <T size="apoio" muted style={{ textAlign: 'center' }}>
-        {offline ? 'Sem ligação e sem mapa guardado para esta zona. A pesquisa e os lugares guardados continuam na lista.' : 'Sem ligação aos servidores do mapa. Verifique a internet e toque em Tentar de novo. A pesquisa continua a funcionar na lista.'}
+        {offline ? tMapas('mapview.sem_ligacao_sem_mapa') : tMapas('mapview.sem_ligacao_aos_servidores')}
       </T>
-      <Button kind="ghost" label="Tentar de novo" onPress={retry} />
+      <Button kind="ghost" label={tMapas('mapview.tentar_novo')} onPress={retry} />
     </View>
   );
 
   if (Platform.OS === 'web') {
     return (
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg }]} accessibilityLabel={`Mapa com ${markers.length} lugares`}>
-        {React.createElement('iframe', { key: attempt, ref: frame, srcDoc: html, title: 'Mapa', style: { border: 0, width: '100%', height: '100%', display: 'block', background: theme.bg } })}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg }]} accessibilityLabel={tMapas('mapview.mapa_lugares', { markersLength: markers.length })}>
+        {React.createElement('iframe', { key: attempt, ref: frame, srcDoc: html, get title() { return tMapas('mapview.mapa'); }, style: { border: 0, width: '100%', height: '100%', display: 'block', background: theme.bg } })}
         {falha}
       </View>
     );
   }
 
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg }]} accessibilityLabel={`Mapa com ${markers.length} lugares`}>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg }]} accessibilityLabel={tMapas('mapview.mapa_lugares', { markersLength: markers.length })}>
       <WebView
         key={attempt}
         // Se o processo da página cair, recarrega o mapa em vez de fechar o FDAIE.

@@ -9,6 +9,7 @@ import { formatarNumero, resolver, rotuloAcessivel, type Leituras, type Valor } 
 import { infoMetrica, useLeituras, useRelogio } from './dados';
 import { executarAccao, type ResultadoAccao } from './accoes';
 import { AnelPontos, BarrasPontos, Matriz, Rotulo, TendenciaPontos, caps } from './pecas';
+import { tLauncher } from '../i18n';
 
 /*
  * Desenho seguro de uma especificação gerada: só os componentes conhecidos (o resto é ignorado), cores e cantos do
@@ -95,7 +96,7 @@ function Arvore({ no, caminho, w, h, ctx }: { no: No; caminho: number[]; w: numb
   if (ctx.edicao) {
     return (
       <Pressable onPress={() => { tap('select'); ctx.edicao!.aoTocar(caminho); }} accessibilityRole="button" accessibilityState={{ selected: sel }}
-        accessibilityLabel={`${NOME_PECA[no.t]}. ${rotuloAcessivel(no, valor)}. Tocar para ajustar`}
+        accessibilityLabel={tLauncher('gerador_widget.tocar_ajustar', { v: NOME_PECA[no.t], v2: rotuloAcessivel(no, valor) })}
         style={{ width: w, height: h, borderRadius: theme.r.m, borderWidth: sel ? 2 : 1, borderStyle: sel ? 'solid' : 'dashed', borderColor: sel ? theme.accent : theme.line }}>
         <View pointerEvents="none" style={{ flex: 1, padding: 2 }}>{corpo}</View>
       </Pressable>
@@ -170,7 +171,7 @@ const Folha = memo(function Folha({ no, valor, w, h, ctx, caminho }: { no: No; v
           ) : null}
           {valores.some((x) => x > 0)
             ? (no.t === 'barras' ? <BarrasPontos valores={valores} largura={w} altura={alto} /> : <TendenciaPontos valores={valores} largura={w} altura={alto} />)
-            : <T size={12} muted>Ainda sem dados.</T>}
+            : <T size={12} muted>{tLauncher('gerador_widget.ainda_sem_dados')}</T>}
         </View>
       );
     }
@@ -186,12 +187,12 @@ const Folha = memo(function Folha({ no, valor, w, h, ctx, caminho }: { no: No; v
               {it.detalhe ? <T size={11.5} muted style={{ width: 46, fontVariant: ['tabular-nums'] }} numberOfLines={1}>{it.detalhe}</T> : <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: theme.ink, marginHorizontal: 2 }} />}
               <T size={13.5} numberOfLines={1} style={{ flex: 1 }}>{it.titulo}</T>
             </View>
-          )) : <T size={12.5} muted numberOfLines={Math.max(1, cabem)}>{valor.k === 'itens' ? valor.vazio : 'A ler'}</T>}
+          )) : <T size={12.5} muted numberOfLines={Math.max(1, cabem)}>{valor.k === 'itens' ? valor.vazio : tLauncher('gerador_widget.ler')}</T>}
         </View>
       );
     }
     case 'texto': {
-      const texto = valor.k === 'texto' ? valor.texto : valor.k === 'nada' ? valor.texto || 'A ler' : '';
+      const texto = valor.k === 'texto' ? valor.texto : valor.k === 'nada' ? valor.texto || tLauncher('gerador_widget.ler') : '';
       const tam = no.tam === 'g' ? 22 : no.tam === 'p' ? 13 : 16;
       const linhas = Math.max(1, Math.floor(h / (tam * 1.4)));
       return (
@@ -233,20 +234,20 @@ function useAccao(ctx: Ctx) {
     setEstado({ k: 'a fazer' });
     try { await d(); } catch {}
     if (!vivo.current) return;
-    setEstado({ k: 'fim', r: { estado: 'falhou', texto: 'Desfeito.' }, at: Date.now() });
+    setEstado({ k: 'fim', r: { estado: 'falhou', texto: tLauncher('gerador_widget.desfeito') }, at: Date.now() });
     ctx.actualizar();
   };
   return { estado, correr, desfazer };
 }
 
-const textoFim = (r: ResultadoAccao) => (r.estado === 'feito' ? 'Feito' : r.estado === 'fdaie' ? 'Confirme no FDAIE' : r.texto);
+const textoFim = (r: ResultadoAccao) => (r.estado === 'feito' ? tLauncher('gerador_widget.feito') : r.estado === 'fdaie' ? tLauncher('gerador_widget.confirme_fdaie') : r.texto);
 
 function Botao({ rotulo, accao, w, h, ctx }: { rotulo: string; accao: { ferramenta: string; args?: Record<string, string | number | boolean> }; w: number; h: number; ctx: Ctx }) {
   const { theme } = useTheme();
   const { estado, correr, desfazer } = useAccao(ctx);
   const alt = Math.max(36, Math.min(h, 52));
   const fim = estado.k === 'fim' ? estado.r : null;
-  const label = estado.k === 'a fazer' ? 'A fazer' : fim ? textoFim(fim) : rotulo;
+  const label = estado.k === 'a fazer' ? tLauncher('gerador_widget.fazer_2') : fim ? textoFim(fim) : rotulo;
   return (
     <View style={{ width: w, height: h, justifyContent: 'center', gap: 4 }}>
       <Pressable onPress={() => correr(accao, rotulo)} onLongPress={ctx.aoTocarSemLargar} delayLongPress={350} disabled={estado.k === 'a fazer'}
@@ -255,8 +256,8 @@ function Botao({ rotulo, accao, w, h, ctx }: { rotulo: string; accao: { ferramen
         <T size={13.5} weight="600" numberOfLines={1} style={{ color: fim?.estado === 'feito' ? theme.accentInk : theme.onInvert }}>{label}</T>
       </Pressable>
       {fim?.estado === 'feito' && fim.desfazer && h >= alt + 22 ? (
-        <Pressable onPress={desfazer} accessibilityRole="button" accessibilityLabel="Desfazer" hitSlop={8} style={{ alignSelf: 'center', minHeight: 20, justifyContent: 'center' }}>
-          <T size={12} style={[caps, { color: theme.accent }]}>Desfazer</T>
+        <Pressable onPress={desfazer} accessibilityRole="button" accessibilityLabel={tLauncher('gerador_widget.desfazer')} hitSlop={8} style={{ alignSelf: 'center', minHeight: 20, justifyContent: 'center' }}>
+          <T size={12} style={[caps, { color: theme.accent }]}>{tLauncher('gerador_widget.desfazer')}</T>
         </Pressable>
       ) : null}
     </View>
@@ -272,13 +273,13 @@ function Interruptor({ no, valor, w, h, ctx }: { no: Extract<No, { t: 'interrupt
   const ocupado = estado.k === 'a fazer';
   const fim = estado.k === 'fim' ? estado.r : null;
   return (
-    <Pressable disabled={!disponivel || ocupado} onPress={() => (ligado ? correr(no.desligar, `${no.rotulo}: desligar`) : correr(no.ligar, `${no.rotulo}: ligar`))}
+    <Pressable disabled={!disponivel || ocupado} onPress={() => (ligado ? correr(no.desligar, tLauncher('gerador_widget.desligar', { rotulo: no.rotulo })) : correr(no.ligar, tLauncher('gerador_widget.ligar', { rotulo: no.rotulo })))}
       onLongPress={ctx.aoTocarSemLargar} delayLongPress={350}
       accessibilityRole="switch" accessibilityLabel={no.rotulo} accessibilityState={{ checked: ligado, disabled: !disponivel, busy: ocupado }} accessibilityHint={!disponivel && est ? est.texto : fim?.texto}
       style={{ width: w, height: h, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
       <View style={{ flex: 1 }}>
         <T size={14} weight="500" numberOfLines={1}>{no.rotulo}</T>
-        {h >= 44 ? <T size={11.5} muted numberOfLines={1}>{fim ? textoFim(fim) : !est ? 'A ler' : !disponivel ? est.texto : ligado ? 'Ligado' : 'Desligado'}</T> : null}
+        {h >= 44 ? <T size={11.5} muted numberOfLines={1}>{fim ? textoFim(fim) : !est ? tLauncher('gerador_widget.ler') : !disponivel ? est.texto : ligado ? tLauncher('gerador_widget.ligado') : tLauncher('gerador_widget.desligado')}</T> : null}
       </View>
       <View style={{ width: 46, height: 28, borderRadius: 14, padding: 4, justifyContent: 'center', backgroundColor: ligado ? theme.accent : 'transparent', borderWidth: Math.max(1, theme.stroke), borderColor: ligado ? theme.accent : theme.line, opacity: disponivel ? (ocupado ? 0.6 : 1) : 0.35 }}>
         <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: ligado ? theme.accentInk : theme.ink, alignSelf: ligado ? 'flex-end' : 'flex-start' }} />
@@ -306,26 +307,26 @@ function Temporizador({ no, w, h, ctx, chave }: { no: Extract<No, { t: 'temporiz
     tap('light');
     setSt({ fim: Date.now() + resta, resta });
     // O Relógio do NOTHING toca no fim mesmo com a app fechada (acção de escrita, com Desfazer).
-    if (no.accao && resta === total) executarAccao(no.accao, `${no.rotulo ?? 'Temporizador'} de ${no.minutos} minutos`, { importado: ctx.importado }).then((r) => ctx.aoAgir?.(r)).catch(() => {});
+    if (no.accao && resta === total) executarAccao(no.accao, tLauncher('gerador_widget.minutos', { v: no.rotulo ?? tLauncher('gerador_widget.temporizador'), minutos: no.minutos }), { importado: ctx.importado }).then((r) => ctx.aoAgir?.(r)).catch(() => {});
   };
   const pausar = () => { tap('light'); setSt({ fim: null, resta }); };
   const repor = () => { tap('select'); setSt({ fim: null, resta: total }); };
   const botoes = h >= 70;
   return (
-    <View accessible={!botoes} accessibilityLabel={`${no.rotulo ?? 'Temporizador'} ${mm} minutos e ${ss} segundos`} style={{ width: w, height: h, justifyContent: 'space-between' }}>
+    <View accessible={!botoes} accessibilityLabel={tLauncher('gerador_widget.minutos_segundos', { v: no.rotulo ?? tLauncher('gerador_widget.temporizador'), mm, ss })} style={{ width: w, height: h, justifyContent: 'space-between' }}>
       {h >= 90 && no.rotulo ? <Rotulo destaque={!!st.fim}>{no.rotulo}</Rotulo> : null}
-      <Pressable onPress={st.fim ? pausar : comecar} onLongPress={ctx.aoTocarSemLargar} delayLongPress={350} accessibilityRole="button" accessibilityLabel={st.fim ? `Pausar, faltam ${mm} minutos` : 'Começar'}>
+      <Pressable onPress={st.fim ? pausar : comecar} onLongPress={ctx.aoTocarSemLargar} delayLongPress={350} accessibilityRole="button" accessibilityLabel={st.fim ? tLauncher('gerador_widget.pausar_faltam_minutos', { mm }) : tLauncher('gerador_widget.comecar')}>
         <Matriz texto={texto} altura={Math.min(56, h * (botoes ? 0.42 : 0.7))} largura={w} cor={st.fim ? theme.ink : theme.muted} />
       </Pressable>
       {botoes ? (
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Pressable onPress={st.fim ? pausar : comecar} accessibilityRole="button" accessibilityLabel={st.fim ? 'Pausar' : resta < total ? 'Continuar' : 'Começar'}
+          <Pressable onPress={st.fim ? pausar : comecar} accessibilityRole="button" accessibilityLabel={st.fim ? tLauncher('gerador_widget.pausar') : resta < total ? tLauncher('gerador_widget.continuar') : tLauncher('gerador_widget.comecar')}
             style={{ flex: 1, minHeight: 36, borderRadius: theme.r.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: st.fim ? 'transparent' : theme.invert, borderWidth: st.fim ? Math.max(1, theme.stroke) : 0, borderColor: theme.line }}>
-            <T size={13} weight="600" style={{ color: st.fim ? theme.ink : theme.onInvert }}>{st.fim ? 'Pausar' : resta < total ? 'Continuar' : 'Começar'}</T>
+            <T size={13} weight="600" style={{ color: st.fim ? theme.ink : theme.onInvert }}>{st.fim ? tLauncher('gerador_widget.pausar') : resta < total ? tLauncher('gerador_widget.continuar') : tLauncher('gerador_widget.comecar')}</T>
           </Pressable>
           {resta < total && w >= 150 ? (
-            <Pressable onPress={repor} accessibilityRole="button" accessibilityLabel="Repor" style={{ minHeight: 36, paddingHorizontal: 16, borderRadius: theme.r.pill, alignItems: 'center', justifyContent: 'center', borderWidth: Math.max(1, theme.stroke), borderColor: theme.line }}>
-              <T size={13}>Repor</T>
+            <Pressable onPress={repor} accessibilityRole="button" accessibilityLabel={tLauncher('gerador_widget.repor')} style={{ minHeight: 36, paddingHorizontal: 16, borderRadius: theme.r.pill, alignItems: 'center', justifyContent: 'center', borderWidth: Math.max(1, theme.stroke), borderColor: theme.line }}>
+              <T size={13}>{tLauncher('gerador_widget.repor')}</T>
             </Pressable>
           ) : null}
         </View>

@@ -1,6 +1,7 @@
 package expo.modules.ponto.relogio
 
 import android.app.AlarmManager
+import expo.modules.ponto.Lingua
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -54,27 +55,27 @@ object ClockScheduler {
     /** Canais de notificação do relógio (criar várias vezes não faz mal). */
     fun channels(ctx: Context) {
         val n = nm(ctx)
-        val alarm = NotificationChannel(CH_ALARM, "Alarmes a tocar", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Alarme ou temporizador a tocar, com Adiar e Parar."
+        val alarm = NotificationChannel(CH_ALARM, Lingua.s(ctx, R.string.relogio_canal_alarme), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = Lingua.s(ctx, R.string.relogio_canal_alarme_desc)
             setSound(null, null) // o som sai do AlarmService, com volume gradual
             enableVibration(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             setBypassDnd(true)
         }
-        val sound = NotificationChannel(CH_ALARM_SOUND, "Alarmes (reserva)", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Usado só quando o Android não deixa tocar o alarme pelo serviço do relógio."
+        val sound = NotificationChannel(CH_ALARM_SOUND, Lingua.s(ctx, R.string.relogio_canal_reserva), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = Lingua.s(ctx, R.string.relogio_canal_reserva_desc)
             val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
             setSound(uri, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
             enableVibration(true)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             setBypassDnd(true)
         }
-        val timer = NotificationChannel(CH_TIMER, "Temporizador", NotificationManager.IMPORTANCE_LOW).apply {
-            description = "Contagem decrescente do temporizador."
+        val timer = NotificationChannel(CH_TIMER, Lingua.s(ctx, R.string.relogio_canal_temporizador), NotificationManager.IMPORTANCE_LOW).apply {
+            description = Lingua.s(ctx, R.string.relogio_canal_temporizador_desc)
             setShowBadge(false)
         }
-        val notice = NotificationChannel(CH_NOTICE, "Avisos do relógio", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Alarme adiado, alarme perdido."
+        val notice = NotificationChannel(CH_NOTICE, Lingua.s(ctx, R.string.relogio_canal_avisos), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = Lingua.s(ctx, R.string.relogio_canal_avisos_desc)
         }
         n.createNotificationChannels(listOf(alarm, sound, timer, notice))
     }
@@ -164,7 +165,7 @@ object ClockScheduler {
         if (t.idle) { n.cancel(NOTIF_TIMER); return }
         channels(ctx)
         val now = System.currentTimeMillis()
-        val title = if (t.label.isNotBlank()) t.label else "Temporizador"
+        val title = if (t.label.isNotBlank()) t.label else Lingua.s(ctx, R.string.relogio_temporizador)
         val b = Notification.Builder(ctx, CH_TIMER)
             .setSmallIcon(R.drawable.ic_relogio)
             .setContentTitle(title)
@@ -176,14 +177,14 @@ object ClockScheduler {
         if (t.running) {
             timerPending(ctx)?.let { setExactClock(ctx, t.endAt, it, clock = false) }
             b.setUsesChronometer(true).setChronometerCountDown(true).setWhen(t.endAt).setShowWhen(true)
-                .setContentText("Termina às ${hhmm(t.endAt)}")
-                .addAction(Notification.Action.Builder(null, "Pausa", action(ctx, ClockReceiver.ACTION_TIMER_PAUSE, 0x52_ff10)).build())
-                .addAction(Notification.Action.Builder(null, "Mais 1 min", action(ctx, ClockReceiver.ACTION_TIMER_ADD, 0x52_ff11)).build())
+                .setContentText(Lingua.s(ctx, R.string.relogio_termina_as, hhmm(t.endAt)))
+                .addAction(Notification.Action.Builder(null, Lingua.s(ctx, R.string.relogio_pausa), action(ctx, ClockReceiver.ACTION_TIMER_PAUSE, 0x52_ff10)).build())
+                .addAction(Notification.Action.Builder(null, Lingua.s(ctx, R.string.relogio_mais_1_min), action(ctx, ClockReceiver.ACTION_TIMER_ADD, 0x52_ff11)).build())
         } else {
-            b.setShowWhen(false).setContentText("Em pausa, faltam ${fmtLeft(t.left(now))}")
-                .addAction(Notification.Action.Builder(null, "Retomar", action(ctx, ClockReceiver.ACTION_TIMER_RESUME, 0x52_ff12)).build())
+            b.setShowWhen(false).setContentText(Lingua.s(ctx, R.string.relogio_em_pausa, fmtLeft(t.left(now))))
+                .addAction(Notification.Action.Builder(null, Lingua.s(ctx, R.string.relogio_retomar), action(ctx, ClockReceiver.ACTION_TIMER_RESUME, 0x52_ff12)).build())
         }
-        b.addAction(Notification.Action.Builder(null, "Cancelar", action(ctx, ClockReceiver.ACTION_TIMER_CANCEL, 0x52_ff13)).build())
+        b.addAction(Notification.Action.Builder(null, Lingua.s(ctx, R.string.relogio_cancelar), action(ctx, ClockReceiver.ACTION_TIMER_CANCEL, 0x52_ff13)).build())
         try { n.notify(NOTIF_TIMER, b.build()) } catch (e: SecurityException) {}
     }
 
@@ -194,7 +195,7 @@ object ClockScheduler {
         if (t.running && t.endAt <= now) {
             AlarmStore.setTimer(ctx, TimerState(label = t.label))
             nm(ctx).cancel(NOTIF_TIMER)
-            notice(ctx, if (t.label.isNotBlank()) t.label else "Temporizador", "Terminou às ${hhmm(t.endAt)}, com o telefone desligado.")
+            notice(ctx, if (t.label.isNotBlank()) t.label else Lingua.s(ctx, R.string.relogio_temporizador), Lingua.s(ctx, R.string.relogio_terminou_desligado, hhmm(t.endAt)))
         } else applyTimer(ctx, t)
     }
 
@@ -213,7 +214,7 @@ object ClockScheduler {
 
     fun cancelSnoozeAction(ctx: Context, id: String): Notification.Action =
         Notification.Action.Builder(
-            null, "Cancelar adiamento",
+            null, Lingua.s(ctx, R.string.relogio_cancelar_adiamento),
             PendingIntent.getBroadcast(
                 ctx, AlarmMath.requestCode(id) xor 0x1000,
                 Intent(ctx, ClockReceiver::class.java).setAction(ClockReceiver.ACTION_CANCEL_SNOOZE).putExtra(ClockReceiver.EXTRA_ID, id),

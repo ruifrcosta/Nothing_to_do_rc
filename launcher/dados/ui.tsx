@@ -5,6 +5,7 @@ import { getModule } from '@nothing/core/registry';
 import { T } from '@nothing/ui/componentes';
 import type { Tone } from '@nothing/services/dados/insights';
 import type { ForecastPoint } from '@nothing/services/dados/models';
+import { tLauncher } from '../i18n';
 
 /*
  * Peças visuais do ecrã Dados: gráfico de barras pequeno (com a previsão e o seu intervalo a seguir),
@@ -52,10 +53,10 @@ export function moduleName(id: string): string {
 /** "musica:index" passa a "Música, ecrã principal". */
 export function screenName(key: string): string {
   const [m, s] = key.split(':');
-  return `${moduleName(m)}, ${!s || s === 'index' ? 'ecrã principal' : s === 'home' ? 'início' : `ecrã ${s}`}`;
+  return `${moduleName(m)}, ${!s || s === 'index' ? tLauncher('dados_ui.ecra_principal') : s === 'home' ? tLauncher('dados_ui.inicio') : tLauncher('dados_ui.ecra', { s })}`;
 }
 
 /** Bloco de "dados insuficientes": diz o que falta, sem inventar. */
 export function NotEnough({ have, need, what }: { have: number; need: number; what: string }) {
-  return <T size={13} muted>{`${what}: dados insuficientes, ${have} de ${need} dias. Aparece quando houver mais registos.`}</T>;
+  return <T size={13} muted>{tLauncher('dados_ui.dados_insuficientes_dias_aparece', { what, have, need })}</T>;
 }

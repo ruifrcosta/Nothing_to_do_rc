@@ -1,4 +1,5 @@
 import { FOODS, type Food, type Nutrients } from './foods';
+import { tSaude } from '../i18n';
 
 /*
  * Lógica pura da app Calorias (sem módulos nativos, testada em __tests__/calorias.test.ts):
@@ -373,11 +374,11 @@ export function itemFromOff(p: OffProduct, grams?: number): MealItem {
 
 export type MealKind = 'pequeno-almoco' | 'almoco' | 'lanche' | 'jantar' | 'outro';
 export const MEAL_KINDS: { id: MealKind; label: string }[] = [
-  { id: 'pequeno-almoco', label: 'Pequeno-almoço' },
-  { id: 'almoco', label: 'Almoço' },
-  { id: 'lanche', label: 'Lanche' },
-  { id: 'jantar', label: 'Jantar' },
-  { id: 'outro', label: 'Outro' },
+  { id: 'pequeno-almoco', get label() { return tSaude('calorias_logic.pequeno_almoco'); } },
+  { id: 'almoco', get label() { return tSaude('calorias_logic.almoco'); } },
+  { id: 'lanche', get label() { return tSaude('calorias_logic.lanche'); } },
+  { id: 'jantar', get label() { return tSaude('calorias_logic.jantar'); } },
+  { id: 'outro', get label() { return tSaude('calorias_logic.outro'); } },
 ];
 export const kindLabel = (k: string) => MEAL_KINDS.find((m) => m.id === k)?.label ?? 'Refeição';
 
@@ -472,4 +473,4 @@ export function referenceFraction(kcal: number, reference: number | null | undef
   return Math.max(0, Math.min(1, kcal / reference));
 }
 
-export const NEUTRAL_NOTE = 'Valores estimados. As necessidades de cada pessoa variam; um médico ou nutricionista pode aconselhar.';
+export const NEUTRAL_NOTE = (): string => tSaude('calorias_logic.nota_neutra');

@@ -9,6 +9,7 @@ import {
   MODO_TEXTO, centroPronto, definirPaletaSegueTema, iniciarTemaDoCentro, paletaSegueTema, reenviarTemaDoCentro, resumoCentro, temaParaCentro,
 } from '@nothing/services/centro';
 import { Button, Card, Chip, Chips, Row, Screen, SectionTitle, T, alerta, SwitchRow } from '@nothing/ui/componentes';
+import { tLauncher } from './i18n';
 
 /*
  * Centro do NOTHING nas Definições (Notificações e atalhos) e em nothingapp://m/ponto/centro (botão das
@@ -39,7 +40,7 @@ function useEstado(): [CentroEstadoNative | null, () => void] {
   return [e, ler];
 }
 
-const ZONAS: [CentroZona, string][] = [['toda', 'Toda a largura'], ['esquerda', 'Metade esquerda'], ['direita', 'Metade direita']];
+const ZONAS = (): [CentroZona, string][] => ([['toda', tLauncher('centro.toda_largura')], ['esquerda', tLauncher('centro.metade_esquerda')], ['direita', tLauncher('centro.metade_direita')]]);
 
 /** Linha com interruptor. */
 function Interruptor({ title, subtitle, value, onChange }: { title: string; subtitle?: string; value: boolean; onChange: (v: boolean) => void }) {
@@ -68,7 +69,7 @@ export function CentroPreview({ p }: { p: CentroTemaPayload }) {
     </View>
   );
   return (
-    <View accessibilityLabel={`Pré-visualização do centro com o tema ${p.nome}`} style={{ backgroundColor: p.fundo, borderRadius: raio(p.raioL), padding: 12 * k, gap: 8 * k, borderWidth: 1, borderColor: p.linha }}>
+    <View accessibilityLabel={tLauncher('centro.pre_visualizacao_centro_tema', { nome: p.nome })} style={{ backgroundColor: p.fundo, borderRadius: raio(p.raioL), padding: 12 * k, gap: 8 * k, borderWidth: 1, borderColor: p.linha }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
         <View>
           <Text style={{ color: p.tinta, fontSize: 30, fontFamily: titulo, fontWeight: titulo ? undefined : '700' }}>09:41</Text>
@@ -82,14 +83,14 @@ export function CentroPreview({ p }: { p: CentroTemaPayload }) {
           <Text style={{ color: p.tinta, fontSize: 10, fontWeight: '700' }}>Android</Text>
         </View>
       </View>
-      <View style={{ flexDirection: 'row', gap: 8 }}>{mosaico('Wi-Fi', true, true)}{mosaico('Dados', false, true)}{mosaico('Lanterna', false, false)}</View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>{mosaico('Wi-Fi', true, true)}{mosaico(tLauncher('centro.dados'), false, true)}{mosaico(tLauncher('centro.lanterna'), false, false)}</View>
       <View style={{ height: 22 * k, borderRadius: p.pilula ? 999 : p.raioS, backgroundColor: p.superficie === 'cartao' || p.superficie === 'vidro' ? p.cartao : p.linha, overflow: 'hidden' }}>
         <View style={{ width: '62%', height: '100%', backgroundColor: p.destaque, borderRadius: p.pilula ? 999 : p.raioS }} />
       </View>
       <View style={[{ borderRadius: raio(p.raioL), padding: 12 * k, gap: 4 }, cartao]}>
-        <Text style={{ color: p.suave, fontSize: 10, fontWeight: '700' }}>Conversas, Ana</Text>
-        <Text style={{ color: p.tinta, fontSize: 12, fontWeight: '700' }}>Ana</Text>
-        <Text style={{ color: p.suave, fontSize: 11 }}>Chego às oito.</Text>
+        <Text style={{ color: p.suave, fontSize: 10, fontWeight: '700' }}>{tLauncher('centro.conversas_ana')}</Text>
+        <Text style={{ color: p.tinta, fontSize: 12, fontWeight: '700' }}>{tLauncher('centro.ana')}</Text>
+        <Text style={{ color: p.suave, fontSize: 11 }}>{tLauncher('centro.chego_oito')}</Text>
       </View>
     </View>
   );
@@ -107,11 +108,11 @@ export function CentroProprioSettings() {
   if (!e || !e.disponivel) {
     return (
       <>
-        <SectionTitle>Centro do NOTHING</SectionTitle>
+        <SectionTitle>{tLauncher('centro.centro_nothing')}</SectionTitle>
         <T size={14} muted>
           {e === null
-            ? 'Disponível na app instalada no Android.'
-            : 'Esta versão do NOTHING não traz o centro próprio. A Play Store não aceita o serviço de acessibilidade que ele usa; o centro está na versão do GitHub e das lojas alternativas.'}
+            ? tLauncher('centro.disponivel_app_instalada_android')
+            : tLauncher('centro.esta_versao_nothing_nao')}
         </T>
       </>
     );
@@ -124,9 +125,9 @@ export function CentroProprioSettings() {
     ler();
     if (!shade.status()?.servico) {
       alerta(
-        'Ligar o centro do NOTHING',
-        'O Android só deixa uma app desenhar por cima das outras com um serviço de acessibilidade. O serviço do centro não lê o ecrã nem toca em nada. Na lista, escolha NOTHING, centro de notificações e controlo, e ligue o interruptor.',
-        [{ text: 'Agora não', style: 'cancel' }, { text: 'Abrir a acessibilidade', onPress: () => shade.openSetup() }],
+        tLauncher('centro.ligar_centro_nothing'),
+        tLauncher('centro.android_so_deixa_app'),
+        [{ text: tLauncher('centro.agora_nao'), style: 'cancel' }, { text: tLauncher('centro.abrir_acessibilidade'), onPress: () => shade.openSetup() }],
       );
     }
   };
@@ -136,48 +137,46 @@ export function CentroProprioSettings() {
 
   return (
     <>
-      <SectionTitle>Centro do NOTHING</SectionTitle>
+      <SectionTitle>{tLauncher('centro.centro_nothing')}</SectionTitle>
       <T size={14} muted>
-        O painel de notificações e as definições rápidas do telefone são desenhados pelo próprio sistema (One UI, EMUI). Uma app normal não os pode pintar sem root. O centro do NOTHING substitui-os no dia a dia: puxe do topo do ecrã, em qualquer app, e abre-se com as cores, as letras e os cantos do seu tema.
-      </T>
+        {tLauncher('centro.painel_notificacoes_definicoes_rapidas')}</T>
       <CentroPreview p={payload} />
       <T size={13} muted>{resumoCentro(e)}</T>
       <Card style={{ gap: 0 }}>
-        <Interruptor title="Centro do NOTHING" subtitle="Puxar do topo abre o centro do NOTHING em vez do painel do telefone" value={e.ligado} onChange={ligar} />
-        <Row title="Serviço na acessibilidade" value={e.servico ? 'Ligado' : 'Desligado'} subtitle="FDAIE, centro de notificações e controlo. Não lê o ecrã." onPress={() => shade.openSetup()} />
-        <Row title="Acesso às notificações" value={e.acessoNotificacoes ? 'Ligado' : 'Desligado'} subtitle="Sem ele, o centro mostra só os controlos e a música" onPress={() => shade.openNotificationAccess()} />
-        <Row title={e.escreverDefinicoes ? 'Brilho e rotação: autorizados' : 'Brilho e rotação: por autorizar'} subtitle="Modificar definições do sistema" onPress={() => shade.openWriteSettings()} />
-        <Row title={e.dndAutorizado ? 'Não incomodar: autorizado' : 'Não incomodar: por autorizar'} subtitle="Para ligar o Não incomodar no centro" onPress={() => shade.openDndAccess()} />
+        <Interruptor title={tLauncher('centro.centro_nothing')} subtitle={tLauncher('centro.puxar_topo_abre_centro')} value={e.ligado} onChange={ligar} />
+        <Row title={tLauncher('centro.servico_acessibilidade')} value={e.servico ? tLauncher('centro.ligado') : tLauncher('centro.desligado')} subtitle={tLauncher('centro.fdaie_centro_notificacoes_controlo')} onPress={() => shade.openSetup()} />
+        <Row title={tLauncher('centro.acesso_notificacoes')} value={e.acessoNotificacoes ? tLauncher('centro.ligado') : tLauncher('centro.desligado')} subtitle={tLauncher('centro.sem_ele_centro_mostra')} onPress={() => shade.openNotificationAccess()} />
+        <Row title={e.escreverDefinicoes ? tLauncher('centro.brilho_rotacao_autorizados') : tLauncher('centro.brilho_rotacao_autorizar')} subtitle={tLauncher('centro.modificar_definicoes_sistema')} onPress={() => shade.openWriteSettings()} />
+        <Row title={e.dndAutorizado ? tLauncher('centro.nao_incomodar_autorizado') : tLauncher('centro.nao_incomodar_autorizar')} subtitle={tLauncher('centro.ligar_nao_incomodar_centro')} onPress={() => shade.openDndAccess()} />
       </Card>
-      {e.ligado && e.servico && <Button label="Abrir o centro agora" kind="ghost" onPress={() => shade.open()} />}
+      {e.ligado && e.servico && <Button label={tLauncher('centro.abrir_centro_agora')} kind="ghost" onPress={() => shade.open()} />}
 
-      <SectionTitle>Margem do topo</SectionTitle>
-      <T size={13} muted>Com metade da largura, a outra metade continua a abrir o painel do telefone.</T>
-      <Chips>{ZONAS.map(([z, nome]) => <Chip key={z} label={nome} active={op.zona === z} onPress={() => opcao({ zona: z })} />)}</Chips>
+      <SectionTitle>{tLauncher('centro.margem_topo')}</SectionTitle>
+      <T size={13} muted>{tLauncher('centro.metade_largura_outra_metade')}</T>
+      <Chips>{ZONAS().map(([z, nome]) => <Chip key={z} label={nome} active={op.zona === z} onPress={() => opcao({ zona: z })} />)}</Chips>
       <Card style={{ gap: 0 }}>
-        <Interruptor title="No ecrã de bloqueio" subtitle="Com o telefone bloqueado, abre os controlos e a música; o conteúdo das notificações fica escondido" value={op.noBloqueio} onChange={(v) => opcao({ noBloqueio: v })} />
-        <Interruptor title="Conteúdo das notificações no bloqueio" subtitle="Mostra o texto das notificações privadas antes de desbloquear. As secretas nunca aparecem." value={op.conteudoNoBloqueio} onChange={(v) => opcao({ conteudoNoBloqueio: v })} />
-        <Interruptor title="Livre em ecrã completo" subtitle="Em vídeos e jogos, o toque no topo volta a ser do Android" value={op.livreEmEcraCompleto} onChange={(v) => opcao({ livreEmEcraCompleto: v })} />
+        <Interruptor title={tLauncher('centro.ecra_bloqueio')} subtitle={tLauncher('centro.telefone_bloqueado_abre_controlos')} value={op.noBloqueio} onChange={(v) => opcao({ noBloqueio: v })} />
+        <Interruptor title={tLauncher('centro.conteudo_notificacoes_bloqueio')} subtitle={tLauncher('centro.mostra_texto_notificacoes_privadas')} value={op.conteudoNoBloqueio} onChange={(v) => opcao({ conteudoNoBloqueio: v })} />
+        <Interruptor title={tLauncher('centro.livre_ecra_completo')} subtitle={tLauncher('centro.videos_jogos_toque_topo')} value={op.livreEmEcraCompleto} onChange={(v) => opcao({ livreEmEcraCompleto: v })} />
       </Card>
 
-      <SectionTitle>O que cada controlo faz neste telefone</SectionTitle>
-      <T size={13} muted>O Android reserva alguns controlos ao sistema. Esses abrem o painel ou as definições do Android, e o mosaico mostra um canto marcado. Toque longo num mosaico abre as definições dele.</T>
+      <SectionTitle>{tLauncher('centro.cada_controlo_faz_neste')}</SectionTitle>
+      <T size={13} muted>{tLauncher('centro.android_reserva_alguns_controlos')}</T>
       <Card style={{ gap: 0 }}>
         {caps.map((c) => <Row key={c.id} title={c.nome} subtitle={[MODO_TEXTO[c.modo] ?? c.texto, c.nota].filter(Boolean).join('. ')} />)}
       </Card>
 
-      <SectionTitle>Painel do telefone</SectionTitle>
+      <SectionTitle>{tLauncher('centro.painel_telefone')}</SectionTitle>
       <T size={13} muted>
-        Quando abre o painel do próprio telefone (botão Android no centro, ou a outra metade da margem), ele segue só a paleta de cores do sistema, tirada do fundo. Na Samsung, confirme em Definições, Fundo e estilo, Paleta de cores. Na Huawei com EMUI 10, o painel não muda de cor.
-      </T>
+        {tLauncher('centro.quando_abre_painel_proprio')}</T>
       <Card style={{ gap: 0 }}>
         <Interruptor
-          title="A paleta do telefone acompanha o tema"
-          subtitle="Com o fundo animado do NOTHING, o Android muda de cor sem trocar de fundo"
+          title={tLauncher('centro.paleta_telefone_acompanha_tema')}
+          subtitle={tLauncher('centro.fundo_animado_nothing_android')}
           value={paleta}
           onChange={(v) => { setPaleta(v); definirPaletaSegueTema(v).catch(() => {}); }}
         />
-        <Row title="Aplicar o tema ao fundo do telefone" subtitle="Aparência, Aplicar ao telefone" onPress={() => go(null, 'settings', { section: 'aparencia' })} />
+        <Row title={tLauncher('centro.aplicar_tema_ao_fundo')} subtitle={tLauncher('centro.aparencia_aplicar_ao_telefone')} onPress={() => go(null, 'settings', { section: 'aparencia' })} />
       </Card>
     </>
   );
@@ -185,5 +184,5 @@ export function CentroProprioSettings() {
 
 /** Ecrã próprio (nothingapp://m/ponto/centro), aberto pelo botão das definições dentro do centro. */
 export function CentroScreen() {
-  return <Screen title="Centro do NOTHING"><CentroProprioSettings /></Screen>;
+  return <Screen title={tLauncher('centro.centro_nothing')}><CentroProprioSettings /></Screen>;
 }

@@ -3,6 +3,7 @@ import React from 'react';
 import { I18nManager, Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
 import { ESPACO, Glass, T, tap } from '@nothing/ui/componentes';
+import { tMapas } from '../i18n';
 
 export function Lupa({ color }: { color: string }) {
   return (
@@ -121,7 +122,7 @@ export function Etiqueta({ texto, forte }: { texto: string; forte?: boolean }) {
 export function SinalLimite({ kmh, excede }: { kmh: number; excede?: boolean }) {
   const { theme } = useTheme();
   return (
-    <View accessibilityRole="text" accessibilityLabel={`Limite de ${kmh} quilómetros por hora${excede ? ', acima do limite' : ''}`}
+    <View accessibilityRole="text" accessibilityLabel={tMapas('comum.limite_quilometros_hora', { kmh, v: excede ? tMapas('comum.acima_limite') : '' })}
       style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: theme.card, borderWidth: 5, borderColor: excede ? theme.danger : theme.ink, alignItems: 'center', justifyContent: 'center' }}>
       <T weight="800" size="destaque">{String(kmh)}</T>
     </View>

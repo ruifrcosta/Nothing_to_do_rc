@@ -2,6 +2,7 @@
 import nacl from 'tweetnacl';
 import { fromBase64, toBase64, utf8Decode, utf8Encode } from './crypto';
 import { hmacSha512 } from './kdf';
+import { tChat } from './i18n';
 
 // ---------------------------------------------------------------------------
 // Definições
@@ -98,7 +99,7 @@ export function effectivePrefs(p: ChatPrefs | undefined): ChatPrefs {
 
 export const isMuted = (p: ChatPrefs | undefined, now = Date.now()) => !!p?.silenciadaAte && p.silenciadaAte > now;
 export const MUTE_OPTIONS: { label: string; ms: number | null }[] = [
-  { label: '8 horas', ms: 8 * 3600_000 }, { label: '1 semana', ms: 7 * 86400_000 }, { label: 'Sempre', ms: 100 * 365 * 86400_000 }, { label: 'Não silenciar', ms: null },
+  { get label() { return tChat('definicoes.8_horas'); }, ms: 8 * 3600_000 }, { get label() { return tChat('definicoes.1_semana'); }, ms: 7 * 86400_000 }, { get label() { return tChat('definicoes.sempre'); }, ms: 100 * 365 * 86400_000 }, { get label() { return tChat('definicoes.nao_silenciar'); }, ms: null },
 ];
 
 // ---------------------------------------------------------------------------

@@ -10,7 +10,7 @@ import path from 'path';
 import { registerApiTools } from '@nothing/services/agente/apiTools';
 import { registerDataTools } from '@nothing/services/agente/dadosTools';
 import { runAgent, type RunTrace } from '@nothing/services/agente/runtime';
-import { AGENT_PREFIX } from '@nothing/services/agente/aquecer';
+import { agentPrefix } from '@nothing/services/agente/aquecer';
 import { listTools } from '@nothing/services/agente/tools';
 import { routeFor, rotaRapida } from '../launcher/apps/assistant/agentRoute';
 import { Medidor } from './desempenho/medidor';
@@ -43,7 +43,7 @@ type Depois = { chamadas: number; lidos: number; reaproveitados: number; gerados
 async function medir(id: string): Promise<Depois> {
   const c = CENARIOS.find((x) => x.id === id)!;
   const m = new Medidor();
-  m.preencher(AGENT_PREFIX); // a barra e o chat preparam o modelo ao abrir
+  m.preencher(agentPrefix()); // a barra e o chat preparam o modelo ao abrir
   const tools = listTools();
   const hooks = { confirm: async () => true, shouldStop: () => false };
   const fast = rotaRapida(c.pedido, { tools });

@@ -6,7 +6,7 @@ import { useTheme } from '@nothing/core/theme';
 import { RASCUNHO_BASE, aplicarConjunto, exportarEstilo, importarEstilo, NOME_SECCAO, resumoMudancas, type Conjunto, type Rascunho } from '@nothing/core/personalizar';
 import { LETRA_BASE } from '@nothing/core/temas/letra';
 import { Ponto } from '@nothing/native';
-import { Button, Field, Row, Sheet, T, alerta, tap } from '@nothing/ui/kit';
+import { Button, Field, LanguageSection, Row, Sheet, T, alerta, tap } from '@nothing/ui/kit';
 import { DUR, EASE_OUT, isReduced } from '@nothing/ui/motion';
 import { Aviso, FolhaPersonalizar, Passagem, Separadores } from '@nothing/ui/personalizar';
 import { PRESETS } from '../home/ecra/disposicoes';
@@ -14,6 +14,7 @@ import { createProfile, type Profile } from '../home/profiles';
 import { modoDoRascunho, rascunhoDeSetup, temaDoRascunho, usePersonalizar } from './estado';
 import { EcraPrevia, moverWidget, type Zona } from './previa';
 import { SepCentro, SepCores, SepDisposicao, SepEstilo, SepFundo, SepIcones, SepLetra, SepTeclado, SepWidgets } from './separadores';
+import { tLauncher } from '../i18n';
 
 /*
  * Personalizar: uma só entrada para o aspecto do FDAIE (docs/PERSONALIZAR.md). Em cima, o ecrã inicial e o
@@ -22,16 +23,16 @@ import { SepCentro, SepCores, SepDisposicao, SepEstilo, SepFundo, SepIcones, Sep
  */
 
 export type Sep = 'estilo' | 'cores' | 'letra' | 'fundo' | 'icones' | 'widgets' | 'disposicao' | 'teclado' | 'centro';
-const SEPARADORES: [Sep, string][] = [
-  ['estilo', 'Estilo'], ['cores', 'Cores'], ['letra', 'Letra'], ['fundo', 'Fundo'], ['icones', 'Ícones'], ['widgets', 'Widgets'],
-  ['disposicao', 'Disposição'], ['teclado', 'Teclado'], ['centro', 'Centro'],
-];
+const SEPARADORES = (): [Sep, string][] => ([
+  ['estilo', tLauncher('personalizar.estilo')], ['cores', tLauncher('personalizar.cores')], ['letra', tLauncher('personalizar.letra')], ['fundo', tLauncher('personalizar.fundo')], ['icones', tLauncher('personalizar.icones')], ['widgets', tLauncher('personalizar.widgets')],
+  ['disposicao', tLauncher('personalizar.disposicao')], ['teclado', tLauncher('personalizar.teclado')], ['centro', tLauncher('personalizar.centro')],
+]);
 const ZONA_SEP: Record<Zona, Sep> = { letra: 'letra', fundo: 'fundo', icones: 'icones', widgets: 'widgets', disposicao: 'disposicao', cores: 'cores' };
 
 /** Separadores antigos (Temas, Definições) que continuam a chegar por ligações. */
 export function sepDe(p: Record<string, unknown> | undefined): { sep: Sep; lado: 'inicio' | 'bloqueio' } {
   const s = String(p?.sep ?? p?.tab ?? p?.section ?? '');
-  if (SEPARADORES.some(([k]) => k === s)) return { sep: s as Sep, lado: p?.lado === 'bloqueio' ? 'bloqueio' : 'inicio' };
+  if (SEPARADORES().some(([k]) => k === s)) return { sep: s as Sep, lado: p?.lado === 'bloqueio' ? 'bloqueio' : 'inicio' };
   if (s === 'bloqueio') return { sep: 'disposicao', lado: 'bloqueio' };
   if (s === 'inicio' || s === 'fundo') return { sep: 'fundo', lado: 'inicio' };
   if (s === 'aparencia' || s === 'estilos') return { sep: 'estilo', lado: 'inicio' };
@@ -100,10 +101,10 @@ export function PersonalizarScreen({ params }: { params?: Record<string, unknown
   const pendentes = st.pendentes;
   const fechar = () => {
     if (!pendentes.length) { nav.back(); return; }
-    alerta('Sair sem aplicar?', `${resumoMudancas(pendentes)} por aplicar.`, [
-      { text: 'Continuar', style: 'cancel' },
-      { text: 'Sair sem aplicar', style: 'destructive', onPress: () => nav.back() },
-      { text: 'Aplicar e sair', onPress: () => { aplicar().then((ok) => { if (ok) nav.back(); }).catch(() => {}); } },
+    alerta(tLauncher('personalizar.sair_sem_aplicar'), tLauncher('personalizar.aplicar', { v: resumoMudancas(pendentes) }), [
+      { text: tLauncher('personalizar.continuar'), style: 'cancel' },
+      { text: tLauncher('personalizar.sair_sem_aplicar_2'), style: 'destructive', onPress: () => nav.back() },
+      { text: tLauncher('personalizar.aplicar_sair'), onPress: () => { aplicar().then((ok) => { if (ok) nav.back(); }).catch(() => {}); } },
     ]);
   };
   useBackIntercept(() => {
@@ -119,11 +120,11 @@ export function PersonalizarScreen({ params }: { params?: Record<string, unknown
     const res = await st.aplicar();
     if (res.ok) {
       tap('success');
-      setAviso({ texto: res.avisos[0] ?? 'Aplicado em todo o FDAIE.', desfazer: true });
+      setAviso({ texto: res.avisos[0] ?? tLauncher('personalizar.aplicado_todo_fdaie'), desfazer: true });
       return true;
     }
     tap('warn');
-    setAviso({ texto: `Não foi possível mudar ${NOME_SECCAO[res.falhou ?? 'tema']}. Ficou tudo como estava.` });
+    setAviso({ texto: tLauncher('personalizar.nao_foi_possivel_mudar', { v: NOME_SECCAO[res.falhou ?? 'tema'] }) });
     return false;
   };
 
@@ -138,24 +139,24 @@ export function PersonalizarScreen({ params }: { params?: Record<string, unknown
       return { ...base, letra: LETRA_BASE, icones: RASCUNHO_BASE.icones, fundo: { ...x.fundo, tipo: 'tema' }, bloqueio: RASCUNHO_BASE.bloqueio, teclado: RASCUNHO_BASE.teclado, modo: 'system' };
     });
     setMais(false);
-    setAviso({ texto: 'O estilo de origem do FDAIE está na pré-visualização. Aplique para o usar.' });
+    setAviso({ texto: tLauncher('personalizar.estilo_origem_fdaie_esta') });
   };
   const especTema = () => { const m = custom.find((c) => c.id === r.tema); return m ? m.espec : null; };
   const importar = () => {
     const res = importarEstilo(codigo, r);
     if (!res.ok) { setErroCodigo(res.motivo); tap('warn'); return; }
     let novo: Rascunho = res.rascunho;
-    if (res.especTema) { const t = saveCustom('Recebido', res.especTema); novo = { ...novo, tema: t.id }; }
+    if (res.especTema) { const t = saveCustom(tLauncher('personalizar.recebido'), res.especTema); novo = { ...novo, tema: t.id }; }
     st.mudar(() => novo);
     tap('success'); setCodigo(''); setErroCodigo(null); setMais(false);
-    setAviso({ texto: res.tipo === 'tema' ? 'Tema do código na pré-visualização.' : 'Estilo do código na pré-visualização.' });
+    setAviso({ texto: res.tipo === 'tema' ? tLauncher('personalizar.tema_codigo_pre_visualizacao') : tLauncher('personalizar.estilo_codigo_pre_visualizacao') });
   };
   const guardar = async () => {
-    const n = nome.trim() || 'O meu estilo';
+    const n = nome.trim() || tLauncher('personalizar.meu_estilo');
     if (pendentes.length && !(await aplicar())) return;
     await createProfile(n);
     tap('success'); setNome(''); setMais(false);
-    setAviso({ texto: `Guardado como ${n}, em Estilo, Os meus estilos.` });
+    setAviso({ texto: tLauncher('personalizar.guardado_como_estilo_meus', { n }) });
   };
 
   const props = { r, mudar: st.mudar, tema, modo, meus: custom, lado };
@@ -181,17 +182,17 @@ export function PersonalizarScreen({ params }: { params?: Record<string, unknown
     <View style={{ flex: 1, backgroundColor: theme.solid }}>
       {/* Barra de cima: fechar, título com o que muda, desfazer, refazer, mais e aplicar. */}
       <View style={{ paddingTop: insets.top, height: topo, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, gap: 2 }}>
-        {botao('fechar', 'Fechar', fechar)}
+        {botao('fechar', tLauncher('personalizar.fechar'), fechar)}
         <View style={{ flex: 1, paddingLeft: 4 }}>
-          <T size={17} weight="700" accessibilityRole="header" numberOfLines={1}>Personalizar</T>
-          <T size={11} muted numberOfLines={1} style={{ fontFamily: theme.label, marginTop: -1 }}>{pendentes.length ? resumoMudancas(pendentes) : 'Sem mudanças'}</T>
+          <T size={17} weight="700" accessibilityRole="header" numberOfLines={1}>{tLauncher('personalizar.personalizar')}</T>
+          <T size={11} muted numberOfLines={1} style={{ fontFamily: theme.label, marginTop: -1 }}>{pendentes.length ? resumoMudancas(pendentes) : tLauncher('personalizar.sem_mudancas')}</T>
         </View>
-        {botao('desfazer', 'Desfazer', st.desfazer, !st.podeDesfazer)}
-        {botao('refazer', 'Refazer', st.refazer, !st.podeRefazer)}
-        {botao('mais', 'Mais opções', () => setMais(true))}
-        <Pressable onPress={() => { aplicar().catch(() => {}); }} disabled={!pendentes.length || st.aplicando} accessibilityRole="button" accessibilityLabel={st.aplicando ? 'A aplicar' : 'Aplicar'} accessibilityState={{ disabled: !pendentes.length }}
+        {botao('desfazer', tLauncher('personalizar.desfazer'), st.desfazer, !st.podeDesfazer)}
+        {botao('refazer', tLauncher('personalizar.refazer'), st.refazer, !st.podeRefazer)}
+        {botao('mais', tLauncher('personalizar.mais_opcoes'), () => setMais(true))}
+        <Pressable onPress={() => { aplicar().catch(() => {}); }} disabled={!pendentes.length || st.aplicando} accessibilityRole="button" accessibilityLabel={st.aplicando ? tLauncher('personalizar.aplicar_2') : tLauncher('personalizar.aplicar_3')} accessibilityState={{ disabled: !pendentes.length }}
           style={({ pressed }) => ({ height: 38, paddingHorizontal: 16, borderRadius: 19, justifyContent: 'center', marginLeft: 4, marginRight: 8, backgroundColor: pendentes.length ? theme.accent : theme.card, opacity: st.aplicando ? 0.6 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-          <T size={14} weight="700" style={{ color: pendentes.length ? theme.accentInk : theme.muted }}>{st.aplicando ? 'A aplicar' : 'Aplicar'}</T>
+          <T size={14} weight="700" style={{ color: pendentes.length ? theme.accentInk : theme.muted }}>{st.aplicando ? tLauncher('personalizar.aplicar_2') : tLauncher('personalizar.aplicar_3')}</T>
         </Pressable>
       </View>
 
@@ -200,9 +201,9 @@ export function PersonalizarScreen({ params }: { params?: Record<string, unknown
         <View style={{ flexDirection: 'row', padding: 4, borderRadius: 20, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }} accessibilityRole="tablist">
           <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 4, bottom: 4, left: 4, width: 96, borderRadius: 16, backgroundColor: theme.invert, transform: [{ translateX: indicador.interpolate({ inputRange: [0, 1], outputRange: [0, 96] }) }] }} />
           {(['inicio', 'bloqueio'] as const).map((l) => (
-            <Pressable key={l} onPress={() => { if (lado !== l) { tap('select'); irPara(l); } }} accessibilityRole="tab" accessibilityState={{ selected: lado === l }} accessibilityLabel={l === 'inicio' ? 'Início' : 'Bloqueio'}
+            <Pressable key={l} onPress={() => { if (lado !== l) { tap('select'); irPara(l); } }} accessibilityRole="tab" accessibilityState={{ selected: lado === l }} accessibilityLabel={l === 'inicio' ? tLauncher('personalizar.inicio') : tLauncher('personalizar.bloqueio')}
               style={{ width: 96, height: 34, alignItems: 'center', justifyContent: 'center' }}>
-              <T size={13} weight="700" style={{ color: lado === l ? theme.onInvert : theme.ink }}>{l === 'inicio' ? 'Início' : 'Bloqueio'}</T>
+              <T size={13} weight="700" style={{ color: lado === l ? theme.onInvert : theme.ink }}>{l === 'inicio' ? tLauncher('personalizar.inicio') : tLauncher('personalizar.bloqueio')}</T>
             </Pressable>
           ))}
         </View>
@@ -222,7 +223,7 @@ export function PersonalizarScreen({ params }: { params?: Record<string, unknown
       </ScrollView>
 
       <FolhaPersonalizar baixa={baixa} alta={alta} aberta={aberta} onAberta={setAberta}
-        topo={<Separadores valor={sep} opcoes={SEPARADORES} onMudar={(k) => { setSep(k); if (k !== 'widgets') setEscolhido(null); }} />}>
+        topo={<Separadores valor={sep} opcoes={SEPARADORES()} onMudar={(k) => { setSep(k); if (k !== 'widgets') setEscolhido(null); }} />}>
         <Passagem chave={sep}>
           <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 12, gap: 20, paddingBottom: insets.bottom + 40 + (alta - baixa) * (aberta ? 0 : 1) }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             {conteudo}
@@ -230,21 +231,22 @@ export function PersonalizarScreen({ params }: { params?: Record<string, unknown
         </Passagem>
       </FolhaPersonalizar>
 
-      <Aviso texto={aviso?.texto ?? null} accao={aviso?.desfazer ? 'Desfazer' : undefined} fundo={baixa}
-        onAccao={() => { setAviso(null); st.desfazerAplicar().then((res) => { if (res) setAviso({ texto: res.ok ? 'Voltou ao que estava.' : 'Não foi possível desfazer tudo.' }); }).catch(() => {}); }}
+      <Aviso texto={aviso?.texto ?? null} accao={aviso?.desfazer ? tLauncher('personalizar.desfazer') : undefined} fundo={baixa}
+        onAccao={() => { setAviso(null); st.desfazerAplicar().then((res) => { if (res) setAviso({ texto: res.ok ? tLauncher('personalizar.voltou_ao_estava') : tLauncher('personalizar.nao_foi_possivel_desfazer') }); }).catch(() => {}); }}
         onFim={() => setAviso(null)} />
 
       <Sheet visible={mais} onClose={() => setMais(false)} style={{ paddingHorizontal: 24, gap: 12 }}>
         <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
-          <T size={20} weight="700">Mais</T>
-          <Field label="Guardar como estilo" value={nome} onChangeText={setNome} placeholder="O meu estilo" maxLength={30} returnKeyType="done" onSubmitEditing={() => { guardar().catch(() => {}); }} />
-          <Button kind="accent" label={pendentes.length ? 'Aplicar e guardar' : 'Guardar'} onPress={() => { guardar().catch(() => {}); }} />
-          <Row title="Partilhar o código deste estilo" subtitle="Leva o tema, a cor, a letra, a disposição, os widgets e os ícones. Nunca leva fotografias." onPress={() => { Share.share({ message: exportarEstilo(r, especTema()) }).catch(() => {}); }} />
-          <Field label="Colar um código" value={codigo} onChangeText={(v) => { setCodigo(v); setErroCodigo(null); }} placeholder="FD1-..." autoCapitalize="none" autoCorrect={false} error={erroCodigo} />
-          <Button kind="ghost" label="Ver o código na pré-visualização" disabled={!codigo.trim()} onPress={importar} />
-          <Row title="Repor o estilo de origem" subtitle="Põe o FDAIE de origem na pré-visualização. Só muda com Aplicar." onPress={repor} />
-          {!!Ponto && <Row title="Widgets e fundos para outro ecrã inicial" subtitle="Tema Ponto: fundos em pontos e widgets nativos do Android" onPress={() => { setMais(false); nav.go('ponto', 'classico'); }} />}
-          {Platform.OS === 'web' && <T size={12} muted>Na web, o fundo do Android, o bloqueio e o teclado mudam só na app instalada.</T>}
+          <T size={20} weight="700">{tLauncher('personalizar.mais')}</T>
+          <Field label={tLauncher('personalizar.guardar_como_estilo')} value={nome} onChangeText={setNome} placeholder={tLauncher('personalizar.meu_estilo')} maxLength={30} returnKeyType="done" onSubmitEditing={() => { guardar().catch(() => {}); }} />
+          <Button kind="accent" label={pendentes.length ? tLauncher('personalizar.aplicar_guardar') : tLauncher('personalizar.guardar')} onPress={() => { guardar().catch(() => {}); }} />
+          <Row title={tLauncher('personalizar.partilhar_codigo_deste_estilo')} subtitle={tLauncher('personalizar.leva_tema_cor_letra')} onPress={() => { Share.share({ message: exportarEstilo(r, especTema()) }).catch(() => {}); }} />
+          <Field label={tLauncher('personalizar.colar_codigo')} value={codigo} onChangeText={(v) => { setCodigo(v); setErroCodigo(null); }} placeholder="FD1-..." autoCapitalize="none" autoCorrect={false} error={erroCodigo} />
+          <Button kind="ghost" label={tLauncher('personalizar.ver_codigo_pre_visualizacao')} disabled={!codigo.trim()} onPress={importar} />
+          <Row title={tLauncher('personalizar.repor_estilo_origem')} subtitle={tLauncher('personalizar.poe_fdaie_origem_pre')} onPress={repor} />
+          {!!Ponto && <Row title={tLauncher('personalizar.widgets_fundos_outro_ecra')} subtitle={tLauncher('personalizar.tema_ponto_fundos_pontos')} onPress={() => { setMais(false); nav.go('ponto', 'classico'); }} />}
+          {Platform.OS === 'web' && <T size={12} muted>{tLauncher('personalizar.web_fundo_android_bloqueio')}</T>}
+          <LanguageSection disabled={pendentes.length > 0} hint={tLauncher('personalizar.lingua_com_mudancas')} />
         </ScrollView>
       </Sheet>
     </View>

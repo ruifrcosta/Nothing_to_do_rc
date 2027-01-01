@@ -9,16 +9,18 @@ import { getModule } from '@nothing/core/registry';
 import { openInside } from '@nothing/core/openInside';
 import { clearErrorLog, getErrorLog, type ErrorEntry } from '@nothing/core/errors';
 import { getConsent, onConsent, setConsent, type Consent } from '@nothing/core/telemetry';
-import { Button, Card, Chip, Chips, Row, Screen, SectionTitle, T } from '@nothing/ui/componentes';
+import { Button, Card, Chip, Chips, LanguageSection, Row, Screen, SectionTitle, T } from '@nothing/ui/componentes';
 import { codeOf, type NothingRelease } from '../net/releases';
 import { loadNothingApps } from '../net/releasesRede';
 import { NOTHING_RELEASES } from './launcherOnly';
 import { SetupStatusSection } from '../setup/ui';
+import { tSolo } from './i18n';
+import { formatDateTime } from '@nothing/core/i18n';
 
-const THEMES: { id: ThemePref; label: string }[] = [
-  { id: 'system', label: 'Do sistema' },
-  { id: 'light', label: 'Claro' },
-  { id: 'dark', label: 'Escuro' },
+const THEMES: { id: ThemePref; readonly label: string }[] = [
+  { id: 'system', get label() { return tSolo('tema.sistema'); } },
+  { id: 'light', get label() { return tSolo('tema.claro'); } },
+  { id: 'dark', get label() { return tSolo('tema.escuro'); } },
 ];
 /** Letras incluídas nos temas (assets/fonts, com o texto de cada licença). */
 const FONT_SOURCES = [
@@ -55,11 +57,12 @@ function AppearanceSection() {
   const [msg, setMsg] = useState<string | null>(null);
   return (
     <>
-      <SectionTitle>Aspecto</SectionTitle>
-      <T size={14} muted>{`Tema activo: ${tema.nome}. Para ficar igual ao launcher, abra Temas no launcher, toque no tema, Partilhar o código, e cole-o aqui em Criar um tema, Colar um código.`}</T>
+      <SectionTitle>{tSolo('settings.aspecto')}</SectionTitle>
+      <T size={14} muted>{tSolo('settings.tema_activo_ficar_igual', { nome: tema.nome })}</T>
       <Chips>{THEMES.map((t) => <Chip key={t.id} label={t.label} active={pref === t.id} onPress={() => setPref(t.id)} />)}</Chips>
       <TemaGaleria onMsg={setMsg} />
       {msg && <T size={13} muted>{msg}</T>}
+      <LanguageSection />
     </>
   );
 }
@@ -74,35 +77,35 @@ function UpdatesSection() {
       const rel = await findUpdate(app, appVersion());
       setU(rel ? { state: 'available', rel } : { state: 'current', at: Date.now() });
     } catch {
-      setU({ state: 'error', message: 'Não foi possível ler os lançamentos. Verifique a ligação à Internet e tente de novo.' });
+      setU({ state: 'error', message: tSolo('settings.erro_lancamentos') });
     }
   }, [app]);
   if (CANAL === 'play') {
     return (
       <>
-        <SectionTitle>Actualizações</SectionTitle>
-        <Card><T size={14} muted>Esta versão é actualizada pela Play Store.</T></Card>
+        <SectionTitle>{tSolo('settings.actualizacoes')}</SectionTitle>
+        <Card><T size={14} muted>{tSolo('settings.esta_versao_actualizada_pela')}</T></Card>
       </>
     );
   }
   return (
     <>
-      <SectionTitle>Actualizações</SectionTitle>
+      <SectionTitle>{tSolo('settings.actualizacoes')}</SectionTitle>
       <Card style={{ gap: 12 }}>
-        <T size={14}>Versão instalada: {appVersion()}</T>
-        {u.state === 'current' && <T size={14} muted>Tem a versão mais recente.</T>}
+        <T size={14}>{tSolo('settings.versao_instalada', { v: appVersion() })}</T>
+        {u.state === 'current' && <T size={14} muted>{tSolo('settings.tem_versao_mais_recente')}</T>}
         {u.state === 'error' && <T size={14} muted>{u.message}</T>}
         {u.state === 'available' && (
           <View style={{ gap: 8 }}>
-            <T size={14} weight="600">Nova versão {u.rel.version}</T>
+            <T size={14} weight="600">{tSolo('settings.nova_versao', { version: u.rel.version })}</T>
             {!!u.rel.notes && <T size={13} muted>{u.rel.notes}</T>}
-            <T size={12} muted selectable>SHA-256 publicado pelo GitHub: {u.rel.sha256}</T>
-            <T size={12} muted>O Android só aceita a actualização se vier assinada com a mesma chave desta app.</T>
-            <Button kind="accent" label="Descarregar a actualização" onPress={() => { Linking.openURL(u.rel.url).catch(() => openInside(NOTHING_RELEASES, { title: 'Lançamentos' })); }} />
-            <Button kind="ghost" label="Actualizar pela NOTHING Store" onPress={() => { if (!openPkg(STORE_PKG) && !openPkg(LAUNCHER_PKG)) openInside(NOTHING_RELEASES, { title: 'Lançamentos' }); }} />
+            <T size={12} muted selectable>{tSolo('settings.sha_256_publicado_pelo', { sha256: u.rel.sha256 })}</T>
+            <T size={12} muted>{tSolo('settings.android_so_aceita_actualizacao')}</T>
+            <Button kind="accent" label={tSolo('settings.descarregar_actualizacao')} onPress={() => { Linking.openURL(u.rel.url).catch(() => openInside(NOTHING_RELEASES, { title: 'Lançamentos' })); }} />
+            <Button kind="ghost" label={tSolo('settings.actualizar_pela_nothing_store')} onPress={() => { if (!openPkg(STORE_PKG) && !openPkg(LAUNCHER_PKG)) openInside(NOTHING_RELEASES, { title: 'Lançamentos' }); }} />
           </View>
         )}
-        <Button kind={u.state === 'available' ? 'ghost' : 'solid'} label={u.state === 'checking' ? 'A procurar' : 'Procurar actualizações'} disabled={u.state === 'checking'} onPress={check} />
+        <Button kind={u.state === 'available' ? 'ghost' : 'solid'} label={u.state === 'checking' ? tSolo('settings.procurar') : tSolo('settings.procurar_actualizacoes')} disabled={u.state === 'checking'} onPress={check} />
       </Card>
     </>
   );
@@ -118,22 +121,22 @@ function PrivacySection() {
   }, []);
   return (
     <>
-      <SectionTitle>Privacidade</SectionTitle>
+      <SectionTitle>{tSolo('settings.privacidade')}</SectionTitle>
       <Card style={{ gap: 12 }}>
-        <T size={14} muted>Sem anúncios. Os relatórios de erros só saem do telefone com a sua autorização.</T>
-        <T weight="600">Relatórios de erros</T>
-        <T size={13} muted>Com autorização, os erros e as medidas de desempenho seguem sem dados pessoais, para serem corrigidos.</T>
+        <T size={14} muted>{tSolo('settings.sem_anuncios_relatorios_erros')}</T>
+        <T weight="600">{tSolo('settings.relatorios_erros')}</T>
+        <T size={13} muted>{tSolo('settings.autorizacao_erros_medidas_desempenho')}</T>
         <Chips>
-          <Chip label="Enviar" active={consent === 'sim'} onPress={() => { setConsent('sim').catch(() => {}); }} />
-          <Chip label="Não enviar" active={consent !== 'sim'} onPress={() => { setConsent('nao').catch(() => {}); }} />
+          <Chip label={tSolo('settings.enviar')} active={consent === 'sim'} onPress={() => { setConsent('sim').catch(() => {}); }} />
+          <Chip label={tSolo('settings.nao_enviar')} active={consent !== 'sim'} onPress={() => { setConsent('nao').catch(() => {}); }} />
         </Chips>
-        <T weight="600">Erros registados</T>
-        {log.length === 0 ? <T size={13} muted>Sem erros registados.</T> : (
+        <T weight="600">{tSolo('settings.erros_registados')}</T>
+        {log.length === 0 ? <T size={13} muted>{tSolo('settings.sem_erros_registados')}</T> : (
           <View style={{ gap: 8 }}>
             {log.slice(0, 5).map((e) => (
-              <T key={`${e.at}-${e.message}`} size={12} muted numberOfLines={2} selectable>{new Date(e.at).toLocaleString('pt-PT')}: {e.message}</T>
+              <T key={`${e.at}-${e.message}`} size={12} muted numberOfLines={2} selectable>{formatDateTime(e.at, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}: {e.message}</T>
             ))}
-            <Button kind="ghost" label="Apagar o registo de erros" onPress={() => { clearErrorLog().then(() => setLog([])).catch(() => {}); }} />
+            <Button kind="ghost" label={tSolo('settings.apagar_registo_erros')} onPress={() => { clearErrorLog().then(() => setLog([])).catch(() => {}); }} />
           </View>
         )}
       </Card>
@@ -148,17 +151,17 @@ function AboutSection() {
   const unique = sources.filter((s) => (seen.has(s.url) ? false : (seen.add(s.url), true)));
   return (
     <>
-      <SectionTitle>Sobre</SectionTitle>
+      <SectionTitle>{tSolo('settings.sobre')}</SectionTitle>
       <Card style={{ gap: 8 }}>
         <T weight="600">{appName()}</T>
-        <T size={13} muted>Versão {appVersion()}, pacote {appPackage()}</T>
-        <T size={13} muted>App do NOTHING que funciona sozinha, sem o ecrã inicial do NOTHING. Código aberto, licença MIT.</T>
+        <T size={13} muted>{tSolo('settings.versao_pacote', { v: appVersion(), v2: appPackage() })}</T>
+        <T size={13} muted>{tSolo('settings.app_nothing_funciona_sozinha')}</T>
       </Card>
-      <SectionTitle>Fontes e licenças</SectionTitle>
+      <SectionTitle>{tSolo('settings.fontes_licencas')}</SectionTitle>
       <Card style={{ paddingVertical: 4 }}>
         {unique.map((s) => <Row key={s.url} title={s.name} subtitle={s.licence} onPress={() => { openInside(s.url, { title: s.name }); }} />)}
-        {FONT_SOURCES.map((s) => <Row key={s.url} title={`Letra ${s.name}`} subtitle={s.licence} onPress={() => { openInside(s.url, { title: s.name }); }} />)}
-        <Row title="Código do NOTHING" subtitle="MIT, github.com/ruifrcosta/Nothing_to_do_rc" onPress={() => { openInside('https://github.com/ruifrcosta/Nothing_to_do_rc', { title: 'NOTHING' }); }} />
+        {FONT_SOURCES.map((s) => <Row key={s.url} title={tSolo('settings.letra', { sName: s.name })} subtitle={s.licence} onPress={() => { openInside(s.url, { title: s.name }); }} />)}
+        <Row title={tSolo('settings.codigo_nothing')} subtitle={tSolo('settings.mit_github_ruifrcosta_nothing')} onPress={() => { openInside('https://github.com/ruifrcosta/Nothing_to_do_rc', { title: 'NOTHING' }); }} />
       </Card>
     </>
   );
@@ -167,7 +170,7 @@ function AboutSection() {
 /** Definições de uma app autónoma: autorizações, aspecto, actualizações desta app, privacidade e licenças. */
 export function SoloSettings() {
   return (
-    <Screen title="Definições" subtitle={appName()}>
+    <Screen title={tSolo('settings.definicoes')} subtitle={appName()}>
       {/* Só aparece nas apps que precisam de autorizações do Android (packages/services/setup/logic.ts, APP_NEEDS). */}
       <SetupStatusSection />
       <AppearanceSection />

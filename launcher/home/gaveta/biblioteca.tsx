@@ -16,6 +16,7 @@ import {
   type Arrumacao, type CatId, type ItemBiblioteca, type Mosaico,
 } from './categorias';
 import type { MetaApp } from './nativo';
+import { tLauncher } from '../../i18n';
 
 /*
  * Gaveta por categorias, como a Biblioteca de apps do iPhone, na marca FDE/AI: mosaicos dois a dois, cada um
@@ -86,7 +87,7 @@ const IconeGrande = memo(function IconeGrande({ it, size, a }: { it: ItemGaveta;
   const e = it.entry;
   return (
     <Pressable onPress={() => a.current.abrir(e)} onLongPress={() => { tap('warn'); a.current.menu(e); }} onPressIn={press.pressIn} onPressOut={press.pressOut} delayLongPress={350}
-      accessibilityRole="button" accessibilityLabel={e.label} accessibilityHint="Toque sem largar para mais opções" hitSlop={4}>
+      accessibilityRole="button" accessibilityLabel={e.label} accessibilityHint={tLauncher('gaveta_biblioteca.toque_sem_largar_mais')} hitSlop={4}>
       <Animated.View style={{ transform: [{ scale: press.scale }] }}>
         <IconFace size={size} image={e.app?.icon} app={(e.app as InstalledApp | undefined) ?? null} glyph={e.module?.glyph} moduleId={e.module?.id} label={e.label} accent={e.module?.id === 'assistant'} />
       </Animated.View>
@@ -113,7 +114,7 @@ const MosaicoView = memo(function MosaicoView({ m, med, a }: { m: MosaicoGaveta;
   if (pequenos.length > 0) {
     lugares.push(
       <Pressable key="grupo" onPress={abrirCategoria} onPressIn={press.pressIn} onPressOut={press.pressOut}
-        accessibilityRole="button" accessibilityLabel={`Abrir ${m.nome}, mais ${resto === 1 ? '1 app' : `${resto} apps`}`}>
+        accessibilityRole="button" accessibilityLabel={tLauncher('gaveta_biblioteca.abrir_mais', { nome: m.nome, v: resto === 1 ? tLauncher('gaveta_biblioteca.1_app') : `${resto} apps` })}>
         <Animated.View style={{ width: med.grande, height: med.grande, justifyContent: 'space-between', transform: [{ scale: press.scale }] }} importantForAccessibility="no-hide-descendants">
           {[pequenos.slice(0, 2), pequenos.slice(2, 4)].map((fila, i) => (
             <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -137,7 +138,7 @@ const MosaicoView = memo(function MosaicoView({ m, med, a }: { m: MosaicoGaveta;
       {/* Os cantos da marca marcam o agora: só no mosaico das Sugestões. */}
       {m.id === 'sugestoes' ? <Enquadrar tamanho={12} folga={4}>{caixa}</Enquadrar> : caixa}
       <Pressable onPress={abrirCategoria} onLongPress={m.especial ? undefined : () => { tap('warn'); a.current.gerir(m); }} delayLongPress={350}
-        accessibilityRole="button" accessibilityLabel={`${m.nome}. Abrir a categoria`} accessibilityHint={m.especial ? undefined : 'Toque sem largar para mudar o nome ou esconder'}
+        accessibilityRole="button" accessibilityLabel={tLauncher('gaveta_biblioteca.abrir_categoria', { nome: m.nome })} accessibilityHint={m.especial ? undefined : tLauncher('gaveta_biblioteca.toque_sem_largar_mudar')}
         style={{ height: med.nome, justifyContent: 'center', alignItems: 'center' }}>
         <Etiqueta size={12} upper={false} style={{ textAlign: 'center' }}>{m.nome}</Etiqueta>
       </Pressable>
@@ -234,7 +235,7 @@ function PuxarAZ({ v }: { v: Animated.Value }) {
     <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants"
       style={{ position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center', zIndex: 2, opacity, transform: [{ translateY }] }}>
       <View style={{ paddingHorizontal: 16, height: 32, borderRadius: 16, justifyContent: 'center', backgroundColor: theme.invert }}>
-        <T size="nota" weight="600" style={{ color: theme.onInvert }}>Puxe para ver de A a Z</T>
+        <T size="nota" weight="600" style={{ color: theme.onInvert }}>{tLauncher('gaveta_biblioteca.puxe_ver_z')}</T>
       </View>
     </Animated.View>
   );
@@ -297,13 +298,13 @@ export function CategoriaAberta({ m, onFechar, accoes, podeGerir, origem }: { m:
       accessibilityViewIsModal>
       <Animated.View style={{ flex: 1, opacity: isReduced() ? 1 : v.interpolate({ inputRange: [...OPACIDADE_CONTEUDO.inputRange], outputRange: [...OPACIDADE_CONTEUDO.outputRange], extrapolate: 'clamp' }) }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 8 }}>
-        <IconButton label="Voltar às categorias" haptic="select" onPress={fechar}><BackGlyph color={theme.ink} /></IconButton>
+        <IconButton label={tLauncher('gaveta_biblioteca.voltar_categorias')} haptic="select" onPress={fechar}><BackGlyph color={theme.ink} /></IconButton>
         <View style={{ flex: 1 }}>
           <Dot size="titulo" numberOfLines={1} accessibilityRole="header">{m.nome}</Dot>
-          <T size="nota" muted>{m.itens.length === 1 ? '1 app' : `${m.itens.length} apps`}</T>
+          <T size="nota" muted>{m.itens.length === 1 ? tLauncher('gaveta_biblioteca.1_app') : `${m.itens.length} apps`}</T>
         </View>
         {podeGerir && (
-          <IconButton label={`Gerir ${m.nome}`} onPress={() => accoes.gerir(m)}>
+          <IconButton label={tLauncher('gaveta_biblioteca.gerir', { nome: m.nome })} onPress={() => accoes.gerir(m)}>
             <View style={{ gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: i === 1 ? theme.accent : theme.ink }} />)}</View>
           </IconButton>
         )}

@@ -8,6 +8,7 @@ import { describe, getWeather } from '@nothing/services/geo/weather';
 import { readEvents } from '@nothing/app-agenda';
 import { QUOTES, dayIndex } from '@nothing/services/offline';
 import { daysPhrase, factsForModel, minuteText, relevantFacts, setPatternStatus, type Pattern } from '@nothing/core/learn';
+import { formatDate, formatTime } from '@nothing/core/i18n';
 
 /*
  * Camada de agente do FDAIE, no próprio telefone:
@@ -144,7 +145,7 @@ export async function contextAnswer(input: string): Promise<string | null> {
       const e = await nextEvent();
       if (!e) return 'Não encontrei eventos para hoje e amanhã, ou o calendário ainda não está autorizado.';
       const today = e.start.toDateString() === new Date().toDateString();
-      return `${today ? 'Hoje' : 'Amanhã'}${e.allDay ? '' : ` às ${e.start.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`}: ${e.title}.`;
+      return `${today ? 'Hoje' : 'Amanhã'}${e.allDay ? '' : ` às ${formatTime(e.start)}`}: ${e.title}.`;
     } catch { return 'Não consegui ler a agenda.'; }
   }
   if (/^(frase do dia|frase|motiva-me|motivacao)$/.test(n)) {
@@ -168,7 +169,7 @@ export async function contextFor(question = '') {
   let charging = false;
   try { const st = Ponto?.controlState(); battery = st?.battery ?? null; charging = !!st?.charging; } catch {}
   let event: string | null = null;
-  try { const e = await nextEvent(); if (e) event = `${e.title}, ${e.start.toLocaleString('pt-PT', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}`; } catch {}
+  try { const e = await nextEvent(); if (e) event = `${e.title}, ${formatDate(e.start, { weekday: 'long', hour: '2-digit', minute: '2-digit' })}`; } catch {}
   // Música a tocar noutra app (com o acesso às notificações autorizado).
   let nowPlaying: string | null = null;
   try { const m = Ponto?.media(); if (m?.active && m.title) nowPlaying = `${m.title}${m.artist ? `, ${m.artist}` : ''}${m.playing ? '' : ' (em pausa)'}`; } catch {}

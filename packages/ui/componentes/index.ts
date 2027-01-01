@@ -32,3 +32,4 @@ export * from './Bolha';
 export * from './DotArt';
 export * from './Movimento';
 export * from './CamadaUi';
+export * from './Lingua';

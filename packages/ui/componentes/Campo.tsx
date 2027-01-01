@@ -4,6 +4,7 @@ import { useTheme } from '@nothing/core/theme';
 import { tap } from './toque';
 import { T } from './Texto';
 
+import { tUi } from '../i18n';
 export type FieldProps = React.ComponentProps<typeof TextInput> & {
   /** Etiqueta por cima da caixa; também é o nome lido pelos leitores de ecrã. */
   label?: string;
@@ -93,16 +94,16 @@ export function Field({ label, helper, error, clearable, counter, maxHeight = 20
         {(showClear || secret) && (
           <View style={{ position: 'absolute', right: 8, top: multi ? 8 : undefined, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             {showClear && (
-              <Pressable onPress={clear} accessibilityRole="button" accessibilityLabel={label ? `Limpar ${label.toLowerCase()}` : 'Limpar texto'} hitSlop={10}
+              <Pressable onPress={clear} accessibilityRole="button" accessibilityLabel={label ? tUi('campo.limpar', { label: label.toLowerCase() }) : tUi('campo.limpar_texto')} hitSlop={10}
                 style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.line }}>
                 <View style={{ width: 11, height: 1.5, backgroundColor: theme.ink, transform: [{ rotate: '45deg' }], position: 'absolute' }} />
                 <View style={{ width: 11, height: 1.5, backgroundColor: theme.ink, transform: [{ rotate: '-45deg' }], position: 'absolute' }} />
               </Pressable>
             )}
             {secret && (
-              <Pressable onPress={() => { tap('select'); setReveal((v) => !v); }} accessibilityRole="button" accessibilityLabel={reveal ? 'Ocultar palavra-passe' : 'Mostrar palavra-passe'} hitSlop={8}
+              <Pressable onPress={() => { tap('select'); setReveal((v) => !v); }} accessibilityRole="button" accessibilityLabel={reveal ? tUi('campo.ocultar_palavra_passe') : tUi('campo.mostrar_palavra_passe')} hitSlop={8}
                 style={{ minHeight: 36, minWidth: 68, paddingHorizontal: 12, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}>
-                <T size="nota" weight="600" tone="accent">{reveal ? 'Ocultar' : 'Mostrar'}</T>
+                <T size="nota" weight="600" tone="accent">{reveal ? tUi('campo.ocultar') : tUi('campo.mostrar')}</T>
               </Pressable>
             )}
           </View>

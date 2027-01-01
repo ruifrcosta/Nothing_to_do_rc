@@ -601,6 +601,7 @@ function TasksCard() {
 
 registerModule({
   id: 'tasks',
+  en: { title: "Tasks", tagline: "Today, the next few days and lists" },
   title: 'Tarefas',
   glyph: 'V',
   tagline: 'Hoje, próximos dias e listas',

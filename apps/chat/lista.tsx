@@ -22,6 +22,7 @@ import { search, snippet, type Doc } from './pesquisa';
 import { StatusStrip } from './estadosUi';
 import { pump } from './envio';
 import { startNotifications } from './notificacoes';
+import { tChat } from './i18n';
 
 function titleOf(i: InboxItem) {
   return i.is_group ? (i.title || 'Grupo') : (i.other_name || 'Conta eliminada');
@@ -91,7 +92,7 @@ export function ChatHome() {
     } catch (e) {
       if (isOffline(e)) setOffline(true);
       else if (isAuth(e)) { setSession(null); setPhase('signedOut'); }
-      else if (manual) alerta('Conversas', msgOf(e, 'Não foi possível actualizar.'));
+      else if (manual) alerta(tChat('lista.conversas'), msgOf(e, 'Não foi possível actualizar.'));
     } finally { if (manual) setRefreshing(false); }
   }, [boot, offline]);
 
@@ -139,18 +140,18 @@ export function ChatHome() {
   const chooseFilter = async (f: ListFilter) => {
     if (f === 'cofre' && !vaultOpen) {
       const r = await openVault();
-      if (!r.ok) { if (r.message) alerta('Cofre', r.message); return; }
+      if (!r.ok) { if (r.message) alerta(tChat('lista.cofre'), r.message); return; }
     }
     tap('select');
     setFilter(f);
   };
 
   const leave = (i: InboxItem) => {
-    alerta(i.is_group ? 'Sair do grupo?' : 'Sair da conversa?', i.is_group ? 'Deixa de receber mensagens deste grupo.' : 'A conversa desaparece da sua lista. A outra pessoa continua a ver o histórico.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Sair', style: 'destructive', onPress: async () => {
+    alerta(i.is_group ? tChat('lista.sair_grupo') : tChat('lista.sair_conversa'), i.is_group ? tChat('lista.deixa_receber_mensagens_deste') : tChat('lista.conversa_desaparece_sua_lista'), [
+      { text: tChat('lista.cancelar'), style: 'cancel' },
+      { text: tChat('lista.sair'), style: 'destructive', onPress: async () => {
         try { await leaveConversation(i.conversation_id); setItems((cur) => cur.filter((x) => x.conversation_id !== i.conversation_id)); }
-        catch (e) { alerta('Conversas', msgOf(e, 'Não foi possível sair da conversa. Tente de novo.')); }
+        catch (e) { alerta(tChat('lista.conversas'), msgOf(e, 'Não foi possível sair da conversa. Tente de novo.')); }
       } },
     ]);
   };
@@ -158,31 +159,31 @@ export function ChatHome() {
     const otherId = i.other_id;
     if (!otherId) return;
     const who = i.other_name || 'esta pessoa';
-    alerta(`Bloquear ${who}?`, 'Deixa de receber mensagens desta pessoa e a conversa sai da sua lista. Pode desbloquear na sua conta.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Bloquear', style: 'destructive', onPress: async () => {
+    alerta(tChat('lista.bloquear', { who }), tChat('lista.deixa_receber_mensagens_desta'), [
+      { text: tChat('lista.cancelar'), style: 'cancel' },
+      { text: tChat('lista.bloquear_2'), style: 'destructive', onPress: async () => {
         try { await blockUser(otherId, who); setHidden(await hideConversation(i.conversation_id)); }
-        catch (e) { alerta('Conversas', msgOf(e, 'Não foi possível bloquear. Tente de novo.')); }
+        catch (e) { alerta(tChat('lista.conversas'), msgOf(e, 'Não foi possível bloquear. Tente de novo.')); }
       } },
     ]);
   };
 
-  if (phase === 'loading') return <Screen title="Conversas"><Loading label="A ligar" /></Screen>;
-  if (phase === 'error') return <Screen title="Conversas"><ErrorState message={error} onRetry={boot} /></Screen>;
+  if (phase === 'loading') return <Screen title={tChat('lista.conversas')}><Loading label={tChat('lista.ligar')} /></Screen>;
+  if (phase === 'error') return <Screen title={tChat('lista.conversas')}><ErrorState message={error} onRetry={boot} /></Screen>;
   if (phase === 'signedOut') {
     return (
-      <Screen title="Conversas">
+      <Screen title={tChat('lista.conversas')}>
         <AuthForm onDone={boot} />
-        <Card><Row title="Perto de mim" subtitle="Mensagens cifradas com telefones próximos, sem internet e sem conta" onPress={() => go('chat', 'nearby')} /></Card>
+        <Card><Row title={tChat('lista.perto_mim')} subtitle={tChat('lista.mensagens_cifradas_telefones_proximos')} onPress={() => go('chat', 'nearby')} /></Card>
       </Screen>
     );
   }
   if (phase === 'profile' && s) {
     return (
-      <Screen title="Conversas">
+      <Screen title={tChat('lista.conversas')}>
         <Card>
-          <Dot size={24}>Como quer aparecer?</Dot>
-          <T muted size={14} style={{ marginTop: 8 }}>O nome e as iniciais ficam visíveis para quem conversar consigo.</T>
+          <Dot size={24}>{tChat('lista.como_quer_aparecer')}</Dot>
+          <T muted size={14} style={{ marginTop: 8 }}>{tChat('lista.nome_iniciais_ficam_visiveis')}</T>
         </Card>
         <ProfileForm initialName={s.user.name} initialColour={0} onSaved={(p) => { setSession({ user: s.user, profile: p }); setPhase('ready'); go('chat', 'intro'); }} />
       </Screen>
@@ -192,41 +193,41 @@ export function ChatHome() {
   const me = s?.profile;
   return (
     <Screen
-      title="Conversas"
-      subtitle={unread ? `${unread} ${unread === 1 ? 'conversa por ler' : 'conversas por ler'}` : e2e.status === 'ready' ? 'Cifradas ponta a ponta' : undefined}
+      title={tChat('lista.conversas')}
+      subtitle={unread ? `${unread} ${unread === 1 ? 'conversa por ler' : 'conversas por ler'}` : e2e.status === 'ready' ? tChat('lista.cifradas_ponta_ponta') : undefined}
       onRefresh={() => refresh(true)}
       refreshing={refreshing}
       right={
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <IconButton label="Nova conversa" onPress={() => go('chat', 'new')}><Plus color={theme.ink} /></IconButton>
-          <Pressable onPress={() => { tap('light'); go('chat', 'account'); }} accessibilityRole="button" accessibilityLabel="A sua conta" hitSlop={6}>
+          <IconButton label={tChat('lista.nova_conversa')} onPress={() => go('chat', 'new')}><Plus color={theme.ink} /></IconButton>
+          <Pressable onPress={() => { tap('light'); go('chat', 'account'); }} accessibilityRole="button" accessibilityLabel={tChat('lista.sua_conta')} hitSlop={6}>
             <Avatar name={me?.display_name ?? ''} colour={me?.colour ?? 0} size={44} />
           </Pressable>
         </View>
       }
     >
       <OfflineNote show={offline} />
-      <CifraNote texto={avisoSemCifra(e2e.status)} detalhe={AVISO_SEM_CIFRA_DETALHE} onPress={() => go('chat', 'security')} />
+      <CifraNote texto={avisoSemCifra(e2e.status)} detalhe={AVISO_SEM_CIFRA_DETALHE()} onPress={() => go('chat', 'security')} />
       {!settings.introVista && (
-        <Card onPress={() => go('chat', 'intro')} accessibilityLabel="Como as suas conversas são protegidas">
-          <T size={14} weight="700">Como as suas conversas são protegidas</T>
-          <T size={13} muted style={{ marginTop: 4 }}>Um minuto de leitura, num só ecrã.</T>
+        <Card onPress={() => go('chat', 'intro')} accessibilityLabel={tChat('lista.como_suas_conversas_sao')}>
+          <T size={14} weight="700">{tChat('lista.como_suas_conversas_sao')}</T>
+          <T size={13} muted style={{ marginTop: 4 }}>{tChat('lista.minuto_leitura_num_so')}</T>
         </Card>
       )}
-      <Pressable onPress={() => go('chat', 'search')} accessibilityRole="search" accessibilityLabel="Pesquisar nas mensagens deste telefone"
+      <Pressable onPress={() => go('chat', 'search')} accessibilityRole="search" accessibilityLabel={tChat('lista.pesquisar_nas_mensagens_deste')}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, height: 46, borderRadius: 23, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
         <Glyph name="search" size={18} color={theme.muted} />
-        <T muted>Pesquisar mensagens</T>
+        <T muted>{tChat('lista.pesquisar_mensagens')}</T>
       </Pressable>
       <StatusStrip myId={myId} myName={me?.display_name ?? ''} myColour={me?.colour ?? 0} items={items} />
       <Chips>
         {LIST_FILTERS.map((f) => <Chip key={f.id} label={f.id === 'porLer' && unread ? `${f.nome} ${unread}` : f.nome} active={filter === f.id} onPress={() => chooseFilter(f.id)} />)}
       </Chips>
-      {filter === 'cofre' && <T size={12} muted>O Cofre fecha quando sai da app ou passados 5 minutos. As conversas do Cofre não aparecem nas outras listas, nem nas notificações com nome.</T>}
+      {filter === 'cofre' && <T size={12} muted>{tChat('lista.cofre_fecha_quando_sai')}</T>}
       {visible.length === 0 ? (
         filter === 'todas'
-          ? <EmptyState title="Ainda não tem conversas" hint="Comece uma conversa com o email, o código curto ou o número de outra pessoa." action={{ label: 'Nova conversa', onPress: () => go('chat', 'new') }} />
-          : <EmptyState title={filter === 'cofre' ? 'O Cofre está vazio' : filter === 'porLer' ? 'Está tudo lido' : 'Sem grupos'} hint={filter === 'cofre' ? 'Abra uma conversa, toque nas opções e escolha Mover para o Cofre.' : undefined} />
+          ? <EmptyState title={tChat('lista.ainda_nao_tem_conversas')} hint={tChat('lista.comece_conversa_email_codigo')} action={{ get label() { return tChat('lista.nova_conversa'); }, onPress: () => go('chat', 'new') }} />
+          : <EmptyState title={filter === 'cofre' ? tChat('lista.cofre_esta_vazio') : filter === 'porLer' ? tChat('lista.esta_tudo_lido') : tChat('lista.sem_grupos')} hint={filter === 'cofre' ? tChat('lista.abra_conversa_toque_nas') : undefined} />
       ) : (
         <View>
           {visible.map((i) => {
@@ -249,10 +250,10 @@ export function ChatHome() {
                     <View style={{ alignItems: 'flex-end', gap: 8, minWidth: 44 }}>
                       <T size={12} muted={!i.unread} style={i.unread ? { color: theme.accent } : undefined}>{quando(i.last_at)}</T>
                       <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
-                        {p.fixada && <View accessibilityLabel="Fixada"><Glyph name="pin" size={12} color={theme.accent} /></View>}
-                        {muted && <T size={11} muted accessibilityLabel="Silenciada">sem som</T>}
+                        {p.fixada && <View accessibilityLabel={tChat('lista.fixada')}><Glyph name="pin" size={12} color={theme.accent} /></View>}
+                        {muted && <T size={11} muted accessibilityLabel={tChat('lista.silenciada')}>{tChat('lista.sem_som')}</T>}
                         {i.unread > 0 && (
-                          <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 8, backgroundColor: muted ? theme.muted : theme.accent, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={`${i.unread} por ler`}>
+                          <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 8, backgroundColor: muted ? theme.muted : theme.accent, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={tChat('lista.ler', { unread: i.unread })}>
                             <T size={12} weight="700" style={{ color: theme.accentInk }}>{i.unread > 99 ? '99+' : String(i.unread)}</T>
                           </View>
                         )}
@@ -265,19 +266,19 @@ export function ChatHome() {
           })}
         </View>
       )}
-      {visible.length > 0 && <T size={12} muted>Deslize uma conversa para fixar, silenciar ou guardar no Cofre. Toque sem soltar para mais opções.</T>}
+      {visible.length > 0 && <T size={12} muted>{tChat('lista.deslize_conversa_fixar_silenciar')}</T>}
       <Sheet visible={!!menu} onClose={() => setMenu(null)}>
         {menu && (
           <View style={{ gap: 4 }}>
             <T weight="700" size={18}>{titleOf(menu)}</T>
-            <Row title={effectivePrefs(prefs[menu.conversation_id]).arquivada ? 'Tirar do arquivo' : 'Arquivar'} subtitle="Sai da lista, continua a receber mensagens" onPress={() => { const m = menu; setMenu(null); setChatPrefs(myId, m.conversation_id, { arquivada: !prefs[m.conversation_id]?.arquivada }); }} />
-            <Row title="Esconder neste telefone" subtitle="Pode voltar a mostrá-la na sua conta." onPress={async () => { const m = menu; setMenu(null); setHidden(await hideConversation(m.conversation_id)); }} />
-            {!menu.is_group && !!menu.other_id && <Row title={`Bloquear ${menu.other_name ?? 'pessoa'}`} onPress={() => { const m = menu; setMenu(null); block(m); }} />}
-            <Row title={menu.is_group ? 'Sair do grupo' : 'Sair da conversa'} onPress={() => { const m = menu; setMenu(null); leave(m); }} />
+            <Row title={effectivePrefs(prefs[menu.conversation_id]).arquivada ? tChat('lista.tirar_arquivo') : tChat('lista.arquivar')} subtitle={tChat('lista.sai_lista_continua_receber')} onPress={() => { const m = menu; setMenu(null); setChatPrefs(myId, m.conversation_id, { arquivada: !prefs[m.conversation_id]?.arquivada }); }} />
+            <Row title={tChat('lista.esconder_neste_telefone')} subtitle={tChat('lista.pode_voltar_mostra_la')} onPress={async () => { const m = menu; setMenu(null); setHidden(await hideConversation(m.conversation_id)); }} />
+            {!menu.is_group && !!menu.other_id && <Row title={tChat('lista.bloquear_3', { v: menu.other_name ?? 'pessoa' })} onPress={() => { const m = menu; setMenu(null); block(m); }} />}
+            <Row title={menu.is_group ? tChat('lista.sair_grupo_2') : tChat('lista.sair_conversa_2')} onPress={() => { const m = menu; setMenu(null); leave(m); }} />
           </View>
         )}
       </Sheet>
-      <Attribution>Mensagens, reacções, sondagens, autocolantes e anexos são cifrados no telefone. O servidor guarda apenas texto cifrado e não sabe que tipo de mensagem é cada uma.</Attribution>
+      <Attribution>{tChat('lista.mensagens_reaccoes_sondagens_autocolantes')}</Attribution>
     </Screen>
   );
 }
@@ -323,13 +324,13 @@ export function SearchScreen() {
 
   const hits = useMemo(() => (docs ? search(docs, q, kind === 'todas' ? {} : { kind }, 100) : []), [docs, q, kind]);
   return (
-    <Screen title="Pesquisar">
-      <SearchField value={q} onChangeText={setQ} onSubmit={setQ} placeholder="Palavras, ou uma frase entre aspas" />
+    <Screen title={tChat('lista.pesquisar')}>
+      <SearchField value={q} onChangeText={setQ} onSubmit={setQ} placeholder={tChat('lista.palavras_ou_frase_entre')} />
       <Chips>{KINDS.map((k) => <Chip key={k.nome} label={k.nome} active={kind === k.id} onPress={() => setKind(k.id)} />)}</Chips>
-      <T size={12} muted>{vaultOpen ? 'Inclui as conversas do Cofre.' : 'A pesquisa corre só neste telefone, sobre as mensagens já decifradas. As conversas do Cofre só entram com o Cofre aberto.'}</T>
-      {docs === null ? <Loading label="A preparar a pesquisa" /> : !q.trim() && kind === 'todas' ? (
-        <EmptyState title="Pesquise nas suas conversas" hint={`${docs.length} mensagens disponíveis neste telefone.`} />
-      ) : hits.length === 0 ? <EmptyState title="Nada encontrado" hint="Experimente outras palavras ou outro filtro." /> : (
+      <T size={12} muted>{vaultOpen ? tChat('lista.inclui_conversas_cofre') : tChat('lista.pesquisa_corre_so_neste')}</T>
+      {docs === null ? <Loading label={tChat('lista.preparar_pesquisa')} /> : !q.trim() && kind === 'todas' ? (
+        <EmptyState title={tChat('lista.pesquise_nas_suas_conversas')} hint={tChat('lista.mensagens_disponiveis_neste_telefone', { docsLength: docs.length })} />
+      ) : hits.length === 0 ? <EmptyState title={tChat('lista.nada_encontrado')} hint={tChat('lista.experimente_outras_palavras_ou')} /> : (
         <Card>
           {hits.map((h) => {
             const sn = snippet(h.doc.text, h.ranges, 90);
@@ -337,7 +338,7 @@ export function SearchScreen() {
               <Pressable key={`${h.doc.conversationId}:${h.doc.id}`} onPress={() => go('chat', 'conversation', { id: h.doc.conversationId, title: titles[h.doc.conversationId] })} accessibilityRole="button"
                 style={{ paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line, gap: 2 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <T size={13} weight="700">{titles[h.doc.conversationId] ?? 'Conversa'}</T>
+                  <T size={13} weight="700">{titles[h.doc.conversationId] ?? tChat('lista.conversa')}</T>
                   <T size={12} muted>{quando(new Date(h.doc.at).toISOString())}</T>
                 </View>
                 <T size={14}>

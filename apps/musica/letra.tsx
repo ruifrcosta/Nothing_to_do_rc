@@ -13,6 +13,7 @@ import { useReduceMotion } from '@nothing/ui/motion';
 import { Attribution, EmptyState, ErrorState, ESPACO, Loading, Sheet, T, tap } from '@nothing/ui/componentes';
 import { linhaActiva, pedidoLetra, type Letra } from '@nothing/services/musica/letras';
 import { chaveLetra, procurarLetra } from './letraRede';
+import { tMusica } from './i18n';
 
 function Linhas({ letra, offset }: { letra: Letra; offset?: number }) {
   const { theme } = useTheme();
@@ -33,14 +34,14 @@ function Linhas({ letra, offset }: { letra: Letra; offset?: number }) {
 
   return (
     <ScrollView ref={scroll} style={{ maxHeight: 460 }} onScrollBeginDrag={() => { parado.current = Date.now(); }}
-      contentContainerStyle={{ paddingVertical: ESPACO.s, gap: ESPACO.xs }} accessibilityLabel="Letra com tempos">
+      contentContainerStyle={{ paddingVertical: ESPACO.s, gap: ESPACO.xs }} accessibilityLabel={tMusica('letra.letra_tempos')}>
       {letra.linhas.map((l, i) => {
         const agora = i === activa;
         const passou = i < activa;
         return (
           <Pressable key={`${l.t}-${i}`} onLayout={(e: LayoutChangeEvent) => { ys.current[i] = e.nativeEvent.layout.y; }}
             onPress={() => { tap('select'); parado.current = 0; p.seekTo(l.t); }}
-            accessibilityRole="button" accessibilityLabel={l.texto || 'Pausa instrumental'} accessibilityHint="Toque para ouvir a partir desta linha"
+            accessibilityRole="button" accessibilityLabel={l.texto || tMusica('letra.pausa_instrumental')} accessibilityHint={tMusica('letra.toque_ouvir_partir_desta')}
             accessibilityState={{ selected: agora }} style={{ minHeight: 44, justifyContent: 'center', paddingVertical: ESPACO.xs }}>
             {l.texto ? (
               <T size={agora ? 'titulo' : 'destaque'} weight={agora ? '700' : '600'} muted={!agora}
@@ -73,26 +74,26 @@ export function LetraSheet({ visible, onClose }: { visible: boolean; onClose: ()
   const letra = r.data;
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="Letra" subtitle={t ? `${t.title}, ${t.subtitle.split(',')[0]}` : undefined}>
+    <Sheet visible={visible} onClose={onClose} title={tMusica('letra.letra')} subtitle={t ? `${t.title}, ${t.subtitle.split(',')[0]}` : undefined}>
       {!valida ? (
-        <EmptyState title="Sem letra para esta faixa" hint="A letra só existe para canções com artista e título conhecidos." />
+        <EmptyState title={tMusica('letra.sem_letra_esta_faixa')} hint={tMusica('letra.letra_so_existe_cancoes')} />
       ) : r.status === 'loading' && !letra ? (
-        <Loading label="A procurar a letra" />
+        <Loading label={tMusica('letra.procurar_letra')} />
       ) : r.status === 'error' && !letra ? (
-        <ErrorState message={r.error ?? 'O serviço de letras não respondeu.'} onRetry={r.reload} />
+        <ErrorState message={r.error ?? tMusica('letra.servico_letras_nao_respondeu')} onRetry={r.reload} />
       ) : !letra ? (
-        <EmptyState title="Letra não encontrada" hint="Ninguém publicou ainda a letra desta faixa no LRCLIB." />
+        <EmptyState title={tMusica('letra.letra_nao_encontrada')} hint={tMusica('letra.ninguem_publicou_ainda_letra')} />
       ) : letra.instrumental && !letra.linhas.length ? (
-        <EmptyState title="Faixa instrumental" hint="Esta faixa não tem letra." />
+        <EmptyState title={tMusica('letra.faixa_instrumental')} hint={tMusica('letra.esta_faixa_nao_tem')} />
       ) : letra.linhas.length ? (
         <Linhas letra={letra} />
       ) : (
         <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: ESPACO.xs, paddingVertical: ESPACO.s }}>
-          <T size="apoio" muted>Letra sem tempos: não acompanha a música.</T>
+          <T size="apoio" muted>{tMusica('letra.letra_sem_tempos_nao')}</T>
           {letra.simples.map((l, i) => (l ? <T key={i} size="destaque" style={{ lineHeight: 26 }}>{l}</T> : <View key={i} style={{ height: ESPACO.m }} />))}
         </ScrollView>
       )}
-      {!!letra && <Attribution>{`Letra: LRCLIB, publicada pela comunidade.${r.source === 'cache' ? ' Cópia guardada no telefone.' : ''}`}</Attribution>}
+      {!!letra && <Attribution>{tMusica('letra.letra_lrclib_publicada_pela', { v: r.source === 'cache' ? tMusica('letra.copia_guardada_telefone') : '' })}</Attribution>}
     </Sheet>
   );
 }

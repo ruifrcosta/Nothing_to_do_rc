@@ -5,6 +5,7 @@ import { Attribution, Button, Card, Chip, Chips, Dot, Field, T } from '@nothing/
 import { sendEmailCode, signIn, signInWithCode, signUp } from '@nothing/services/neon';
 import { saveProfile, type Profile } from './backend';
 import { Avatar, ColourPicker, msgOf, validEmail } from './ui';
+import { tChat } from './i18n';
 // ---------------------------------------------------------------------------
 // Entrar, criar conta, código por email
 // ---------------------------------------------------------------------------
@@ -30,18 +31,18 @@ export function AuthForm({ onDone }: { onDone: () => void }) {
 
   const emailErr = email && !validEmail(email) ? 'Escreva um email completo, por exemplo nome@exemplo.com.' : null;
   const submit = () => {
-    if (!validEmail(email)) return setError('Escreva um email válido.');
+    if (!validEmail(email)) return setError(tChat('entrar.escreva_email_valido'));
     if (mode === 'entrar') {
-      if (!password) return setError('Escreva a palavra-passe.');
+      if (!password) return setError(tChat('entrar.escreva_palavra_passe'));
       return run(async () => { await signIn(email, password); onDone(); });
     }
     if (mode === 'criar') {
-      if (!name.trim()) return setError('Escreva o nome que quer mostrar.');
-      if (password.length < 8) return setError('A palavra-passe precisa de pelo menos 8 caracteres.');
+      if (!name.trim()) return setError(tChat('entrar.escreva_nome_quer_mostrar'));
+      if (password.length < 8) return setError(tChat('entrar.palavra_passe_precisa_pelo'));
       return run(async () => { await signUp(name.trim(), email, password); onDone(); });
     }
     if (!codeSent) return run(async () => { await sendEmailCode(email); setCodeSent(true); setInfo(`Enviámos um código para ${email.trim().toLowerCase()}. Pode demorar um minuto. Veja também a pasta de spam.`); });
-    if (code.trim().length < 4) return setError('Escreva o código que recebeu por email.');
+    if (code.trim().length < 4) return setError(tChat('entrar.escreva_codigo_recebeu_email'));
     return run(async () => { await signInWithCode(email, code); onDone(); });
   };
 
@@ -49,32 +50,32 @@ export function AuthForm({ onDone }: { onDone: () => void }) {
   return (
     <>
       <Card>
-        <Dot size={28}>Conversas</Dot>
-        <T muted size={14} style={{ marginTop: 8 }}>Mensagens entre pessoas que usam o FDAIE. Precisa de uma conta só para isto.</T>
+        <Dot size={28}>{tChat('entrar.conversas')}</Dot>
+        <T muted size={14} style={{ marginTop: 8 }}>{tChat('entrar.mensagens_entre_pessoas_usam')}</T>
       </Card>
       <Chips>
-        <Chip label="Entrar" active={mode === 'entrar'} onPress={() => switchMode('entrar')} />
-        <Chip label="Criar conta" active={mode === 'criar'} onPress={() => switchMode('criar')} />
-        <Chip label="Código por email" active={mode === 'codigo'} onPress={() => switchMode('codigo')} />
+        <Chip label={tChat('entrar.entrar')} active={mode === 'entrar'} onPress={() => switchMode('entrar')} />
+        <Chip label={tChat('entrar.criar_conta')} active={mode === 'criar'} onPress={() => switchMode('criar')} />
+        <Chip label={tChat('entrar.codigo_email')} active={mode === 'codigo'} onPress={() => switchMode('codigo')} />
       </Chips>
       <View style={{ gap: 12 }}>
-        {mode === 'criar' && <Field label="Nome" placeholder="Como quer aparecer" value={name} onChangeText={setName} maxLength={40} autoComplete="name" textContentType="name" returnKeyType="next" />}
-        <Field label="Correio electrónico" placeholder="nome@exemplo.com" value={email} onChangeText={(v) => { setEmail(v); setCodeSent(false); }} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" error={emailErr} returnKeyType={mode === 'codigo' ? 'send' : 'next'} onSubmitEditing={mode === 'codigo' ? submit : undefined} />
+        {mode === 'criar' && <Field label={tChat('entrar.nome')} placeholder={tChat('entrar.como_quer_aparecer')} value={name} onChangeText={setName} maxLength={40} autoComplete="name" textContentType="name" returnKeyType="next" />}
+        <Field label={tChat('entrar.correio_electronico')} placeholder="nome@exemplo.com" value={email} onChangeText={(v) => { setEmail(v); setCodeSent(false); }} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" error={emailErr} returnKeyType={mode === 'codigo' ? 'send' : 'next'} onSubmitEditing={mode === 'codigo' ? submit : undefined} />
         {mode !== 'codigo' && (
-          <Field label="Palavra-passe" placeholder={mode === 'criar' ? 'Pelo menos 8 caracteres' : 'A sua palavra-passe'} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false}
+          <Field label={tChat('entrar.palavra_passe')} placeholder={mode === 'criar' ? tChat('entrar.pelo_menos_8_caracteres') : tChat('entrar.sua_palavra_passe')} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false}
             autoComplete={mode === 'criar' ? 'new-password' : 'current-password'} textContentType={mode === 'criar' ? 'newPassword' : 'password'} returnKeyType="go" onSubmitEditing={submit} maxLength={128} />
         )}
         {mode === 'codigo' && codeSent && (
-          <Field label="Código" placeholder="Código de 6 algarismos" value={code} onChangeText={(v) => setCode(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={8} autoComplete="one-time-code" textContentType="oneTimeCode" returnKeyType="go" onSubmitEditing={submit} />
+          <Field label={tChat('entrar.codigo')} placeholder={tChat('entrar.codigo_6_algarismos')} value={code} onChangeText={(v) => setCode(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={8} autoComplete="one-time-code" textContentType="oneTimeCode" returnKeyType="go" onSubmitEditing={submit} />
         )}
         {!!error && <T size={14} accessibilityLiveRegion="polite">{error}</T>}
         {!!info && <T size={14} muted accessibilityLiveRegion="polite">{info}</T>}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Button label={busy ? 'Aguarde' : label} onPress={submit} disabled={busy} />
-          {mode === 'codigo' && codeSent && <Button kind="ghost" label="Enviar outro código" disabled={busy} onPress={() => { setCode(''); run(async () => { await sendEmailCode(email); setCodeSent(true); setInfo('Enviámos um código novo.'); }); }} />}
+          <Button label={busy ? tChat('entrar.aguarde') : label} onPress={submit} disabled={busy} />
+          {mode === 'codigo' && codeSent && <Button kind="ghost" label={tChat('entrar.enviar_outro_codigo')} disabled={busy} onPress={() => { setCode(''); run(async () => { await sendEmailCode(email); setCodeSent(true); setInfo('Enviámos um código novo.'); }); }} />}
         </View>
       </View>
-      <Attribution>O seu email não aparece a outras pessoas. Só o encontra quem o escrever por inteiro ou souber o seu código curto.</Attribution>
+      <Attribution>{tChat('entrar.seu_email_nao_aparece')}</Attribution>
     </>
   );
 }
@@ -85,7 +86,7 @@ export function ProfileForm({ initialName, initialColour, onSaved, onCancel }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const submit = async () => {
-    if (!name.trim()) return setError('Escreva um nome.');
+    if (!name.trim()) return setError(tChat('entrar.escreva_nome'));
     setBusy(true); setError('');
     try { onSaved(await saveProfile(name, colour)); } catch (e) { setError(msgOf(e, 'Não foi possível guardar o perfil. Tente de novo.')); } finally { setBusy(false); }
   };
@@ -94,17 +95,17 @@ export function ProfileForm({ initialName, initialColour, onSaved, onCancel }: {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         <Avatar name={name} colour={colour} size={64} />
         <View style={{ flex: 1 }}>
-          <T weight="700" numberOfLines={1}>{name.trim() || 'O seu nome'}</T>
-          <T size={13} muted>É assim que aparece nas conversas.</T>
+          <T weight="700" numberOfLines={1}>{name.trim() || tChat('entrar.seu_nome')}</T>
+          <T size={13} muted>{tChat('entrar.assim_aparece_nas_conversas')}</T>
         </View>
       </View>
-      <Field label="Nome" value={name} onChangeText={setName} maxLength={40} placeholder="Como quer aparecer" returnKeyType="done" onSubmitEditing={submit} counter />
-      <T size={13} weight="600" muted>Cor das iniciais</T>
+      <Field label={tChat('entrar.nome')} value={name} onChangeText={setName} maxLength={40} placeholder={tChat('entrar.como_quer_aparecer')} returnKeyType="done" onSubmitEditing={submit} counter />
+      <T size={13} weight="600" muted>{tChat('entrar.cor_iniciais')}</T>
       <ColourPicker value={colour} onChange={setColour} />
       {!!error && <T size={14} accessibilityLiveRegion="polite">{error}</T>}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Button label={busy ? 'A guardar' : 'Guardar'} onPress={submit} disabled={busy} />
-        {onCancel && <Button kind="ghost" label="Cancelar" onPress={onCancel} />}
+        <Button label={busy ? tChat('entrar.guardar') : tChat('entrar.guardar_2')} onPress={submit} disabled={busy} />
+        {onCancel && <Button kind="ghost" label={tChat('entrar.cancelar')} onPress={onCancel} />}
       </View>
     </View>
   );

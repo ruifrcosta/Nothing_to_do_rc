@@ -225,6 +225,12 @@ class PontoModule : Module() {
 
         Function("lastLocation") { Launcher.lastLocation(ctx) }
 
+        // Language resolved on the JavaScript side ("pt" or "en"), for text written from Kotlin (Lingua, docs/I18N.md).
+        Function("setAppLanguage") { lang: String ->
+            Lingua.set(ctx, lang)
+            true
+        }
+
         Function("setWidgetTheme") { dark: Boolean ->
             Ponto.setDark(ctx, dark)
             Ponto.refreshAll(ctx)

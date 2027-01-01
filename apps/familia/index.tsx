@@ -48,6 +48,7 @@ function FamiliaCard() {
 
 registerModule({
   id: 'family',
+  en: { title: "Family", tagline: "Together, with everyone's agreement" },
   title: 'Família',
   glyph: 'F',
   tagline: 'Juntos, com o acordo de todos',

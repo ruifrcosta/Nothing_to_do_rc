@@ -7,6 +7,7 @@ import {
   type AppParaCategoria, type CatId,
 } from './categorias';
 import { setArrumacao, useArrumacao } from './estado';
+import { tLauncher } from '../../i18n';
 
 /*
  * Folhas da gaveta por categorias: Mover para categoria (no menu de uma app), Gerir uma categoria (nome,
@@ -31,16 +32,16 @@ export function MoverFolha({ app, actual, onFechar }: { app: (AppParaCategoria &
     onFechar();
     if (c !== actual) {
       aviso(`${app.label} em ${nomeDa(c, a)}`, {
-        label: 'Desfazer',
+        label: tLauncher('gaveta_gerir.desfazer'),
         run: () => { setArrumacao((x) => ({ ...x, mover: antes ? { ...x.mover, [chaveDe(app)]: antes } : Object.fromEntries(Object.entries(x.mover).filter(([k]) => k !== chaveDe(app))) })).catch(() => {}); },
       });
     }
   };
   return (
-    <Sheet visible onClose={onFechar} title="Mover para categoria" subtitle={`${app.label}. A marcada com Automática é a que o FDAIE escolhe.`}>
+    <Sheet visible onClose={onFechar} title={tLauncher('gaveta_gerir.mover_categoria')} subtitle={tLauncher('gaveta_gerir.marcada_automatica_fdaie_escolhe', { appLabel: app.label })}>
       <ScrollView style={{ maxHeight: height * 0.6 }} keyboardShouldPersistTaps="handled">
         {CATEGORIAS.map((c) => (
-          <Row key={c.id} title={nomeDa(c.id, a)} value={c.id === auto ? 'Automática' : undefined} right={<Escolhida on={c.id === actual} />} onPress={() => escolher(c.id)} />
+          <Row key={c.id} title={nomeDa(c.id, a)} value={c.id === auto ? tLauncher('gaveta_gerir.automatica') : undefined} right={<Escolhida on={c.id === actual} />} onPress={() => escolher(c.id)} />
         ))}
       </ScrollView>
     </Sheet>
@@ -65,14 +66,14 @@ export function GerirCategoria({ id, onFechar, onTodas }: { id: CatId | null; on
     guardar();
     setArrumacao((x) => ({ ...x, escondidas: [...x.escondidas, id] })).catch(() => {});
     onFechar();
-    aviso(`${nomeDa(id, a)} escondida`, { label: 'Desfazer', run: () => { setArrumacao((x) => ({ ...x, escondidas: x.escondidas.filter((c) => c !== id) })).catch(() => {}); } });
+    aviso(`${nomeDa(id, a)} escondida`, { label: tLauncher('gaveta_gerir.desfazer'), run: () => { setArrumacao((x) => ({ ...x, escondidas: x.escondidas.filter((c) => c !== id) })).catch(() => {}); } });
   };
   return (
-    <Sheet visible onClose={() => { guardar(); onFechar(); }} title="Categoria" subtitle="As apps de uma categoria escondida continuam na lista de A a Z e na pesquisa.">
-      <Field label="Nome" value={nome} onChangeText={setNome} onSubmitEditing={guardar} onEndEditing={guardar} maxLength={30} returnKeyType="done" clearable accessibilityLabel="Nome da categoria" />
-      {a.nomes[id] && <Row title="Repor o nome" subtitle={nomeOriginal(id)} onPress={() => { setNome(nomeOriginal(id)); setArrumacao((x) => { const nomes = { ...x.nomes }; delete nomes[id]; return { ...x, nomes }; }).catch(() => {}); }} />}
-      <Row title="Esconder esta categoria" onPress={esconder} />
-      <Row title="Todas as categorias" subtitle="Ordem, nomes e categorias escondidas" onPress={() => { guardar(); onFechar(); onTodas(); }} />
+    <Sheet visible onClose={() => { guardar(); onFechar(); }} title={tLauncher('gaveta_gerir.categoria')} subtitle={tLauncher('gaveta_gerir.apps_categoria_escondida_continuam')}>
+      <Field label={tLauncher('gaveta_gerir.nome')} value={nome} onChangeText={setNome} onSubmitEditing={guardar} onEndEditing={guardar} maxLength={30} returnKeyType="done" clearable accessibilityLabel={tLauncher('gaveta_gerir.nome_categoria')} />
+      {a.nomes[id] && <Row title={tLauncher('gaveta_gerir.repor_nome')} subtitle={nomeOriginal(id)} onPress={() => { setNome(nomeOriginal(id)); setArrumacao((x) => { const nomes = { ...x.nomes }; delete nomes[id]; return { ...x, nomes }; }).catch(() => {}); }} />}
+      <Row title={tLauncher('gaveta_gerir.esconder_esta_categoria')} onPress={esconder} />
+      <Row title={tLauncher('gaveta_gerir.todas_categorias')} subtitle={tLauncher('gaveta_gerir.ordem_nomes_categorias_escondidas')} onPress={() => { guardar(); onFechar(); onTodas(); }} />
     </Sheet>
   );
 }
@@ -96,8 +97,8 @@ export function GerirCategorias({ aberta, onFechar, contagem }: { aberta: boolea
   };
   const seta = (rot: string) => <View style={{ transform: [{ rotate: rot }] }}><Chevron color={theme.ink} /></View>;
   return (
-    <Sheet visible onClose={() => { guardarNome(); onFechar(); }} title="Categorias da gaveta" subtitle="Muda logo, sem Aplicar. As apps não saem do telefone.">
-      <Segmented label="Ordem das categorias" options={[['uso', 'Pelo uso'], ['minha', 'A minha ordem']] as const} value={escolhida ? 'minha' : 'uso'}
+    <Sheet visible onClose={() => { guardarNome(); onFechar(); }} title={tLauncher('gaveta_gerir.categorias_gaveta')} subtitle={tLauncher('gaveta_gerir.muda_logo_sem_aplicar')}>
+      <Segmented label={tLauncher('gaveta_gerir.ordem_categorias')} options={[['uso', tLauncher('gaveta_gerir.pelo_uso')], ['minha', tLauncher('gaveta_gerir.minha_ordem')]] as const} value={escolhida ? 'minha' : 'uso'}
         onChange={(k) => setArrumacao({ ordem: k === 'minha' ? ordem : null }).catch(() => {})} />
       <ScrollView style={{ maxHeight: height * 0.52 }} keyboardShouldPersistTaps="handled">
         {ordem.map((id, i) => {
@@ -106,10 +107,10 @@ export function GerirCategorias({ aberta, onFechar, contagem }: { aberta: boolea
           if (aEditar === id) {
             return (
               <View key={id} style={{ gap: 8, paddingVertical: 8 }}>
-                <Field label={`Nome de ${nomeOriginal(id)}`} value={nome} onChangeText={setNome} onSubmitEditing={guardarNome} maxLength={30} autoFocus returnKeyType="done" clearable />
+                <Field label={tLauncher('gaveta_gerir.nome_2', { v: nomeOriginal(id) })} value={nome} onChangeText={setNome} onSubmitEditing={guardarNome} maxLength={30} autoFocus returnKeyType="done" clearable />
                 <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <View style={{ flex: 1 }}><Button kind="ghost" label="Cancelar" onPress={() => setAEditar(null)} /></View>
-                  <View style={{ flex: 1 }}><Button kind="solid" label="Guardar" onPress={guardarNome} /></View>
+                  <View style={{ flex: 1 }}><Button kind="ghost" label={tLauncher('gaveta_gerir.cancelar')} onPress={() => setAEditar(null)} /></View>
+                  <View style={{ flex: 1 }}><Button kind="solid" label={tLauncher('gaveta_gerir.guardar')} onPress={guardarNome} /></View>
                 </View>
               </View>
             );
@@ -117,26 +118,26 @@ export function GerirCategorias({ aberta, onFechar, contagem }: { aberta: boolea
           return (
             <View key={id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56 }}>
               <View style={{ flex: 1 }}>
-                <Row title={nomeDa(id, a)} subtitle={[a.nomes[id] ? nomeOriginal(id) : '', n !== undefined ? (n === 1 ? '1 app' : `${n} apps`) : ''].filter(Boolean).join('. ') || undefined}
-                  right={<View />} onPress={() => { setNome(nomeDa(id, a)); setAEditar(id); }} accessibilityHint="Toque para mudar o nome" />
+                <Row title={nomeDa(id, a)} subtitle={[a.nomes[id] ? nomeOriginal(id) : '', n !== undefined ? (n === 1 ? tLauncher('gaveta_gerir.1_app') : `${n} apps`) : ''].filter(Boolean).join('. ') || undefined}
+                  right={<View />} onPress={() => { setNome(nomeDa(id, a)); setAEditar(id); }} accessibilityHint={tLauncher('gaveta_gerir.toque_mudar_nome')} />
               </View>
               {escolhida && (
                 <>
-                  <IconButton label={`Subir ${nomeDa(id, a)}`} size={36} kind="nu" disabled={i === 0} haptic="select" onPress={() => setArrumacao({ ordem: moverNaOrdem(ordem, id, -1) }).catch(() => {})}>{seta('-90deg')}</IconButton>
-                  <IconButton label={`Descer ${nomeDa(id, a)}`} size={36} kind="nu" disabled={i === ordem.length - 1} haptic="select" onPress={() => setArrumacao({ ordem: moverNaOrdem(ordem, id, 1) }).catch(() => {})}>{seta('90deg')}</IconButton>
+                  <IconButton label={tLauncher('gaveta_gerir.subir', { v: nomeDa(id, a) })} size={36} kind="nu" disabled={i === 0} haptic="select" onPress={() => setArrumacao({ ordem: moverNaOrdem(ordem, id, -1) }).catch(() => {})}>{seta('-90deg')}</IconButton>
+                  <IconButton label={tLauncher('gaveta_gerir.descer', { v: nomeDa(id, a) })} size={36} kind="nu" disabled={i === ordem.length - 1} haptic="select" onPress={() => setArrumacao({ ordem: moverNaOrdem(ordem, id, 1) }).catch(() => {})}>{seta('90deg')}</IconButton>
                 </>
               )}
-              <Switch label={`Mostrar ${nomeDa(id, a)}`} value={vis} onValueChange={(v) => { setArrumacao((x) => ({ ...x, escondidas: v ? x.escondidas.filter((c) => c !== id) : [...x.escondidas, id] })).catch(() => {}); }} />
+              <Switch label={tLauncher('gaveta_gerir.mostrar', { v: nomeDa(id, a) })} value={vis} onValueChange={(v) => { setArrumacao((x) => ({ ...x, escondidas: v ? x.escondidas.filter((c) => c !== id) : [...x.escondidas, id] })).catch(() => {}); }} />
             </View>
           );
         })}
       </ScrollView>
-      <T size="nota" muted>Toque no nome para o mudar. Apps movidas à mão: {Object.keys(a.mover).length}.</T>
-      <Row title="Repor as categorias" subtitle="Nomes, ordem, categorias escondidas e apps movidas voltam ao de origem" destructive
+      <T size="nota" muted>{tLauncher('gaveta_gerir.toque_nome_mudar_apps', { length: Object.keys(a.mover).length })}</T>
+      <Row title={tLauncher('gaveta_gerir.repor_categorias')} subtitle={tLauncher('gaveta_gerir.nomes_ordem_categorias_escondidas')} destructive
         onPress={() => {
           const antes = a;
           setArrumacao((x) => ({ ...x, mover: {}, nomes: {}, escondidas: [], ordem: null })).catch(() => {});
-          aviso('Categorias repostas', { label: 'Desfazer', run: () => { setArrumacao(antes).catch(() => {}); } });
+          aviso(tLauncher('gaveta_gerir.categorias_repostas'), { label: tLauncher('gaveta_gerir.desfazer'), run: () => { setArrumacao(antes).catch(() => {}); } });
         }} />
     </Sheet>
   );

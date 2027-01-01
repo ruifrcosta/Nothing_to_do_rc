@@ -7,6 +7,7 @@ import { createReminder, removeReminder } from './reminders';
 import { useHealth } from '../health/connect';
 import { sourceName } from '../health/sources';
 import { KEYS, QUALITY, WEEKDAY_ABBR, addDays, dayKey, fmtClock, fmtDay, fmtDuration, nightMinutes, parseDay, todayKey, uid, useSettings, useStored, type Night } from './store';
+import { tSaude } from '../i18n';
 
 export function useNights() {
   const [nights, setNights] = useStored<Night[]>(KEYS.sleep, []);
@@ -59,9 +60,9 @@ export function SleepScreen() {
     tap('success');
     setEditing(null);
   };
-  const removeNight = (n: Night) => alerta('Apagar registo', `Apagar a noite de ${fmtDay(n.day)}?`, [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: 'Apagar', style: 'destructive', onPress: () => setNights(nights.filter((x) => x.id !== n.id)) },
+  const removeNight = (n: Night) => alerta(tSaude('wellbeing_sleep.apagar_registo'), tSaude('wellbeing_sleep.apagar_noite', { v: fmtDay(n.day) }), [
+    { text: tSaude('wellbeing_sleep.cancelar'), style: 'cancel' },
+    { text: tSaude('wellbeing_sleep.apagar'), style: 'destructive', onPress: () => setNights(nights.filter((x) => x.id !== n.id)) },
   ]);
 
   const setWindDown = async (minutes: number) => {
@@ -89,56 +90,56 @@ export function SleepScreen() {
   };
 
   return (
-    <Screen title="Sono">
+    <Screen title={tSaude('wellbeing_sleep.sono')}>
       <Card style={{ paddingVertical: 24 }}>
-        <T size={13} weight="600" style={{ color: theme.accent }}>{last ? 'Esta noite' : 'Rotina'}</T>
+        <T size={13} weight="600" style={{ color: theme.accent }}>{last ? tSaude('wellbeing_sleep.esta_noite') : tSaude('wellbeing_sleep.rotina')}</T>
         {last ? (
           <>
             <Dot size={40} style={{ marginTop: 8 }}>{fmtDuration(nightMinutes(last.bed, last.wake))}</Dot>
-            <T muted size={14}>{`${fmtClock(last.bed)} até ${fmtClock(last.wake)}. ${QUALITY[last.quality - 1] ?? ''}.`}</T>
+            <T muted size={14}>{tSaude('wellbeing_sleep.ate', { v: fmtClock(last.bed), v2: fmtClock(last.wake), v3: QUALITY[last.quality - 1] ?? '' })}</T>
           </>
         ) : (
           <>
             <Dot size={40} style={{ marginTop: 8 }}>{`${fmtClock(settings.bedtime)} a ${fmtClock(settings.wake)}`}</Dot>
-            <T muted size={14}>{`Meta de ${fmtDuration(nightMinutes(settings.bedtime, settings.wake))} por noite.`}</T>
+            <T muted size={14}>{tSaude('wellbeing_sleep.meta_noite', { v: fmtDuration(nightMinutes(settings.bedtime, settings.wake)) })}</T>
           </>
         )}
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 20 }}>
-          <Button kind={last ? 'ghost' : 'accent'} label={last ? 'Corrigir registo' : 'Registar a noite'} onPress={startLog} style={{ flex: 1 }} />
-          <Button kind="ghost" label="Rotina" onPress={() => setRoutineOpen(true)} style={{ flex: 1 }} />
+          <Button kind={last ? 'ghost' : 'accent'} label={last ? tSaude('wellbeing_sleep.corrigir_registo') : tSaude('wellbeing_sleep.registar_noite')} onPress={startLog} style={{ flex: 1 }} />
+          <Button kind="ghost" label={tSaude('wellbeing_sleep.rotina')} onPress={() => setRoutineOpen(true)} style={{ flex: 1 }} />
         </View>
       </Card>
 
       {!last && watch && (
         <Card style={{ gap: 8 }}>
-          <T size={12} muted weight="600">{`Do relógio, ${sourceName(watch.source)}`}</T>
-          <T size={16}>{`${fmtDuration((watch.end - watch.start) / 60000)}, das ${fmtClock(new Date(watch.start).getHours() * 60 + new Date(watch.start).getMinutes())} às ${fmtClock(new Date(watch.end).getHours() * 60 + new Date(watch.end).getMinutes())}.`}</T>
-          <Button label="Guardar no registo e dar a qualidade" onPress={() => { const n = fromWatch(); if (n) setEditing(n); }} />
+          <T size={12} muted weight="600">{tSaude('wellbeing_sleep.relogio', { v: sourceName(watch.source) })}</T>
+          <T size={16}>{tSaude('wellbeing_sleep.das_as', { v: fmtDuration((watch.end - watch.start) / 60000), v2: fmtClock(new Date(watch.start).getHours() * 60 + new Date(watch.start).getMinutes()), v3: fmtClock(new Date(watch.end).getHours() * 60 + new Date(watch.end).getMinutes()) })}</T>
+          <Button label={tSaude('wellbeing_sleep.guardar_registo_dar_qualidade')} onPress={() => { const n = fromWatch(); if (n) setEditing(n); }} />
         </Card>
       )}
 
-      <SectionTitle>Última semana</SectionTitle>
+      <SectionTitle>{tSaude('wellbeing_sleep.ultima_semana')}</SectionTitle>
       <Bars data={bars} goal={nightMinutes(settings.bedtime, settings.wake) / 60} format={(h) => (h ? fmtDuration(h * 60) : 'sem registo')} />
-      <T size={13} muted>{avg ? `Média: ${fmtDuration(avg.minutes)} por noite, qualidade ${QUALITY[Math.round(avg.quality) - 1]?.toLowerCase() ?? ''} (${avg.count} ${avg.count === 1 ? 'noite' : 'noites'}).` : Object.keys(hc.days).length ? 'As barras sem registo mostram o sono lido do relógio.' : 'Registe as noites para ver a média semanal.'}</T>
+      <T size={13} muted>{avg ? tSaude('wellbeing_sleep.media_noite_qualidade', { v: fmtDuration(avg.minutes), v2: QUALITY[Math.round(avg.quality) - 1]?.toLowerCase() ?? '', avgCount: avg.count, v3: avg.count === 1 ? 'noite' : 'noites' }) : Object.keys(hc.days).length ? tSaude('wellbeing_sleep.barras_sem_registo_mostram') : tSaude('wellbeing_sleep.registe_noites_ver_media')}</T>
 
-      <SectionTitle>Abrandar antes de deitar</SectionTitle>
+      <SectionTitle>{tSaude('wellbeing_sleep.abrandar_antes_deitar')}</SectionTitle>
       <Chips>
-        {[0, 15, 30, 45, 60].map((m) => <Chip key={m} label={m === 0 ? 'Sem lembrete' : `${m} min antes`} active={settings.windDown === m} onPress={() => { if (!busy) setWindDown(m); }} />)}
+        {[0, 15, 30, 45, 60].map((m) => <Chip key={m} label={m === 0 ? tSaude('wellbeing_sleep.sem_lembrete') : tSaude('wellbeing_sleep.min_antes', { m })} active={settings.windDown === m} onPress={() => { if (!busy) setWindDown(m); }} />)}
       </Chips>
-      <T size={13} muted>{settings.windDown ? `Alerta às ${fmtClock(settings.bedtime - settings.windDown)}, todos os dias, pelo calendário do telefone.` : 'Um alerta diário para pousar o telefone e preparar o descanso.'}</T>
+      <T size={13} muted>{settings.windDown ? tSaude('wellbeing_sleep.alerta_todos_dias_pelo', { v: fmtClock(settings.bedtime - settings.windDown) }) : tSaude('wellbeing_sleep.alerta_diario_pousar_telefone')}</T>
       {!!error && <T size={14}>{error}</T>}
 
-      <SectionTitle>Noites</SectionTitle>
-      {nights.length === 0 ? <EmptyState title="Ainda sem noites registadas" hint="Registe de manhã a hora a que se deitou e acordou." /> : (
+      <SectionTitle>{tSaude('wellbeing_sleep.noites')}</SectionTitle>
+      {nights.length === 0 ? <EmptyState title={tSaude('wellbeing_sleep.ainda_sem_noites_registadas')} hint={tSaude('wellbeing_sleep.registe_manha_hora_deitou')} /> : (
         <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
           {nights.slice(0, 30).map((n) => (
-            <Row key={n.id} title={fmtDay(n.day)} subtitle={`${fmtClock(n.bed)} até ${fmtClock(n.wake)}${n.note ? `. ${n.note}` : ''}`}
+            <Row key={n.id} title={fmtDay(n.day)} subtitle={tSaude('wellbeing_sleep.ate_2', { v: fmtClock(n.bed), v2: fmtClock(n.wake), v3: n.note ? `. ${n.note}` : '' })}
               right={<View style={{ alignItems: 'flex-end', gap: 8 }}><T size={15} weight="600">{fmtDuration(nightMinutes(n.bed, n.wake))}</T><LevelDots level={n.quality} size={6} /></View>}
               onPress={() => setEditing(n)} onLongPress={() => removeNight(n)} />
           ))}
         </Card>
       )}
-      {nights.length > 0 && <T size={12} muted>Toque para corrigir. Mantenha premido para apagar.</T>}
+      {nights.length > 0 && <T size={12} muted>{tSaude('wellbeing_sleep.toque_corrigir_mantenha_premido')}</T>}
 
       <NightSheet night={editing} onClose={() => setEditing(null)} onSave={saveNight} />
       <RoutineSheet open={routineOpen} bed={settings.bedtime} wake={settings.wake} onClose={() => setRoutineOpen(false)} onSave={saveRoutine} />
@@ -153,22 +154,22 @@ function NightSheet({ night, onClose, onSave }: { night: Night | null; onClose: 
     <Sheet visible={!!night} onClose={onClose}>
       {n && (
         <View style={{ gap: 16 }}>
-          <Dot size={22}>{n.day === todayKey() ? 'Noite passada' : `Noite até ${fmtDay(n.day)}`}</Dot>
+          <Dot size={22}>{n.day === todayKey() ? tSaude('wellbeing_sleep.noite_passada') : tSaude('wellbeing_sleep.noite_ate', { v: fmtDay(n.day) })}</Dot>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Chip label="Hoje" active={n.day === todayKey()} onPress={() => setN({ ...n, day: todayKey() })} />
-            <Chip label="Ontem" active={n.day === dayKey(addDays(new Date(), -1))} onPress={() => setN({ ...n, day: dayKey(addDays(new Date(), -1)) })} />
+            <Chip label={tSaude('wellbeing_sleep.hoje')} active={n.day === todayKey()} onPress={() => setN({ ...n, day: todayKey() })} />
+            <Chip label={tSaude('wellbeing_sleep.ontem')} active={n.day === dayKey(addDays(new Date(), -1))} onPress={() => setN({ ...n, day: dayKey(addDays(new Date(), -1)) })} />
           </View>
-          <T muted size={14}>Deitou-se</T>
-          <Stepper value={n.bed} onChange={(bed) => setN({ ...n, bed })} step={15} min={0} max={1425} format={fmtClock} label="Hora de deitar" />
-          <T muted size={14}>Acordou</T>
-          <Stepper value={n.wake} onChange={(wake) => setN({ ...n, wake })} step={15} min={0} max={1425} format={fmtClock} label="Hora de acordar" />
-          <T size={14}>{`Dormiu cerca de ${fmtDuration(nightMinutes(n.bed, n.wake))}.`}</T>
-          <T muted size={14}>Qualidade</T>
+          <T muted size={14}>{tSaude('wellbeing_sleep.deitou')}</T>
+          <Stepper value={n.bed} onChange={(bed) => setN({ ...n, bed })} step={15} min={0} max={1425} format={fmtClock} label={tSaude('wellbeing_sleep.hora_deitar')} />
+          <T muted size={14}>{tSaude('wellbeing_sleep.acordou')}</T>
+          <Stepper value={n.wake} onChange={(wake) => setN({ ...n, wake })} step={15} min={0} max={1425} format={fmtClock} label={tSaude('wellbeing_sleep.hora_acordar')} />
+          <T size={14}>{tSaude('wellbeing_sleep.dormiu_cerca', { v: fmtDuration(nightMinutes(n.bed, n.wake)) })}</T>
+          <T muted size={14}>{tSaude('wellbeing_sleep.qualidade')}</T>
           <LevelPicker value={n.quality} onChange={(quality) => setN({ ...n, quality })} names={QUALITY} />
-          <Field value={n.note ?? ''} onChangeText={(note) => setN({ ...n, note })} placeholder="Nota (opcional)" maxLength={80} />
+          <Field value={n.note ?? ''} onChangeText={(note) => setN({ ...n, note })} placeholder={tSaude('wellbeing_sleep.nota_opcional')} maxLength={80} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button kind="ghost" label="Cancelar" onPress={onClose} style={{ flex: 1 }} />
-            <Button label="Guardar" onPress={() => onSave({ ...n, note: n.note?.trim() || undefined })} style={{ flex: 1 }} />
+            <Button kind="ghost" label={tSaude('wellbeing_sleep.cancelar')} onPress={onClose} style={{ flex: 1 }} />
+            <Button label={tSaude('wellbeing_sleep.guardar')} onPress={() => onSave({ ...n, note: n.note?.trim() || undefined })} style={{ flex: 1 }} />
           </View>
         </View>
       )}
@@ -183,15 +184,15 @@ function RoutineSheet({ open, bed, wake, onClose, onSave }: { open: boolean; bed
   return (
     <Sheet visible={open} onClose={onClose}>
       <View style={{ gap: 16 }}>
-        <Dot size={22}>Rotina</Dot>
-        <T muted size={14}>Deitar</T>
-        <Stepper value={b} onChange={setB} step={15} min={0} max={1425} format={fmtClock} label="Hora de deitar" />
-        <T muted size={14}>Acordar</T>
-        <Stepper value={w} onChange={setW} step={15} min={0} max={1425} format={fmtClock} label="Hora de acordar" />
-        <T size={14}>{`Meta: ${fmtDuration(nightMinutes(b, w))} por noite.`}</T>
+        <Dot size={22}>{tSaude('wellbeing_sleep.rotina')}</Dot>
+        <T muted size={14}>{tSaude('wellbeing_sleep.deitar')}</T>
+        <Stepper value={b} onChange={setB} step={15} min={0} max={1425} format={fmtClock} label={tSaude('wellbeing_sleep.hora_deitar')} />
+        <T muted size={14}>{tSaude('wellbeing_sleep.acordar')}</T>
+        <Stepper value={w} onChange={setW} step={15} min={0} max={1425} format={fmtClock} label={tSaude('wellbeing_sleep.hora_acordar')} />
+        <T size={14}>{tSaude('wellbeing_sleep.meta_noite_2', { v: fmtDuration(nightMinutes(b, w)) })}</T>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button kind="ghost" label="Cancelar" onPress={onClose} style={{ flex: 1 }} />
-          <Button label="Guardar" onPress={() => onSave(b, w)} style={{ flex: 1 }} />
+          <Button kind="ghost" label={tSaude('wellbeing_sleep.cancelar')} onPress={onClose} style={{ flex: 1 }} />
+          <Button label={tSaude('wellbeing_sleep.guardar')} onPress={() => onSave(b, w)} style={{ flex: 1 }} />
         </View>
       </View>
     </Sheet>

@@ -9,21 +9,23 @@ import { refreshFonte, useTick } from '../base';
 import { usePlace, useSky } from '../dados';
 import { daysToFullMoon, dayProgress, moonPhase, sunTimes } from '../astro';
 import { BigNum, Icon, Invite, Label, Tap } from '../primitivos';
+import { tLauncher } from '../../../i18n';
+import { formatTime } from '@nothing/core/i18n';
 
 /*
  * Tempo e céu: tempo actual com as próximas horas (Open-Meteo, a fonte que o NOTHING já usa), nascer e pôr do
  * sol e fase da lua, calculados no telefone sem rede.
  */
 
-const hm = (t: number) => new Date(t).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+const hm = (t: number) => formatTime(new Date(t));
 
 const TempoHoras = memo(function TempoHoras({ w, h, width, height, theme }: WProps) {
   const sky = useSky();
   const { go } = useNav();
   if (!sky.value) {
     return sky.error
-      ? <Invite title="Tempo indisponível" hint="Toque para tentar de novo." icon="sol" compact={w < 2} onPress={() => refreshFonte('tempo')} />
-      : <View style={{ flex: 1, padding: 16 }}><T muted size={13}>A ler o tempo</T></View>;
+      ? <Invite title={tLauncher('w_ceu.tempo_indisponivel')} hint={tLauncher('w_ceu.toque_tentar_novo')} icon="sol" compact={w < 2} onPress={() => refreshFonte('tempo')} />
+      : <View style={{ flex: 1, padding: 16 }}><T muted size={13}>{tLauncher('w_ceu.ler_tempo')}</T></View>;
   }
   const { now, hours, place } = sky.value;
   const t = Math.min(height * (h >= 2 ? 0.3 : 0.5), width * (w >= 2 ? 0.24 : 0.4));
@@ -32,12 +34,12 @@ const TempoHoras = memo(function TempoHoras({ w, h, width, height, theme }: WPro
   const temps = shown.map((x) => x.temp);
   const lo = Math.min(...temps), hi = Math.max(...temps);
   return (
-    <Tap onPress={() => go('assistant')} label={`${place.approximate ? place.label : 'Aqui'}: ${Math.round(now.temp)} graus, ${describe(now.code)}`} style={{ padding: 16, justifyContent: 'space-between' }}>
+    <Tap onPress={() => go('assistant')} label={tLauncher('w_ceu.graus', { v: place.approximate ? place.label : tLauncher('w_ceu.aqui'), Math: Math.round(now.temp), v2: describe(now.code) })} style={{ padding: 16, justifyContent: 'space-between' }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <View><Label>{place.approximate ? place.label : 'Aqui'}</Label><BigNum value={`${Math.round(now.temp)}°`} size={t} /></View>
+        <View><Label>{place.approximate ? place.label : tLauncher('w_ceu.aqui')}</Label><BigNum value={`${Math.round(now.temp)}°`} size={t} /></View>
         <View style={{ alignItems: 'flex-end', flexShrink: 1 }}>
           <T size={13} numberOfLines={1}>{describe(now.code)}</T>
-          <T size={11} muted>{`Máx. ${Math.round(now.max)}°, mín. ${Math.round(now.min)}°`}</T>
+          <T size={11} muted>{tLauncher('w_ceu.max_min', { Math: Math.round(now.max), Math2: Math.round(now.min) })}</T>
         </View>
       </View>
       {h >= 2 && shown.length > 0 && (
@@ -76,11 +78,11 @@ const Lua = memo(function Lua({ w, height }: WProps) {
   const m = moonPhase(now);
   const d = Math.min(height - 28, 56);
   return (
-    <View accessible accessibilityLabel={`${m.name}, ${Math.round(m.illumination * 100)} por cento iluminada`} style={{ flex: 1, padding: 12, flexDirection: w >= 2 ? 'row' : 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+    <View accessible accessibilityLabel={tLauncher('w_ceu.cento_iluminada', { mName: m.name, Math: Math.round(m.illumination * 100) })} style={{ flex: 1, padding: 12, flexDirection: w >= 2 ? 'row' : 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
       <MoonDisc size={d} fraction={m.fraction} />
       <View style={{ alignItems: w >= 2 ? 'flex-start' : 'center', flexShrink: 1 }}>
         <T size={w >= 2 ? 14 : 11} weight="600" numberOfLines={1}>{m.name}</T>
-        {w >= 2 && <T size={11} muted numberOfLines={1}>{`${Math.round(m.illumination * 100)}% iluminada, cheia em ${String(daysToFullMoon(now)).replace('.', ',')} dias`}</T>}
+        {w >= 2 && <T size={11} muted numberOfLines={1}>{tLauncher('w_ceu.iluminada_cheia_dias', { Math: Math.round(m.illumination * 100), v: String(daysToFullMoon(now)).replace('.', ',') })}</T>}
       </View>
     </View>
   );
@@ -97,7 +99,7 @@ const SolLua = memo(function SolLua(p: WProps) {
   const arcW = width - 28;
   if (w >= 2 && h < 2) {
     return (
-      <View accessible accessibilityLabel={`Nascer do sol às ${s.sunrise ? hm(s.sunrise) : 'sem nascer'}, pôr às ${s.sunset ? hm(s.sunset) : 'sem pôr'}. ${m.name}`} style={{ flex: 1, padding: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <View accessible accessibilityLabel={tLauncher('w_ceu.nascer_sol', { v: s.sunrise ? hm(s.sunrise) : tLauncher('w_ceu.sem_nascer'), v2: s.sunset ? hm(s.sunset) : tLauncher('w_ceu.sem'), mName: m.name })} style={{ flex: 1, padding: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="sol" size={16} color={theme.accent} /><T size={13} weight="600">{s.sunrise ? hm(s.sunrise) : '--'}</T></View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="lua" size={16} /><T size={13} weight="600">{s.sunset ? hm(s.sunset) : '--'}</T></View>
         {w >= 4 && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><MoonDisc size={16} fraction={m.fraction} /><T size={12} muted>{m.name}</T></View>}
@@ -106,8 +108,8 @@ const SolLua = memo(function SolLua(p: WProps) {
   }
   if (w < 2) return <Lua {...p} />;
   return (
-    <View accessible accessibilityLabel={`Nascer do sol às ${s.sunrise ? hm(s.sunrise) : 'sem nascer'}, pôr às ${s.sunset ? hm(s.sunset) : 'sem pôr'}. ${m.name}`} style={{ flex: 1, padding: 16, justifyContent: 'space-between' }}>
-      <Label accent>Sol e lua</Label>
+    <View accessible accessibilityLabel={tLauncher('w_ceu.nascer_sol', { v: s.sunrise ? hm(s.sunrise) : tLauncher('w_ceu.sem_nascer'), v2: s.sunset ? hm(s.sunset) : tLauncher('w_ceu.sem'), mName: m.name })} style={{ flex: 1, padding: 16, justifyContent: 'space-between' }}>
+      <Label accent>{tLauncher('w_ceu.sol_lua')}</Label>
       <View style={{ height: arcW / 3.2, justifyContent: 'flex-end' }}>
         <View style={{ height: arcW / 3.2, width: arcW, borderTopLeftRadius: arcW, borderTopRightRadius: arcW, borderWidth: 1, borderBottomWidth: 0, borderColor: theme.line, borderStyle: 'dashed' }} />
         {prog !== null && (() => {
@@ -118,16 +120,16 @@ const SolLua = memo(function SolLua(p: WProps) {
         })()}
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <View><T size={11} muted>Nascer</T><T size={14} weight="600">{s.sunrise ? hm(s.sunrise) : '--'}</T></View>
+        <View><T size={11} muted>{tLauncher('w_ceu.nascer')}</T><T size={14} weight="600">{s.sunrise ? hm(s.sunrise) : '--'}</T></View>
         <MoonDisc size={22} fraction={m.fraction} />
-        <View style={{ alignItems: 'flex-end' }}><T size={11} muted>Pôr</T><T size={14} weight="600">{s.sunset ? hm(s.sunset) : '--'}</T></View>
+        <View style={{ alignItems: 'flex-end' }}><T size={11} muted>{tLauncher('w_ceu.por')}</T><T size={14} weight="600">{s.sunset ? hm(s.sunset) : '--'}</T></View>
       </View>
     </View>
   );
 });
 
 export function registerCeu() {
-  registerWidget({ type: 'tempo-horas', label: 'Tempo por horas', family: 'tempo', sizes: ['1x1', '2x1', '2x2', '4x2'], defaultSize: '4x2', render: TempoHoras, heavy: true, description: 'Agora e as próximas horas, com máxima e mínima.', keywords: ['meteorologia', 'previsão', 'chuva'], apps: ['assistant'] });
-  registerWidget({ type: 'sol-lua', label: 'Sol e lua', family: 'tempo', sizes: ['1x1', '2x1', '4x1', '2x2', '4x2'], defaultSize: '2x2', render: SolLua, heavy: true, description: 'Arco do sol do dia, nascer, pôr e a lua de hoje. Calculado no telefone.', keywords: ['nascer', 'pôr do sol', 'luz'] });
-  registerWidget({ type: 'lua', label: 'Fase da lua', family: 'tempo', sizes: ['1x1', '2x1'], defaultSize: '2x1', render: Lua, description: 'Fase e iluminação da lua, sem rede.', keywords: ['lua cheia', 'lua nova'] });
+  registerWidget({ type: 'tempo-horas', get label() { return tLauncher('w_ceu.tempo_horas'); }, family: 'tempo', sizes: ['1x1', '2x1', '2x2', '4x2'], defaultSize: '4x2', render: TempoHoras, heavy: true, get description() { return tLauncher('w_ceu.agora_proximas_horas_maxima'); }, keywords: ['meteorologia', tLauncher('w_ceu.previsao'), 'chuva'], apps: ['assistant'] });
+  registerWidget({ type: 'sol-lua', get label() { return tLauncher('w_ceu.sol_lua'); }, family: 'tempo', sizes: ['1x1', '2x1', '4x1', '2x2', '4x2'], defaultSize: '2x2', render: SolLua, heavy: true, get description() { return tLauncher('w_ceu.arco_sol_dia_nascer'); }, keywords: ['nascer', tLauncher('w_ceu.sol'), 'luz'] });
+  registerWidget({ type: 'lua', get label() { return tLauncher('w_ceu.fase_lua'); }, family: 'tempo', sizes: ['1x1', '2x1'], defaultSize: '2x1', render: Lua, get description() { return tLauncher('w_ceu.fase_iluminacao_lua_sem'); }, keywords: [tLauncher('w_ceu.lua_cheia'), tLauncher('w_ceu.lua_nova')] });
 }

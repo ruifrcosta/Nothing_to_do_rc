@@ -8,6 +8,7 @@ import { WEEKDAY_ABBR, addDays, dayKey, fmtInt, pad2, saveStepsHistory, useSetti
 import { useNav } from '@nothing/core/nav';
 import { isConnected, useHealth } from '../health/connect';
 import { bestSteps, sourcesText } from '../health/sources';
+import { tSaude } from '../i18n';
 
 export type StepsState = { status: 'loading' | 'ok' | 'none' | 'permission' | 'unsupported' | 'error'; info: StepInfo | null; read: StepRead | null };
 
@@ -84,74 +85,74 @@ export function StepsScreen() {
   const partial = since && (since.getHours() > 0 || since.getMinutes() > 0) && dayKey(since) === dayKey(new Date());
 
   let body: React.ReactNode = null;
-  if (steps.status === 'loading' && !showRing) body = <Loading label="A ler o sensor de passos" />;
+  if (steps.status === 'loading' && !showRing) body = <Loading label={tSaude('wellbeing_steps.ler_sensor_passos')} />;
   else if (steps.status === 'unsupported' && !showRing) {
     body = (
       <Card style={{ paddingVertical: 24 }}>
-        <Dot size={24}>Só no telefone Android</Dot>
-        <T muted size={14} style={{ marginTop: 8 }}>A contagem de passos usa o sensor do telefone e só existe na app Android instalada.</T>
+        <Dot size={24}>{tSaude('wellbeing_steps.so_telefone_android')}</Dot>
+        <T muted size={14} style={{ marginTop: 8 }}>{tSaude('wellbeing_steps.contagem_passos_usa_sensor')}</T>
       </Card>
     );
   } else if (steps.status === 'none' && !showRing) {
     body = (
       <Card style={{ paddingVertical: 24 }}>
-        <Dot size={24}>Sem sensor de passos</Dot>
-        <T muted size={14} style={{ marginTop: 8 }}>Este telefone não tem contador nem detector de passos, por isso a app não consegue contar os passos.</T>
+        <Dot size={24}>{tSaude('wellbeing_steps.sem_sensor_passos')}</Dot>
+        <T muted size={14} style={{ marginTop: 8 }}>{tSaude('wellbeing_steps.este_telefone_nao_tem')}</T>
       </Card>
     );
   } else if (steps.status === 'permission' && !showRing) {
     body = (
       <Card style={{ paddingVertical: 24 }}>
-        <Dot size={24}>Falta autorização</Dot>
+        <Dot size={24}>{tSaude('wellbeing_steps.falta_autorizacao')}</Dot>
         <T muted size={14} style={{ marginTop: 8 }}>
-          {blocked ? 'O Android já não mostra o pedido. Abra as definições da app, Autorizações, Actividade física, e escolha Permitir.' : 'Para ler os passos, o Android pede autorização de actividade física.'}
+          {blocked ? tSaude('wellbeing_steps.android_ja_nao_mostra') : tSaude('wellbeing_steps.ler_passos_android_pede')}
         </T>
-        <Button kind="accent" label={blocked ? 'Abrir definições da app' : 'Dar autorização'} onPress={() => (blocked ? Linking.openSettings().catch(() => {}) : ask())} style={{ marginTop: 16 }} />
+        <Button kind="accent" label={blocked ? tSaude('wellbeing_steps.abrir_definicoes_app') : tSaude('wellbeing_steps.dar_autorizacao')} onPress={() => (blocked ? Linking.openSettings().catch(() => {}) : ask())} style={{ marginTop: 16 }} />
       </Card>
     );
   } else if (steps.status === 'error' && !showRing) {
     body = (
       <Card style={{ paddingVertical: 24 }}>
-        <Dot size={24}>Leitura falhou</Dot>
-        <T muted size={14} style={{ marginTop: 8 }}>O sensor de passos não respondeu. Tente de novo dentro de alguns segundos.</T>
-        <Button label="Tentar de novo" onPress={steps.refresh} style={{ marginTop: 16 }} />
+        <Dot size={24}>{tSaude('wellbeing_steps.leitura_falhou')}</Dot>
+        <T muted size={14} style={{ marginTop: 8 }}>{tSaude('wellbeing_steps.sensor_passos_nao_respondeu')}</T>
+        <Button label={tSaude('wellbeing_steps.tentar_novo')} onPress={steps.refresh} style={{ marginTop: 16 }} />
       </Card>
     );
   } else {
     body = (
       <Card style={{ alignItems: 'center', paddingVertical: 28 }}>
-        <DotRing value={goal ? today / goal : 0} size={210} label={`${fmtInt(today)} passos de ${fmtInt(goal)}`}>
+        <DotRing value={goal ? today / goal : 0} size={210} label={tSaude('wellbeing_steps.passos', { v: fmtInt(today), v2: fmtInt(goal) })}>
           <CountUp value={today} dot size={36} />
-          <T muted size={13}>{`de ${fmtInt(goal)} passos`}</T>
+          <T muted size={13}>{tSaude('wellbeing_steps.passos_2', { v: fmtInt(goal) })}</T>
         </DotRing>
         <T size={14} muted style={{ marginTop: 12, textAlign: 'center' }}>
-          {today >= goal ? 'Meta de hoje cumprida.' : `Faltam ${fmtInt(goal - today)} passos.`}
-          {best.from === 'relógio' ? ` Contagem do relógio (${sourcesText(hc.sources) || 'Health Connect'}).` : partial && since ? ` A contar desde as ${pad2(since.getHours())}:${pad2(since.getMinutes())}.` : ''}
+          {today >= goal ? tSaude('wellbeing_steps.meta_hoje_cumprida') : tSaude('wellbeing_steps.faltam_passos', { v: fmtInt(goal - today) })}
+          {best.from === 'relógio' ? tSaude('wellbeing_steps.contagem_relogio', { v: sourcesText(hc.sources) || tSaude('wellbeing_steps.health_connect') }) : partial && since ? tSaude('wellbeing_steps.contar_desde', { v: pad2(since.getHours()), v2: pad2(since.getMinutes()) }) : ''}
         </T>
-        {best.from === 'telefone' && steps.read?.mode === 'detector' && <T size={13} style={{ marginTop: 8, textAlign: 'center', color: theme.accent }}>Este telefone só tem detector de passos: conta apenas com este ecrã aberto.</T>}
-        {best.from === 'telefone' && steps.read?.mode === 'stale' && <T size={13} muted style={{ marginTop: 8, textAlign: 'center' }}>Sem leitura nova do sensor; a mostrar o último valor.</T>}
+        {best.from === 'telefone' && steps.read?.mode === 'detector' && <T size={13} style={{ marginTop: 8, textAlign: 'center', color: theme.accent }}>{tSaude('wellbeing_steps.este_telefone_so_tem')}</T>}
+        {best.from === 'telefone' && steps.read?.mode === 'stale' && <T size={13} muted style={{ marginTop: 8, textAlign: 'center' }}>{tSaude('wellbeing_steps.sem_leitura_nova_sensor')}</T>}
       </Card>
     );
   }
 
   return (
-    <Screen title="Passos" onRefresh={steps.refresh}>
+    <Screen title={tSaude('wellbeing_steps.passos_3')} onRefresh={steps.refresh}>
       {body}
       {showRing && (
         <>
-          <SectionTitle>Última semana</SectionTitle>
+          <SectionTitle>{tSaude('wellbeing_steps.ultima_semana')}</SectionTitle>
           <Bars data={bars} goal={goal} format={(v) => `${fmtInt(v)} passos`} />
-          <T size={13} muted>{avg ? `Média dos dias com registo: ${fmtInt(avg)} passos.` : 'Os dias anteriores aparecem depois de abrir a app nesses dias.'}</T>
+          <T size={13} muted>{avg ? tSaude('wellbeing_steps.media_dias_registo_passos', { v: fmtInt(avg) }) : tSaude('wellbeing_steps.dias_anteriores_aparecem_depois')}</T>
         </>
       )}
-      <SectionTitle>Meta diária</SectionTitle>
+      <SectionTitle>{tSaude('wellbeing_steps.meta_diaria')}</SectionTitle>
       <View style={{ alignItems: 'center' }}>
-        <Stepper value={goal} onChange={(stepGoal) => patch({ stepGoal })} step={500} min={1000} max={40000} format={fmtInt} label="Meta de passos" />
+        <Stepper value={goal} onChange={(stepGoal) => patch({ stepGoal })} step={500} min={1000} max={40000} format={fmtInt} label={tSaude('wellbeing_steps.meta_passos')} />
       </View>
       <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
-        <Row title="Relógio" subtitle={isConnected(hc) ? `Ligado: ${sourcesText(hc.sources) || 'Health Connect'}. Fica o maior valor entre o relógio e o telefone.` : 'Ligar pelo Health Connect para usar os passos do relógio'} onPress={() => go('health', 'relogio')} />
+        <Row title={tSaude('wellbeing_steps.relogio')} subtitle={isConnected(hc) ? tSaude('wellbeing_steps.ligado_fica_maior_valor', { v: sourcesText(hc.sources) || tSaude('wellbeing_steps.health_connect') }) : tSaude('wellbeing_steps.ligar_pelo_health_connect')} onPress={() => go('health', 'relogio')} />
       </Card>
-      <T size={12} muted>O contador do telefone recomeça quando o telefone reinicia; a app guarda o que já tinha contado.</T>
+      <T size={12} muted>{tSaude('wellbeing_steps.contador_telefone_recomeca_quando')}</T>
     </Screen>
   );
 }

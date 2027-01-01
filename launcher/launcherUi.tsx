@@ -23,6 +23,7 @@ import { HairIcon, hasHairline, MODULE_ICONS } from '@nothing/ui/icons';
 import { DUR, EASE_OUT, isReduced, setLaunchOrigin } from '@nothing/ui/motion';
 import { IconPlayContext, appFromIconUri, iconPlate, useAppIconLook, useIconShape, type AppRef } from '@nothing/ui/themedIcons';
 import { AgentActions } from './home/agentActions';
+import { tLauncher } from './i18n';
 
 export { AgentActions };
 
@@ -52,9 +53,9 @@ export function iconSource(uri: string) {
 
 /** Cores das pastas: neutra, escura, a cor de destaque do tema e as cores de destaque do NOTHING. */
 export const FOLDER_COLORS: { id: FolderColor; label: string }[] = [
-  { id: 'neutra', label: 'Neutra' }, { id: 'escura', label: 'Escura' }, { id: 'destaque', label: 'Destaque' },
-  { id: 'laranja', label: 'Laranja' }, { id: 'verde', label: 'Verde' }, { id: 'azul', label: 'Azul' },
-  { id: 'violeta', label: 'Violeta' }, { id: 'amarelo', label: 'Amarelo' }, { id: 'rosa', label: 'Rosa' }, { id: 'ciano', label: 'Ciano' },
+  { id: 'neutra', get label() { return tLauncher('ui.neutra'); } }, { id: 'escura', get label() { return tLauncher('ui.escura'); } }, { id: 'destaque', get label() { return tLauncher('ui.destaque'); } },
+  { id: 'laranja', get label() { return tLauncher('ui.laranja'); } }, { id: 'verde', get label() { return tLauncher('ui.verde'); } }, { id: 'azul', get label() { return tLauncher('ui.azul'); } },
+  { id: 'violeta', get label() { return tLauncher('ui.violeta'); } }, { id: 'amarelo', get label() { return tLauncher('ui.amarelo'); } }, { id: 'rosa', get label() { return tLauncher('ui.rosa'); } }, { id: 'ciano', get label() { return tLauncher('ui.ciano'); } },
 ];
 export function folderTint(c: FolderColor, theme: Theme): { bg: string; ink: string; border: boolean } {
   if (c === 'neutra') return { bg: theme.card, ink: theme.ink, border: true };
@@ -185,7 +186,7 @@ export const AppIcon = memo(function AppIcon({ label, size, width, image, glyph,
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={selected !== undefined ? { selected } : undefined}
-      accessibilityHint={onLongPress ? 'Toque sem largar para mais opções' : undefined}
+      accessibilityHint={onLongPress ? tLauncher('ui.toque_sem_largar_mais') : undefined}
       style={{ width, alignItems: 'center', paddingVertical: 8, opacity: lifted ? 0.3 : 1, transform: [{ scale: hover ? 1.12 : 1 }] }}
     >
       <Animated.View style={{ borderRadius: ringR, padding: 4, borderWidth: 2, borderColor: hover ? theme.accent : 'transparent', margin: -4, transform: [{ scale: press.scale }] }}>
@@ -254,7 +255,7 @@ export const FolderIcon = memo(function FolderIcon({ label, size, width, color, 
   };
   return (
     <Pressable onPress={abrir} onLongPress={onLongPress ? () => { tap('warn'); onLongPress(); } : undefined} onPressIn={press.pressIn} onPressOut={() => { press.pressOut(); onPressOut?.(); }} delayLongPress={350}
-      accessibilityRole="button" accessibilityLabel={`Pasta ${label}, ${items.length} apps`}
+      accessibilityRole="button" accessibilityLabel={tLauncher('ui.pasta_apps', { label, itemsLength: items.length })}
       style={{ width, alignItems: 'center', paddingVertical: 8, opacity: lifted ? 0.3 : 1, transform: [{ scale: hover ? 1.12 : 1 }] }}>
       <Animated.View style={{ borderRadius: ringR, padding: 4, borderWidth: 2, borderColor: hover ? theme.accent : 'transparent', margin: -4, transform: [{ scale: press.scale }] }}>
         <View ref={face} collapsable={false}><FolderFace size={size} color={color} items={items} /></View>
@@ -319,7 +320,7 @@ function AppMenuInner({ target, onClose, onSelectForFolder, extra }: { target: M
         <IconFace size={40} image={target.kind === 'app' ? target.app.icon : null} app={target.kind === 'app' ? target.app : null} glyph={target.kind === 'module' ? target.m.glyph : undefined} moduleId={target.kind === 'module' ? target.m.id : undefined} label={title} badge={!!target.dup} />
         <View style={{ flex: 1 }}>
           <Dot size={22} numberOfLines={1}>{title}</Dot>
-          {(!!target.dup || !!inFolder) && <T size={13} muted numberOfLines={1}>{[target.dup ? `Atalho de ${baseTitle}` : '', inFolder ? `Na pasta ${inFolder.name}` : ''].filter(Boolean).join('. ')}</T>}
+          {(!!target.dup || !!inFolder) && <T size={13} muted numberOfLines={1}>{[target.dup ? tLauncher('ui.atalho', { baseTitle }) : '', inFolder ? tLauncher('ui.pasta', { inFolderName: inFolder.name }) : ''].filter(Boolean).join('. ')}</T>}
         </View>
       </View>
 
@@ -327,50 +328,50 @@ function AppMenuInner({ target, onClose, onSelectForFolder, extra }: { target: M
 
       {view === 'main' && (
         <View>
-          <Row title="Abrir" onPress={act(open)} />
+          <Row title={tLauncher('ui.abrir')} onPress={act(open)} />
           {extra}
-          <Row title={pinned ? 'Retirar da barra inferior' : 'Fixar na barra inferior'} onPress={act(() => toggleDock(item))} />
-          <Row title="Juntar numa pasta" subtitle={others.length ? `${others.length} pastas na gaveta, ou uma nova` : 'Escolha as apps da pasta nova'} onPress={() => show('pasta')} />
-          {inFolder && <Row title="Retirar da pasta" destructive subtitle={`Volta para a gaveta, fora de ${inFolder.name}`} onPress={act(() => removeFromFolder(inFolder.id, key))} />}
-          <Row title="Duplicar" subtitle="Cria um segundo atalho com outro nome" onPress={() => show('duplicar', `${baseTitle} 2`)} />
-          {target.dup && <Row title="Mudar o nome" onPress={() => show('nome', title)} />}
-          <Row title={hidden ? 'Mostrar na gaveta' : 'Esconder'} subtitle={hidden ? undefined : 'Sai da gaveta e do ecrã inicial. Volta em Definições, Ecrã inicial'} onPress={act(() => toggleHidden(hKey))} />
-          {target.dup && <Row title="Apagar este atalho" destructive subtitle="A app continua instalada" onPress={act(() => removeDuplicate(target.dup!.id))} />}
-          {target.kind === 'module' && canPinShortcuts() && <Row title="Pôr no ecrã do telefone" subtitle="Ícone próprio no ecrã inicial do Android, que abre esta app no NOTHING" onPress={act(() => pinToPhone(target.m.id, theme.accent))} />}
-          {target.kind === 'app' && <Row title="Informações da app" onPress={act(() => openAppInfo(target.app.package))} />}
-          {target.kind === 'app' && !target.dup && <Row title="Desinstalar" subtitle="O Android pede confirmação" onPress={act(() => uninstall(target.app.package))} />}
+          <Row title={pinned ? tLauncher('ui.retirar_barra_inferior') : tLauncher('ui.fixar_barra_inferior')} onPress={act(() => toggleDock(item))} />
+          <Row title={tLauncher('ui.juntar_numa_pasta')} subtitle={others.length ? tLauncher('ui.pastas_gaveta_ou_nova', { othersLength: others.length }) : tLauncher('ui.escolha_apps_pasta_nova')} onPress={() => show('pasta')} />
+          {inFolder && <Row title={tLauncher('ui.retirar_pasta')} destructive subtitle={tLauncher('ui.volta_gaveta_fora', { inFolderName: inFolder.name })} onPress={act(() => removeFromFolder(inFolder.id, key))} />}
+          <Row title={tLauncher('ui.duplicar')} subtitle={tLauncher('ui.cria_segundo_atalho_outro')} onPress={() => show('duplicar', `${baseTitle} 2`)} />
+          {target.dup && <Row title={tLauncher('ui.mudar_nome')} onPress={() => show('nome', title)} />}
+          <Row title={hidden ? tLauncher('ui.mostrar_gaveta') : tLauncher('ui.esconder')} subtitle={hidden ? undefined : tLauncher('ui.sai_gaveta_ecra_inicial')} onPress={act(() => toggleHidden(hKey))} />
+          {target.dup && <Row title={tLauncher('ui.apagar_este_atalho')} destructive subtitle={tLauncher('ui.app_continua_instalada')} onPress={act(() => removeDuplicate(target.dup!.id))} />}
+          {target.kind === 'module' && canPinShortcuts() && <Row title={tLauncher('ui.ecra_telefone')} subtitle={tLauncher('ui.icone_proprio_ecra_inicial')} onPress={act(() => pinToPhone(target.m.id, theme.accent))} />}
+          {target.kind === 'app' && <Row title={tLauncher('ui.informacoes_app')} onPress={act(() => openAppInfo(target.app.package))} />}
+          {target.kind === 'app' && !target.dup && <Row title={tLauncher('ui.desinstalar')} subtitle={tLauncher('ui.android_pede_confirmacao')} onPress={act(() => uninstall(target.app.package))} />}
         </View>
       )}
 
       {view === 'pasta' && (
         <View style={{ gap: 8 }}>
           {others.map((f) => (
-            <Row key={f.id} title={`Juntar a ${f.name}`} subtitle={`${f.items.length} apps`} onPress={act(() => addToFolder(f.id, key))} />
+            <Row key={f.id} title={tLauncher('ui.juntar', { fName: f.name })} subtitle={`${f.items.length} apps`} onPress={act(() => addToFolder(f.id, key))} />
           ))}
           {onSelectForFolder
-            ? <Row title="Pasta nova" subtitle="Escolha na gaveta as outras apps da pasta" onPress={act(() => onSelectForFolder(key))} />
-            : <T size={14} muted>Para uma pasta nova, abra a gaveta e arraste esta app para cima de outra, ou use Seleccionar no menu da gaveta.</T>}
-          <View style={{ marginTop: 8 }}><Button kind="ghost" label="Voltar" onPress={() => setView('main')} /></View>
+            ? <Row title={tLauncher('ui.pasta_nova')} subtitle={tLauncher('ui.escolha_gaveta_outras_apps')} onPress={act(() => onSelectForFolder(key))} />
+            : <T size={14} muted>{tLauncher('ui.pasta_nova_abra_gaveta')}</T>}
+          <View style={{ marginTop: 8 }}><Button kind="ghost" label={tLauncher('ui.voltar')} onPress={() => setView('main')} /></View>
         </View>
       )}
 
       {view === 'duplicar' && (
         <View style={{ gap: 12 }}>
-          <T size={14} muted>O atalho abre a mesma app. Pode pô-lo noutra pasta ou dar-lhe outro nome.</T>
-          <Field value={text} onChangeText={setText} placeholder="Nome do atalho" accessibilityLabel="Nome do atalho" maxLength={30} />
+          <T size={14} muted>{tLauncher('ui.atalho_abre_mesma_app')}</T>
+          <Field value={text} onChangeText={setText} placeholder={tLauncher('ui.nome_atalho')} accessibilityLabel={tLauncher('ui.nome_atalho')} maxLength={30} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <View style={{ flex: 1 }}><Button kind="ghost" label="Voltar" onPress={() => setView('main')} /></View>
-            <View style={{ flex: 1 }}><Button kind="accent" label="Criar atalho" onPress={act(() => duplicateEntry(baseKey, text || `${baseTitle} 2`))} /></View>
+            <View style={{ flex: 1 }}><Button kind="ghost" label={tLauncher('ui.voltar')} onPress={() => setView('main')} /></View>
+            <View style={{ flex: 1 }}><Button kind="accent" label={tLauncher('ui.criar_atalho')} onPress={act(() => duplicateEntry(baseKey, text || `${baseTitle} 2`))} /></View>
           </View>
         </View>
       )}
 
       {view === 'nome' && target.dup && (
         <View style={{ gap: 12 }}>
-          <Field value={text} onChangeText={setText} placeholder="Nome do atalho" accessibilityLabel="Novo nome do atalho" maxLength={30} autoFocus />
+          <Field value={text} onChangeText={setText} placeholder={tLauncher('ui.nome_atalho')} accessibilityLabel={tLauncher('ui.novo_nome_atalho')} maxLength={30} autoFocus />
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <View style={{ flex: 1 }}><Button kind="ghost" label="Voltar" onPress={() => setView('main')} /></View>
-            <View style={{ flex: 1 }}><Button kind="accent" label="Guardar" onPress={act(() => renameDuplicate(target.dup!.id, text))} /></View>
+            <View style={{ flex: 1 }}><Button kind="ghost" label={tLauncher('ui.voltar')} onPress={() => setView('main')} /></View>
+            <View style={{ flex: 1 }}><Button kind="accent" label={tLauncher('ui.guardar')} onPress={act(() => renameDuplicate(target.dup!.id, text))} /></View>
           </View>
         </View>
       )}
@@ -413,7 +414,7 @@ export function Dock({ onOpenDrawer }: { onOpenDrawer?: () => void }) {
       {items.map((it) => (
         <AppIcon key={it.key} label={it.label} glyph={it.glyph} moduleId={it.key.startsWith('m:') ? it.key.slice(2) : undefined} image={it.image} app={it.app} size={size} width={size + 12} showLabel={false} onPress={it.open} onLongPress={() => setMenu(it.menu)} />
       ))}
-      <Pressable onPress={() => { tap('light'); openDrawer(); }} accessibilityRole="button" accessibilityLabel="Todas as apps" style={({ pressed }) => ({ width: size + 12, alignItems: 'center', paddingVertical: 8, opacity: pressed ? 0.6 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+      <Pressable onPress={() => { tap('light'); openDrawer(); }} accessibilityRole="button" accessibilityLabel={tLauncher('ui.todas_apps')} style={({ pressed }) => ({ width: size + 12, alignItems: 'center', paddingVertical: 8, opacity: pressed ? 0.6 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
         <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: theme.invert, alignItems: 'center', justifyContent: 'center' }}>
           {theme.signature === 'cursor' ? (
             // Identidade FDAIE: três linhas de texto e o Cursor no fim da última (a lista de todas as apps).
@@ -445,7 +446,7 @@ export function Dock({ onOpenDrawer }: { onOpenDrawer?: () => void }) {
           {SCRIM_STEPS.map((a, i) => <View key={i} style={{ flex: i === SCRIM_STEPS.length - 1 ? 6 : 1, backgroundColor: withAlpha(theme.solid, a) }} />)}
         </View>
       )}
-      <Pressable onPress={() => { tap('light'); openDrawer(); }} accessibilityRole="button" accessibilityLabel="Abrir a gaveta de apps" hitSlop={{ top: 14, bottom: 6, left: 48, right: 48 }} style={{ paddingVertical: 4, marginBottom: 4 }}>
+      <Pressable onPress={() => { tap('light'); openDrawer(); }} accessibilityRole="button" accessibilityLabel={tLauncher('ui.abrir_gaveta_apps')} hitSlop={{ top: 14, bottom: 6, left: 48, right: 48 }} style={{ paddingVertical: 4, marginBottom: 4 }}>
         <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line }} />
       </Pressable>
       {bg === 'vidro' ? <Glass strong style={{ borderRadius: 40 }}>{row}</Glass>

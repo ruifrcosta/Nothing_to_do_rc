@@ -304,7 +304,9 @@ object Voice {
 
     /** Voz de Portugal quando existe, senão do Brasil; dentro da língua, a melhor voz que não precisa de rede. */
     private fun pickVoice(t: TextToSpeech, lang: String): String? {
-        val wanted = listOf(Locale.forLanguageTag(lang), Locale.forLanguageTag("pt-PT"), Locale.forLanguageTag("pt-BR"), Locale.forLanguageTag("pt"))
+        val wanted = if (lang.startsWith("en"))
+            listOf(Locale.forLanguageTag(lang), Locale.forLanguageTag("en-GB"), Locale.forLanguageTag("en-US"), Locale.forLanguageTag("en"))
+        else listOf(Locale.forLanguageTag(lang), Locale.forLanguageTag("pt-PT"), Locale.forLanguageTag("pt-BR"), Locale.forLanguageTag("pt"))
         for (loc in wanted) {
             val r = try { t.isLanguageAvailable(loc) } catch (e: Exception) { TextToSpeech.LANG_NOT_SUPPORTED }
             if (r < TextToSpeech.LANG_AVAILABLE) continue

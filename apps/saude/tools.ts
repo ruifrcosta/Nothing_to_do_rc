@@ -17,6 +17,7 @@ import { dayKey, dayPlan, dayScore, fmtMl, hubFacts, moodName, safetyOf, type Hc
 import { DEFAULT_SETTINGS, KEYS, doneValue, dueToday, freqLabel, read, strength, uid, valueOn, waterGoalOf, waterOn, write, type Checks, type Entry, type Habit, type Night, type Settings, type WaterLog } from './wellbeing/store';
 import { foldTrim } from '@nothing/core/texto';
 import { loadTreino, plannedTreino } from '@nothing/services/treino/ponte';
+import { formatDate } from '@nothing/core/i18n';
 
 const ok = (text: string, data?: unknown, undo?: ToolResult['undo']): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}), ...(undo ? { undo } : {}) });
 const fail = (text: string, data?: unknown): ToolResult => ({ ok: false, text, ...(data !== undefined ? { data } : {}) });
@@ -328,7 +329,7 @@ registerTool({
     const parts: string[] = [];
     if (w.active) parts.push(`Treino em curso: ${w.active.name}.`);
     parts.push(planned ? `Previsto para hoje: ${planned.name}, ${planned.items.length} exercício${planned.items.length === 1 ? '' : 's'}.` : 'Nada previsto para hoje no plano semanal.');
-    if (last) parts.push(`Último treino: ${last.name}, ${new Date(last.startedAt).toLocaleDateString('pt-PT')}.`);
+    if (last) parts.push(`Último treino: ${last.name}, ${formatDate(new Date(last.startedAt), { day: 'numeric', month: 'long', year: 'numeric' })}.`);
     return ok(parts.join(' '), {
       emCurso: w.active ? { nome: w.active.name, inicio: w.active.startedAt } : null,
       previsto: planned ? { nome: planned.name, exercicios: planned.items.length } : null,

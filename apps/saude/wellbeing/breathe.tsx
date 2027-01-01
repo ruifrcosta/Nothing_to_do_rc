@@ -5,6 +5,7 @@ import { Button, Card, Chip, Chips, Dot, Row, Screen, SectionTitle, T, tap } fro
 import { EASE_IN_OUT, isReduced } from '@nothing/ui/motion';
 import { Bars } from './charts';
 import { KEYS, PATTERNS, WEEKDAY_ABBR, addDays, dayKey, fmtDay, pad2, todayKey, uid, useSettings, useStored, type BreathSession } from './store';
+import { tSaude } from '../i18n';
 
 export function useBreath() {
   const [sessions, setSessions] = useStored<BreathSession[]>(KEYS.breath, []);
@@ -114,49 +115,49 @@ export function BreatheScreen() {
   const size = 220;
 
   return (
-    <Screen title="Respirar">
+    <Screen title={tSaude('wellbeing_breathe.respirar')}>
       <Card style={{ alignItems: 'center', paddingVertical: 28 }}>
         <T size={13} weight="600" style={{ color: theme.accent, alignSelf: 'flex-start' }}>{pattern.name}</T>
         <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', marginVertical: 12 }}
-          accessible accessibilityLiveRegion="polite" accessibilityLabel={phase ? `${phase.label}, ${run?.left} segundos` : finished ? 'Sessão terminada' : 'Pronto para começar'}>
+          accessible accessibilityLiveRegion="polite" accessibilityLabel={phase ? tSaude('wellbeing_breathe.segundos', { phaseLabel: phase.label, left: run?.left }) : finished ? tSaude('wellbeing_breathe.sessao_terminada') : tSaude('wellbeing_breathe.pronto_comecar')}>
           <View style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 1, borderColor: theme.line }} />
           <Animated.View style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, backgroundColor: theme.accent, opacity: glow, transform: [{ scale }] }} />
-          <Dot size={28} style={{ textAlign: 'center' }}>{phase ? phase.label : finished ? 'Fim' : 'Pronto'}</Dot>
+          <Dot size={28} style={{ textAlign: 'center' }}>{phase ? phase.label : finished ? tSaude('wellbeing_breathe.fim') : tSaude('wellbeing_breathe.pronto')}</Dot>
           {run && <T size={16} weight="600" style={{ marginTop: 4 }}>{String(run.left)}</T>}
         </View>
         <T size={14} muted style={{ textAlign: 'center' }}>
-          {run ? (run.ending ? 'A terminar o último ciclo.' : `Faltam ${Math.floor(remaining / 60)}:${pad2(remaining % 60)}`) : finished ? `Sessão de ${Math.max(1, Math.round(finished / 60))} min guardada.` : pattern.hint}
+          {run ? (run.ending ? tSaude('wellbeing_breathe.terminar_ultimo_ciclo') : tSaude('wellbeing_breathe.faltam', { Math: Math.floor(remaining / 60), v: pad2(remaining % 60) })) : finished ? tSaude('wellbeing_breathe.sessao_min_guardada', { Math: Math.max(1, Math.round(finished / 60)) }) : pattern.hint}
         </T>
-        <Button kind={run ? 'ghost' : 'accent'} label={run ? 'Parar' : finished ? 'Outra sessão' : 'Começar'} onPress={() => (run ? finish(false) : start())} style={{ marginTop: 20, alignSelf: 'stretch' }} />
+        <Button kind={run ? 'ghost' : 'accent'} label={run ? tSaude('wellbeing_breathe.parar') : finished ? tSaude('wellbeing_breathe.outra_sessao') : tSaude('wellbeing_breathe.comecar')} onPress={() => (run ? finish(false) : start())} style={{ marginTop: 20, alignSelf: 'stretch' }} />
       </Card>
 
       {!run && (
         <>
-          <SectionTitle>Padrão</SectionTitle>
+          <SectionTitle>{tSaude('wellbeing_breathe.padrao')}</SectionTitle>
           <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
             {PATTERNS.map((p) => (
               <Row key={p.id} title={p.name} subtitle={p.hint} onPress={() => patch({ breathPattern: p.id })}
                 right={<View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: p.id === pattern.id ? 6 : 1.5, borderColor: p.id === pattern.id ? theme.accent : theme.line }} />} />
             ))}
           </Card>
-          <SectionTitle>Duração</SectionTitle>
+          <SectionTitle>{tSaude('wellbeing_breathe.duracao')}</SectionTitle>
           <Chips>
             {[1, 3, 5, 10, 15].map((m) => <Chip key={m} label={`${m} min`} active={settings.breathMinutes === m} onPress={() => patch({ breathMinutes: m })} />)}
           </Chips>
         </>
       )}
 
-      <SectionTitle>Minutos</SectionTitle>
+      <SectionTitle>{tSaude('wellbeing_breathe.minutos')}</SectionTitle>
       <Bars data={bars} format={(m) => `${Math.round(m)} min`} />
-      <T size={13} muted>{`Hoje: ${Math.round(today)} min. Últimos 7 dias: ${Math.round(bars.reduce((a, b) => a + b.value, 0))} min.`}</T>
+      <T size={13} muted>{tSaude('wellbeing_breathe.hoje_min_ultimos_7', { Math: Math.round(today), Math2: Math.round(bars.reduce((a, b) => a + b.value, 0)) })}</T>
 
       {sessions.length > 0 && (
         <>
-          <SectionTitle>Sessões</SectionTitle>
+          <SectionTitle>{tSaude('wellbeing_breathe.sessoes')}</SectionTitle>
           <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
             {sessions.slice(0, 15).map((s) => {
               const d = new Date(s.at);
-              return <Row key={s.id} title={PATTERNS.find((p) => p.id === s.pattern)?.name ?? 'Respiração'} subtitle={`${fmtDay(s.day)}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`} right={<T size={15} weight="600">{`${Math.max(1, Math.round(s.seconds / 60))} min`}</T>} />;
+              return <Row key={s.id} title={PATTERNS.find((p) => p.id === s.pattern)?.name ?? tSaude('wellbeing_breathe.respiracao')} subtitle={`${fmtDay(s.day)}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`} right={<T size={15} weight="600">{`${Math.max(1, Math.round(s.seconds / 60))} min`}</T>} />;
             })}
           </Card>
         </>

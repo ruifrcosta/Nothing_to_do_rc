@@ -596,6 +596,7 @@ function CalendarCard() {
 
 registerModule({
   id: 'calendar',
+  en: { title: "Calendar", tagline: "Your device's events and public holidays, in a dotted month" },
   title: 'Calendário',
   glyph: '31',
   tagline: 'Os eventos do aparelho e os feriados, num mês em pontos',

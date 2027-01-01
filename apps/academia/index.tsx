@@ -39,6 +39,7 @@ function AcademiaCard() {
 
 registerModule({
   id: 'academy',
+  en: { title: "FDAIE Academy", tagline: "Short training to master technology and architecture" },
   title: 'Academia FDAIE',
   glyph: 'A',
   tagline: 'Treino curto para dominar tecnologias e arquitectura',

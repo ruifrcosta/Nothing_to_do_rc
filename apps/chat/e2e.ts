@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { serverCaps, type Message } from './backend';
 import { checkKey, isEnvelope, openMessage, type KeyCheck, type OpenFailure, type OpenResult, type Pins } from './crypto';
 import { ensureIdentity, initRandom, loadIdentity, syncIdentity, type Identity } from './keys';
+import { tChat } from './i18n';
 
 /**
  * off-server: o servidor ainda não tem a migração 006; no-random: sem gerador seguro neste telefone
@@ -15,12 +16,12 @@ export type E2EState = { status: E2EStatus; identity: Identity | null };
  * Aviso fixo na lista e na conversa enquanto o servidor não confirmar a migração 006: nesse estado o texto segue
  * sem cifra ponta a ponta (auditoria H1). Só desaparece quando o servidor responde que tem as chaves (caps.e2e).
  */
-export const AVISO_SEM_CIFRA = 'As mensagens ainda não estão cifradas no servidor';
-export const AVISO_SEM_CIFRA_DETALHE = 'Até o servidor das Conversas ser actualizado, o texto segue sem cifra ponta a ponta. Veja Privacidade e segurança na sua conta.';
+export const AVISO_SEM_CIFRA = (): string => tChat('e2e.aviso_sem_cifra');
+export const AVISO_SEM_CIFRA_DETALHE = (): string => tChat('e2e.aviso_sem_cifra_detalhe');
 
 /** Texto do aviso para o estado da cifra; null quando não há aviso a mostrar. */
 export function avisoSemCifra(status: E2EStatus): string | null {
-  return status === 'off-server' ? AVISO_SEM_CIFRA : null;
+  return status === 'off-server' ? AVISO_SEM_CIFRA() : null;
 }
 
 let state: E2EState = { status: 'unknown', identity: null };

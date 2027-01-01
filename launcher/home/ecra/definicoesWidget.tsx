@@ -5,6 +5,7 @@ import { Button, Chip, Chips, Dot, Field, Row, Sheet, T, tap } from '@nothing/ui
 import { getWidgetDef, listWidgetDefs, presetsFor, type Placed, type WidgetOpts, type WidgetSetting } from '../widgetRegistry';
 import { describeBox, moveBy, resizeBy, resolve, spanOf } from './grelha';
 import { DEFAULT_STACK, STACK_TYPE } from './pilha';
+import { tLauncher } from '../../i18n';
 
 /*
  * Definições de um widget: tamanho, posição com botões (caminho acessível, sem arrastar), fundo, texto,
@@ -28,12 +29,12 @@ function Arrow({ label, dir, onPress }: { label: string; dir: 'up' | 'down' | 'l
 function OwnSetting({ s, value, onChange }: { s: WidgetSetting; value: unknown; onChange: (v: unknown) => void }) {
   const [text, setText] = useState(typeof value === 'string' ? value : '');
   if (s.kind === 'escolha') return <Chips>{s.options.map((o) => <Chip key={o.value} label={o.label} active={value === o.value} onPress={() => onChange(o.value)} />)}</Chips>;
-  if (s.kind === 'interruptor') return <Chips><Chip label="Ligado" active={value === true} onPress={() => onChange(true)} /><Chip label="Desligado" active={value !== true} onPress={() => onChange(false)} /></Chips>;
+  if (s.kind === 'interruptor') return <Chips><Chip label={tLauncher('ecra_widget.ligado')} active={value === true} onPress={() => onChange(true)} /><Chip label={tLauncher('ecra_widget.desligado')} active={value !== true} onPress={() => onChange(false)} /></Chips>;
   const isDate = s.kind === 'data';
   const valid = !isDate || /^\d{4}-\d{2}-\d{2}$/.test(text.trim());
   return (
-    <Field value={text} onChangeText={setText} placeholder={s.kind === 'texto' ? s.placeholder : 'AAAA-MM-DD'} maxLength={s.kind === 'texto' ? s.max ?? 60 : 10}
-      keyboardType={isDate ? 'numbers-and-punctuation' : 'default'} error={text && !valid ? 'Escreva a data como 2027-03-15.' : undefined}
+    <Field value={text} onChangeText={setText} placeholder={s.kind === 'texto' ? s.placeholder : tLauncher('ecra_widget.aaaa_mm_dd')} maxLength={s.kind === 'texto' ? s.max ?? 60 : 10}
+      keyboardType={isDate ? 'numbers-and-punctuation' : 'default'} error={text && !valid ? tLauncher('ecra_widget.escreva_data_como_2027') : undefined}
       onEndEditing={() => { if (valid) onChange(text.trim() || undefined); }} onSubmitEditing={() => { if (valid) onChange(text.trim() || undefined); }} accessibilityLabel={s.label} />
   );
 }
@@ -46,7 +47,7 @@ export function WidgetSettings({ item, cols, layout, onClose, onSize, onOpts, on
   const box = useMemo(() => (item ? resolve(layout, cols).find((b) => b.item.id === item.id) ?? null : null), [item, layout, cols]);
   if (!item) return null;
   const def = getWidgetDef(item.type);
-  const label = def?.label ?? 'Widget indisponível';
+  const label = def?.label ?? tLauncher('ecra_widget.widget_indisponivel');
   const [w, h] = spanOf(item, cols);
   const opts = item.opts ?? {};
   const bg = opts.bg ?? def?.bg ?? 'cartao';
@@ -60,45 +61,45 @@ export function WidgetSettings({ item, cols, layout, onClose, onSize, onOpts, on
       <Dot size={22}>{label}</Dot>
       <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 10, paddingBottom: 12 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {def?.description && <T size={13} muted>{def.description}</T>}
-        <T size={14} muted>Tamanho, em colunas e linhas</T>
+        <T size={14} muted>{tLauncher('ecra_widget.tamanho_colunas_linhas')}</T>
         <Chips>{presetsFor(item.type, cols).map(([pw, ph]) => <Chip key={`${pw}x${ph}`} label={`${pw} x ${ph}`} active={pw === w && ph === h} onPress={() => onSize(pw, ph)} />)}</Chips>
 
-        <T size={14} muted>Posição</T>
+        <T size={14} muted>{tLauncher('ecra_widget.posicao')}</T>
         {box && <T size={12} muted accessibilityLiveRegion="polite">{describeBox(box, cols)}</T>}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
           <View style={{ alignItems: 'center', gap: 4 }}>
-            <Arrow label="Mover para cima" dir="up" onPress={() => moveTo(0, -1)} />
+            <Arrow label={tLauncher('ecra_widget.mover_cima')} dir="up" onPress={() => moveTo(0, -1)} />
             <View style={{ flexDirection: 'row', gap: 4 }}>
-              <Arrow label="Mover para a esquerda" dir="left" onPress={() => moveTo(-1, 0)} />
+              <Arrow label={tLauncher('ecra_widget.mover_esquerda')} dir="left" onPress={() => moveTo(-1, 0)} />
               <View style={{ width: 48 }} />
-              <Arrow label="Mover para a direita" dir="right" onPress={() => moveTo(1, 0)} />
+              <Arrow label={tLauncher('ecra_widget.mover_direita')} dir="right" onPress={() => moveTo(1, 0)} />
             </View>
-            <Arrow label="Mover para baixo" dir="down" onPress={() => moveTo(0, 1)} />
+            <Arrow label={tLauncher('ecra_widget.mover_baixo')} dir="down" onPress={() => moveTo(0, 1)} />
           </View>
           <View style={{ flex: 1, gap: 6 }}>
-            <Button kind="ghost" label="Mais largo" onPress={() => grow(1, 0)} />
-            <Button kind="ghost" label="Mais estreito" onPress={() => grow(-1, 0)} />
-            <Button kind="ghost" label="Mais alto" onPress={() => grow(0, 1)} />
-            <Button kind="ghost" label="Mais baixo" onPress={() => grow(0, -1)} />
+            <Button kind="ghost" label={tLauncher('ecra_widget.mais_largo')} onPress={() => grow(1, 0)} />
+            <Button kind="ghost" label={tLauncher('ecra_widget.mais_estreito')} onPress={() => grow(-1, 0)} />
+            <Button kind="ghost" label={tLauncher('ecra_widget.mais_alto')} onPress={() => grow(0, 1)} />
+            <Button kind="ghost" label={tLauncher('ecra_widget.mais_baixo')} onPress={() => grow(0, -1)} />
           </View>
         </View>
 
         {isStack && (
           <>
-            <T size={14} muted>Widgets da pilha</T>
-            <T size={12} muted>A pilha mostra o que interessa agora: o próximo evento quando está perto, o jejum quando decorre, a música quando toca. Deslize para os lados para mudar.</T>
+            <T size={14} muted>{tLauncher('ecra_widget.widgets_pilha')}</T>
+            <T size={12} muted>{tLauncher('ecra_widget.pilha_mostra_interessa_agora')}</T>
             {stack.map((t, i) => (
               <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <T size={14} style={{ flex: 1 }} numberOfLines={1}>{getWidgetDef(t)?.label ?? t}</T>
-                <Chip label="Subir" onPress={() => { if (i > 0) { const n = [...stack]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; onOpts({ stack: n }); } }} />
-                <Chip label="Tirar" onPress={() => { const n = stack.filter((x) => x !== t); onOpts({ stack: n.length ? n : undefined, pin: opts.pin === t ? null : opts.pin }); }} />
+                <Chip label={tLauncher('ecra_widget.subir')} onPress={() => { if (i > 0) { const n = [...stack]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; onOpts({ stack: n }); } }} />
+                <Chip label={tLauncher('ecra_widget.tirar')} onPress={() => { const n = stack.filter((x) => x !== t); onOpts({ stack: n.length ? n : undefined, pin: opts.pin === t ? null : opts.pin }); }} />
               </View>
             ))}
-            <T size={14} muted>Juntar à pilha</T>
+            <T size={14} muted>{tLauncher('ecra_widget.juntar_pilha')}</T>
             <Chips>{candidates.filter((d) => !stack.includes(d.type)).slice(0, 40).map((d) => <Chip key={d.type} label={d.label} onPress={() => onOpts({ stack: [...stack, d.type].slice(0, 10) })} />)}</Chips>
-            <T size={14} muted>Fixar</T>
+            <T size={14} muted>{tLauncher('ecra_widget.fixar')}</T>
             <Chips>
-              <Chip label="Rodar sozinha" active={!opts.pin} onPress={() => onOpts({ pin: null })} />
+              <Chip label={tLauncher('ecra_widget.rodar_sozinha')} active={!opts.pin} onPress={() => onOpts({ pin: null })} />
               {stack.map((t) => <Chip key={t} label={getWidgetDef(t)?.label ?? t} active={opts.pin === t} onPress={() => onOpts({ pin: t })} />)}
             </Chips>
           </>
@@ -112,49 +113,49 @@ export function WidgetSettings({ item, cols, layout, onClose, onSize, onOpts, on
           </View>
         ))}
 
-        <T size={14} muted>Fundo</T>
+        <T size={14} muted>{tLauncher('ecra_widget.fundo')}</T>
         <Chips>
-          {([['cartao', 'Cartão'], ['transparente', 'Transparente'], ['invertido', 'Invertido']] as const).map(([id, l]) => <Chip key={id} label={l} active={bg === id} onPress={() => onOpts({ bg: id })} />)}
+          {([['cartao', tLauncher('ecra_widget.cartao')], ['transparente', tLauncher('ecra_widget.transparente')], ['invertido', tLauncher('ecra_widget.invertido')]] as const).map(([id, l]) => <Chip key={id} label={l} active={bg === id} onPress={() => onOpts({ bg: id })} />)}
         </Chips>
         {bg !== 'invertido' && (
           <>
-            <T size={14} muted>Cor do texto</T>
+            <T size={14} muted>{tLauncher('ecra_widget.cor_texto')}</T>
             <Chips>
-              {([[undefined, 'Como os outros'], ['auto', 'Automática'], ['claro', 'Clara'], ['escuro', 'Escura']] as const).map(([id, l]) => <Chip key={l} label={l} active={opts.ink === id} onPress={() => onOpts({ ink: id })} />)}
+              {([[undefined, tLauncher('ecra_widget.como_outros')], ['auto', tLauncher('ecra_widget.automatica')], ['claro', tLauncher('ecra_widget.clara')], ['escuro', tLauncher('ecra_widget.escura')]] as const).map(([id, l]) => <Chip key={l} label={l} active={opts.ink === id} onPress={() => onOpts({ ink: id })} />)}
             </Chips>
-            <T size={12} muted>Automática escolhe o texto claro ou escuro com contraste de pelo menos 4,5 para 1 sobre o fundo.</T>
+            <T size={12} muted>{tLauncher('ecra_widget.automatica_escolhe_texto_claro')}</T>
           </>
         )}
         {bg === 'cartao' && (
           <>
-            <T size={14} muted>Transparência do fundo</T>
+            <T size={14} muted>{tLauncher('ecra_widget.transparencia_fundo')}</T>
             <Chips>
-              <Chip label="Como os outros" active={opts.transparency === undefined} onPress={() => onOpts({ transparency: undefined })} />
-              <Chip label="Automática" active={opts.transparency === null} onPress={() => onOpts({ transparency: null })} />
+              <Chip label={tLauncher('ecra_widget.como_outros')} active={opts.transparency === undefined} onPress={() => onOpts({ transparency: undefined })} />
+              <Chip label={tLauncher('ecra_widget.automatica')} active={opts.transparency === null} onPress={() => onOpts({ transparency: null })} />
               {[0, 20, 40, 60, 80, 100].map((v) => <Chip key={v} label={`${v}%`} active={opts.transparency === v} onPress={() => onOpts({ transparency: v })} />)}
             </Chips>
           </>
         )}
         {def?.options?.includes('seconds') && (
           <>
-            <T size={14} muted>Ponteiro dos segundos</T>
+            <T size={14} muted>{tLauncher('ecra_widget.ponteiro_segundos')}</T>
             <Chips>
-              <Chip label="Ligado" active={opts.seconds !== false} onPress={() => onOpts({ seconds: true })} />
-              <Chip label="Desligado, gasta menos bateria" active={opts.seconds === false} onPress={() => onOpts({ seconds: false })} />
+              <Chip label={tLauncher('ecra_widget.ligado')} active={opts.seconds !== false} onPress={() => onOpts({ seconds: true })} />
+              <Chip label={tLauncher('ecra_widget.desligado_gasta_menos_bateria')} active={opts.seconds === false} onPress={() => onOpts({ seconds: false })} />
             </Chips>
           </>
         )}
         {def?.options?.includes('date') && (
           <>
-            <T size={14} muted>Data por baixo da hora</T>
+            <T size={14} muted>{tLauncher('ecra_widget.data_baixo_hora')}</T>
             <Chips>
-              <Chip label="Automática" active={opts.showDate === undefined} onPress={() => onOpts({ showDate: undefined })} />
-              <Chip label="Mostrar" active={opts.showDate === true} onPress={() => onOpts({ showDate: true })} />
-              <Chip label="Esconder" active={opts.showDate === false} onPress={() => onOpts({ showDate: false })} />
+              <Chip label={tLauncher('ecra_widget.automatica')} active={opts.showDate === undefined} onPress={() => onOpts({ showDate: undefined })} />
+              <Chip label={tLauncher('ecra_widget.mostrar')} active={opts.showDate === true} onPress={() => onOpts({ showDate: true })} />
+              <Chip label={tLauncher('ecra_widget.esconder')} active={opts.showDate === false} onPress={() => onOpts({ showDate: false })} />
             </Chips>
           </>
         )}
-        <Row title="Remover widget" onPress={onRemove} right={<View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />} />
+        <Row title={tLauncher('ecra_widget.remover_widget')} onPress={onRemove} right={<View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />} />
       </ScrollView>
     </Sheet>
   );

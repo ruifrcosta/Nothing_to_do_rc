@@ -23,6 +23,10 @@
     "1.5.0": {
       "pt-PT": "O Jejum abre mais depressa: primeiro o anel e o botão, o resto a seguir, e o ecrã deixa de se redesenhar todo a cada segundo. Hábitos com escolhas mais claras e duas novas acções para o FDAIE: ver e marcar hábitos.",
       "en-US": "Fasting opens faster: the ring and button first, the rest right after, and the screen no longer redraws every second. Clearer habit choices and two new assistant actions: view and check habits."
+    },
+    "1.6.0": {
+      "pt-PT": "Disponível em português e em inglês: escolha a língua nas definições ou siga a língua do telefone.",
+      "en-US": "Now in Portuguese and English: choose the language in settings or follow the phone's language."
     }
   }
 }

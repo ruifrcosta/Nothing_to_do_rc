@@ -13,6 +13,7 @@ import { setBlur, setHaptics } from '@nothing/ui/componentes';
 import { getPageGrids, getPages, setPageGrids, setPages, validPages } from './widgets';
 import { LAYOUTS } from './ecra/disposicoes';
 import { getActiveProfile, getProfiles, replaceProfiles, type Profile } from './profiles';
+import { tLauncher } from '../i18n';
 
 /*
  * Exportar e importar a configuração do NOTHING num só ficheiro JSON.
@@ -26,8 +27,8 @@ export const CONFIG_VERSION = 2;
 type KeyDef = { key: string; label: string; valid: (v: any) => boolean; describe: (v: any) => string };
 
 const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
-const themeName = (t: ThemePref) => (t === 'dark' ? 'Escuro' : t === 'light' ? 'Claro' : 'Automático');
-export const accentName = (a: string) => (a === 'indigo' ? 'Índigo' : a ? a[0].toUpperCase() + a.slice(1) : '');
+const themeName = (t: ThemePref) => (t === 'dark' ? tLauncher('d_config.escuro') : t === 'light' ? tLauncher('d_config.claro') : tLauncher('d_config.automatico'));
+export const accentName = (a: string) => (a === 'indigo' ? tLauncher('d_config.indigo') : a ? a[0].toUpperCase() + a.slice(1) : '');
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const STYLE_NAMES: Record<string, string> = Object.fromEntries(LAYOUTS.map((l) => [l.id, l.label]));
 const MOTION_NAMES: Record<MotionQuality, string> = { auto: 'Automática', completa: 'Completa', reduzida: 'Reduzida', desligada: 'Desligada' };
@@ -37,35 +38,35 @@ const validProfiles = (v: unknown) => Array.isArray(v) && v.every((p) => isObj(p
 
 /** Chaves que entram no ficheiro, com validação e descrição para a pré-visualização. */
 export const CONFIG_KEYS: KeyDef[] = [
-  { key: 'theme', label: 'Modo claro ou escuro', valid: (v) => v === 'system' || v === 'light' || v === 'dark', describe: themeName },
-  { key: 'accent', label: 'Cor de destaque', valid: (v) => typeof v === 'string' && v in ACCENTS, describe: accentName },
-  { key: 'tema:estilo', label: 'Tema', valid: (v) => v === null || typeof v === 'string', describe: (v) => v ?? 'De origem' },
-  { key: 'tema:destaque', label: 'Cor de destaque livre', valid: (v) => v === null || (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)), describe: (v) => v ?? 'A do tema' },
-  { key: 'home:pagegrids', label: 'Grelha de cada página', valid: (v) => Array.isArray(v) && v.every((g) => g === null || ['auto', '4x6', '5x7', '6x8'].includes(g)), describe: (v: unknown[]) => `${v.filter(Boolean).length} páginas com grelha própria` },
-  { key: 'theme:ready', label: 'Tema pronto', valid: (v) => v === null || typeof v === 'string', describe: (v) => v ?? 'Nenhum' },
+  { key: 'theme', get label() { return tLauncher('d_config.modo_claro_ou_escuro'); }, valid: (v) => v === 'system' || v === 'light' || v === 'dark', describe: themeName },
+  { key: 'accent', get label() { return tLauncher('d_config.cor_destaque'); }, valid: (v) => typeof v === 'string' && v in ACCENTS, describe: accentName },
+  { key: 'tema:estilo', get label() { return tLauncher('d_config.tema'); }, valid: (v) => v === null || typeof v === 'string', describe: (v) => v ?? tLauncher('d_config.origem') },
+  { key: 'tema:destaque', get label() { return tLauncher('d_config.cor_destaque_livre'); }, valid: (v) => v === null || (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)), describe: (v) => v ?? tLauncher('d_config.tema_2') },
+  { key: 'home:pagegrids', get label() { return tLauncher('d_config.grelha_cada_pagina'); }, valid: (v) => Array.isArray(v) && v.every((g) => g === null || ['auto', '4x6', '5x7', '6x8'].includes(g)), describe: (v: unknown[]) => tLauncher('d_config.paginas_grelha_propria', { length: v.filter(Boolean).length }) },
+  { key: 'theme:ready', get label() { return tLauncher('d_config.tema_pronto'); }, valid: (v) => v === null || typeof v === 'string', describe: (v) => v ?? tLauncher('d_config.nenhum') },
   {
-    key: 'launcher:prefs', label: 'Ecrã inicial, grelha e gaveta', valid: (v) => isObj(v) && (v.hidden === undefined || Array.isArray(v.hidden)),
-    describe: (v: LauncherPrefs) => `estilo ${STYLE_NAMES[v.style] ?? v.style}, ${v.homeCols ? `${v.homeCols} colunas` : 'colunas automáticas'}, ${plural(v.hidden?.length ?? 0, 'app escondida', 'apps escondidas')}`,
+    key: 'launcher:prefs', get label() { return tLauncher('d_config.ecra_inicial_grelha_gaveta'); }, valid: (v) => isObj(v) && (v.hidden === undefined || Array.isArray(v.hidden)),
+    describe: (v: LauncherPrefs) => tLauncher('d_config.estilo', { v: STYLE_NAMES[v.style] ?? v.style, v2: v.homeCols ? `${v.homeCols} colunas` : tLauncher('d_config.colunas_automaticas'), v3: plural(v.hidden?.length ?? 0, tLauncher('d_config.app_escondida'), tLauncher('d_config.apps_escondidas')) }),
   },
-  { key: 'home:pages', label: 'Páginas e widgets', valid: validPages, describe: (v: any[][]) => `${plural(v.length, 'página', 'páginas')}, ${plural(v.reduce((n, p) => n + p.length, 0), 'widget', 'widgets')}` },
-  { key: 'launcher:dock', label: 'Barra inferior', valid: validDock, describe: (v: DockItem[]) => plural(v.length, 'app', 'apps') },
-  { key: 'launcher:drawer', label: 'Pastas e atalhos da gaveta', valid: (v) => isObj(v) && Array.isArray(v.folders) && Array.isArray(v.dups), describe: (v) => `${plural(v.folders.length, 'pasta', 'pastas')}, ${plural(v.dups.length, 'atalho', 'atalhos')}` },
-  { key: 'launcher:mono', label: 'Ícones em cinzento', valid: (v) => typeof v === 'boolean', describe: (v) => (v ? 'Sim' : 'Não') },
-  { key: 'icons:prefs', label: 'Estilo dos ícones', valid: (v) => isObj(v) && ICON_STYLES.some((s) => s.id === v.style), describe: (v) => ICON_STYLES.find((s) => s.id === v.style)?.label ?? v.style },
-  { key: 'wallpaper', label: 'Cores dos widgets sobre o fundo', valid: isObj, describe: (v: WallPrefs) => `${v.mode === 'manual' ? 'Manual' : 'Automático'}, escurecer ${Math.round((v.dim ?? 0) * 100)}%` },
-  { key: 'lock:look', label: 'Aspecto do bloqueio', valid: (v) => isObj(v) && LOCK_STYLES.some((s) => s.id === v.style), describe: (v: LockLook) => LOCK_STYLES.find((s) => s.id === v.style)?.name ?? v.style },
-  { key: 'lock:enabled', label: 'Bloqueio dinâmico', valid: (v) => typeof v === 'boolean', describe: (v) => (v ? 'Ligado' : 'Desligado') },
-  { key: 'profiles:list', label: 'Ambientes', valid: validProfiles, describe: (v: Profile[]) => (v.length ? `${plural(v.length, 'ambiente', 'ambientes')}: ${v.map((p) => p.name).join(', ')}` : 'Nenhum') },
-  { key: 'motion', label: 'Qualidade das animações', valid: (v) => ['auto', 'completa', 'reduzida', 'desligada', 'completas', 'reduzidas'].includes(v), describe: (v) => MOTION_NAMES[v as MotionQuality] ?? v },
-  { key: 'haptics', label: 'Vibração ao tocar', valid: (v) => typeof v === 'boolean', describe: (v) => (v ? 'Ligada' : 'Desligada') },
-  { key: 'blur', label: 'Desfocagem', valid: (v) => typeof v === 'boolean', describe: (v) => (v ? 'Ligada' : 'Desligada') },
-  { key: 'reader:prefs', label: 'Preferências de leitura', valid: isObj, describe: () => 'Tema, tamanho e tipo de letra' },
+  { key: 'home:pages', get label() { return tLauncher('d_config.paginas_widgets'); }, valid: validPages, describe: (v: any[][]) => `${plural(v.length, tLauncher('d_config.pagina'), tLauncher('d_config.paginas'))}, ${plural(v.reduce((n, p) => n + p.length, 0), 'widget', 'widgets')}` },
+  { key: 'launcher:dock', get label() { return tLauncher('d_config.barra_inferior'); }, valid: validDock, describe: (v: DockItem[]) => plural(v.length, 'app', 'apps') },
+  { key: 'launcher:drawer', get label() { return tLauncher('d_config.pastas_atalhos_gaveta'); }, valid: (v) => isObj(v) && Array.isArray(v.folders) && Array.isArray(v.dups), describe: (v) => `${plural(v.folders.length, 'pasta', 'pastas')}, ${plural(v.dups.length, 'atalho', 'atalhos')}` },
+  { key: 'launcher:mono', get label() { return tLauncher('d_config.icones_cinzento'); }, valid: (v) => typeof v === 'boolean', describe: (v) => (v ? tLauncher('d_config.sim') : tLauncher('d_config.nao')) },
+  { key: 'icons:prefs', get label() { return tLauncher('d_config.estilo_icones'); }, valid: (v) => isObj(v) && ICON_STYLES.some((s) => s.id === v.style), describe: (v) => ICON_STYLES.find((s) => s.id === v.style)?.label ?? v.style },
+  { key: 'wallpaper', get label() { return tLauncher('d_config.cores_widgets_sobre_fundo'); }, valid: isObj, describe: (v: WallPrefs) => tLauncher('d_config.escurecer', { v: v.mode === 'manual' ? tLauncher('d_config.manual') : tLauncher('d_config.automatico'), Math: Math.round((v.dim ?? 0) * 100) }) },
+  { key: 'lock:look', get label() { return tLauncher('d_config.aspecto_bloqueio'); }, valid: (v) => isObj(v) && LOCK_STYLES.some((s) => s.id === v.style), describe: (v: LockLook) => LOCK_STYLES.find((s) => s.id === v.style)?.name ?? v.style },
+  { key: 'lock:enabled', get label() { return tLauncher('d_config.bloqueio_dinamico'); }, valid: (v) => typeof v === 'boolean', describe: (v) => (v ? tLauncher('d_config.ligado') : tLauncher('d_config.desligado')) },
+  { key: 'profiles:list', get label() { return tLauncher('d_config.ambientes'); }, valid: validProfiles, describe: (v: Profile[]) => (v.length ? `${plural(v.length, 'ambiente', 'ambientes')}: ${v.map((p) => p.name).join(', ')}` : tLauncher('d_config.nenhum')) },
+  { key: 'motion', get label() { return tLauncher('d_config.qualidade_animacoes'); }, valid: (v) => ['auto', 'completa', 'reduzida', 'desligada', 'completas', 'reduzidas'].includes(v), describe: (v) => MOTION_NAMES[v as MotionQuality] ?? v },
+  { key: 'haptics', get label() { return tLauncher('d_config.vibracao_ao_tocar'); }, valid: (v) => typeof v === 'boolean', describe: (v) => (v ? tLauncher('d_config.ligada') : tLauncher('d_config.desligada')) },
+  { key: 'blur', get label() { return tLauncher('d_config.desfocagem'); }, valid: (v) => typeof v === 'boolean', describe: (v) => (v ? tLauncher('d_config.ligada') : tLauncher('d_config.desligada')) },
+  { key: 'reader:prefs', get label() { return tLauncher('d_config.preferencias_leitura'); }, valid: isObj, describe: () => tLauncher('d_config.tema_tamanho_tipo_letra') },
 ];
 const DEF = new Map(CONFIG_KEYS.map((d) => [d.key, d]));
 
 /** O que vai no ficheiro, para mostrar antes de exportar. */
 export const INCLUDED = ['Aparência e cor de destaque', 'Ecrã inicial, grelha, widgets e páginas', 'Barra inferior, pastas, atalhos e apps escondidas', 'Ícones e cores dos widgets', 'Aspecto do bloqueio', 'Ambientes', 'Animações, vibração, desfocagem e leitura'];
-export const EXCLUDED = 'Não vão notas, carteira, conversas, tarefas, histórico, contas, chaves de API nem as imagens de fundo.';
+export const EXCLUDED = (): string => tLauncher('config.excluido');
 
 /** Retira caminhos de imagens do telefone (não servem noutro aparelho e podem ser fotografias pessoais). */
 function stripProfiles(list: Profile[]): Profile[] {
@@ -116,7 +117,7 @@ const stamp = () => { const d = new Date(); const p = (n: number) => String(n).p
 export async function saveConfigFile(): Promise<string> {
   if (!FileSystem.documentDirectory) throw new Error('sem pasta');
   await FileSystem.makeDirectoryAsync(DIR, { intermediates: true }).catch(() => {});
-  const name = `nothing-configuracao-${stamp()}.json`;
+  const name = tLauncher('d_config.nothing_configuracao_json', { v: stamp() });
   await FileSystem.writeAsStringAsync(DIR + name, JSON.stringify(await buildConfig(), null, 2));
   return name;
 }
@@ -131,7 +132,7 @@ export const deleteConfigFile = (name: string) => FileSystem.deleteAsync(DIR + n
 /** Partilha o JSON como texto (Drive, email, mensagens). */
 export async function shareConfig(text?: string) {
   const body = text ?? JSON.stringify(await buildConfig());
-  await Share.share({ message: body, title: 'Configuração do NOTHING' });
+  await Share.share({ message: body, get title() { return tLauncher('d_config.configuracao_nothing'); } });
 }
 
 // ---- importar
@@ -170,10 +171,10 @@ export async function parseConfig(text: string): Promise<Parsed> {
     const next = data[d.key];
     const same = JSON.stringify(cur) === JSON.stringify(d.key === 'wallpaper' ? { ...(cur as object), ...(next as object), analysis: (cur as any)?.analysis, source: (cur as any)?.source, enabled: (cur as any)?.enabled } : next);
     if (same) continue;
-    let from = 'Sem valor';
+    let from = tLauncher('d_config.sem_valor');
     try { if (cur !== null && cur !== undefined && d.valid(cur)) from = d.describe(cur); } catch {}
     let to = '';
-    try { to = d.describe(next); } catch { to = 'Alterado'; }
+    try { to = d.describe(next); } catch { to = tLauncher('d_config.alterado'); }
     changes.push({ key: d.key, label: d.label, from, to });
   }
   return { data, changes, ignored, version, at: typeof j.at === 'string' ? j.at : null };

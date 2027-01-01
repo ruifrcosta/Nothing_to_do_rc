@@ -8,6 +8,7 @@ import { adjustments, ruleAnswer, SAFETY } from './logica/treinador';
 import { muscleSets, untrained } from './logica/volume';
 import { musclePt } from './logica/tipos';
 import { registarFonte } from '@nothing/services/agente/indice';
+import { formatDate } from '@nothing/core/i18n';
 
 const ok = (text: string, data?: unknown, undo?: ToolResult['undo']): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}), ...(undo ? { undo } : {}) });
 const fail = (text: string): ToolResult => ({ ok: false, text });
@@ -55,7 +56,7 @@ registerTool({
     const parts: string[] = [];
     if (w.active) parts.push(`Treino em curso: ${w.active.name}.`);
     parts.push(planned ? `Previsto para hoje: ${planned.name}, ${planned.items.length} exercício${planned.items.length === 1 ? '' : 's'}.` : 'Nada previsto para hoje no plano semanal.');
-    if (last) parts.push(`Último treino: ${last.name}, ${new Date(last.startedAt).toLocaleDateString('pt-PT')}.`);
+    if (last) parts.push(`Último treino: ${last.name}, ${formatDate(new Date(last.startedAt), { day: 'numeric', month: 'long', year: 'numeric' })}.`);
     parts.push(`Esta semana: ${streak.thisWeek} de ${streak.target} treinos.`);
     return ok(parts.join(' '), {
       emCurso: w.active ? { nome: w.active.name, inicio: w.active.startedAt } : null,

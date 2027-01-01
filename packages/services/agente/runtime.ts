@@ -4,7 +4,7 @@ import { callKey, describeCall, parseStep, stepSchema } from './step';
 import { addResult, asData, cleanTaint, isUntrusted, type Taint } from './taint';
 import { decide } from './policy';
 import { splitGoal, stripGoalPrefix, type PlannedStep } from './planner';
-import { AGENT_SYSTEM, planSchema, stepUser } from './prompt';
+import { agentSystem, planSchema, stepUser } from './prompt';
 import { cut, fold } from './texto';
 import { candidatos, encaminhar, pronta, type Rota } from './intencao';
 import { extractiveSummary } from '../aiText';
@@ -356,7 +356,7 @@ export async function runAgent(goalIn: string, hooks: AgentHooks, o: AgentOption
     return run.finish(now());
   }
   const ask = async (schema: object, maxTokens: number, plano = false): Promise<unknown | typeof TIMEOUT | Error> => {
-    const messages = [{ role: 'system' as const, content: AGENT_SYSTEM }, { role: 'user' as const, content: stepUser(goal, list, run.history, o.context, plano) }];
+    const messages = [{ role: 'system' as const, content: agentSystem() }, { role: 'user' as const, content: stepUser(goal, list, run.history, o.context, plano) }];
     run.trace.thinking = '';
     run.update();
     run.trace.modelCalls = (run.trace.modelCalls ?? 0) + 1;

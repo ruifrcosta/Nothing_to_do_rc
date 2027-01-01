@@ -2,6 +2,7 @@ import { Ponto, type ScreenNode, type ScreenRead } from '@nothing/native';
 import { fold } from '@nothing/core/launcher';
 import { structured, type ChatMsg } from '@nothing/core/llm';
 import { openSetup } from '@nothing/services/setup/store';
+import { getLanguage } from '@nothing/core/i18n/engine';
 
 /*
  * Controlo do telefone pelo FDAIE, em vários passos.
@@ -165,7 +166,7 @@ export async function runPhoneTask(goal: string, hooks: TaskHooks): Promise<stri
     if (!read.ok) return read.reason === 'blocked' ? resultText('blocked') : controlOff();
     const { lines, nodes } = screenSummary(read);
     const user = `Objectivo: ${goal}\nPassos feitos: ${history.length ? history.join('; ') : 'nenhum'}\nApp aberta: ${read.package || 'desconhecida'}\nEcrã:\n${lines || '(sem texto)'}`;
-    const msgs: ChatMsg[] = [{ role: 'system', content: AGENT_SYSTEM }, { role: 'user', content: user }];
+    const msgs: ChatMsg[] = [{ role: 'system', content: getLanguage() === 'en' ? AGENT_SYSTEM.replace('frase curta em português', 'frase curta em inglês britânico') : AGENT_SYSTEM }, { role: 'user', content: user }];
     // Erros do modelo (sem modelo, pouca memória) sobem para o chat, que mostra a mensagem certa.
     const a = await structured<StepAction>(msgs, STEP_SCHEMA, 120);
     if (!a || !a.action) { push('Não percebi o próximo passo', 'fail'); return 'Não consegui decidir o próximo passo. Tente pedir de outra forma, com o nome da app.'; }

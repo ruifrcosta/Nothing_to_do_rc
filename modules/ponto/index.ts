@@ -19,6 +19,8 @@ export type PontoNative = {
   openStore(id: string): boolean;
   applyWallpapers(dark: boolean, style: 'grelha' | 'horizonte'): Promise<boolean>;
   setWidgetTheme(dark: boolean): boolean;
+  /** Language resolved on the JavaScript side, for notifications, the keyboard and the alarm screen (docs/I18N.md). */
+  setAppLanguage(lang: 'pt' | 'en'): boolean;
   canPinWidgets(): boolean;
   pinWidget(name: 'clock' | 'player' | 'week' | 'battery' | 'search'): boolean;
   hasMediaAccess(): boolean;

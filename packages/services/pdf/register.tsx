@@ -22,6 +22,7 @@ export function registerPdfViewer() {
   if (hasModule('pdfnativo')) return;
   registerModule({
     id: 'pdfnativo',
+    en: { title: "Document", tagline: "PDF inside the app" },
     title: 'Documento',
     glyph: 'P',
     tagline: 'PDF dentro da app',

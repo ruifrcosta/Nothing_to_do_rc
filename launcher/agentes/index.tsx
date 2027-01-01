@@ -13,6 +13,7 @@ registerFdaieTools();
 
 registerModule({
   id: 'agentes',
+  en: { title: "Agents", tagline: "The FDAIE agent: what it can do, automatic agents and the log" },
   title: 'Agentes',
   glyph: 'A',
   tagline: 'O agente do FDAIE: o que pode fazer, agentes automáticos e registo',

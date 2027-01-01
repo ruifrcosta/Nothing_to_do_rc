@@ -6,6 +6,7 @@ import { OPACIDADE_CONTEUDO, SEM_ORIGEM, transformDaOrigem, type Retangulo, type
 import { Gutter, setUiBusy } from './contexto';
 import { elevacao, linha, MARGEM } from './tokens';
 
+import { tUi } from '../i18n';
 let seq = 0;
 
 export type ExpansaoProps = {
@@ -72,7 +73,7 @@ export function Expansao({ visible, onClose, origem, children, maxWidth = 400, s
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.5)', opacity: p.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }) }]}>
-        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar" />
+        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityRole="button" accessibilityLabel={tUi('expansao.fechar')} />
       </Animated.View>
       <View pointerEvents="box-none" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: MARGEM.folha }}>
         <Animated.View onLayout={onLayout} accessibilityViewIsModal accessibilityLabel={accessibilityLabel}

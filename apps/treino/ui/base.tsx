@@ -12,6 +12,7 @@ import { Group, Labeled, Line, fmtDay, isoOf, uid } from '@nothing/services/prod
 import { displayName, pickExercise, quickLog, removeLoggedSet, useWorkout, type ExKind, type ExRef, type PickTarget } from '../store';
 import { recordsFor } from '../logica/progressao';
 import { EQUIP, MUSCULOS } from '../logica/tipos';
+import { tTreino } from '../i18n';
 
 // Base completa do free-exercise-db: mais de 800 exercícios com duas imagens cada, domínio público (The Unlicense).
 // Nomes e instruções em inglês (com tradução no telefone pelo modelo, quando existe). O catálogo em português
@@ -46,7 +47,7 @@ function Demo({ ex, size }: { ex: FreeEx; size: number }) {
     return () => clearInterval(t);
   }, [ex.images.length]);
   if (!ex.images.length) return null;
-  return <Image source={{ uri: img(ex.images[f]) }} style={{ width: size, height: size * 0.66, borderRadius: 20, backgroundColor: theme.card }} resizeMode="cover" accessibilityLabel={`Demonstração de ${displayName(ex)}`} />;
+  return <Image source={{ uri: img(ex.images[f]) }} style={{ width: size, height: size * 0.66, borderRadius: 20, backgroundColor: theme.card }} resizeMode="cover" accessibilityLabel={tTreino('ui_base.demonstracao', { v: displayName(ex) })} />;
 }
 
 const PAGE = 80;
@@ -92,33 +93,33 @@ export function BaseCompleta({ params }: ScreenProps) {
     back();
   };
   return (
-    <Screen title={pick ? 'Escolher exercício' : 'Base completa'} onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
-      {pick && <T size={13} muted>{pick.kind === 'session' ? 'Toque num exercício para o acrescentar ao treino em curso.' : 'Toque num exercício para o acrescentar à rotina.'}</T>}
-      <SearchField placeholder="Procurar exercício" value={q} onChangeText={setQ} onSubmit={setQ} />
+    <Screen title={pick ? tTreino('ui_base.escolher_exercicio') : tTreino('ui_base.base_completa')} onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
+      {pick && <T size={13} muted>{pick.kind === 'session' ? tTreino('ui_base.toque_num_exercicio_acrescentar') : tTreino('ui_base.toque_num_exercicio_acrescentar_2')}</T>}
+      <SearchField placeholder={tTreino('ui_base.procurar_exercicio')} value={q} onChangeText={setQ} onSubmit={setQ} />
       <Chips>
-        <Chip label="Todos" active={onde === 'todos'} onPress={() => setOnde('todos')} />
-        <Chip label="Em casa" active={onde === 'casa'} onPress={() => setOnde('casa')} />
-        <Chip label="Ginásio" active={onde === 'ginasio'} onPress={() => setOnde('ginasio')} />
-        <Chip label={favs.length ? `Favoritos (${favs.length})` : 'Favoritos'} active={soFavs} onPress={() => setSoFavs(!soFavs)} />
+        <Chip label={tTreino('ui_base.todos')} active={onde === 'todos'} onPress={() => setOnde('todos')} />
+        <Chip label={tTreino('ui_base.casa')} active={onde === 'casa'} onPress={() => setOnde('casa')} />
+        <Chip label={tTreino('ui_base.ginasio')} active={onde === 'ginasio'} onPress={() => setOnde('ginasio')} />
+        <Chip label={favs.length ? tTreino('ui_base.favoritos', { favsLength: favs.length }) : tTreino('ui_base.favoritos_2')} active={soFavs} onPress={() => setSoFavs(!soFavs)} />
       </Chips>
       <Chips>
-        <Chip label="Todos os músculos" active={!muscle} onPress={() => setMuscle('')} />
+        <Chip label={tTreino('ui_base.todos_musculos')} active={!muscle} onPress={() => setMuscle('')} />
         {Object.entries(MUSCULOS).map(([k, v]) => <Chip key={k} label={v} active={muscle === k} onPress={() => setMuscle(k)} />)}
       </Chips>
-      <SectionTitle>Biblioteca</SectionTitle>
-      {r.status === 'loading' && !r.data && <Loading label="A carregar a biblioteca" />}
-      {r.status === 'error' && <ErrorState message={r.error ? `${r.error} Verifique a ligação e tente de novo.` : 'Não foi possível carregar a biblioteca. Verifique a ligação e tente de novo.'} onRetry={r.reload} />}
-      {r.data && all.length > 0 && <T size={13} muted>{all.length === 1 ? '1 exercício' : `${all.length} exercícios`}</T>}
+      <SectionTitle>{tTreino('ui_base.biblioteca')}</SectionTitle>
+      {r.status === 'loading' && !r.data && <Loading label={tTreino('ui_base.carregar_biblioteca')} />}
+      {r.status === 'error' && <ErrorState message={r.error ? tTreino('ui_base.verifique_ligacao_tente_novo', { error: r.error }) : tTreino('ui_base.nao_foi_possivel_carregar')} onRetry={r.reload} />}
+      {r.data && all.length > 0 && <T size={13} muted>{all.length === 1 ? tTreino('ui_base.1_exercicio') : tTreino('ui_base.exercicios', { allLength: all.length })}</T>}
       {r.data && all.length === 0 && (soFavs && !favs.length
-        ? <EmptyState title="Ainda sem favoritos" hint="Abra um exercício e toque em Favorito." action={{ label: 'Ver todos', onPress: () => setSoFavs(false) }} />
-        : <EmptyState title="Nenhum exercício encontrado" hint="Experimente outro nome ou retire um filtro." action={{ label: 'Limpar filtros', onPress: () => { setQ(''); setMuscle(''); setOnde('todos'); setSoFavs(false); } }} />)}
+        ? <EmptyState title={tTreino('ui_base.ainda_sem_favoritos')} hint={tTreino('ui_base.abra_exercicio_toque_favorito')} action={{ get label() { return tTreino('ui_base.ver_todos'); }, onPress: () => setSoFavs(false) }} />
+        : <EmptyState title={tTreino('ui_base.nenhum_exercicio_encontrado')} hint={tTreino('ui_base.experimente_outro_nome_ou')} action={{ get label() { return tTreino('ui_base.limpar_filtros'); }, onPress: () => { setQ(''); setMuscle(''); setOnde('todos'); setSoFavs(false); } }} />)}
       {list.map((e) => (
         <Row key={e.id} left={e.images[0] ? <Image source={{ uri: img(e.images[0]) }} style={{ width: 56, height: 40, borderRadius: 10 }} /> : undefined}
-          title={favs.includes(e.id) ? `${displayName(e)}, favorito` : displayName(e)} subtitle={[e.primaryMuscles.map(musc).join(', '), EQUIP[e.equipment ?? ''] ?? '', NIVEL[e.level] ?? ''].filter(Boolean).join(', ')}
+          title={favs.includes(e.id) ? tTreino('ui_base.favorito', { v: displayName(e) }) : displayName(e)} subtitle={[e.primaryMuscles.map(musc).join(', '), EQUIP[e.equipment ?? ''] ?? '', NIVEL[e.level] ?? ''].filter(Boolean).join(', ')}
           onPress={() => (pick ? choose(refOf(e)) : go('workout', 'livre', { ex: e }))} />
       ))}
-      {all.length > list.length && <Button kind="ghost" label={`Mostrar mais (${all.length - list.length} restantes)`} onPress={() => setLimit(limit + PAGE)} />}
-      <Attribution>Exercícios e imagens: free-exercise-db, domínio público. Os nomes dos exercícios menos comuns ficam como na base original. Consulte um profissional de saúde antes de começar um plano novo.</Attribution>
+      {all.length > list.length && <Button kind="ghost" label={tTreino('ui_base.mostrar_mais_restantes', { v: all.length - list.length })} onPress={() => setLimit(limit + PAGE)} />}
+      <Attribution>{tTreino('ui_base.exercicios_imagens_free_exercise')}</Attribution>
     </Screen>
   );
 }
@@ -173,8 +174,8 @@ export function ExercicioLivre({ params }: ScreenProps) {
   useEffect(() => { if (ex) load<LegacySerie[]>(key, []).then(setLegacy); }, [key, ex]);
   if (!ex) {
     return (
-      <Screen title="Exercício">
-        <EmptyState title="Exercício não encontrado" hint="Volte à biblioteca e escolha outro exercício." action={{ label: 'Voltar', onPress: back }} />
+      <Screen title={tTreino('ui_base.exercicio')}>
+        <EmptyState title={tTreino('ui_base.exercicio_nao_encontrado')} hint={tTreino('ui_base.volte_biblioteca_escolha_outro')} action={{ get label() { return tTreino('ui_base.voltar'); }, onPress: back }} />
       </Screen>
     );
   }
@@ -184,71 +185,71 @@ export function ExercicioLivre({ params }: ScreenProps) {
   const add = () => {
     const r = Math.max(0, parseInt(reps, 10) || 0);
     const k = Math.max(0, parseFloat(kg.replace(',', '.')) || 0);
-    if (!r) { alerta('Faltam as repetições', 'Escreva quantas repetições fez.'); return; }
+    if (!r) { alerta(tTreino('ui_base.faltam_repeticoes'), tTreino('ui_base.escreva_quantas_repeticoes_fez')); return; }
     const pr = quickLog(ref, { reps: r, kg: k, seconds: 0, km: 0 });
     tap('success');
-    if (pr) alerta('Novo recorde', `${displayName(ex)}: ${r} repetições${k ? ` com ${String(k).replace('.', ',')} kg` : ''}.`);
+    if (pr) alerta(tTreino('ui_base.novo_recorde'), tTreino('ui_base.repeticoes', { v: displayName(ex), r, v2: k ? tTreino('ui_base.kg', { v: String(k).replace('.', ',') }) : '' }));
   };
   const fav = favs.includes(ex.id);
   const toSession = () => { pickExercise({ kind: 'session' }, ref); go('workout', 'agora'); };
   return (
-    <Screen title="Exercício">
+    <Screen title={tTreino('ui_base.exercicio')}>
       <Demo ex={ex} size={Math.min(width - 40, 560)} />
       <Dot size={26}>{displayName(ex)}</Dot>
-      {displayName(ex) !== ex.name && <T size={13} muted>{`Nome original: ${ex.name}`}</T>}
+      {displayName(ex) !== ex.name && <T size={13} muted>{tTreino('ui_base.nome_original', { exName: ex.name })}</T>}
       <T muted>{[ex.primaryMuscles.map(musc).join(', '), EQUIP[ex.equipment ?? ''] ?? '', NIVEL[ex.level] ?? '', CATEGORIA[ex.category] ?? ''].filter(Boolean).join(', ')}</T>
-      {!!ex.secondaryMuscles.length && <T size={13} muted>{`Também trabalha: ${ex.secondaryMuscles.map(musc).join(', ')}`}</T>}
-      <Button label={w.active ? 'Juntar ao treino em curso' : 'Começar treino com este'} onPress={toSession} />
+      {!!ex.secondaryMuscles.length && <T size={13} muted>{tTreino('ui_base.tambem_trabalha', { v: ex.secondaryMuscles.map(musc).join(', ') })}</T>}
+      <Button label={w.active ? tTreino('ui_base.juntar_ao_treino_curso') : tTreino('ui_base.comecar_treino_este')} onPress={toSession} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button kind="ghost" label="Pôr numa rotina" onPress={() => (w.routines.length ? setRoutinePick(true) : alerta('Sem rotinas', 'Crie primeiro uma rotina no separador Planos.'))} style={{ flex: 1 }} />
-        <Button kind="ghost" label={fav ? 'Tirar dos favoritos' : 'Favorito'} onPress={() => toggle(ex.id)} style={{ flex: 1 }} />
+        <Button kind="ghost" label={tTreino('ui_base.numa_rotina')} onPress={() => (w.routines.length ? setRoutinePick(true) : alerta(tTreino('ui_base.sem_rotinas'), tTreino('ui_base.crie_primeiro_rotina_separador')))} style={{ flex: 1 }} />
+        <Button kind="ghost" label={fav ? tTreino('ui_base.tirar_favoritos') : tTreino('ui_base.favorito_2')} onPress={() => toggle(ex.id)} style={{ flex: 1 }} />
       </View>
       <Card>
-        <Dot size={18}>Registar série</Dot>
-        <T size={12} muted style={{ marginTop: 4 }}>Fica no treino livre de hoje, com o histórico e os recordes.</T>
+        <Dot size={18}>{tTreino('ui_base.registar_serie')}</Dot>
+        <T size={12} muted style={{ marginTop: 4 }}>{tTreino('ui_base.fica_treino_livre_hoje')}</T>
         <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
-          <View style={{ flex: 1 }}><T size={12} muted>Repetições</T><Field value={reps} onChangeText={setReps} keyboardType="number-pad" accessibilityLabel="Repetições" /></View>
-          <View style={{ flex: 1 }}><T size={12} muted>Carga (kg)</T><Field value={kg} onChangeText={setKg} keyboardType="decimal-pad" accessibilityLabel="Carga em quilos" /></View>
+          <View style={{ flex: 1 }}><T size={12} muted>{tTreino('ui_base.repeticoes_2')}</T><Field value={reps} onChangeText={setReps} keyboardType="number-pad" accessibilityLabel={tTreino('ui_base.repeticoes_2')} /></View>
+          <View style={{ flex: 1 }}><T size={12} muted>{tTreino('ui_base.carga_kg')}</T><Field value={kg} onChangeText={setKg} keyboardType="decimal-pad" accessibilityLabel={tTreino('ui_base.carga_quilos')} /></View>
         </View>
-        <Button kind="accent" label="Guardar série" onPress={add} style={{ marginTop: 12 }} />
-        {(records.kg > 0 || records.reps > 0) && <T size={13} muted style={{ marginTop: 12 }}>{records.kg ? `Melhor carga: ${String(records.kg).replace('.', ',')} kg${records.rm ? `, 1RM estimado ${String(Math.round(records.rm * 10) / 10).replace('.', ',')} kg` : ''}` : `Mais repetições: ${records.reps}`}</T>}
+        <Button kind="accent" label={tTreino('ui_base.guardar_serie')} onPress={add} style={{ marginTop: 12 }} />
+        {(records.kg > 0 || records.reps > 0) && <T size={13} muted style={{ marginTop: 12 }}>{records.kg ? tTreino('ui_base.melhor_carga_kg', { v: String(records.kg).replace('.', ','), v2: records.rm ? tTreino('ui_base.1rm_estimado_kg', { v: String(Math.round(records.rm * 10) / 10).replace('.', ',') }) : '' }) : tTreino('ui_base.mais_repeticoes', { reps: records.reps })}</T>}
       </Card>
       {logged.length > 0 && (
         <>
-          <SectionTitle action={<Button kind="ghost" label="Evolução" onPress={() => go('workout', 'exercicio', { id: ref.id, ex: ref })} />}>Séries registadas</SectionTitle>
+          <SectionTitle action={<Button kind="ghost" label={tTreino('ui_base.evolucao')} onPress={() => go('workout', 'exercicio', { id: ref.id, ex: ref })} />}>{tTreino('ui_base.series_registadas')}</SectionTitle>
           <Group>
             {logged.slice(0, 10).map(({ s, e, st, i }, n, arr) => (
-              <Line key={`${s.id}-${e.uid}-${i}`} last={n === arr.length - 1} title={`${st.reps} repetições${st.kg ? `, ${String(st.kg).replace('.', ',')} kg` : ''}`} subtitle={`${fmtDay(isoOf(new Date(s.startedAt)))}, ${s.name}`}
+              <Line key={`${s.id}-${e.uid}-${i}`} last={n === arr.length - 1} title={tTreino('ui_base.repeticoes_3', { reps: st.reps, v: st.kg ? tTreino('ui_base.kg_2', { v: String(st.kg).replace('.', ',') }) : '' })} subtitle={`${fmtDay(isoOf(new Date(s.startedAt)))}, ${s.name}`}
                 right={st.pr ? <T size={12} weight="700" style={{ color: theme.accent }}>recorde</T> : undefined}
-                onLongPress={() => alerta('Apagar esta série?', 'Sai do histórico e dos recordes.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => removeLoggedSet(s.id, e.uid, i) }])} />
+                onLongPress={() => alerta(tTreino('ui_base.apagar_esta_serie'), tTreino('ui_base.sai_historico_recordes'), [{ text: tTreino('ui_base.cancelar'), style: 'cancel' }, { text: tTreino('ui_base.apagar'), style: 'destructive', onPress: () => removeLoggedSet(s.id, e.uid, i) }])} />
             ))}
           </Group>
-          <T size={12} muted>Mantenha uma série premida para a apagar.</T>
+          <T size={12} muted>{tTreino('ui_base.mantenha_serie_premida_apagar')}</T>
         </>
       )}
       {legacy.length > 0 && (
         <>
-          <SectionTitle>Registos antigos</SectionTitle>
+          <SectionTitle>{tTreino('ui_base.registos_antigos')}</SectionTitle>
           <Group>
-            {legacy.slice(0, 8).map((s, i, arr) => <Line key={s.id ?? s.at} last={i === arr.length - 1} title={`${s.reps} repetições${s.kg ? `, ${s.kg} kg` : ''}`} subtitle={fmtDay(isoOf(new Date(s.at)))} />)}
+            {legacy.slice(0, 8).map((s, i, arr) => <Line key={s.id ?? s.at} last={i === arr.length - 1} title={tTreino('ui_base.repeticoes_3', { reps: s.reps, v: s.kg ? tTreino('ui_base.kg_3', { kg: s.kg }) : '' })} subtitle={fmtDay(isoOf(new Date(s.at)))} />)}
           </Group>
         </>
       )}
-      <SectionTitle>Instruções</SectionTitle>
+      <SectionTitle>{tTreino('ui_base.instrucoes')}</SectionTitle>
       {tr.pt ? (
         tr.pt.map((t, i) => <T key={i} size={16} style={{ lineHeight: 26 }}>{`${i + 1}. ${t}`}</T>)
       ) : (
         <>
-          <T size={12} muted>{tr.ready ? 'Instruções originais em inglês. Pode traduzi-las no telefone, sem enviar nada para fora.' : 'Instruções originais em inglês. Para as traduzir no telefone, descarregue o modelo no FDAIE.'}</T>
+          <T size={12} muted>{tr.ready ? tTreino('ui_base.instrucoes_originais_ingles_pode') : tTreino('ui_base.instrucoes_originais_ingles_traduzir')}</T>
           {ex.instructions.map((t, i) => <T key={i} size={15} muted>{`${i + 1}. ${t}`}</T>)}
         </>
       )}
-      {tr.ready && (!tr.pt?.length || !!tr.err) && !tr.busy && <Button kind="ghost" label={tr.err ? 'Traduzir de novo' : 'Traduzir'} onPress={tr.run} />}
-      {tr.busy && <T size={12} muted>{tr.pt?.length ? 'A traduzir o resto das instruções.' : 'A traduzir no telefone.'}</T>}
+      {tr.ready && (!tr.pt?.length || !!tr.err) && !tr.busy && <Button kind="ghost" label={tr.err ? tTreino('ui_base.traduzir_novo') : tTreino('ui_base.traduzir')} onPress={tr.run} />}
+      {tr.busy && <T size={12} muted>{tr.pt?.length ? tTreino('ui_base.traduzir_resto_instrucoes') : tTreino('ui_base.traduzir_telefone')}</T>}
       {!!tr.err && <T size={13} style={{ color: theme.accent }}>{tr.err}</T>}
-      {!!tr.pt?.length && !tr.busy && <T size={12} muted>Tradução automática feita no telefone. Pode ter imprecisões.</T>}
+      {!!tr.pt?.length && !tr.busy && <T size={12} muted>{tTreino('ui_base.traducao_automatica_feita_telefone')}</T>}
       <Sheet visible={routinePick} onClose={() => setRoutinePick(false)}>
-        <Dot size={22}>Pôr numa rotina</Dot>
+        <Dot size={22}>{tTreino('ui_base.numa_rotina')}</Dot>
         {w.routines.map((r) => (
           <Button key={r.id} kind="ghost" label={r.name} onPress={() => { pickExercise({ kind: 'routine', routineId: r.id }, ref); setRoutinePick(false); tap('success'); }} />
         ))}

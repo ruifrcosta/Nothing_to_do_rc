@@ -13,6 +13,7 @@ import { BigButton, ExImage, Label, Pill, Stepper } from './estilo';
 import { useStart } from './comum';
 import { estimateMin } from './hoje';
 import { AccaoTopo } from '@nothing/services/ui-apps/topo';
+import { tTreino } from '../i18n';
 
 const ROW_H = 76;
 
@@ -44,7 +45,7 @@ export function RoutineScreen({ params }: ScreenProps) {
   const [edit, setEdit] = useState<RoutineItem | null>(null);
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   const dy = useRef(new Animated.Value(0)).current;
-  if (!r) return <Screen title="Rotina"><EmptyState title="Rotina não encontrada" hint="Pode ter sido apagada." action={{ label: 'Voltar', onPress: back }} /></Screen>;
+  if (!r) return <Screen title={tTreino('ui_construtor.rotina')}><EmptyState title={tTreino('ui_construtor.rotina_nao_encontrada')} hint={tTreino('ui_construtor.pode_ter_sido_apagada')} action={{ get label() { return tTreino('ui_construtor.voltar'); }, onPress: back }} /></Screen>;
   const save = (p: Partial<Routine>) => saveRoutine({ ...r, ...p });
   const setItems = (items: RoutineItem[]) => save({ items: normalizeGroups(items) });
 
@@ -83,10 +84,10 @@ export function RoutineScreen({ params }: ScreenProps) {
   };
 
   return (
-    <Screen title="Rotina" right={<AccaoTopo icon="apagar" label="Apagar a rotina" onPress={() => alerta('Apagar rotina', `${r.name} sai das rotinas e do plano. Os treinos feitos ficam.`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => { removeRoutine(r.id); back(); } }])} />}>
-      <TextInput value={r.name} onChangeText={(t) => save({ name: t })} accessibilityLabel="Nome da rotina" placeholder="Nome da rotina" placeholderTextColor={theme.muted}
+    <Screen title={tTreino('ui_construtor.rotina')} right={<AccaoTopo icon="apagar" label={tTreino('ui_construtor.apagar_rotina')} onPress={() => alerta(tTreino('ui_construtor.apagar_rotina_2'), tTreino('ui_construtor.sai_rotinas_plano_treinos', { rName: r.name }), [{ text: tTreino('ui_construtor.cancelar'), style: 'cancel' }, { text: tTreino('ui_construtor.apagar'), style: 'destructive', onPress: () => { removeRoutine(r.id); back(); } }])} />}>
+      <TextInput value={r.name} onChangeText={(t) => save({ name: t })} accessibilityLabel={tTreino('ui_construtor.nome_rotina')} placeholder={tTreino('ui_construtor.nome_rotina')} placeholderTextColor={theme.muted}
         style={[{ fontFamily: theme.dot, fontSize: 32, color: theme.ink, paddingVertical: 4 }, theme.dot ? null : letra]} />
-      <T size={13} muted>{r.items.length ? `${r.items.length} exercícios, cerca de ${estimateMin(r.items)} minutos` : 'Junte exercícios da biblioteca.'}</T>
+      <T size={13} muted>{r.items.length ? tTreino('ui_construtor.exercicios_cerca_minutos', { itemsLength: r.items.length, v: estimateMin(r.items) }) : tTreino('ui_construtor.junte_exercicios_biblioteca')}</T>
 
       <View>
         {r.items.map((it, i) => {
@@ -104,7 +105,7 @@ export function RoutineScreen({ params }: ScreenProps) {
               <DragRow index={i} count={r.items.length} dy={dy} dragged={isDragged} shift={shift}
                 onStart={() => setDrag({ from: i, to: i })} onMove={(to) => setDrag((d) => (d && d.to !== to ? { ...d, to } : d))}
                 onEnd={(to) => { setDrag(null); move(i, to); }}>
-                <Pressable onPress={() => { tap(); setEdit(it); }} accessibilityRole="button" accessibilityLabel={`${displayName(it.ex)}, ${itemSummary(it)}. Editar`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <Pressable onPress={() => { tap(); setEdit(it); }} accessibilityRole="button" accessibilityLabel={tTreino('ui_construtor.editar', { v: displayName(it.ex), v2: itemSummary(it) })} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                   <View style={{ width: 3, alignSelf: 'stretch', borderRadius: 2, backgroundColor: inGroup ? theme.accent : 'transparent', marginVertical: 8 }} />
                   <ExImage images={[it.ex.image]} seed={it.ex.id} size={48} radius={12} />
                   <View style={{ flex: 1 }}>
@@ -114,20 +115,20 @@ export function RoutineScreen({ params }: ScreenProps) {
                 </Pressable>
               </DragRow>
               {i < r.items.length - 1 && (
-                <Pressable onPress={() => { tap('select'); toggleLink(i); }} hitSlop={6} accessibilityRole="button" accessibilityLabel={inGroup && r.items[i + 1].group === it.group ? 'Separar do seguinte' : 'Juntar ao seguinte em superconjunto'}
+                <Pressable onPress={() => { tap('select'); toggleLink(i); }} hitSlop={6} accessibilityRole="button" accessibilityLabel={inGroup && r.items[i + 1].group === it.group ? tTreino('ui_construtor.separar_seguinte') : tTreino('ui_construtor.juntar_ao_seguinte_superconjunto')}
                   style={{ alignSelf: 'flex-start', marginLeft: 16, height: 22, justifyContent: 'center' }}>
-                  <T size={11} style={{ color: inGroup && r.items[i + 1].group === it.group ? theme.accent : theme.muted }}>{inGroup && r.items[i + 1].group === it.group ? 'ligado ao seguinte' : '+ ligar ao seguinte'}</T>
+                  <T size={11} style={{ color: inGroup && r.items[i + 1].group === it.group ? theme.accent : theme.muted }}>{inGroup && r.items[i + 1].group === it.group ? tTreino('ui_construtor.ligado_ao_seguinte') : tTreino('ui_construtor.ligar_ao_seguinte')}</T>
                 </Pressable>
               )}
             </View>
           );
         })}
       </View>
-      {r.items.length > 1 && <T size={12} muted>Mantenha premido o símbolo à direita para arrastar e mudar a ordem.</T>}
+      {r.items.length > 1 && <T size={12} muted>{tTreino('ui_construtor.mantenha_premido_simbolo_direita')}</T>}
 
-      <BigButton kind="ghost" label="Juntar exercício" onPress={() => go('workout', 'biblioteca', { pick: { kind: 'routine', routineId: r.id } })} />
+      <BigButton kind="ghost" label={tTreino('ui_construtor.juntar_exercicio')} onPress={() => go('workout', 'biblioteca', { pick: { kind: 'routine', routineId: r.id } })} />
 
-      <SectionTitle>Progressão</SectionTitle>
+      <SectionTitle>{tTreino('ui_construtor.progressao')}</SectionTitle>
       <View style={{ gap: 8 }}>
         {(Object.keys(PROGRESSION_LABEL) as Progression[]).map((p) => (
           <Pressable key={p} onPress={() => { tap('select'); save({ progression: p }); }} accessibilityRole="radio" accessibilityState={{ checked: r.progression === p }}
@@ -136,10 +137,10 @@ export function RoutineScreen({ params }: ScreenProps) {
             <T size={15} style={{ flex: 1 }}>{PROGRESSION_LABEL[p]}</T>
           </Pressable>
         ))}
-        {(r.progression === 'linear' || r.progression === 'dupla') && <Stepper label="Passo de carga" value={r.step} step={0.5} unit="kg" onChange={(v) => save({ step: v })} />}
+        {(r.progression === 'linear' || r.progression === 'dupla') && <Stepper label={tTreino('ui_construtor.passo_carga')} value={r.step} step={0.5} unit="kg" onChange={(v) => save({ step: v })} />}
       </View>
 
-      {r.items.length > 0 && <BigButton label="Começar esta rotina" onPress={() => start(r)} />}
+      {r.items.length > 0 && <BigButton label={tTreino('ui_construtor.comecar_esta_rotina')} onPress={() => start(r)} />}
 
       <ItemSheet item={edit} onClose={() => setEdit(null)} onSave={(it) => { setItems(r.items.map((x) => (x.uid === it.uid ? it : x))); setEdit(null); }} onRemove={(u) => { setItems(r.items.filter((x) => x.uid !== u)); setEdit(null); }} />
     </Screen>
@@ -168,7 +169,7 @@ function DragRow({ index, count, dy, dragged, shift, onStart, onMove, onEnd, chi
       style={{ height: ROW_H, flexDirection: 'row', alignItems: 'center', zIndex: dragged ? 10 : 0, backgroundColor: dragged ? theme.card : 'transparent', borderRadius: theme.r.m, transform: [{ translateY: dragged ? dy : shift }] }}>
       {children}
       <Pressable onLongPress={() => { active.current = true; tap('warn'); onStart(); }} delayLongPress={180}
-        accessibilityRole="adjustable" accessibilityLabel="Mudar a ordem" accessibilityActions={[{ name: 'increment', label: 'Descer' }, { name: 'decrement', label: 'Subir' }]}
+        accessibilityRole="adjustable" accessibilityLabel={tTreino('ui_construtor.mudar_ordem')} accessibilityActions={[{ name: 'increment', get label() { return tTreino('ui_construtor.descer'); } }, { name: 'decrement', get label() { return tTreino('ui_construtor.subir'); } }]}
         onAccessibilityAction={(e) => { const to = e.nativeEvent.actionName === 'increment' ? Math.min(count - 1, index + 1) : Math.max(0, index - 1); onEnd(to); }}
         hitSlop={8} style={{ width: 44, height: ROW_H, alignItems: 'center', justifyContent: 'center', gap: 4 }}>
         {[0, 1, 2].map((k) => <View key={k} style={{ flexDirection: 'row', gap: 4 }}><View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: theme.muted }} /><View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: theme.muted }} /></View>)}
@@ -190,29 +191,29 @@ function ItemSheet({ item, onClose, onSave, onRemove }: { item: RoutineItem | nu
     <Sheet visible={!!item} onClose={() => { onSave(it); }}>
       <Dot size={22} numberOfLines={2}>{displayName(it.ex)}</Dot>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Stepper label="Séries" value={it.sets} step={1} min={1} decimals={false} onChange={(v) => p({ sets: v })} />
-        {forca ? <Stepper label="Repetições" value={it.reps} step={1} min={1} decimals={false} onChange={(v) => p({ reps: v, repsMax: it.repsMax && it.repsMax <= v ? v + 2 : it.repsMax })} />
-          : <Stepper label={it.ex.kind === 'cardio' ? 'Minutos' : 'Segundos'} value={it.ex.kind === 'cardio' ? Math.round(it.seconds / 60) : it.seconds} step={it.ex.kind === 'cardio' ? 5 : 5} min={1} decimals={false} onChange={(v) => p({ seconds: it.ex.kind === 'cardio' ? v * 60 : v })} />}
+        <Stepper label={tTreino('ui_construtor.series')} value={it.sets} step={1} min={1} decimals={false} onChange={(v) => p({ sets: v })} />
+        {forca ? <Stepper label={tTreino('ui_construtor.repeticoes')} value={it.reps} step={1} min={1} decimals={false} onChange={(v) => p({ reps: v, repsMax: it.repsMax && it.repsMax <= v ? v + 2 : it.repsMax })} />
+          : <Stepper label={it.ex.kind === 'cardio' ? tTreino('ui_construtor.minutos') : tTreino('ui_construtor.segundos')} value={it.ex.kind === 'cardio' ? Math.round(it.seconds / 60) : it.seconds} step={it.ex.kind === 'cardio' ? 5 : 5} min={1} decimals={false} onChange={(v) => p({ seconds: it.ex.kind === 'cardio' ? v * 60 : v })} />}
       </View>
       {forca && (
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Stepper label="Até (dupla)" value={it.repsMax ?? it.reps + 4} step={1} min={it.reps} decimals={false} onChange={(v) => p({ repsMax: v })} />
-          <Stepper label="Carga inicial" value={it.kg} step={2.5} unit="kg" onChange={(v) => p({ kg: v })} />
+          <Stepper label={tTreino('ui_construtor.ate_dupla')} value={it.repsMax ?? it.reps + 4} step={1} min={it.reps} decimals={false} onChange={(v) => p({ repsMax: v })} />
+          <Stepper label={tTreino('ui_construtor.carga_inicial')} value={it.kg} step={2.5} unit="kg" onChange={(v) => p({ kg: v })} />
         </View>
       )}
-      <Label>Descanso</Label>
+      <Label>{tTreino('ui_construtor.descanso')}</Label>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {[0, 30, 45, 60, 90, 120, 180, 240].map((s) => <Pill key={s} label={s === 0 ? 'Sem' : s < 60 ? `${s} s` : `${String(s / 60).replace('.', ',')} min`} tone={it.rest === s ? 'ink' : 'line'} onPress={() => p({ rest: s })} />)}
+        {[0, 30, 45, 60, 90, 120, 180, 240].map((s) => <Pill key={s} label={s === 0 ? tTreino('ui_construtor.sem') : s < 60 ? `${s} s` : `${String(s / 60).replace('.', ',')} min`} tone={it.rest === s ? 'ink' : 'line'} onPress={() => p({ rest: s })} />)}
       </View>
       {forca && (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 }}>
-          <T size={15} style={{ flex: 1 }}>Séries de aquecimento antes</T>
-          <Switch value={(it.warmup ?? 0) > 0} onValueChange={(v) => p({ warmup: v ? 2 : 0 })} label="Séries de aquecimento" />
+          <T size={15} style={{ flex: 1 }}>{tTreino('ui_construtor.series_aquecimento_antes')}</T>
+          <Switch value={(it.warmup ?? 0) > 0} onValueChange={(v) => p({ warmup: v ? 2 : 0 })} label={tTreino('ui_construtor.series_aquecimento')} />
         </View>
       )}
-      <Field value={it.note ?? ''} onChangeText={(t) => p({ note: t })} placeholder="Nota (pega, banco, técnica)" accessibilityLabel="Nota" />
-      <BigButton label="Guardar" onPress={() => onSave(it)} />
-      <BigButton kind="ghost" label="Tirar da rotina" onPress={() => onRemove(it.uid)} />
+      <Field value={it.note ?? ''} onChangeText={(t) => p({ note: t })} placeholder={tTreino('ui_construtor.nota_pega_banco_tecnica')} accessibilityLabel={tTreino('ui_construtor.nota')} />
+      <BigButton label={tTreino('ui_construtor.guardar')} onPress={() => onSave(it)} />
+      <BigButton kind="ghost" label={tTreino('ui_construtor.tirar_rotina')} onPress={() => onRemove(it.uid)} />
     </Sheet>
   );
 }

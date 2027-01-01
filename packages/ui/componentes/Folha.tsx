@@ -9,6 +9,7 @@ import { tap } from './toque';
 import { linha, MARGEM } from './tokens';
 import { Dot, T } from './Texto';
 
+import { tUi } from '../i18n';
 let sheetSeq = 0;
 
 export type FolhaProps = {
@@ -92,12 +93,12 @@ export function Sheet({ visible, onClose, children, style, maxWidth = 560, title
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)', opacity: fade }]}>
-        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar" />
+        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityRole="button" accessibilityLabel={tUi('folha.fechar')} />
       </Animated.View>
       <Animated.View accessibilityViewIsModal style={{ position: 'absolute', left: 0, right: 0, bottom: 0, alignSelf: 'center', width: '100%', maxWidth, maxHeight: '88%', transform: [{ translateY: y }] }} onLayout={onLayout}>
         <Opaco>
         <View style={[{ backgroundColor: theme.solid, borderTopLeftRadius: theme.r.xl, borderTopRightRadius: theme.r.xl, paddingHorizontal: MARGEM.folha, paddingBottom: MARGEM.folha + insets.bottom, gap: 12, borderTopWidth: linha(theme), borderColor: theme.line }, style]}>
-          <View {...pan.panHandlers} style={{ alignItems: 'center', paddingTop: 12, paddingBottom: 8, marginHorizontal: -MARGEM.folha }} accessibilityLabel="Arrastar para fechar">
+          <View {...pan.panHandlers} style={{ alignItems: 'center', paddingTop: 12, paddingBottom: 8, marginHorizontal: -MARGEM.folha }} accessibilityLabel={tUi('folha.arrastar_fechar')}>
             <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line }} />
           </View>
           {!!head.title && (

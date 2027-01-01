@@ -593,6 +593,7 @@ async function searchNews(q: string): Promise<SearchResult[]> {
 
 registerModule({
   id: 'news',
+  en: { title: "News", tagline: "Angola, Portugal, the Portuguese-speaking world and beyond, in Portuguese" },
   title: 'Notícias',
   glyph: 'N',
   tagline: 'Angola, Portugal, lusofonia e mundo, em português',

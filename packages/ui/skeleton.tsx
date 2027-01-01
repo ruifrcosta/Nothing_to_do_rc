@@ -6,6 +6,7 @@ import { getModule } from '@nothing/core/registry';
 import { AppMark, Dot, T } from './kit';
 import { isReduced } from './motion';
 
+import { tUi } from './i18n';
 /**
  * Esqueleto do primeiro ecrã de uma app: aparece no instante em que se toca no ícone, com o mesmo cabeçalho
  * do kit (ícone e título em pontos) e linhas finas no lugar do conteúdo, enquanto o ecrã verdadeiro monta.
@@ -26,7 +27,7 @@ export function AppSkeleton({ moduleId }: { moduleId: string | null }) {
   }, [pulse]);
   const bar = (w: number | `${number}%`, h = 12) => <View style={{ width: w, height: h, borderRadius: h / 2, backgroundColor: theme.line }} />;
   return (
-    <View style={{ flex: 1, backgroundColor: theme.solid, paddingTop: insets.top }} accessibilityLabel={m ? `A abrir ${m.title}` : 'A abrir'} accessible>
+    <View style={{ flex: 1, backgroundColor: theme.solid, paddingTop: insets.top }} accessibilityLabel={m ? tUi('skeleton.abrir', { mTitle: m.title }) : tUi('skeleton.abrir_2')} accessible>
       <View style={{ height: 60, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 }}>
         <View style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: theme.line }} />
       </View>

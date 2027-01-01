@@ -21,7 +21,9 @@ import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeProvider
 import android.view.animation.AnimationUtils
+import expo.modules.ponto.Lingua
 import expo.modules.ponto.Ponto
+import expo.modules.ponto.R
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -65,18 +67,24 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         fun onEmojiSearchPick(index: Int) {}
     }
 
-    enum class Tool(val label: String) {
-        EMOJI("Emojis"), CLIPBOARD("Área de transferência"), CURSOR("Teclas de cursor"), VOICE("Escrever por voz"),
-        ONE_HANDED("Teclado de uma mão"), SETTINGS("Definições do teclado")
+    /** res: the name read aloud, from res/values (Portuguese) or res/values-en, docs/I18N.md. */
+    enum class Tool(val res: Int) {
+        EMOJI(R.string.kb_tool_emoji), CLIPBOARD(R.string.kb_tool_clipboard), CURSOR(R.string.kb_tool_cursor), VOICE(R.string.kb_tool_voice),
+        ONE_HANDED(R.string.kb_tool_one_handed), SETTINGS(R.string.kb_tool_settings)
     }
 
     /** Acções das teclas de cursor. repeat: repete enquanto o dedo fica em cima. */
-    enum class EditAction(val label: String, val repeat: Boolean = false) {
-        HOME("Início"), UP("Para cima", true), END("Fim"), SELECT_ALL("Tudo"),
-        LEFT("Para a esquerda", true), SELECT("Seleccionar"), RIGHT("Para a direita", true), COPY("Copiar"),
-        WORD_LEFT("Palavra anterior", true), DOWN("Para baixo", true), WORD_RIGHT("Palavra seguinte", true), PASTE("Colar"),
-        BACK("ABC"), CUT("Cortar"), DELETE("Apagar", true)
+    enum class EditAction(val res: Int, val repeat: Boolean = false) {
+        HOME(R.string.kb_edit_home), UP(R.string.kb_edit_up, true), END(R.string.kb_edit_end), SELECT_ALL(R.string.kb_edit_select_all),
+        LEFT(R.string.kb_edit_left, true), SELECT(R.string.kb_edit_select), RIGHT(R.string.kb_edit_right, true), COPY(R.string.kb_edit_copy),
+        WORD_LEFT(R.string.kb_edit_word_left, true), DOWN(R.string.kb_edit_down, true), WORD_RIGHT(R.string.kb_edit_word_right, true), PASTE(R.string.kb_edit_paste),
+        BACK(0), CUT(R.string.kb_edit_cut), DELETE(R.string.kb_edit_delete, true)
     }
+
+    /** Text in the chosen language (Lingua, docs/I18N.md). */
+    private fun str(id: Int, vararg args: Any): String = Lingua.s(context, id, *args)
+
+    private fun labelOf(a: EditAction): String = if (a == EditAction.BACK) "ABC" else str(a.res)
 
     enum class Shift { OFF, ON, LOCKED }
 
@@ -191,7 +199,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     init {
         isHapticFeedbackEnabled = true
         isSoundEffectsEnabled = false
-        contentDescription = "Teclado NOTHING"
+        contentDescription = str(R.string.kb_teclado)
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
     }
 
@@ -263,7 +271,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     fun setEmojiSearch(query: String?, results: List<String>) {
         searchQuery = query
         searchResults = results
-        searchShown = if (query == null) "" else TextUtils.ellipsize(if (query.isEmpty()) "Procurar emoji" else query, stripPaint, width * 0.32f, TextUtils.TruncateAt.START).toString()
+        searchShown = if (query == null) "" else TextUtils.ellipsize(if (query.isEmpty()) str(R.string.kb_procurar_emoji) else query, stripPaint, width * 0.32f, TextUtils.TruncateAt.START).toString()
         invalidate()
     }
 
@@ -576,7 +584,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         }
         if (searchResults.isEmpty() && !empty) {
             small.color = palette.hint
-            canvas.drawText("Sem emojis para esta palavra", searchFirstX() + dp(4f), baseline(small, cy), small.apply { textAlign = Paint.Align.LEFT })
+            canvas.drawText(str(R.string.kb_sem_emojis), searchFirstX() + dp(4f), baseline(small, cy), small.apply { textAlign = Paint.Align.LEFT })
             small.textAlign = Paint.Align.CENTER
         }
     }
@@ -696,7 +704,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
                 else -> {
                     editPaint.color = fg
                     editPaint.typeface = if (a == EditAction.BACK) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                    canvas.drawText(a.label, cx, baseline(editPaint, cy), editPaint)
+                    canvas.drawText(labelOf(a), cx, baseline(editPaint, cy), editPaint)
                 }
             }
         }
@@ -1351,11 +1359,11 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     }
 
     private fun describeVirtual(id: Int): String = when {
-        id >= A11Y_EDIT -> EDIT_CELLS.getOrNull(id - A11Y_EDIT)?.let { if (it == EditAction.SELECT && editSelect) "Seleccionar, ligado" else it.label } ?: ""
-        id >= A11Y_BAR -> tools.getOrNull(id - A11Y_BAR)?.label ?: "Fechar a barra de ferramentas"
+        id >= A11Y_EDIT -> EDIT_CELLS.getOrNull(id - A11Y_EDIT)?.let { if (it == EditAction.SELECT && editSelect) str(R.string.kb_seleccionar_ligado) else labelOf(it) } ?: ""
+        id >= A11Y_BAR -> tools.getOrNull(id - A11Y_BAR)?.let { str(it.res) } ?: str(R.string.kb_fechar_barra)
         id >= A11Y_STRIP -> {
             val i = id - A11Y_STRIP
-            if (i == 2 && emojiSlot != null) "Emoji sugerido" else "Sugestão: " + (slots.getOrNull(i) ?: "")
+            if (i == 2 && emojiSlot != null) str(R.string.kb_emoji_sugerido) else str(R.string.kb_sugestao, slots.getOrNull(i) ?: "")
         }
         else -> grid?.keys?.getOrNull(id)?.def?.let { describe(it) } ?: ""
     }
@@ -1430,15 +1438,15 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     private fun describe(k: KeyDef): String = when (k.code) {
         KeyCode.CHAR -> if (shift != Shift.OFF && layoutDef.letters) k.upperLabel else k.label
         KeyCode.TEXT -> k.label
-        KeyCode.SHIFT -> when (shift) { Shift.LOCKED -> "Maiúsculas fixas"; Shift.ON -> "Maiúscula ligada"; else -> "Maiúsculas" }
-        KeyCode.DELETE -> "Apagar"
-        KeyCode.ENTER -> enterLabel ?: "Mudar de linha"
-        KeyCode.SPACE -> "Espaço"
-        KeyCode.TO_SYMBOLS -> "Números e símbolos"
-        KeyCode.TO_LETTERS -> "Letras"
-        KeyCode.TO_MORE -> "Mais símbolos"
-        KeyCode.EMOJI -> "Emojis"
-        KeyCode.SWITCH_IME -> "Mudar de teclado"
+        KeyCode.SHIFT -> when (shift) { Shift.LOCKED -> str(R.string.kb_maiusculas_fixas); Shift.ON -> str(R.string.kb_maiuscula_ligada); else -> str(R.string.kb_maiusculas) }
+        KeyCode.DELETE -> str(R.string.kb_apagar)
+        KeyCode.ENTER -> enterLabel ?: str(R.string.kb_mudar_linha)
+        KeyCode.SPACE -> str(R.string.kb_espaco)
+        KeyCode.TO_SYMBOLS -> str(R.string.kb_numeros_simbolos)
+        KeyCode.TO_LETTERS -> str(R.string.kb_letras)
+        KeyCode.TO_MORE -> str(R.string.kb_mais_simbolos)
+        KeyCode.EMOJI -> str(R.string.kb_emojis)
+        KeyCode.SWITCH_IME -> str(R.string.kb_mudar_teclado)
     }
 
     companion object {

@@ -15,6 +15,7 @@ import { GeneratedWidget } from './GeneratedWidget';
 import { CriarSheet } from './CriarSheet';
 import { COMO_JUNTAR, podeJuntarAoInicio, porNoInicio } from './inicio';
 import { caps } from './pecas';
+import { tLauncher } from '../i18n';
 
 /*
  * Ecrã por pedido: criar widgets e painéis a partir do que a pessoa descreve, a biblioteca dos que guardou (os que
@@ -63,58 +64,58 @@ export function BibliotecaScreen({ params }: ScreenProps) {
     await guardarNaBiblioteca(r.espec, '', 'codigo');
     tap('success');
     setCodigo('');
-    setNota(r.avisos.length ? `Juntei "${r.espec.titulo}". ${r.avisos[0]}` : `Juntei "${r.espec.titulo}" à biblioteca.`);
+    setNota(r.avisos.length ? tLauncher('gerador_biblioteca.juntei', { titulo: r.espec.titulo, v: r.avisos[0] }) : tLauncher('gerador_biblioteca.juntei_biblioteca', { titulo: r.espec.titulo }));
   };
 
   const apagar = async (g: Guardado) => { await removerDaBiblioteca(g.id); setApagado(g); tap('select'); };
   const repor = async () => { if (!apagado) return; await guardarNaBiblioteca(apagado.espec, apagado.pedido, apagado.origem); setApagado(null); };
 
   return (
-    <Screen title="Ecrã por pedido" subtitle="Widgets e painéis feitos a partir do que pede">
+    <Screen title={tLauncher('gerador_biblioteca.ecra_pedido')} subtitle={tLauncher('gerador_biblioteca.widgets_paineis_feitos_partir')}>
       <View style={{ gap: 20 }}>
-        <Pressable onPress={() => { tap('light'); setCriar({}); }} accessibilityRole="button" accessibilityLabel="Criar widget por pedido"
+        <Pressable onPress={() => { tap('light'); setCriar({}); }} accessibilityRole="button" accessibilityLabel={tLauncher('gerador_biblioteca.criar_widget_pedido')}
           style={({ pressed }) => [{ backgroundColor: theme.invert, borderRadius: theme.r.l, padding: theme.sp(20), gap: 8, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
           <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2, 3].map((i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === 3 ? theme.accent : theme.onInvert, opacity: i === 3 ? 1 : 0.5 + i * 0.15 }} />)}</View>
-          <T size={20} weight="600" style={{ color: theme.onInvert }}>Criar widget por pedido</T>
-          <T size={13} style={{ color: theme.onInvert, opacity: 0.75 }}>Escreva ou diga o que quer ver. A pré-visualização muda enquanto escreve.</T>
+          <T size={20} weight="600" style={{ color: theme.onInvert }}>{tLauncher('gerador_biblioteca.criar_widget_pedido')}</T>
+          <T size={13} style={{ color: theme.onInvert, opacity: 0.75 }}>{tLauncher('gerador_biblioteca.escreva_ou_diga_quer')}</T>
         </Pressable>
 
         <View style={{ gap: 8 }}>
-          <Field label="Painel por pedido" value={painel} onChangeText={setPainel} placeholder="Mostra-me o meu dia" returnKeyType="go"
-            onSubmitEditing={() => { go('gerador', 'painel', { pedido: painel.trim() || 'o meu dia' }); }} />
+          <Field label={tLauncher('gerador_biblioteca.painel_pedido')} value={painel} onChangeText={setPainel} placeholder={tLauncher('gerador_biblioteca.mostra_me_meu_dia')} returnKeyType="go"
+            onSubmitEditing={() => { go('gerador', 'painel', { pedido: painel.trim() || tLauncher.in('pt', 'gerador_biblioteca.meu_dia') }); }} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {['O meu dia', 'Saúde de hoje', 'Foco'].map((p) => <Chip key={p} label={p} onPress={() => go('gerador', 'painel', { pedido: p })} />)}
+            {(['gerador_biblioteca.meu_dia_2', 'gerador_biblioteca.saude_hoje', 'gerador_biblioteca.foco'] as const).map((k) => <Chip key={k} label={tLauncher(k)} onPress={() => go('gerador', 'painel', { pedido: tLauncher.in('pt', k) })} />)}
           </View>
         </View>
 
         {sugestoes.map((s) => (
           <View key={s.chave} style={{ borderRadius: theme.r.l, borderWidth: 1, borderColor: theme.accent, padding: theme.sp(16), gap: 12 }}>
-            <T size={11} style={[caps, { color: theme.accent }]}>Sugestão para si</T>
+            <T size={11} style={[caps, { color: theme.accent }]}>{tLauncher('gerador_biblioteca.sugestao_si')}</T>
             <T size={15}>{s.motivo}</T>
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-              <Chip label={`Criar: ${s.pedido}`} active onPress={() => setCriar({ pedido: s.pedido })} />
-              <Chip label="Agora não" onPress={() => { dispensarSugestao(s.chave).catch(() => {}); }} />
+              <Chip label={tLauncher('gerador_biblioteca.criar', { pedido: s.pedido })} active onPress={() => setCriar({ pedido: s.pedido })} />
+              <Chip label={tLauncher('gerador_biblioteca.agora_nao')} onPress={() => { dispensarSugestao(s.chave).catch(() => {}); }} />
             </View>
           </View>
         ))}
 
         <View style={{ gap: 12 }}>
-          <SectionTitle>A sua biblioteca</SectionTitle>
+          <SectionTitle>{tLauncher('gerador_biblioteca.sua_biblioteca')}</SectionTitle>
           {apagado ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <T size={13} muted>{`Apagou "${apagado.espec.titulo}".`}</T>
-              <Chip label="Desfazer" onPress={() => { repor().catch(() => {}); }} />
+              <T size={13} muted>{tLauncher('gerador_biblioteca.apagou', { titulo: apagado.espec.titulo })}</T>
+              <Chip label={tLauncher('gerador_biblioteca.desfazer')} onPress={() => { repor().catch(() => {}); }} />
             </View>
           ) : null}
-          {!lista.length ? <EmptyState title="Ainda não guardou widgets" hint="Os widgets que criar e guardar ficam aqui, e os que mantém no início aparecem primeiro." /> : null}
+          {!lista.length ? <EmptyState title={tLauncher('gerador_biblioteca.ainda_nao_guardou_widgets')} hint={tLauncher('gerador_biblioteca.widgets_criar_guardar_ficam')} /> : null}
           {lista.map((g) => {
             const v = validarEspec(g.espec, cat);
             if (!v.ok) {
               return (
                 <View key={g.id} style={[surfaceStyle(theme), { borderRadius: theme.r.l, padding: 16, gap: 8 }]}>
                   <T size={15} weight="600">{g.espec.titulo}</T>
-                  <T size={13} muted>Usa apps que já não estão neste telefone.</T>
-                  <Chip label="Apagar" onPress={() => { apagar(g).catch(() => {}); }} />
+                  <T size={13} muted>{tLauncher('gerador_biblioteca.usa_apps_ja_nao')}</T>
+                  <Chip label={tLauncher('gerador_biblioteca.apagar')} onPress={() => { apagar(g).catch(() => {}); }} />
                 </View>
               );
             }
@@ -124,12 +125,12 @@ export function BibliotecaScreen({ params }: ScreenProps) {
               <View key={g.id} style={{ gap: 8 }}>
                 <GeneratedWidget spec={e} size={dim} titulo />
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  {mantido(g, Date.now()) ? <T size={11} style={[caps, { color: theme.accent }]}>No início</T> : null}
-                  {g.origem === 'codigo' ? <T size={11} muted style={caps}>Recebido</T> : null}
-                  <Chip label="Ajustar" onPress={() => setCriar({ guardado: g })} />
-                  <Chip label="Pôr no início" onPress={async () => { const ok = podeJuntarAoInicio() && (await porNoInicio(e, { guardado: g.id, pedido: g.pedido })); setNota(ok ? `"${e.titulo}" está no ecrã inicial.` : COMO_JUNTAR); }} />
-                  <Chip label="Partilhar" onPress={() => { Share.share({ message: `${e.titulo}\nWidget do FDAIE: cole este código em Ecrã por pedido, Colar código.\n${codigoDe(e)}` }).catch(() => {}); }} />
-                  <Chip label="Apagar" onPress={() => { apagar(g).catch(() => {}); }} />
+                  {mantido(g, Date.now()) ? <T size={11} style={[caps, { color: theme.accent }]}>{tLauncher('gerador_biblioteca.inicio')}</T> : null}
+                  {g.origem === 'codigo' ? <T size={11} muted style={caps}>{tLauncher('gerador_biblioteca.recebido')}</T> : null}
+                  <Chip label={tLauncher('gerador_biblioteca.ajustar')} onPress={() => setCriar({ guardado: g })} />
+                  <Chip label={tLauncher('gerador_biblioteca.inicio_2')} onPress={async () => { const ok = podeJuntarAoInicio() && (await porNoInicio(e, { guardado: g.id, pedido: g.pedido })); setNota(ok ? tLauncher('gerador_biblioteca.esta_ecra_inicial', { titulo: e.titulo }) : COMO_JUNTAR); }} />
+                  <Chip label={tLauncher('gerador_biblioteca.partilhar')} onPress={() => { Share.share({ message: tLauncher('gerador_biblioteca.widget_fdaie_cole_este', { titulo: e.titulo, v: codigoDe(e) }) }).catch(() => {}); }} />
+                  <Chip label={tLauncher('gerador_biblioteca.apagar')} onPress={() => { apagar(g).catch(() => {}); }} />
                 </View>
               </View>
             );
@@ -139,17 +140,17 @@ export function BibliotecaScreen({ params }: ScreenProps) {
         {nota ? <T size={13} style={{ color: theme.accent }} accessibilityLiveRegion="polite">{nota}</T> : null}
 
         <View style={{ gap: 8 }}>
-          <SectionTitle>Colar código</SectionTitle>
-          <Field value={codigo} onChangeText={setCodigo} placeholder="FDAIE1..." autoCapitalize="none" autoCorrect={false} multiline maxLength={2400}
-            helper="Um código partilhado leva só a forma do widget. O que não existir neste telefone fica de fora." />
-          <Button kind="ghost" label="Juntar à biblioteca" disabled={!codigo.trim()} onPress={() => { colar().catch(() => {}); }} />
+          <SectionTitle>{tLauncher('gerador_biblioteca.colar_codigo')}</SectionTitle>
+          <Field value={codigo} onChangeText={setCodigo} placeholder={tLauncher('gerador_biblioteca.fdaie1')} autoCapitalize="none" autoCorrect={false} multiline maxLength={2400}
+            helper={tLauncher('gerador_biblioteca.codigo_partilhado_leva_so')} />
+          <Button kind="ghost" label={tLauncher('gerador_biblioteca.juntar_biblioteca')} disabled={!codigo.trim()} onPress={() => { colar().catch(() => {}); }} />
         </View>
 
         <View style={{ gap: 8 }}>
-          <SectionTitle>Privacidade</SectionTitle>
-          <T size={13} muted>Os widgets lêem as suas métricas e as ferramentas de leitura das apps, no telefone. As acções seguem as regras do agente: mudanças nos seus dados correm com Desfazer; o que chega a outra pessoa ou app pede sempre confirmação no FDAIE.</T>
-          <T size={13} muted>Para sugerir widgets, o FDAIE guarda só que coisa consultou e a que horas, durante 21 dias. Nunca os valores.</T>
-          <Button kind="ghost" label="Esquecer o que aprendi" onPress={() => { esquecerAprendizagem().then(() => { tap('success'); setNota('Esqueci as consultas e as sugestões dispensadas. A biblioteca fica.'); }).catch(() => {}); }} />
+          <SectionTitle>{tLauncher('gerador_biblioteca.privacidade')}</SectionTitle>
+          <T size={13} muted>{tLauncher('gerador_biblioteca.widgets_leem_suas_metricas')}</T>
+          <T size={13} muted>{tLauncher('gerador_biblioteca.sugerir_widgets_fdaie_guarda')}</T>
+          <Button kind="ghost" label={tLauncher('gerador_biblioteca.esquecer_aprendi')} onPress={() => { esquecerAprendizagem().then(() => { tap('success'); setNota(tLauncher('gerador_biblioteca.esqueci_consultas_sugestoes_dispensadas')); }).catch(() => {}); }} />
         </View>
       </View>
 

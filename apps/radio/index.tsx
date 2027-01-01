@@ -346,6 +346,7 @@ function NowPlayingCard() {
 
 registerModule({
   id: 'music',
+  en: { title: "Radio", tagline: "Radio stations from Angola, Portugal and the world" },
   title: 'Rádio',
   glyph: 'R',
   tagline: 'Rádios de Angola, Portugal e do mundo',

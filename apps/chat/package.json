@@ -1,6 +1,6 @@
 {
   "name": "@nothing/app-chat",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "private": true,
   "description": "Conversas entre pessoas, grupos, Cofre e Perto de mim. A cifra ponta a ponta com sigilo futuro fica activa quando o servidor tiver a migração 006.",
   "main": "index.tsx",

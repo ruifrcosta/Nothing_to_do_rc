@@ -3,6 +3,7 @@ import { PermissionsAndroid, Platform } from 'react-native';
 import { Ponto } from '@nothing/native';
 import { fold } from '@nothing/core/launcher';
 import { load, save } from '@nothing/core/storage';
+import { getLanguage } from '@nothing/core/i18n/engine';
 
 /*
  * Voz do FDAIE, do lado do JavaScript: preferências, permissão do microfone, escuta, fala por frases
@@ -11,6 +12,9 @@ import { load, save } from '@nothing/core/storage';
  */
 
 export type VoiceLang = 'pt-PT' | 'pt-BR';
+
+/** Speech language: English interface speaks and listens in British English; Portuguese keeps the chosen variant. */
+export const speechLang = (lang: VoiceLang): string => (getLanguage() === 'en' ? 'en-GB' : lang);
 export type VoicePrefs = {
   /** Língua do reconhecimento e da voz. O Android usa a voz do Brasil quando não tem a de Portugal. */
   lang: VoiceLang;
@@ -107,7 +111,7 @@ export function voiceErrorText(code: string): string {
 /** Uma escuta, com a língua e o silêncio das preferências. */
 export function hear(silenceMs?: number): Promise<string> {
   if (!voiceSupported()) return Promise.reject(Object.assign(new Error('unsupported'), { code: 'unavailable' }));
-  return Ponto!.listen(prefs.lang, Math.round(silenceMs ?? prefs.silenceMs));
+  return Ponto!.listen(speechLang(prefs.lang), Math.round(silenceMs ?? prefs.silenceMs));
 }
 
 /** Nível do microfone de 0 a 1, a partir do RMS em dB do Android (cerca de -2 a 10). */
@@ -177,7 +181,7 @@ export type SpeakResult = 'done' | 'stopped' | 'error' | 'unavailable';
 export async function speakNow(text: string): Promise<SpeakResult> {
   const t = speechText(text);
   if (!t || !voiceSupported()) return 'unavailable';
-  try { return await Ponto!.speakAsync(t, prefs.lang, prefs.rate, true); } catch { return 'error'; }
+  try { return await Ponto!.speakAsync(t, speechLang(prefs.lang), prefs.rate, true); } catch { return 'error'; }
 }
 
 /**
@@ -191,7 +195,7 @@ export function createSpeaker() {
   const enqueue = (text: string) => {
     const t = speechText(text);
     if (!t || stopped || !voiceSupported()) return;
-    pending.push(Ponto!.speakAsync(t, prefs.lang, prefs.rate, false).catch(() => 'error' as SpeakResult));
+    pending.push(Ponto!.speakAsync(t, speechLang(prefs.lang), prefs.rate, false).catch(() => 'error' as SpeakResult));
   };
   const wait = async (): Promise<SpeakResult> => {
     const all = await Promise.all(pending);

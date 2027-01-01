@@ -8,6 +8,7 @@ import { applyImage, setWall, type Analysis, type Surface } from '@nothing/core/
 import { getLockLook, lockEnabled, setLockLook, type LockStyle } from './system';
 import { ACCENTS } from '@nothing/core/theme';
 import { load, save } from '@nothing/core/storage';
+import { tLauncher, type LauncherKey } from './i18n';
 
 /*
  * Temas prontos do NOTHING. Cada tema muda, num toque e sem apps de terceiros:
@@ -37,128 +38,134 @@ export function filterThemes(f: ThemeFilter): ReadyTheme[] {
 let n = 0;
 const w = (type: Placed['type'], size: Placed['size']): Placed => ({ id: `t${++n}`, type, size });
 
-export const READY_THEMES: ReadyTheme[] = [
+const THEMES: Omit<ReadyTheme, 'name' | 'note'>[] = [
   {
-    id: 'ponto-noite', name: 'Ponto Noite', note: 'Escuro, grelha de pontos e destaque vermelho.', mode: 'dark', accent: 'vermelho',
+    id: 'ponto-noite', mode: 'dark', accent: 'vermelho',
     wallpaper: require('../assets/temas/ponto-noite.png'), style: 'widgets', icon: 'medio', labels: true, surface: 'escuro', opacity: 0.9, placement: 'auto',
     colorful: false, lock: 'semana',
     pages: [[w('clock', 'l'), w('weather', 'm'), w('date', 's'), w('torch', 's'), w('music', 'm'), w('battery', 's'), w('holiday', 's')], [w('event', 'l'), w('fdaie', 'm'), w('quote', 'm')]],
   },
   {
-    id: 'ponto-papel', name: 'Ponto Papel', note: 'Claro como papel, com uma linha de pontos.', mode: 'light', accent: 'vermelho',
+    id: 'ponto-papel', mode: 'light', accent: 'vermelho',
     wallpaper: require('../assets/temas/ponto-papel.png'), style: 'widgets', icon: 'medio', labels: true, surface: 'claro', opacity: 0.92, placement: 'topo',
     colorful: false, lock: 'papel',
     pages: [[w('digital', 'l'), w('date', 's'), w('weather', 's'), w('event', 'm'), w('search', 'm')], [w('music', 'l'), w('quote', 'm')]],
   },
   {
-    id: 'horizonte', name: 'Horizonte', note: 'Sol em pontos ao fim do dia, destaque laranja.', mode: 'dark', accent: 'laranja',
+    id: 'horizonte', mode: 'dark', accent: 'laranja',
     wallpaper: require('../assets/temas/horizonte.png'), style: 'widgets', icon: 'medio', labels: true, surface: 'vidro-escuro', opacity: 0.7, placement: 'topo',
     colorful: true, lock: 'foto',
     pages: [[w('digital', 'm'), w('weather', 'm'), w('battery', 's'), w('torch', 's'), w('date', 's'), w('holiday', 's')]],
   },
   {
-    id: 'floresta', name: 'Floresta', note: 'Campo de pontos verdes, calmo para o dia todo.', mode: 'dark', accent: 'verde',
+    id: 'floresta', mode: 'dark', accent: 'verde',
     wallpaper: require('../assets/temas/floresta.png'), style: 'inteligente', icon: 'medio', labels: true, surface: 'vidro-escuro', opacity: 0.75, placement: 'auto',
     colorful: true, lock: 'foto',
     pages: [[w('clock', 'l'), w('weather', 'm'), w('quote', 'm'), w('event', 'm')]],
   },
   {
-    id: 'oceano', name: 'Oceano', note: 'Ondas azuis em pontos, para música e rádio.', mode: 'dark', accent: 'azul',
+    id: 'oceano', mode: 'dark', accent: 'azul',
     wallpaper: require('../assets/temas/oceano.png'), style: 'widgets', icon: 'grande', labels: false, surface: 'vidro-escuro', opacity: 0.68, placement: 'topo',
     colorful: true, lock: 'anel',
     pages: [[w('music', 'l'), w('digital', 'm'), w('battery', 's'), w('torch', 's')], [w('weather', 'm'), w('event', 'm'), w('fdaie', 'm')]],
   },
   {
-    id: 'ametista', name: 'Ametista', note: 'Anéis de pontos violeta à volta do relógio.', mode: 'dark', accent: 'violeta',
+    id: 'ametista', mode: 'dark', accent: 'violeta',
     wallpaper: require('../assets/temas/ametista.png'), style: 'widgets', icon: 'medio', labels: true, surface: 'escuro', opacity: 0.82, placement: 'baixo',
     colorful: true, lock: 'anel',
     pages: [[w('clock', 'l'), w('date', 's'), w('battery', 's'), w('fdaie', 'm'), w('quote', 'm')]],
   },
   {
-    id: 'areia', name: 'Areia', note: 'Dunas claras e sol amarelo, tons quentes.', mode: 'light', accent: 'areia',
+    id: 'areia', mode: 'light', accent: 'areia',
     wallpaper: require('../assets/temas/areia.png'), style: 'paginas', icon: 'medio', labels: true, surface: 'vidro-claro', opacity: 0.8, placement: 'topo',
     colorful: true, lock: 'papel',
     pages: [[w('digital', 'm'), w('weather', 'm'), w('date', 's'), w('holiday', 's'), w('event', 'm')]],
   },
   {
-    id: 'cidade', name: 'Cidade', note: 'Prédios em pontos com janelas acesas, destaque ciano.', mode: 'dark', accent: 'ciano',
+    id: 'cidade', mode: 'dark', accent: 'ciano',
     wallpaper: require('../assets/temas/cidade.png'), style: 'grelha', icon: 'pequeno', labels: true, surface: 'escuro', opacity: 0.85, placement: 'topo',
     colorful: true, lock: 'grelha',
     pages: [[w('digital', 'l'), w('weather', 's'), w('battery', 's'), w('event', 'm')]],
   },
   {
-    id: 'rosa', name: 'Rosa Matinal', note: 'Claro, diagonais de pontos rosa.', mode: 'light', accent: 'rosa',
+    id: 'rosa', mode: 'light', accent: 'rosa',
     wallpaper: require('../assets/temas/rosa.png'), style: 'widgets', icon: 'medio', labels: true, surface: 'claro', opacity: 0.9, placement: 'auto',
     colorful: true, lock: 'data',
     pages: [[w('clock', 'l'), w('date', 's'), w('weather', 's'), w('quote', 'm'), w('music', 'm')]],
   },
   {
-    id: 'grafite', name: 'Grafite', note: 'Quase vazio: só o essencial, em lista.', mode: 'dark', accent: 'grafite',
+    id: 'grafite', mode: 'dark', accent: 'grafite',
     wallpaper: require('../assets/temas/grafite.png'), style: 'minimal', icon: 'pequeno', labels: true, surface: 'escuro', opacity: 1, placement: 'topo',
     colorful: false, lock: 'minimo',
     pages: [[w('digital', 'm'), w('search', 'm')]],
   },
   {
-    id: 'luanda', name: 'Luanda ao pôr do sol', note: 'Céu em pontos do violeta ao coral, sol na linha do mar.', mode: 'dark', accent: 'coral',
+    id: 'luanda', mode: 'dark', accent: 'coral',
     wallpaper: require('../assets/temas/luanda.png'), style: 'widgets', icon: 'medio', labels: true, surface: 'vidro-escuro', opacity: 0.7, placement: 'topo', colorful: true, lock: 'foto',
     pages: [[w('digital', 'l'), w('weather', 'm'), w('date', 's'), w('holiday', 's')], [w('music', 'l'), w('quote', 'm')]],
   },
   {
-    id: 'kalandula', name: 'Kalandula', note: 'Quedas de água em colunas de pontos, verde turquesa.', mode: 'dark', accent: 'turquesa',
+    id: 'kalandula', mode: 'dark', accent: 'turquesa',
     wallpaper: require('../assets/temas/kalandula.png'), style: 'inteligente', icon: 'medio', labels: true, surface: 'vidro-escuro', opacity: 0.72, placement: 'baixo', colorful: true, lock: 'linha',
     pages: [[w('clock', 'l'), w('weather', 'm'), w('event', 'm')]],
   },
   {
-    id: 'namibe', name: 'Deserto do Namibe', note: 'Cristas de dunas em traço fino, claro e quente.', mode: 'light', accent: 'terracota',
+    id: 'namibe', mode: 'light', accent: 'terracota',
     wallpaper: require('../assets/temas/namibe.png'), style: 'widgets', icon: 'medio', labels: true, surface: 'vidro-claro', opacity: 0.78, placement: 'topo', colorful: true, lock: 'papel',
     pages: [[w('digital', 'm'), w('weather', 'm'), w('date', 's'), w('battery', 's'), w('quote', 'm')]],
   },
   {
-    id: 'baia', name: 'Baía', note: 'O arco da baía à noite, com as luzes da marginal.', mode: 'dark', accent: 'azul',
+    id: 'baia', mode: 'dark', accent: 'azul',
     wallpaper: require('../assets/temas/baia.png'), style: 'widgets', icon: 'medio', labels: true, surface: 'vidro-escuro', opacity: 0.66, placement: 'topo', colorful: true, lock: 'foto',
     pages: [[w('clock', 'l'), w('date', 's'), w('weather', 's'), w('music', 'm')], [w('event', 'l'), w('fdaie', 'm')]],
   },
   {
-    id: 'nevoeiro', name: 'Nevoeiro', note: 'Faixas de pontos cinzentos, claro e silencioso.', mode: 'light', accent: 'grafite',
+    id: 'nevoeiro', mode: 'light', accent: 'grafite',
     wallpaper: require('../assets/temas/nevoeiro.png'), style: 'minimal', icon: 'pequeno', labels: true, surface: 'claro', opacity: 0.94, placement: 'topo', colorful: false, lock: 'minimo',
     pages: [[w('digital', 'm'), w('event', 'm'), w('search', 'm')]],
   },
   {
-    id: 'tinta', name: 'Tinta', note: 'Um traço de pincel índigo sobre papel claro.', mode: 'light', accent: 'indigo',
+    id: 'tinta', mode: 'light', accent: 'indigo',
     wallpaper: require('../assets/temas/tinta.png'), style: 'paginas', icon: 'medio', labels: true, surface: 'claro', opacity: 0.9, placement: 'baixo', colorful: true, lock: 'papel',
     pages: [[w('clock', 'l'), w('quote', 'm'), w('date', 's'), w('holiday', 's')]],
   },
   {
-    id: 'neon', name: 'Néon suave', note: 'Grelha em perspectiva e um sol de pontos lima.', mode: 'dark', accent: 'lima',
+    id: 'neon', mode: 'dark', accent: 'lima',
     wallpaper: require('../assets/temas/neon.png'), style: 'grelha', icon: 'grande', labels: false, surface: 'escuro', opacity: 0.84, placement: 'topo', colorful: true, lock: 'grelha',
     pages: [[w('digital', 'l'), w('music', 'm'), w('battery', 's'), w('torch', 's')]],
   },
   {
-    id: 'papel-japones', name: 'Papel japonês', note: 'Fibras finas e ondas em arcos, claro com um ponto vermelho.', mode: 'light', accent: 'vermelho',
+    id: 'papel-japones', mode: 'light', accent: 'vermelho',
     wallpaper: require('../assets/temas/papel-japones.png'), style: 'widgets', icon: 'medio', labels: true, surface: 'vidro-claro', opacity: 0.82, placement: 'topo', colorful: false, lock: 'data',
     pages: [[w('clock', 's'), w('date', 's'), w('quote', 'm'), w('event', 'm')]],
   },
   {
-    id: 'marmore', name: 'Mármore', note: 'Veios finos em cinzento e um veio dourado.', mode: 'light', accent: 'areia',
+    id: 'marmore', mode: 'light', accent: 'areia',
     wallpaper: require('../assets/temas/marmore.png'), style: 'widgets', icon: 'medio', labels: true, surface: 'claro', opacity: 0.88, placement: 'auto', colorful: false, lock: 'anel',
     pages: [[w('digital', 'l'), w('weather', 'm'), w('date', 's'), w('battery', 's')]],
   },
   {
-    id: 'aurora', name: 'Aurora', note: 'Cortinas de pontos do verde ao violeta.', mode: 'dark', accent: 'menta',
+    id: 'aurora', mode: 'dark', accent: 'menta',
     wallpaper: require('../assets/temas/aurora.png'), style: 'widgets', icon: 'medio', labels: true, surface: 'vidro-escuro', opacity: 0.7, placement: 'baixo', colorful: true, lock: 'foto',
     pages: [[w('clock', 'l'), w('weather', 'm'), w('fdaie', 'm')], [w('music', 'l'), w('event', 'm')]],
   },
   {
-    id: 'tundavala', name: 'Tundavala', note: 'Duas falésias em linhas finas e o vale em pontos.', mode: 'dark', accent: 'terracota',
+    id: 'tundavala', mode: 'dark', accent: 'terracota',
     wallpaper: require('../assets/temas/tundavala.png'), style: 'inteligente', icon: 'medio', labels: true, surface: 'escuro', opacity: 0.86, placement: 'topo', colorful: true, lock: 'semana',
     pages: [[w('digital', 'm'), w('weather', 'm'), w('event', 'm'), w('quote', 'm')]],
   },
   {
-    id: 'kwanza', name: 'Kwanza', note: 'Um rio largo a serpentear, em verde e azul.', mode: 'dark', accent: 'verde',
+    id: 'kwanza', mode: 'dark', accent: 'verde',
     wallpaper: require('../assets/temas/kwanza.png'), style: 'widgets', icon: 'medio', labels: true, surface: 'vidro-escuro', opacity: 0.74, placement: 'auto', colorful: true, lock: 'foto',
     pages: [[w('clock', 'l'), w('date', 's'), w('weather', 's'), w('music', 'm')]],
   },
 ];
+
+/** Name and note of each theme in the chosen language (launcher catalogue, keys tema.<id>.nome and tema.<id>.nota). */
+export const READY_THEMES: ReadyTheme[] = THEMES.map((t) => Object.defineProperties({ ...t } as ReadyTheme, {
+  name: { enumerable: true, get: () => tLauncher(`tema.${t.id.replace(/-/g, '_')}.nome` as LauncherKey) },
+  note: { enumerable: true, get: () => tLauncher(`tema.${t.id.replace(/-/g, '_')}.nota` as LauncherKey) },
+}));
 
 /** Guarda o estado actual inteiro (incluindo a imagem de fundo) para poder voltar atrás depois de experimentar um tema. */
 async function snapshot() {

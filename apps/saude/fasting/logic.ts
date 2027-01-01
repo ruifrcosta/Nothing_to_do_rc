@@ -1,3 +1,4 @@
+import { tSaude } from '../i18n';
 /*
  * Lógica pura da app Jejum: planos, fases, tempos, notificações, pontos, níveis, séries por dia,
  * análises sem modelo e factos para o modelo local. Sem módulos nativos nem React Native:
@@ -12,14 +13,14 @@ export type PlanId = '12:12' | '14:10' | '16:8' | '18:6' | '20:4' | 'omad' | '5:
 export type Plan = { id: PlanId; name: string; fastHours: number; eatHours: number; level: 'Iniciação' | 'Intermédio' | 'Avançado'; hint: string };
 
 export const PLANS: Plan[] = [
-  { id: '12:12', name: '12:12', fastHours: 12, eatHours: 12, level: 'Iniciação', hint: 'Doze horas sem comer, quase todas durante o sono. Bom ponto de partida.' },
-  { id: '14:10', name: '14:10', fastHours: 14, eatHours: 10, level: 'Iniciação', hint: 'Jantar mais cedo ou pequeno-almoço mais tarde, com dez horas para as refeições.' },
-  { id: '16:8', name: '16:8', fastHours: 16, eatHours: 8, level: 'Intermédio', hint: 'O plano mais usado: oito horas para as refeições, por exemplo das 12:00 às 20:00.' },
-  { id: '18:6', name: '18:6', fastHours: 18, eatHours: 6, level: 'Intermédio', hint: 'Seis horas para as refeições. Exige mais planeamento das refeições.' },
-  { id: '20:4', name: '20:4', fastHours: 20, eatHours: 4, level: 'Avançado', hint: 'Quatro horas para as refeições. Só depois de vários meses com planos mais curtos.' },
-  { id: 'omad', name: 'Uma refeição', fastHours: 23, eatHours: 1, level: 'Avançado', hint: 'Uma refeição completa por dia. Difícil de manter com equilíbrio nutricional.' },
-  { id: '5:2', name: '5:2', fastHours: 24, eatHours: 0, level: 'Intermédio', hint: 'Cinco dias normais e dois dias, não seguidos, com cerca de um quarto da alimentação habitual.' },
-  { id: 'custom', name: 'À medida', fastHours: 13, eatHours: 11, level: 'Iniciação', hint: 'Escolha as horas de jejum, entre 12 e 24.' },
+  { id: '12:12', name: '12:12', fastHours: 12, eatHours: 12, level: 'Iniciação', get hint() { return tSaude('fasting_logic.doze_horas_sem_comer'); } },
+  { id: '14:10', name: '14:10', fastHours: 14, eatHours: 10, level: 'Iniciação', get hint() { return tSaude('fasting_logic.jantar_mais_cedo_ou'); } },
+  { id: '16:8', name: '16:8', fastHours: 16, eatHours: 8, level: 'Intermédio', get hint() { return tSaude('fasting_logic.plano_mais_usado_oito'); } },
+  { id: '18:6', name: '18:6', fastHours: 18, eatHours: 6, level: 'Intermédio', get hint() { return tSaude('fasting_logic.seis_horas_refeicoes_exige'); } },
+  { id: '20:4', name: '20:4', fastHours: 20, eatHours: 4, level: 'Avançado', get hint() { return tSaude('fasting_logic.quatro_horas_refeicoes_so'); } },
+  { id: 'omad', name: 'Uma refeição', fastHours: 23, eatHours: 1, level: 'Avançado', get hint() { return tSaude('fasting_logic.refeicao_completa_dia_dificil'); } },
+  { id: '5:2', name: '5:2', fastHours: 24, eatHours: 0, level: 'Intermédio', get hint() { return tSaude('fasting_logic.cinco_dias_normais_dois'); } },
+  { id: 'custom', name: 'À medida', fastHours: 13, eatHours: 11, level: 'Iniciação', get hint() { return tSaude('fasting_logic.escolha_horas_jejum_entre'); } },
 ];
 
 export const CUSTOM_MIN = 12;
@@ -56,51 +57,51 @@ export type Stage = {
  */
 export const STAGES: Stage[] = [
   {
-    id: 'digestao', from: 0, to: 4, title: 'Digestão',
+    id: 'digestao', from: 0, to: 4, get title() { return tSaude('fasting_logic.digestao'); },
     short: 'O corpo ainda usa a energia da última refeição.',
     text: 'O corpo digere e absorve a última refeição. A glicemia e a insulina sobem depois de comer e começam a descer nas horas seguintes. A energia vem sobretudo do que acabou de comer.',
     tip: 'Água, chá e café sem açúcar não quebram o jejum.',
   },
   {
-    id: 'glicose', from: 4, to: 8, title: 'Glicose a baixar',
+    id: 'glicose', from: 4, to: 8, get title() { return tSaude('fasting_logic.glicose_baixar'); },
     short: 'A absorção termina e a insulina desce.',
     text: 'A absorção da refeição termina e a insulina desce. O fígado começa a libertar glicose a partir das reservas de glicogénio para manter a glicemia estável.',
     tip: 'Se costuma comer a esta hora, a fome pode aparecer por hábito e passar ao fim de alguns minutos.',
   },
   {
-    id: 'transicao', from: 8, to: 12, title: 'Transição',
+    id: 'transicao', from: 8, to: 12, get title() { return tSaude('fasting_logic.transicao'); },
     short: 'O corpo começa a usar mais gordura como energia.',
     text: 'As reservas de glicogénio do fígado vão baixando e o corpo passa a usar uma parte maior de gordura como fonte de energia. A fome costuma vir em ondas, à hora habitual das refeições.',
     tip: 'Um copo de água ou uma caminhada curta ajudam a passar as ondas de fome.',
   },
   {
-    id: 'cetose-inicio', from: 12, to: 16, title: 'Início da cetose',
+    id: 'cetose-inicio', from: 12, to: 16, get title() { return tSaude('fasting_logic.inicio_cetose'); },
     short: 'Em muitas pessoas começa a produção de corpos cetónicos.',
     text: 'Em muitas pessoas, o fígado começa a produzir corpos cetónicos em pequenas quantidades a partir da gordura. Estudos indicam que o momento varia muito com a última refeição, a actividade física e o metabolismo de cada pessoa.',
     tip: 'Mantenha a água. Se sentir tonturas, fraqueza ou mal-estar, termine o jejum.',
   },
   {
-    id: 'cetose', from: 16, to: 24, title: 'Cetose',
+    id: 'cetose', from: 16, to: 24, get title() { return tSaude('fasting_logic.cetose'); },
     short: 'A gordura passa a ser uma fonte de energia importante.',
     text: 'A produção de corpos cetónicos tende a aumentar e a gordura passa a ser uma fonte de energia importante. Estudos em pessoas indicam efeitos na sensibilidade à insulina, mas os resultados variam e o jejum não substitui nenhum tratamento.',
     tip: 'Termine o jejum com uma refeição equilibrada e sem pressa, com proteína e legumes.',
   },
   {
-    id: 'autofagia', from: 24, to: 48, title: 'Autofagia aumentada',
+    id: 'autofagia', from: 24, to: 48, get title() { return tSaude('fasting_logic.autofagia_aumentada'); },
     short: 'Jejuns com mais de 24 horas só com acompanhamento médico.',
     text: 'Estudos, sobretudo em animais, indicam que a autofagia (a reciclagem de componentes das células) aumenta com jejuns longos. Em pessoas, o momento e o efeito ainda não estão bem estabelecidos. Jejuns com mais de 24 horas só devem ser feitos com acompanhamento de um profissional de saúde.',
     tip: 'A app não propõe planos com mais de 24 horas.',
   },
   {
-    id: 'prolongado', from: 48, to: null, title: 'Jejum prolongado',
+    id: 'prolongado', from: 48, to: null, get title() { return tSaude('fasting_logic.jejum_prolongado'); },
     short: 'Só com acompanhamento médico.',
     text: 'Jejuns com mais de 48 horas aumentam o risco de desidratação, alterações dos sais minerais e quebras de tensão. Só com acompanhamento médico. Se sentir tonturas, fraqueza, palpitações ou confusão, termine o jejum e procure ajuda.',
     tip: 'Termine o jejum e fale com um profissional de saúde.',
   },
 ];
 
-export const STAGES_NOTE = 'Informação geral, não substitui aconselhamento médico. Os tempos são aproximados e variam de pessoa para pessoa.';
-export const MEDICAL_NOTE = 'Fale com um médico antes de jejuns longos, ou se estiver grávida ou a amamentar, tiver diabetes, tomar medicação regular, tiver menos de 18 anos ou uma história de perturbação do comportamento alimentar.';
+export const STAGES_NOTE = (): string => tSaude('fasting_logic.nota_fases');
+export const MEDICAL_NOTE = (): string => tSaude('fasting_logic.nota_medica');
 
 export function stageIndex(hours: number): number {
   let i = 0;
@@ -244,8 +245,8 @@ export function notificationPlan(a: Active, now: number, prefs: NotifPrefs): Not
   if (prefs.goal) {
     const s = stageAt(a.targetH);
     const sameAsStage = prefs.stages && s.from === a.targetH ? ` Nova fase: ${s.title.toLowerCase()}.` : '';
-    out.push({ key: 'goal', kind: 'goal', at: goalAt, title: 'Meta do jejum cumprida', body: `Chegou às ${a.targetH} horas do plano.${sameAsStage} Pode terminar o jejum quando quiser, com uma refeição equilibrada.` });
-    out.push({ key: 'after-goal', kind: 'after-goal', at: goalAt + AFTER_GOAL_H * H, title: 'O jejum continua a contar', body: 'Se já comeu, termine o jejum na app para o registo ficar certo.' });
+    out.push({ key: 'goal', kind: 'goal', at: goalAt, get title() { return tSaude('fasting_logic.meta_jejum_cumprida'); }, body: `Chegou às ${a.targetH} horas do plano.${sameAsStage} Pode terminar o jejum quando quiser, com uma refeição equilibrada.` });
+    out.push({ key: 'after-goal', kind: 'after-goal', at: goalAt + AFTER_GOAL_H * H, get title() { return tSaude('fasting_logic.jejum_continua_contar'); }, body: 'Se já comeu, termine o jejum na app para o registo ficar certo.' });
   }
   return out.filter((n) => n.at > now + 5000).sort((x, y) => x.at - y.at);
 }

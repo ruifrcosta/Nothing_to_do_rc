@@ -5,6 +5,7 @@ import { soloRoot } from '@nothing/core/solo';
 import { hasModule } from '@nothing/core/registry';
 import { recordError } from '@nothing/core/errors';
 import { Button, Screen, T } from '@nothing/ui/componentes';
+import { tSolo } from './i18n';
 
 /**
  * Ecrã para um destino que este pacote não tem (outra app, ou um ecrã que deixou de existir). Nunca fica em branco:
@@ -19,12 +20,12 @@ export function MissingScreen() {
   }, [route.moduleId, route.screen]);
   const root = soloRoot();
   return (
-    <Screen title="Indisponível">
-      <T>{otherApp ? 'Esta função pertence a outra app do NOTHING e não faz parte desta.' : 'Este ecrã não existe nesta versão da app.'}</T>
-      <T size={13} muted>Referência: {what}</T>
+    <Screen title={tSolo('missing.indisponivel')}>
+      <T>{otherApp ? tSolo('missing.esta_funcao_pertence_outra') : tSolo('missing.este_ecra_nao_existe')}</T>
+      <T size={13} muted>{tSolo('missing.referencia', { what })}</T>
       <View style={{ gap: 12, marginTop: 8 }}>
-        {depth > 1 && <Button kind="accent" label="Voltar" onPress={back} />}
-        {root && root !== route.moduleId && <Button kind="ghost" label="Ir ao início da app" onPress={() => go(root)} />}
+        {depth > 1 && <Button kind="accent" label={tSolo('missing.voltar')} onPress={back} />}
+        {root && root !== route.moduleId && <Button kind="ghost" label={tSolo('missing.ir_ao_inicio_app')} onPress={() => go(root)} />}
       </View>
     </Screen>
   );

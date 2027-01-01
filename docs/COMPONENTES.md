@@ -148,6 +148,9 @@ Aviso flutuante no fundo (toast), com acção opcional (Desfazer). Confirma o qu
 - `SourceNote`: a mostrar a versão guardada ou conteúdo do telefone, com Repetir.
 - Texto comum das apps em `packages/services/ui-apps` (`SoNaApp`, `erroComDica`).
 
+### LanguageChoice e LanguageSection
+Escolha da língua (português, inglês ou a do telefone), em linhas com botão de opção. `LanguageSection` junta título, cartão e uma linha de explicação; `disabled` com `hint` bloqueia a escolha quando a mudança perderia trabalho por guardar (Personalizar com mudanças pendentes). A mudança aplica-se na hora. Ver docs/I18N.md.
+
 ### SectionTitle
 Título de secção na etiqueta do tema (mono maiúscula) com a assinatura (as três barras nos temas FDAIE, Cursor, ponto ou nada). Acção opcional à direita. Cabeçalho para o TalkBack.
 

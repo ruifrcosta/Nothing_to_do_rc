@@ -13,6 +13,7 @@ import { maxRetries, minutesLeft } from '@nothing/core/playerLogic';
 import {
   ChevronGlyph, ClockGlyph, CloseGlyph, Cover, DotProgress, FadeGlyph, FavGlyph, fmt, HandleGlyph, LiveDot, MediaRow, openLink, PauseGlyph, PlayGlyph, QueueGlyph, SkipGlyph,
 } from '@nothing/services/media/audioUi';
+import { tMusica } from './i18n';
 
 /** De onde vem a faixa, para a atribuição no fim do leitor. */
 export function trackSource(t: Track): { name: string; link: string } {
@@ -35,7 +36,7 @@ function Progress() {
   const frac = duration > 0 ? Math.min(1, position / duration) : 0;
   return (
     <View style={{ gap: 2 }}>
-      <DotProgress fraction={frac} disabled={!(duration > 0)} onSeek={(f) => p.seekTo(f * duration)} label="Posição na faixa"
+      <DotProgress fraction={frac} disabled={!(duration > 0)} onSeek={(f) => p.seekTo(f * duration)} label={tMusica('player.posicao_faixa')}
         valueText={`${fmt(position)} de ${fmt(duration)}`} onIncrement={() => p.seekBy(30)} onDecrement={() => p.seekBy(-15)} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <T size={12} muted>{fmt(position)}</T>
@@ -103,16 +104,16 @@ function QueueRow({ t, i, count, drag, dy, onStart, onMove, onEnd, onPlay, onRem
   return (
     <Animated.View style={{ height: ROW, zIndex: dragging ? 2 : 0, transform: [{ translateY: dragging ? dy : shift }], backgroundColor: dragging ? theme.card : 'transparent', borderRadius: dragging ? 16 : 0 }}>
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: i === count - 1 || dragging ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line }}>
-        <Pressable onPress={() => { tap(); onPlay(); }} accessibilityRole="button" accessibilityLabel={`Tocar agora ${t.title}`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Pressable onPress={() => { tap(); onPlay(); }} accessibilityRole="button" accessibilityLabel={tMusica('player.tocar_agora', { tTitle: t.title })} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Cover uri={t.artwork} seed={t.title} width={44} radius={10} />
           <View style={{ flex: 1 }}>
             <T size={15} weight="600" numberOfLines={1}>{t.title}</T>
             <T size={12} muted numberOfLines={1}>{t.subtitle}</T>
           </View>
         </Pressable>
-        <IconButton label={`Tirar ${t.title} da fila`} onPress={onRemove} size={36}><CloseGlyph color={theme.muted} size={12} /></IconButton>
-        <View {...responder.panHandlers} accessible accessibilityRole="adjustable" accessibilityLabel={`Mudar ${t.title} de sítio na fila`}
-          accessibilityActions={[{ name: 'increment', label: 'Mais para baixo' }, { name: 'decrement', label: 'Mais para cima' }]}
+        <IconButton label={tMusica('player.tirar_fila', { tTitle: t.title })} onPress={onRemove} size={36}><CloseGlyph color={theme.muted} size={12} /></IconButton>
+        <View {...responder.panHandlers} accessible accessibilityRole="adjustable" accessibilityLabel={tMusica('player.mudar_sitio_fila', { tTitle: t.title })}
+          accessibilityActions={[{ name: 'increment', get label() { return tMusica('player.mais_baixo'); } }, { name: 'decrement', get label() { return tMusica('player.mais_cima'); } }]}
           onAccessibilityAction={(e) => cb.current.onEnd(i, e.nativeEvent.actionName === 'increment' ? ROW : -ROW)}
           style={{ width: 44, height: ROW, alignItems: 'center', justifyContent: 'center' }} hitSlop={6}>
           <HandleGlyph color={theme.muted} />
@@ -133,11 +134,11 @@ function QueueSheet({ visible, onClose }: { visible: boolean; onClose: () => voi
   dragRef.current = drag;
   const clampTo = (i: number, d: number) => Math.max(0, Math.min(items.length - 1, i + Math.round(d / ROW)));
   return (
-    <Sheet visible={visible} onClose={onClose} title="Fila">
-      {p.track && <MediaRow title={p.track.title} subtitle={`A tocar, ${p.track.subtitle}`} active left={<Cover uri={p.track.artwork} seed={p.track.title} width={44} radius={10} />} last={!items.length} />}
+    <Sheet visible={visible} onClose={onClose} title={tMusica('player.fila')}>
+      {p.track && <MediaRow title={p.track.title} subtitle={tMusica('player.tocar', { subtitle: p.track.subtitle })} active left={<Cover uri={p.track.artwork} seed={p.track.title} width={44} radius={10} />} last={!items.length} />}
       {items.length ? (
         <>
-          <T size={13} muted>{`A seguir, ${items.length} ${items.length === 1 ? 'faixa' : 'faixas'}. Arraste pela pega para mudar a ordem.`}</T>
+          <T size={13} muted>{tMusica('player.seguir_arraste_pela_pega', { count: items.length })}</T>
           <ScrollView scrollEnabled={!drag} style={{ maxHeight: 440 }} keyboardShouldPersistTaps="handled">
             {items.map((t, i) => (
               <QueueRow key={`${t.id}-${first + i}`} t={t} i={i} count={items.length} drag={drag} dy={dy}
@@ -148,7 +149,7 @@ function QueueSheet({ visible, onClose }: { visible: boolean; onClose: () => voi
             ))}
           </ScrollView>
         </>
-      ) : <T size={14} muted>{p.track?.kind === 'radio' ? 'A rádio toca sem fila.' : 'Não há mais faixas na fila. Use os três pontos de uma faixa e escolha Tocar a seguir.'}</T>}
+      ) : <T size={14} muted>{p.track?.kind === 'radio' ? tMusica('player.radio_toca_sem_fila') : tMusica('player.nao_ha_mais_faixas')}</T>}
     </Sheet>
   );
 }
@@ -179,8 +180,8 @@ export function PlayerScreen({ params }: ScreenProps) {
 
   if (!p.track) {
     return (
-      <Screen title="A tocar">
-        <EmptyState title="Nada a tocar" hint="Escolha uma faixa, rádio, podcast ou audiolivro." action={{ label: 'Abrir a Música', onPress: () => go('audio') }} />
+      <Screen title={tMusica('player.tocar_2')}>
+        <EmptyState title={tMusica('player.nada_tocar')} hint={tMusica('player.escolha_faixa_radio_podcast')} action={{ get label() { return tMusica('player.abrir_musica'); }, onPress: () => go('audio') }} />
       </Screen>
     );
   }
@@ -200,13 +201,13 @@ export function PlayerScreen({ params }: ScreenProps) {
   return (
     <Screen padded>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4 }}>
-        <IconButton label="Fechar o ecrã A tocar" onPress={collapse}><ChevronGlyph color={fg} /></IconButton>
+        <IconButton label={tMusica('player.fechar_ecra_tocar')} onPress={collapse}><ChevronGlyph color={fg} /></IconButton>
         <View style={{ alignItems: 'center', flex: 1 }}>
-          <T size={12} muted weight="600">{live ? 'Rádio' : t.kind === 'podcast' ? 'Podcast' : t.kind === 'book' || t.kind === 'story' ? 'Audiolivro' : 'A tocar'}</T>
+          <T size={12} muted weight="600">{live ? tMusica('player.radio') : t.kind === 'podcast' ? tMusica('player.podcast') : t.kind === 'book' || t.kind === 'story' ? tMusica('player.audiolivro') : tMusica('player.tocar_2')}</T>
           {upcoming.length > 0 && <T size={12} muted numberOfLines={1}>{`${p.index + 1} de ${p.queue.length}`}</T>}
         </View>
         {live ? <View style={{ width: 44 }} /> : (
-          <IconButton label="Mais opções" onPress={() => setSheet('menu')}>
+          <IconButton label={tMusica('player.mais_opcoes')} onPress={() => setSheet('menu')}>
             <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: fg }} />)}</View>
           </IconButton>
         )}
@@ -220,10 +221,10 @@ export function PlayerScreen({ params }: ScreenProps) {
         <View style={{ flex: 1, gap: 4 }}>
           <Dot size={26} numberOfLines={2} accessibilityRole="header" style={{ letterSpacing: 0 }}>{t.title}</Dot>
           <T muted numberOfLines={2}>{t.subtitle}</T>
-          {!!t.licence && !/amostra/i.test(t.subtitle) && <T size={12} muted numberOfLines={1}>{`Licença: ${t.licence}`}</T>}
+          {!!t.licence && !/amostra/i.test(t.subtitle) && <T size={12} muted numberOfLines={1}>{tMusica('player.licenca', { licence: t.licence })}</T>}
         </View>
         {!live && (
-          <IconButton label={fav ? 'Tirar das favoritas' : 'Guardar nas favoritas'} active={fav} onPress={() => { tap('success'); L.toggleFav(t); }}>
+          <IconButton label={fav ? tMusica('player.tirar_favoritas') : tMusica('player.guardar_nas_favoritas')} active={fav} onPress={() => { tap('success'); L.toggleFav(t); }}>
             <FavGlyph on={fav} color={fg} fill={theme.accentInk} />
           </IconButton>
         )}
@@ -237,15 +238,15 @@ export function PlayerScreen({ params }: ScreenProps) {
       ) : <Progress />}
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 28, paddingVertical: 4 }}>
-        <IconButton label={p.index > 0 ? 'Faixa anterior' : 'Voltar ao início da faixa'} onPress={p.previous} size={56}>
+        <IconButton label={p.index > 0 ? tMusica('player.faixa_anterior') : tMusica('player.voltar_ao_inicio_faixa')} onPress={p.previous} size={56}>
           <SkipGlyph back color={fg} />
         </IconButton>
-        <Pressable onPress={() => { tap(); p.toggle(); }} accessibilityRole="button" accessibilityLabel={p.playing ? 'Pausa' : 'Tocar'} hitSlop={8}
+        <Pressable onPress={() => { tap(); p.toggle(); }} accessibilityRole="button" accessibilityLabel={p.playing ? tMusica('player.pausa') : tMusica('player.tocar_3')} hitSlop={8}
           style={({ pressed }) => ({ width: 84, height: 84, borderRadius: 42, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
           {p.playing ? <PauseGlyph size={28} color={theme.accentInk} /> : <PlayGlyph size={30} color={theme.accentInk} />}
         </Pressable>
         <View style={{ opacity: upcoming.length ? 1 : 0.35 }}>
-          <IconButton label={upcoming.length ? 'Faixa seguinte' : 'Não há faixa seguinte'} onPress={() => { if (upcoming.length) p.next(); }} size={56}>
+          <IconButton label={upcoming.length ? tMusica('player.faixa_seguinte') : tMusica('player.nao_ha_faixa_seguinte')} onPress={() => { if (upcoming.length) p.next(); }} size={56}>
             <SkipGlyph color={fg} />
           </IconButton>
         </View>
@@ -254,51 +255,51 @@ export function PlayerScreen({ params }: ScreenProps) {
 
       <View style={{ flexDirection: 'row', marginTop: 4 }}>
         {long && (
-          <Secondary label="Recuar 15 segundos" caption="Recuar" onPress={() => p.seekBy(-15)}>
+          <Secondary label={tMusica('player.recuar_15_segundos')} caption="Recuar" onPress={() => p.seekBy(-15)}>
             <T size={14} weight="700">15</T>
           </Secondary>
         )}
         {long && (
-          <Secondary label="Avançar 30 segundos" caption="Avançar" onPress={() => p.seekBy(30)}>
+          <Secondary label={tMusica('player.avancar_30_segundos')} caption="Avançar" onPress={() => p.seekBy(30)}>
             <T size={14} weight="700">30</T>
           </Secondary>
         )}
-        <Secondary label={p.sleepAt ? `Temporizador ligado, faltam ${left} minutos` : p.sleepEndOfTrack ? 'Temporizador: pára no fim da faixa' : 'Temporizador para parar'} caption={sleepCaption}
+        <Secondary label={p.sleepAt ? tMusica('player.temporizador_ligado_faltam_minutos', { left }) : p.sleepEndOfTrack ? tMusica('player.temporizador_fim_faixa') : tMusica('player.temporizador_parar')} caption={sleepCaption}
           active={!!p.sleepAt || p.sleepEndOfTrack} onPress={() => setSheet('sleep')}>
           {p.sleepAt ? <T size={13} weight="700" tone="accentInk">{left}</T> : <ClockGlyph color={p.sleepEndOfTrack ? theme.accentInk : fg} />}
         </Secondary>
         {!live && !long && (
-          <Secondary label={p.fade ? `Transição suave de ${p.fade} segundos` : 'Transição suave entre faixas'} caption={p.fade ? `${p.fade} s` : 'Transição'} active={!!p.fade} onPress={() => setSheet('fade')}>
+          <Secondary label={p.fade ? tMusica('player.transicao_suave_segundos', { fade: p.fade }) : tMusica('player.transicao_suave_entre_faixas')} caption={p.fade ? `${p.fade} s` : 'Transição'} active={!!p.fade} onPress={() => setSheet('fade')}>
             <FadeGlyph color={p.fade ? theme.accentInk : fg} />
           </Secondary>
         )}
         {!live && (
-          <Secondary label="Ver e editar a fila" caption="Fila" onPress={() => setSheet('queue')}>
+          <Secondary label={tMusica('player.ver_editar_fila')} caption="Fila" onPress={() => setSheet('queue')}>
             <QueueGlyph color={fg} />
           </Secondary>
         )}
         {t.kind === 'track' && !t.id.startsWith('dz:') && (
-          <Secondary label="Ver a letra da faixa" caption="Letra" onPress={() => setSheet('letra')}>
+          <Secondary label={tMusica('player.ver_letra_faixa')} caption="Letra" onPress={() => setSheet('letra')}>
             <LyricsGlyph color={fg} />
           </Secondary>
         )}
       </View>
 
-      {p.error && <ErrorState message={`${p.error} Tente de novo${live ? ' ou escolha outra estação' : upcoming.length ? ' ou passe à seguinte' : ''}.`} onRetry={p.toggle} />}
+      {p.error && <ErrorState message={tMusica('player.tente_novo', { error: p.error, v: live ? tMusica('player.ou_escolha_outra_estacao') : upcoming.length ? tMusica('player.ou_passe_seguinte') : '' })} onRetry={p.toggle} />}
 
       {t.id.startsWith('dz:') && (
         <View style={{ gap: 8 }}>
-          <T size={14} muted>{`${SAMPLE_LABEL}. A faixa completa está no Deezer ou pode existir numa fonte livre.`}</T>
+          <T size={14} muted>{tMusica('player.faixa_completa_esta_deezer', { SAMPLE_LABEL: SAMPLE_LABEL() })}</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Button kind="accent" label="Procurar a faixa completa" onPress={() => go('audio', 'index', { view: 'pesquisa', musicaTerm: fullTrackQuery(t) })} />
-            {!!t.artistId && <Button kind="ghost" label="Mais do artista" onPress={() => go('audio', 'dzartist', { id: t.artistId })} />}
+            <Button kind="accent" label={tMusica('player.procurar_faixa_completa')} onPress={() => go('audio', 'index', { view: 'pesquisa', musicaTerm: fullTrackQuery(t) })} />
+            {!!t.artistId && <Button kind="ghost" label={tMusica('player.mais_artista')} onPress={() => go('audio', 'dzartist', { id: t.artistId })} />}
           </View>
         </View>
       )}
 
       {!live && (
         <>
-          <SectionTitle action={upcoming.length > 3 ? <Button kind="ghost" label="Ver tudo" style={{ minHeight: 36, paddingHorizontal: 16 }} onPress={() => setSheet('queue')} /> : undefined}>A seguir</SectionTitle>
+          <SectionTitle action={upcoming.length > 3 ? <Button kind="ghost" label={tMusica('player.ver_tudo')} style={{ minHeight: 36, paddingHorizontal: 16 }} onPress={() => setSheet('queue')} /> : undefined}>{tMusica('player.seguir')}</SectionTitle>
           {upcoming.length ? (
             <View>
               {upcoming.slice(0, 3).map((q, i, arr) => (
@@ -306,36 +307,36 @@ export function PlayerScreen({ params }: ScreenProps) {
                   onPress={() => p.jumpTo(p.index + 1 + i)} last={i === arr.length - 1} />
               ))}
             </View>
-          ) : <T size={14} muted>{radioOn ? 'A rádio junta mais faixas sozinha.' : 'Não há mais faixas na fila. No fim desta faixa o leitor fecha.'}</T>}
-          {radioOn && upcoming.length > 0 && <T size={13} muted>Rádio ligada: a fila continua sem fim, sem repetir faixas.</T>}
+          ) : <T size={14} muted>{radioOn ? tMusica('player.radio_junta_mais_faixas') : tMusica('player.nao_ha_mais_faixas_2')}</T>}
+          {radioOn && upcoming.length > 0 && <T size={13} muted>{tMusica('player.radio_ligada_fila_continua')}</T>}
           {!!t.artistId && t.id.startsWith('au:') && (
-            <MediaRow title={`Mais de ${t.subtitle}`} subtitle="Faixas do artista no Audius" onPress={() => go('audio', 'artist', { id: t.artistId, name: t.subtitle })} last />
+            <MediaRow title={tMusica('player.mais', { subtitle: t.subtitle })} subtitle={tMusica('player.faixas_artista_audius')} onPress={() => go('audio', 'artist', { id: t.artistId, name: t.subtitle })} last />
           )}
         </>
       )}
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
         {!!t.homepage && <Button kind="ghost" label={src.link} onPress={() => openLink(t.homepage)} />}
-        {!live && hasModule('sound') && <Button kind="ghost" label="Equalizador" onPress={() => go('sound')} />}
-        <Button kind="ghost" label="Parar e fechar o leitor" onPress={() => { p.stop(); collapse(); }} />
+        {!live && hasModule('sound') && <Button kind="ghost" label={tMusica('player.equalizador')} onPress={() => go('sound')} />}
+        <Button kind="ghost" label={tMusica('player.parar_fechar_leitor')} onPress={() => { p.stop(); collapse(); }} />
       </View>
-      <Attribution>{`Fonte: ${src.name}.`}</Attribution>
+      <Attribution>{tMusica('player.fonte', { srcName: src.name })}</Attribution>
 
-      <Sheet visible={sheet === 'sleep'} onClose={() => setSheet(null)} title="Temporizador" subtitle="A reprodução pára sozinha no fim do tempo escolhido.">
+      <Sheet visible={sheet === 'sleep'} onClose={() => setSheet(null)} title={tMusica('player.temporizador')} subtitle={tMusica('player.reproducao_sozinha_fim_tempo')}>
         <View>
           {SLEEP.map((m) => <MediaRow key={m} title={`${m} minutos`} onPress={() => { p.setSleep(m); setSheet(null); }} />)}
-          {!live && <MediaRow title="No fim desta faixa" active={p.sleepEndOfTrack} onPress={() => { p.setSleepEndOfTrack(true); setSheet(null); }} last={!p.sleepAt && !p.sleepEndOfTrack} />}
+          {!live && <MediaRow title={tMusica('player.fim_desta_faixa')} active={p.sleepEndOfTrack} onPress={() => { p.setSleepEndOfTrack(true); setSheet(null); }} last={!p.sleepAt && !p.sleepEndOfTrack} />}
           {(!!p.sleepAt || p.sleepEndOfTrack) && (
-            <MediaRow title="Desligar o temporizador" subtitle={p.sleepAt ? `Faltam ${left} min` : 'Pára no fim da faixa'} active onPress={() => { p.setSleep(null); p.setSleepEndOfTrack(false); setSheet(null); }} last />
+            <MediaRow title={tMusica('player.desligar_temporizador')} subtitle={p.sleepAt ? tMusica('player.faltam_min', { left }) : tMusica('player.fim_faixa')} active onPress={() => { p.setSleep(null); p.setSleepEndOfTrack(false); setSheet(null); }} last />
           )}
         </View>
       </Sheet>
 
-      <Sheet visible={sheet === 'fade'} onClose={() => setSheet(null)} title="Transição suave"
-        subtitle="O volume desce nos últimos segundos de cada faixa e sobe no início da seguinte. Não se aplica à rádio nem a audiolivros.">
+      <Sheet visible={sheet === 'fade'} onClose={() => setSheet(null)} title={tMusica('player.transicao_suave')}
+        subtitle={tMusica('player.volume_desce_nos_ultimos')}>
         <View>
           {FADES.map((s, i) => (
-            <MediaRow key={s} title={s ? `${s} segundos` : 'Desligada'} active={p.fade === s} right={p.fade === s ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} /> : undefined}
+            <MediaRow key={s} title={s ? `${s} segundos` : tMusica('player.desligada')} active={p.fade === s} right={p.fade === s ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} /> : undefined}
               onPress={() => { p.setFade(s); setSheet(null); }} last={i === FADES.length - 1} />
           ))}
         </View>

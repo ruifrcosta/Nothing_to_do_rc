@@ -672,6 +672,7 @@ async function searchStudy(q: string): Promise<SearchResult[]> {
 
 registerModule({
   id: 'study',
+  en: { title: "Study", tagline: "Scientific papers, explained on your phone" },
   title: 'Estudo',
   glyph: 'E',
   tagline: 'Artigos científicos, explicados no telefone',

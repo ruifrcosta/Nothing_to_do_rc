@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English of values/ponto_teclado_strings.xml. docs/I18N.md -->
+<resources>
+    <string name="ponto_kb_label">NOTHING</string>
+    <string name="ponto_kb_subtype">Portuguese</string>
+</resources>

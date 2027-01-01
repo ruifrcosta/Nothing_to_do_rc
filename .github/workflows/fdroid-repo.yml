@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publicar:
-    if: inputs.confirmar == 'publicar'
+    if: (github.repository == 'ruifrcosta/Nothing_to_do_rc' || vars.FDAIE_CI == 'on') && (inputs.confirmar == 'publicar')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:

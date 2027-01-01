@@ -8,6 +8,7 @@ import { Chip, Chips, Row, SectionTitle, T, tap } from '@nothing/ui/kit';
 import { Marca } from '@nothing/ui/assinatura';
 import { AmbientesSection, ContrastSection } from '../home/personalise';
 import { SystemThemeSettings } from '../systemTheme';
+import { tLauncher } from '../i18n';
 
 /*
  * O que fica nas Definições depois do Personalizar: a primeira linha das Definições, o redireccionamento das
@@ -27,7 +28,7 @@ export function LinhaPersonalizar() {
   const { theme, tema } = useTheme();
   const { go } = useNav();
   return (
-    <Pressable onPress={() => { tap('light'); go('ponto'); }} accessibilityRole="button" accessibilityLabel="Personalizar" accessibilityHint="Estilo, cores, letra, fundo, ícones, widgets e disposição"
+    <Pressable onPress={() => { tap('light'); go('ponto'); }} accessibilityRole="button" accessibilityLabel={tLauncher('personalizar_definicoes.personalizar')} accessibilityHint={tLauncher('personalizar_definicoes.estilo_cores_letra_fundo')}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16, borderRadius: theme.rad(22), backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
       <View style={{ width: 44, height: 72, borderRadius: 10, backgroundColor: theme.solid, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, padding: 8, gap: 4 }}>
         <Marca size={8} />
@@ -36,8 +37,8 @@ export function LinhaPersonalizar() {
         <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.accent }} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <T size={17} weight="700">Personalizar</T>
-        <T size={13} muted>{`${tema.nome}. Estilo, cores, letra, fundo, ícones, widgets e disposição, com pré-visualização.`}</T>
+        <T size={17} weight="700">{tLauncher('personalizar_definicoes.personalizar')}</T>
+        <T size={13} muted>{tLauncher('personalizar_definicoes.estilo_cores_letra_fundo_2', { nome: tema.nome })}</T>
       </View>
     </Pressable>
   );
@@ -53,26 +54,26 @@ export function AmbientesSettings() {
   const a = wall.analysis;
   return (
     <>
-      <Row title="Abrir o Personalizar" subtitle="Estilo, cores, letra, fundo, ícones, widgets e disposição" onPress={() => go('ponto')} />
+      <Row title={tLauncher('personalizar_definicoes.abrir_personalizar')} subtitle={tLauncher('personalizar_definicoes.estilo_cores_letra_fundo')} onPress={() => go('ponto')} />
       <AmbientesSection />
       {imagem && Platform.OS === 'android' && !!Ponto && (
         <>
-          <SectionTitle>Widgets sobre a imagem</SectionTitle>
+          <SectionTitle>{tLauncher('personalizar_definicoes.widgets_sobre_imagem')}</SectionTitle>
           <Chips>
-            <Chip label="Cores automáticas" active={wall.mode === 'auto'} onPress={() => setWall({ mode: 'auto' })} />
-            <Chip label="Escolhidas" active={wall.mode === 'manual'} onPress={() => setWall({ mode: 'manual' })} />
+            <Chip label={tLauncher('personalizar_definicoes.cores_automaticas')} active={wall.mode === 'auto'} onPress={() => setWall({ mode: 'auto' })} />
+            <Chip label={tLauncher('personalizar_definicoes.escolhidas')} active={wall.mode === 'manual'} onPress={() => setWall({ mode: 'manual' })} />
           </Chips>
           {wall.mode === 'manual' && (
             <>
-              <Chips>{([['claro', 'Claro'], ['escuro', 'Escuro'], ['vidro-claro', 'Vidro claro'], ['vidro-escuro', 'Vidro escuro']] as const).map(([k, l]) => <Chip key={k} label={l} active={wall.surface === k} onPress={() => setWall({ surface: k })} />)}</Chips>
-              <Chips>{([['auto', 'Posição automática'], ['topo', 'Em cima'], ['baixo', 'Em baixo']] as const).map(([k, l]) => <Chip key={k} label={l} active={wall.placement === k} onPress={() => setWall({ placement: k })} />)}</Chips>
+              <Chips>{([['claro', tLauncher('personalizar_definicoes.claro')], ['escuro', tLauncher('personalizar_definicoes.escuro')], ['vidro-claro', tLauncher('personalizar_definicoes.vidro_claro')], ['vidro-escuro', tLauncher('personalizar_definicoes.vidro_escuro')]] as const).map(([k, l]) => <Chip key={k} label={l} active={wall.surface === k} onPress={() => setWall({ surface: k })} />)}</Chips>
+              <Chips>{([['auto', tLauncher('personalizar_definicoes.posicao_automatica')], ['topo', tLauncher('personalizar_definicoes.cima_2')], ['baixo', tLauncher('personalizar_definicoes.baixo')]] as const).map(([k, l]) => <Chip key={k} label={l} active={wall.placement === k} onPress={() => setWall({ placement: k })} />)}</Chips>
             </>
           )}
-          {a && <T size={13} muted>{`Luz da imagem ${Math.round(a.luminance * 100)}%. Widgets ${placementFor(wall) === 'baixo' ? 'em baixo, para não tapar o motivo' : 'em cima'}.`}</T>}
+          {a && <T size={13} muted>{tLauncher('personalizar_definicoes.luz_imagem_widgets', { Math: Math.round(a.luminance * 100), v: placementFor(wall) === 'baixo' ? tLauncher('personalizar_definicoes.baixo_nao_tapar_motivo') : tLauncher('personalizar_definicoes.cima') })}</T>}
           <View style={{ padding: 16, borderRadius: theme.rad(22), backgroundColor: a?.dominant ?? theme.line }}>
             <View style={{ padding: 16, borderRadius: theme.rad(18), backgroundColor: patch?.card }}>
-              <T weight="600" style={{ color: patch?.ink }}>Assim ficam os widgets</T>
-              <T size={13} style={{ color: patch?.muted }}>sobre esta imagem.</T>
+              <T weight="600" style={{ color: patch?.ink }}>{tLauncher('personalizar_definicoes.assim_ficam_widgets')}</T>
+              <T size={13} style={{ color: patch?.muted }}>{tLauncher('personalizar_definicoes.sobre_esta_imagem')}</T>
             </View>
           </View>
           <ContrastSection />

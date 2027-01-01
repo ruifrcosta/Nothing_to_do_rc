@@ -1,4 +1,5 @@
 import { limitsOf, type Placed, type Size } from '../widgetRegistry';
+import { tLauncher } from '../../i18n';
 
 /*
  * Lógica pura da grelha do ecrã inicial: tamanho de cada widget em células, colocação com colisões (os outros
@@ -122,10 +123,10 @@ export function describeBox(b: Rect, cols: number): string {
 
 export type GridId = 'auto' | '4x6' | '5x7' | '6x8';
 export const GRIDS: { id: GridId; label: string; cols: 0 | 4 | 5 | 6; rows: 0 | 6 | 7 | 8; hint: string }[] = [
-  { id: 'auto', label: 'Automática', cols: 0, rows: 0, hint: 'Células quadradas, conforme o ecrã.' },
-  { id: '4x6', label: '4 x 6', cols: 4, rows: 6, hint: 'Widgets grandes e fáceis de tocar.' },
-  { id: '5x7', label: '5 x 7', cols: 5, rows: 7, hint: 'Equilíbrio entre espaço e tamanho.' },
-  { id: '6x8', label: '6 x 8', cols: 6, rows: 8, hint: 'Mais informação por página.' },
+  { id: 'auto', get label() { return tLauncher('d_grelha.automatica'); }, cols: 0, rows: 0, get hint() { return tLauncher('d_grelha.celulas_quadradas_conforme_ecra'); } },
+  { id: '4x6', get label() { return tLauncher('d_grelha.4_x_6'); }, cols: 4, rows: 6, get hint() { return tLauncher('d_grelha.widgets_grandes_faceis_tocar'); } },
+  { id: '5x7', get label() { return tLauncher('d_grelha.5_x_7'); }, cols: 5, rows: 7, get hint() { return tLauncher('d_grelha.equilibrio_entre_espaco_tamanho'); } },
+  { id: '6x8', get label() { return tLauncher('d_grelha.6_x_8'); }, cols: 6, rows: 8, get hint() { return tLauncher('d_grelha.mais_informacao_pagina'); } },
 ];
 export function gridOf(cols: number, rows: number): GridId {
   return GRIDS.find((g) => g.cols === cols && g.rows === rows)?.id ?? 'auto';

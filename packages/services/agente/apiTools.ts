@@ -1,6 +1,7 @@
 import { API, type ApiAction, type ApiDef, type ApiParam } from '@nothing/core/api';
 import { registerTool, type Tool, type ToolContext, type ToolParam } from './tools';
 import { fold } from './texto';
+import { ENGLISH_FAILURE, MATCHERS_EN, englishText } from './ingles';
 
 /*
  * Adaptador: cada acção da API do NOTHING (packages/core/api.ts) passa a ferramenta do registo do agente,
@@ -19,6 +20,7 @@ export const apiToolName = (type: string) => `telefone.${type}`;
 
 /** A resposta do FDAIE diz que correu bem? (as falhas começam por estas palavras) */
 export function okText(text: string): boolean {
+  if (ENGLISH_FAILURE.test(text.trim().toLowerCase().replace(/\u2019/g, "'"))) return false;
   return !/^(nao consegui|nao encontrei|nao conheco|nao percebi|nao toquei|para |o controlo do telefone so|os .{2,30} so |as .{2,30} so |o .{2,30} so |a .{2,30} so |esta versao|este telefone nao|o calendario nao|o android nao|ja ha uma tarefa)/.test(fold(text.trim()));
 }
 
@@ -118,7 +120,10 @@ export function toolFromApi(def: ApiDef): Tool {
   for (const [k, desc] of Object.entries(def.params) as [ApiParam, string][]) {
     params[k] = { type: PARAM_TYPE[k], description: desc, required: PARAM_TYPE[k] !== 'boolean' && !/opcional/i.test(desc) };
   }
-  const m = MATCHERS[def.type];
+  const pt = MATCHERS[def.type];
+  const en = MATCHERS_EN[def.type];
+  // Portuguese first; English phrasing of the same action as a second reading (docs/I18N.md, Agent).
+  const m: Matcher | undefined = pt || en ? (orig, f) => (pt ? pt(orig, f) : null) ?? (en ? en(englishText(f.replace(/\u2019/g, "'"))) : null) : undefined;
   return {
     name: apiToolName(def.type),
     app: 'assistant',

@@ -4,6 +4,7 @@ import { Row, SectionTitle, Segmented, SwitchRow, T } from '@nothing/ui/componen
 import { MODOS, type ModoGaveta } from './categorias';
 import { setArrumacao, useArrumacao } from './estado';
 import { GerirCategorias } from './gerir';
+import { tLauncher } from '../../i18n';
 
 /**
  * Organizar a gaveta, no Personalizar (separador Disposição) e nas opções da gaveta: Categorias, Lista A a Z
@@ -17,14 +18,14 @@ export function OrganizarGaveta({ titulo = true, onGerir }: { titulo?: boolean; 
   const nota = MODOS.find((m) => m.id === a.modo)?.nota;
   return (
     <View style={{ gap: 8 }}>
-      {titulo && <SectionTitle>Organizar a gaveta</SectionTitle>}
-      <Segmented<ModoGaveta> label="Organizar a gaveta" options={MODOS.map((m) => [m.id, m.nome] as [ModoGaveta, string])} value={a.modo} onChange={(k) => setArrumacao({ modo: k }).catch(() => {})} />
-      {!!nota && <T size="nota" muted>{nota}. Muda logo, sem Aplicar.</T>}
+      {titulo && <SectionTitle>{tLauncher('gaveta_definicoes.organizar_gaveta')}</SectionTitle>}
+      <Segmented<ModoGaveta> label={tLauncher('gaveta_definicoes.organizar_gaveta')} options={MODOS.map((m) => [m.id, m.nome] as [ModoGaveta, string])} value={a.modo} onChange={(k) => setArrumacao({ modo: k }).catch(() => {})} />
+      {!!nota && <T size="nota" muted>{tLauncher('gaveta_definicoes.muda_logo_sem_aplicar', { nota })}</T>}
       {a.modo === 'categorias' && (
         <>
-          <SwitchRow title="Sugestões" subtitle="As apps que costuma abrir a esta hora" value={a.sugestoes} onValueChange={(v) => setArrumacao({ sugestoes: v }).catch(() => {})} />
-          <SwitchRow title="Adicionadas recentemente" subtitle="Apps instaladas nos últimos 30 dias" value={a.recentes} onValueChange={(v) => setArrumacao({ recentes: v }).catch(() => {})} />
-          <Row title="Gerir categorias" subtitle="Ordem, nomes e categorias escondidas" onPress={() => (onGerir ? onGerir() : setGerir(true))} />
+          <SwitchRow title={tLauncher('gaveta_definicoes.sugestoes')} subtitle={tLauncher('gaveta_definicoes.apps_costuma_abrir_esta')} value={a.sugestoes} onValueChange={(v) => setArrumacao({ sugestoes: v }).catch(() => {})} />
+          <SwitchRow title={tLauncher('gaveta_definicoes.adicionadas_recentemente')} subtitle={tLauncher('gaveta_definicoes.apps_instaladas_nos_ultimos')} value={a.recentes} onValueChange={(v) => setArrumacao({ recentes: v }).catch(() => {})} />
+          <Row title={tLauncher('gaveta_definicoes.gerir_categorias')} subtitle={tLauncher('gaveta_definicoes.ordem_nomes_categorias_escondidas')} onPress={() => (onGerir ? onGerir() : setGerir(true))} />
         </>
       )}
       <GerirCategorias aberta={gerir} onFechar={() => setGerir(false)} />

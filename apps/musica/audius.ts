@@ -2,6 +2,7 @@ import { getJson, HttpError, qs } from '@nothing/core/http';
 import { load, save } from '@nothing/core/storage';
 import type { Track } from '@nothing/core/player';
 import { AUDIUS_SEEDS, HostPool, withHost } from '@nothing/services/musica/hosts';
+import { tMusica } from './i18n';
 
 /*
  * Audius: música completa e legal, publicada pelos próprios artistas, sem chave.
@@ -95,22 +96,22 @@ const playlists = (data: any): AudiusPlaylist[] => (Array.isArray(data) ? data :
 
 /** Géneros como a API os aceita, com o nome em português. */
 export const GENRES: { id: string; label: string }[] = [
-  { id: '', label: 'Todos' },
-  { id: 'Electronic', label: 'Electrónica' },
-  { id: 'Hip-Hop/Rap', label: 'Hip-hop' },
-  { id: 'Pop', label: 'Pop' },
-  { id: 'R&B/Soul', label: 'R&B e soul' },
-  { id: 'Dancehall', label: 'Dancehall' },
-  { id: 'Reggae', label: 'Reggae' },
-  { id: 'World', label: 'Músicas do mundo' },
-  { id: 'Jazz', label: 'Jazz' },
-  { id: 'Classical', label: 'Clássica' },
-  { id: 'Lo-Fi', label: 'Lo-fi' },
-  { id: 'Ambient', label: 'Ambiente' },
-  { id: 'Acoustic', label: 'Acústica' },
-  { id: 'Devotional', label: 'Devocional' },
-  { id: 'Rock', label: 'Rock' },
-  { id: 'House', label: 'House' },
+  { id: '', get label() { return tMusica('audius.todos'); } },
+  { id: 'Electronic', get label() { return tMusica('audius.electronica'); } },
+  { id: 'Hip-Hop/Rap', get label() { return tMusica('audius.hip_hop'); } },
+  { id: 'Pop', get label() { return tMusica('audius.pop'); } },
+  { id: 'R&B/Soul', get label() { return tMusica('audius.r_b_soul'); } },
+  { id: 'Dancehall', get label() { return tMusica('audius.dancehall'); } },
+  { id: 'Reggae', get label() { return tMusica('audius.reggae'); } },
+  { id: 'World', get label() { return tMusica('audius.musicas_mundo'); } },
+  { id: 'Jazz', get label() { return tMusica('audius.jazz'); } },
+  { id: 'Classical', get label() { return tMusica('audius.classica'); } },
+  { id: 'Lo-Fi', get label() { return tMusica('audius.lo_fi'); } },
+  { id: 'Ambient', get label() { return tMusica('audius.ambiente'); } },
+  { id: 'Acoustic', get label() { return tMusica('audius.acustica'); } },
+  { id: 'Devotional', get label() { return tMusica('audius.devocional'); } },
+  { id: 'Rock', get label() { return tMusica('audius.rock'); } },
+  { id: 'House', get label() { return tMusica('audius.house'); } },
 ];
 
 export const genreLabel = (id?: string) => GENRES.find((g) => g.id && g.id === id)?.label;

@@ -30,6 +30,8 @@ import { forgetLocal } from './armazem';
 import { resetLocalStores } from './loja';
 import { stopNotifications } from './notificacoes';
 import './tools';
+import { tChat } from './i18n';
+import { formatDate } from '@nothing/core/i18n';
 
 // ---------------------------------------------------------------------------
 // Nova conversa e grupo
@@ -44,21 +46,21 @@ function usePersonSearch() {
   const [searched, setSearched] = useState(false);
   const search = async () => {
     const v = q.trim();
-    if (!v) return setError('Escreva um email, um código ou um número de telefone.');
+    if (!v) return setError(tChat('index.escreva_email_codigo_ou'));
     setBusy(true); setError(''); setFound(null); setPhoneFound([]);
     try {
       if (looksLikePhone(v)) {
         // Só o resumo do número vai ao servidor.
         const e164 = normalisePhone(v);
-        if (!e164) { setError('Esse número não parece válido. Escreva com o indicativo, por exemplo +244 923 000 000.'); return; }
+        if (!e164) { setError(tChat('index.esse_numero_nao_parece')); return; }
         const list = await findByPhone(phoneHash(e164));
         setPhoneFound(list);
         setFound(list.length === 1 ? list[0] : null);
       } else setFound(await findUser(v));
       setSearched(true);
     } catch (e) {
-      if (e instanceof ChatError && e.code === 'rate_limited') setError('Fez muitas procuras por número na última hora. Tente mais tarde.');
-      else if (e instanceof ChatError && e.code && ['42883', 'PGRST202'].includes(e.code)) setError('A procura por número ainda não está disponível no servidor.');
+      if (e instanceof ChatError && e.code === 'rate_limited') setError(tChat('index.fez_muitas_procuras_numero'));
+      else if (e instanceof ChatError && e.code && ['42883', 'PGRST202'].includes(e.code)) setError(tChat('index.procura_numero_indisponivel'));
       else setError(msgOf(e, 'Não foi possível procurar. Tente de novo.'));
     } finally { setBusy(false); }
   };
@@ -72,8 +74,8 @@ function PhoneMatches({ list, onPick }: { list: PhoneFound[]; onPick: (f: Found)
   if (list.length < 2) return null;
   return (
     <Card>
-      <T size={13} muted>Há mais do que uma conta com este número. Os números não são verificados: confirme o nome e o código com a pessoa.</T>
-      {list.map((f) => <Row key={f.id} left={<Avatar name={f.display_name} colour={f.colour} size={36} />} title={f.display_name} subtitle={`Código ${f.code}, número não verificado`} onPress={() => onPick(f)} />)}
+      <T size={13} muted>{tChat('index.ha_mais_conta_este')}</T>
+      {list.map((f) => <Row key={f.id} left={<Avatar name={f.display_name} colour={f.colour} size={36} />} title={f.display_name} subtitle={tChat('index.codigo_numero_nao_verificado', { code: f.code })} onPress={() => onPick(f)} />)}
     </Card>
   );
 }
@@ -91,29 +93,29 @@ function NewConversation() {
     finally { setOpening(false); }
   };
   const me = s?.profile;
-  if (!me) return <Screen title="Nova conversa"><EmptyState title="Entre na sua conta" hint="Precisa de entrar nas Conversas primeiro." action={{ label: 'Entrar', onPress: () => replace('chat', 'index') }} /></Screen>;
+  if (!me) return <Screen title={tChat('index.nova_conversa')}><EmptyState title={tChat('index.entre_sua_conta')} hint={tChat('index.precisa_entrar_nas_conversas')} action={{ get label() { return tChat('index.entrar'); }, onPress: () => replace('chat', 'index') }} /></Screen>;
   const found = p.found;
   return (
-    <Screen title="Nova conversa">
-      <Field label="Correio electrónico, código ou telefone" placeholder="nome@exemplo.com, ABC123 ou 923 000 000" value={p.q} onChangeText={p.setQ} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" returnKeyType="search" onSubmitEditing={p.search} />
+    <Screen title={tChat('index.nova_conversa')}>
+      <Field label={tChat('index.correio_electronico_codigo_ou')} placeholder={tChat('index.nome_exemplo_abc123_ou')} value={p.q} onChangeText={p.setQ} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" returnKeyType="search" onSubmitEditing={p.search} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button label={p.busy ? 'A procurar' : 'Procurar'} onPress={p.search} disabled={p.busy} />
+        <Button label={p.busy ? tChat('index.procurar') : tChat('index.procurar_2')} onPress={p.search} disabled={p.busy} />
       </View>
       {!!p.error && <T size={14}>{p.error}</T>}
       <PhoneMatches list={p.phoneFound} onPick={p.setFound} />
       {found && (
         <Card>
-          <Row left={<Avatar name={found.display_name} colour={found.colour} />} title={found.display_name} subtitle={`Código ${found.code}${p.phoneFound.length ? ', número não verificado' : ''}`} />
-          <View style={{ marginTop: 12 }}><Button label={opening ? 'A abrir' : 'Escrever mensagem'} onPress={() => open(found)} disabled={opening} /></View>
+          <Row left={<Avatar name={found.display_name} colour={found.colour} />} title={found.display_name} subtitle={tChat('index.codigo', { code: found.code, v: p.phoneFound.length ? tChat('index.numero_nao_verificado') : '' })} />
+          <View style={{ marginTop: 12 }}><Button label={opening ? tChat('index.abrir') : tChat('index.escrever_mensagem')} onPress={() => open(found)} disabled={opening} /></View>
           {!!error && <T size={14} style={{ marginTop: 8 }}>{error}</T>}
         </Card>
       )}
-      {p.searched && !found && !p.phoneFound.length && !p.busy && <EmptyState title="Não encontrámos ninguém" hint="Confirme o email completo, o número com indicativo, ou peça à pessoa o código curto que aparece na conta dela. Só aparece por número quem o permitiu." />}
-      <SectionTitle>Mais</SectionTitle>
+      {p.searched && !found && !p.phoneFound.length && !p.busy && <EmptyState title={tChat('index.nao_encontramos_ninguem')} hint={tChat('index.confirme_email_completo_numero')} />}
+      <SectionTitle>{tChat('index.mais')}</SectionTitle>
       <Card>
-        <Row title="Criar grupo" subtitle="Conversa com várias pessoas" onPress={() => go('chat', 'group')} />
-        <Row title="Perto de mim" subtitle="Sem internet e sem custo, com telefones até algumas dezenas de metros" onPress={() => go('chat', 'nearby')} />
-        <Row title={`O seu código: ${me.code}`} subtitle="Partilhe para que o encontrem" onPress={() => { Share.share({ message: `Fale comigo nas Conversas do FDAIE. O meu código é ${me.code}.` }).catch(() => {}); }} />
+        <Row title={tChat('index.criar_grupo')} subtitle={tChat('index.conversa_varias_pessoas')} onPress={() => go('chat', 'group')} />
+        <Row title={tChat('index.perto_mim')} subtitle={tChat('index.sem_internet_sem_custo')} onPress={() => go('chat', 'nearby')} />
+        <Row title={tChat('index.seu_codigo', { code: me.code })} subtitle={tChat('index.partilhe_encontrem')} onPress={() => { Share.share({ message: `Fale comigo nas Conversas do FDAIE. O meu código é ${me.code}.` }).catch(() => {}); }} />
       </Card>
     </Screen>
   );
@@ -129,35 +131,35 @@ function NewGroup() {
   const [error, setError] = useState('');
   const add = (f: Found) => { setPeople((cur) => (cur.some((x) => x.id === f.id) ? cur : [...cur, f])); p.reset(); };
   const create = async () => {
-    if (!title.trim()) return setError('Dê um nome ao grupo.');
-    if (!people.length) return setError('Junte pelo menos uma pessoa.');
+    if (!title.trim()) return setError(tChat('index.nome_ao_grupo'));
+    if (!people.length) return setError(tChat('index.junte_pelo_menos_pessoa'));
     setBusy(true); setError('');
     try { const id = await createGroup(title, people.map((x) => x.id)); replace('chat', 'conversation', { id, title: title.trim() }); }
     catch (e) { setError(msgOf(e, 'Não foi possível criar o grupo. Tente de novo.')); }
     finally { setBusy(false); }
   };
-  if (!s?.profile) return <Screen title="Novo grupo"><EmptyState title="Entre na sua conta" hint="Precisa de entrar nas Conversas primeiro." action={{ label: 'Entrar', onPress: () => replace('chat', 'index') }} /></Screen>;
+  if (!s?.profile) return <Screen title={tChat('index.novo_grupo')}><EmptyState title={tChat('index.entre_sua_conta')} hint={tChat('index.precisa_entrar_nas_conversas')} action={{ get label() { return tChat('index.entrar'); }, onPress: () => replace('chat', 'index') }} /></Screen>;
   const found = p.found;
   return (
-    <Screen title="Novo grupo">
-      <Field label="Nome do grupo" placeholder="Por exemplo: Treino de sábado" value={title} onChangeText={setTitle} maxLength={60} counter />
-      <SectionTitle>Juntar pessoas</SectionTitle>
-      <Field label="Correio electrónico, código ou telefone" placeholder="nome@exemplo.com, ABC123 ou 923 000 000" value={p.q} onChangeText={p.setQ} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" returnKeyType="search" onSubmitEditing={p.search} />
-      <View style={{ flexDirection: 'row', gap: 8 }}><Button kind="ghost" label={p.busy ? 'A procurar' : 'Procurar'} onPress={p.search} disabled={p.busy} /></View>
+    <Screen title={tChat('index.novo_grupo')}>
+      <Field label={tChat('index.nome_grupo')} placeholder={tChat('index.exemplo_treino_sabado')} value={title} onChangeText={setTitle} maxLength={60} counter />
+      <SectionTitle>{tChat('index.juntar_pessoas')}</SectionTitle>
+      <Field label={tChat('index.correio_electronico_codigo_ou')} placeholder={tChat('index.nome_exemplo_abc123_ou')} value={p.q} onChangeText={p.setQ} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" returnKeyType="search" onSubmitEditing={p.search} />
+      <View style={{ flexDirection: 'row', gap: 8 }}><Button kind="ghost" label={p.busy ? tChat('index.procurar') : tChat('index.procurar_2')} onPress={p.search} disabled={p.busy} /></View>
       {!!p.error && <T size={14}>{p.error}</T>}
       <PhoneMatches list={p.phoneFound} onPick={p.setFound} />
-      {found && <Card><Row left={<Avatar name={found.display_name} colour={found.colour} />} title={found.display_name} subtitle={`Código ${found.code}`} right={<Button kind="ghost" label="Juntar" onPress={() => add(found)} />} /></Card>}
-      {p.searched && !found && !p.phoneFound.length && !p.busy && <T size={14} muted>Não encontrámos ninguém com esse email, código ou número.</T>}
+      {found && <Card><Row left={<Avatar name={found.display_name} colour={found.colour} />} title={found.display_name} subtitle={tChat('index.codigo_2', { code: found.code })} right={<Button kind="ghost" label={tChat('index.juntar')} onPress={() => add(found)} />} /></Card>}
+      {p.searched && !found && !p.phoneFound.length && !p.busy && <T size={14} muted>{tChat('index.nao_encontramos_ninguem_esse')}</T>}
       {people.length > 0 && (
         <>
-          <SectionTitle>{`No grupo (${people.length + 1})`}</SectionTitle>
+          <SectionTitle>{tChat('index.grupo', { v: people.length + 1 })}</SectionTitle>
           <Card>
-            {people.map((f) => <Row key={f.id} left={<Avatar name={f.display_name} colour={f.colour} size={36} />} title={f.display_name} right={<Button kind="ghost" label="Retirar" onPress={() => setPeople((cur) => cur.filter((x) => x.id !== f.id))} />} />)}
+            {people.map((f) => <Row key={f.id} left={<Avatar name={f.display_name} colour={f.colour} size={36} />} title={f.display_name} right={<Button kind="ghost" label={tChat('index.retirar')} onPress={() => setPeople((cur) => cur.filter((x) => x.id !== f.id))} />} />)}
           </Card>
         </>
       )}
       {!!error && <T size={14}>{error}</T>}
-      <Button label={busy ? 'A criar' : 'Criar grupo'} onPress={create} disabled={busy} />
+      <Button label={busy ? tChat('index.criar') : tChat('index.criar_grupo')} onPress={create} disabled={busy} />
     </Screen>
   );
 }
@@ -183,16 +185,16 @@ function Account() {
   useEffect(() => { loadBlocked(); hiddenConversations().then((h) => setHiddenCount(h.length)); }, [loadBlocked]);
 
   const out = () => {
-    alerta('Sair da conta?', 'As conversas guardadas neste telefone são apagadas. Continuam disponíveis quando voltar a entrar.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Sair', style: 'destructive', onPress: async () => { await signOut(); await clearLocal(); forgetOpened(); resetE2E(); clearPlainMemory(); resetLocalStores(); stopNotifications(); setSession(null); back(); } },
+    alerta(tChat('index.sair_conta'), tChat('index.conversas_guardadas_neste_telefone'), [
+      { text: tChat('index.cancelar'), style: 'cancel' },
+      { text: tChat('index.sair'), style: 'destructive', onPress: async () => { await signOut(); await clearLocal(); forgetOpened(); resetE2E(); clearPlainMemory(); resetLocalStores(); stopNotifications(); setSession(null); back(); } },
     ]);
   };
 
   const me = s?.profile;
-  if (!s || !me) return <Screen title="A sua conta"><EmptyState title="Não entrou" hint="Entre nas Conversas para ver a sua conta." action={{ label: 'Entrar', onPress: () => replace('chat', 'index') }} /></Screen>;
+  if (!s || !me) return <Screen title={tChat('index.sua_conta')}><EmptyState title={tChat('index.nao_entrou')} hint={tChat('index.entre_nas_conversas_ver')} action={{ get label() { return tChat('index.entrar'); }, onPress: () => replace('chat', 'index') }} /></Screen>;
   return (
-    <Screen title="A sua conta">
+    <Screen title={tChat('index.sua_conta')}>
       <Card>
         {editing ? (
           <ProfileForm initialName={me.display_name} initialColour={me.colour} onSaved={(p) => { setSession({ user: s.user, profile: p }); setEditing(false); }} onCancel={() => setEditing(false)} />
@@ -206,56 +208,56 @@ function Account() {
               </View>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <T size={14} muted>O seu código</T>
+              <T size={14} muted>{tChat('index.seu_codigo_2')}</T>
               <T size={18} weight="700" style={{ letterSpacing: 2, color: theme.accent }} selectable>{me.code}</T>
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              <Button kind="ghost" label="Editar perfil" onPress={() => setEditing(true)} />
-              <Button kind="ghost" label="Partilhar código" onPress={() => { Share.share({ message: `Fale comigo nas Conversas do FDAIE. O meu código é ${me.code}.` }).catch(() => {}); }} />
+              <Button kind="ghost" label={tChat('index.editar_perfil')} onPress={() => setEditing(true)} />
+              <Button kind="ghost" label={tChat('index.partilhar_codigo')} onPress={() => { Share.share({ message: `Fale comigo nas Conversas do FDAIE. O meu código é ${me.code}.` }).catch(() => {}); }} />
             </View>
           </View>
         )}
       </Card>
 
-      <SectionTitle>Privacidade</SectionTitle>
+      <SectionTitle>{tChat('index.privacidade')}</SectionTitle>
       <Card>
-        <Row title="Definições das Conversas" subtitle="Privacidade, notificações, armazenamento, cópias e temas" onPress={() => go('chat', 'settings')} />
-        <Row title="Privacidade e segurança" subtitle={e2e.status === 'ready' ? 'Cifra ponta a ponta activa' : 'Cifra, bloqueio da app e notificações'} onPress={() => go('chat', 'security')} />
-        <Row title="Estúdio de autocolantes" subtitle="Pontos animados, texto e fotografias" onPress={() => go('chat', 'stickers')} />
-        <Row title="Número de telefone" subtitle="Opcional, para que o encontrem pelo número" onPress={() => go('chat', 'phone')} />
-        <Row title="Perto de mim" subtitle="Mensagens sem internet com telefones próximos" onPress={() => go('chat', 'nearby')} />
+        <Row title={tChat('index.definicoes_conversas')} subtitle={tChat('index.privacidade_notificacoes_armazenamento_copias')} onPress={() => go('chat', 'settings')} />
+        <Row title={tChat('index.privacidade_seguranca')} subtitle={e2e.status === 'ready' ? tChat('index.cifra_ponta_ponta_activa') : tChat('index.cifra_bloqueio_app_notificacoes')} onPress={() => go('chat', 'security')} />
+        <Row title={tChat('index.estudio_autocolantes')} subtitle={tChat('index.pontos_animados_texto_fotografias')} onPress={() => go('chat', 'stickers')} />
+        <Row title={tChat('index.numero_telefone')} subtitle={tChat('index.opcional_encontrem_pelo_numero')} onPress={() => go('chat', 'phone')} />
+        <Row title={tChat('index.perto_mim')} subtitle={tChat('index.mensagens_sem_internet_telefones')} onPress={() => go('chat', 'nearby')} />
       </Card>
 
-      <SectionTitle>Pessoas bloqueadas</SectionTitle>
+      <SectionTitle>{tChat('index.pessoas_bloqueadas')}</SectionTitle>
       {blockedErr ? <ErrorState message={blockedErr} onRetry={loadBlocked} /> : blocked === null ? <Loading /> : blocked.length === 0 ? (
-        <T size={14} muted>Não bloqueou ninguém.</T>
+        <T size={14} muted>{tChat('index.nao_bloqueou_ninguem')}</T>
       ) : (
         <Card>
           {blocked.map((b) => (
-            <Row key={b.blocked_id} title={b.name ?? 'Pessoa bloqueada'} subtitle={`Desde ${new Date(b.created_at).toLocaleDateString('pt-PT')}`}
-              right={<Button kind="ghost" label="Desbloquear" onPress={async () => {
+            <Row key={b.blocked_id} title={b.name ?? tChat('index.pessoa_bloqueada')} subtitle={tChat('index.desde', { v: formatDate(new Date(b.created_at), { day: 'numeric', month: 'long', year: 'numeric' }) })}
+              right={<Button kind="ghost" label={tChat('index.desbloquear')} onPress={async () => {
                 try { await unblockUser(b.blocked_id); setBlocked((cur) => (cur ?? []).filter((x) => x.blocked_id !== b.blocked_id)); }
-                catch (e) { alerta('Conversas', msgOf(e, 'Não foi possível desbloquear. Tente de novo.')); }
+                catch (e) { alerta(tChat('index.conversas'), msgOf(e, 'Não foi possível desbloquear. Tente de novo.')); }
               }} />} />
           ))}
         </Card>
       )}
 
-      <SectionTitle>Neste telefone</SectionTitle>
+      <SectionTitle>{tChat('index.neste_telefone')}</SectionTitle>
       <Card>
-        <Row title="Mostrar conversas escondidas" subtitle={hiddenCount ? `${hiddenCount} escondidas` : 'Nenhuma escondida'} onPress={hiddenCount ? async () => {
+        <Row title={tChat('index.mostrar_conversas_escondidas')} subtitle={hiddenCount ? `${hiddenCount} escondidas` : tChat('index.nenhuma_escondida')} onPress={hiddenCount ? async () => {
           const h = await hiddenConversations();
           for (const hid of h) await hideConversation(hid, false);
           setHiddenCount(0);
         } : undefined} />
-        <Row title="Sair da conta" destructive onPress={out} />
+        <Row title={tChat('index.sair_conta_2')} destructive onPress={out} />
       </Card>
 
-      <SectionTitle>Conta</SectionTitle>
+      <SectionTitle>{tChat('index.conta')}</SectionTitle>
       <Card>
-        <Row title="Pedir eliminação da conta" subtitle={me.deletion_requested_at ? `Pedido feito a ${new Date(me.deletion_requested_at).toLocaleDateString('pt-PT')}` : 'Apaga o perfil e as mensagens'} onPress={() => go('chat', 'delete')} />
+        <Row title={tChat('index.pedir_eliminacao_conta')} subtitle={me.deletion_requested_at ? tChat('index.pedido_feito', { v: formatDate(new Date(me.deletion_requested_at), { day: 'numeric', month: 'long', year: 'numeric' }) }) : tChat('index.apaga_perfil_mensagens')} onPress={() => go('chat', 'delete')} />
       </Card>
-      <Attribution>Conta gerida pelo Neon Auth. A sessão fica guardada neste telefone até sair.</Attribution>
+      <Attribution>{tChat('index.conta_gerida_pelo_neon')}</Attribution>
     </Screen>
   );
 }
@@ -266,9 +268,9 @@ function DeleteAccount() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const confirm = () => {
-    alerta('Pedir eliminação da conta?', 'Depois de a conta ser apagada, não é possível recuperá-la.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Pedir eliminação', style: 'destructive', onPress: async () => {
+    alerta(tChat('index.pedir_eliminacao_conta_2'), tChat('index.depois_conta_ser_apagada'), [
+      { text: tChat('index.cancelar'), style: 'cancel' },
+      { text: tChat('index.pedir_eliminacao'), style: 'destructive', onPress: async () => {
         setBusy(true); setError('');
         try {
           await requestDeletion();
@@ -282,26 +284,27 @@ function DeleteAccount() {
     ]);
   };
   const me = s?.profile;
-  if (!me) return <Screen title="Eliminar conta"><EmptyState title="Não entrou" hint="Entre nas Conversas primeiro." action={{ label: 'Entrar', onPress: () => replace('chat', 'index') }} /></Screen>;
+  if (!me) return <Screen title={tChat('index.eliminar_conta')}><EmptyState title={tChat('index.nao_entrou')} hint={tChat('index.entre_nas_conversas_primeiro')} action={{ get label() { return tChat('index.entrar'); }, onPress: () => replace('chat', 'index') }} /></Screen>;
   return (
-    <Screen title="Eliminar conta">
+    <Screen title={tChat('index.eliminar_conta')}>
       <Card>
-        <Dot size={24}>Pedir eliminação</Dot>
-        <T size={15} style={{ marginTop: 8, lineHeight: 24 }}>O pedido fica registado no servidor e a conta é apagada por quem gere o serviço, com o perfil e as mensagens que enviou.</T>
-        <T size={15} style={{ marginTop: 8, lineHeight: 24 }}>A partir do pedido, o seu perfil deixa de aparecer quando alguém procura o seu email ou código. Depois sai da conta neste telefone.</T>
+        <Dot size={24}>{tChat('index.pedir_eliminacao')}</Dot>
+        <T size={15} style={{ marginTop: 8, lineHeight: 24 }}>{tChat('index.pedido_fica_registado_servidor')}</T>
+        <T size={15} style={{ marginTop: 8, lineHeight: 24 }}>{tChat('index.partir_pedido_seu_perfil')}</T>
       </Card>
       {!!error && <T size={14}>{error}</T>}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Button kind="accent" label={busy ? 'A enviar' : 'Pedir eliminação'} onPress={confirm} disabled={busy || !!me.deletion_requested_at} />
-        <Button kind="ghost" label="Voltar" onPress={back} />
+        <Button kind="accent" label={busy ? tChat('index.enviar') : tChat('index.pedir_eliminacao')} onPress={confirm} disabled={busy || !!me.deletion_requested_at} />
+        <Button kind="ghost" label={tChat('index.voltar')} onPress={back} />
       </View>
-      {!!me.deletion_requested_at && <T size={14} muted>Já pediu a eliminação a {new Date(me.deletion_requested_at).toLocaleDateString('pt-PT')}.</T>}
+      {!!me.deletion_requested_at && <T size={14} muted>{tChat('index.ja_pediu_eliminacao', { v: formatDate(new Date(me.deletion_requested_at), { day: 'numeric', month: 'long', year: 'numeric' }) })}</T>}
     </Screen>
   );
 }
 
 registerModule({
   id: 'chat',
+  en: { title: "Chats", tagline: "Messages between people" },
   title: 'Conversas',
   glyph: 'C',
   tagline: 'Mensagens entre pessoas',

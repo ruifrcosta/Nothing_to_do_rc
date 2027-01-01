@@ -18,6 +18,7 @@ import { NEUTRAL_NOTE, dayKeyOf, dayTotals, fmtG, fmtKcal, frequentFoods, itemFr
 import { AddFoodScreen, CalSettingsScreen, DiaryScreen, MealEditor, ModelsScreen, NoModelCard, clock } from './screens';
 import { editMealDraft, startDraft, useCalSettings, useMeals } from './store';
 import { AccaoTopo } from '@nothing/services/ui-apps/topo';
+import { tSaude } from '../i18n';
 
 /*
  * Calorias: fotografa-se a refeição, o modelo de visão do telefone propõe os alimentos e as porções,
@@ -35,9 +36,9 @@ async function pickPhoto(source: 'camera' | 'galeria', go: (m: string, s?: strin
       const r = await takePhoto({ maxSide: 1600, quality: 70 });
       if (!r.ok) {
         if (r.reason === 'cancelada') return;
-        alerta('Sem câmara', `${PHOTO_ERROR[r.reason]} Também pode escolher uma fotografia da galeria.`, [
-          { text: 'Fechar', style: 'cancel' },
-          { text: 'Abrir a galeria', onPress: () => pickPhoto('galeria', go) },
+        alerta(tSaude('calorias_index.sem_camara'), tSaude('calorias_index.tambem_pode_escolher_fotografia', { v: PHOTO_ERROR[r.reason] }), [
+          { text: tSaude('calorias_index.fechar'), style: 'cancel' },
+          { text: tSaude('calorias_index.abrir_galeria'), onPress: () => pickPhoto('galeria', go) },
         ]);
         return;
       }
@@ -51,7 +52,7 @@ async function pickPhoto(source: 'camera' | 'galeria', go: (m: string, s?: strin
     startDraft(r.assets[0].uri);
     go('calories', 'refeicao', { analyse: true });
   } catch {
-    alerta('Não consegui abrir a câmara', 'Tente de novo ou escolha uma fotografia da galeria.');
+    alerta(tSaude('calorias_index.nao_consegui_abrir_camara'), tSaude('calorias_index.tente_novo_ou_escolha'));
   }
 }
 
@@ -65,7 +66,7 @@ function CaloriesHome() {
   const now = Date.now();
   const show = !settings.hideNumbers;
 
-  if (!s.ready || !ready) return <Screen title="Calorias"><Loading /></Screen>;
+  if (!s.ready || !ready) return <Screen title={tSaude('calorias_index.calorias')}><Loading /></Screen>;
 
   const today = dayKeyOf(now);
   const t = roundNutrients(dayTotals(s.meals, today));
@@ -76,42 +77,42 @@ function CaloriesHome() {
   const fastingEd = fasting.ready && fasting.checked && fasting.flags.eatingDisorder;
 
   return (
-    <Screen title="Calorias" right={<AccaoTopo icon="ajustes" label="Ajustes das calorias" onPress={() => go('calories', 'definicoes')} />}>
+    <Screen title={tSaude('calorias_index.calorias')} right={<AccaoTopo icon="ajustes" label={tSaude('calorias_index.ajustes_calorias')} onPress={() => go('calories', 'definicoes')} />}>
       {!settings.introSeen && (
         <Card>
-          <T size={15} weight="600">Como funciona</T>
-          <T size={14} style={{ marginTop: 8, lineHeight: 21 }}>Fotografe a refeição. O modelo de visão, no próprio telefone, propõe os alimentos e as porções; confirme ou corrija antes de guardar. A fotografia não sai do telefone.</T>
-          <T size={13} muted style={{ marginTop: 8, lineHeight: 20 }}>Os valores são estimativas a partir de uma fotografia e de uma tabela de alimentos. Não são aconselhamento médico. Se tem ou já teve uma perturbação alimentar, contar calorias pode não ajudar: um profissional de saúde pode orientar. Nas definições pode esconder os números.</T>
-          <View style={{ flexDirection: 'row', marginTop: 12 }}><Button label="Percebi" onPress={() => update({ introSeen: true })} /></View>
+          <T size={15} weight="600">{tSaude('calorias_index.como_funciona')}</T>
+          <T size={14} style={{ marginTop: 8, lineHeight: 21 }}>{tSaude('calorias_index.fotografe_refeicao_modelo_visao')}</T>
+          <T size={13} muted style={{ marginTop: 8, lineHeight: 20 }}>{tSaude('calorias_index.valores_sao_estimativas_partir')}</T>
+          <View style={{ flexDirection: 'row', marginTop: 12 }}><Button label={tSaude('calorias_index.percebi')} onPress={() => update({ introSeen: true })} /></View>
         </Card>
       )}
 
       {s.error ? (
-        <Card><T size={15} weight="600">Diário indisponível</T><T size={14} muted style={{ marginTop: 4 }}>{s.error}</T></Card>
+        <Card><T size={15} weight="600">{tSaude('calorias_index.diario_indisponivel')}</T><T size={14} muted style={{ marginTop: 4 }}>{s.error}</T></Card>
       ) : (
         <Card style={{ alignItems: frac != null && show ? 'center' : 'stretch' }}>
           {show ? (
             frac != null ? (
-              <DotRing value={frac} size={220} dots={48} label={`Hoje: ${fmtKcal(t.kcal)}, valor de referência ${fmtKcal(settings.reference ?? 0)}`}>
-                <T size={13} muted>Hoje</T>
+              <DotRing value={frac} size={220} dots={48} label={tSaude('calorias_index.hoje_valor_referencia', { v: fmtKcal(t.kcal), v2: fmtKcal(settings.reference ?? 0) })}>
+                <T size={13} muted>{tSaude('calorias_index.hoje')}</T>
                 <Dot size={34}>{String(t.kcal)}</Dot>
-                <T size={13} muted>{`kcal, referência ${settings.reference}`}</T>
+                <T size={13} muted>{tSaude('calorias_index.kcal_referencia', { reference: settings.reference })}</T>
               </DotRing>
             ) : (
               <>
-                <T size={12} muted weight="600">Hoje</T>
+                <T size={12} muted weight="600">{tSaude('calorias_index.hoje')}</T>
                 <Dot size={40} style={{ marginTop: 4 }}>{fmtKcal(t.kcal)}</Dot>
               </>
             )
           ) : (
             <>
-              <T size={12} muted weight="600">Hoje</T>
-              <Dot size={34} style={{ marginTop: 4 }}>{todays.length === 1 ? '1 refeição' : `${todays.length} refeições`}</Dot>
+              <T size={12} muted weight="600">{tSaude('calorias_index.hoje')}</T>
+              <Dot size={34} style={{ marginTop: 4 }}>{todays.length === 1 ? tSaude('calorias_index.1_refeicao') : tSaude('calorias_index.refeicoes', { todaysLength: todays.length })}</Dot>
             </>
           )}
           {show && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch', marginTop: 16 }}>
-              <Stat value={fmtG(t.protein)} label="proteína" />
+              <Stat value={fmtG(t.protein)} label={tSaude('calorias_index.proteina')} />
               <Stat value={fmtG(t.carbs)} label="hidratos" />
               <Stat value={fmtG(t.fat)} label="gordura" />
               <Stat value={fmtG(t.fibre)} label="fibra" />
@@ -120,35 +121,35 @@ function CaloriesHome() {
         </Card>
       )}
 
-      <Button kind="accent" label="Fotografar refeição" onPress={() => { tap('select'); pickPhoto('camera', go); }} />
+      <Button kind="accent" label={tSaude('calorias_index.fotografar_refeicao')} onPress={() => { tap('select'); pickPhoto('camera', go); }} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button kind="ghost" label="Da galeria" onPress={() => pickPhoto('galeria', go)} style={{ flex: 1 }} />
-        <Button kind="ghost" label="À mão" onPress={() => { startDraft(null); go('calories', 'refeicao'); }} style={{ flex: 1 }} />
+        <Button kind="ghost" label={tSaude('calorias_index.galeria')} onPress={() => pickPhoto('galeria', go)} style={{ flex: 1 }} />
+        <Button kind="ghost" label={tSaude('calorias_index.mao')} onPress={() => { startDraft(null); go('calories', 'refeicao'); }} style={{ flex: 1 }} />
       </View>
 
       {Platform.OS === 'android' && mgr.checked && !mgr.active && <NoModelCard compact hideIfNone />}
 
       {fasting.ready && fasting.active && (
-        <Card onPress={() => go('fasting')} accessibilityLabel="Abrir o Jejum">
-          <T size={12} muted weight="600">Jejum em curso</T>
-          <T size={15} style={{ marginTop: 4 }}>{`Há ${fmtHours(hoursBetween(fasting.active.start, now))}. Ao guardar uma refeição, escolhe se termina o jejum.`}</T>
+        <Card onPress={() => go('fasting')} accessibilityLabel={tSaude('calorias_index.abrir_jejum')}>
+          <T size={12} muted weight="600">{tSaude('calorias_index.jejum_curso')}</T>
+          <T size={15} style={{ marginTop: 4 }}>{tSaude('calorias_index.ha_ao_guardar_refeicao', { v: fmtHours(hoursBetween(fasting.active.start, now)) })}</T>
         </Card>
       )}
 
       {fastingEd && (
-        <T size={13} muted>No Jejum indicou que tem ou teve uma perturbação alimentar. Se contar calorias não lhe fizer bem, pode esconder os números nos ajustes ou falar com um profissional de saúde.</T>
+        <T size={13} muted>{tSaude('calorias_index.jejum_indicou_tem_ou')}</T>
       )}
 
       {frequent.length > 0 && (
         <>
-          <SectionTitle>Voltar a juntar</SectionTitle>
+          <SectionTitle>{tSaude('calorias_index.voltar_juntar')}</SectionTitle>
           <Chips>
             {frequent.map((f) => <Chip key={f.key} label={`${f.name}, ${fmtG(f.grams)}`} onPress={() => { startDraft(null, [itemFromFrequent(f)]); go('calories', 'refeicao'); }} />)}
           </Chips>
         </>
       )}
 
-      <SectionTitle>Refeições de hoje</SectionTitle>
+      <SectionTitle>{tSaude('calorias_index.refeicoes_hoje')}</SectionTitle>
       {todays.length ? (
         <Group>
           {todays.map((m, i) => {
@@ -160,24 +161,24 @@ function CaloriesHome() {
             );
           })}
         </Group>
-      ) : <T size={14} muted>Ainda sem refeições registadas hoje.</T>}
+      ) : <T size={14} muted>{tSaude('calorias_index.ainda_sem_refeicoes_registadas')}</T>}
 
       {show && (
         <>
-          <SectionTitle>Últimos 7 dias</SectionTitle>
+          <SectionTitle>{tSaude('calorias_index.ultimos_7_dias')}</SectionTitle>
           <Bars data={week.map((d) => ({ label: WEEKDAY_ABBR[parseDay(d.day).getDay()], value: d.kcal, highlight: d.today }))} goal={settings.reference ?? undefined} format={(v) => fmtKcal(v)} />
-          <T size={12} muted>{settings.reference ? 'Energia registada em cada dia. A linha marca o valor de referência que definiu.' : 'Energia registada em cada dia. Os dias sem registos ficam vazios.'}</T>
+          <T size={12} muted>{settings.reference ? tSaude('calorias_index.energia_registada_cada_dia') : tSaude('calorias_index.energia_registada_cada_dia_2')}</T>
         </>
       )}
 
-      <SectionTitle>Mais</SectionTitle>
+      <SectionTitle>{tSaude('calorias_index.mais')}</SectionTitle>
       <Group>
-        <Line title="Diário" subtitle={s.meals.length ? `${s.meals.length} refeições registadas` : 'Ainda sem refeições'} onPress={() => go('calories', 'diario')} />
-        <Line title="Modelo de visão" subtitle={mgr.download ? `A descarregar, ${Math.round(mgr.download.progress * 100)}%` : mgr.active ? `${visionOf(mgr.active).label}, ${formatBytes(visionBytes(visionOf(mgr.active)))}` : 'Por descarregar'} onPress={() => go('calories', 'modelo')} />
-        <Line title="Jejum" subtitle="Uma refeição pode terminar o jejum em curso" onPress={() => go('fasting')} />
-        <Line last title="Peso" subtitle="Registo partilhado com o Treino e o Jejum" onPress={hasModule('workout') ? () => go('workout', 'progresso', { tab: 'corpo' }) : undefined} />
+        <Line title={tSaude('calorias_index.diario')} subtitle={s.meals.length ? tSaude('calorias_index.refeicoes_registadas', { mealsLength: s.meals.length }) : tSaude('calorias_index.ainda_sem_refeicoes')} onPress={() => go('calories', 'diario')} />
+        <Line title={tSaude('calorias_index.modelo_visao')} subtitle={mgr.download ? tSaude('calorias_index.descarregar', { Math: Math.round(mgr.download.progress * 100) }) : mgr.active ? `${visionOf(mgr.active).label}, ${formatBytes(visionBytes(visionOf(mgr.active)))}` : tSaude('calorias_index.descarregar_2')} onPress={() => go('calories', 'modelo')} />
+        <Line title={tSaude('calorias_index.jejum')} subtitle={tSaude('calorias_index.refeicao_pode_terminar_jejum')} onPress={() => go('fasting')} />
+        <Line last title={tSaude('calorias_index.peso')} subtitle={tSaude('calorias_index.registo_partilhado_treino_jejum')} onPress={hasModule('workout') ? () => go('workout', 'progresso', { tab: 'corpo' }) : undefined} />
       </Group>
-      <T size={12} muted style={{ color: theme.muted }}>{NEUTRAL_NOTE} Informação geral, não substitui aconselhamento médico.</T>
+      <T size={12} muted style={{ color: theme.muted }}>{tSaude('calorias_index.informacao_geral_nao_substitui', { NEUTRAL_NOTE: NEUTRAL_NOTE() })}</T>
     </Screen>
   );
 }
@@ -192,15 +193,16 @@ function CaloriesCard() {
   const kcal = roundNutrients(dayTotals(s.meals, today)).kcal;
   return (
     <Card onPress={() => go('calories')}>
-      <T size={12} muted weight="600">Calorias</T>
-      <Dot size={24} numberOfLines={1} style={{ marginTop: 4 }}>{settings.hideNumbers ? (n === 1 ? '1 refeição' : `${n} refeições`) : fmtKcal(kcal)}</Dot>
-      <T size={13} muted>{n ? 'hoje, valores estimados' : 'Toque para fotografar a refeição'}</T>
+      <T size={12} muted weight="600">{tSaude('calorias_index.calorias')}</T>
+      <Dot size={24} numberOfLines={1} style={{ marginTop: 4 }}>{settings.hideNumbers ? (n === 1 ? tSaude('calorias_index.1_refeicao') : tSaude('calorias_index.refeicoes_2', { n })) : fmtKcal(kcal)}</Dot>
+      <T size={13} muted>{n ? tSaude('calorias_index.hoje_valores_estimados') : tSaude('calorias_index.toque_fotografar_refeicao')}</T>
     </Card>
   );
 }
 
 registerModule({
   id: 'calories',
+  en: { title: "Calories", tagline: "Photograph your meal; the model on your phone estimates calories and macronutrients" },
   title: 'Calorias',
   glyph: 'C',
   tagline: 'Fotografe a refeição; o modelo no telefone estima calorias e macronutrientes',

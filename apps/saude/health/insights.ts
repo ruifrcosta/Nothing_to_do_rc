@@ -1,3 +1,5 @@
+import { tSaude } from '../i18n';
+import { formatNumber } from '@nothing/core/i18n';
 /*
  * Visão 360: tendências e observações simples calculadas no telefone a partir dos dados do próprio
  * utilizador no FDAIE. Funções puras, sem módulos nativos: testadas em __tests__/saude.test.ts.
@@ -56,7 +58,7 @@ export function weekChange(list: Num[]): { now: number | null; before: number | 
 }
 
 const pct = (x: number) => `${Math.round(Math.abs(x) * 100)} por cento`;
-const int = (n: number) => Math.round(n).toLocaleString('pt-PT');
+const int = (n: number) => formatNumber(Math.round(n));
 const hm = (min: number) => { const h = Math.floor(min / 60); const m = Math.round(min % 60); return m ? `${h} h ${m} min` : `${h} h`; };
 const dec = (n: number) => n.toFixed(1).replace('.', ',');
 
@@ -82,22 +84,22 @@ export function insights(s: MeSnapshot, areas: MeArea[] = ME_AREAS): Insight[] {
     if (st.now !== null) {
       const ch = st.change;
       out.push({
-        id: 'passos', area: 'saude', title: 'Passos',
+        id: 'passos', area: 'saude', get title() { return tSaude('health_insights.passos'); },
         text: `Média de ${int(st.now)} passos por dia nos últimos 7 dias${ch !== null && Math.abs(ch) >= 0.1 ? `, ${ch > 0 ? 'mais' : 'menos'} ${pct(ch)} do que na semana anterior` : ''}.`,
         tone: ch !== null && ch <= -0.2 ? 'atencao' : ch !== null && ch >= 0.1 ? 'bom' : 'neutro',
       });
     }
     const w = last7(s.waterMl);
     const hit = w.filter((v) => ok(v) && s.waterGoal > 0 && v >= s.waterGoal).length;
-    if (w.some(ok)) out.push({ id: 'agua', area: 'saude', title: 'Água', text: `Cumpriu a meta de água em ${hit} dos últimos 7 dias.`, tone: hit >= 5 ? 'bom' : hit <= 2 ? 'atencao' : 'neutro' });
+    if (w.some(ok)) out.push({ id: 'agua', area: 'saude', get title() { return tSaude('health_insights.agua'); }, text: `Cumpriu a meta de água em ${hit} dos últimos 7 dias.`, tone: hit >= 5 ? 'bom' : hit <= 2 ? 'atencao' : 'neutro' });
     const hr = weekChange(s.restingHr);
     if (hr.now !== null && hr.before !== null && Math.abs(hr.now - hr.before) >= 3) {
-      out.push({ id: 'coracao', area: 'saude', title: 'Frequência em repouso', text: `Média de ${Math.round(hr.now)} batimentos por minuto, ${hr.now > hr.before ? 'acima' : 'abaixo'} da semana anterior (${Math.round(hr.before)}). Cansaço, doença ou pouco sono podem subi-la.`, tone: hr.now > hr.before ? 'atencao' : 'bom' });
+      out.push({ id: 'coracao', area: 'saude', get title() { return tSaude('health_insights.frequencia_repouso'); }, text: `Média de ${Math.round(hr.now)} batimentos por minuto, ${hr.now > hr.before ? 'acima' : 'abaixo'} da semana anterior (${Math.round(hr.before)}). Cansaço, doença ou pouco sono podem subi-la.`, tone: hr.now > hr.before ? 'atencao' : 'bom' });
     }
     const kg = s.weightKg.filter(ok);
     if (kg.length >= 2 && Math.abs(kg[kg.length - 1] - kg[0]) >= 0.5) {
       const d = kg[kg.length - 1] - kg[0];
-      out.push({ id: 'peso', area: 'saude', title: 'Peso', text: `${d > 0 ? 'Subiu' : 'Desceu'} ${dec(Math.abs(d))} kg nos registos dos últimos 14 dias.`, tone: 'neutro' });
+      out.push({ id: 'peso', area: 'saude', get title() { return tSaude('health_insights.peso'); }, text: `${d > 0 ? 'Subiu' : 'Desceu'} ${dec(Math.abs(d))} kg nos registos dos últimos 14 dias.`, tone: 'neutro' });
     }
   }
 
@@ -105,7 +107,7 @@ export function insights(s: MeSnapshot, areas: MeArea[] = ME_AREAS): Insight[] {
     const sl = avg(last7(s.sleepMin));
     if (sl !== null) {
       out.push({
-        id: 'sono', area: 'sono', title: 'Sono',
+        id: 'sono', area: 'sono', get title() { return tSaude('health_insights.sono'); },
         text: sl < 420 ? `Dormiu em média ${hm(sl)} por noite. A referência para adultos é de 7 a 9 horas.` : `Dormiu em média ${hm(sl)} por noite nos últimos 7 dias.`,
         tone: sl < 420 ? 'atencao' : 'bom',
       });
@@ -113,7 +115,7 @@ export function insights(s: MeSnapshot, areas: MeArea[] = ME_AREAS): Insight[] {
     if (on.has('habitos')) {
       const r = splitMean(s.sleepMin, s.mood, (v) => v >= 420);
       if (r.n >= 6 && r.yes !== null && r.no !== null && r.yes - r.no >= 0.5) {
-        out.push({ id: 'sono-humor', area: 'sono', title: 'Sono e humor', text: 'Nos dias depois de dormir 7 horas ou mais, o humor registado no diário foi melhor.', tone: 'neutro' });
+        out.push({ id: 'sono-humor', area: 'sono', get title() { return tSaude('health_insights.sono_humor'); }, text: 'Nos dias depois de dormir 7 horas ou mais, o humor registado no diário foi melhor.', tone: 'neutro' });
       }
     }
   }
@@ -121,50 +123,50 @@ export function insights(s: MeSnapshot, areas: MeArea[] = ME_AREAS): Insight[] {
   if (on.has('treino')) {
     const n = sum(last7(s.workouts)), before = sum(prev7(s.workouts));
     const min = sum(last7(s.workoutMin));
-    if (n || before) out.push({ id: 'treino', area: 'treino', title: 'Treino', text: `${n} ${n === 1 ? 'treino' : 'treinos'} nos últimos 7 dias${min ? `, ${int(min)} minutos` : ''}${before ? ` (${before} na semana anterior)` : ''}.`, tone: n >= before && n > 0 ? 'bom' : n === 0 ? 'atencao' : 'neutro' });
+    if (n || before) out.push({ id: 'treino', area: 'treino', get title() { return tSaude('health_insights.treino'); }, text: `${n} ${n === 1 ? 'treino' : 'treinos'} nos últimos 7 dias${min ? `, ${int(min)} minutos` : ''}${before ? ` (${before} na semana anterior)` : ''}.`, tone: n >= before && n > 0 ? 'bom' : n === 0 ? 'atencao' : 'neutro' });
     if (on.has('habitos')) {
       const r = splitMean(s.workouts, s.mood, (v) => v > 0);
       if (r.n >= 6 && r.yes !== null && r.no !== null && r.yes - r.no >= 0.5) {
-        out.push({ id: 'treino-humor', area: 'treino', title: 'Treino e humor', text: 'Nos dias com treino, o humor registado no diário foi melhor do que nos outros.', tone: 'neutro' });
+        out.push({ id: 'treino-humor', area: 'treino', get title() { return tSaude('health_insights.treino_humor'); }, text: 'Nos dias com treino, o humor registado no diário foi melhor do que nos outros.', tone: 'neutro' });
       }
     }
   }
 
   if (on.has('jejum')) {
     const done = sum(last7(s.fastsDone)), hours = last7(s.fastingH).filter((v) => v > 0);
-    if (hours.length) out.push({ id: 'jejum', area: 'jejum', title: 'Jejum', text: `${done} ${done === 1 ? 'jejum cumprido' : 'jejuns cumpridos'} nos últimos 7 dias, com média de ${dec(hours.reduce((a, b) => a + b, 0) / hours.length)} horas.`, tone: done >= 4 ? 'bom' : 'neutro' });
+    if (hours.length) out.push({ id: 'jejum', area: 'jejum', get title() { return tSaude('health_insights.jejum'); }, text: `${done} ${done === 1 ? 'jejum cumprido' : 'jejuns cumpridos'} nos últimos 7 dias, com média de ${dec(hours.reduce((a, b) => a + b, 0) / hours.length)} horas.`, tone: done >= 4 ? 'bom' : 'neutro' });
   }
 
   if (on.has('habitos')) {
     const h = weekChange(s.habitsFrac);
-    if (h.now !== null) out.push({ id: 'habitos', area: 'habitos', title: 'Hábitos', text: `Cumpriu ${Math.round(h.now * 100)} por cento dos hábitos previstos nos últimos 7 dias.`, tone: h.now >= 0.7 ? 'bom' : h.now < 0.4 ? 'atencao' : 'neutro' });
+    if (h.now !== null) out.push({ id: 'habitos', area: 'habitos', get title() { return tSaude('health_insights.habitos'); }, text: `Cumpriu ${Math.round(h.now * 100)} por cento dos hábitos previstos nos últimos 7 dias.`, tone: h.now >= 0.7 ? 'bom' : h.now < 0.4 ? 'atencao' : 'neutro' });
     const m = avg(last7(s.mood));
-    if (m !== null) out.push({ id: 'humor', area: 'habitos', title: 'Humor', text: `Humor médio de ${dec(m)} em 5 nos dias com entrada no diário.`, tone: m >= 3.5 ? 'bom' : m < 2.5 ? 'atencao' : 'neutro' });
+    if (m !== null) out.push({ id: 'humor', area: 'habitos', get title() { return tSaude('health_insights.humor'); }, text: `Humor médio de ${dec(m)} em 5 nos dias com entrada no diário.`, tone: m >= 3.5 ? 'bom' : m < 2.5 ? 'atencao' : 'neutro' });
   }
 
   if (on.has('tarefas')) {
     const t = sum(last7(s.tasksDone)), b = sum(prev7(s.tasksDone));
-    if (t || b) out.push({ id: 'tarefas', area: 'tarefas', title: 'Tarefas', text: `${t} ${t === 1 ? 'tarefa concluída' : 'tarefas concluídas'} nos últimos 7 dias${b ? ` (${b} na semana anterior)` : ''}.`, tone: t >= b ? 'bom' : 'neutro' });
+    if (t || b) out.push({ id: 'tarefas', area: 'tarefas', get title() { return tSaude('health_insights.tarefas'); }, text: `${t} ${t === 1 ? 'tarefa concluída' : 'tarefas concluídas'} nos últimos 7 dias${b ? ` (${b} na semana anterior)` : ''}.`, tone: t >= b ? 'bom' : 'neutro' });
   }
 
   if (on.has('financas') && s.spending && (s.spending.month > 0 || s.spending.prevMonthSameDays > 0)) {
     const { month, prevMonthSameDays: prev, currency } = s.spending;
     const ch = prev > 0 ? (month - prev) / prev : null;
     out.push({
-      id: 'gastos', area: 'financas', title: 'Despesas do mês',
+      id: 'gastos', area: 'financas', get title() { return tSaude('health_insights.despesas_mes'); },
       text: `${int(month)} ${currency} gastos este mês${ch !== null && Math.abs(ch) >= 0.1 ? `, ${ch > 0 ? 'mais' : 'menos'} ${pct(ch)} do que no mesmo período do mês passado` : ''}.`,
       tone: ch !== null && ch >= 0.2 ? 'atencao' : 'neutro',
     });
   }
 
   if (on.has('leitura') && s.reading && (s.reading.books || s.reading.texts)) {
-    out.push({ id: 'leitura', area: 'leitura', title: 'Leitura', text: `${s.reading.books + s.reading.texts} leituras recentes${s.reading.last ? `, a última: ${s.reading.last}` : ''}.`, tone: 'neutro' });
+    out.push({ id: 'leitura', area: 'leitura', get title() { return tSaude('health_insights.leitura'); }, text: `${s.reading.books + s.reading.texts} leituras recentes${s.reading.last ? `, a última: ${s.reading.last}` : ''}.`, tone: 'neutro' });
   }
   if (on.has('musica') && s.music?.topArtist) {
-    out.push({ id: 'musica', area: 'musica', title: 'Música', text: `Artista mais ouvido: ${s.music.topArtist}.`, tone: 'neutro' });
+    out.push({ id: 'musica', area: 'musica', get title() { return tSaude('health_insights.musica'); }, text: `Artista mais ouvido: ${s.music.topArtist}.`, tone: 'neutro' });
   }
   if (on.has('telefone') && s.phone && s.phone.top.length) {
-    out.push({ id: 'telefone', area: 'telefone', title: 'Uso do telefone', text: `Apps do FDAIE mais abertas nos últimos 30 dias: ${s.phone.top.slice(0, 3).map((x) => x.name).join(', ')}.`, tone: 'neutro' });
+    out.push({ id: 'telefone', area: 'telefone', get title() { return tSaude('health_insights.uso_telefone'); }, text: `Apps do FDAIE mais abertas nos últimos 30 dias: ${s.phone.top.slice(0, 3).map((x) => x.name).join(', ')}.`, tone: 'neutro' });
   }
 
   const rank = { atencao: 0, bom: 1, neutro: 2 } as const;

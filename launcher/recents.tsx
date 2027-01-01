@@ -8,6 +8,7 @@ import { canPinShortcuts, pinAppShortcut } from '@nothing/core/appShortcuts';
 import { AppMark, Button, Dot, DotArt, EmptyState, T, tap, alerta } from '@nothing/ui/componentes';
 import { DUR, EASE_OUT, SPRING, isReduced, rubberband } from '@nothing/ui/motion';
 import { AgentActions } from './home/agentActions';
+import { tLauncher } from './i18n';
 
 /**
  * Recentes das apps do NOTHING: cada app aberta fica com o ecrã onde estava. Tocar num cartão volta à app,
@@ -24,7 +25,7 @@ export function pinToPhone(moduleId: string, accent: string) {
   const m = getModule(moduleId);
   if (!m) return;
   if (!canPinShortcuts() || !pinAppShortcut(moduleId, accent)) {
-    alerta('Não foi possível', `O ecrã inicial deste telefone não aceita atalhos de outras apps. Pode abrir ${m.title} a partir do NOTHING ou do toque sem largar no ícone do NOTHING.`);
+    alerta(tLauncher('recentes.nao_foi_possivel'), tLauncher('recentes.ecra_inicial_deste_telefone', { mTitle: m.title }));
   }
 }
 
@@ -48,23 +49,23 @@ function RecentsView() {
 
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>
-      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: theme.solid }]} onPress={hideRecents} accessibilityLabel="Fechar os Recentes" />
+      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: theme.solid }]} onPress={hideRecents} accessibilityLabel={tLauncher('recentes.fechar_recentes')} />
       <View pointerEvents="box-none" style={{ flex: 1, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 20, gap: 12 }}>
           <View style={{ flex: 1 }}>
-            <Dot size={34} accessibilityRole="header">Recentes</Dot>
-            <T size={14} muted>{items.length ? 'Apps do NOTHING abertas, como as deixou' : 'Nenhuma app do NOTHING aberta'}</T>
+            <Dot size={34} accessibilityRole="header">{tLauncher('recentes.recentes')}</Dot>
+            <T size={14} muted>{items.length ? tLauncher('recentes.apps_nothing_abertas_como') : tLauncher('recentes.nenhuma_app_nothing_aberta')}</T>
           </View>
           {items.length > 1 && (
             <Pressable onPress={() => { tap('warn'); closeAllApps(); }} accessibilityRole="button" hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}>
-              <T size={14} weight="600" style={{ color: theme.accent }}>Fechar todas</T>
+              <T size={14} weight="600" style={{ color: theme.accent }}>{tLauncher('recentes.fechar_todas')}</T>
             </Pressable>
           )}
         </View>
 
         {items.length === 0 ? (
           <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 20 }}>
-            <EmptyState title="Sem apps abertas" hint="As apps do NOTHING que abrir ficam aqui, no ecrã onde as deixou, até as fechar." action={{ label: 'Voltar', onPress: hideRecents }} />
+            <EmptyState title={tLauncher('recentes.sem_apps_abertas')} hint={tLauncher('recentes.apps_nothing_abrir_ficam')} action={{ get label() { return tLauncher('recentes.voltar'); }, onPress: hideRecents }} />
           </View>
         ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={cardW + 16} decelerationRate="fast"
@@ -80,7 +81,7 @@ function RecentsView() {
         )}
 
         <View style={{ flex: 1 }} pointerEvents="none" />
-        {items.length > 0 && <T size={13} muted style={{ textAlign: 'center', paddingHorizontal: 32 }}>Toque num cartão para voltar à app. Deslize o cartão para cima para a fechar.</T>}
+        {items.length > 0 && <T size={13} muted style={{ textAlign: 'center', paddingHorizontal: 32 }}>{tLauncher('recentes.toque_num_cartao_voltar')}</T>}
       </View>
     </Animated.View>
   );
@@ -108,17 +109,17 @@ function RecentCard({ id, stack, current, w, h, onOpen, onClose, onPin, onAgent 
   })).current;
   if (!m) return null;
   const opacity = y.interpolate({ inputRange: [-h, 0], outputRange: [0, 1], extrapolate: 'clamp' });
-  const deeper = stack.length > 1 ? `${stack.length} ecrãs abertos` : 'No ecrã principal';
+  const deeper = stack.length > 1 ? tLauncher('recentes.ecras_abertos', { stackLength: stack.length }) : tLauncher('recentes.ecra_principal');
   return (
     <Animated.View {...pan.panHandlers} style={{ width: w, gap: 12, opacity, transform: [{ translateY: y }] }}>
-      <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`${m.title}. ${deeper}. Toque para voltar à app`}
-        accessibilityActions={[{ name: 'activate' }, { name: 'close', label: 'Fechar a app' }]}
+      <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={tLauncher('recentes.toque_voltar_app', { mTitle: m.title, deeper })}
+        accessibilityActions={[{ name: 'activate' }, { name: 'close', get label() { return tLauncher('recentes.fechar_app'); } }]}
         onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'close') onClose(); else onOpen(); }}
         style={({ pressed }) => ({ height: h, borderRadius: 28, borderWidth: StyleSheet.hairlineWidth, borderColor: current ? theme.accent : theme.line, backgroundColor: theme.card, padding: 20, gap: 16, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <AppMark id={id} size={28} />
           <Dot size={22} numberOfLines={1} style={{ flex: 1 }}>{m.title}</Dot>
-          {current && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} accessibilityLabel="Aberta agora" />}
+          {current && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} accessibilityLabel={tLauncher('recentes.aberta_agora')} />}
         </View>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}>
           <DotArt seed={id} size={Math.min(w * 0.42, 140)} dots={7} />
@@ -129,7 +130,7 @@ function RecentCard({ id, stack, current, w, h, onOpen, onClose, onPin, onAgent 
         </View>
       </Pressable>
       <AgentActions apps={[id]} onClose={onAgent} max={2} />
-      {onPin && <Button kind="ghost" label="Pôr no ecrã do telefone" onPress={onPin} />}
+      {onPin && <Button kind="ghost" label={tLauncher('recentes.ecra_telefone')} onPress={onPin} />}
     </Animated.View>
   );
 }

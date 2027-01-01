@@ -18,6 +18,7 @@ import {
   GENRES, genreLabel, searchArtists, searchArtistsKey, searchKey, searchPlaylists, searchPlaylistsKey, searchTracks, trending, trendingKey,
   trendingPlaylists, trendingPlaylistsKey, type AudiusPlaylist, type AudiusTrack,
 } from './audius';
+import { tMusica } from './i18n';
 
 /*
  * Início e Pesquisa da Música, ao jeito das apps de música: ouvir de novo, feito para si
@@ -62,15 +63,15 @@ async function buildMixes(seeds: { artists: string[]; genres: string[] }): Promi
       const by = list.filter((t) => artistOf(t).toLowerCase() === name.toLowerCase());
       const rest = list.filter((t) => !by.includes(t));
       const tracks = [...by, ...rest].slice(0, 25);
-      return tracks.length ? { id: `a:${name}`, title: `Mistura de ${name}`, subtitle: 'A partir do que ouve', art: tracks[0].artwork, tracks } : null;
+      return tracks.length ? { id: `a:${name}`, title: `Mistura de ${name}`, get subtitle() { return tMusica('home.partir_ouve'); }, art: tracks[0].artwork, tracks } : null;
     }).catch(() => null));
   }
   for (const g of seeds.genres.slice(0, 1)) {
-    jobs.push(trending(g).then((tracks) => (tracks.length ? { id: `g:${g}`, title: `${genreLabel(g) ?? g} para si`, subtitle: 'O seu género mais ouvido', art: tracks[0].artwork, tracks: tracks.slice(0, 25) } : null)).catch(() => null));
+    jobs.push(trending(g).then((tracks) => (tracks.length ? { id: `g:${g}`, title: `${genreLabel(g) ?? g} para si`, get subtitle() { return tMusica('home.seu_genero_mais_ouvido'); }, art: tracks[0].artwork, tracks: tracks.slice(0, 25) } : null)).catch(() => null));
   }
   jobs.push(Promise.all([searchTracks('kizomba'), searchTracks('semba'), searchTracks('kuduro')]).then((ls) => {
     const tracks = mergeTracks(ls, 30);
-    return tracks.length ? { id: 'luso', title: 'Descobertas de Angola', subtitle: 'Kizomba, semba e kuduro', art: tracks[0].artwork, tracks } : null;
+    return tracks.length ? { id: 'luso', get title() { return tMusica('home.descobertas_angola'); }, get subtitle() { return tMusica('home.kizomba_semba_kuduro'); }, art: tracks[0].artwork, tracks } : null;
   }).catch(() => null));
   const out = (await Promise.all(jobs)).filter((m): m is Mix => !!m);
   if (!out.length) throw new Error('As fontes de música não responderam.');
@@ -115,17 +116,17 @@ export function HomeTab() {
   return (
     <>
       {offline && (
-        <ErrorState title="Sem ligação às fontes de música" message="Quando a ligação voltar, as faixas em alta e as listas aparecem aqui. As faixas transferidas tocam sem rede." onRetry={retryAll}>
-          <Button kind="ghost" label="Abrir as transferências" onPress={() => go('audio', 'transferencias')} />
+        <ErrorState title={tMusica('home.sem_ligacao_fontes_musica')} message={tMusica('home.quando_ligacao_voltar_faixas')} onRetry={retryAll}>
+          <Button kind="ghost" label={tMusica('home.abrir_transferencias')} onPress={() => go('audio', 'transferencias')} />
         </ErrorState>
       )}
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <View style={{ flex: 1 }}><Button kind="ghost" label="Explorar o catálogo" onPress={() => go('audio', 'explorar')} /></View>
-        <View style={{ flex: 1 }}><Button kind="ghost" label="Transferências" onPress={() => go('audio', 'transferencias')} /></View>
+        <View style={{ flex: 1 }}><Button kind="ghost" label={tMusica('home.explorar_catalogo')} onPress={() => go('audio', 'explorar')} /></View>
+        <View style={{ flex: 1 }}><Button kind="ghost" label={tMusica('home.transferencias')} onPress={() => go('audio', 'transferencias')} /></View>
       </View>
       {again.length > 0 && (
         <>
-          <SectionTitle>Ouvir de novo</SectionTitle>
+          <SectionTitle>{tMusica('home.ouvir_novo')}</SectionTitle>
           <Shelf>
             {again.map((t) => (
               <Tile key={t.id} title={t.title} subtitle={artistOf(t)} uri={t.artwork} active={player.track?.id === t.id} width={124}
@@ -137,72 +138,71 @@ export function HomeTab() {
 
       {longOnes.length > 0 && (
         <>
-          <SectionTitle>Continuar a ouvir</SectionTitle>
+          <SectionTitle>{tMusica('home.continuar_ouvir')}</SectionTitle>
           <View>
             {longOnes.map((x, i) => (
-              <MediaRow key={x.id} title={x.title} subtitle={`${x.subtitle}, parou em ${fmt(positions[x.id])}`} last={i === longOnes.length - 1}
+              <MediaRow key={x.id} title={x.title} subtitle={tMusica('home.parou', { subtitle: x.subtitle, v: fmt(positions[x.id]) })} last={i === longOnes.length - 1}
                 left={<Cover uri={x.artwork} seed={x.title} width={48} radius={12} />} onPress={() => { player.play(withLocal([x])[0]); go('audio', 'player'); }} />
             ))}
           </View>
         </>
       )}
 
-      {!(offline && !mixes.data) && <SectionTitle>Feito para si</SectionTitle>}
-      {!hasSeeds && !offline && <T size={14} muted>Quanto mais ouvir, melhores ficam estas misturas. Tudo é calculado neste telefone.</T>}
-      {mixes.status === 'loading' && !mixes.data && <Loading label="A preparar as suas misturas" />}
+      {!(offline && !mixes.data) && <SectionTitle>{tMusica('home.feito_si')}</SectionTitle>}
+      {!hasSeeds && !offline && <T size={14} muted>{tMusica('home.quanto_mais_ouvir_melhores')}</T>}
+      {mixes.status === 'loading' && !mixes.data && <Loading label={tMusica('home.preparar_suas_misturas')} />}
       {mixes.status === 'error' && !offline && <ErrorState message={erroComDica(mixes.error, 'As fontes de música não responderam.')} onRetry={mixes.reload} />}
       {!!mixes.data?.length && (
         <Shelf>
-          {mixes.data.map((m) => <Tile key={m.id} title={m.title} subtitle={`${m.tracks.length} faixas, ${m.subtitle.toLowerCase()}`} uri={m.art} width={152} onPress={() => playMix(m)} accessibilityLabel={`Tocar ${m.title}`} />)}
+          {mixes.data.map((m) => <Tile key={m.id} title={m.title} subtitle={`${m.tracks.length} faixas, ${m.subtitle.toLowerCase()}`} uri={m.art} width={152} onPress={() => playMix(m)} accessibilityLabel={tMusica('home.tocar', { mTitle: m.title })} />)}
         </Shelf>
       )}
 
-      <SectionTitle action={<Button kind="ghost" label={allGenres ? 'Menos' : 'Todos'} onPress={() => setAllGenres(!allGenres)} style={{ minHeight: 36, paddingHorizontal: 16 }} />}>Géneros</SectionTitle>
+      <SectionTitle action={<Button kind="ghost" label={allGenres ? tMusica('home.menos') : tMusica('home.todos')} onPress={() => setAllGenres(!allGenres)} style={{ minHeight: 36, paddingHorizontal: 16 }} />}>{tMusica('home.generos')}</SectionTitle>
       <Grid>
-        {genres.map((g) => <GenreTile key={`${g.luso ? 'l' : 'g'}:${g.id}`} label={g.label} hint={g.luso && allGenres ? 'Lusofonia' : undefined} onPress={() => go('audio', 'genero', { id: g.id, luso: g.luso, label: g.label })} />)}
+        {genres.map((g) => <GenreTile key={`${g.luso ? 'l' : 'g'}:${g.id}`} label={g.label} hint={g.luso && allGenres ? tMusica('home.lusofonia') : undefined} onPress={() => go('audio', 'genero', { id: g.id, luso: g.luso, label: g.label })} />)}
       </Grid>
 
-      <SectionTitle action={hot.data?.length ? <Button kind="ghost" label="Tocar tudo" style={{ minHeight: 36, paddingHorizontal: 16 }} onPress={() => { player.playQueue(hot.data!, 0); go('audio', 'player'); }} /> : undefined}>
-        Em alta esta semana
-      </SectionTitle>
-      <Status r={hot} label="A carregar as faixas em alta" quiet={offline} />
+      <SectionTitle action={hot.data?.length ? <Button kind="ghost" label={tMusica('home.tocar_tudo')} style={{ minHeight: 36, paddingHorizontal: 16 }} onPress={() => { player.playQueue(hot.data!, 0); go('audio', 'player'); }} /> : undefined}>
+        {tMusica('home.alta_esta_semana')}</SectionTitle>
+      <Status r={hot} label={tMusica('home.carregar_faixas_alta')} quiet={offline} />
       {!!hot.data?.length && <TrackRows tracks={hot.data.slice(0, 10)} numbered />}
-      {hot.data && !hot.data.length && <T size={14} muted>O Audius não tem faixas em alta agora.</T>}
+      {hot.data && !hot.data.length && <T size={14} muted>{tMusica('home.audius_nao_tem_faixas')}</T>}
 
-      <SectionTitle>Listas em alta</SectionTitle>
-      <Status r={lists} label="A carregar as listas" quiet={offline} />
+      <SectionTitle>{tMusica('home.listas_alta')}</SectionTitle>
+      <Status r={lists} label={tMusica('home.carregar_listas')} quiet={offline} />
       {!!lists.data?.length && <PlaylistShelf items={lists.data.slice(0, 12)} />}
 
-      <SectionTitle>Álbuns de música livre</SectionTitle>
-      <Status r={free} label="A procurar álbuns livres" quiet={offline} />
+      <SectionTitle>{tMusica('home.albuns_musica_livre')}</SectionTitle>
+      <Status r={free} label={tMusica('home.procurar_albuns_livres')} quiet={offline} />
       {!!free.data?.length && (
         <Shelf>
-          {free.data.slice(0, 12).map((a) => <Tile key={a.identifier} title={a.title} subtitle={firstOf(a.creator) || 'Netlabel'} uri={albumArt(a.identifier)} onPress={() => go('audio', 'album', { id: a.identifier })} />)}
+          {free.data.slice(0, 12).map((a) => <Tile key={a.identifier} title={a.title} subtitle={firstOf(a.creator) || tMusica('home.netlabel')} uri={albumArt(a.identifier)} onPress={() => go('audio', 'album', { id: a.identifier })} />)}
         </Shelf>
       )}
 
       {jamKey ? (
         <>
-          <SectionTitle>Jamendo, mais ouvidas</SectionTitle>
-          <Status r={jam} label="A abrir o Jamendo" />
+          <SectionTitle>{tMusica('home.jamendo_mais_ouvidas')}</SectionTitle>
+          <Status r={jam} label={tMusica('home.abrir_jamendo')} />
           {!!jam.data?.length && <TrackRows tracks={jam.data.slice(0, 8)} />}
         </>
       ) : null}
 
-      <SectionTitle>Remisturas livres, ccMixter</SectionTitle>
-      <Status r={cc} label="A abrir o ccMixter" quiet={offline} />
+      <SectionTitle>{tMusica('home.remisturas_livres_ccmixter')}</SectionTitle>
+      <Status r={cc} label={tMusica('home.abrir_ccmixter')} quiet={offline} />
       {!!cc.data?.length && <TrackRows tracks={cc.data.slice(0, 6)} />}
 
-      <SectionTitle>Mais para ouvir</SectionTitle>
+      <SectionTitle>{tMusica('home.mais_ouvir')}</SectionTitle>
       <View>
-        <MediaRow title="Podcasts" subtitle="Episódios dos feeds públicos de cada podcast" left={<Cover seed="Podcasts" width={48} radius={12} />} onPress={() => go('audio', 'podcasts')} />
-        <MediaRow title="Audiolivros" subtitle="Domínio público, LibriVox" left={<Cover seed="Audiolivros" width={48} radius={12} />} onPress={() => go('audio', 'livros', { kind: 'book' })} />
-        <MediaRow title="Histórias para crianças" subtitle="Domínio público, LibriVox" left={<Cover seed="Histórias" width={48} radius={12} />} onPress={() => go('audio', 'livros', { kind: 'story' })} />
-        <MediaRow title="Tops do momento" subtitle={`Deezer, ${SAMPLE_LABEL.toLowerCase()}`} left={<Cover seed="Tops do momento" width={48} radius={12} />} onPress={() => go('audio', 'tops')} last={!!jamKey} />
-        {!jamKey && <MediaRow title="Jamendo, música completa com licença livre" subtitle="Opcional: escreva a sua chave gratuita nas definições" left={<Cover seed="Jamendo" width={48} radius={12} />} onPress={() => go('audio', 'definicoes')} last />}
+        <MediaRow title={tMusica('home.podcasts')} subtitle={tMusica('home.episodios_feeds_publicos_cada')} left={<Cover seed="Podcasts" width={48} radius={12} />} onPress={() => go('audio', 'podcasts')} />
+        <MediaRow title={tMusica('home.audiolivros')} subtitle={tMusica('home.dominio_publico_librivox')} left={<Cover seed="Audiolivros" width={48} radius={12} />} onPress={() => go('audio', 'livros', { kind: 'book' })} />
+        <MediaRow title={tMusica('home.historias_criancas')} subtitle={tMusica('home.dominio_publico_librivox')} left={<Cover seed="Histórias" width={48} radius={12} />} onPress={() => go('audio', 'livros', { kind: 'story' })} />
+        <MediaRow title={tMusica('home.tops_momento')} subtitle={tMusica('home.deezer', { SAMPLE_LABEL: SAMPLE_LABEL().toLowerCase() })} left={<Cover seed="Tops do momento" width={48} radius={12} />} onPress={() => go('audio', 'tops')} last={!!jamKey} />
+        {!jamKey && <MediaRow title={tMusica('home.jamendo_musica_completa_licenca')} subtitle={tMusica('home.opcional_escreva_sua_chave')} left={<Cover seed="Jamendo" width={48} radius={12} />} onPress={() => go('audio', 'definicoes')} last />}
       </View>
 
-      <Attribution>Música completa: Audius (publicada pelos próprios artistas), ccMixter e Jamendo (Creative Commons), netlabels do Internet Archive. Amostras de 30 segundos: Deezer. O Feito para si usa só o histórico guardado neste telefone.</Attribution>
+      <Attribution>{tMusica('home.musica_completa_audius_publicada')}</Attribution>
     </>
   );
 }
@@ -235,25 +235,25 @@ function SearchResults({ term }: { term: string }) {
 
   return (
     <>
-      {loading && !anything && <Loading label={`A procurar "${term}"`} />}
+      {loading && !anything && <Loading label={tMusica('home.procurar', { term })} />}
 
       {tracks.length > 0 && (
         <>
-          <SectionTitle action={tracks.length > 8 ? <Button kind="ghost" label={more ? 'Menos' : 'Ver mais'} style={{ minHeight: 36, paddingHorizontal: 16 }} onPress={() => setMore(!more)} /> : undefined}>Faixas completas</SectionTitle>
+          <SectionTitle action={tracks.length > 8 ? <Button kind="ghost" label={more ? tMusica('home.menos') : tMusica('home.ver_mais')} style={{ minHeight: 36, paddingHorizontal: 16 }} onPress={() => setMore(!more)} /> : undefined}>{tMusica('home.faixas_completas')}</SectionTitle>
           <TrackRows tracks={tracks.slice(0, more ? 40 : 8)} />
-          <Button kind="ghost" label="Todas as faixas, de todas as fontes" onPress={() => go('audio', 'cfaixas', { q: term })} />
+          <Button kind="ghost" label={tMusica('home.todas_faixas_todas_fontes')} onPress={() => go('audio', 'cfaixas', { q: term })} />
         </>
       )}
 
       {(!!lista(artists.data).length || !!lista(dzArtists.data).length) && (
         <>
-          <SectionTitle>Artistas</SectionTitle>
+          <SectionTitle>{tMusica('home.artistas')}</SectionTitle>
           <Shelf>
             {(lista(artists.data)).slice(0, 8).map((a) => (
               <Tile key={`au:${a.id}`} round width={104} title={a.name} subtitle={`${a.tracks} faixas`} uri={a.artwork} onPress={() => go('audio', 'artist', { id: a.id, name: a.name })} />
             ))}
             {(lista(dzArtists.data)).slice(0, 6).map((a) => (
-              <Tile key={`dz:${a.id}`} round width={104} title={a.title} subtitle="Amostras, Deezer" uri={a.artwork} onPress={() => go('audio', 'dzartist', { id: a.id, name: a.title })} />
+              <Tile key={`dz:${a.id}`} round width={104} title={a.title} subtitle={tMusica('home.amostras_deezer')} uri={a.artwork} onPress={() => go('audio', 'dzartist', { id: a.id, name: a.title })} />
             ))}
           </Shelf>
         </>
@@ -261,13 +261,13 @@ function SearchResults({ term }: { term: string }) {
 
       {(!!lista(ia.data).length || !!lista(dzAlbums.data).length) && (
         <>
-          <SectionTitle>Álbuns</SectionTitle>
+          <SectionTitle>{tMusica('home.albuns')}</SectionTitle>
           <Shelf>
             {(lista(ia.data)).slice(0, 8).map((a) => (
-              <Tile key={`ia:${a.identifier}`} title={a.title} subtitle={`${firstOf(a.creator) || 'Netlabel'}, livre`} uri={albumArt(a.identifier)} onPress={() => go('audio', 'album', { id: a.identifier })} />
+              <Tile key={`ia:${a.identifier}`} title={a.title} subtitle={tMusica('home.livre', { v: firstOf(a.creator) || tMusica('home.netlabel') })} uri={albumArt(a.identifier)} onPress={() => go('audio', 'album', { id: a.identifier })} />
             ))}
             {(lista(dzAlbums.data)).slice(0, 6).map((a) => (
-              <Tile key={`dz:${a.id}`} title={a.title} subtitle={`${a.subtitle}, amostras`} uri={a.artwork} onPress={() => go('audio', 'dzalbum', { id: a.id, title: a.title })} />
+              <Tile key={`dz:${a.id}`} title={a.title} subtitle={tMusica('home.amostras', { subtitle: a.subtitle })} uri={a.artwork} onPress={() => go('audio', 'dzalbum', { id: a.id, title: a.title })} />
             ))}
           </Shelf>
         </>
@@ -275,22 +275,22 @@ function SearchResults({ term }: { term: string }) {
 
       {!!lista(lists.data).length && (
         <>
-          <SectionTitle>Listas</SectionTitle>
+          <SectionTitle>{tMusica('home.listas')}</SectionTitle>
           <PlaylistShelf items={lista(lists.data).slice(0, 10)} />
         </>
       )}
 
       {!!lista(dz.data).length && (
         <>
-          <SectionTitle>{`Deezer, ${SAMPLE_LABEL.toLowerCase()}`}</SectionTitle>
+          <SectionTitle>{tMusica('home.deezer', { SAMPLE_LABEL: SAMPLE_LABEL().toLowerCase() })}</SectionTitle>
           <TrackRows tracks={lista(dz.data).slice(0, 6)} />
         </>
       )}
 
       {!loading && !anything && (
-        <EmptyState title="Nada encontrado" hint={`As fontes não têm resultados para "${term}". Experimente outro nome, artista ou género.`} action={{ label: 'Tentar de novo', onPress: () => { au.reload(); artists.reload(); ia.reload(); lists.reload(); dz.reload(); } }} />
+        <EmptyState title={tMusica('home.nada_encontrado')} hint={tMusica('home.fontes_nao_tem_resultados', { term })} action={{ get label() { return tMusica('home.tentar_novo'); }, onPress: () => { au.reload(); artists.reload(); ia.reload(); lists.reload(); dz.reload(); } }} />
       )}
-      {au.status === 'error' && !au.data && <ErrorState message={`${au.error ?? ''} O Audius não respondeu. As outras fontes continuam acima.`} onRetry={au.reload} />}
+      {au.status === 'error' && !au.data && <ErrorState message={tMusica('home.audius_nao_respondeu_outras', { v: au.error ?? '' })} onRetry={au.reload} />}
     </>
   );
 }
@@ -321,19 +321,19 @@ export function SearchTab() {
   const pick = (v: string) => { setQ(v); setTerm(v); };
   return (
     <>
-      <SearchField placeholder="Faixas, artistas, álbuns ou listas" value={q} onChangeText={onType} onSubmit={(v) => { if (timer.current) clearTimeout(timer.current); setTerm(v); }} />
+      <SearchField placeholder={tMusica('home.faixas_artistas_albuns_ou')} value={q} onChangeText={onType} onSubmit={(v) => { if (timer.current) clearTimeout(timer.current); setTerm(v); }} />
       {term ? <SearchResults term={term} /> : (
         <>
           {recent.length > 0 && (
             <>
-              <SectionTitle action={<Button kind="ghost" label="Limpar" style={{ minHeight: 36, paddingHorizontal: 16 }} onPress={() => { setRecent([]); save(SEARCHES, []); }} />}>Pesquisas recentes</SectionTitle>
+              <SectionTitle action={<Button kind="ghost" label={tMusica('home.limpar')} style={{ minHeight: 36, paddingHorizontal: 16 }} onPress={() => { setRecent([]); save(SEARCHES, []); }} />}>{tMusica('home.pesquisas_recentes')}</SectionTitle>
               <View>{recent.map((r, i) => <MediaRow key={r} title={r} last={i === recent.length - 1} onPress={() => pick(r)} />)}</View>
             </>
           )}
-          <Button kind="ghost" label="Explorar por estado de espírito, tops e colecções" onPress={() => go('audio', 'explorar')} />
-          <SectionTitle>Explorar por género</SectionTitle>
+          <Button kind="ghost" label={tMusica('home.explorar_estado_espirito_tops')} onPress={() => go('audio', 'explorar')} />
+          <SectionTitle>{tMusica('home.explorar_genero')}</SectionTitle>
           <Grid>
-            {LUSO_GENRES.map((g) => <GenreTile key={`l:${g.id}`} label={g.label} hint="Lusofonia" onPress={() => go('audio', 'genero', { id: g.id, luso: true, label: g.label })} />)}
+            {LUSO_GENRES.map((g) => <GenreTile key={`l:${g.id}`} label={g.label} hint={tMusica('home.lusofonia')} onPress={() => go('audio', 'genero', { id: g.id, luso: true, label: g.label })} />)}
             {GENRES.filter((g) => g.id).map((g) => <GenreTile key={`g:${g.id}`} label={g.label} onPress={() => go('audio', 'genero', { id: g.id, luso: false, label: g.label })} />)}
           </Grid>
         </>
@@ -362,20 +362,20 @@ export function GenreScreen({ params }: ScreenProps) {
   return (
     <Screen title={label} onRefresh={reload} refreshing={au.status === 'loading' && !!au.data}>
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-        {full.length > 0 && <Button kind="accent" label="Tocar tudo" onPress={() => { player.playQueue(withLocal(full), 0); go('audio', 'player'); }} />}
-        {full.length > 1 && <Button kind="ghost" label="Misturar" onPress={() => { const s = full.slice().sort(() => Math.random() - 0.5); player.playQueue(withLocal(s), 0); go('audio', 'player'); }} />}
+        {full.length > 0 && <Button kind="accent" label={tMusica('home.tocar_tudo')} onPress={() => { player.playQueue(withLocal(full), 0); go('audio', 'player'); }} />}
+        {full.length > 1 && <Button kind="ghost" label={tMusica('home.misturar')} onPress={() => { const s = full.slice().sort(() => Math.random() - 0.5); player.playQueue(withLocal(s), 0); go('audio', 'player'); }} />}
       </View>
-      <SectionTitle>Faixas completas</SectionTitle>
-      <Status r={au} label="A procurar faixas" />
+      <SectionTitle>{tMusica('home.faixas_completas')}</SectionTitle>
+      <Status r={au} label={tMusica('home.procurar_faixas')} />
       {full.length > 0 && <TrackRows tracks={full} />}
-      {au.data && !full.length && <EmptyState title="Sem faixas deste género agora" hint="As fontes livres não devolveram faixas. Puxe para actualizar ou escolha outro género." />}
+      {au.data && !full.length && <EmptyState title={tMusica('home.sem_faixas_deste_genero')} hint={tMusica('home.fontes_livres_nao_devolveram')} />}
       {!!dz.data?.length && (
         <>
-          <SectionTitle>{`Mais ouvidas no Deezer, ${SAMPLE_LABEL.toLowerCase()}`}</SectionTitle>
+          <SectionTitle>{tMusica('home.mais_ouvidas_deezer', { SAMPLE_LABEL: SAMPLE_LABEL().toLowerCase() })}</SectionTitle>
           <TrackRows tracks={dz.data.slice(0, 12)} />
         </>
       )}
-      <Attribution>Audius, ccMixter e Jamendo (com chave). Amostras: Deezer.</Attribution>
+      <Attribution>{tMusica('home.audius_ccmixter_jamendo_chave')}</Attribution>
     </Screen>
   );
 }
@@ -390,10 +390,10 @@ export function PodcastsScreen() {
   const [q, setQ] = useState(term);
   const r = useResource({ load: () => getJson<{ results?: Pod[] }>(podsUrl(term), { ttlMs: 6 * 3600000 }).then((x) => (x.results ?? []).filter((p) => p.feedUrl)), cacheUrl: podsUrl(term), deps: [term] });
   return (
-    <Screen title="Podcasts" onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
-      <SearchField placeholder="Procurar podcast" value={q} onChangeText={setQ} onSubmit={setTerm} />
+    <Screen title={tMusica('home.podcasts')} onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
+      <SearchField placeholder={tMusica('home.procurar_podcast')} value={q} onChangeText={setQ} onSubmit={setTerm} />
       <Chips>{POD_TOPICS.map((c) => <Chip key={c} label={c} active={(term || 'Angola') === c} onPress={() => { setQ(''); setTerm(c); }} />)}</Chips>
-      <Status r={r} label="A procurar podcasts" />
+      <Status r={r} label={tMusica('home.procurar_podcasts')} />
       {!!r.data?.length && (
         <View>
           {r.data.map((p, i, arr) => (
@@ -404,9 +404,9 @@ export function PodcastsScreen() {
         </View>
       )}
       {r.data && !r.data.length && (
-        <EmptyState title="Nenhum podcast encontrado" hint={`Não há podcasts para "${term || 'Angola'}". Experimente outro termo ou um dos temas acima.`} action={{ label: 'Ver podcasts de Angola', onPress: () => { setQ(''); setTerm(''); } }} />
+        <EmptyState title={tMusica('home.nenhum_podcast_encontrado')} hint={tMusica('home.nao_ha_podcasts_experimente', { v: term || tMusica('home.angola') })} action={{ get label() { return tMusica('home.ver_podcasts_angola'); }, onPress: () => { setQ(''); setTerm(''); } }} />
       )}
-      <Attribution>Directório: iTunes Search. Cada episódio vem do feed público do próprio podcast.</Attribution>
+      <Attribution>{tMusica('home.directorio_itunes_search_cada')}</Attribution>
     </Screen>
   );
 }
@@ -424,13 +424,13 @@ export function BooksScreen({ params }: ScreenProps) {
   const p: Record<string, string> = { ...(kind === 'story' ? { genre: STORY_GENRE } : {}), ...(term ? { title: `^${term}` } : {}), ...(pt ? { language: 'Portuguese' } : {}) };
   const r = useResource<LvBook[]>({ load: () => books(p), cacheUrl: lvUrl(p), deps: [term, kind, pt] });
   return (
-    <Screen title={kind === 'story' ? 'Histórias' : 'Audiolivros'} onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
-      <SearchField placeholder={kind === 'story' ? 'Procurar história pelo título' : 'Procurar audiolivro pelo título'} value={q} onChangeText={setQ} onSubmit={setTerm} />
+    <Screen title={kind === 'story' ? tMusica('home.historias') : tMusica('home.audiolivros')} onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
+      <SearchField placeholder={kind === 'story' ? tMusica('home.procurar_historia_pelo_titulo') : tMusica('home.procurar_audiolivro_pelo_titulo')} value={q} onChangeText={setQ} onSubmit={setTerm} />
       <Chips>
-        <Chip label="Todas as línguas" active={!pt} onPress={() => setPt(false)} />
-        <Chip label="Em português" active={pt} onPress={() => setPt(true)} />
+        <Chip label={tMusica('home.todas_linguas')} active={!pt} onPress={() => setPt(false)} />
+        <Chip label={tMusica('home.portugues')} active={pt} onPress={() => setPt(true)} />
       </Chips>
-      <Status r={r} label="A procurar na LibriVox" />
+      <Status r={r} label={tMusica('home.procurar_librivox')} />
       {!!r.data?.length && (
         <View>
           {r.data.map((b, i, arr) => (
@@ -440,10 +440,10 @@ export function BooksScreen({ params }: ScreenProps) {
         </View>
       )}
       {r.data && !r.data.length && (
-        <EmptyState title="Sem resultados" hint={term ? `Nenhum título começa por "${term}". A LibriVox tem sobretudo títulos em inglês.` : 'A LibriVox não devolveu títulos com estes filtros.'}
-          action={term ? { label: 'Limpar pesquisa', onPress: () => { setQ(''); setTerm(''); } } : pt ? { label: 'Ver todas as línguas', onPress: () => setPt(false) } : { label: 'Tentar de novo', onPress: r.reload }} />
+        <EmptyState title={tMusica('home.sem_resultados')} hint={term ? tMusica('home.nenhum_titulo_comeca_librivox', { term }) : tMusica('home.librivox_nao_devolveu_titulos')}
+          action={term ? { get label() { return tMusica('home.limpar_pesquisa'); }, onPress: () => { setQ(''); setTerm(''); } } : pt ? { get label() { return tMusica('home.ver_todas_linguas'); }, onPress: () => setPt(false) } : { get label() { return tMusica('home.tentar_novo'); }, onPress: r.reload }} />
       )}
-      <Attribution>Audiolivros de domínio público lidos por voluntários da LibriVox.</Attribution>
+      <Attribution>{tMusica('home.audiolivros_dominio_publico_lidos')}</Attribution>
     </Screen>
   );
 }

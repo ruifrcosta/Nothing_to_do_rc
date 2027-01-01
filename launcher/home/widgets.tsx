@@ -21,6 +21,7 @@ import { PressCtx, useDeferred } from './ecra/base';
 import { registerOrigem } from './ecra/widgets/origem';
 import { registerHomeWidgets } from './ecra/widgets';
 import { WidgetSettings } from './ecra/definicoesWidget';
+import { tLauncher } from '../i18n';
 
 export { useTick, usePoller, controlPoll, mediaPoll, type Poller } from './ecra/base';
 export type { Placed, Size, WidgetBg, WidgetOpts, WProps } from './widgetRegistry';
@@ -180,9 +181,9 @@ export function useGridGeometry(page = 0) {
 // ---- espaço reservado para tipos que este telefone ainda não conhece
 
 function Placeholder({ theme }: WProps) {
-  return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 10 }}><T size={12} muted style={{ textAlign: 'center' }}>Widget indisponível nesta versão</T><View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.line, marginTop: 6 }} /></View>;
+  return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 10 }}><T size={12} muted style={{ textAlign: 'center' }}>{tLauncher('widgets.widget_indisponivel_nesta_versao')}</T><View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.line, marginTop: 6 }} /></View>;
 }
-const placeholderDef = (type: string): WidgetDef => ({ type, label: 'Widget indisponível', family: 'ferramentas', sizes: ['1x1', '2x2', '4x4'], defaultSize: '2x2', render: Placeholder, hidden: true });
+const placeholderDef = (type: string): WidgetDef => ({ type, get label() { return tLauncher('widgets.widget_indisponivel'); }, family: 'ferramentas', sizes: ['1x1', '2x2', '4x4'], defaultSize: '2x2', render: Placeholder, hidden: true });
 export const defOf = (type: string): WidgetDef => getWidgetDef(type) ?? placeholderDef(type);
 
 // ---- caixa de cada widget
@@ -292,7 +293,7 @@ const WidgetBox = memo(function WidgetBox(p: BoxProps) {
   return (
     <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: p.wPx, height: p.hPx, zIndex: p.selected || p.dragging ? 10 : 1, transform: [...pos.getTranslateTransform(), { scale: p.dragging ? 1.04 : 1 }] }}>
       <Pressable onLongPress={press.onLongPress} onPressIn={() => p.onPressIn(id)} onPressOut={press.onPressOut} delayLongPress={350}
-        accessibilityRole="button" accessibilityLabel={def.label} accessibilityHint="Toque sem largar para mover, redimensionar ou remover"
+        accessibilityRole="button" accessibilityLabel={def.label} accessibilityHint={tLauncher('widgets.toque_sem_largar_mover')}
         style={[{ flex: 1, borderRadius: radius, backgroundColor: s.background, overflow: 'hidden', opacity: p.dragging ? 0.92 : 1 }, s.border]}>
         {blur && <BlurView style={StyleSheet.absoluteFill} intensity={45} tint={(s.patch?.ink ?? theme.ink) === INK_DARK ? 'light' : 'dark'} blurMethod="dimezisBlurViewSdk31Plus" blurTarget={blurTarget as any} blurReductionFactor={4} />}
         {s.patch ? <ThemeOverride patch={s.patch}>{content}</ThemeOverride> : content}
@@ -324,7 +325,7 @@ function Handle({ side, rect, onStart, onMove, onEnd }: {
   const cx = side === 'left' ? rect.left : side === 'right' ? rect.left + rect.width : rect.left + rect.width / 2;
   const cy = side === 'top' ? rect.top : side === 'bottom' ? rect.top + rect.height : rect.top + rect.height / 2;
   return (
-    <View {...pan.panHandlers} accessibilityLabel={vertical ? 'Pega para mudar a altura' : 'Pega para mudar a largura'} hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
+    <View {...pan.panHandlers} accessibilityLabel={vertical ? tLauncher('widgets.pega_mudar_altura') : tLauncher('widgets.pega_mudar_largura')} hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
       style={{ position: 'absolute', left: cx - lw / 2, top: cy - lh / 2, width: lw, height: lh, borderRadius: 5, backgroundColor: theme.accent, borderWidth: 2, borderColor: '#FFFFFF', zIndex: 30 }} />
   );
 }
@@ -485,8 +486,8 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
   if (!layout.length && !editing) {
     return (
       <Pressable onPress={onAddWidget} accessibilityRole="button" style={{ padding: 28, borderRadius: 28, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.line, alignItems: 'center', gap: 6 }}>
-        <Dot size={22}>Página vazia</Dot>
-        <T muted size={13}>Toque para adicionar widgets</T>
+        <Dot size={22}>{tLauncher('widgets.pagina_vazia')}</Dot>
+        <T muted size={13}>{tLauncher('widgets.toque_adicionar_widgets')}</T>
       </Pressable>
     );
   }
@@ -510,7 +511,7 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
           })}
         </View>
       )}
-      {!!sel && <Pressable onPress={() => select(null)} accessibilityLabel="Terminar a edição do widget" style={StyleSheet.absoluteFill} />}
+      {!!sel && <Pressable onPress={() => select(null)} accessibilityLabel={tLauncher('widgets.terminar_edicao_widget')} style={StyleSheet.absoluteFill} />}
       {shown.map((b) => (
         <WidgetBox key={b.item.id} item={b.item} left={b.x * stepX} top={b.y * stepY} w={b.w} h={b.h}
           wPx={b.w * cell + (b.w - 1) * gap} hPx={b.h * cellH + (b.h - 1) * gap} cell={Math.min(cell, cellH)} radius={radius}
@@ -528,12 +529,12 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
             <View onLayout={(e) => setMenuW(e.nativeEvent.layout.width)}
               style={{ position: 'absolute', top: menuTop, left: menuLeft, zIndex: 40, maxWidth: usable + 24, flexDirection: 'row', alignItems: 'stretch', backgroundColor: theme.invert, borderRadius: 22, overflow: 'hidden' }}>
               {[
-                { label: 'Remover', on: () => remove(selBox.item.id) },
-                { label: 'Definições', on: () => setSettings(selBox.item.id) },
-                { label: 'Tamanho', on: () => cycleSize(selBox.item.id) },
-                ...(appActions(appsOf(selBox.item.type), listTools(), {}, 1).length ? [{ label: 'Acções FDAIE', on: () => setAgentFor(selBox.item.type) }] : []),
+                { get label() { return tLauncher('widgets.remover'); }, on: () => remove(selBox.item.id) },
+                { get label() { return tLauncher('widgets.definicoes'); }, on: () => setSettings(selBox.item.id) },
+                { get label() { return tLauncher('widgets.tamanho'); }, on: () => cycleSize(selBox.item.id) },
+                ...(appActions(appsOf(selBox.item.type), listTools(), {}, 1).length ? [{ get label() { return tLauncher('widgets.accoes_fdaie'); }, on: () => setAgentFor(selBox.item.type) }] : []),
               ].map((a, i) => (
-                <Pressable key={a.label} onPress={a.on} accessibilityRole="button" accessibilityLabel={a.label === 'Tamanho' ? 'Mudar para o tamanho seguinte' : a.label}
+                <Pressable key={a.label} onPress={a.on} accessibilityRole="button" accessibilityLabel={a.label === 'Tamanho' ? tLauncher('widgets.mudar_tamanho_seguinte') : a.label}
                   style={({ pressed }) => ({ minHeight: 44, flexShrink: 1, paddingHorizontal: 12, paddingVertical: 6, justifyContent: 'center', borderLeftWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: theme.muted, opacity: pressed ? 0.6 : 1 })}>
                   <T size={12} weight="600" numberOfLines={2} style={{ color: i === 0 ? theme.accent : theme.onInvert, textAlign: 'center', lineHeight: 15 }}>{a.label}</T>
                 </Pressable>
@@ -543,8 +544,8 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
         </>
       )}
       <Sheet visible={!!agentFor} onClose={() => setAgentFor(null)} style={{ paddingHorizontal: 24, gap: 8 }}>
-        <Dot size={22}>{agentFor ? defOf(agentFor).label : 'Widget'}</Dot>
-        <T size={14} muted>O que o FDAIE pode fazer a partir deste widget. O que é externo pede sempre confirmação.</T>
+        <Dot size={22}>{agentFor ? defOf(agentFor).label : tLauncher('widgets.widget')}</Dot>
+        <T size={14} muted>{tLauncher('widgets.fdaie_pode_fazer_partir')}</T>
         {!!agentFor && <AgentActions apps={appsOf(agentFor)} onClose={() => setAgentFor(null)} max={6} />}
       </Sheet>
       <WidgetSettings item={settingsItem} cols={cols} layout={layout} onClose={() => setSettings(null)}

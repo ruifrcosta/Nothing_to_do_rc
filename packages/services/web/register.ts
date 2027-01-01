@@ -10,6 +10,7 @@ export function registerWebViewer() {
   if (hasModule('browser') || hasModule('web')) return;
   registerModule({
     id: 'web',
+    en: { title: "Page", tagline: "Pages and videos inside the app" },
     title: 'Página',
     glyph: 'W',
     tagline: 'Páginas e vídeos dentro da app',

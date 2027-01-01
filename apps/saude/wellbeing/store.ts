@@ -3,6 +3,8 @@ import { load, save } from '@nothing/core/storage';
 import { loadRows, getSetting, onAreaChange, persistList, prepareArea, putSetting, writesIdle } from '@nothing/core/db';
 import { startAutoSync } from '@nothing/services/sync';
 import { checksToRows, newId, rowsToChecks, rowsToWater, stepsToRows, waterToRows } from '@nothing/core/schema';
+import { tSaude } from '../i18n';
+import { formatNumber } from '@nothing/core/i18n';
 
 // ---------- datas
 
@@ -22,7 +24,7 @@ export const fmtDay = (k: string) => { const d = parseDay(k); return `${WEEKDAY_
 export const pad2 = (n: number) => String(n).padStart(2, '0');
 export const fmtClock = (min: number) => { const m = ((Math.round(min) % 1440) + 1440) % 1440; return `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`; };
 export const fmtDuration = (min: number) => { const h = Math.floor(min / 60); const m = Math.round(min % 60); return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`; };
-export const fmtInt = (n: number) => Math.round(n).toLocaleString('pt-PT');
+export const fmtInt = (n: number) => formatNumber(Math.round(n));
 export const uid = () => newId();
 
 // ---------- estado guardado, partilhado entre ecrãs
@@ -360,12 +362,12 @@ export const QUALITY = ['Muito mau', 'Mau', 'Razoável', 'Bom', 'Muito bom'];
 export type BreathSession = { id: string; day: string; at: number; pattern: string; seconds: number };
 export type BreathPattern = { id: string; name: string; hint: string; phases: { label: string; seconds: number; to: 'in' | 'out' | 'hold' }[] };
 export const PATTERNS: BreathPattern[] = [
-  { id: '478', name: '4-7-8', hint: 'Inspirar 4, suster 7, expirar 8. Ajuda a abrandar antes de dormir.', phases: [
-    { label: 'Inspire', seconds: 4, to: 'in' }, { label: 'Suster', seconds: 7, to: 'hold' }, { label: 'Expire', seconds: 8, to: 'out' }] },
-  { id: 'caixa', name: 'Caixa 4-4-4-4', hint: 'Quatro tempos iguais. Útil para recuperar a concentração.', phases: [
-    { label: 'Inspire', seconds: 4, to: 'in' }, { label: 'Suster', seconds: 4, to: 'hold' }, { label: 'Expire', seconds: 4, to: 'out' }, { label: 'Suster', seconds: 4, to: 'hold' }] },
-  { id: 'coerencia', name: 'Coerência 5-5', hint: 'Inspirar 5, expirar 5, cerca de seis respirações por minuto.', phases: [
-    { label: 'Inspire', seconds: 5, to: 'in' }, { label: 'Expire', seconds: 5, to: 'out' }] },
+  { id: '478', name: '4-7-8', get hint() { return tSaude('wellbeing_store.inspirar_4_suster_7'); }, phases: [
+    { get label() { return tSaude('wellbeing_store.inspire'); }, seconds: 4, to: 'in' }, { get label() { return tSaude('wellbeing_store.suster'); }, seconds: 7, to: 'hold' }, { get label() { return tSaude('wellbeing_store.expire'); }, seconds: 8, to: 'out' }] },
+  { id: 'caixa', name: 'Caixa 4-4-4-4', get hint() { return tSaude('wellbeing_store.quatro_tempos_iguais_util'); }, phases: [
+    { get label() { return tSaude('wellbeing_store.inspire'); }, seconds: 4, to: 'in' }, { get label() { return tSaude('wellbeing_store.suster'); }, seconds: 4, to: 'hold' }, { get label() { return tSaude('wellbeing_store.expire'); }, seconds: 4, to: 'out' }, { get label() { return tSaude('wellbeing_store.suster'); }, seconds: 4, to: 'hold' }] },
+  { id: 'coerencia', name: 'Coerência 5-5', get hint() { return tSaude('wellbeing_store.inspirar_5_expirar_5'); }, phases: [
+    { get label() { return tSaude('wellbeing_store.inspire'); }, seconds: 5, to: 'in' }, { get label() { return tSaude('wellbeing_store.expire'); }, seconds: 5, to: 'out' }] },
 ];
 
 // ---------- diário

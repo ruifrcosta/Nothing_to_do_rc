@@ -16,6 +16,7 @@ import { loadTreino, treino } from '@nothing/services/treino/ponte';
 import { clearHealthCache } from './connect';
 import { ME_AREAS, ME_AREA_LABEL, ME_AREA_SOURCE, exportSnapshot, insights, phrasePrompt, type Insight, type MeArea, type MeSnapshot } from './insights';
 import { DEFAULT_ME, buildSnapshot, loadMePrefs, saveMePrefs, type MePrefs } from './meData';
+import { tSaude } from '../i18n';
 
 /** A Visão 360 fica atrás do bloqueio das apps, quando está ligado, mesmo que a Saúde não esteja na lista. */
 function useMeLocked() {
@@ -77,13 +78,13 @@ export function MeScreen() {
   ) : null;
 
   return (
-    <Screen title="Eu" subtitle="Visão 360, só neste telefone" onRefresh={reload} refreshing={loading}>
-      {error ? <ErrorState message="Não foi possível juntar os dados. Tente de novo." onRetry={reload} /> : !snap ? <Loading label="A juntar os seus dados" /> : (
+    <Screen title="Eu" subtitle={tSaude('health_me.visao_360_so_neste')} onRefresh={reload} refreshing={loading}>
+      {error ? <ErrorState message={tSaude('health_me.nao_foi_possivel_juntar')} onRetry={reload} /> : !snap ? <Loading label={tSaude('health_me.juntar_seus_dados')} /> : (
         <>
           <Card style={{ gap: 12, paddingVertical: 24 }}>
-            <T size={12} muted weight="600">Esta semana</T>
+            <T size={12} muted weight="600">{tSaude('health_me.esta_semana')}</T>
             {list.length === 0 ? (
-              <T size={15} muted style={{ lineHeight: 22 }}>Ainda há poucos dados. À medida que regista passos, sono, treinos, jejuns ou hábitos, as observações aparecem aqui.</T>
+              <T size={15} muted style={{ lineHeight: 22 }}>{tSaude('health_me.ainda_ha_poucos_dados')}</T>
             ) : list.slice(0, 6).map((i) => (
               <View key={i.id} style={{ flexDirection: 'row', gap: 12 }}>
                 <ToneDot tone={i.tone} />
@@ -94,33 +95,33 @@ export function MeScreen() {
               </View>
             ))}
             {llm.status === 'ready' && list.length > 0 && (
-              phrase !== null ? <T size={15} style={{ lineHeight: 23, color: theme.ink }}>{phrase || 'A escrever'}</T>
-                : <Button kind="ghost" label="Resumir com o modelo local" onPress={doPhrase} />
+              phrase !== null ? <T size={15} style={{ lineHeight: 23, color: theme.ink }}>{phrase || tSaude('health_me.escrever')}</T>
+                : <Button kind="ghost" label={tSaude('health_me.resumir_modelo_local')} onPress={doPhrase} />
             )}
           </Card>
 
           {snap.steps.some((v) => v !== null) && (
             <>
-              <SectionTitle>Passos</SectionTitle>
+              <SectionTitle>{tSaude('health_me.passos')}</SectionTitle>
               {chartOf(snap.steps, (v) => `${fmtInt(v)} passos`)}
             </>
           )}
           {snap.sleepMin.some((v) => v !== null) && (
             <>
-              <SectionTitle>Sono</SectionTitle>
+              <SectionTitle>{tSaude('health_me.sono')}</SectionTitle>
               {chartOf(snap.sleepMin.map((v) => (v === null ? null : v / 60)), (v) => `${v.toFixed(1).replace('.', ',')} h`)}
             </>
           )}
           {snap.workoutMin.some((v) => v > 0) && (
             <>
-              <SectionTitle>Minutos de treino</SectionTitle>
+              <SectionTitle>{tSaude('health_me.minutos_treino')}</SectionTitle>
               {chartOf(snap.workoutMin, (v) => `${Math.round(v)} min`)}
             </>
           )}
 
           {list.length > 6 && (
             <>
-              <SectionTitle>Outras observações</SectionTitle>
+              <SectionTitle>{tSaude('health_me.outras_observacoes')}</SectionTitle>
               <Group>
                 {list.slice(6).map((i, n, arr) => <Line key={i.id} last={n === arr.length - 1} title={i.title} subtitle={i.text} />)}
               </Group>
@@ -129,10 +130,10 @@ export function MeScreen() {
         </>
       )}
 
-      <SectionTitle>Privacidade</SectionTitle>
+      <SectionTitle>{tSaude('health_me.privacidade')}</SectionTitle>
       <Group>
-        <Line title="O que é usado e como apagar" subtitle={`${prefs.areas.length} de ${ME_AREAS.length} áreas incluídas. Nada sai do telefone.`} onPress={() => go('health', 'privacidade')} />
-        <Line last title="Exportar em JSON" subtitle="Cópia do que a Visão 360 usa, para guardar" onPress={async () => { if (!snap) return; try { await Share.share({ title: 'Visão 360 do FDAIE', message: exportSnapshot(snap, prefs.areas) }); } catch {} }} />
+        <Line title={tSaude('health_me.usado_como_apagar')} subtitle={tSaude('health_me.areas_incluidas_nada_sai', { areasLength: prefs.areas.length, ME_AREASLength: ME_AREAS.length })} onPress={() => go('health', 'privacidade')} />
+        <Line last title={tSaude('health_me.exportar_json')} subtitle={tSaude('health_me.copia_visao_360_usa')} onPress={async () => { if (!snap) return; try { await Share.share({ get title() { return tSaude('health_me.visao_360_fdaie'); }, message: exportSnapshot(snap, prefs.areas) }); } catch {} }} />
       </Group>
     </Screen>
   );
@@ -145,20 +146,20 @@ export function PrivacyScreen() {
   const [done, setDone] = useState<string | null>(null);
   const toggle = (a: MeArea, v: boolean) => setPrefs({ ...prefs, areas: v ? [...prefs.areas, a] : prefs.areas.filter((x) => x !== a) });
 
-  const confirm = (title: string, text: string, run: () => Promise<void> | void) => alerta(title, `${text} Não se pode desfazer.`, [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: 'Apagar', style: 'destructive', onPress: async () => { try { await run(); setDone(`${title}: feito.`); tap('success'); } catch { setDone('Não foi possível apagar. Tente de novo.'); } } },
+  const confirm = (title: string, text: string, run: () => Promise<void> | void) => alerta(title, tSaude('health_me.nao_pode_desfazer', { text }), [
+    { text: tSaude('health_me.cancelar'), style: 'cancel' },
+    { text: tSaude('health_me.apagar'), style: 'destructive', onPress: async () => { try { await run(); setDone(`${title}: feito.`); tap('success'); } catch { setDone('Não foi possível apagar. Tente de novo.'); } } },
   ]);
 
   return (
-    <Screen title="Privacidade">
+    <Screen title={tSaude('health_me.privacidade')}>
       <Card style={{ gap: 12 }}>
-        <Dot size={24}>Fica no telefone</Dot>
-        <T size={15} style={{ lineHeight: 23 }}>A Saúde, o Jejum e a Visão 360 calculam tudo neste telefone. Nada é enviado para servidores, vendido ou usado para publicidade. O modelo do FDAIE também corre no telefone.</T>
-        <T size={15} style={{ lineHeight: 23 }}>O Jejum, o que vem do Health Connect e a Visão 360 nunca entram na cópia na nuvem do FDAIE. O Bem-estar e o Treino só vão para a nuvem se ligar a sincronização nas Definições.</T>
+        <Dot size={24}>{tSaude('health_me.fica_telefone')}</Dot>
+        <T size={15} style={{ lineHeight: 23 }}>{tSaude('health_me.saude_jejum_visao_360')}</T>
+        <T size={15} style={{ lineHeight: 23 }}>{tSaude('health_me.jejum_vem_health_connect')}</T>
       </Card>
 
-      <SectionTitle>Áreas incluídas na Visão 360</SectionTitle>
+      <SectionTitle>{tSaude('health_me.areas_incluidas_visao_360')}</SectionTitle>
       <Card style={{ paddingVertical: 4 }}>
         {ME_AREAS.map((a) => (
           <View key={a} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8 }}>
@@ -171,18 +172,18 @@ export function PrivacyScreen() {
         ))}
       </Card>
 
-      <SectionTitle>Apagar por área</SectionTitle>
+      <SectionTitle>{tSaude('health_me.apagar_area')}</SectionTitle>
       <Group>
-        <Line title="Jejum" subtitle="Histórico, plano, conversa com o treinador e lembrete" onPress={() => confirm('Apagar o Jejum', 'Apaga todos os dados do Jejum.', async () => { const f = await getFasting(); await removeReminder(f.reminder?.ids); wipeFasting(); })} />
-        <Line title="Cópia do relógio" subtitle="O que foi lido do Health Connect (os dados no Health Connect ficam)" onPress={() => confirm('Apagar a cópia do relógio', 'Apaga a cópia local dos dados lidos do Health Connect.', clearHealthCache)} />
-        <Line title="Água" subtitle="Registos de água do Bem-estar" onPress={() => confirm('Apagar a água', 'Apaga todos os registos de água.', () => write(KEYS.water, {}))} />
-        <Line title="Sono" subtitle="Noites registadas no Bem-estar" onPress={() => confirm('Apagar o sono', 'Apaga todas as noites registadas.', () => write(KEYS.sleep, []))} />
-        <Line title="Diário e humor" subtitle="Entradas do diário do Bem-estar" onPress={() => confirm('Apagar o diário', 'Apaga todas as entradas do diário.', () => write(KEYS.journal, []))} />
-        <Line title="Peso" subtitle="Registos de peso do Treino" onPress={() => confirm('Apagar o peso', 'Apaga todos os registos de peso.', async () => { const w = await loadTreino(); for (const b of [...w.body]) treino()?.removeBody(b.date); })} />
-        <Line last title="Uso do telefone e música" subtitle="Registo de utilização aprendido pelo FDAIE (as preferências confirmadas ficam)" onPress={() => confirm('Apagar o uso do telefone', 'Apaga o registo de apps abertas, pesquisas e música.', () => clearLearning(true))} />
+        <Line title={tSaude('health_me.jejum')} subtitle={tSaude('health_me.historico_plano_conversa_treinador')} onPress={() => confirm('Apagar o Jejum', 'Apaga todos os dados do Jejum.', async () => { const f = await getFasting(); await removeReminder(f.reminder?.ids); wipeFasting(); })} />
+        <Line title={tSaude('health_me.copia_relogio')} subtitle={tSaude('health_me.foi_lido_health_connect')} onPress={() => confirm('Apagar a cópia do relógio', 'Apaga a cópia local dos dados lidos do Health Connect.', clearHealthCache)} />
+        <Line title={tSaude('health_me.agua')} subtitle={tSaude('health_me.registos_agua_bem_estar')} onPress={() => confirm('Apagar a água', 'Apaga todos os registos de água.', () => write(KEYS.water, {}))} />
+        <Line title={tSaude('health_me.sono')} subtitle={tSaude('health_me.noites_registadas_bem_estar')} onPress={() => confirm('Apagar o sono', 'Apaga todas as noites registadas.', () => write(KEYS.sleep, []))} />
+        <Line title={tSaude('health_me.diario_humor')} subtitle={tSaude('health_me.entradas_diario_bem_estar')} onPress={() => confirm('Apagar o diário', 'Apaga todas as entradas do diário.', () => write(KEYS.journal, []))} />
+        <Line title={tSaude('health_me.peso')} subtitle={tSaude('health_me.registos_peso_treino')} onPress={() => confirm('Apagar o peso', 'Apaga todos os registos de peso.', async () => { const w = await loadTreino(); for (const b of [...w.body]) treino()?.removeBody(b.date); })} />
+        <Line last title={tSaude('health_me.uso_telefone_musica')} subtitle={tSaude('health_me.registo_utilizacao_aprendido_pelo')} onPress={() => confirm('Apagar o uso do telefone', 'Apaga o registo de apps abertas, pesquisas e música.', () => clearLearning(true))} />
       </Group>
       {!!done && <T size={14}>{done}</T>}
-      <T size={12} muted>Treinos, tarefas, finanças e leituras apagam-se nas próprias apps. Aqui pode só excluí-los da Visão 360.</T>
+      <T size={12} muted>{tSaude('health_me.treinos_tarefas_financas_leituras')}</T>
     </Screen>
   );
 }

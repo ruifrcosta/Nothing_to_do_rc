@@ -594,6 +594,7 @@ function WalletCard() {
 
 registerModule({
   id: 'wallet',
+  en: { title: "Wallet", tagline: "Accounts, spending and budgets" },
   title: 'Carteira',
   glyph: 'C',
   tagline: 'Contas, gastos e orçamentos',

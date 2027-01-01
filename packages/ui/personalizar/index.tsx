@@ -4,6 +4,7 @@ import { Opaco, useTheme } from '@nothing/core/theme';
 import { T, tap } from '../kit';
 import { DUR, EASE_OUT, SPRING, isReduced } from '../motion';
 
+import { tUi } from '../i18n';
 /*
  * Peças do Personalizar (launcher/personalizar): separadores, amostras com anel de escolha, escolhas em pílula,
  * interruptor, amostras de cor, folha com dois pontos de paragem e aviso com acção. Movimento: 150 a 250 ms com
@@ -187,7 +188,7 @@ export function FolhaPersonalizar({ baixa, alta, aberta, onAberta, topo, childre
   return (
     <Animated.View style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, height: alta, transform: [{ translateY: y }], backgroundColor: theme.solid, borderTopLeftRadius: theme.rad(28), borderTopRightRadius: theme.rad(28), borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 20, shadowOffset: { width: 0, height: -4 }, elevation: 16 }, style]}>
       <View {...pan.panHandlers}>
-        <Pressable onPress={() => { tap('select'); onAberta(!aberta); }} accessibilityRole="button" accessibilityLabel={aberta ? 'Baixar a folha' : 'Subir a folha'} style={{ alignItems: 'center', paddingTop: 12, paddingBottom: 8 }}>
+        <Pressable onPress={() => { tap('select'); onAberta(!aberta); }} accessibilityRole="button" accessibilityLabel={aberta ? tUi('personalizar.baixar_folha') : tUi('personalizar.subir_folha')} style={{ alignItems: 'center', paddingTop: 12, paddingBottom: 8 }}>
           <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: theme.line }} />
         </Pressable>
         {topo}

@@ -581,6 +581,7 @@ function AnimeCard() {
 
 registerModule({
   id: 'anime',
+  en: { title: "Anime and manga", tagline: "Free official episodes, the season, the schedule and your lists" },
   title: 'Anime e manga',
   glyph: 'A',
   tagline: 'Episódios grátis oficiais, temporada, calendário e as suas listas',

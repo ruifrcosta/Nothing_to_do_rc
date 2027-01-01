@@ -45,10 +45,12 @@ import { downloadAttachment, localCopy, forgetLocalCopy } from './media';
 import { useNearbyKeys } from './presenca';
 import { VoiceRecorder, VoicePlayer } from './voz';
 import { setOpenConversation } from './notificacoes';
+import { tChat } from './i18n';
+import { formatDate } from '@nothing/core/i18n';
 
 type Shown = { item: Item; msg?: Message; local?: Outgoing; fail?: boolean };
 
-const fmtWhen = (ms: number) => new Date(ms).toLocaleString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const fmtWhen = (ms: number) => formatDate(new Date(ms), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export function ConversationScreen({ params }: ScreenProps) {
   const prefsAll = useChatPrefs(getSession()?.user.id);
@@ -268,7 +270,7 @@ function ConversationInner({ params }: ScreenProps) {
       setPhase('loading');
       const [cached, pending] = await Promise.all([cachedHistory(id), outbox(id)]);
       if (!live) return;
-      setOut(pending.map((o) => (o.state === 'sending' ? { ...o, state: 'failed', offline: true, error: OFFLINE_TEXT } : o)));
+      setOut(pending.map((o) => (o.state === 'sending' ? { ...o, state: 'failed', offline: true, error: OFFLINE_TEXT() } : o)));
       if (cached.length) setMsgs(cached);
       try {
         if (!getSession()) {
@@ -278,7 +280,7 @@ function ConversationInner({ params }: ScreenProps) {
         }
         const [{ conv: c, members: m }, h] = await Promise.all([conversation(id), history(id, 60)]);
         if (!live) return;
-        if (!c) { setError('Esta conversa já não existe ou saiu dela.'); setPhase('error'); return; }
+        if (!c) { setError(tChat('conversa.esta_conversa_ja_nao')); setPhase('error'); return; }
         setConv(c); setMems(m); setMsgs(h);
         setHasOlder(h.length >= 60);
         setPhase('ready');
@@ -421,10 +423,10 @@ function ConversationInner({ params }: ScreenProps) {
       const plan = planSend(otherIds, keys, pins);
       if (plan.kind === 'key-changed') {
         const names = plan.changed.map(nameOf).join(', ');
-        alerta('A chave de segurança mudou', `A chave de ${names} já não é a mesma. Pode ter mudado de telefone ou reinstalado a app, ou alguém pode estar a tentar fazer-se passar por essa pessoa. Confirme o número de segurança antes de enviar.`, [
-          { text: 'Cancelar', style: 'cancel' },
-          { text: 'Ver número', onPress: () => openSafety(plan.changed[0]) },
-          { text: 'Aceitar e enviar', onPress: () => { acceptChanged(plan.changed); setTimeout(() => deliver(o, true), 0); } },
+        alerta(tChat('conversa.chave_seguranca_mudou'), tChat('conversa.chave_ja_nao_mesma', { names }), [
+          { text: tChat('conversa.cancelar'), style: 'cancel' },
+          { text: tChat('conversa.ver_numero'), onPress: () => openSafety(plan.changed[0]) },
+          { text: tChat('conversa.aceitar_enviar'), onPress: () => { acceptChanged(plan.changed); setTimeout(() => deliver(o, true), 0); } },
         ]);
         return;
       }
@@ -432,9 +434,9 @@ function ConversationInner({ params }: ScreenProps) {
         const c = parseContent(o.x);
         if (c && c.k !== 'texto') { setOutbox((cur) => cur.map((x) => (x.client_id === o.client_id ? { ...x, state: 'failed', error: 'Esta pessoa ainda não tem a versão com cifra: só pode receber texto.' } : x))); return; }
         const names = plan.missing.map(nameOf).join(', ');
-        alerta('Enviar sem cifra?', `${names} ainda não tem a versão das Conversas com cifra ponta a ponta. Se enviar agora, o servidor guarda o texto desta mensagem sem cifra.`, [
-          { text: 'Cancelar', style: 'cancel' },
-          { text: 'Enviar sem cifra', style: 'destructive', onPress: () => { const p = { ...o, plain: true, x: undefined }; setOutbox((cur) => cur.map((x) => (x.client_id === o.client_id ? p : x))); deliver(p); } },
+        alerta(tChat('conversa.enviar_sem_cifra'), tChat('conversa.ainda_nao_tem_versao', { names }), [
+          { text: tChat('conversa.cancelar'), style: 'cancel' },
+          { text: tChat('conversa.enviar_sem_cifra_2'), style: 'destructive', onPress: () => { const p = { ...o, plain: true, x: undefined }; setOutbox((cur) => cur.map((x) => (x.client_id === o.client_id ? p : x))); deliver(p); } },
         ]);
         return;
       }
@@ -486,13 +488,13 @@ function ConversationInner({ params }: ScreenProps) {
 
   const deleteForAll = (it: Item) => {
     const sh = shownById.get(it.id);
-    alerta('Apagar para todos?', 'A mensagem é apagada para todas as pessoas da conversa. Quem já a leu pode ter copiado o texto.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Apagar', style: 'destructive', onPress: async () => {
+    alerta(tChat('conversa.apagar_todos'), tChat('conversa.mensagem_apagada_todas_pessoas'), [
+      { text: tChat('conversa.cancelar'), style: 'cancel' },
+      { text: tChat('conversa.apagar'), style: 'destructive', onPress: async () => {
         if (secure && !it.inner.startsWith('s:')) sendControl({ k: 'apagar', alvo: it.inner });
         if (sh?.msg) {
           try { await deleteMessage(sh.msg.id); setMsgs((cur) => cur.map((x) => (x.id === sh.msg!.id ? { ...x, body: '', e2e: null, deleted_at: new Date().toISOString() } : x))); }
-          catch (e) { alerta('Conversas', msgOf(e, 'Não foi possível apagar. Tente de novo.')); }
+          catch (e) { alerta(tChat('conversa.conversas'), msgOf(e, 'Não foi possível apagar. Tente de novo.')); }
         }
       } },
     ]);
@@ -514,9 +516,9 @@ function ConversationInner({ params }: ScreenProps) {
 
   const leave = () => {
     setSheet('none');
-    alerta(conv?.is_group ? 'Sair do grupo?' : 'Sair da conversa?', 'Deixa de receber mensagens daqui.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Sair', style: 'destructive', onPress: async () => { try { await leaveConversation(id); back(); } catch (e) { alerta('Conversas', msgOf(e, 'Não foi possível sair. Tente de novo.')); } } },
+    alerta(conv?.is_group ? tChat('conversa.sair_grupo') : tChat('conversa.sair_conversa'), tChat('conversa.deixa_receber_mensagens_daqui'), [
+      { text: tChat('conversa.cancelar'), style: 'cancel' },
+      { text: tChat('conversa.sair'), style: 'destructive', onPress: async () => { try { await leaveConversation(id); back(); } catch (e) { alerta(tChat('conversa.conversas'), msgOf(e, 'Não foi possível sair. Tente de novo.')); } } },
     ]);
   };
   const block = () => {
@@ -524,15 +526,15 @@ function ConversationInner({ params }: ScreenProps) {
     const other = others[0];
     if (!other) return;
     const who = other.profiles?.display_name ?? 'esta pessoa';
-    alerta(`Bloquear ${who}?`, 'Deixa de receber mensagens desta pessoa e a conversa sai da sua lista. Pode desbloquear na sua conta.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Bloquear', style: 'destructive', onPress: async () => { try { await blockUser(other.user_id, who); await hideConversation(id); back(); } catch (e) { alerta('Conversas', msgOf(e, 'Não foi possível bloquear. Tente de novo.')); } } },
+    alerta(tChat('conversa.bloquear', { who }), tChat('conversa.deixa_receber_mensagens_desta'), [
+      { text: tChat('conversa.cancelar'), style: 'cancel' },
+      { text: tChat('conversa.bloquear_2'), style: 'destructive', onPress: async () => { try { await blockUser(other.user_id, who); await hideConversation(id); back(); } catch (e) { alerta(tChat('conversa.conversas'), msgOf(e, 'Não foi possível bloquear. Tente de novo.')); } } },
     ]);
   };
   const chooseTimer = async (seconds: number | null) => {
     setSheet('none');
     try { const v = await setDisappearing(id, seconds); setConv((c) => (c ? { ...c, disappear_seconds: v ?? null } : c)); }
-    catch (e) { alerta('Conversas', msgOf(e, 'Não foi possível mudar as mensagens temporárias. Tente de novo.')); }
+    catch (e) { alerta(tChat('conversa.conversas'), msgOf(e, 'Não foi possível mudar as mensagens temporárias. Tente de novo.')); }
   };
   const openReport = () => {
     setSheet('none');
@@ -636,10 +638,10 @@ function ConversationInner({ params }: ScreenProps) {
   // ---------------------------------------------------------------------------
 
   const fallbackTitle = typeof params.title === 'string' ? params.title : 'Conversa';
-  if (!id) return <Screen title="Conversa"><EmptyState title="Conversa indisponível" hint="Volte à lista e escolha outra vez." action={{ label: 'Ver conversas', onPress: () => replace('chat', 'index') }} /></Screen>;
-  if (phase === 'loading' && !msgs.length) return <Screen title={fallbackTitle}><Loading label="A abrir a conversa" /></Screen>;
-  if (phase === 'signedOut') return <Screen title={fallbackTitle}><EmptyState title="Entre na sua conta" hint="A sessão terminou neste telefone." action={{ label: 'Entrar', onPress: () => replace('chat', 'index') }} /></Screen>;
-  if (phase === 'error') return <Screen title={fallbackTitle}><ErrorState message={error} onRetry={() => setAttempt((a) => a + 1)}><Button kind="ghost" label="Voltar" onPress={back} /></ErrorState></Screen>;
+  if (!id) return <Screen title={tChat('conversa.conversa')}><EmptyState title={tChat('conversa.conversa_indisponivel')} hint={tChat('conversa.volte_lista_escolha_outra')} action={{ get label() { return tChat('conversa.ver_conversas'); }, onPress: () => replace('chat', 'index') }} /></Screen>;
+  if (phase === 'loading' && !msgs.length) return <Screen title={fallbackTitle}><Loading label={tChat('conversa.abrir_conversa')} /></Screen>;
+  if (phase === 'signedOut') return <Screen title={fallbackTitle}><EmptyState title={tChat('conversa.entre_sua_conta')} hint={tChat('conversa.sessao_terminou_neste_telefone')} action={{ get label() { return tChat('conversa.entrar'); }, onPress: () => replace('chat', 'index') }} /></Screen>;
+  if (phase === 'error') return <Screen title={fallbackTitle}><ErrorState message={error} onRetry={() => setAttempt((a) => a + 1)}><Button kind="ghost" label={tChat('conversa.voltar')} onPress={back} /></ErrorState></Screen>;
 
   const changed = secure ? others.filter((o) => keys[o.user_id] && planSend([o.user_id], keys, pins).kind === 'key-changed') : [];
   const missing = secure && keysLoaded ? others.filter((o) => !keys[o.user_id]) : [];
@@ -661,14 +663,14 @@ function ConversationInner({ params }: ScreenProps) {
 
   return (
     <Screen title={title} subtitle={subtitle} scroll={false}
-      right={<IconButton label="Opções da conversa" onPress={() => setSheet('main')}><Dots color={theme.ink} /></IconButton>}>
+      right={<IconButton label={tChat('conversa.opcoes_conversa')} onPress={() => setSheet('main')}><Dots color={theme.ink} /></IconButton>}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {!!pinned && (
-          <Pressable onPress={() => setSelected(pinned)} accessibilityRole="button" accessibilityLabel={`Mensagem fixada: ${summary(pinned.c)}`}
+          <Pressable onPress={() => setSelected(pinned)} accessibilityRole="button" accessibilityLabel={tChat('conversa.mensagem_fixada', { v: summary(pinned.c) })}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
             <View style={{ width: 3, alignSelf: 'stretch', borderRadius: 2, backgroundColor: theme.accent }} />
             <View style={{ flex: 1 }}>
-              <T size={11} weight="700" style={{ color: theme.accent }}>{timeline.pinned.length > 1 ? `Fixadas (${timeline.pinned.length})` : 'Fixada'}</T>
+              <T size={11} weight="700" style={{ color: theme.accent }}>{timeline.pinned.length > 1 ? tChat('conversa.fixadas', { pinnedLength: timeline.pinned.length }) : tChat('conversa.fixada')}</T>
               <T size={13} numberOfLines={1}>{summary(pinned.c)}</T>
             </View>
           </Pressable>
@@ -695,31 +697,31 @@ function ConversationInner({ params }: ScreenProps) {
           <CifraNote texto={avisoSemCifra(e2e.status)} />
           {link.via === 'perto' && !conv?.is_group && (
             <Card>
-              <T size={14} weight="700">Sem internet, mas {title} está perto</T>
-              <T size={13} muted style={{ marginTop: 4 }}>Pode continuar a conversar em Perto de mim, cifrado e sem custo. As mensagens desta conversa voltam a ir pela internet quando a ligação voltar.</T>
-              <View style={{ marginTop: 8 }}><Button kind="ghost" label="Continuar em Perto de mim" onPress={() => go('chat', 'nearby')} /></View>
+              <T size={14} weight="700">{tChat('conversa.sem_internet_mas_esta', { title })}</T>
+              <T size={13} muted style={{ marginTop: 4 }}>{tChat('conversa.pode_continuar_conversar_perto')}</T>
+              <View style={{ marginTop: 8 }}><Button kind="ghost" label={tChat('conversa.continuar_perto_mim')} onPress={() => go('chat', 'nearby')} /></View>
             </Card>
           )}
           {changed.map((o) => (
             <Card key={`k-${o.user_id}`}>
-              <T size={14} weight="700">A chave de segurança de {o.profiles?.display_name ?? 'uma pessoa'} mudou</T>
-              <T size={13} muted style={{ marginTop: 4 }}>Pode ter mudado de telefone ou reinstalado a app. Confirme o número de segurança com essa pessoa antes de continuar.</T>
+              <T size={14} weight="700">{tChat('conversa.chave_seguranca_mudou_2', { v: o.profiles?.display_name ?? tChat('conversa.pessoa') })}</T>
+              <T size={13} muted style={{ marginTop: 4 }}>{tChat('conversa.pode_ter_mudado_telefone')}</T>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-                <Button kind="ghost" label="Ver número" onPress={() => openSafety(o.user_id)} />
-                <Button kind="ghost" label="Aceitar a chave nova" onPress={() => acceptChanged([o.user_id])} />
+                <Button kind="ghost" label={tChat('conversa.ver_numero')} onPress={() => openSafety(o.user_id)} />
+                <Button kind="ghost" label={tChat('conversa.aceitar_chave_nova')} onPress={() => acceptChanged([o.user_id])} />
               </View>
             </Card>
           ))}
-          {missing.length > 0 && <T size={13} muted>{`${missing.map((o) => o.profiles?.display_name ?? 'Alguém').join(', ')} ainda não tem a versão com cifra. Antes de enviar sem cifra, a app pergunta.`}</T>}
-          {e2e.status === 'no-random' && <T size={13} muted>Este telefone ainda não consegue cifrar mensagens. Actualize a app.</T>}
-          {!!conv?.disappear_seconds && <T size={13} muted style={{ alignSelf: 'center' }}>{`Mensagens temporárias ligadas: ${disappearLabel(conv.disappear_seconds)}.`}</T>}
+          {missing.length > 0 && <T size={13} muted>{tChat('conversa.ainda_nao_tem_versao_2', { v: missing.map((o) => o.profiles?.display_name ?? tChat('conversa.alguem')).join(', ') })}</T>}
+          {e2e.status === 'no-random' && <T size={13} muted>{tChat('conversa.este_telefone_ainda_nao')}</T>}
+          {!!conv?.disappear_seconds && <T size={13} muted style={{ alignSelf: 'center' }}>{tChat('conversa.mensagens_temporarias_ligadas', { v: disappearLabel(conv.disappear_seconds) })}</T>}
           {conv?.is_group && unreadCount >= SUMMARY_MIN_MESSAGES && (
             <Pressable onPress={runSummary} accessibilityRole="button" style={{ alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.accent, marginVertical: 8 }}>
-              <T size={13} weight="700" style={{ color: theme.accent }}>{`${unreadCount} por ler. Resumo do FDAIE, feito no telefone`}</T>
+              <T size={13} weight="700" style={{ color: theme.accent }}>{tChat('conversa.ler_resumo_fdaie_feito', { unreadCount })}</T>
             </Pressable>
           )}
-          {hasOlder && <View style={{ alignItems: 'center', marginBottom: 8 }}><Button kind="ghost" label={loadingOlder ? 'A carregar' : 'Mostrar mensagens anteriores'} onPress={loadOlder} disabled={loadingOlder} /></View>}
-          {timeline.items.length === 0 && <EmptyState title="Ainda não há mensagens" hint={secure ? 'As mensagens são cifradas no telefone. Só as pessoas desta conversa as lêem.' : 'Escreva a primeira em baixo.'} />}
+          {hasOlder && <View style={{ alignItems: 'center', marginBottom: 8 }}><Button kind="ghost" label={loadingOlder ? tChat('conversa.carregar') : tChat('conversa.mostrar_mensagens_anteriores')} onPress={loadOlder} disabled={loadingOlder} /></View>}
+          {timeline.items.length === 0 && <EmptyState title={tChat('conversa.ainda_nao_ha_mensagens')} hint={secure ? tChat('conversa.mensagens_sao_cifradas_telefone') : tChat('conversa.escreva_primeira_baixo')} />}
           {timeline.items.map((it) => {
             const sh = shownById.get(it.id);
             const mine = it.from === myId;
@@ -742,11 +744,11 @@ function ConversationInner({ params }: ScreenProps) {
                 )}
                 {deleted || sh?.fail ? (
                   <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, paddingVertical: 8, paddingHorizontal: 16 }}>
-                    <T size={14} muted style={{ fontStyle: 'italic' }}>{deleted ? 'Mensagem apagada' : (it.c.k === 'texto' ? it.c.t : '')}</T>
+                    <T size={14} muted style={{ fontStyle: 'italic' }}>{deleted ? tChat('conversa.mensagem_apagada') : (it.c.k === 'texto' ? it.c.t : '')}</T>
                   </View>
                 ) : (
                   <SwipeToReply enabled={secure && !local} onReply={() => { setReplyTo(it); setEditing(null); }} mine={mine}>
-                    <Pressable onLongPress={() => { tap('warn'); setSelected(it); }} delayLongPress={280} accessibilityHint="Toque sem soltar para reagir, responder e mais"
+                    <Pressable onLongPress={() => { tap('warn'); setSelected(it); }} delayLongPress={280} accessibilityHint={tChat('conversa.toque_sem_soltar_reagir')}
                       onPress={it.c.k === 'anexo' ? () => openAttachment(it) : undefined}
                       style={{ opacity: local?.state === 'sending' ? 0.6 : 1 }}>
                       <MessageBody it={it} mine={mine} meta={meta} nameOf={nameOf} myId={myId} conversationId={id}
@@ -771,8 +773,8 @@ function ConversationInner({ params }: ScreenProps) {
                   <View style={{ alignSelf: 'flex-end', alignItems: 'flex-end', gap: 4 }}>
                     {!!local.error && <T size={12} muted style={{ maxWidth: 280, textAlign: 'right' }}>{local.error}</T>}
                     <View style={{ flexDirection: 'row', gap: 8 }}>
-                      <Button kind="ghost" label="Apagar" onPress={() => removeLocal(local)} />
-                      <Button kind="ghost" label="Tentar de novo" onPress={() => confirmAndDeliver(local)} />
+                      <Button kind="ghost" label={tChat('conversa.apagar')} onPress={() => removeLocal(local)} />
+                      <Button kind="ghost" label={tChat('conversa.tentar_novo')} onPress={() => confirmAndDeliver(local)} />
                     </View>
                   </View>
                 )}
@@ -781,12 +783,12 @@ function ConversationInner({ params }: ScreenProps) {
           })}
           {queue.map((j) => (
             <View key={j.id} style={{ alignSelf: 'flex-end', width: 240, gap: 8, padding: 12, borderRadius: 18, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
-              <T size={13} weight="600">{j.kind === 'foto' ? 'Fotografia' : j.kind === 'video' ? 'Vídeo' : j.kind === 'voz' ? 'Nota de voz' : j.nome ?? 'Ficheiro'}</T>
-              <T size={12} muted>{j.estado === 'espera' ? (j.erro ? `À espera: ${j.erro}` : 'À espera') : j.estado === 'a-cifrar' ? 'A cifrar no telefone' : j.estado === 'a-enviar' ? 'A enviar cifrado' : j.estado === 'falhou' ? j.erro ?? 'Falhou' : ''}</T>
+              <T size={13} weight="600">{j.kind === 'foto' ? tChat('conversa.fotografia') : j.kind === 'video' ? tChat('conversa.video') : j.kind === 'voz' ? tChat('conversa.nota_voz') : j.nome ?? tChat('conversa.ficheiro')}</T>
+              <T size={12} muted>{j.estado === 'espera' ? (j.erro ? tChat('conversa.espera', { erro: j.erro }) : tChat('conversa.espera_2')) : j.estado === 'a-cifrar' ? tChat('conversa.cifrar_telefone') : j.estado === 'a-enviar' ? tChat('conversa.enviar_cifrado') : j.estado === 'falhou' ? j.erro ?? tChat('conversa.falhou') : ''}</T>
               <Progress value={j.progresso} />
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                {j.estado === 'falhou' ? <Button kind="ghost" label="Tentar de novo" onPress={() => retryJob(j.id)} /> : null}
-                <Button kind="ghost" label="Cancelar" onPress={() => cancelJob(j.id)} />
+                {j.estado === 'falhou' ? <Button kind="ghost" label={tChat('conversa.tentar_novo')} onPress={() => retryJob(j.id)} /> : null}
+                <Button kind="ghost" label={tChat('conversa.cancelar')} onPress={() => cancelJob(j.id)} />
               </View>
             </View>
           ))}
@@ -794,7 +796,7 @@ function ConversationInner({ params }: ScreenProps) {
             <View key={x.id} style={{ alignSelf: 'flex-end', maxWidth: '86%', borderRadius: 18, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.muted, paddingVertical: 8, paddingHorizontal: 16 }}>
               <T size={14}>{x.text}</T>
               <T size={11} muted>{conditionText(x.cond, fmtWhen)}</T>
-              <Pressable onPress={() => saveScheduled(myId, (cur) => cur.map((y) => (y.id === x.id ? { ...y, estado: 'cancelada' } : y)))} accessibilityRole="button"><T size={12} style={{ color: theme.accent }}>Cancelar</T></Pressable>
+              <Pressable onPress={() => saveScheduled(myId, (cur) => cur.map((y) => (y.id === x.id ? { ...y, estado: 'cancelada' } : y)))} accessibilityRole="button"><T size={12} style={{ color: theme.accent }}>{tChat('conversa.cancelar')}</T></Pressable>
             </View>
           ))}
         </ScrollView>
@@ -806,24 +808,24 @@ function ConversationInner({ params }: ScreenProps) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View style={{ width: 3, alignSelf: 'stretch', borderRadius: 2, backgroundColor: theme.accent }} />
               <View style={{ flex: 1 }}>
-                <T size={12} weight="700" style={{ color: theme.accent }}>{editing ? 'A editar' : `Responder a ${nameOf(replyTo!.from)}`}</T>
+                <T size={12} weight="700" style={{ color: theme.accent }}>{editing ? tChat('conversa.editar') : tChat('conversa.responder', { v: nameOf(replyTo!.from) })}</T>
                 <T size={13} muted numberOfLines={1}>{summary((editing ?? replyTo)!.c)}</T>
               </View>
-              <Pressable onPress={() => { setReplyTo(null); if (editing) { setEditing(null); setText(''); } }} accessibilityRole="button" accessibilityLabel="Cancelar" hitSlop={10}><T size={18} muted>×</T></Pressable>
+              <Pressable onPress={() => { setReplyTo(null); if (editing) { setEditing(null); setText(''); } }} accessibilityRole="button" accessibilityLabel={tChat('conversa.cancelar')} hitSlop={10}><T size={18} muted>×</T></Pressable>
             </View>
           )}
-          {!!effect && <T size={12} style={{ color: theme.accent }}>{`Efeito: ${EFFECTS.find((e) => e.id === effect)?.nome}. Toque em Mais para mudar.`}</T>}
+          {!!effect && <T size={12} style={{ color: theme.accent }}>{tChat('conversa.efeito_toque_mais_mudar', { nome: EFFECTS.find((e) => e.id === effect)?.nome })}</T>}
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
-            <IconButton label="Mais: anexos, autocolantes, sondagem e mais" onPress={() => setSheet('attach')} size={48}><T size={24} weight="300">+</T></IconButton>
+            <IconButton label={tChat('conversa.mais_anexos_autocolantes_sondagem')} onPress={() => setSheet('attach')} size={48}><T size={24} weight="300">+</T></IconButton>
             <Field
               value={text}
               onChangeText={onType}
-              placeholder={secure ? 'Mensagem cifrada' : 'Escrever mensagem'}
+              placeholder={secure ? tChat('conversa.mensagem_cifrada') : tChat('conversa.escrever_mensagem')}
               multiline
               maxHeight={140}
               maxLength={BODY_MAX}
               counter={text.length > BODY_MAX - 500}
-              accessibilityLabel="Mensagem"
+              accessibilityLabel={tChat('conversa.mensagem')}
               // Teclado incógnito: sem sugestões nem aprendizagem de palavras (o teclado NOTHING respeita).
               autoCorrect={!prefs.tecladoIncognito}
               spellCheck={!prefs.tecladoIncognito}
@@ -832,14 +834,14 @@ function ConversationInner({ params }: ScreenProps) {
               style={{ flex: 1, minHeight: 48, borderRadius: 24, paddingTop: 12, paddingBottom: 12 }}
             />
             {text.trim() || editing ? (
-              <IconButton label={editing ? 'Guardar edição' : 'Enviar mensagem'} onPress={submit} active size={48}><Arrow color={theme.accentInk} /></IconButton>
+              <IconButton label={editing ? tChat('conversa.guardar_edicao') : tChat('conversa.enviar_mensagem')} onPress={submit} active size={48}><Arrow color={theme.accentInk} /></IconButton>
             ) : secure && caps.media ? (
               <VoiceRecorder onDone={voiceDone} onError={setNotice} />
             ) : (
-              <IconButton label="Enviar mensagem" onPress={submit} size={48}><Arrow color={theme.muted} /></IconButton>
+              <IconButton label={tChat('conversa.enviar_mensagem')} onPress={submit} size={48}><Arrow color={theme.muted} /></IconButton>
             )}
           </View>
-          {prefs.tecladoIncognito && <T size={11} muted>Teclado incógnito: o teclado não guarda o que escreve nesta conversa.</T>}
+          {prefs.tecladoIncognito && <T size={11} muted>{tChat('conversa.teclado_incognito_teclado_nao')}</T>}
         </View>
       </KeyboardAvoidingView>
 
@@ -849,30 +851,30 @@ function ConversationInner({ params }: ScreenProps) {
           <View style={{ gap: 8 }}>
             <T size={13} muted numberOfLines={2}>{summary(selected.c)}</T>
             {secure && !selected.id.startsWith('local-') && (
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }} accessibilityRole="radiogroup" accessibilityLabel="Reagir">
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }} accessibilityRole="radiogroup" accessibilityLabel={tChat('conversa.reagir')}>
                 {QUICK_REACTIONS.map((e) => (
-                  <Pressable key={e} onPress={() => { react(selected, e); setSelected(null); }} accessibilityRole="radio" accessibilityState={{ selected: myReaction === e }} accessibilityLabel={`Reagir com ${e}`}
+                  <Pressable key={e} onPress={() => { react(selected, e); setSelected(null); }} accessibilityRole="radio" accessibilityState={{ selected: myReaction === e }} accessibilityLabel={tChat('conversa.reagir_2', { e })}
                     style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: myReaction === e ? theme.accent : theme.card }}>
                     <T size={24}>{e}</T>
                   </Pressable>
                 ))}
-                <Pressable onPress={() => setSheet('react')} accessibilityRole="button" accessibilityLabel="Outro emoji" style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.card }}><T size={20}>+</T></Pressable>
+                <Pressable onPress={() => setSheet('react')} accessibilityRole="button" accessibilityLabel={tChat('conversa.outro_emoji')} style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.card }}><T size={20}>+</T></Pressable>
               </View>
             )}
-            {secure && !selected.id.startsWith('local-') && <Row title="Responder" onPress={() => { setReplyTo(selected); setEditing(null); setSelected(null); }} />}
-            {!!selected.texto && <Row title="Partilhar texto" subtitle="Abre a folha de partilha do Android" onPress={() => { Share.share({ message: selected.texto! }).catch(() => {}); setSelected(null); }} />}
-            {canEdit(selected, myId) && secure && <Row title="Editar" subtitle="Até 15 minutos depois de enviar, no máximo 5 vezes" onPress={() => { setEditing(selected); setReplyTo(null); setText(selected.texto ?? ''); setSelected(null); }} />}
-            {secure && !selected.id.startsWith('local-') && <Row title={selected.fixada ? 'Desafixar' : 'Fixar'} onPress={() => { sendControl({ k: 'fixar', alvo: selected.inner, on: !selected.fixada }); setSelected(null); }} />}
-            {secure && forwardContent(selected.c) && <Row title="Reencaminhar" subtitle={`Até ${FORWARD_LIMIT_CHATS} conversas de cada vez`} onPress={() => setSheet('forward')} />}
-            {selected.c.k === 'autocolante' && <Row title="Guardar autocolante" onPress={async () => {
+            {secure && !selected.id.startsWith('local-') && <Row title={tChat('conversa.responder_2')} onPress={() => { setReplyTo(selected); setEditing(null); setSelected(null); }} />}
+            {!!selected.texto && <Row title={tChat('conversa.partilhar_texto')} subtitle={tChat('conversa.abre_folha_partilha_android')} onPress={() => { Share.share({ message: selected.texto! }).catch(() => {}); setSelected(null); }} />}
+            {canEdit(selected, myId) && secure && <Row title={tChat('conversa.editar_2')} subtitle={tChat('conversa.ate_15_minutos_depois')} onPress={() => { setEditing(selected); setReplyTo(null); setText(selected.texto ?? ''); setSelected(null); }} />}
+            {secure && !selected.id.startsWith('local-') && <Row title={selected.fixada ? tChat('conversa.desafixar') : tChat('conversa.fixar')} onPress={() => { sendControl({ k: 'fixar', alvo: selected.inner, on: !selected.fixada }); setSelected(null); }} />}
+            {secure && forwardContent(selected.c) && <Row title={tChat('conversa.reencaminhar')} subtitle={tChat('conversa.ate_conversas_cada_vez', { FORWARD_LIMIT_CHATS })} onPress={() => setSheet('forward')} />}
+            {selected.c.k === 'autocolante' && <Row title={tChat('conversa.guardar_autocolante')} onPress={async () => {
               const st = validSticker(JSON.parse((selected.c as { s: { dados: string } }).s.dados || 'null'));
               if (st) { const base = packs[0]; await savePack(myId, makePack(base?.nome ?? 'Guardados', base?.autor ?? '', [...(base?.itens ?? []), st]), base?.id); setNotice('Autocolante guardado.'); }
               setSelected(null);
             }} />}
-            {selected.edicoes.length > 0 && <Row title="Ver edições" subtitle={selected.edicoes.map((e) => e.t).join(' | ')} />}
-            {canDeleteForAll(selected, myId) && <Row title="Apagar para todos" destructive onPress={() => { const it = selected; setSelected(null); alerta('Apagar para todos?', 'A mensagem sai desta conversa em todos os telefones. Não pode ser desfeito.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => deleteForAll(it) }]); }} />}
-            <Row title="Apagar para mim" destructive subtitle="Só neste telefone" onPress={() => { deleteForMe(selected); setSelected(null); }} />
-            <T size={12} muted>{`Enviada ${fmtWhen(selected.at)}${(() => { const r = decoded.get(selected.id); return r?.kind === 'e2e' ? (r.scheme === 'e2e2' ? '. Cifra com sigilo futuro (catraca dupla).' : r.scheme === 'e2g1' ? '. Cifra de grupo com chaves de remetente.' : '. Cifra ponta a ponta.') : r?.kind === 'plain' ? '. Sem cifra.' : ''; })()}`}</T>
+            {selected.edicoes.length > 0 && <Row title={tChat('conversa.ver_edicoes')} subtitle={selected.edicoes.map((e) => e.t).join(' | ')} />}
+            {canDeleteForAll(selected, myId) && <Row title={tChat('conversa.apagar_todos_2')} destructive onPress={() => { const it = selected; setSelected(null); alerta(tChat('conversa.apagar_todos'), tChat('conversa.mensagem_sai_desta_conversa'), [{ text: tChat('conversa.cancelar'), style: 'cancel' }, { text: tChat('conversa.apagar'), style: 'destructive', onPress: () => deleteForAll(it) }]); }} />}
+            <Row title={tChat('conversa.apagar_mim')} destructive subtitle={tChat('conversa.so_neste_telefone')} onPress={() => { deleteForMe(selected); setSelected(null); }} />
+            <T size={12} muted>{tChat('conversa.enviada', { v: fmtWhen(selected.at), v2: (() => { const r = decoded.get(selected.id); return r?.kind === 'e2e' ? (r.scheme === 'e2e2' ? tChat('conversa.cifra_sigilo_futuro_catraca') : r.scheme === 'e2g1' ? tChat('conversa.cifra_grupo_chaves_remetente') : tChat('conversa.cifra_ponta_ponta')) : r?.kind === 'plain' ? tChat('conversa.sem_cifra') : ''; })() })}</T>
           </View>
         )}
       </Sheet>
@@ -892,25 +894,25 @@ function ConversationInner({ params }: ScreenProps) {
       {/* Mais (anexos e expressão) */}
       <Sheet visible={sheet === 'attach'} onClose={() => setSheet('none')}>
         <View style={{ gap: 2 }}>
-          <T weight="700" size={18}>Juntar</T>
-          {!caps.media && <T size={12} muted>Fotografias, vídeos, ficheiros e notas de voz ficam disponíveis quando o servidor for actualizado.</T>}
+          <T weight="700" size={18}>{tChat('conversa.juntar')}</T>
+          {!caps.media && <T size={12} muted>{tChat('conversa.fotografias_videos_ficheiros_notas')}</T>}
           {caps.media && secure && (
             <>
-              <Row title="Fotografias" subtitle="Da galeria, cifradas no telefone antes de subir" onPress={() => pickMedia('images')} />
-              <Row title="Câmara" onPress={camera} />
-              <Row title="Vídeo" onPress={() => pickMedia('videos')} />
-              <Row title="Ficheiro" subtitle="Até 100 MB" onPress={pickFile} />
-              <Row title="Para ver uma vez" subtitle="Fotografia que desaparece depois de aberta" onPress={() => pickMedia('images', true)} />
+              <Row title={tChat('conversa.fotografias')} subtitle={tChat('conversa.galeria_cifradas_telefone_antes')} onPress={() => pickMedia('images')} />
+              <Row title={tChat('conversa.camara')} onPress={camera} />
+              <Row title={tChat('conversa.video')} onPress={() => pickMedia('videos')} />
+              <Row title={tChat('conversa.ficheiro')} subtitle={tChat('conversa.ate_100_mb')} onPress={pickFile} />
+              <Row title={tChat('conversa.ver_vez')} subtitle={tChat('conversa.fotografia_desaparece_depois_aberta')} onPress={() => pickMedia('images', true)} />
             </>
           )}
           {secure && (
             <>
-              <Row title="Autocolante" subtitle={packs.length ? `${packs.reduce((n, p) => n + p.itens.length, 0)} guardados` : 'Crie os seus no estúdio'} onPress={() => setSheet('stickers')} />
-              <Row title="Sondagem" onPress={() => setSheet('poll')} />
-              <Row title="Lista partilhada" subtitle="Compras ou tarefas, cifrada e sincronizada" onPress={newList} />
-              <Row title="Temporizador partilhado" subtitle="Por exemplo um jejum feito a dois" onPress={newTimer} />
-              <Row title="Agendar ou para depois" subtitle="Hora certa, quando a pessoa estiver activa ou perto" onPress={() => setSheet('schedule')} />
-              <Row title="Efeito na próxima mensagem" subtitle={effect ? EFFECTS.find((e) => e.id === effect)?.nome : 'Nenhum'} onPress={() => setSheet('effects')} />
+              <Row title={tChat('conversa.autocolante')} subtitle={packs.length ? `${packs.reduce((n, p) => n + p.itens.length, 0)} guardados` : tChat('conversa.crie_seus_estudio')} onPress={() => setSheet('stickers')} />
+              <Row title={tChat('conversa.sondagem')} onPress={() => setSheet('poll')} />
+              <Row title={tChat('conversa.lista_partilhada')} subtitle={tChat('conversa.compras_ou_tarefas_cifrada')} onPress={newList} />
+              <Row title={tChat('conversa.temporizador_partilhado')} subtitle={tChat('conversa.exemplo_jejum_feito_dois')} onPress={newTimer} />
+              <Row title={tChat('conversa.agendar_ou_depois')} subtitle={tChat('conversa.hora_certa_quando_pessoa')} onPress={() => setSheet('schedule')} />
+              <Row title={tChat('conversa.efeito_proxima_mensagem')} subtitle={effect ? EFFECTS.find((e) => e.id === effect)?.nome : tChat('conversa.nenhum')} onPress={() => setSheet('effects')} />
             </>
           )}
         </View>
@@ -919,20 +921,20 @@ function ConversationInner({ params }: ScreenProps) {
       <Sheet visible={sheet === 'stickers'} onClose={() => setSheet('none')}>
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <T weight="700" size={18}>Autocolantes</T>
-            <Button kind="ghost" label="Estúdio" onPress={() => { setSheet('none'); go('chat', 'stickers'); }} />
+            <T weight="700" size={18}>{tChat('conversa.autocolantes')}</T>
+            <Button kind="ghost" label={tChat('conversa.estudio')} onPress={() => { setSheet('none'); go('chat', 'stickers'); }} />
           </View>
-          {packs.length === 0 ? <T size={14} muted>Ainda não tem autocolantes. Crie no estúdio a partir de texto, de pontos animados ou de fotografias.</T> : (
+          {packs.length === 0 ? <T size={14} muted>{tChat('conversa.ainda_nao_tem_autocolantes')}</T> : (
             <ScrollView style={{ maxHeight: 420 }}>
               {packs.map((p) => (
                 <View key={p.id} style={{ gap: 8, marginBottom: 12 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                     <T size={13} weight="700" muted>{p.nome}</T>
-                    <Pressable onPress={() => { setSheet('none'); sendControl({ k: 'pacote', nome: p.nome, id: p.id, dados: JSON.stringify(p) }); }} accessibilityRole="button"><T size={13} style={{ color: theme.accent }}>Partilhar pacote</T></Pressable>
+                    <Pressable onPress={() => { setSheet('none'); sendControl({ k: 'pacote', nome: p.nome, id: p.id, dados: JSON.stringify(p) }); }} accessibilityRole="button"><T size={13} style={{ color: theme.accent }}>{tChat('conversa.partilhar_pacote')}</T></Pressable>
                   </View>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {p.itens.map((st, i) => (
-                      <Pressable key={i} onPress={() => { setSheet('none'); sendControl({ k: 'autocolante', s: { pack: p.id, i, dados: JSON.stringify(st) } }); }} accessibilityRole="button" accessibilityLabel={`Enviar autocolante ${i + 1} de ${p.nome}`} style={{ borderRadius: 12, padding: 4, backgroundColor: theme.card }}>
+                      <Pressable key={i} onPress={() => { setSheet('none'); sendControl({ k: 'autocolante', s: { pack: p.id, i, dados: JSON.stringify(st) } }); }} accessibilityRole="button" accessibilityLabel={tChat('conversa.enviar_autocolante', { v: i + 1, nome: p.nome })} style={{ borderRadius: 12, padding: 4, backgroundColor: theme.card }}>
                         <StickerView s={st} size={84} />
                       </Pressable>
                     ))}
@@ -959,10 +961,10 @@ function ConversationInner({ params }: ScreenProps) {
 
       <Sheet visible={sheet === 'effects'} onClose={() => setSheet('none')}>
         <View style={{ gap: 12 }}>
-          <T weight="700" size={18}>Efeito</T>
-          <T size={13} muted>Um efeito discreto quando a mensagem chega. Com o movimento reduzido, não aparece.</T>
+          <T weight="700" size={18}>{tChat('conversa.efeito')}</T>
+          <T size={13} muted>{tChat('conversa.efeito_discreto_quando_mensagem')}</T>
           <Chips>
-            <Chip label="Nenhum" active={!effect} onPress={() => { setEffect(null); setSheet('none'); }} />
+            <Chip label={tChat('conversa.nenhum')} active={!effect} onPress={() => { setEffect(null); setSheet('none'); }} />
             {EFFECTS.map((e) => <Chip key={e.id} label={e.nome} active={effect === e.id} onPress={() => { setEffect(e.id); setSheet('none'); }} />)}
           </Chips>
         </View>
@@ -970,9 +972,9 @@ function ConversationInner({ params }: ScreenProps) {
 
       <Sheet visible={sheet === 'summary'} onClose={() => setSheet('none')}>
         <View style={{ gap: 12 }}>
-          <T weight="700" size={18}>Resumo do FDAIE</T>
-          <T size={12} muted>Feito pelo modelo local, neste telefone. As mensagens não saem do aparelho.</T>
-          {summaryBusy ? <Loading label="A resumir" /> : <T size={15} style={{ lineHeight: 24 }} selectable>{summaryText}</T>}
+          <T weight="700" size={18}>{tChat('conversa.resumo_fdaie')}</T>
+          <T size={12} muted>{tChat('conversa.feito_pelo_modelo_local')}</T>
+          {summaryBusy ? <Loading label={tChat('conversa.resumir')} /> : <T size={15} style={{ lineHeight: 24 }} selectable>{summaryText}</T>}
         </View>
       </Sheet>
 
@@ -984,46 +986,46 @@ function ConversationInner({ params }: ScreenProps) {
         <ScrollView style={{ maxHeight: 560 }}>
           <View style={{ gap: 4 }}>
             <T weight="700" size={18}>{title}</T>
-            <T size={13} muted>{secure ? 'As mensagens novas são cifradas ponta a ponta. Só as pessoas desta conversa as conseguem ler.' : 'A cifra ponta a ponta ainda não está activa nesta conta. Veja Privacidade e segurança na sua conta.'}</T>
-            <Row title="Fotografias, vídeos e ficheiros" onPress={() => { setSheet('none'); go('chat', 'gallery', { id, title }); }} />
-            {secure && <Row title="Resumo do FDAIE" subtitle="Feito no telefone pelo modelo local" onPress={runSummary} />}
+            <T size={13} muted>{secure ? tChat('conversa.mensagens_novas_sao_cifradas') : tChat('conversa.cifra_ponta_ponta_ainda')}</T>
+            <Row title={tChat('conversa.fotografias_videos_ficheiros')} onPress={() => { setSheet('none'); go('chat', 'gallery', { id, title }); }} />
+            {secure && <Row title={tChat('conversa.resumo_fdaie')} subtitle={tChat('conversa.feito_telefone_pelo_modelo')} onPress={runSummary} />}
             {conv?.is_group && (
               <>
-                <SectionTitle>Pessoas</SectionTitle>
+                <SectionTitle>{tChat('conversa.pessoas')}</SectionTitle>
                 {mems.map((m) => (
                   <Row key={m.user_id} left={<Avatar name={m.profiles?.display_name ?? ''} colour={m.profiles?.colour ?? 2} size={36} />}
-                    title={m.user_id === myId ? `${m.profiles?.display_name ?? 'Você'} (você)` : m.profiles?.display_name ?? 'Antigo membro'}
-                    subtitle={m.role === 'owner' ? 'Criou o grupo' : m.user_id !== myId && secure ? 'Toque para ver o número de segurança' : undefined}
+                    title={m.user_id === myId ? tChat('conversa.voce_2', { v: m.profiles?.display_name ?? tChat('conversa.voce') }) : m.profiles?.display_name ?? tChat('conversa.antigo_membro')}
+                    subtitle={m.role === 'owner' ? tChat('conversa.criou_grupo') : m.user_id !== myId && secure ? tChat('conversa.toque_ver_numero_seguranca') : undefined}
                     onPress={m.user_id !== myId && secure ? () => { setSheet('none'); openSafety(m.user_id); } : undefined} />
                 ))}
               </>
             )}
-            {!conv?.is_group && !!others[0] && <Row title="Perfil" onPress={() => { setSheet('none'); go('chat', 'contact', { userId: others[0].user_id, name: title, conversationId: id }); }} />}
-            {!conv?.is_group && !!others[0] && secure && <Row title="Número de segurança" subtitle="Confirme ao vivo que fala com a pessoa certa" onPress={() => { setSheet('none'); openSafety(others[0].user_id); }} />}
-            <SectionTitle>Privacidade desta conversa</SectionTitle>
-            {secure && <Row title="Mensagens temporárias" subtitle={disappearLabel(conv?.disappear_seconds ?? null)} onPress={() => setSheet('timer')} />}
-            <Row title={prefs.cofre ? 'Tirar do Cofre' : 'Mover para o Cofre'} subtitle="Conversas escondidas, abertas com a impressão digital" onPress={() => { setChatPrefs(myId, id, { cofre: !prefsAll[id]?.cofre }); setSheet('none'); }} />
-            <SwitchRow title="Ecrã protegido" subtitle={prefsAll[id]?.cofre ? 'Sempre ligado no Cofre' : 'Bloqueia capturas e esconde nas apps recentes'} value={!!prefs.ecraProtegido || !!prefsAll[id]?.cofre} disabled={!!prefsAll[id]?.cofre} onValueChange={(v) => setChatPrefs(myId, id, { ecraProtegido: v })} />
-            <SwitchRow title="Teclado incógnito" subtitle={prefsAll[id]?.cofre ? 'Sempre ligado no Cofre' : 'O teclado não aprende nem sugere palavras'} value={!!prefs.tecladoIncognito || !!prefsAll[id]?.cofre} disabled={!!prefsAll[id]?.cofre} onValueChange={(v) => setChatPrefs(myId, id, { tecladoIncognito: v })} />
-            <Row title="Silenciar" subtitle={isMuted(prefs) ? `Até ${fmtWhen(prefs.silenciadaAte!)}` : 'Notificações ligadas'} onPress={() => setSheet('mute')} />
-            <Row title="Tema desta conversa" subtitle={temaPorId(prefs.tema)?.nome ?? 'O do FDAIE'} onPress={() => setSheet('theme')} />
-            {!!text.trim() && <Row title="Enviar por SMS" subtitle="A SMS não é cifrada e é cobrada pelo operador." onPress={() => { setSheet('none'); openInside(smsUri(text.trim())); }} />}
-            {!conv?.is_group && !!others[0] && secure && <Row title={`Denunciar ${others[0].profiles?.display_name ?? 'pessoa'}`} subtitle="Envia um aviso a quem gere o serviço" onPress={openReport} />}
-            {!conv?.is_group && !!others[0] && <Row title={`Bloquear ${others[0].profiles?.display_name ?? 'pessoa'}`} onPress={block} />}
-            <Row title={conv?.is_group ? 'Sair do grupo' : 'Sair da conversa'} onPress={leave} />
+            {!conv?.is_group && !!others[0] && <Row title={tChat('conversa.perfil')} onPress={() => { setSheet('none'); go('chat', 'contact', { userId: others[0].user_id, name: title, conversationId: id }); }} />}
+            {!conv?.is_group && !!others[0] && secure && <Row title={tChat('conversa.numero_seguranca')} subtitle={tChat('conversa.confirme_ao_vivo_fala')} onPress={() => { setSheet('none'); openSafety(others[0].user_id); }} />}
+            <SectionTitle>{tChat('conversa.privacidade_desta_conversa')}</SectionTitle>
+            {secure && <Row title={tChat('conversa.mensagens_temporarias')} subtitle={disappearLabel(conv?.disappear_seconds ?? null)} onPress={() => setSheet('timer')} />}
+            <Row title={prefs.cofre ? tChat('conversa.tirar_cofre') : tChat('conversa.mover_cofre')} subtitle={tChat('conversa.conversas_escondidas_abertas_impressao')} onPress={() => { setChatPrefs(myId, id, { cofre: !prefsAll[id]?.cofre }); setSheet('none'); }} />
+            <SwitchRow title={tChat('conversa.ecra_protegido')} subtitle={prefsAll[id]?.cofre ? tChat('conversa.sempre_ligado_cofre') : tChat('conversa.bloqueia_capturas_esconde_nas')} value={!!prefs.ecraProtegido || !!prefsAll[id]?.cofre} disabled={!!prefsAll[id]?.cofre} onValueChange={(v) => setChatPrefs(myId, id, { ecraProtegido: v })} />
+            <SwitchRow title={tChat('conversa.teclado_incognito')} subtitle={prefsAll[id]?.cofre ? tChat('conversa.sempre_ligado_cofre') : tChat('conversa.teclado_nao_aprende_nem')} value={!!prefs.tecladoIncognito || !!prefsAll[id]?.cofre} disabled={!!prefsAll[id]?.cofre} onValueChange={(v) => setChatPrefs(myId, id, { tecladoIncognito: v })} />
+            <Row title={tChat('conversa.silenciar')} subtitle={isMuted(prefs) ? tChat('conversa.ate', { v: fmtWhen(prefs.silenciadaAte!) }) : tChat('conversa.notificacoes_ligadas')} onPress={() => setSheet('mute')} />
+            <Row title={tChat('conversa.tema_desta_conversa')} subtitle={temaPorId(prefs.tema)?.nome ?? tChat('conversa.fdaie')} onPress={() => setSheet('theme')} />
+            {!!text.trim() && <Row title={tChat('conversa.enviar_sms')} subtitle={tChat('conversa.sms_nao_cifrada_cobrada')} onPress={() => { setSheet('none'); openInside(smsUri(text.trim())); }} />}
+            {!conv?.is_group && !!others[0] && secure && <Row title={tChat('conversa.denunciar', { v: others[0].profiles?.display_name ?? 'pessoa' })} subtitle={tChat('conversa.envia_aviso_quem_gere')} onPress={openReport} />}
+            {!conv?.is_group && !!others[0] && <Row title={tChat('conversa.bloquear_3', { v: others[0].profiles?.display_name ?? 'pessoa' })} onPress={block} />}
+            <Row title={conv?.is_group ? tChat('conversa.sair_grupo_2') : tChat('conversa.sair_conversa_2')} onPress={leave} />
           </View>
         </ScrollView>
       </Sheet>
       <Sheet visible={sheet === 'timer'} onClose={() => setSheet('none')}>
         <View style={{ gap: 12 }}>
-          <T weight="700" size={18}>Mensagens temporárias</T>
-          <T size={13} muted>As mensagens novas desaparecem para todas as pessoas passado o tempo escolhido. Quem as recebe pode copiar o texto ou fotografar o ecrã antes disso.</T>
+          <T weight="700" size={18}>{tChat('conversa.mensagens_temporarias')}</T>
+          <T size={13} muted>{tChat('conversa.mensagens_novas_desaparecem_todas')}</T>
           <Chips>{DISAPPEAR_OPTIONS.map((o) => <Chip key={String(o.value)} label={o.label} active={(conv?.disappear_seconds ?? null) === o.value} onPress={() => chooseTimer(o.value)} />)}</Chips>
         </View>
       </Sheet>
       <Sheet visible={sheet === 'mute'} onClose={() => setSheet('none')}>
         <View style={{ gap: 12 }}>
-          <T weight="700" size={18}>Silenciar</T>
+          <T weight="700" size={18}>{tChat('conversa.silenciar')}</T>
           <Chips>{MUTE_OPTIONS.map((o) => <Chip key={o.label} label={o.label} onPress={() => { setChatPrefs(myId, id, { silenciadaAte: o.ms ? Date.now() + o.ms : null }); setSheet('none'); }} />)}</Chips>
         </View>
       </Sheet>
@@ -1079,7 +1081,7 @@ function MessageBody({ it, mine, meta, nameOf, myId, conversationId, onVote, onS
   if (c.k === 'autocolante') {
     let st: Sticker | null = null;
     try { st = validSticker(JSON.parse(c.s.dados)); } catch { st = null; }
-    return <View style={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>{st ? <StickerView s={st} size={150} /> : <T muted>Autocolante</T>}<T size={11} muted>{meta}</T></View>;
+    return <View style={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>{st ? <StickerView s={st} size={150} /> : <T muted>{tChat('conversa.autocolante')}</T>}<T size={11} muted>{meta}</T></View>;
   }
   if (c.k === 'sondagem' && it.sondagem) {
     const sv = it.sondagem;
@@ -1087,7 +1089,7 @@ function MessageBody({ it, mine, meta, nameOf, myId, conversationId, onVote, onS
     return (
       <View style={[bubble, { minWidth: 240 }]}>
         <T weight="700" style={{ color: fg }}>{sv.pergunta}</T>
-        <T size={12} style={{ color: fg, opacity: 0.7, marginBottom: 8 }}>{sv.multipla ? 'Pode escolher várias' : 'Escolha uma'}, {sv.total} {sv.total === 1 ? 'voto' : 'votos'}</T>
+        <T size={12} style={{ color: fg, opacity: 0.7, marginBottom: 8 }}>{sv.multipla ? tChat('conversa.pode_escolher_varias') : tChat('conversa.escolha')}, {sv.total} {sv.total === 1 ? 'voto' : 'votos'}</T>
         {sv.opcoes.map((o, i) => {
           const chosen = mineVote.includes(i);
           const pct = sv.total ? sv.contagem[i] / sv.total : 0;
@@ -1111,8 +1113,8 @@ function MessageBody({ it, mine, meta, nameOf, myId, conversationId, onVote, onS
     if (c.vo) {
       return (
         <View style={bubble}>
-          <T weight="700" style={{ color: fg }}>{mine ? (opened ? 'Aberta' : 'Para ver uma vez') : opened ? 'Aberta' : 'Toque para ver uma vez'}</T>
-          <T size={12} style={{ color: fg, opacity: 0.7 }}>{a.tipo === 'foto' ? 'Fotografia' : a.tipo === 'video' ? 'Vídeo' : 'Nota de voz'}. Desaparece depois de fechada.</T>
+          <T weight="700" style={{ color: fg }}>{mine ? (opened ? tChat('conversa.aberta') : tChat('conversa.ver_vez')) : opened ? tChat('conversa.aberta') : tChat('conversa.toque_ver_vez')}</T>
+          <T size={12} style={{ color: fg, opacity: 0.7 }}>{tChat('conversa.desaparece_depois_fechada', { v: a.tipo === 'foto' ? tChat('conversa.fotografia') : a.tipo === 'video' ? tChat('conversa.video') : tChat('conversa.nota_voz') })}</T>
           <Meta />
         </View>
       );
@@ -1125,7 +1127,7 @@ function MessageBody({ it, mine, meta, nameOf, myId, conversationId, onVote, onS
         {a.tipo === 'ficheiro' && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ width: 40, height: 48, borderRadius: 8, borderWidth: 1.5, borderColor: fg, alignItems: 'center', justifyContent: 'center' }}><T size={10} weight="700" style={{ color: fg }}>{(a.nome?.split('.').pop() ?? 'FIC').slice(0, 4).toUpperCase()}</T></View>
-            <View style={{ flex: 1 }}><T numberOfLines={2} style={{ color: fg }}>{a.nome ?? 'Ficheiro'}</T><T size={12} style={{ color: fg, opacity: 0.7 }}>{`${(a.tam / 1024 / 1024).toFixed(1).replace('.', ',')} MB, toque para abrir`}</T></View>
+            <View style={{ flex: 1 }}><T numberOfLines={2} style={{ color: fg }}>{a.nome ?? tChat('conversa.ficheiro')}</T><T size={12} style={{ color: fg, opacity: 0.7 }}>{tChat('conversa.mb_toque_abrir', { v: (a.tam / 1024 / 1024).toFixed(1).replace('.', ',') })}</T></View>
           </View>
         )}
         {!!it.texto && <View style={{ paddingHorizontal: a.tipo === 'foto' || a.tipo === 'video' ? 10 : 0, paddingTop: 8 }}><Highlighted text={it.texto} color={fg} accent={theme.accent} /></View>}
@@ -1136,8 +1138,8 @@ function MessageBody({ it, mine, meta, nameOf, myId, conversationId, onVote, onS
   if (c.k === 'pacote') {
     return (
       <View style={bubble}>
-        <T weight="700" style={{ color: fg }}>{`Pacote de autocolantes: ${c.nome}`}</T>
-        {!mine && <Pressable onPress={() => onSavePack(c.dados)} accessibilityRole="button" style={{ marginTop: 8 }}><T weight="700" style={{ color: theme.accent }}>Guardar pacote</T></Pressable>}
+        <T weight="700" style={{ color: fg }}>{tChat('conversa.pacote_autocolantes', { nome: c.nome })}</T>
+        {!mine && <Pressable onPress={() => onSavePack(c.dados)} accessibilityRole="button" style={{ marginTop: 8 }}><T weight="700" style={{ color: theme.accent }}>{tChat('conversa.guardar_pacote')}</T></Pressable>}
         <Meta />
       </View>
     );
@@ -1146,7 +1148,7 @@ function MessageBody({ it, mine, meta, nameOf, myId, conversationId, onVote, onS
   return (
     <View style={bubble}>
       {!!fwd && <T size={11} style={{ color: fg, opacity: 0.7, fontStyle: 'italic', marginBottom: 2 }}>{fwd}</T>}
-      {c.k === 'estado' && <T size={11} style={{ color: fg, opacity: 0.7, marginBottom: 2 }}>Resposta ao seu estado</T>}
+      {c.k === 'estado' && <T size={11} style={{ color: fg, opacity: 0.7, marginBottom: 2 }}>{tChat('conversa.resposta_ao_seu_estado')}</T>}
       <Quote />
       <Highlighted text={c.k === 'estado' ? c.t : body} color={fg} accent={theme.accent} />
       <Meta />
@@ -1172,11 +1174,11 @@ function MediaThumb({ it, conversationId }: { it: Item; conversationId: string }
   const ratio = a.w && a.h ? Math.max(0.6, Math.min(1.6, a.w / a.h)) : 1.33;
   return (
     <View style={{ width: 240, height: 240 / ratio, borderRadius: 16, overflow: 'hidden', backgroundColor: theme.line, alignItems: 'center', justifyContent: 'center' }}>
-      {uri && a.tipo === 'foto' ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={it.texto || 'Fotografia'} />
+      {uri && a.tipo === 'foto' ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={it.texto || tChat('conversa.fotografia')} />
         : a.mini ? <Image source={{ uri: `data:image/jpeg;base64,${a.mini}` }} style={StyleSheet.absoluteFill} blurRadius={8} resizeMode="cover" /> : null}
       {(!uri || a.tipo === 'video') && (
         <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.55)' }}>
-          <T size={12} weight="700" style={{ color: MEDIA.texto }}>{a.tipo === 'video' ? `Vídeo ${a.dur ? duration(a.dur) : ''}` : p > 0 && p < 1 ? `${Math.round(p * 100)}%` : `Toque para ver, ${(a.tam / 1024 / 1024).toFixed(1).replace('.', ',')} MB`}</T>
+          <T size={12} weight="700" style={{ color: MEDIA.texto }}>{a.tipo === 'video' ? tChat('conversa.video_2', { v: a.dur ? duration(a.dur) : '' }) : p > 0 && p < 1 ? `${Math.round(p * 100)}%` : tChat('conversa.toque_ver_mb', { v: (a.tam / 1024 / 1024).toFixed(1).replace('.', ',') })}</T>
         </View>
       )}
     </View>
@@ -1189,11 +1191,11 @@ function MediaViewer({ item, uri, onClose }: { item: Item; uri: string; onClose:
   return (
     <Sheet visible onClose={onClose} maxWidth={900}>
       <View style={{ gap: 8 }}>
-        {a?.tipo === 'foto' && <Image source={{ uri }} style={{ width: '100%', aspectRatio: a.w && a.h ? a.w / a.h : 1, borderRadius: 12 }} resizeMode="contain" accessibilityLabel={item.texto || 'Fotografia'} />}
+        {a?.tipo === 'foto' && <Image source={{ uri }} style={{ width: '100%', aspectRatio: a.w && a.h ? a.w / a.h : 1, borderRadius: 12 }} resizeMode="contain" accessibilityLabel={item.texto || tChat('conversa.fotografia')} />}
         {a?.tipo === 'video' && <VideoView player={player} style={{ width: '100%', aspectRatio: a.w && a.h ? a.w / a.h : 16 / 9 }} nativeControls />}
         {!!item.texto && <T>{item.texto}</T>}
-        {item.c.k === 'anexo' && item.c.vo && <T size={12} muted>Para ver uma vez: ao fechar, desaparece deste telefone.</T>}
-        <Button kind="ghost" label="Fechar" onPress={onClose} />
+        {item.c.k === 'anexo' && item.c.vo && <T size={12} muted>{tChat('conversa.ver_vez_ao_fechar')}</T>}
+        <Button kind="ghost" label={tChat('conversa.fechar')} onPress={onClose} />
       </View>
     </Sheet>
   );
@@ -1205,9 +1207,9 @@ function ReactSheet({ visible, onClose, onPick }: { visible: boolean; onClose: (
   return (
     <Sheet visible={visible} onClose={onClose}>
       <View style={{ gap: 12 }}>
-        <T weight="700" size={18}>Reagir com qualquer emoji</T>
-        <Field label="Emoji" placeholder="Escreva ou escolha no teclado" value={v} onChangeText={setV} maxLength={16} autoFocus />
-        <Button label="Reagir" disabled={!ok} onPress={() => { onPick(v.trim()); setV(''); }} />
+        <T weight="700" size={18}>{tChat('conversa.reagir_qualquer_emoji')}</T>
+        <Field label={tChat('conversa.emoji')} placeholder={tChat('conversa.escreva_ou_escolha_teclado')} value={v} onChangeText={setV} maxLength={16} autoFocus />
+        <Button label={tChat('conversa.reagir')} disabled={!ok} onPress={() => { onPick(v.trim()); setV(''); }} />
       </View>
     </Sheet>
   );
@@ -1220,18 +1222,18 @@ function ForwardSheet({ visible, onClose, onSend, myConversation }: { visible: b
   return (
     <Sheet visible={visible} onClose={onClose}>
       <View style={{ gap: 8 }}>
-        <T weight="700" size={18}>Reencaminhar</T>
-        <T size={12} muted>{`Até ${FORWARD_LIMIT_CHATS} conversas. A mensagem é cifrada de novo para cada conversa.`}</T>
+        <T weight="700" size={18}>{tChat('conversa.reencaminhar')}</T>
+        <T size={12} muted>{tChat('conversa.ate_conversas_mensagem_cifrada', { FORWARD_LIMIT_CHATS })}</T>
         <ScrollView style={{ maxHeight: 380 }}>
           {list.map((i) => {
             const on = chosen.includes(i.conversation_id);
             const name = i.is_group ? i.title || 'Grupo' : i.other_name || 'Conversa';
-            return <Row key={i.conversation_id} left={<Avatar name={name} colour={i.is_group ? 1 : i.other_colour} size={36} group={i.is_group} />} title={name} subtitle={i.conversation_id === myConversation ? 'Esta conversa' : undefined}
+            return <Row key={i.conversation_id} left={<Avatar name={name} colour={i.is_group ? 1 : i.other_colour} size={36} group={i.is_group} />} title={name} subtitle={i.conversation_id === myConversation ? tChat('conversa.esta_conversa') : undefined}
               right={<T weight="700">{on ? '●' : '○'}</T>}
               onPress={() => setChosen((cur) => (on ? cur.filter((x) => x !== i.conversation_id) : cur.length >= FORWARD_LIMIT_CHATS ? cur : [...cur, i.conversation_id]))} />;
           })}
         </ScrollView>
-        <Button label={chosen.length ? `Enviar para ${chosen.length}` : 'Escolha conversas'} disabled={!chosen.length} onPress={() => onSend(chosen)} />
+        <Button label={chosen.length ? tChat('conversa.enviar', { chosenLength: chosen.length }) : tChat('conversa.escolha_conversas')} disabled={!chosen.length} onPress={() => onSend(chosen)} />
       </View>
     </Sheet>
   );
@@ -1246,12 +1248,12 @@ function PollSheet({ visible, onClose, onCreate }: { visible: boolean; onClose: 
     <Sheet visible={visible} onClose={onClose}>
       <ScrollView style={{ maxHeight: 520 }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 12 }}>
-          <T weight="700" size={18}>Sondagem</T>
-          <Field label="Pergunta" value={q} onChangeText={setQ} maxLength={300} />
-          {opts.map((o, i) => <Field key={i} label={`Opção ${i + 1}`} value={o} onChangeText={(v) => setOpts((cur) => { const n = [...cur]; n[i] = v; return i === n.length - 1 && v && n.length < 12 ? [...n, ''] : n; })} maxLength={100} />)}
-          <Chips><Chip label="Escolha única" active={!multi} onPress={() => setMulti(false)} /><Chip label="Várias escolhas" active={multi} onPress={() => setMulti(true)} /></Chips>
-          <T size={12} muted>Os votos vão cifrados como mensagens: o servidor não sabe que há uma sondagem.</T>
-          <Button label="Criar sondagem" disabled={!q.trim() || clean.length < 2} onPress={() => { onCreate(q.trim(), clean, multi); setQ(''); setOpts(['', '']); }} />
+          <T weight="700" size={18}>{tChat('conversa.sondagem')}</T>
+          <Field label={tChat('conversa.pergunta')} value={q} onChangeText={setQ} maxLength={300} />
+          {opts.map((o, i) => <Field key={i} label={tChat('conversa.opcao', { v: i + 1 })} value={o} onChangeText={(v) => setOpts((cur) => { const n = [...cur]; n[i] = v; return i === n.length - 1 && v && n.length < 12 ? [...n, ''] : n; })} maxLength={100} />)}
+          <Chips><Chip label={tChat('conversa.escolha_unica')} active={!multi} onPress={() => setMulti(false)} /><Chip label={tChat('conversa.varias_escolhas')} active={multi} onPress={() => setMulti(true)} /></Chips>
+          <T size={12} muted>{tChat('conversa.votos_vao_cifrados_como')}</T>
+          <Button label={tChat('conversa.criar_sondagem')} disabled={!q.trim() || clean.length < 2} onPress={() => { onCreate(q.trim(), clean, multi); setQ(''); setOpts(['', '']); }} />
         </View>
       </ScrollView>
     </Sheet>
@@ -1268,17 +1270,17 @@ function ScheduleSheet({ visible, onClose, onCreate, isGroup, initialText }: { v
   return (
     <Sheet visible={visible} onClose={onClose}>
       <View style={{ gap: 12 }}>
-        <T weight="700" size={18}>Mensagem para depois</T>
-        <Field label="Mensagem" value={t} onChangeText={setT} multiline maxLength={BODY_MAX} />
+        <T weight="700" size={18}>{tChat('conversa.mensagem_depois')}</T>
+        <Field label={tChat('conversa.mensagem')} value={t} onChangeText={setT} multiline maxLength={BODY_MAX} />
         <Chips>
-          <Chip label="A uma hora" active={kind === 'hora'} onPress={() => setKind('hora')} />
-          {!isGroup && <Chip label="Quando estiver activa" active={kind === 'activa'} onPress={() => setKind('activa')} />}
-          {!isGroup && <Chip label="Quando estivermos perto" active={kind === 'perto'} onPress={() => setKind('perto')} />}
+          <Chip label={tChat('conversa.hora')} active={kind === 'hora'} onPress={() => setKind('hora')} />
+          {!isGroup && <Chip label={tChat('conversa.quando_estiver_activa')} active={kind === 'activa'} onPress={() => setKind('activa')} />}
+          {!isGroup && <Chip label={tChat('conversa.quando_estivermos_perto')} active={kind === 'perto'} onPress={() => setKind('perto')} />}
         </Chips>
-        <T size={12} muted>{kind === 'hora' ? 'Escolha quando enviar.' : kind === 'activa' ? 'Enviada quando a pessoa abrir esta conversa. Pode juntar uma hora mínima.' : 'Enviada quando o telefone da pessoa estiver ligado em Perto de mim, mesmo sem internet. Pode juntar uma hora mínima.'}</T>
+        <T size={12} muted>{kind === 'hora' ? tChat('conversa.escolha_quando_enviar') : kind === 'activa' ? tChat('conversa.enviada_quando_pessoa_abrir') : tChat('conversa.enviada_quando_telefone_pessoa')}</T>
         <Chips>{quickTimes(now).map((q) => <Chip key={q.label} label={q.label} active={at === q.at} onPress={() => setAt(at === q.at ? null : q.at)} />)}</Chips>
-        <T size={12} muted>Fica guardada cifrada neste telefone. O servidor não sabe que existe até ser enviada.</T>
-        <Button label="Guardar" disabled={!t.trim() || !cond} onPress={() => cond && onCreate(t, cond)} />
+        <T size={12} muted>{tChat('conversa.fica_guardada_cifrada_neste')}</T>
+        <Button label={tChat('conversa.guardar')} disabled={!t.trim() || !cond} onPress={() => cond && onCreate(t, cond)} />
       </View>
     </Sheet>
   );
@@ -1288,22 +1290,22 @@ function WidgetSheet({ visible, onClose, w, onOp, wid, now }: { visible: boolean
   const { theme } = useTheme();
   const [item, setItem] = useState('');
   const [title, setTitle] = useState('');
-  if (!w) return <Sheet visible={visible} onClose={onClose}><Loading label="A criar o widget" /></Sheet>;
+  if (!w) return <Sheet visible={visible} onClose={onClose}><Loading label={tChat('conversa.criar_widget')} /></Sheet>;
   if (w.tipo === 'lista') {
     const v = listView(w);
     return (
       <Sheet visible={visible} onClose={onClose}>
         <ScrollView style={{ maxHeight: 560 }} keyboardShouldPersistTaps="handled">
           <View style={{ gap: 8 }}>
-            <Field label="Título" value={title || v.titulo} onChangeText={setTitle} onEndEditing={() => { if (title.trim() && title !== v.titulo) onOp({ wid, tipo: 'lista', op: 'criar', titulo: title.trim() }); }} maxLength={60} />
+            <Field label={tChat('conversa.titulo')} value={title || v.titulo} onChangeText={setTitle} onEndEditing={() => { if (title.trim() && title !== v.titulo) onOp({ wid, tipo: 'lista', op: 'criar', titulo: title.trim() }); }} maxLength={60} />
             {v.itens.map((i) => (
-              <Row key={i.id} title={i.texto} subtitle={i.feito ? 'Feito' : undefined}
+              <Row key={i.id} title={i.texto} subtitle={i.feito ? tChat('conversa.feito') : undefined}
                 left={<View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: theme.accent, backgroundColor: i.feito ? theme.accent : 'transparent' }} />}
                 onPress={() => onOp({ wid, tipo: 'lista', op: 'item', item: i.id, feito: !i.feito })}
                 onLongPress={() => onOp({ wid, tipo: 'lista', op: 'item', item: i.id, apagado: true })} />
             ))}
-            <Field label="Juntar" value={item} onChangeText={setItem} maxLength={200} returnKeyType="done" onSubmitEditing={() => { if (item.trim()) { onOp({ wid, tipo: 'lista', op: 'item', item: newWidgetId(), texto: item.trim() }); setItem(''); } }} />
-            <T size={12} muted>Toque para marcar, toque sem soltar para tirar. Cada alteração vai cifrada para a conversa.</T>
+            <Field label={tChat('conversa.juntar')} value={item} onChangeText={setItem} maxLength={200} returnKeyType="done" onSubmitEditing={() => { if (item.trim()) { onOp({ wid, tipo: 'lista', op: 'item', item: newWidgetId(), texto: item.trim() }); setItem(''); } }} />
+            <T size={12} muted>{tChat('conversa.toque_marcar_toque_sem')}</T>
           </View>
         </ScrollView>
       </Sheet>
@@ -1314,11 +1316,11 @@ function WidgetSheet({ visible, onClose, w, onOp, wid, now }: { visible: boolean
     <Sheet visible={visible} onClose={onClose}>
       <View style={{ gap: 12 }}>
         <T weight="700" size={18}>{v.titulo}</T>
-        <T size={32} weight="700">{v.inicio ? `${Math.floor(v.decorrido / 3600_000)}h ${String(Math.floor((v.decorrido % 3600_000) / 60_000)).padStart(2, '0')}m` : 'Parado'}</T>
+        <T size={32} weight="700">{v.inicio ? tChat('conversa.h_m', { Math: Math.floor(v.decorrido / 3600_000), v: String(Math.floor((v.decorrido % 3600_000) / 60_000)).padStart(2, '0') }) : tChat('conversa.parado')}</T>
         <Progress value={v.progresso} />
-        <T size={13} muted>{v.concluido ? 'Meta atingida.' : v.inicio ? `Faltam ${Math.ceil(v.restante / 3600_000)} h para a meta de ${v.horas} h.` : `Meta: ${v.horas} h.`}</T>
+        <T size={13} muted>{v.concluido ? tChat('conversa.meta_atingida') : v.inicio ? tChat('conversa.faltam_h_meta_h', { Math: Math.ceil(v.restante / 3600_000), horas: v.horas }) : tChat('conversa.meta_h', { horas: v.horas })}</T>
         <Chips>{[12, 14, 16, 18, 24].map((h) => <Chip key={h} label={`${h} h`} active={v.horas === h} onPress={() => onOp({ wid, tipo: 'temporizador', op: 'meta', horas: h })} />)}</Chips>
-        <Button label={v.inicio ? 'Parar' : 'Começar agora'} onPress={() => onOp({ wid, tipo: 'temporizador', op: v.inicio ? 'parar' : 'iniciar', em: Date.now() })} />
+        <Button label={v.inicio ? tChat('conversa.parar') : tChat('conversa.comecar_agora')} onPress={() => onOp({ wid, tipo: 'temporizador', op: v.inicio ? 'parar' : 'iniciar', em: Date.now() })} />
       </View>
     </Sheet>
   );
@@ -1328,11 +1330,11 @@ function ThemeSheet({ visible, onClose, current, onPick }: { visible: boolean; o
   return (
     <Sheet visible={visible} onClose={onClose}>
       <View style={{ gap: 8 }}>
-        <T weight="700" size={18}>Tema desta conversa</T>
-        <T size={12} muted>Só muda esta conversa, neste telefone.</T>
+        <T weight="700" size={18}>{tChat('conversa.tema_desta_conversa')}</T>
+        <T size={12} muted>{tChat('conversa.so_muda_esta_conversa')}</T>
         <ScrollView style={{ maxHeight: 420 }}>
           <Chips>
-            <Chip label="O do FDAIE" active={!current} onPress={() => onPick(null)} />
+            <Chip label={tChat('conversa.fdaie')} active={!current} onPress={() => onPick(null)} />
             {TEMAS.map((t) => <Chip key={t.id} label={t.nome} active={current === t.id} onPress={() => onPick(t.id)} />)}
           </Chips>
         </ScrollView>

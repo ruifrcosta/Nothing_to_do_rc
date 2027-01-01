@@ -11,6 +11,7 @@ import {
   album, artist, checkLastfmKey, discography, findAlbum, findArtist, getLastfmKey, groupTypePt, lastfmSimilar, rgCover, secondaryPt, setLastfmKey, topRecordings,
   type MbGroup,
 } from './musicbrainz';
+import { tMusica } from './i18n';
 
 /*
  * Páginas de artista e de álbum com dados do MusicBrainz: discografia completa, datas,
@@ -26,7 +27,7 @@ function GroupRows({ items, onOpen }: { items: MbGroup[]; onOpen: (g: MbGroup) =
   return (
     <View>
       {items.map((g, i) => (
-        <MediaRow key={g.id} title={g.title} subtitle={[year(g.date), ...g.secondary.map(secondaryPt)].filter(Boolean).join(', ') || 'Sem data'} last={i === items.length - 1}
+        <MediaRow key={g.id} title={g.title} subtitle={[year(g.date), ...g.secondary.map(secondaryPt)].filter(Boolean).join(', ') || tMusica('mbscreens.sem_data')} last={i === items.length - 1}
           left={<Cover uri={rgCover(g.id)} seed={g.title} width={48} radius={12} />} onPress={() => onOpen(g)} />
       ))}
     </View>
@@ -60,49 +61,49 @@ export function MbArtistScreen({ params }: ScreenProps) {
   const listen = (q: string) => go('audio', 'index', { tab: 'musica', musicaTerm: q });
 
   return (
-    <Screen title="Artista" onRefresh={reload} refreshing={info.status === 'loading' && !!a}>
-      {!mbid && found.status === 'loading' && <Loading label="A procurar o artista no MusicBrainz" />}
-      {!mbid && found.status === 'error' && <ErrorState message={`${found.error ?? 'O MusicBrainz não respondeu.'} Tente de novo.`} onRetry={found.reload} />}
-      {!!mbid && info.status === 'loading' && !a && <Loading label="A abrir a ficha do artista" />}
-      {info.status === 'error' && <ErrorState message={`${info.error ?? 'O MusicBrainz não respondeu.'} Tente de novo daqui a pouco.`} onRetry={info.reload} />}
+    <Screen title={tMusica('mbscreens.artista')} onRefresh={reload} refreshing={info.status === 'loading' && !!a}>
+      {!mbid && found.status === 'loading' && <Loading label={tMusica('mbscreens.procurar_artista_musicbrainz')} />}
+      {!mbid && found.status === 'error' && <ErrorState message={tMusica('mbscreens.tente_novo', { v: found.error ?? tMusica('mbscreens.musicbrainz_nao_respondeu') })} onRetry={found.reload} />}
+      {!!mbid && info.status === 'loading' && !a && <Loading label={tMusica('mbscreens.abrir_ficha_artista')} />}
+      {info.status === 'error' && <ErrorState message={tMusica('mbscreens.tente_novo_daqui_pouco', { v: info.error ?? tMusica('mbscreens.musicbrainz_nao_respondeu') })} onRetry={info.reload} />}
       {a && (
         <>
-          <Hero label={[a.type, a.area ?? a.country].filter(Boolean).join(', ') || 'Artista'} title={a.name}
+          <Hero label={[a.type, a.area ?? a.country].filter(Boolean).join(', ') || tMusica('mbscreens.artista')} title={a.name}
             subtitle={[a.begin ? `Desde ${year(a.begin)}` : '', a.ended && a.end ? `até ${year(a.end)}` : '', a.genres.join(', ')].filter(Boolean).join(', ') || a.disambiguation}
             art={<Cover uri={groups[0] ? rgCover(plain('Album')[0]?.id ?? groups[0].id, 500) : undefined} seed={a.name} width={104} radius={52} />}>
-            <Button label="Ouvir nas fontes livres" onPress={() => listen(a.name)} />
+            <Button label={tMusica('mbscreens.ouvir_nas_fontes_livres')} onPress={() => listen(a.name)} />
           </Hero>
 
-          <SectionTitle>Mais ouvidas no ListenBrainz</SectionTitle>
-          {top.status === 'loading' && !top.data && <Loading label="A contar audições" />}
-          {top.status === 'error' && <T size={14} muted>As estatísticas do ListenBrainz não responderam. Puxe para actualizar.</T>}
-          {top.data && !top.data.length && <T size={14} muted>Ainda não há audições registadas para este artista.</T>}
+          <SectionTitle>{tMusica('mbscreens.mais_ouvidas_listenbrainz')}</SectionTitle>
+          {top.status === 'loading' && !top.data && <Loading label={tMusica('mbscreens.contar_audicoes')} />}
+          {top.status === 'error' && <T size={14} muted>{tMusica('mbscreens.estatisticas_listenbrainz_nao_responderam')}</T>}
+          {top.data && !top.data.length && <T size={14} muted>{tMusica('mbscreens.ainda_nao_ha_audicoes')}</T>}
           {!!top.data?.length && (
             <View>
               {top.data.map((t, i, arr) => (
                 <MediaRow key={t.id} title={`${i + 1}. ${t.title}`} subtitle={[t.release, listens(t.listens), t.length ? fmt(t.length / 1000) : ''].filter(Boolean).join(', ')} last={i === arr.length - 1}
-                  accessibilityLabel={`${t.title}. Procurar para ouvir nas fontes livres`} onPress={() => listen(`${a.name} ${t.title}`)} />
+                  accessibilityLabel={tMusica('mbscreens.procurar_ouvir_nas_fontes', { tTitle: t.title })} onPress={() => listen(`${a.name} ${t.title}`)} />
               ))}
             </View>
           )}
 
-          <SectionTitle>Discografia</SectionTitle>
-          {disc.status === 'loading' && !disc.data && <Loading label="A ler a discografia" />}
-          {disc.status === 'error' && <ErrorState message={`${disc.error ?? 'O MusicBrainz não respondeu.'} Tente de novo.`} onRetry={disc.reload} />}
+          <SectionTitle>{tMusica('mbscreens.discografia')}</SectionTitle>
+          {disc.status === 'loading' && !disc.data && <Loading label={tMusica('mbscreens.ler_discografia')} />}
+          {disc.status === 'error' && <ErrorState message={tMusica('mbscreens.tente_novo', { v: disc.error ?? tMusica('mbscreens.musicbrainz_nao_respondeu') })} onRetry={disc.reload} />}
           {disc.data && (
             <>
               <Chips>
                 {(['Album', 'EP', 'Single'] as const).map((t) => <Chip key={t} label={`${groupTypePt[t]} (${counts[t]})`} active={filter === t} onPress={() => setFilter(t)} />)}
-                <Chip label={`Ao vivo e colectâneas (${counts.extra})`} active={filter === 'extra'} onPress={() => setFilter('extra')} />
+                <Chip label={tMusica('mbscreens.ao_vivo_colectaneas', { extra: counts.extra })} active={filter === 'extra'} onPress={() => setFilter('extra')} />
               </Chips>
               {shown.length ? <GroupRows items={shown} onOpen={(g) => go('audio', 'mbalbum', { id: g.id, title: g.title })} />
-                : <EmptyState title="Nada nesta categoria" hint="Escolha outra categoria da discografia." />}
+                : <EmptyState title={tMusica('mbscreens.nada_nesta_categoria')} hint={tMusica('mbscreens.escolha_outra_categoria_discografia')} />}
             </>
           )}
 
           {a.related.length > 0 && (
             <>
-              <SectionTitle>Artistas relacionados</SectionTitle>
+              <SectionTitle>{tMusica('mbscreens.artistas_relacionados')}</SectionTitle>
               <View>
                 {a.related.slice(0, 12).map((r, i, arr) => (
                   <MediaRow key={r.id} title={r.name} subtitle={r.relation} last={i === arr.length - 1} left={<Cover seed={r.name} width={40} radius={20} />} onPress={() => openArtist(r.id, r.name)} />
@@ -113,9 +114,9 @@ export function MbArtistScreen({ params }: ScreenProps) {
 
           {!!lfKey && (
             <>
-              <SectionTitle>Semelhantes, segundo o Last.fm</SectionTitle>
-              {similar.status === 'loading' && !similar.data && <Loading label="A procurar semelhantes" />}
-              {similar.status === 'error' && <T size={14} muted>{similar.error ?? 'O Last.fm não respondeu.'}</T>}
+              <SectionTitle>{tMusica('mbscreens.semelhantes_segundo_last_fm')}</SectionTitle>
+              {similar.status === 'loading' && !similar.data && <Loading label={tMusica('mbscreens.procurar_semelhantes')} />}
+              {similar.status === 'error' && <T size={14} muted>{similar.error ?? tMusica('mbscreens.last_fm_nao_respondeu')}</T>}
               {!!similar.data?.length && (
                 <View>
                   {similar.data.map((s, i, arr) => (
@@ -129,13 +130,13 @@ export function MbArtistScreen({ params }: ScreenProps) {
 
           {a.links.length > 0 && (
             <>
-              <SectionTitle>Ligações oficiais</SectionTitle>
+              <SectionTitle>{tMusica('mbscreens.ligacoes_oficiais')}</SectionTitle>
               <View>{a.links.map((l, i, arr) => <MediaRow key={l.url} title={l.site} subtitle={l.url.replace(/^https:\/\/(www\.)?/, '').split('/')[0]} last={i === arr.length - 1} onPress={() => open(l.url)} />)}</View>
             </>
           )}
 
-          <Button kind="ghost" label="Ver no MusicBrainz" onPress={() => open(`https://musicbrainz.org/artist/${a.id}`)} />
-          <Attribution>{`Dados: MusicBrainz (CC0). Capas: Cover Art Archive. Audições: ListenBrainz.${lfKey ? ' Semelhantes: Last.fm.' : ''}`}</Attribution>
+          <Button kind="ghost" label={tMusica('mbscreens.ver_musicbrainz')} onPress={() => open(`https://musicbrainz.org/artist/${a.id}`)} />
+          <Attribution>{tMusica('mbscreens.dados_musicbrainz_cc0_capas', { v: lfKey ? tMusica('mbscreens.semelhantes_last_fm') : '' })}</Attribution>
         </>
       )}
     </Screen>
@@ -154,17 +155,17 @@ export function MbAlbumScreen({ params }: ScreenProps) {
   const totalMs = a?.tracks.reduce((n, d) => n + d.items.reduce((m, t) => m + (t.length ?? 0), 0), 0) ?? 0;
 
   return (
-    <Screen title="Álbum" onRefresh={r.reload} refreshing={r.status === 'loading' && !!a}>
-      {!id && found.status === 'loading' && <Loading label="A procurar o álbum no MusicBrainz" />}
-      {!id && found.status === 'error' && <ErrorState message={`${found.error ?? 'O MusicBrainz não respondeu.'} Tente de novo.`} onRetry={found.reload} />}
-      {!!id && r.status === 'loading' && !a && <Loading label="A abrir a ficha do álbum" />}
-      {r.status === 'error' && <ErrorState message={`${r.error ?? 'O MusicBrainz não respondeu.'} Tente de novo daqui a pouco.`} onRetry={r.reload} />}
+    <Screen title={tMusica('mbscreens.album')} onRefresh={r.reload} refreshing={r.status === 'loading' && !!a}>
+      {!id && found.status === 'loading' && <Loading label={tMusica('mbscreens.procurar_album_musicbrainz')} />}
+      {!id && found.status === 'error' && <ErrorState message={tMusica('mbscreens.tente_novo', { v: found.error ?? tMusica('mbscreens.musicbrainz_nao_respondeu') })} onRetry={found.reload} />}
+      {!!id && r.status === 'loading' && !a && <Loading label={tMusica('mbscreens.abrir_ficha_album')} />}
+      {r.status === 'error' && <ErrorState message={tMusica('mbscreens.tente_novo_daqui_pouco', { v: r.error ?? tMusica('mbscreens.musicbrainz_nao_respondeu') })} onRetry={r.reload} />}
       {a && (
         <>
           <Hero label={[a.type ? groupTypePt[a.type]?.replace(/s$/, '') ?? a.type : 'Álbum', year(a.date)].filter(Boolean).join(', ')} title={a.title} subtitle={a.artist}
             art={<Cover uri={rgCover(a.id, 500)} seed={a.title} width={116} radius={20} />}>
-            <Button label="Ouvir nas fontes livres" onPress={() => go('audio', 'index', { tab: 'musica', musicaTerm: `${a.artist} ${a.title}` })} />
-            {!!a.artistId && <Button kind="ghost" label="Página do artista" onPress={() => go('audio', 'mbartist', { mbid: a.artistId, name: a.artist })} />}
+            <Button label={tMusica('mbscreens.ouvir_nas_fontes_livres')} onPress={() => go('audio', 'index', { tab: 'musica', musicaTerm: `${a.artist} ${a.title}` })} />
+            {!!a.artistId && <Button kind="ghost" label={tMusica('mbscreens.pagina_artista')} onPress={() => go('audio', 'mbartist', { mbid: a.artistId, name: a.artist })} />}
           </Hero>
           <Card>
             {[
@@ -177,19 +178,19 @@ export function MbAlbumScreen({ params }: ScreenProps) {
               </View>
             ))}
           </Card>
-          {!a.tracks.length && <EmptyState title="Sem lista de faixas" hint="O MusicBrainz ainda não tem as faixas deste lançamento." />}
+          {!a.tracks.length && <EmptyState title={tMusica('mbscreens.sem_lista_faixas')} hint={tMusica('mbscreens.musicbrainz_ainda_nao_tem')} />}
           {a.tracks.map((d) => (
             <View key={d.disc}>
-              <SectionTitle>{a.tracks.length > 1 ? `Disco ${d.disc}` : 'Faixas'}</SectionTitle>
+              <SectionTitle>{a.tracks.length > 1 ? tMusica('mbscreens.disco', { disc: d.disc }) : tMusica('mbscreens.faixas')}</SectionTitle>
               {d.items.map((t, i) => (
                 <MediaRow key={t.id} title={`${t.position}. ${t.title}`} subtitle={[t.artist && t.artist !== a.artist ? t.artist : '', t.length ? fmt(t.length / 1000) : ''].filter(Boolean).join(', ') || undefined}
-                  last={i === d.items.length - 1} accessibilityLabel={`${t.title}. Procurar para ouvir nas fontes livres`}
+                  last={i === d.items.length - 1} accessibilityLabel={tMusica('mbscreens.procurar_ouvir_nas_fontes', { tTitle: t.title })}
                   onPress={() => go('audio', 'index', { tab: 'musica', musicaTerm: `${a.artist} ${t.title}` })} />
               ))}
             </View>
           ))}
-          <Button kind="ghost" label="Ver no MusicBrainz" onPress={() => open(`https://musicbrainz.org/release-group/${a.id}`)} />
-          <Attribution>Dados: MusicBrainz (CC0). Capa: Cover Art Archive. Tocar uma faixa procura-a nas fontes livres da Música.</Attribution>
+          <Button kind="ghost" label={tMusica('mbscreens.ver_musicbrainz')} onPress={() => open(`https://musicbrainz.org/release-group/${a.id}`)} />
+          <Attribution>{tMusica('mbscreens.dados_musicbrainz_cc0_capa')}</Attribution>
         </>
       )}
     </Screen>
@@ -216,12 +217,12 @@ export function LastfmKeyCard() {
   };
   return (
     <>
-      <SectionTitle>Last.fm, opcional</SectionTitle>
-      <T size={14} muted>Com uma chave gratuita do Last.fm, as páginas de artista mostram artistas semelhantes. Fica só neste telefone. Sem chave, tudo o resto funciona.</T>
-      <Field value={key} onChangeText={setKey} autoCapitalize="none" autoCorrect={false} placeholder="Chave de API do Last.fm" />
+      <SectionTitle>{tMusica('mbscreens.last_fm_opcional')}</SectionTitle>
+      <T size={14} muted>{tMusica('mbscreens.chave_gratuita_last_fm')}</T>
+      <Field value={key} onChangeText={setKey} autoCapitalize="none" autoCorrect={false} placeholder={tMusica('mbscreens.chave_api_last_fm')} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Button kind="accent" label={busy ? 'A confirmar' : key.trim() ? 'Confirmar e guardar' : 'Apagar a chave'} disabled={busy || key.trim() === saved} onPress={check} />
-        <Button kind="ghost" label="Pedir uma chave no Last.fm" onPress={() => open('https://www.last.fm/api/account/create')} />
+        <Button kind="accent" label={busy ? tMusica('mbscreens.confirmar') : key.trim() ? tMusica('mbscreens.confirmar_guardar') : tMusica('mbscreens.apagar_chave')} disabled={busy || key.trim() === saved} onPress={check} />
+        <Button kind="ghost" label={tMusica('mbscreens.pedir_chave_last_fm')} onPress={() => open('https://www.last.fm/api/account/create')} />
       </View>
       {!!msg && <T size={14} muted>{msg}</T>}
     </>

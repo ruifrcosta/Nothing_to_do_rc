@@ -3,6 +3,7 @@
 import { load, save } from '@nothing/core/storage';
 import { ChatError, api, currentUser, refreshSession, rpc, type AuthUser } from '@nothing/services/neon';
 import { onRealtime, realtimeConnected, stopRealtime } from './realtime';
+import { tChat } from './i18n';
 
 export type Profile = { id: string; display_name: string; colour: number; code: string; deletion_requested_at?: string | null };
 export type Found = { id: string; display_name: string; colour: number; code: string };
@@ -258,11 +259,11 @@ export const saveOutbox = (id: string, list: Outgoing[]) => save(`chat:outbox:${
 // ---------------------------------------------------------------------------
 
 export const DISAPPEAR_OPTIONS: { value: number | null; label: string }[] = [
-  { value: null, label: 'Desligadas' },
-  { value: 300, label: '5 minutos' },
-  { value: 3600, label: '1 hora' },
-  { value: 86400, label: '1 dia' },
-  { value: 604800, label: '7 dias' },
+  { value: null, get label() { return tChat('backend.desligadas'); } },
+  { value: 300, get label() { return tChat('backend.5_minutos'); } },
+  { value: 3600, get label() { return tChat('backend.1_hora'); } },
+  { value: 86400, get label() { return tChat('backend.1_dia'); } },
+  { value: 604800, get label() { return tChat('backend.7_dias'); } },
 ];
 export const disappearLabel = (s: number | null | undefined) => DISAPPEAR_OPTIONS.find((o) => o.value === (s ?? null))?.label ?? `${s} s`;
 
@@ -294,11 +295,11 @@ export async function findByPhone(hash: string): Promise<PhoneFound[]> {
 
 export type ReportReason = 'spam' | 'assedio' | 'conteudo' | 'fraude' | 'outro';
 export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
-  { value: 'spam', label: 'Publicidade ou mensagens em massa' },
-  { value: 'assedio', label: 'Assédio ou ameaças' },
-  { value: 'conteudo', label: 'Conteúdo impróprio' },
-  { value: 'fraude', label: 'Burla ou fraude' },
-  { value: 'outro', label: 'Outro motivo' },
+  { value: 'spam', get label() { return tChat('backend.publicidade_ou_mensagens_massa'); } },
+  { value: 'assedio', get label() { return tChat('backend.assedio_ou_ameacas'); } },
+  { value: 'conteudo', get label() { return tChat('backend.conteudo_improprio'); } },
+  { value: 'fraude', get label() { return tChat('backend.burla_ou_fraude'); } },
+  { value: 'outro', get label() { return tChat('backend.outro_motivo'); } },
 ];
 export type Evidence = { at: string; text: string };
 

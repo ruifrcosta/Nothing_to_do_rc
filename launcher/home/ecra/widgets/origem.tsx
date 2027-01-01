@@ -18,6 +18,8 @@ import { controlPoll, mediaPoll, usePoller, usePress, useTick } from '../base';
 import { baseRelevance } from '../pilha';
 import { Invite } from '../primitivos';
 import { capitalise } from '@nothing/services/dados/format';
+import { tLauncher } from '../../../i18n';
+import { formatDate, formatTime } from '@nothing/core/i18n';
 
 /*
  * Os treze widgets de origem do NOTHING, com os mesmos tipos gravados (clock, digital, date...), os mesmos
@@ -41,7 +43,7 @@ const AnalogClock = memo(function AnalogClock({ width, height, theme, opts }: WP
   const s = now.getSeconds(), m = now.getMinutes() + (seconds ? s / 60 : 0), h = (now.getHours() % 12) + m / 60;
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <View accessible accessibilityLabel={`São ${now.getHours()} e ${now.getMinutes()}`} style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: face }}>
+      <View accessible accessibilityLabel={tLauncher('w_origem.sao', { now: now.getHours(), now2: now.getMinutes() })} style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: face }}>
         {Array.from({ length: 12 }).map((_, i) => {
           const a = (i * 30 * Math.PI) / 180, r = d / 2 - d * 0.08;
           const dd = i % 3 === 0 ? d * 0.035 : d * 0.02;
@@ -63,8 +65,8 @@ const DigitalClock = memo(function DigitalClock({ h, width, height, theme, opts 
   const fs = Math.min(height * (showDate ? 0.5 : 0.64), width / 3.1);
   return (
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-      <Dot size={fs} accessibilityLabel={`São ${hh} e ${mm}`}>{hh}<Dot size={fs} color={theme.accent}>:</Dot>{mm}</Dot>
-      {showDate && <T muted size={Math.min(16, height * 0.12)}>{capitalise(now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))}</T>}
+      <Dot size={fs} accessibilityLabel={tLauncher('w_origem.sao_2', { hh, mm })}>{hh}<Dot size={fs} color={theme.accent}>:</Dot>{mm}</Dot>
+      {showDate && <T muted size={Math.min(16, height * 0.12)}>{capitalise(formatDate(now, { weekday: 'long', day: 'numeric', month: 'long' }))}</T>}
     </View>
   );
 });
@@ -77,7 +79,7 @@ const DateW = memo(function DateW({ w, h, width, height }: WProps) {
     <View style={{ flex: 1, flexDirection: wide && h < 2 ? 'row' : 'column', alignItems: 'center', justifyContent: 'center', gap: wide ? 12 : 0, padding: 8 }}>
       <Dot size={big}>{now.getDate()}</Dot>
       <T size={13} muted numberOfLines={2} style={[caps, { textAlign: 'center' }]}>
-        {wide ? now.toLocaleDateString('pt-PT', { weekday: 'long', month: 'long' }) : now.toLocaleDateString('pt-PT', { weekday: 'short' }).replace('.', '')}
+        {wide ? formatDate(now, { weekday: 'long', month: 'long' }) : formatDate(now, { weekday: 'short' }).replace('.', '')}
       </T>
     </View>
   );
@@ -91,15 +93,15 @@ const WeatherW = memo(function WeatherW({ w, h, width, height }: WProps) {
   useEffect(() => {
     let alive = true;
     setErr(false);
-    getPlace().then(async (p) => { const r = await getWeather(p.lat, p.lon); if (alive) setW({ ...r, label: p.approximate ? p.label : 'Aqui' }); }).catch(() => { if (alive) setErr(true); });
+    getPlace().then(async (p) => { const r = await getWeather(p.lat, p.lon); if (alive) setW({ ...r, label: p.approximate ? p.label : tLauncher('w_origem.aqui') }); }).catch(() => { if (alive) setErr(true); });
     return () => { alive = false; };
   }, [n]);
   // Sem dados: o mesmo convite curto dos outros widgets (título, símbolo e acção), em vez de uma frase longa.
-  if (!wx && err) return <Invite title="Tempo indisponível" hint="Toque para tentar de novo." icon="sol" compact={w < 2} onPress={() => setN((x) => x + 1)} />;
+  if (!wx && err) return <Invite title={tLauncher('w_origem.tempo_indisponivel')} hint={tLauncher('w_origem.toque_tentar_novo')} icon="sol" compact={w < 2} onPress={() => setN((x) => x + 1)} />;
   if (!wx) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', padding: 16 }}>
-        <T muted size={13}>A ler o tempo</T>
+        <T muted size={13}>{tLauncher('w_origem.ler_tempo')}</T>
       </View>
     );
   }
@@ -112,7 +114,7 @@ const WeatherW = memo(function WeatherW({ w, h, width, height }: WProps) {
         <Dot size={t}>{Math.round(wx.temp)}°</Dot>
         <View style={{ alignItems: 'flex-end', flexShrink: 1 }}>
           <T size={h >= 2 ? 15 : 13} numberOfLines={1}>{describe(wx.code)}</T>
-          <T size={12} muted>Máx. {Math.round(wx.max)}°, mín. {Math.round(wx.min)}°</T>
+          <T size={12} muted>{tLauncher('w_origem.max_min', { Math: Math.round(wx.max), Math2: Math.round(wx.min) })}</T>
         </View>
       </View>
     </View>
@@ -125,16 +127,16 @@ const BatteryW = memo(function BatteryW({ w, width, height, theme }: WProps) {
   const d = Math.min(height, w >= 2 ? height : width);
   const n = 20, r = d / 2 - d * 0.1;
   return (
-    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }} accessible accessibilityLabel={pct == null ? 'Bateria' : `Bateria a ${pct} por cento`}>
+    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }} accessible accessibilityLabel={pct == null ? tLauncher('w_origem.bateria') : tLauncher('w_origem.bateria_cento', { pct })}>
       <View style={{ width: d, height: d, alignItems: 'center', justifyContent: 'center' }}>
         {Array.from({ length: n }).map((_, i) => {
           const a = (i / n) * 2 * Math.PI, on = pct != null && i / n < pct / 100, dd = d * 0.045;
           return <View key={i} style={{ position: 'absolute', width: dd, height: dd, borderRadius: dd / 2, left: d / 2 + r * Math.sin(a) - dd / 2, top: d / 2 - r * Math.cos(a) - dd / 2, backgroundColor: on ? (pct! <= 15 ? theme.accent : theme.ink) : theme.line }} />;
         })}
         <Dot size={d * 0.24}>{pct == null ? '--' : pct}</Dot>
-        {w < 2 && <T size={10} muted>{s?.charging ? 'a carregar' : '%'}</T>}
+        {w < 2 && <T size={10} muted>{s?.charging ? tLauncher('w_origem.carregar') : '%'}</T>}
       </View>
-      {w >= 2 && <View style={{ flexShrink: 1 }}><T weight="600">Bateria</T><T size={13} muted>{pct == null ? 'Sem leitura' : s?.charging ? `${pct}%, a carregar` : `${pct}%`}</T></View>}
+      {w >= 2 && <View style={{ flexShrink: 1 }}><T weight="600">{tLauncher('w_origem.bateria')}</T><T size={13} muted>{pct == null ? tLauncher('w_origem.sem_leitura') : s?.charging ? tLauncher('w_origem.carregar_2', { pct }) : `${pct}%`}</T></View>}
     </View>
   );
 });
@@ -145,12 +147,12 @@ const TorchW = memo(function TorchW({ w, width, height, theme }: WProps) {
   const on = !!s?.torch;
   const d = Math.min(height, w >= 2 ? height : width);
   return (
-    <Pressable onPress={() => { if (!Ponto) return; tap('light'); try { Ponto.setTorch(!on); } catch {} controlPoll.read(); }} {...press} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel="Lanterna"
+    <Pressable onPress={() => { if (!Ponto) return; tap('light'); try { Ponto.setTorch(!on); } catch {} controlPoll.read(); }} {...press} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={tLauncher('w_origem.lanterna')}
       style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, borderRadius: d, backgroundColor: on ? theme.accent : 'transparent' }}>
       <View style={{ width: d * 0.3, height: d * 0.3, borderRadius: d * 0.15, borderWidth: d * 0.04, borderColor: on ? theme.accentInk : theme.accent, alignItems: 'center', justifyContent: 'center' }}>
         <View style={{ width: d * 0.08, height: d * 0.08, borderRadius: d * 0.04, backgroundColor: on ? theme.accentInk : theme.accent }} />
       </View>
-      {w >= 2 && <T weight="600" style={{ color: on ? theme.accentInk : theme.ink }}>{on ? 'Lanterna ligada' : 'Lanterna'}</T>}
+      {w >= 2 && <T weight="600" style={{ color: on ? theme.accentInk : theme.ink }}>{on ? tLauncher('w_origem.lanterna_ligada') : tLauncher('w_origem.lanterna')}</T>}
     </Pressable>
   );
 });
@@ -160,8 +162,8 @@ const MusicW = memo(function MusicW({ h, theme }: WProps) {
   const { go } = useNav();
   const press = usePress();
   const ext = usePoller(mediaPoll, !p.track);
-  const title = p.track?.title ?? ext?.title ?? 'Nada a tocar';
-  const sub = p.track?.subtitle ?? ext?.artist ?? 'Toque para abrir a Música';
+  const title = p.track?.title ?? ext?.title ?? tLauncher('w_origem.nada_tocar');
+  const sub = p.track?.subtitle ?? ext?.artist ?? tLauncher('w_origem.toque_abrir_musica');
   const playing = p.track ? p.playing : !!ext?.playing;
   const tall = h >= 2;
   const ctl = !p.track && !!ext?.active;
@@ -183,16 +185,16 @@ const MusicW = memo(function MusicW({ h, theme }: WProps) {
     </View>
   );
   return (
-    <Pressable onPress={() => (p.track ? go('audio', 'player') : go('audio'))} {...press} style={{ flex: 1, padding: 16, flexDirection: tall ? 'column' : 'row', alignItems: tall ? 'stretch' : 'center', justifyContent: 'space-between', gap: 12 }} accessibilityRole="button" accessibilityLabel={`${title}. Abrir a Música`}>
+    <Pressable onPress={() => (p.track ? go('audio', 'player') : go('audio'))} {...press} style={{ flex: 1, padding: 16, flexDirection: tall ? 'column' : 'row', alignItems: tall ? 'stretch' : 'center', justifyContent: 'space-between', gap: 12 }} accessibilityRole="button" accessibilityLabel={tLauncher('w_origem.abrir_musica', { title })}>
       <View style={{ flex: tall ? 0 : 1 }}>
         <Bars playing={playing} color={theme.accent} />
         <T size={tall ? 17 : 14} weight="600" numberOfLines={tall ? 2 : 1} style={{ marginTop: 8 }}>{title}</T>
         <T size={12} muted numberOfLines={1}>{sub}</T>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: tall ? 'flex-end' : 'center', gap: 4 }}>
-        {tall && ctl && btn('Anterior', () => media('previous'), skip(false))}
-        {btn(playing ? 'Pausa' : 'Tocar', toggle, playIcon, true)}
-        {tall && ctl && btn('Seguinte', () => media('next'), skip(true))}
+        {tall && ctl && btn(tLauncher('w_origem.anterior'), () => media('previous'), skip(false))}
+        {btn(playing ? tLauncher('w_origem.pausa') : tLauncher('w_origem.tocar'), toggle, playIcon, true)}
+        {tall && ctl && btn(tLauncher('w_origem.seguinte'), () => media('next'), skip(true))}
       </View>
     </Pressable>
   );
@@ -244,8 +246,8 @@ const EventW = memo(function EventW({ h, theme }: WProps) {
       if (!next.length) { setSt({ kind: 'none' }); return; }
       const today = new Date().toDateString();
       const list = next.slice(0, 6).map((e) => {
-        const day = e.start.toDateString() === today ? 'Hoje' : e.start.toLocaleDateString('pt-PT', { weekday: 'short' }).replace('.', '');
-        return { title: e.title, when: e.allDay ? day : `${day}, ${e.start.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}` };
+        const day = e.start.toDateString() === today ? tLauncher('w_origem.hoje_2') : formatDate(e.start, { weekday: 'short' }).replace('.', '');
+        return { title: e.title, when: e.allDay ? day : `${day}, ${formatTime(e.start)}` };
       });
       setSt({ kind: 'ok', list, total: next.length });
     }).catch(() => { if (alive) setSt({ kind: 'none' }); });
@@ -256,7 +258,7 @@ const EventW = memo(function EventW({ h, theme }: WProps) {
   const many = st.kind === 'ok' && h >= 2;
   return (
     <Pressable onPress={() => { if (st.kind === 'denied' && openSetup('calendario')) return; go('calendar'); }} {...press} accessibilityRole="button" style={{ flex: 1, padding: 16, justifyContent: many ? 'flex-start' : 'space-between', gap: many ? 8 : 0 }}>
-      <T size={12} muted style={caps}>{st.kind === 'ok' && !many ? first!.when : 'Agenda'}</T>
+      <T size={12} muted style={caps}>{st.kind === 'ok' && !many ? first!.when : tLauncher('w_origem.agenda')}</T>
       {many ? (
         st.list!.slice(0, show).map((e, i, arr) => (
           <View key={i} style={{ flexDirection: 'row', gap: 12, alignItems: 'baseline', paddingBottom: 8, borderBottomWidth: i < arr.length - 1 ? StyleSheet.hairlineWidth : 0, borderColor: theme.line }}>
@@ -266,10 +268,10 @@ const EventW = memo(function EventW({ h, theme }: WProps) {
         ))
       ) : (
         <T size={15} weight="600" numberOfLines={2}>
-          {st.kind === 'ok' ? first!.title : st.kind === 'denied' ? 'Configurar o calendário' : st.kind === 'loading' ? 'A ler a agenda' : 'Sem eventos nos próximos dias'}
+          {st.kind === 'ok' ? first!.title : st.kind === 'denied' ? tLauncher('w_origem.configurar_calendario') : st.kind === 'loading' ? tLauncher('w_origem.ler_agenda') : tLauncher('w_origem.sem_eventos_nos_proximos')}
         </T>
       )}
-      {many && st.total! > show && <T size={12} muted>Mais {st.total! - show} esta semana</T>}
+      {many && st.total! > show && <T size={12} muted>{tLauncher('w_origem.mais_esta_semana', { v: st.total! - show })}</T>}
     </Pressable>
   );
 });
@@ -289,9 +291,9 @@ const HolidayW = memo(function HolidayW({ w, width, height, theme }: WProps) {
   const hd = nextHoliday(useTick(3600000));
   const big = Math.min(height * 0.4, width * (w >= 2 ? 0.22 : 0.4));
   return (
-    <View style={{ flex: 1, padding: 12, flexDirection: w >= 2 ? 'row' : 'column', gap: w >= 2 ? 12 : 0, justifyContent: 'center', alignItems: 'center' }} accessible accessibilityLabel={hd.days === 0 ? `${hd.name}, hoje` : hd.days === 1 ? `${hd.name}, amanhã` : `${hd.name} daqui a ${hd.days} dias`}>
+    <View style={{ flex: 1, padding: 12, flexDirection: w >= 2 ? 'row' : 'column', gap: w >= 2 ? 12 : 0, justifyContent: 'center', alignItems: 'center' }} accessible accessibilityLabel={hd.days === 0 ? tLauncher('w_origem.hoje', { hdName: hd.name }) : hd.days === 1 ? tLauncher('w_origem.amanha', { hdName: hd.name }) : tLauncher('w_origem.daqui_dias', { hdName: hd.name, days: hd.days })}>
       {/* "Hoje" tem quatro letras e saía do widget com o tamanho pensado para um ou dois algarismos. */}
-      <Dot size={hd.days === 0 ? Math.round(big * 0.6) : big} numberOfLines={1} adjustsFontSizeToFit>{hd.days === 0 ? 'Hoje' : hd.days}<Dot size={big * 0.48} color={theme.accent}>{hd.days ? 'd' : ''}</Dot></Dot>
+      <Dot size={hd.days === 0 ? Math.round(big * 0.6 * Math.min(1, 4 / tLauncher('w_origem.hoje_2').length)) : big} numberOfLines={1} adjustsFontSizeToFit>{hd.days === 0 ? tLauncher('w_origem.hoje_2') : hd.days}<Dot size={big * 0.48} color={theme.accent}>{hd.days ? 'd' : ''}</Dot></Dot>
       <T size={w >= 2 ? 14 : 11} muted numberOfLines={2} style={{ textAlign: w >= 2 ? 'left' : 'center', flexShrink: 1 }}>{hd.name}</T>
     </View>
   );
@@ -329,9 +331,9 @@ const FdaieW = memo(function FdaieW({ w, theme }: WProps) {
     return () => { alive = false; loop?.stop(); };
   }, [pulse]);
   return (
-    <Pressable onPress={() => openAgentPanel({ kind: 'escrever' })} onLongPress={() => openAgentPanel({ kind: 'escrever', voice: true })} {...press} accessibilityRole="button" accessibilityLabel="Abrir a barra FDAIE" accessibilityHint="Toque sem largar para falar" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: w < 2 ? 'center' : 'flex-start', paddingHorizontal: 16, gap: 12 }}>
+    <Pressable onPress={() => openAgentPanel({ kind: 'escrever' })} onLongPress={() => openAgentPanel({ kind: 'escrever', voice: true })} {...press} accessibilityRole="button" accessibilityLabel={tLauncher('w_origem.abrir_barra_fdaie')} accessibilityHint={tLauncher('w_origem.toque_sem_largar_falar')} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: w < 2 ? 'center' : 'flex-start', paddingHorizontal: 16, gap: 12 }}>
       <Animated.View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: theme.accent, transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.25] }) }] }} />
-      {w >= 2 && <View style={{ flex: 1 }}><Dot size={20}>FDAIE</Dot><T size={12} muted numberOfLines={1}>Peça ou descreva um objectivo</T></View>}
+      {w >= 2 && <View style={{ flex: 1 }}><Dot size={20}>FDAIE</Dot><T size={12} muted numberOfLines={1}>{tLauncher('w_origem.peca_ou_descreva_objectivo')}</T></View>}
     </Pressable>
   );
 });
@@ -340,9 +342,9 @@ const SearchW = memo(function SearchW({ theme }: WProps) {
   const { go } = useNav();
   const press = usePress();
   return (
-    <Pressable onPress={() => go(null, 'search')} {...press} accessibilityRole="search" accessibilityLabel="Pesquisar" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, gap: 12 }}>
+    <Pressable onPress={() => go(null, 'search')} {...press} accessibilityRole="search" accessibilityLabel={tLauncher('w_origem.pesquisar')} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, gap: 12 }}>
       <View style={{ width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: theme.ink }} />
-      <T muted>Pesquisar</T>
+      <T muted>{tLauncher('w_origem.pesquisar')}</T>
     </Pressable>
   );
 });
@@ -350,17 +352,17 @@ const SearchW = memo(function SearchW({ theme }: WProps) {
 
 export function registerOrigem() {
   const base = { legacyPresets: true } as const;
-  registerWidget({ ...base, type: 'clock', label: 'Relógio analógico', family: 'relogio', sizes: ['1x1', '2x2', '4x4'], defaultSize: '2x2', min: [1, 1], max: [4, 4], round: true, bg: 'transparente', options: ['seconds'], render: AnalogClock, description: 'Mostrador clássico com ponteiro dos segundos.', apps: ['assistant'] });
-  registerWidget({ ...base, type: 'digital', label: 'Relógio em pontos', family: 'relogio', sizes: ['2x1', '4x1', '2x2', '4x2'], defaultSize: '2x1', min: [2, 1], max: [4, 2], options: ['date'], render: DigitalClock, description: 'Horas na letra de pontos, com a data.', apps: ['assistant'] });
-  registerWidget({ ...base, type: 'date', label: 'Data', family: 'agenda', sizes: ['1x1', '2x1', '2x2'], defaultSize: '1x1', min: [1, 1], max: [4, 2], render: DateW, description: 'O dia do mês em grande.', apps: ['calendar'] });
-  registerWidget({ ...base, type: 'weather', label: 'Tempo', family: 'tempo', sizes: ['1x1', '2x1', '4x1', '2x2'], defaultSize: '2x1', min: [1, 1], max: [4, 2], heavy: true, render: WeatherW, description: 'Temperatura e céu agora.', apps: ['assistant'], relevance: (c) => baseRelevance('weather', c) });
-  registerWidget({ ...base, type: 'battery', label: 'Bateria', family: 'sistema', sizes: ['1x1', '2x1', '2x2'], defaultSize: '1x1', min: [1, 1], max: [2, 2], round: true, render: BatteryW, description: 'Carga em pontos.', apps: ['assistant'], relevance: (c) => baseRelevance('battery', c) });
-  registerWidget({ ...base, type: 'torch', label: 'Lanterna', family: 'sistema', sizes: ['1x1', '2x1'], defaultSize: '1x1', min: [1, 1], max: [2, 1], round: true, render: TorchW, description: 'Liga e desliga a lanterna.', apps: ['assistant'] });
-  registerWidget({ ...base, type: 'music', label: 'Música a tocar', family: 'media', sizes: ['2x1', '4x1', '2x2', '4x2'], defaultSize: '2x1', min: [2, 1], max: [4, 2], heavy: true, render: MusicW, description: 'O que toca, com pausa e faixa seguinte.', apps: ['audio', 'music'], relevance: (c) => baseRelevance('music', c) });
-  registerWidget({ ...base, type: 'event', label: 'Agenda', family: 'agenda', sizes: ['2x1', '4x1', '2x2', '4x2', '4x3'], defaultSize: '2x1', min: [2, 1], max: [4, 3], heavy: true, render: EventW, description: 'Os eventos dos próximos dias.', apps: ['calendar', 'assistant'], relevance: (c) => baseRelevance('event', c) });
-  registerWidget({ ...base, type: 'holiday', label: 'Próximo feriado', family: 'agenda', sizes: ['1x1', '2x1', '4x1'], defaultSize: '1x1', min: [1, 1], max: [4, 1], render: HolidayW, description: 'Dias até ao próximo feriado de Angola.', apps: ['calendar'] });
-  registerWidget({ ...base, type: 'quote', label: 'Frase do dia', family: 'leitura', sizes: ['2x1', '4x1', '2x2', '4x2', '4x3'], defaultSize: '2x1', min: [2, 1], max: [4, 3], render: QuoteW, description: 'A frase do dia da Motivação.', apps: ['motivation'] });
-  registerWidget({ ...base, type: 'fdaie', label: 'FDAIE', family: 'fdaie', sizes: ['1x1', '2x1', '4x1'], defaultSize: '2x1', min: [1, 1], max: [4, 1], render: FdaieW, description: 'Abre a barra FDAIE; toque sem largar para falar.', apps: ['assistant'] });
-  registerWidget({ ...base, type: 'aprende', label: 'Próximas apps', family: 'fdaie', sizes: ['2x1', '4x1', '2x2', '4x2'], defaultSize: '2x1', min: [2, 1], max: [4, 2], render: LearnW, description: 'As apps que deve abrir a seguir, pelo seu uso.', apps: ['study'] });
-  registerWidget({ ...base, type: 'search', label: 'Pesquisa', family: 'ferramentas', sizes: ['2x1', '4x1'], defaultSize: '2x1', min: [2, 1], max: [4, 1], render: SearchW, description: 'Pesquisa em tudo.', apps: ['assistant'] });
+  registerWidget({ ...base, type: 'clock', get label() { return tLauncher('w_origem.relogio_analogico'); }, family: 'relogio', sizes: ['1x1', '2x2', '4x4'], defaultSize: '2x2', min: [1, 1], max: [4, 4], round: true, bg: 'transparente', options: ['seconds'], render: AnalogClock, get description() { return tLauncher('w_origem.mostrador_classico_ponteiro_segundos'); }, apps: ['assistant'] });
+  registerWidget({ ...base, type: 'digital', get label() { return tLauncher('w_origem.relogio_pontos'); }, family: 'relogio', sizes: ['2x1', '4x1', '2x2', '4x2'], defaultSize: '2x1', min: [2, 1], max: [4, 2], options: ['date'], render: DigitalClock, get description() { return tLauncher('w_origem.horas_letra_pontos_data'); }, apps: ['assistant'] });
+  registerWidget({ ...base, type: 'date', get label() { return tLauncher('w_origem.data'); }, family: 'agenda', sizes: ['1x1', '2x1', '2x2'], defaultSize: '1x1', min: [1, 1], max: [4, 2], render: DateW, get description() { return tLauncher('w_origem.dia_mes_grande'); }, apps: ['calendar'] });
+  registerWidget({ ...base, type: 'weather', get label() { return tLauncher('w_origem.tempo'); }, family: 'tempo', sizes: ['1x1', '2x1', '4x1', '2x2'], defaultSize: '2x1', min: [1, 1], max: [4, 2], heavy: true, render: WeatherW, get description() { return tLauncher('w_origem.temperatura_ceu_agora'); }, apps: ['assistant'], relevance: (c) => baseRelevance('weather', c) });
+  registerWidget({ ...base, type: 'battery', get label() { return tLauncher('w_origem.bateria'); }, family: 'sistema', sizes: ['1x1', '2x1', '2x2'], defaultSize: '1x1', min: [1, 1], max: [2, 2], round: true, render: BatteryW, get description() { return tLauncher('w_origem.carga_pontos'); }, apps: ['assistant'], relevance: (c) => baseRelevance('battery', c) });
+  registerWidget({ ...base, type: 'torch', get label() { return tLauncher('w_origem.lanterna'); }, family: 'sistema', sizes: ['1x1', '2x1'], defaultSize: '1x1', min: [1, 1], max: [2, 1], round: true, render: TorchW, get description() { return tLauncher('w_origem.liga_desliga_lanterna'); }, apps: ['assistant'] });
+  registerWidget({ ...base, type: 'music', get label() { return tLauncher('w_origem.musica_tocar'); }, family: 'media', sizes: ['2x1', '4x1', '2x2', '4x2'], defaultSize: '2x1', min: [2, 1], max: [4, 2], heavy: true, render: MusicW, get description() { return tLauncher('w_origem.toca_pausa_faixa_seguinte'); }, apps: ['audio', 'music'], relevance: (c) => baseRelevance('music', c) });
+  registerWidget({ ...base, type: 'event', get label() { return tLauncher('w_origem.agenda'); }, family: 'agenda', sizes: ['2x1', '4x1', '2x2', '4x2', '4x3'], defaultSize: '2x1', min: [2, 1], max: [4, 3], heavy: true, render: EventW, get description() { return tLauncher('w_origem.eventos_proximos_dias'); }, apps: ['calendar', 'assistant'], relevance: (c) => baseRelevance('event', c) });
+  registerWidget({ ...base, type: 'holiday', get label() { return tLauncher('w_origem.proximo_feriado'); }, family: 'agenda', sizes: ['1x1', '2x1', '4x1'], defaultSize: '1x1', min: [1, 1], max: [4, 1], render: HolidayW, get description() { return tLauncher('w_origem.dias_ate_ao_proximo'); }, apps: ['calendar'] });
+  registerWidget({ ...base, type: 'quote', get label() { return tLauncher('w_origem.frase_dia'); }, family: 'leitura', sizes: ['2x1', '4x1', '2x2', '4x2', '4x3'], defaultSize: '2x1', min: [2, 1], max: [4, 3], render: QuoteW, get description() { return tLauncher('w_origem.frase_dia_motivacao'); }, apps: ['motivation'] });
+  registerWidget({ ...base, type: 'fdaie', label: 'FDAIE', family: 'fdaie', sizes: ['1x1', '2x1', '4x1'], defaultSize: '2x1', min: [1, 1], max: [4, 1], render: FdaieW, get description() { return tLauncher('w_origem.abre_barra_fdaie_toque'); }, apps: ['assistant'] });
+  registerWidget({ ...base, type: 'aprende', get label() { return tLauncher('w_origem.proximas_apps'); }, family: 'fdaie', sizes: ['2x1', '4x1', '2x2', '4x2'], defaultSize: '2x1', min: [2, 1], max: [4, 2], render: LearnW, get description() { return tLauncher('w_origem.apps_deve_abrir_seguir'); }, apps: ['study'] });
+  registerWidget({ ...base, type: 'search', get label() { return tLauncher('w_origem.pesquisa'); }, family: 'ferramentas', sizes: ['2x1', '4x1'], defaultSize: '2x1', min: [2, 1], max: [4, 1], render: SearchW, get description() { return tLauncher('w_origem.pesquisa_tudo'); }, apps: ['assistant'] });
 }

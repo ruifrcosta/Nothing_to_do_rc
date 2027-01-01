@@ -26,6 +26,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
+import expo.modules.ponto.Lingua
 import expo.modules.ponto.R
 import org.json.JSONArray
 import org.json.JSONObject
@@ -87,12 +88,11 @@ class FamiliaServico : Service() {
 
     private fun canal() {
         val nm = getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CANAL) == null) {
-            nm.createNotificationChannel(NotificationChannel(CANAL, "Partilha com a família", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Aviso sempre visível enquanto partilha alguma coisa com a família"
-                setShowBadge(false)
-            })
-        }
+        // Created every time: Android keeps the settings and only updates the name, so it follows the language.
+        nm.createNotificationChannel(NotificationChannel(CANAL, Lingua.s(this, R.string.familia_canal), NotificationManager.IMPORTANCE_LOW).apply {
+            description = Lingua.s(this@FamiliaServico, R.string.familia_canal_desc)
+            setShowBadge(false)
+        })
     }
 
     private fun notificacao(c: JSONObject): Notification {
@@ -100,11 +100,11 @@ class FamiliaServico : Service() {
         val abrir = Intent(Intent.ACTION_VIEW, Uri.parse("nothingapp://m/family/partilha")).setPackage(packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val pausar = Intent(this, FamiliaServico::class.java).setAction(ACCAO_PAUSAR)
         val ate = FamiliaFila.prefs(this).getLong("pausadoAte", 0L)
-        val texto = if (ate > System.currentTimeMillis()) "Partilha em pausa até às ${SimpleDateFormat("HH:mm", Locale("pt", "PT")).format(Date(ate))}. Toque para ver."
-            else c.optString("texto", "A partilhar com a família. Toque para ver ou pausar.")
+        val texto = if (ate > System.currentTimeMillis()) Lingua.s(this, R.string.familia_pausa_ate, SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(ate)))
+            else c.optString("texto", Lingua.s(this, R.string.familia_a_partilhar))
         val b = Notification.Builder(this, CANAL)
             .setSmallIcon(R.drawable.ic_familia)
-            .setContentTitle("Família")
+            .setContentTitle(Lingua.s(this, R.string.familia_titulo))
             .setContentText(texto)
             .setStyle(Notification.BigTextStyle().bigText(texto))
             .setOngoing(true)
@@ -113,8 +113,8 @@ class FamiliaServico : Service() {
             .setCategory(Notification.CATEGORY_SERVICE)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(PendingIntent.getActivity(this, 8801, abrir, flags))
-            .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_familia), "O que partilho", PendingIntent.getActivity(this, 8802, abrir, flags)).build())
-        if (ate <= System.currentTimeMillis()) b.addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_familia), "Pausar 1 hora", PendingIntent.getService(this, 8803, pausar, flags)).build())
+            .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_familia), Lingua.s(this, R.string.familia_o_que_partilho), PendingIntent.getActivity(this, 8802, abrir, flags)).build())
+        if (ate <= System.currentTimeMillis()) b.addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_familia), Lingua.s(this, R.string.familia_pausar_hora), PendingIntent.getService(this, 8803, pausar, flags)).build())
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         return b.build()
     }
@@ -316,10 +316,10 @@ class FamiliaServico : Service() {
         fun avisarRetomar(ctx: Context) {
             try {
                 val nm = ctx.getSystemService(NotificationManager::class.java)
-                if (nm.getNotificationChannel(CANAL) == null) nm.createNotificationChannel(NotificationChannel(CANAL, "Partilha com a família", NotificationManager.IMPORTANCE_LOW))
+                if (nm.getNotificationChannel(CANAL) == null) nm.createNotificationChannel(NotificationChannel(CANAL, Lingua.s(ctx, R.string.familia_canal), NotificationManager.IMPORTANCE_LOW))
                 val abrir = Intent(Intent.ACTION_VIEW, Uri.parse("nothingapp://m/family/partilha")).setPackage(ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                val n = Notification.Builder(ctx, CANAL).setSmallIcon(R.drawable.ic_familia).setContentTitle("Família")
-                    .setContentText("A partilha parou quando o telefone reiniciou. Toque para retomar.").setAutoCancel(true)
+                val n = Notification.Builder(ctx, CANAL).setSmallIcon(R.drawable.ic_familia).setContentTitle(Lingua.s(ctx, R.string.familia_titulo))
+                    .setContentText(Lingua.s(ctx, R.string.familia_reiniciou)).setAutoCancel(true)
                     .setContentIntent(PendingIntent.getActivity(ctx, 8804, abrir, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()
                 nm.notify(NOTIF + 1, n)
             } catch (e: Exception) {}

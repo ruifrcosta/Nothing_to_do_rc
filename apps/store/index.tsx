@@ -483,6 +483,7 @@ function StoreSettings() {
 
 registerModule({
   id: 'store',
+  en: { title: "FDAIE Store", tagline: "Free apps from F-Droid and the FDAIE apps" },
   title: 'Loja FDAIE',
   glyph: 'S',
   tagline: 'Apps livres do F-Droid e as apps do FDAIE',

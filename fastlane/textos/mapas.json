@@ -31,6 +31,10 @@
     "2.1.0": {
       "pt-PT": "Procurar para comprar: escreva \"quero comprar carne\" ou \"farmácia aberta agora\" e veja as lojas perto, o horário e o intervalo de preços indicado por quem lá comprou. Ordem por preço, distância ou valor com a deslocação, comparação entre lojas e registo de preços com fotografia da etiqueta no telefone. Camadas de lazer, empresas e segurança, e rascunhos de anúncios de imóveis.",
       "en-US": "Search to buy: type what you want to buy or \"pharmacy open now\" and see nearby shops, opening hours and the price range reported by people who bought there. Sort by price, distance or value including travel, compare shops and record prices with a shelf label photo kept on the phone. Leisure, business and safety layers, and draft property listings."
+    },
+    "2.2.0": {
+      "pt-PT": "Disponível em português e em inglês: escolha a língua nas definições ou siga a língua do telefone.",
+      "en-US": "Now in Portuguese and English: choose the language in settings or follow the phone's language."
     }
   }
 }

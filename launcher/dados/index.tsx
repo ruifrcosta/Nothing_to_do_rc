@@ -16,6 +16,7 @@ startAppHealth();
 
 registerModule({
   id: 'dados',
+  en: { title: "Data", tagline: "Readings, forecasts and the state of the app, worked out on the phone" },
   title: 'Dados',
   glyph: 'D',
   tagline: 'Leituras, previsões e o estado da app, calculados no telefone',

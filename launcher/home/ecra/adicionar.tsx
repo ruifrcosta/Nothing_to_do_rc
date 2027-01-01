@@ -6,6 +6,7 @@ import { FAMILIES, parseSize, searchWidgets, type Family, type WidgetDef } from 
 import { addWidget, resetLayout, useGridGeometry, useRegistryVersion, WidgetView } from '../widgets';
 import { STACK_TYPE } from './pilha';
 import { PreviewScope } from './base';
+import { tLauncher } from '../../i18n';
 
 /*
  * Folha de adicionar widgets: pesquisa, famílias, e cada widget com pré-visualizações ao vivo em cada tamanho,
@@ -21,7 +22,7 @@ function SizePreview({ def, size, onPick }: { def: WidgetDef; size: string; onPi
   const width = w * PREVIEW_CELL + (w - 1) * GAP;
   const height = h * PREVIEW_CELL + (h - 1) * GAP;
   return (
-    <Pressable onPress={onPick} accessibilityRole="button" accessibilityLabel={`Juntar ${def.label} em ${w} por ${h}`} style={({ pressed }) => ({ alignItems: 'center', gap: 6, opacity: pressed ? 0.7 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+    <Pressable onPress={onPick} accessibilityRole="button" accessibilityLabel={tLauncher('ecra_adicionar.juntar', { defLabel: def.label, w, h })} style={({ pressed }) => ({ alignItems: 'center', gap: 6, opacity: pressed ? 0.7 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
       <View style={{ borderRadius: 22, padding: 3, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
         <PreviewScope><WidgetView type={def.type} w={w} h={h} width={width} height={height} preview radius={18} /></PreviewScope>
       </View>
@@ -50,16 +51,16 @@ export function WidgetPicker({ open, onClose, page = 0 }: { open: boolean; onClo
   return (
     <Sheet visible onClose={onClose} style={{ paddingHorizontal: 20 }} maxWidth={680}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-        <Dot size={22}>Widgets</Dot>
+        <Dot size={22}>{tLauncher('ecra_adicionar.widgets')}</Dot>
         <T size={12} muted>{`${all.length} widgets`}</T>
       </View>
-      <Field placeholder="Procurar widgets" value={q} onChangeText={setQ} clearable accessibilityLabel="Procurar widgets" />
+      <Field placeholder={tLauncher('ecra_adicionar.procurar_widgets')} value={q} onChangeText={setQ} clearable accessibilityLabel={tLauncher('ecra_adicionar.procurar_widgets')} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }} style={{ flexGrow: 0 }}>
-        <Chip label="Todos" active={!family} onPress={() => setFamily(null)} />
+        <Chip label={tLauncher('ecra_adicionar.todos')} active={!family} onPress={() => setFamily(null)} />
         {FAMILIES.filter((f) => counts[f.id]).map((f) => <Chip key={f.id} label={`${f.label} ${counts[f.id]}`} active={family === f.id} onPress={() => setFamily(family === f.id ? null : f.id)} />)}
       </ScrollView>
       <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 16 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        {!list.length && <T muted size={13} style={{ paddingVertical: 16 }}>Nenhum widget com esse nome.</T>}
+        {!list.length && <T muted size={13} style={{ paddingVertical: 16 }}>{tLauncher('ecra_adicionar.nenhum_widget_esse_nome')}</T>}
         {list.map((d) => {
           const open = expanded === d.type;
           const sizes = d.sizes.filter((s) => parseSize(s)[0] <= cols);
@@ -82,7 +83,7 @@ export function WidgetPicker({ open, onClose, page = 0 }: { open: boolean; onClo
             </View>
           );
         })}
-        <Row title="Repor a disposição original" subtitle="Volta aos widgets de origem, numa só página. Pode desfazer." onPress={() => { resetLayout(); onClose(); }} />
+        <Row title={tLauncher('ecra_adicionar.repor_disposicao_original')} subtitle={tLauncher('ecra_adicionar.volta_aos_widgets_origem')} onPress={() => { resetLayout(); onClose(); }} />
       </ScrollView>
     </Sheet>
   );

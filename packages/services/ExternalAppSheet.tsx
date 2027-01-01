@@ -10,6 +10,7 @@ import { fromIntent } from './web/engine';
 import { Button, Dot, T, alerta } from '@nothing/ui/componentes';
 import { Ponto } from '@nothing/native';
 import { storeName } from '@nothing/core/launcher';
+import { tServicos } from './i18n';
 
 type Request = {
   appId: keyof typeof EXTERNAL_APPS | string;
@@ -41,7 +42,7 @@ const SCHEME_LABEL: Record<string, string> = {
   market: 'a loja de apps', intent: 'uma app do Android', whatsapp: 'o WhatsApp', fb: 'o Facebook', instagram: 'o Instagram', twitter: 'o X',
   spotify: 'o Spotify', tg: 'o Telegram', geo: 'uma app de mapas', zoomus: 'o Zoom', msteams: 'o Teams', comgooglemaps: 'o Google Maps', waze: 'o Waze',
 };
-const schemeLabel = (s: string) => SCHEME_LABEL[s] ?? `outra app (${s})`;
+const schemeLabel = (s: string) => SCHEME_LABEL[s] ?? tServicos('apps_externas.outra_app', { s });
 
 /**
  * Tudo o que se abre a partir de uma app do NOTHING fica dentro do NOTHING: páginas no
@@ -76,7 +77,7 @@ export function ExternalAppProvider({ children }: { children: React.ReactNode })
       case 'mail':
         // Numa app autónoma sem o Correio, o endereço segue para a app de correio do telefone.
         if (hasModule('mail')) nav('mail', 'compose', { to: t.to, subject: t.subject });
-        else Linking.openURL(`mailto:${encodeURIComponent(t.to)}${t.subject ? `?subject=${encodeURIComponent(t.subject)}` : ''}`).catch(() => alerta('Não foi possível abrir', 'O telefone não tem uma app de correio.'));
+        else Linking.openURL(`mailto:${encodeURIComponent(t.to)}${t.subject ? `?subject=${encodeURIComponent(t.subject)}` : ''}`).catch(() => alerta(tServicos('apps_externas.nao_foi_possivel_abrir'), tServicos('apps_externas.telefone_nao_tem_app')));
         return;
       case 'map':
         // Sem os Mapas no pacote, o local abre no OpenStreetMap, no visualizador da app.
@@ -84,7 +85,7 @@ export function ExternalAppProvider({ children }: { children: React.ReactNode })
         else nav(viewerModule(), 'pagina', { url: `https://www.openstreetmap.org/?mlat=${t.lat}&mlon=${t.lon}#map=16/${t.lat}/${t.lon}`, title: t.label });
         return;
       case 'system':
-        Linking.openURL(t.url).catch(() => alerta('Não foi possível abrir', 'O telefone não tem uma app para esta acção.'));
+        Linking.openURL(t.url).catch(() => alerta(tServicos('apps_externas.nao_foi_possivel_abrir'), tServicos('apps_externas.telefone_nao_tem_app_2')));
         return;
       case 'app':
         // Com versão web, abre dentro do NOTHING; só pergunta quando não há alternativa interna.
@@ -95,7 +96,7 @@ export function ExternalAppProvider({ children }: { children: React.ReactNode })
         setAsk({ url: t.url, scheme: t.scheme, fallback: t.fallback });
         return;
       default:
-        alerta('Ligação inválida', 'Este endereço não pode ser aberto. Confirme a ligação e tente de novo.');
+        alerta(tServicos('apps_externas.ligacao_invalida'), tServicos('apps_externas.este_endereco_nao_pode'));
     }
   }, []);
 
@@ -121,10 +122,10 @@ export function ExternalAppProvider({ children }: { children: React.ReactNode })
     let target = a.url;
     if (a.scheme === 'intent') {
       const { app } = fromIntent(a.url);
-      if (!app) { alerta('Ligação não suportada', 'Nenhuma app deste aparelho abre esta ligação.'); return; }
+      if (!app) { alerta(tServicos('apps_externas.ligacao_nao_suportada'), tServicos('apps_externas.nenhuma_app_deste_aparelho')); return; }
       target = app;
     }
-    if (!(await openUrl(target))) alerta('Ligação não suportada', 'Nenhuma app deste aparelho abre esta ligação.');
+    if (!(await openUrl(target))) alerta(tServicos('apps_externas.ligacao_nao_suportada'), tServicos('apps_externas.nenhuma_app_deste_aparelho'));
   };
   const stay = (a: AppAsk) => {
     setAsk(null);
@@ -147,36 +148,36 @@ export function ExternalAppProvider({ children }: { children: React.ReactNode })
     <Ctx.Provider value={value}>
       {children}
       <Modal visible={!!state} transparent animationType="fade" onRequestClose={close}>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={close} accessibilityLabel="Fechar" />
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={close} accessibilityLabel={tServicos('apps_externas.fechar')} />
         {state && (
           <View accessibilityViewIsModal style={sheet}>
             {head(state.app.name)}
-            <T>{`Pode ver este conteúdo aqui no NOTHING ou abri-lo na app ${state.app.name}.`}</T>
-            {state.availability === 'missing' && <T size={13} muted>{`O ${state.app.name} não está instalado. O NOTHING não instala apps por si.`}</T>}
+            <T>{tServicos('apps_externas.pode_ver_este_conteudo', { appName: state.app.name })}</T>
+            {state.availability === 'missing' && <T size={13} muted>{tServicos('apps_externas.nao_esta_instalado_nothing', { appName: state.app.name })}</T>}
             <View style={{ gap: 8, marginTop: 8 }}>
-              <Button kind="accent" label="Abrir no NOTHING" onPress={() => after(() => inside(state.req.webUrl, { title: state.req.title }))} />
+              <Button kind="accent" label={tServicos('apps_externas.abrir_nothing')} onPress={() => after(() => inside(state.req.webUrl, { title: state.req.title }))} />
               {state.req.alternative && <Button kind="ghost" label={state.req.alternative.label} onPress={() => after(state.req.alternative!.run)} />}
               {state.availability !== 'missing' && link && (
-                <Button kind="ghost" label={`Abrir na app ${state.app.name}`} onPress={() => after(async () => { if (!(await openUrl(link))) inside(state.req.webUrl, { title: state.req.title }); })} />
+                <Button kind="ghost" label={tServicos('apps_externas.abrir_app', { appName: state.app.name })} onPress={() => after(async () => { if (!(await openUrl(link))) inside(state.req.webUrl, { title: state.req.title }); })} />
               )}
               {state.availability === 'missing' && (
-                <Button kind="ghost" label={Platform.OS === 'android' && Ponto ? `Instalar na ${storeName()}` : `Instalar ${state.app.name}`}
+                <Button kind="ghost" label={Platform.OS === 'android' && Ponto ? tServicos('apps_externas.instalar', { v: storeName() }) : tServicos('apps_externas.instalar_2', { appName: state.app.name })}
                   onPress={() => after(() => (Platform.OS === 'android' && Ponto ? Ponto.openStore(state.app.androidPackage) : openUrl(storeUrl(state.app))))} />
               )}
-              <Button kind="ghost" label="Cancelar" onPress={close} />
+              <Button kind="ghost" label={tServicos('apps_externas.cancelar')} onPress={close} />
             </View>
           </View>
         )}
       </Modal>
       <Modal visible={!!ask} transparent animationType="fade" onRequestClose={() => { if (ask) stay(ask); }}>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={() => { if (ask) stay(ask); }} accessibilityLabel="Ficar no NOTHING" />
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={() => { if (ask) stay(ask); }} accessibilityLabel={tServicos('apps_externas.ficar_nothing')} />
         {ask && (
           <View accessibilityViewIsModal style={sheet}>
-            {head('Sair do NOTHING?')}
-            <T>{`Esta ligação quer abrir ${schemeLabel(ask.scheme)}. Nada abre fora do NOTHING sem a sua escolha.`}</T>
+            {head(tServicos('apps_externas.sair_nothing'))}
+            <T>{tServicos('apps_externas.esta_ligacao_quer_abrir', { v: schemeLabel(ask.scheme) })}</T>
             <View style={{ gap: 8, marginTop: 8 }}>
-              <Button kind="accent" label={ask.fallback ? 'Ver a página no NOTHING' : 'Ficar no NOTHING'} onPress={() => stay(ask)} />
-              <Button kind="ghost" label={ask.scheme === 'market' ? 'Abrir a loja de apps' : 'Abrir a outra app'} onPress={() => openApp(ask)} />
+              <Button kind="accent" label={ask.fallback ? tServicos('apps_externas.ver_pagina_nothing') : tServicos('apps_externas.ficar_nothing')} onPress={() => stay(ask)} />
+              <Button kind="ghost" label={ask.scheme === 'market' ? tServicos('apps_externas.abrir_loja_apps') : tServicos('apps_externas.abrir_outra_app')} onPress={() => openApp(ask)} />
             </View>
           </View>
         )}

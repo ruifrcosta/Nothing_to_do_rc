@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English of values/familia_strings.xml. docs/I18N.md -->
+<resources>
+    <string name="familia_guarda_label">Family: screen time limits</string>
+    <string name="familia_guarda_summary">Closes apps that are out of time, with the rules you accepted in the Family app.</string>
+    <string name="familia_guarda_desc">Applies the screen time limits and bedtime you accepted in the Family app. It only knows which app is in front; it does not read what you type, your messages or the screen, and does nothing on its own. When time runs out, it shows a screen with the reason and a button to ask for more time. You can turn it off here at any time.</string>
+    <string name="familia_servico_label">Family sharing</string>
+</resources>

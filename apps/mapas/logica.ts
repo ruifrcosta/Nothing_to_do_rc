@@ -1,3 +1,4 @@
+import { tMapas } from './i18n';
 /*
  * Lógica pura dos Mapas (testada em __tests__/mapas-logica.test.ts): modos de rota, durações, detalhes de um lugar
  * a partir das etiquetas do OpenStreetMap e lugares guardados.
@@ -7,7 +8,7 @@
 
 export type LatLon = { lat: number; lon: number };
 export type Modo = 'carro' | 'pe' | 'bicicleta';
-export const MODOS: [Modo, string][] = [['carro', 'Carro'], ['pe', 'A pé'], ['bicicleta', 'Bicicleta']];
+export const MODOS = (): [Modo, string][] => ([['carro', tMapas('logica.carro')], ['pe', tMapas('logica.pe')], ['bicicleta', tMapas('logica.bicicleta')]]);
 export const MODO_FRASE: Record<Modo, string> = { carro: 'de carro', pe: 'a pé', bicicleta: 'de bicicleta' };
 
 /**

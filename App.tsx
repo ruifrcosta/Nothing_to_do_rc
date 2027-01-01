@@ -31,6 +31,10 @@ import { SOLO } from '@nothing/core/solo';
 import { FICHEIROS_LETRA_PROPRIA } from '@nothing/core/temas/letraPropriaFicheiros';
 // Configuração inicial (launcher e apps autónomas): abre sozinha na primeira vez e a pedido dos botões Configurar.
 import { SetupHost } from '@nothing/services/setup/ui';
+// Languages (docs/I18N.md): the stored choice and the phone's language are read before the first screen.
+import { LanguageRemount, startI18n, tComum, useLanguage } from '@nothing/core/i18n';
+
+startI18n().catch(() => {});
 
 /**
  * Transição entre ecrãs: ao avançar, o novo ecrã entra 24 px da direita; ao voltar, da esquerda;
@@ -83,14 +87,14 @@ function ScreenFallback({ message, title, onRetry }: { message: string; title?: 
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {[0, 1, 2].map((i) => <View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === 2 ? theme.accent : theme.line }} />)}
       </View>
-      <Dot size={32} accessibilityRole="header">Esta app teve um erro</Dot>
-      <T muted>{title ? `${title} deixou de responder.` : 'Este ecrã deixou de responder.'} O erro ficou registado nas Definições, na secção de erros. Pode voltar ou tentar de novo.</T>
+      <Dot size={32} accessibilityRole="header">{tComum('erro.titulo')}</Dot>
+      <T muted>{`${title ? tComum('erro.app_parou', { app: title }) : tComum('erro.ecra_parou')} ${tComum('erro.registado')}`}</T>
       <View style={{ borderTopWidth: 1, borderColor: theme.line, paddingTop: 12 }}>
         <T size={13} muted selectable numberOfLines={4}>{message}</T>
       </View>
       <View style={{ gap: 10, marginTop: 8 }}>
-        <Button kind="accent" label="Tentar de novo" onPress={onRetry} />
-        <Button kind="ghost" label={closesApp ? (SOLO ? 'Voltar ao início' : 'Fechar a app') : depth > 1 ? 'Voltar' : 'Voltar ao início'} onPress={leave} />
+        <Button kind="accent" label={tComum('accao.tentar_de_novo')} onPress={onRetry} />
+        <Button kind="ghost" label={closesApp ? (SOLO ? tComum('erro.voltar_inicio') : tComum('erro.fechar_app')) : depth > 1 ? tComum('accao.voltar') : tComum('erro.voltar_inicio')} onPress={leave} />
       </View>
     </ScrollView>
   );
@@ -119,7 +123,7 @@ class Boundary extends React.Component<BoundaryProps, BoundaryState> {
 }
 
 const screenFallback = (title?: string) => (error: Error, retry: () => void) => (
-  <ScreenFallback message={error.message || 'Erro sem mensagem.'} title={title} onRetry={retry} />
+  <ScreenFallback message={error.message || tComum('erro.sem_mensagem')} title={title} onRetry={retry} />
 );
 
 type Enter = { ctx: string; motion: Motion; tick: number };
@@ -225,6 +229,8 @@ let backgroundStarted = false;
 
 function Shell() {
   const { theme } = useTheme();
+  // The language changes without a restart: the layers below are drawn again (LanguageRemount), the rest follows the hook.
+  useLanguage();
   const { route } = useNav();
   const nav = useNavState();
   // App numa tarefa própria do Android (docs/APPS-REAIS.md): como uma app autónoma, sem ecrã inicial nem camadas do
@@ -282,6 +288,7 @@ function Shell() {
       <StatusBar style={showWall || ownWall ? (wallLight ? 'dark' : 'light') : theme.mode === 'dark' ? 'light' : 'dark'} />
       {ownWall && <View pointerEvents="none" style={StyleSheet.absoluteFill}><Boundary moduleId="fundos"><FundoNoInicio /></Boundary></View>}
       <BlurTargetView ref={blurTarget as any} style={{ flex: 1, width: '100%', maxWidth: 1100, alignSelf: 'center' }}>
+        <LanguageRemount>
         {ctxs.map((ctx) => {
           const stack = stackOf(nav, ctx);
           const top = stack[stack.length - 1];
@@ -292,18 +299,19 @@ function Shell() {
               enter={active && activation.current.ctx === ctx ? activation.current : null} inner={active ? inner : 'none'} />
           );
         })}
+        </LanguageRemount>
       </BlurTargetView>
       <Boundary moduleId="leitor"><MiniPlayer /></Boundary>
       <Boundary moduleId="video"><FloatingVideo /></Boundary>
       {!bare && (
-        <>
+        <LanguageRemount>
           <Boundary moduleId="assistant"><ApiBridge /></Boundary>
           {!onHome && <Boundary moduleId="central"><CentralEdge /></Boundary>}
           <Boundary moduleId="central"><CentralHost /></Boundary>
           <Boundary moduleId="recentes"><Recents /></Boundary>
           <Boundary moduleId="ambientes"><ProfileVeil /></Boundary>
           <Boundary moduleId="agentes"><AgentHost /></Boundary>
-        </>
+        </LanguageRemount>
       )}
       {/* Por cima das apps e por baixo da abertura animada: o assistente aparece quando a abertura acaba. */}
       {rootApp === null && <Boundary moduleId="configuracao"><SetupHost /></Boundary>}
@@ -319,9 +327,9 @@ function Shell() {
 function RootFallback({ onRetry }: { onRetry: () => void }) {
   return (
     <View style={{ flex: 1, backgroundColor: '#0A0A0A', justifyContent: 'center', padding: 24, gap: 16 }}>
-      <T size={24} weight="700" style={{ color: '#FFFFFF' }}>Esta app teve um erro</T>
-      <T size={15} style={{ color: '#9A9A9A' }}>O erro ficou registado. Toque em Tentar de novo para voltar à app.</T>
-      <Button kind="accent" label="Tentar de novo" onPress={onRetry} />
+      <T size={24} weight="700" style={{ color: '#FFFFFF' }}>{tComum('erro.titulo')}</T>
+      <T size={15} style={{ color: '#9A9A9A' }}>{tComum('erro.registado_curto')}</T>
+      <Button kind="accent" label={tComum('accao.tentar_de_novo')} onPress={onRetry} />
     </View>
   );
 }

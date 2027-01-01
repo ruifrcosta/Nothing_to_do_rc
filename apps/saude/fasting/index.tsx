@@ -19,6 +19,7 @@ import { CareScreen, FastingSettings, HistoryScreen, PlansScreen, PointsScreen, 
 import { cancelFast, endFast, ensureFasting, moveStart, resyncNotifications, setPrefs, startFast, useFasting, type FastingState } from './store';
 import { Meter, StageRing, StartTimeSheet } from './ui';
 import { AccaoTopo } from '@nothing/services/ui-apps/topo';
+import { tSaude } from '../i18n';
 
 export { useNow } from './hooks';
 
@@ -33,7 +34,7 @@ function FastingHome() {
   const [saved, setSaved] = useState<Fast | null>(null);
   const plan = useMemo(() => planOf(s.plan, s.customH), [s.plan, s.customH]);
 
-  if (!s.ready) return <Screen title="Jejum"><Loading label="A abrir o jejum" /></Screen>;
+  if (!s.ready) return <Screen title={tSaude('fasting_index.jejum')}><Loading label={tSaude('fasting_index.abrir_jejum')} /></Screen>;
   if (!s.checked) return <SafetyScreen params={{}} />;
   if (!mayOfferPlans(s.flags)) return <CareScreen />;
 
@@ -47,11 +48,11 @@ function FastingHome() {
     const p = await permission();
     if (p === 'granted' || p === 'unavailable') { setPrefs({ notifAsked: true }); return; }
     alerta(
-      'Avisos das fases',
-      'O Jejum pode avisar quando entra numa nova fase e quando chega à meta. Os avisos são preparados no telefone, sem internet, e pode desligá-los nas definições do Jejum.',
+      tSaude('fasting_index.avisos_fases'),
+      tSaude('fasting_index.jejum_pode_avisar_quando'),
       [
-        { text: 'Agora não', style: 'cancel', onPress: () => setPrefs({ notifAsked: true }) },
-        { text: 'Permitir', onPress: async () => { setPrefs({ notifAsked: true }); if ((await askPermission()) === 'granted') resyncNotifications(); } },
+        { text: tSaude('fasting_index.agora_nao'), style: 'cancel', onPress: () => setPrefs({ notifAsked: true }) },
+        { text: tSaude('fasting_index.permitir'), onPress: async () => { setPrefs({ notifAsked: true }); if ((await askPermission()) === 'granted') resyncNotifications(); } },
       ],
     );
   };
@@ -68,21 +69,21 @@ function FastingHome() {
       if (isComplete(f)) learnFrom('saude', 'lido', `jejum ${f.plan}`, ['jejum']).catch(() => {});
     };
     if (live.reached) { done(); return; }
-    alerta('Terminar o jejum?', `Fez ${fmtHours(live.elapsedH)}. O jejum fica guardado com as horas feitas. Terminar antes da meta é sempre uma opção válida.`, [
-      { text: 'Continuar', style: 'cancel' }, { text: 'Terminar', onPress: done }, { text: 'Descartar', style: 'destructive', onPress: () => cancelFast() },
+    alerta(tSaude('fasting_index.terminar_jejum'), tSaude('fasting_index.fez_jejum_fica_guardado', { v: fmtHours(live.elapsedH) }), [
+      { text: tSaude('fasting_index.continuar'), style: 'cancel' }, { text: tSaude('fasting_index.terminar'), onPress: done }, { text: tSaude('fasting_index.descartar'), style: 'destructive', onPress: () => cancelFast() },
     ]);
   };
   const addWater = () => { water.add(250); tap(water.today < water.goal && water.today + 250 >= water.goal ? 'success' : 'light'); };
 
   return (
-    <Screen title="Jejum" subtitle={`Plano ${plan.name}`} right={<AccaoTopo icon="ajustes" label="Ajustes do jejum" onPress={() => go('fasting', 'definicoes')} />}>
+    <Screen title={tSaude('fasting_index.jejum')} subtitle={tSaude('fasting_index.plano', { planName: plan.name })} right={<AccaoTopo icon="ajustes" label={tSaude('fasting_index.ajustes_jejum')} onPress={() => go('fasting', 'definicoes')} />}>
       {saved && !a && (
         <Card style={{ gap: ESPACO.s }}>
-          <T size="legenda" muted weight="600">Jejum guardado</T>
+          <T size="legenda" muted weight="600">{tSaude('fasting_index.jejum_guardado')}</T>
           <T size="corpo" style={{ lineHeight: 23 }}>
-            {`${fmtHours((saved.end - saved.start) / 3600000)} de jejum${isComplete(saved) ? ', meta cumprida.' : '.'}${showPoints && fastPoints(saved) > 0 ? ` Mais ${fastPoints(saved)} pontos.` : ''}`}
+            {tSaude('fasting_index.jejum_2', { v: fmtHours((saved.end - saved.start) / 3600000), v2: isComplete(saved) ? tSaude('fasting_index.meta_cumprida') : '.', v3: showPoints && fastPoints(saved) > 0 ? tSaude('fasting_index.mais_pontos', { v: fastPoints(saved) }) : '' })}
           </T>
-          <T size="nota" muted>Termine com uma refeição equilibrada e sem pressa.</T>
+          <T size="nota" muted>{tSaude('fasting_index.termine_refeicao_equilibrada_sem')}</T>
         </Card>
       )}
 
@@ -91,14 +92,14 @@ function FastingHome() {
         onStart={() => start()} onFinish={finish} onEditStart={() => setEditStart(a ? 'move' : 'new')} onWater={addWater} />
 
       {a && sn && (
-        <Card onPress={() => go('fasting', 'fases')} accessibilityLabel={`Fase actual: ${sn.stage.title}. Ver todas as fases`} style={{ gap: ESPACO.s }}>
-          <T size="legenda" muted weight="600">{`Fase actual, desde as ${sn.stage.from} horas`}</T>
+        <Card onPress={() => go('fasting', 'fases')} accessibilityLabel={tSaude('fasting_index.fase_actual_ver_todas', { stageTitle: sn.stage.title })} style={{ gap: ESPACO.s }}>
+          <T size="legenda" muted weight="600">{tSaude('fasting_index.fase_actual_desde_horas', { from: sn.stage.from })}</T>
           <Dot size={22}>{sn.stage.title}</Dot>
           <T size="apoio" style={{ lineHeight: 22 }} numberOfLines={4}>{sn.stage.text}</T>
           <T size="nota" muted style={{ lineHeight: 19 }}>{sn.stage.tip}</T>
           {/* A fase seguinte só aparece se couber na meta: a app não incentiva prolongar o jejum. */}
           {sn.next && sn.nextAt && sn.next.from <= a.targetH && (
-            <T size="nota" muted>{`Fase seguinte: ${sn.next.title.toLowerCase()}, ${fmtWhen(sn.nextAt, now)}.`}</T>
+            <T size="nota" muted>{tSaude('fasting_index.fase_seguinte', { title: sn.next.title.toLowerCase(), v: fmtWhen(sn.nextAt, now) })}</T>
           )}
         </Card>
       )}
@@ -106,7 +107,7 @@ function FastingHome() {
       {rest ? <FastingRest s={s} water={water} plan={plan} now={now} showPoints={showPoints} onWater={addWater} /> : <View style={{ height: 480 }} />}
 
       <StartTimeSheet visible={editStart !== null} initial={editStart === 'move' && a ? a.start : Date.now() - 3600000}
-        title={editStart === 'move' ? 'Hora de início do jejum' : 'Quando começou o jejum?'}
+        title={editStart === 'move' ? tSaude('fasting_index.hora_inicio_jejum') : tSaude('fasting_index.quando_comecou_jejum')}
         onClose={() => setEditStart(null)}
         onPick={(ms) => { if (editStart === 'move') moveStart(ms); else start(ms); }} />
     </Screen>
@@ -123,30 +124,30 @@ const LiveCard = React.memo(function LiveCard({ active: a, plan, fiveTwoToday, w
   return (
     <Card style={{ alignItems: 'center', paddingVertical: ESPACO.xl }}>
       <StageRing value={sn ? sn.fraction : 0} targetH={a ? a.targetH : plan.fastHours}
-        label={sn ? `Jejum em curso: ${fmtHours(sn.elapsedH)} de ${a!.targetH} horas, fase ${sn.stage.title}` : 'Sem jejum em curso'}>
-        <T size="nota" muted>{sn ? (sn.reached ? 'Meta cumprida' : sn.stage.title) : 'Pronto para começar'}</T>
+        label={sn ? tSaude('fasting_index.jejum_curso_horas_fase', { v: fmtHours(sn.elapsedH), targetH: a!.targetH, stageTitle: sn.stage.title }) : tSaude('fasting_index.sem_jejum_curso')}>
+        <T size="nota" muted>{sn ? (sn.reached ? tSaude('fasting_index.meta_cumprida_2') : sn.stage.title) : tSaude('fasting_index.pronto_comecar')}</T>
         <Dot size={sn ? 38 : 34} style={{ fontVariant: ['tabular-nums'] }} accessibilityLiveRegion="none">{a ? fmtClock(now - a.start) : `${plan.fastHours} h`}</Dot>
-        <T size="nota" muted>{sn ? (sn.reached ? `mais ${fmtHours(sn.elapsedH - a!.targetH)} além da meta` : `faltam ${fmtHours(sn.remainingH)}`) : plan.id === '5:2' ? '5:2, dois dias por semana' : `${plan.eatHours} h para refeições`}</T>
+        <T size="nota" muted>{sn ? (sn.reached ? tSaude('fasting_index.mais_alem_meta', { v: fmtHours(sn.elapsedH - a!.targetH) }) : `faltam ${fmtHours(sn.remainingH)}`) : plan.id === '5:2' ? tSaude('fasting_index.5_2_dois_dias') : tSaude('fasting_index.h_refeicoes', { eatHours: plan.eatHours })}</T>
       </StageRing>
 
       {a && sn && (
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch', marginTop: ESPACO.l, paddingHorizontal: ESPACO.xs }}>
-          <View style={{ flex: 1 }}><T size="legenda" muted>Início</T><T size="apoio" weight="600">{fmtWhen(a.start, now)}</T></View>
-          <View style={{ flex: 1, alignItems: 'flex-end' }}><T size="legenda" muted>Meta</T><T size="apoio" weight="600">{fmtWhen(sn.goalAt, now)}</T></View>
+          <View style={{ flex: 1 }}><T size="legenda" muted>{tSaude('fasting_index.inicio')}</T><T size="apoio" weight="600">{fmtWhen(a.start, now)}</T></View>
+          <View style={{ flex: 1, alignItems: 'flex-end' }}><T size="legenda" muted>{tSaude('fasting_index.meta')}</T><T size="apoio" weight="600">{fmtWhen(sn.goalAt, now)}</T></View>
         </View>
       )}
 
       <View style={{ flexDirection: 'row', gap: ESPACO.s, marginTop: ESPACO.l, alignSelf: 'stretch' }}>
-        {a ? <Button kind="accent" label={sn?.reached ? 'Terminar jejum' : 'Terminar antes'} onPress={onFinish} style={{ flex: 1 }} />
-          : <Button kind="accent" label="Começar agora" onPress={onStart} style={{ flex: 1 }} />}
+        {a ? <Button kind="accent" label={sn?.reached ? tSaude('fasting_index.terminar_jejum_2') : tSaude('fasting_index.terminar_antes')} onPress={onFinish} style={{ flex: 1 }} />
+          : <Button kind="accent" label={tSaude('fasting_index.comecar_agora')} onPress={onStart} style={{ flex: 1 }} />}
       </View>
       <View style={{ flexDirection: 'row', gap: ESPACO.s, marginTop: ESPACO.m, flexWrap: 'wrap', justifyContent: 'center' }}>
-        <Chip label={a ? 'Editar início' : 'Já comecei mais cedo'} onPress={onEditStart} />
-        <Chip label="Água + 250 ml" onPress={onWater} />
+        <Chip label={a ? tSaude('fasting_index.editar_inicio') : tSaude('fasting_index.ja_comecei_mais_cedo')} onPress={onEditStart} />
+        <Chip label={tSaude('fasting_index.agua_250_ml')} onPress={onWater} />
       </View>
-      {fiveTwoToday && !a && <T size="nota" muted style={{ marginTop: ESPACO.m, textAlign: 'center' }}>Hoje é um dos seus dias de 5:2: cerca de um quarto da alimentação habitual.</T>}
+      {fiveTwoToday && !a && <T size="nota" muted style={{ marginTop: ESPACO.m, textAlign: 'center' }}>{tSaude('fasting_index.hoje_seus_dias_5')}</T>}
       {!a && win && (
-        <T size="nota" muted style={{ marginTop: ESPACO.m, textAlign: 'center' }}>{`Próxima janela sugerida: ${fmtWhen(win.start, now)} até ${fmtWhen(win.end, now)}.`}</T>
+        <T size="nota" muted style={{ marginTop: ESPACO.m, textAlign: 'center' }}>{tSaude('fasting_index.proxima_janela_sugerida_ate', { v: fmtWhen(win.start, now), v2: fmtWhen(win.end, now) })}</T>
       )}
     </Card>
   );
@@ -178,59 +179,59 @@ const FastingRest = React.memo(function FastingRest({ s, water, plan, now, showP
 
   return (
     <>
-      <SectionTitle>Hoje</SectionTitle>
+      <SectionTitle>{tSaude('fasting_index.hoje')}</SectionTitle>
       <Group>
-        <Line title="Água" subtitle={`${fmtMl(water.today)} de ${fmtMl(water.goal)}. Água não quebra o jejum.`} onPress={() => go('wellbeing', 'agua')}
-          right={<Chip label="+ 250 ml" onPress={onWater} />} />
+        <Line title={tSaude('fasting_index.agua')} subtitle={tSaude('fasting_index.agua_nao_quebra_jejum', { v: fmtMl(water.today), v2: fmtMl(water.goal) })} onPress={() => go('wellbeing', 'agua')}
+          right={<Chip label={tSaude('fasting_index.250_ml')} onPress={onWater} />} />
         {kcal.today !== null && (
-          <Line title="Calorias" subtitle={`Cerca de ${kcal.today} kcal em ${kcal.mealsToday} ${kcal.mealsToday === 1 ? 'refeição' : 'refeições'}, no diário das Calorias`} onPress={() => go('calories')} />
+          <Line title={tSaude('fasting_index.calorias')} subtitle={tSaude('fasting_index.cerca_kcal_diario_calorias', { today: kcal.today, mealsToday: kcal.mealsToday, v: kcal.mealsToday === 1 ? tSaude('fasting_index.refeicao') : tSaude('fasting_index.refeicoes') })} onPress={() => go('calories')} />
         )}
-        <Line last title="Peso" subtitle="Registo partilhado com o Treino e o Health Connect" onPress={hasModule('workout') ? () => go('workout', 'progresso', { tab: 'corpo' }) : undefined} />
+        <Line last title={tSaude('fasting_index.peso')} subtitle={tSaude('fasting_index.registo_partilhado_treino_health')} onPress={hasModule('workout') ? () => go('workout', 'progresso', { tab: 'corpo' }) : undefined} />
       </Group>
 
       {showPoints && (
-        <Card onPress={() => go('fasting', 'pontos')} accessibilityLabel={`Nível ${lv.level.name}, ${total} pontos. Ver pontos`} style={{ gap: ESPACO.m }}>
+        <Card onPress={() => go('fasting', 'pontos')} accessibilityLabel={tSaude('fasting_index.nivel_pontos_ver_pontos', { levelName: lv.level.name, total })} style={{ gap: ESPACO.m }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
             <View>
-              <T size="legenda" muted weight="600">Nível</T>
+              <T size="legenda" muted weight="600">{tSaude('fasting_index.nivel')}</T>
               <Dot size={24}>{lv.level.name}</Dot>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
               <T size="apoio" weight="600">{`${total} pontos`}</T>
-              <T size="legenda" muted>{`${weekPts} nos últimos 7 dias`}</T>
+              <T size="legenda" muted>{tSaude('fasting_index.nos_ultimos_7_dias', { weekPts })}</T>
             </View>
           </View>
-          <Meter value={lv.fraction} label={lv.next ? `Faltam ${lv.toNext} pontos para ${lv.next.name}` : 'Nível máximo'} />
-          <T size="legenda" muted>{lv.next ? `Faltam ${lv.toNext} pontos para ${lv.next.name}.` : 'Chegou ao nível mais alto.'}</T>
+          <Meter value={lv.fraction} label={lv.next ? tSaude('fasting_index.faltam_pontos', { toNext: lv.toNext, nextName: lv.next.name }) : tSaude('fasting_index.nivel_maximo')} />
+          <T size="legenda" muted>{lv.next ? tSaude('fasting_index.faltam_pontos_2', { toNext: lv.toNext, nextName: lv.next.name }) : tSaude('fasting_index.chegou_ao_nivel_mais')}</T>
         </Card>
       )}
 
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: ESPACO.xs }}>
-        {showPoints && <Stat value={`${seq} d`} label="sequência" accent />}
-        <Stat value={`${st30.completed}/${st30.count}`} label="cumpridos, 30 dias" />
-        <Stat value={st30.count ? fmtHours(st30.avgH) : '0 h'} label="média" />
+        {showPoints && <Stat value={`${seq} d`} label={tSaude('fasting_index.sequencia')} accent />}
+        <Stat value={`${st30.completed}/${st30.count}`} label={tSaude('fasting_index.cumpridos_30_dias')} />
+        <Stat value={st30.count ? fmtHours(st30.avgH) : '0 h'} label={tSaude('fasting_index.media')} />
       </View>
 
-      <SectionTitle action={<Button kind="text" size="s" label="Gráficos" onPress={() => go('fasting', 'historico')} />}>Últimos 7 dias</SectionTitle>
+      <SectionTitle action={<Button kind="text" size="s" label={tSaude('fasting_index.graficos')} onPress={() => go('fasting', 'historico')} />}>{tSaude('fasting_index.ultimos_7_dias')}</SectionTitle>
       <Bars data={bars} goal={plan.fastHours} format={(v) => fmtHours(v)} />
-      <T size="legenda" muted>Horas do maior jejum terminado em cada dia; hoje inclui o jejum em curso. A linha marca a meta do plano.</T>
+      <T size="legenda" muted>{tSaude('fasting_index.horas_maior_jejum_terminado')}</T>
 
       {!!insight && (
-        <Card onPress={() => go('fasting', 'treinador')} accessibilityLabel="Abrir Perguntar ao FDAIE">
-          <T size="legenda" muted weight="600">{s.insight?.day === day ? 'Análise do FDAIE' : 'Análise do seu histórico'}</T>
+        <Card onPress={() => go('fasting', 'treinador')} accessibilityLabel={tSaude('fasting_index.abrir_perguntar_ao_fdaie')}>
+          <T size="legenda" muted weight="600">{s.insight?.day === day ? tSaude('fasting_index.analise_fdaie') : tSaude('fasting_index.analise_seu_historico')}</T>
           <T size="apoio" style={{ marginTop: ESPACO.xs, lineHeight: 22 }}>{insight}</T>
         </Card>
       )}
 
-      <SectionTitle>Mais</SectionTitle>
+      <SectionTitle>{tSaude('fasting_index.mais')}</SectionTitle>
       <Group>
-        <Line title="Perguntar ao FDAIE" subtitle="Perguntas sobre o jejum em curso, com o modelo local, sem internet" onPress={() => go('fasting', 'treinador')} />
-        <Line title="Fases do jejum" subtitle="O que acontece no corpo, em termos gerais" onPress={() => go('fasting', 'fases')} />
-        <Line title="Histórico e gráficos" subtitle={s.history.length ? `${s.history.length} jejuns registados` : 'Ainda sem jejuns'} onPress={() => go('fasting', 'historico')} />
-        {showPoints && <Line title="Pontos e nível" subtitle="Resumo da semana e como se ganham pontos" onPress={() => go('fasting', 'pontos')} />}
-        <Line last title="Planos" subtitle={`${plan.name}: ${plan.hint}`} onPress={() => go('fasting', 'planos')} />
+        <Line title={tSaude('fasting_index.perguntar_ao_fdaie')} subtitle={tSaude('fasting_index.perguntas_sobre_jejum_curso')} onPress={() => go('fasting', 'treinador')} />
+        <Line title={tSaude('fasting_index.fases_jejum')} subtitle={tSaude('fasting_index.acontece_corpo_termos_gerais')} onPress={() => go('fasting', 'fases')} />
+        <Line title={tSaude('fasting_index.historico_graficos')} subtitle={s.history.length ? tSaude('fasting_index.jejuns_registados', { historyLength: s.history.length }) : tSaude('fasting_index.ainda_sem_jejuns')} onPress={() => go('fasting', 'historico')} />
+        {showPoints && <Line title={tSaude('fasting_index.pontos_nivel')} subtitle={tSaude('fasting_index.resumo_semana_como_ganham')} onPress={() => go('fasting', 'pontos')} />}
+        <Line last title={tSaude('fasting_index.planos')} subtitle={`${plan.name}: ${plan.hint}`} onPress={() => go('fasting', 'planos')} />
       </Group>
-      <T size="legenda" muted>Informação geral, não substitui aconselhamento médico. Se sentir tonturas, fraqueza ou mal-estar, termine o jejum.</T>
+      <T size="legenda" muted>{tSaude('fasting_index.informacao_geral_nao_substitui')}</T>
     </>
   );
 });
@@ -245,15 +246,16 @@ function FastingCard() {
   const sn = a ? snapshot(a, now) : null;
   return (
     <Card onPress={() => go('fasting')}>
-      <T size={12} muted weight="600">Jejum</T>
-      <Dot size={24} numberOfLines={1} style={{ marginTop: 4 }}>{sn ? fmtHours(sn.elapsedH) : `Plano ${planOf(s.plan, s.customH).name}`}</Dot>
-      <T size={13} muted numberOfLines={1}>{sn ? (sn.reached ? `Meta cumprida, ${sn.stage.title.toLowerCase()}` : `${sn.stage.title}, faltam ${fmtHours(sn.remainingH)}`) : 'Toque para começar'}</T>
+      <T size={12} muted weight="600">{tSaude('fasting_index.jejum')}</T>
+      <Dot size={24} numberOfLines={1} style={{ marginTop: 4 }}>{sn ? fmtHours(sn.elapsedH) : tSaude('fasting_index.plano_2', { name: planOf(s.plan, s.customH).name })}</Dot>
+      <T size={13} muted numberOfLines={1}>{sn ? (sn.reached ? tSaude('fasting_index.meta_cumprida_3', { title: sn.stage.title.toLowerCase() }) : tSaude('fasting_index.faltam', { stageTitle: sn.stage.title, v: fmtHours(sn.remainingH) })) : tSaude('fasting_index.toque_comecar')}</T>
     </Card>
   );
 }
 
 registerModule({
   id: 'fasting',
+  en: { title: "Fasting", tagline: "Intermittent fasting with phases, reminders, charts and FDAIE on the phone" },
   title: 'Jejum',
   glyph: 'J',
   tagline: 'Jejum intermitente com fases, avisos, gráficos e o FDAIE local',

@@ -8,6 +8,7 @@ import { load, save } from '@nothing/core/storage';
 import { currentVersion } from './system';
 import { flush, getConsent, onConsent, peekQueue, queueSize, setConsent, type Consent, type WireEvent } from '@nothing/core/telemetry';
 import { SLOW_SCREEN_MS, onPerf, perfSnapshot, watchFps, type PerfSnapshot } from '@nothing/core/perf';
+import { tLauncher } from './i18n';
 
 /*
  * Interface do diagnóstico: a pergunta única sobre os relatórios, as opções em Definições > Sobre >
@@ -67,14 +68,14 @@ function ConsentSheet() {
   return (
     <Sheet visible={open} onClose={() => setOpen(false)}>
       <View style={{ gap: 12 }}>
-        <Dot size={26} accessibilityRole="header">Enviar relatórios de erros?</Dot>
-        <T size={15}>Quando uma app do NOTHING falha ou fica lenta, o NOTHING pode enviar um relatório técnico ao programador para o problema ser corrigido.</T>
+        <Dot size={26} accessibilityRole="header">{tLauncher('diagnostico.enviar_relatorios_erros')}</Dot>
+        <T size={15}>{tLauncher('diagnostico.quando_app_nothing_falha')}</T>
         <T size={14} muted>{WHAT_IS_SENT}</T>
         <T size={14} muted>{WHAT_IS_NOT}</T>
         <T size={13} muted>{WHERE}</T>
         <View style={{ gap: 12, marginTop: 4 }}>
-          <Button kind="accent" label="Enviar" onPress={() => choose('sim')} />
-          <Button kind="ghost" label="Não enviar" onPress={() => choose('nao')} />
+          <Button kind="accent" label={tLauncher('diagnostico.enviar')} onPress={() => choose('sim')} />
+          <Button kind="ghost" label={tLauncher('diagnostico.nao_enviar')} onPress={() => choose('nao')} />
         </View>
       </View>
     </Sheet>
@@ -96,9 +97,9 @@ function PerfOverlay() {
   return (
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={[styles.overlay, { top: insets.top + 6, backgroundColor: theme.invert, borderColor: theme.line }]}>
-      <T size={11} style={{ color: theme.onInvert }}>{`Fotogramas/s ${s.fps ?? '...'}`}</T>
-      <T size={11} style={{ color: theme.onInvert }}>{`Bloqueios ${s.stalls}${s.worstStallMs ? ` (máx. ${s.worstStallMs} ms)` : ''}`}</T>
-      <T size={11} style={{ color: slow ? theme.accent : theme.onInvert }}>{`Ecrã ${s.lastRenderMs != null ? `${s.lastRenderMs} ms` : '...'}`}</T>
+      <T size={11} style={{ color: theme.onInvert }}>{tLauncher('diagnostico.fotogramas_s', { v: s.fps ?? '...' })}</T>
+      <T size={11} style={{ color: theme.onInvert }}>{tLauncher('diagnostico.bloqueios', { stalls: s.stalls, v: s.worstStallMs ? tLauncher('diagnostico.max_ms', { worstStallMs: s.worstStallMs }) : '' })}</T>
+      <T size={11} style={{ color: slow ? theme.accent : theme.onInvert }}>{tLauncher('diagnostico.ecra', { v: s.lastRenderMs != null ? `${s.lastRenderMs} ms` : '...' })}</T>
       <T size={10} style={{ color: theme.onInvert, opacity: 0.7 }} numberOfLines={1}>{s.screen}</T>
     </View>
   );
@@ -139,14 +140,14 @@ export function DiagSettings() {
   useEffect(() => { refresh(); load<boolean>(DEV_KEY, false).then((d) => setDev(!!d)).catch(() => {}); }, [refresh]);
 
   const sendNow = async () => {
-    if (consent !== 'sim') { setMsg('Os relatórios estão desligados. Escolha Enviar acima para os ligar.'); return; }
+    if (consent !== 'sim') { setMsg(tLauncher('diagnostico.relatorios_estao_desligados_escolha')); return; }
     setBusy(true);
     setMsg(null);
     try {
       const r = await flush();
-      setMsg(r.error ?? (r.sent ? `Enviados ${r.sent} ${r.sent === 1 ? 'relatório' : 'relatórios'}.` : 'Não havia relatórios por enviar.'));
+      setMsg(r.error ?? (r.sent ? tLauncher('diagnostico.enviados', { sent: r.sent, v: r.sent === 1 ? tLauncher('diagnostico.relatorio') : tLauncher('diagnostico.relatorios') }) : tLauncher('diagnostico.nao_havia_relatorios_enviar')));
     } catch {
-      setMsg('Não foi possível enviar agora. Tente de novo dentro de momentos.');
+      setMsg(tLauncher('diagnostico.nao_foi_possivel_enviar'));
     } finally {
       setBusy(false);
       refresh();
@@ -165,42 +166,42 @@ export function DiagSettings() {
       save(DEV_KEY, next);
       if (!next) setOverlay(false);
       tap('success');
-      setMsg(next ? 'Opções de programador ligadas.' : 'Opções de programador desligadas.');
+      setMsg(next ? tLauncher('diagnostico.opcoes_programador_ligadas') : tLauncher('diagnostico.opcoes_programador_desligadas'));
     } else if (t.n >= 4) {
-      setMsg(`Faltam ${7 - t.n} toques para ${dev ? 'desligar' : 'ligar'} as opções de programador.`);
+      setMsg(tLauncher('diagnostico.faltam_toques_opcoes_programador', { v: 7 - t.n, v2: dev ? 'desligar' : 'ligar' }));
     }
   };
 
   return (
     <>
-      <SectionTitle>Relatórios para o programador</SectionTitle>
+      <SectionTitle>{tLauncher('diagnostico.relatorios_programador')}</SectionTitle>
       <T size={14} muted>{WHAT_IS_SENT}</T>
       <T size={14} muted>{WHAT_IS_NOT}</T>
       <Chips>
-        <Chip label="Enviar" active={consent === 'sim'} onPress={() => { setConsent('sim').catch(() => {}); setMsg(null); }} />
-        <Chip label="Não enviar" active={consent === 'nao'} onPress={() => { setConsent('nao').catch(() => {}); setMsg(null); }} />
+        <Chip label={tLauncher('diagnostico.enviar')} active={consent === 'sim'} onPress={() => { setConsent('sim').catch(() => {}); setMsg(null); }} />
+        <Chip label={tLauncher('diagnostico.nao_enviar')} active={consent === 'nao'} onPress={() => { setConsent('nao').catch(() => {}); setMsg(null); }} />
       </Chips>
-      <T size={13} muted>{size == null ? '' : size === 0 ? 'Sem relatórios à espera de envio.' : `${size} ${size === 1 ? 'relatório guardado' : 'relatórios guardados'} neste telefone${consent === 'sim' ? ', à espera de envio' : ''}.`}</T>
-      <Row title="Ver o que seria enviado" subtitle="Os últimos 20 relatórios, tal como saem do telefone" onPress={() => { peekQueue(20).then(setPreview).catch(() => setPreview([])); }} />
-      <Row title={busy ? 'A enviar...' : 'Enviar agora'} subtitle={consent === 'sim' ? 'Envia já os relatórios guardados' : 'Disponível com os relatórios ligados'} onPress={busy ? undefined : sendNow} />
+      <T size={13} muted>{size == null ? '' : size === 0 ? tLauncher('diagnostico.sem_relatorios_espera_envio') : tLauncher('diagnostico.neste_telefone', { size, v: size === 1 ? tLauncher('diagnostico.relatorio_guardado') : tLauncher('diagnostico.relatorios_guardados'), v2: consent === 'sim' ? tLauncher('diagnostico.espera_envio') : '' })}</T>
+      <Row title={tLauncher('diagnostico.ver_seria_enviado')} subtitle={tLauncher('diagnostico.ultimos_20_relatorios_tal')} onPress={() => { peekQueue(20).then(setPreview).catch(() => setPreview([])); }} />
+      <Row title={busy ? tLauncher('diagnostico.enviar_2') : tLauncher('diagnostico.enviar_agora')} subtitle={consent === 'sim' ? tLauncher('diagnostico.envia_ja_relatorios_guardados') : tLauncher('diagnostico.disponivel_relatorios_ligados')} onPress={busy ? undefined : sendNow} />
       {msg && <T size={13} muted>{msg}</T>}
-      <Pressable onPress={tapVersion} accessibilityRole="button" accessibilityLabel="Versão do NOTHING" style={{ minHeight: 44, justifyContent: 'center' }}>
-        <T size={13} muted>{v ? `Versão ${v.name} (compilação ${v.code})` : 'Versão sem leitura'}</T>
+      <Pressable onPress={tapVersion} accessibilityRole="button" accessibilityLabel={tLauncher('diagnostico.versao_nothing')} style={{ minHeight: 44, justifyContent: 'center' }}>
+        <T size={13} muted>{v ? tLauncher('diagnostico.versao_compilacao', { vName: v.name, code: v.code }) : tLauncher('diagnostico.versao_sem_leitura')}</T>
       </Pressable>
       {dev && (
         <>
-          <SectionTitle>Programador</SectionTitle>
-          <T size={14} muted>Camada por cima de todas as apps com os fotogramas por segundo, os bloqueios do JavaScript e o tempo de abertura do último ecrã.</T>
+          <SectionTitle>{tLauncher('diagnostico.programador')}</SectionTitle>
+          <T size={14} muted>{tLauncher('diagnostico.camada_cima_todas_apps')}</T>
           <Chips>
-            <Chip label="Camada ligada" active={overlay} onPress={() => setOverlay(true)} />
-            <Chip label="Camada desligada" active={!overlay} onPress={() => setOverlay(false)} />
+            <Chip label={tLauncher('diagnostico.camada_ligada')} active={overlay} onPress={() => setOverlay(true)} />
+            <Chip label={tLauncher('diagnostico.camada_desligada')} active={!overlay} onPress={() => setOverlay(false)} />
           </Chips>
         </>
       )}
       <Sheet visible={preview !== null} onClose={() => setPreview(null)}>
         <View style={{ gap: 12 }}>
-          <Dot size={22} accessibilityRole="header">O que seria enviado</Dot>
-          {preview && !preview.length && <T size={14} muted>A fila está vazia.</T>}
+          <Dot size={22} accessibilityRole="header">{tLauncher('diagnostico.seria_enviado')}</Dot>
+          {preview && !preview.length && <T size={14} muted>{tLauncher('diagnostico.fila_esta_vazia')}</T>}
           <ScrollView style={{ maxHeight: 460 }}>
             {(preview ?? []).map((e, i) => (
               <View key={`${i}:${String(e.data?.at ?? '')}`} style={{ paddingVertical: 12, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: theme.line, gap: 4 }}>
@@ -209,7 +210,7 @@ export function DiagSettings() {
               </View>
             ))}
           </ScrollView>
-          <Button kind="ghost" label="Fechar" onPress={() => setPreview(null)} />
+          <Button kind="ghost" label={tLauncher('diagnostico.fechar')} onPress={() => setPreview(null)} />
         </View>
       </Sheet>
     </>

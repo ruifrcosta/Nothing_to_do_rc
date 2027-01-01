@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useTheme } from '@nothing/core/theme';
 import { T, tap } from '@nothing/ui/componentes';
+import { tServicos } from './i18n';
 
 /** Aviso curto depois de apagar alguma coisa, com botão para desfazer durante alguns segundos. */
 export function useUndo(ms = 5000) {
@@ -21,9 +22,9 @@ export function useUndo(ms = 5000) {
       <T size={14} style={{ flex: 1, color: theme.onInvert }}>{u.label}</T>
       <Pressable
         onPress={() => { tap('select'); clearTimeout(timer.current); u.restore(); setU(null); }}
-        accessibilityRole="button" accessibilityLabel="Desfazer" hitSlop={8}
+        accessibilityRole="button" accessibilityLabel={tServicos('desfazer.desfazer')} hitSlop={8}
         style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' }}>
-        <T size={15} weight="700" style={{ color: theme.accent }}>Desfazer</T>
+        <T size={15} weight="700" style={{ color: theme.accent }}>{tServicos('desfazer.desfazer')}</T>
       </Pressable>
     </View>
   ) : null;

@@ -10,6 +10,7 @@ import { Button, Card, Chip, Chips, Dot, EmptyState, Row, Screen, SectionTitle, 
 import { KeyboardScreen } from './keyboardSettings';
 import { CentroScreen } from '../../centroProprio';
 import { PersonalizarScreen } from '../../personalizar';
+import { tLauncher } from '../../i18n';
 
 const WIDGETS = [
   { id: 'clock', name: 'relógio' },
@@ -80,38 +81,38 @@ function PontoClassico() {
     setBusy(true);
     const done: string[] = [];
     try {
-      setStatus('A aplicar os fundos');
-      if (await Ponto.applyWallpapers(dark, style)) done.push('Fundos de bloqueio e início');
+      setStatus(tLauncher('ponto.aplicar_fundos'));
+      if (await Ponto.applyWallpapers(dark, style)) done.push(tLauncher('ponto.fundos_bloqueio_inicio'));
       Ponto.setWidgetTheme(dark);
 
       if (!isDefaultLauncher()) {
-        const v = await askUser({ title: 'Escolha o NOTHING', body: 'O Android não deixa nenhuma app mudar o ecrã inicial sozinha. Vou abrir a definição: escolha NOTHING e volte aqui. O botão de início passa a abrir o NOTHING, com as suas apps e as do NOTHING.', choices: [{ label: 'Abrir', value: 'go' }, { label: 'Saltar', value: 'skip', kind: 'ghost' }] });
-        if (v === 'go' && openHomeSettings() !== 'none') { await waitReturn(); if (isDefaultLauncher()) done.push('Ecrã inicial: NOTHING'); }
+        const v = await askUser({ get title() { return tLauncher('ponto.escolha_nothing'); }, body: tLauncher('ponto.android_nao_deixa_nenhuma'), choices: [{ get label() { return tLauncher('ponto.abrir'); }, value: 'go' }, { get label() { return tLauncher('ponto.saltar'); }, value: 'skip', kind: 'ghost' }] });
+        if (v === 'go' && openHomeSettings() !== 'none') { await waitReturn(); if (isDefaultLauncher()) done.push(tLauncher('ponto.ecra_inicial_nothing')); }
       } else {
-        done.push('Ecrã inicial: NOTHING');
+        done.push(tLauncher('ponto.ecra_inicial_nothing'));
       }
       await setMono(true);
-      done.push('Ícones das apps em monocromático');
+      done.push(tLauncher('ponto.icones_apps_monocromatico'));
 
       if (!isDefaultLauncher() && Ponto.canPinWidgets()) {
-        const v = await askUser({ title: 'Adicionar 5 widgets', body: 'Relógio, leitor, semana, bateria e pesquisa. O ecrã inicial mostra uma janela para cada um: toque em Adicionar.', choices: [{ label: 'Começar', value: 'go' }, { label: 'Saltar', value: 'skip', kind: 'ghost' }] });
+        const v = await askUser({ get title() { return tLauncher('ponto.adicionar_5_widgets'); }, body: tLauncher('ponto.relogio_leitor_semana_bateria'), choices: [{ get label() { return tLauncher('ponto.comecar'); }, value: 'go' }, { get label() { return tLauncher('ponto.saltar'); }, value: 'skip', kind: 'ghost' }] });
         if (v === 'go') {
           for (const w of WIDGETS) {
-            setStatus(`Widget: ${w.name}`);
-            if (Ponto.pinWidget(w.id)) { await waitReturn(); done.push(`Widget ${w.name}`); }
+            setStatus(tLauncher('ponto.widget', { wName: w.name }));
+            if (Ponto.pinWidget(w.id)) { await waitReturn(); done.push(tLauncher('ponto.widget_2', { wName: w.name })); }
           }
         }
       } else if (!isDefaultLauncher()) {
-        done.push('Widgets: toque sem largar no ecrã inicial, Widgets, NOTHING');
+        done.push(tLauncher('ponto.widgets_toque_sem_largar'));
       }
 
       if (!Ponto.hasMediaAccess()) {
-        const v = await askUser({ title: 'Ligar o leitor de música', body: 'Para o widget mostrar título, artista e capa, o Android pede que dês acesso às notificações. Só é lida a música que está a tocar. Sem acesso, os botões funcionam na mesma.', choices: [{ label: 'Abrir definição', value: 'go' }, { label: 'Saltar', value: 'skip', kind: 'ghost' }] });
-        if (v === 'go' && Ponto.openMediaAccess()) { await waitReturn(); done.push('Acesso do leitor de música'); }
+        const v = await askUser({ get title() { return tLauncher('ponto.ligar_leitor_musica'); }, body: tLauncher('ponto.widget_mostrar_titulo_artista'), choices: [{ get label() { return tLauncher('ponto.abrir_definicao'); }, value: 'go' }, { get label() { return tLauncher('ponto.saltar'); }, value: 'skip', kind: 'ghost' }] });
+        if (v === 'go' && Ponto.openMediaAccess()) { await waitReturn(); done.push(tLauncher('ponto.acesso_leitor_musica')); }
       }
 
-      setStatus('Tema aplicado.');
-      await askUser({ title: 'Tema Ponto aplicado', body: done.map((d) => `- ${d}`).join('\n') || 'Nada foi alterado.', choices: [{ label: 'Fechar', value: 'ok' }] });
+      setStatus(tLauncher('ponto.tema_aplicado'));
+      await askUser({ get title() { return tLauncher('ponto.tema_ponto_aplicado'); }, body: done.map((d) => `- ${d}`).join('\n') || tLauncher('ponto.nada_foi_alterado'), choices: [{ get label() { return tLauncher('ponto.fechar'); }, value: 'ok' }] });
     } finally {
       setBusy(false);
       setWaiting(false);
@@ -123,37 +124,37 @@ function PontoClassico() {
   const [lockImg, homeImg] = PREVIEW[style][t];
 
   return (
-    <Screen title="Tema Ponto" subtitle="Fundos em pontos, ícones e widgets do Android, para quem usa outro ecrã inicial">
-      {!Ponto ? <EmptyState title="Só no Android" hint="Os fundos e os widgets do Android são aplicados pela app instalada no telefone." /> : <>
-      <SectionTitle>Tema Ponto clássico</SectionTitle>
+    <Screen title={tLauncher('ponto.tema_ponto')} subtitle={tLauncher('ponto.fundos_pontos_icones_widgets')}>
+      {!Ponto ? <EmptyState title={tLauncher('ponto.so_android')} hint={tLauncher('ponto.fundos_widgets_android_sao')} /> : <>
+      <SectionTitle>{tLauncher('ponto.tema_ponto_classico')}</SectionTitle>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         {[lockImg, homeImg].map((src, i) => (
-          <Image key={i} source={src} accessibilityLabel={i ? 'Fundo do ecrã inicial' : 'Fundo do ecrã de bloqueio'} style={{ flex: 1, aspectRatio: 1080 / 2340, borderRadius: 22, borderWidth: 1, borderColor: theme.line }} />
+          <Image key={i} source={src} accessibilityLabel={i ? tLauncher('ponto.fundo_ecra_inicial') : tLauncher('ponto.fundo_ecra_bloqueio')} style={{ flex: 1, aspectRatio: 1080 / 2340, borderRadius: 22, borderWidth: 1, borderColor: theme.line }} />
         ))}
       </View>
       <Chips>
-        <Chip label="Escuro" active={dark} onPress={() => choose(true)} />
-        <Chip label="Claro" active={!dark} onPress={() => choose(false)} />
+        <Chip label={tLauncher('ponto.escuro')} active={dark} onPress={() => choose(true)} />
+        <Chip label={tLauncher('ponto.claro')} active={!dark} onPress={() => choose(false)} />
       </Chips>
       <Chips>
-        <Chip label="Grelha" active={style === 'grelha'} onPress={() => pick('grelha')} />
-        <Chip label="Horizonte" active={style === 'horizonte'} onPress={() => pick('horizonte')} />
+        <Chip label={tLauncher('ponto.grelha')} active={style === 'grelha'} onPress={() => pick('grelha')} />
+        <Chip label={tLauncher('ponto.horizonte')} active={style === 'horizonte'} onPress={() => pick('horizonte')} />
       </Chips>
-      <Button kind="accent" label={busy ? 'A aplicar' : 'Aplicar tudo'} onPress={runAll} disabled={busy} />
-      {waiting && <Button kind="ghost" label="Continuar" onPress={() => resume.current()} />}
+      <Button kind="accent" label={busy ? tLauncher('ponto.aplicar') : tLauncher('ponto.aplicar_tudo')} onPress={runAll} disabled={busy} />
+      {waiting && <Button kind="ghost" label={tLauncher('ponto.continuar')} onPress={() => resume.current()} />}
 
-      <SectionTitle>Um passo de cada vez</SectionTitle>
-      <Row title="Aplicar fundos de ecrã" subtitle="bloqueio e início, sem confirmação" onPress={async () => flash((await Ponto!.applyWallpapers(dark, style)) ? 'Fundos aplicados.' : 'Não consegui aplicar os fundos.')} />
-      <Row title="Escolher o ecrã inicial" subtitle="o Android pede que escolha o NOTHING" onPress={() => openHomeSettings()} />
-      <Row title="Ícones em monocromático" subtitle="aplica-se às apps do ecrã inicial NOTHING" onPress={async () => { await setMono(true); flash('Ícones em monocromático.'); }} />
-      {WIDGETS.map((w) => <Row key={w.id} title={`Adicionar widget: ${w.name}`} subtitle="o ecrã inicial pede para confirmar" onPress={() => Ponto!.pinWidget(w.id)} />)}
-      <Row title="Ligar o leitor de música" subtitle="acesso às notificações para título e capa" onPress={() => Ponto!.openMediaAccess()} />
-      <Row title="Fundo do WhatsApp" subtitle="guarda em Imagens, Ponto" onPress={() => flash(Ponto!.saveWhatsappWallpaper(dark) ? 'Guardado em Imagens, Ponto. No WhatsApp: Definições, Conversas, Fundo da conversa, As minhas fotos.' : 'Não consegui guardar o fundo.')} />
-      <Row title="Animações mais rápidas" subtitle="opções de programador, escalas em 0,5x" onPress={() => Ponto!.openDevOptions()} />
+      <SectionTitle>{tLauncher('ponto.passo_cada_vez')}</SectionTitle>
+      <Row title={tLauncher('ponto.aplicar_fundos_ecra')} subtitle={tLauncher('ponto.bloqueio_inicio_sem_confirmacao')} onPress={async () => flash((await Ponto!.applyWallpapers(dark, style)) ? tLauncher('ponto.fundos_aplicados') : tLauncher('ponto.nao_consegui_aplicar_fundos'))} />
+      <Row title={tLauncher('ponto.escolher_ecra_inicial')} subtitle={tLauncher('ponto.android_pede_escolha_nothing')} onPress={() => openHomeSettings()} />
+      <Row title={tLauncher('ponto.icones_monocromatico')} subtitle={tLauncher('ponto.aplica_apps_ecra_inicial')} onPress={async () => { await setMono(true); flash(tLauncher('ponto.icones_monocromatico_2')); }} />
+      {WIDGETS.map((w) => <Row key={w.id} title={tLauncher('ponto.adicionar_widget', { wName: w.name })} subtitle={tLauncher('ponto.ecra_inicial_pede_confirmar')} onPress={() => Ponto!.pinWidget(w.id)} />)}
+      <Row title={tLauncher('ponto.ligar_leitor_musica')} subtitle={tLauncher('ponto.acesso_notificacoes_titulo_capa')} onPress={() => Ponto!.openMediaAccess()} />
+      <Row title={tLauncher('ponto.fundo_whatsapp')} subtitle={tLauncher('ponto.guarda_imagens_ponto')} onPress={() => flash(Ponto!.saveWhatsappWallpaper(dark) ? tLauncher('ponto.guardado_imagens_ponto_whatsapp') : tLauncher('ponto.nao_consegui_guardar_fundo'))} />
+      <Row title={tLauncher('ponto.animacoes_mais_rapidas')} subtitle={tLauncher('ponto.opcoes_programador_escalas_0')} onPress={() => Ponto!.openDevOptions()} />
 
-      <SectionTitle>O que o Android pede para confirmar</SectionTitle>
+      <SectionTitle>{tLauncher('ponto.android_pede_confirmar')}</SectionTitle>
       <Card>
-        <T size={14} muted>{`1. Escolher o NOTHING como ecrã inicial.\n2. Dar acesso às notificações, para o leitor mostrar título e capa.\n3. Com outro ecrã inicial: adicionar cada widget, na janela que esse ecrã mostra.\nOs temas, os fundos e os ícones aplicam-se sem confirmação e sem outras apps.`}</T>
+        <T size={14} muted>{tLauncher('ponto.1_escolher_nothing_como')}</T>
       </Card>
       </>}
 
@@ -176,15 +177,16 @@ function PontoClassico() {
 function PontoCard() {
   const { go } = useNav();
   return (
-    <Card onPress={() => go('ponto')} accessibilityLabel="Abrir o Personalizar">
-      <Dot size={22}>Personalizar</Dot>
-      <T size={14} muted style={{ marginTop: 6 }}>Estilo, cores, letra, fundo, ícones, widgets e disposição, com pré-visualização.</T>
+    <Card onPress={() => go('ponto')} accessibilityLabel={tLauncher('ponto.abrir_personalizar')}>
+      <Dot size={22}>{tLauncher('ponto.personalizar')}</Dot>
+      <T size={14} muted style={{ marginTop: 6 }}>{tLauncher('ponto.estilo_cores_letra_fundo')}</T>
     </Card>
   );
 }
 
 registerModule({
   id: 'ponto',
+  en: { title: "Personalise", tagline: "Style, colours, font, wallpaper, icons, widgets, layout, keyboard and centre in one place" },
   // O id continua 'ponto' para as ligações antigas (go('ponto'), atalhos, agente) chegarem ao Personalizar.
   title: 'Personalizar',
   glyph: 'P',

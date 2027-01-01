@@ -4,6 +4,7 @@ import { useTheme } from '@nothing/core/theme';
 import { IconButton } from './BotaoIcone';
 import { T } from './Texto';
 
+import { tUi } from '../i18n';
 export type PassoProps = {
   value: number;
   onChange: (v: number) => void;
@@ -38,12 +39,12 @@ export function Stepper({ value, onChange, min = 0, max = 9999, step = 1, label,
       accessible accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ min, max, now: value, text: `${format(value)}${unit ? ` ${unit}` : ''}` }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={(e) => set(value + (e.nativeEvent.actionName === 'increment' ? step : -step))}>
-      <IconButton label={`Menos ${label.toLowerCase()}`} haptic="select" disabled={value <= min} onPress={() => set(value - step)}><Sinal color={theme.ink} /></IconButton>
+      <IconButton label={tUi('passo.menos', { label: label.toLowerCase() })} haptic="select" disabled={value <= min} onPress={() => set(value - step)}><Sinal color={theme.ink} /></IconButton>
       <View style={{ minWidth: 64, alignItems: 'center' }}>
         <T size="titulo" weight="700" style={{ fontVariant: ['tabular-nums'] }}>{format(value)}</T>
         {!!unit && <T size="legenda" muted>{unit}</T>}
       </View>
-      <IconButton label={`Mais ${label.toLowerCase()}`} haptic="select" disabled={value >= max} onPress={() => set(value + step)}><Sinal plus color={theme.ink} /></IconButton>
+      <IconButton label={tUi('passo.mais', { label: label.toLowerCase() })} haptic="select" disabled={value >= max} onPress={() => set(value + step)}><Sinal plus color={theme.ink} /></IconButton>
     </View>
   );
 }

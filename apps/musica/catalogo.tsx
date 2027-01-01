@@ -16,6 +16,8 @@ import { setRadioStarter, TrackRows } from './library';
 import {
   downloadMany, exportToMusic, pauseDownload, redownload, removeDownload, resumeDownload, retryDownload, setDownloadSettings, useDownloads, withLocal,
 } from './downloads';
+import { tMusica } from './i18n';
+import { formatNumber } from '@nothing/core/i18n';
 
 /*
  * Catálogo completo de música aberta: explorar por género e estado de espírito, tops, colecções do Internet Archive,
@@ -56,7 +58,7 @@ export function usePaged<T extends { id: string }>(load: (cursor?: string) => Pr
       setStatus('ready');
     } catch (e: any) {
       if (id !== run.current) return;
-      setError(e?.message ?? 'As fontes não responderam.');
+      setError(e?.message ?? tMusica('catalogo.fontes_nao_responderam'));
       setStatus('error');
     } finally { busy.current = false; }
   }, deps); // eslint-disable-line react-hooks/exhaustive-deps
@@ -69,10 +71,10 @@ export function usePaged<T extends { id: string }>(load: (cursor?: string) => Pr
 }
 
 function MoreFooter<T>({ p, label = 'Mostrar mais' }: { p: Paged<T>; label?: string }) {
-  if (p.status === 'loading') return <Loading label={p.items.length ? 'A carregar mais' : 'A carregar'} />;
-  if (p.status === 'error') return <ErrorState message={`${p.error ?? ''} Verifique a ligação e tente de novo.`} onRetry={p.items.length ? p.more : p.reload} />;
-  if (p.hasMore) return <Button kind="ghost" label={p.total ? `${label}, ${p.items.length} de ${p.total.toLocaleString('pt-PT')}` : label} onPress={p.more} />;
-  if (p.items.length) return <T size={13} muted style={{ textAlign: 'center' }}>{`Fim da lista, ${p.items.length} resultados.`}</T>;
+  if (p.status === 'loading') return <Loading label={p.items.length ? tMusica('catalogo.carregar_mais') : tMusica('catalogo.carregar')} />;
+  if (p.status === 'error') return <ErrorState message={tMusica('catalogo.verifique_ligacao_tente_novo', { v: p.error ?? '' })} onRetry={p.items.length ? p.more : p.reload} />;
+  if (p.hasMore) return <Button kind="ghost" label={p.total ? tMusica('catalogo.de', { label, itemsLength: p.items.length, total: formatNumber(p.total) }) : label} onPress={p.more} />;
+  if (p.items.length) return <T size={13} muted style={{ textAlign: 'center' }}>{tMusica('catalogo.fim_lista_resultados', { itemsLength: p.items.length })}</T>;
   return null;
 }
 
@@ -119,31 +121,30 @@ export function ExploreScreen() {
   const [allGenres, setAllGenres] = useState(false);
   const genres = allGenres ? GENRES : GENRES.slice(0, 8);
   return (
-    <Screen title="Explorar" onRefresh={tops.reload} refreshing={false}>
-      <T size={14} muted>Todo o catálogo de música aberta: Audius, Jamendo, ccMixter, Internet Archive e LibriVox. Cada faixa mostra a licença; as que a licença deixa guardar podem ficar no telefone.</T>
+    <Screen title={tMusica('catalogo.explorar')} onRefresh={tops.reload} refreshing={false}>
+      <T size={14} muted>{tMusica('catalogo.todo_catalogo_musica_aberta')}</T>
 
-      <SectionTitle>Estados de espírito</SectionTitle>
+      <SectionTitle>{tMusica('catalogo.estados_espirito')}</SectionTitle>
       <Chips>{MOODS.map((m) => <Chip key={m.id} label={m.label} onPress={() => go('audio', 'cgenero', { mood: m.id })} />)}</Chips>
 
-      <SectionTitle action={<Button kind="ghost" label={allGenres ? 'Menos' : 'Todos'} onPress={() => setAllGenres(!allGenres)} style={{ minHeight: 36, paddingHorizontal: 16 }} />}>Géneros</SectionTitle>
-      <Grid>{genres.map((g) => <GenreTile key={g.id} label={g.label} hint={g.luso ? 'Lusofonia' : undefined} onPress={() => go('audio', 'cgenero', { genre: g.id })} />)}</Grid>
+      <SectionTitle action={<Button kind="ghost" label={allGenres ? tMusica('catalogo.menos') : tMusica('catalogo.todos')} onPress={() => setAllGenres(!allGenres)} style={{ minHeight: 36, paddingHorizontal: 16 }} />}>{tMusica('catalogo.generos')}</SectionTitle>
+      <Grid>{genres.map((g) => <GenreTile key={g.id} label={g.label} hint={g.luso ? tMusica('catalogo.lusofonia') : undefined} onPress={() => go('audio', 'cgenero', { genre: g.id })} />)}</Grid>
 
-      <SectionTitle>Álbuns livres por colecção</SectionTitle>
-      <Shelf>{IA_COLLECTIONS.map((c) => <Tile key={c.id} title={c.label} subtitle="Internet Archive" seed={c.label} width={140} onPress={() => go('audio', 'colecao', { collection: c.id })} />)}</Shelf>
+      <SectionTitle>{tMusica('catalogo.albuns_livres_coleccao')}</SectionTitle>
+      <Shelf>{IA_COLLECTIONS.map((c) => <Tile key={c.id} title={c.label} subtitle={tMusica('catalogo.internet_archive')} seed={c.label} width={140} onPress={() => go('audio', 'colecao', { collection: c.id })} />)}</Shelf>
 
-      <SectionTitle action={tops.items.length ? <Button kind="ghost" label="Tocar tudo" style={{ minHeight: 36, paddingHorizontal: 16 }} onPress={() => { playEndless(player, toTracks(tops.items), 0, (c) => cat.charts({ time: 'week' }, c), tops.next); go('audio', 'player'); }} /> : undefined}>
-        Em alta esta semana
-      </SectionTitle>
+      <SectionTitle action={tops.items.length ? <Button kind="ghost" label={tMusica('catalogo.tocar_tudo')} style={{ minHeight: 36, paddingHorizontal: 16 }} onPress={() => { playEndless(player, toTracks(tops.items), 0, (c) => cat.charts({ time: 'week' }, c), tops.next); go('audio', 'player'); }} /> : undefined}>
+        {tMusica('catalogo.alta_esta_semana')}</SectionTitle>
       {!!tops.items.length && <TrackRows tracks={toTracks(tops.items.slice(0, 12))} numbered />}
-      {tops.items.length > 12 || tops.hasMore ? <Button kind="ghost" label="Ver o top completo" onPress={() => go('audio', 'ctops')} /> : <MoreFooter p={tops} />}
+      {tops.items.length > 12 || tops.hasMore ? <Button kind="ghost" label={tMusica('catalogo.ver_top_completo')} onPress={() => go('audio', 'ctops')} /> : <MoreFooter p={tops} />}
 
-      <SectionTitle>Mais para ouvir</SectionTitle>
+      <SectionTitle>{tMusica('catalogo.mais_ouvir')}</SectionTitle>
       <View>
-        <MediaRow title="Audiolivros de domínio público" subtitle="LibriVox" left={<Cover seed="Audiolivros" width={48} radius={12} />} onPress={() => go('audio', 'livros', { kind: 'book' })} />
-        <MediaRow title="Podcasts" subtitle="Feeds públicos de cada podcast" left={<Cover seed="Podcasts" width={48} radius={12} />} onPress={() => go('audio', 'podcasts')} />
-        <MediaRow title="Transferências" subtitle="Faixas no telefone, espaço e opções" left={<Cover seed="Transferências" width={48} radius={12} />} onPress={() => go('audio', 'transferencias')} last />
+        <MediaRow title={tMusica('catalogo.audiolivros_dominio_publico')} subtitle={tMusica('catalogo.librivox')} left={<Cover seed="Audiolivros" width={48} radius={12} />} onPress={() => go('audio', 'livros', { kind: 'book' })} />
+        <MediaRow title={tMusica('catalogo.podcasts')} subtitle={tMusica('catalogo.feeds_publicos_cada_podcast')} left={<Cover seed="Podcasts" width={48} radius={12} />} onPress={() => go('audio', 'podcasts')} />
+        <MediaRow title={tMusica('catalogo.transferencias')} subtitle={tMusica('catalogo.faixas_telefone_espaco_opcoes')} left={<Cover seed="Transferências" width={48} radius={12} />} onPress={() => go('audio', 'transferencias')} last />
       </View>
-      <Attribution>Música: Audius (artistas), Jamendo e ccMixter (Creative Commons), Internet Archive (netlabels, concertos ao vivo autorizados, Free Music Archive, Musopen), LibriVox (domínio público).</Attribution>
+      <Attribution>{tMusica('catalogo.musica_audius_artistas_jamendo')}</Attribution>
     </Screen>
   );
 }
@@ -159,25 +160,25 @@ export function CatGenreScreen({ params }: ScreenProps) {
   const load = (c?: string) => cat.browse({ genre: g?.id, mood: m?.id }, c);
   const p = usePaged(load, [key]);
   const tracks = toTracks(p.items);
-  if (!g && !m) return <Screen title="Explorar"><EmptyState title="Género desconhecido" hint="Volte e escolha outro género." /></Screen>;
+  if (!g && !m) return <Screen title={tMusica('catalogo.explorar')}><EmptyState title={tMusica('catalogo.genero_desconhecido')} hint={tMusica('catalogo.volte_escolha_outro_genero')} /></Screen>;
   return (
     <Screen title={g?.label ?? m!.label} onRefresh={p.reload} refreshing={false}>
       {tracks.length > 0 && (
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          <Button kind="accent" label="Tocar sem fim" onPress={() => { playEndless(player, tracks, 0, load, p.next); go('audio', 'player'); }} />
-          <Button kind="ghost" label="Misturar" onPress={() => { const s = tracks.slice().sort(() => Math.random() - 0.5); playEndless(player, s, 0, load, p.next); go('audio', 'player'); }} />
+          <Button kind="accent" label={tMusica('catalogo.tocar_sem_fim')} onPress={() => { playEndless(player, tracks, 0, load, p.next); go('audio', 'player'); }} />
+          <Button kind="ghost" label={tMusica('catalogo.misturar')} onPress={() => { const s = tracks.slice().sort(() => Math.random() - 0.5); playEndless(player, s, 0, load, p.next); go('audio', 'player'); }} />
         </View>
       )}
-      {g && <Button kind="ghost" label="Álbuns livres deste género" onPress={() => go('audio', 'colecao', { genre: g.id })} />}
+      {g && <Button kind="ghost" label={tMusica('catalogo.albuns_livres_deste_genero')} onPress={() => go('audio', 'colecao', { genre: g.id })} />}
       {!!tracks.length && <TrackRows tracks={tracks} />}
-      {p.status === 'ready' && !tracks.length && <EmptyState title="Sem faixas agora" hint="As fontes não devolveram faixas. Puxe para actualizar ou escolha outro." />}
+      {p.status === 'ready' && !tracks.length && <EmptyState title={tMusica('catalogo.sem_faixas_agora')} hint={tMusica('catalogo.fontes_nao_devolveram_faixas')} />}
       <MoreFooter p={p} />
-      <Attribution>Audius, Jamendo (com chave) e ccMixter. A licença de cada faixa aparece na linha da faixa.</Attribution>
+      <Attribution>{tMusica('catalogo.audius_jamendo_chave_ccmixter')}</Attribution>
     </Screen>
   );
 }
 
-const TIMES: { id: 'week' | 'month' | 'year' | 'allTime'; label: string }[] = [{ id: 'week', label: 'Semana' }, { id: 'month', label: 'Mês' }, { id: 'year', label: 'Ano' }, { id: 'allTime', label: 'Sempre' }];
+const TIMES: { id: 'week' | 'month' | 'year' | 'allTime'; label: string }[] = [{ id: 'week', get label() { return tMusica('catalogo.semana'); } }, { id: 'month', get label() { return tMusica('catalogo.mes'); } }, { id: 'year', get label() { return tMusica('catalogo.ano'); } }, { id: 'allTime', get label() { return tMusica('catalogo.sempre'); } }];
 
 export function CatTopsScreen() {
   const { go } = useNav();
@@ -188,17 +189,17 @@ export function CatTopsScreen() {
   const p = usePaged(load, [time, genre]);
   const tracks = toTracks(p.items);
   return (
-    <Screen title="Tops" onRefresh={p.reload} refreshing={false}>
+    <Screen title={tMusica('catalogo.tops')} onRefresh={p.reload} refreshing={false}>
       <Chips>{TIMES.map((t) => <Chip key={t.id} label={t.label} active={time === t.id} onPress={() => setTime(t.id)} />)}</Chips>
       <Chips>
-        <Chip label="Todos" active={!genre} onPress={() => setGenre('')} />
+        <Chip label={tMusica('catalogo.todos')} active={!genre} onPress={() => setGenre('')} />
         {GENRES.map((g) => <Chip key={g.id} label={g.label} active={genre === g.id} onPress={() => setGenre(g.id)} />)}
       </Chips>
-      {tracks.length > 0 && <Button kind="accent" label="Tocar o top" onPress={() => { playEndless(player, tracks, 0, load, p.next); go('audio', 'player'); }} />}
+      {tracks.length > 0 && <Button kind="accent" label={tMusica('catalogo.tocar_top')} onPress={() => { playEndless(player, tracks, 0, load, p.next); go('audio', 'player'); }} />}
       {!!tracks.length && <TrackRows tracks={tracks} numbered />}
-      {p.status === 'ready' && !tracks.length && <EmptyState title="Top vazio" hint="Experimente outro período ou género." />}
+      {p.status === 'ready' && !tracks.length && <EmptyState title={tMusica('catalogo.top_vazio')} hint={tMusica('catalogo.experimente_outro_periodo_ou')} />}
       <MoreFooter p={p} />
-      <Attribution>Audius (em alta), Jamendo (mais ouvidas), ccMixter (mais bem classificadas).</Attribution>
+      <Attribution>{tMusica('catalogo.audius_alta_jamendo_mais')}</Attribution>
     </Screen>
   );
 }
@@ -225,17 +226,17 @@ export function CollectionScreen({ params }: ScreenProps) {
   return (
     <Screen title={title} onRefresh={p.reload} refreshing={false}>
       <Chips>
-        <Chip label="Todas as colecções" active={!collection} onPress={() => setCollection('')} />
+        <Chip label={tMusica('catalogo.todas_coleccoes')} active={!collection} onPress={() => setCollection('')} />
         {IA_COLLECTIONS.map((c) => <Chip key={c.id} label={c.label} active={collection === c.id} onPress={() => setCollection(c.id)} />)}
       </Chips>
       <Chips>
-        <Chip label="Todos os géneros" active={!genre} onPress={() => setGenre('')} />
+        <Chip label={tMusica('catalogo.todos_generos')} active={!genre} onPress={() => setGenre('')} />
         {GENRES.map((g) => <Chip key={g.id} label={g.label} active={genre === g.id} onPress={() => setGenre(g.id)} />)}
       </Chips>
       {!!p.items.length && <AlbumRows items={p.items} />}
-      {p.status === 'ready' && !p.items.length && <EmptyState title="Sem álbuns" hint="Esta combinação não tem álbuns com licença livre. Escolha outra colecção ou género." />}
+      {p.status === 'ready' && !p.items.length && <EmptyState title={tMusica('catalogo.sem_albuns')} hint={tMusica('catalogo.esta_combinacao_nao_tem')} />}
       <MoreFooter p={p} />
-      <Attribution>Internet Archive: só itens com licença Creative Commons, domínio público ou concertos de bandas que autorizam a partilha.</Attribution>
+      <Attribution>{tMusica('catalogo.internet_archive_so_itens')}</Attribution>
     </Screen>
   );
 }
@@ -264,20 +265,20 @@ export function CatAlbumScreen({ params }: ScreenProps) {
     } catch (e: any) { setMsg(e?.message ?? 'A transferência falhou.'); }
   };
   return (
-    <Screen title="Álbum" onRefresh={load} refreshing={false}>
-      {state.status === 'loading' && <Loading label="A abrir o álbum" />}
-      {state.status === 'error' && <ErrorState message={`${state.error ?? ''} Tente de novo.`} onRetry={load} />}
+    <Screen title={tMusica('catalogo.album')} onRefresh={load} refreshing={false}>
+      {state.status === 'loading' && <Loading label={tMusica('catalogo.abrir_album')} />}
+      {state.status === 'error' && <ErrorState message={tMusica('catalogo.tente_novo', { v: state.error ?? '' })} onRetry={load} />}
       {a && (
         <>
-          <Hero label={[tracks.length ? `${tracks.length} faixas` : '', a.year].filter(Boolean).join(', ') || 'Álbum'} title={a.title} subtitle={a.artist} art={<Cover uri={a.artwork} seed={a.title} width={112} radius={20} />}>
-            {tracks.length > 0 && <PlayButton playing={false} label="Tocar o álbum" onPress={() => { player.playQueue(withLocal(tracks), 0); go('audio', 'player'); }} />}
-            {free.length > 0 && saved < free.length && <Button kind="ghost" label={saved ? `Transferir o resto (${free.length - saved})` : 'Transferir o álbum'} onPress={getAll} />}
-            {saved > 0 && <Button kind="ghost" label={`Apagar do telefone (${saved})`} onPress={() => { tracks.forEach((t) => { if (D.item(t.id)) removeDownload(t.id); }); setMsg('Faixas apagadas do telefone.'); }} />}
+          <Hero label={[tracks.length ? `${tracks.length} faixas` : '', a.year].filter(Boolean).join(', ') || tMusica('catalogo.album')} title={a.title} subtitle={a.artist} art={<Cover uri={a.artwork} seed={a.title} width={112} radius={20} />}>
+            {tracks.length > 0 && <PlayButton playing={false} label={tMusica('catalogo.tocar_album')} onPress={() => { player.playQueue(withLocal(tracks), 0); go('audio', 'player'); }} />}
+            {free.length > 0 && saved < free.length && <Button kind="ghost" label={saved ? tMusica('catalogo.transferir_resto', { v: free.length - saved }) : tMusica('catalogo.transferir_album')} onPress={getAll} />}
+            {saved > 0 && <Button kind="ghost" label={tMusica('catalogo.apagar_telefone', { saved })} onPress={() => { tracks.forEach((t) => { if (D.item(t.id)) removeDownload(t.id); }); setMsg('Faixas apagadas do telefone.'); }} />}
           </Hero>
           {!!msg && <T size={14} muted>{msg}</T>}
-          {a.licence && <T size={13} muted>{`Licença: ${a.licence.label}.${free.length < tracks.length ? ' Algumas faixas só se podem ouvir.' : ''}`}</T>}
-          {tracks.length ? <TrackRows tracks={tracks} numbered /> : <EmptyState title="Sem faixas para tocar" hint="Este álbum não tem ficheiros de áudio abertos." />}
-          <Attribution>{`${a.title}${a.artist ? `, de ${a.artist}` : ''}. ${a.licence?.label ?? ''}. Fonte: ${a.source === 'ia' ? 'Internet Archive' : a.source === 'jamendo' ? 'Jamendo' : a.source === 'librivox' ? 'LibriVox' : a.source}.`}</Attribution>
+          {a.licence && <T size={13} muted>{tMusica('catalogo.licenca', { licenceLabel: a.licence.label, v: free.length < tracks.length ? tMusica('catalogo.algumas_faixas_so_podem') : '' })}</T>}
+          {tracks.length ? <TrackRows tracks={tracks} numbered /> : <EmptyState title={tMusica('catalogo.sem_faixas_tocar')} hint={tMusica('catalogo.este_album_nao_tem')} />}
+          <Attribution>{tMusica('catalogo.fonte', { aTitle: a.title, v: a.artist ? tMusica('catalogo.de_2', { artist: a.artist }) : '', v2: a.licence?.label ?? '', v3: a.source === 'ia' ? tMusica('catalogo.internet_archive') : a.source === 'jamendo' ? tMusica('catalogo.jamendo') : a.source === 'librivox' ? tMusica('catalogo.librivox') : a.source })}</Attribution>
         </>
       )}
     </Screen>
@@ -296,20 +297,20 @@ export function CatArtistScreen({ params }: ScreenProps) {
   const tracks = toTracks(p.items);
   const name = head?.name ?? String(params.name ?? 'Artista');
   return (
-    <Screen title="Artista" onRefresh={p.reload} refreshing={false}>
-      <Hero label="Artista" title={name} art={<Cover uri={head?.artwork ?? tracks[0]?.artwork} seed={name} width={112} radius={56} />}>
-        {tracks.length > 0 && <PlayButton playing={false} label="Tocar" onPress={() => { playEndless(player, tracks, 0, load, p.next); go('audio', 'player'); }} />}
-        {tracks.length > 0 && <Button kind="ghost" label="Rádio do artista" onPress={() => { startRadio(player, tracks[0]); go('audio', 'player'); }} />}
+    <Screen title={tMusica('catalogo.artista')} onRefresh={p.reload} refreshing={false}>
+      <Hero label={tMusica('catalogo.artista')} title={name} art={<Cover uri={head?.artwork ?? tracks[0]?.artwork} seed={name} width={112} radius={56} />}>
+        {tracks.length > 0 && <PlayButton playing={false} label={tMusica('catalogo.tocar')} onPress={() => { playEndless(player, tracks, 0, load, p.next); go('audio', 'player'); }} />}
+        {tracks.length > 0 && <Button kind="ghost" label={tMusica('catalogo.radio_artista')} onPress={() => { startRadio(player, tracks[0]); go('audio', 'player'); }} />}
       </Hero>
       {!!head?.albums.length && (
         <>
-          <SectionTitle>Álbuns</SectionTitle>
+          <SectionTitle>{tMusica('catalogo.albuns')}</SectionTitle>
           <Shelf>{head.albums.map((a) => <Tile key={a.id} title={a.title} subtitle={a.year} uri={a.artwork} onPress={() => go('audio', 'calbum', { id: a.id, title: a.title })} />)}</Shelf>
         </>
       )}
-      <SectionTitle>Faixas</SectionTitle>
+      <SectionTitle>{tMusica('catalogo.faixas')}</SectionTitle>
       {!!tracks.length && <TrackRows tracks={tracks} />}
-      {p.status === 'ready' && !tracks.length && <EmptyState title="Sem faixas disponíveis" hint="Este artista não tem faixas que se possam tocar aqui." />}
+      {p.status === 'ready' && !tracks.length && <EmptyState title={tMusica('catalogo.sem_faixas_disponiveis')} hint={tMusica('catalogo.este_artista_nao_tem')} />}
       <MoreFooter p={p} />
     </Screen>
   );
@@ -325,12 +326,12 @@ export function CatTracksScreen({ params }: ScreenProps) {
   const p = usePaged(load, [term]);
   const tracks = toTracks(p.items);
   return (
-    <Screen title={term ? `"${term}"` : 'Faixas'} onRefresh={p.reload} refreshing={false}>
-      {tracks.length > 0 && <Button kind="accent" label="Tocar tudo" onPress={() => { playEndless(player, tracks, 0, load, p.next); go('audio', 'player'); }} />}
+    <Screen title={term ? `"${term}"` : tMusica('catalogo.faixas')} onRefresh={p.reload} refreshing={false}>
+      {tracks.length > 0 && <Button kind="accent" label={tMusica('catalogo.tocar_tudo')} onPress={() => { playEndless(player, tracks, 0, load, p.next); go('audio', 'player'); }} />}
       {!!tracks.length && <TrackRows tracks={tracks} />}
-      {p.status === 'ready' && !tracks.length && <EmptyState title="Nada encontrado" hint={`As fontes abertas não têm faixas para "${term}".`} />}
+      {p.status === 'ready' && !tracks.length && <EmptyState title={tMusica('catalogo.nada_encontrado')} hint={tMusica('catalogo.fontes_abertas_nao_tem', { term })} />}
       <MoreFooter p={p} />
-      <Attribution>Audius, Jamendo (com chave) e ccMixter, por ordem de relevância de cada fonte.</Attribution>
+      <Attribution>{tMusica('catalogo.audius_jamendo_chave_ccmixter_2')}</Attribution>
     </Screen>
   );
 }
@@ -359,28 +360,28 @@ export function DownloadsScreen() {
   const saved = D.all.filter((x) => x.status === 'concluida');
   const act = (p: Promise<unknown> | void, ok?: string) => Promise.resolve(p).then(() => ok && setMsg(ok)).catch((e: any) => setMsg(e?.message ?? 'Não foi possível.'));
   return (
-    <Screen title="Transferências">
-      <T size={14} muted>{`${saved.length} faixas no telefone, ${bytesLabel(D.totalBytes)} de ${limitLabel(s.limitBytes).toLowerCase()}. Só ficam no telefone faixas cuja licença o permite.`}</T>
+    <Screen title={tMusica('catalogo.transferencias')}>
+      <T size={14} muted>{tMusica('catalogo.faixas_telefone_so_ficam', { savedLength: saved.length, v: bytesLabel(D.totalBytes), v2: limitLabel(s.limitBytes).toLowerCase() })}</T>
       {!!msg && <T size={14}>{msg}</T>}
 
       {pending.length > 0 && (
         <>
-          <SectionTitle>Em curso</SectionTitle>
+          <SectionTitle>{tMusica('catalogo.curso')}</SectionTitle>
           <View>
             {pending.map((it, i) => (
               <MediaRow key={it.id} title={it.track.title} last={i === pending.length - 1}
                 subtitle={`${it.track.subtitle.split(',')[0]}, ${it.status === 'fila' ? D.waiting(it) ?? STATUS_LABEL.fila : it.status === 'falhou' ? `${STATUS_LABEL.falhou}: ${it.error ?? ''}` : `${STATUS_LABEL[it.status]}, ${percent(it)}%`}`}
                 left={<View style={{ width: 48 }}><Cover uri={it.track.artwork} seed={it.track.title} width={48} radius={12} />{(it.status === 'transferir' || it.status === 'pausada') && <Bar value={percent(it)} />}</View>}
-                right={it.status === 'transferir' ? <Button kind="ghost" label="Pausa" onPress={() => act(pauseDownload(it.id))} style={{ minHeight: 36, paddingHorizontal: 12 }} />
-                  : it.status === 'pausada' ? <Button kind="ghost" label="Retomar" onPress={() => resumeDownload(it.id)} style={{ minHeight: 36, paddingHorizontal: 12 }} />
-                    : it.status === 'falhou' ? <Button kind="ghost" label="Repetir" onPress={() => retryDownload(it.id)} style={{ minHeight: 36, paddingHorizontal: 12 }} />
-                      : <Button kind="ghost" label="Tirar" onPress={() => act(removeDownload(it.id))} style={{ minHeight: 36, paddingHorizontal: 12 }} />} />
+                right={it.status === 'transferir' ? <Button kind="ghost" label={tMusica('catalogo.pausa')} onPress={() => act(pauseDownload(it.id))} style={{ minHeight: 36, paddingHorizontal: 12 }} />
+                  : it.status === 'pausada' ? <Button kind="ghost" label={tMusica('catalogo.retomar')} onPress={() => resumeDownload(it.id)} style={{ minHeight: 36, paddingHorizontal: 12 }} />
+                    : it.status === 'falhou' ? <Button kind="ghost" label={tMusica('catalogo.repetir')} onPress={() => retryDownload(it.id)} style={{ minHeight: 36, paddingHorizontal: 12 }} />
+                      : <Button kind="ghost" label={tMusica('catalogo.tirar')} onPress={() => act(removeDownload(it.id))} style={{ minHeight: 36, paddingHorizontal: 12 }} />} />
             ))}
           </View>
         </>
       )}
 
-      <SectionTitle action={saved.length ? <Button kind="ghost" label="Tocar tudo" style={{ minHeight: 36, paddingHorizontal: 16 }} onPress={() => { player.playQueue(withLocal(saved.map((x) => x.track)), 0); go('audio', 'player'); }} /> : undefined}>No telefone</SectionTitle>
+      <SectionTitle action={saved.length ? <Button kind="ghost" label={tMusica('catalogo.tocar_tudo')} style={{ minHeight: 36, paddingHorizontal: 16 }} onPress={() => { player.playQueue(withLocal(saved.map((x) => x.track)), 0); go('audio', 'player'); }} /> : undefined}>{tMusica('catalogo.telefone')}</SectionTitle>
       {saved.length ? (
         <View>
           {saved.map((it, i) => (
@@ -389,31 +390,31 @@ export function DownloadsScreen() {
                 subtitle={[it.track.subtitle.split(',')[0], it.track.licence, it.bytes ? bytesLabel(it.bytes) : '', (it.track as Track).duration ? fmt((it.track as Track).duration!) : '', it.exported ? 'exportada' : ''].filter(Boolean).join(', ')}
                 left={<Cover uri={it.track.artwork} seed={it.track.title} width={48} radius={12} />}
                 onPress={() => player.playQueue(withLocal(saved.map((x) => x.track)), i)} onLongPress={() => setOpen(open === it.id ? null : it.id)}
-                right={<Button kind="ghost" label={open === it.id ? 'Fechar' : 'Opções'} onPress={() => setOpen(open === it.id ? null : it.id)} style={{ minHeight: 36, paddingHorizontal: 12 }} />} />
+                right={<Button kind="ghost" label={open === it.id ? tMusica('catalogo.fechar') : tMusica('catalogo.opcoes')} onPress={() => setOpen(open === it.id ? null : it.id)} style={{ minHeight: 36, paddingHorizontal: 12 }} />} />
               {open === it.id && (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 12 }}>
-                  <Button kind="ghost" label="Exportar para a pasta Música" onPress={() => act(exportToMusic(it.id), 'Cópia guardada na pasta escolhida.')} />
-                  <Button kind="ghost" label="Transferir de novo" onPress={() => act(redownload(it.id), 'A transferir de novo.')} />
-                  <Button kind="ghost" label="Apagar do telefone" onPress={() => { setOpen(null); act(removeDownload(it.id), 'Faixa apagada do telefone.'); }} />
+                  <Button kind="ghost" label={tMusica('catalogo.exportar_pasta_musica')} onPress={() => act(exportToMusic(it.id), 'Cópia guardada na pasta escolhida.')} />
+                  <Button kind="ghost" label={tMusica('catalogo.transferir_novo')} onPress={() => act(redownload(it.id), 'A transferir de novo.')} />
+                  <Button kind="ghost" label={tMusica('catalogo.apagar_telefone_2')} onPress={() => { setOpen(null); act(removeDownload(it.id), 'Faixa apagada do telefone.'); }} />
                 </View>
               )}
             </View>
           ))}
         </View>
-      ) : <EmptyState title="Nada no telefone" hint="Nos três pontos de uma faixa com licença livre, escolha Transferir. Num álbum, use Transferir o álbum." action={{ label: 'Explorar o catálogo', onPress: () => go('audio', 'explorar') }} />}
+      ) : <EmptyState title={tMusica('catalogo.nada_telefone')} hint={tMusica('catalogo.nos_tres_pontos_faixa')} action={{ get label() { return tMusica('catalogo.explorar_catalogo'); }, onPress: () => go('audio', 'explorar') }} />}
 
-      <SectionTitle>Opções</SectionTitle>
-      <SwitchRow title="Transferir as favoritas sozinho" subtitle="As faixas com licença livre que marcar como favoritas ficam no telefone" value={s.autoLiked} onValueChange={(v) => setDownloadSettings({ autoLiked: v })} />
-      <T size={15} weight="600">Transferências automáticas</T>
+      <SectionTitle>{tMusica('catalogo.opcoes')}</SectionTitle>
+      <SwitchRow title={tMusica('catalogo.transferir_favoritas_sozinho')} subtitle={tMusica('catalogo.faixas_licenca_livre_marcar')} value={s.autoLiked} onValueChange={(v) => setDownloadSettings({ autoLiked: v })} />
+      <T size={15} weight="600">{tMusica('catalogo.transferencias_automaticas')}</T>
       <Chips>
-        <Chip label="Só em Wi-Fi" active={s.wifiOnly} onPress={() => setDownloadSettings({ wifiOnly: true })} />
-        <Chip label="Também com dados móveis" active={!s.wifiOnly} onPress={() => setDownloadSettings({ wifiOnly: false })} />
+        <Chip label={tMusica('catalogo.so_wi_fi')} active={s.wifiOnly} onPress={() => setDownloadSettings({ wifiOnly: true })} />
+        <Chip label={tMusica('catalogo.tambem_dados_moveis')} active={!s.wifiOnly} onPress={() => setDownloadSettings({ wifiOnly: false })} />
       </Chips>
-      <T size={15} weight="600">Espaço máximo</T>
+      <T size={15} weight="600">{tMusica('catalogo.espaco_maximo')}</T>
       <Chips>{LIMIT_OPTIONS.map((n) => <Chip key={n} label={limitLabel(n)} active={s.limitBytes === n} onPress={() => setDownloadSettings({ limitBytes: n })} />)}</Chips>
-      <T size={15} weight="600">Ao mesmo tempo</T>
+      <T size={15} weight="600">{tMusica('catalogo.ao_mesmo_tempo')}</T>
       <Chips>{[1, 2, 3].map((n) => <Chip key={n} label={`${n}`} active={s.parallel === n} onPress={() => setDownloadSettings({ parallel: n })} />)}</Chips>
-      <Attribution>Os ficheiros ficam na pasta privada da app. Exportar copia para uma pasta do telefone que escolher; a licença de cada faixa continua a aplicar-se.</Attribution>
+      <Attribution>{tMusica('catalogo.ficheiros_ficam_pasta_privada')}</Attribution>
     </Screen>
   );
 }

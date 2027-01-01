@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English of values/ponto_strings.xml. docs/I18N.md -->
+<resources>
+    <string name="ponto_w_clock">Ponto: Clock</string>
+    <string name="ponto_w_week">Ponto: Week</string>
+    <string name="ponto_w_battery">Ponto: Battery</string>
+    <string name="ponto_w_player">Ponto: Player</string>
+    <string name="ponto_w_search">Ponto: Search</string>
+    <string name="ponto_media_label">NOTHING, music player</string>
+    <string name="ponto_wallpaper_label">NOTHING, dotted clock</string>
+    <string name="ponto_wallpaper_desc">Dotted clock, week and battery. Updates every minute.</string>
+</resources>

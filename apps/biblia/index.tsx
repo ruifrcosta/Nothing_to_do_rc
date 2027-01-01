@@ -315,6 +315,7 @@ function ChapterScreen({ params }: ScreenProps) {
 
 registerModule({
   id: 'bible',
+  en: { title: "Bible", tagline: "Reading, verse of the day and plans" },
   title: 'Bíblia',
   glyph: 'B',
   tagline: 'Leitura, versículo do dia e planos',

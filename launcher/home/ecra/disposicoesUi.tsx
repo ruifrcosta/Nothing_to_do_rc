@@ -25,6 +25,8 @@ import { useAgenda, useAlarms, usePlace, useSignals } from './dados';
 import { Icon, Label, Matrix, matrixHeight, matrixWidth, Ring } from './primitivos';
 import { controlPoll, usePoller } from './base';
 import { emptySignals } from '../../agentico/contexto';
+import { tLauncher } from '../../i18n';
+import { formatDate } from '@nothing/core/i18n';
 
 /*
  * Disposições novas do ecrã inicial (Editorial, Colunas, Foco, Matriz, Polegar, Painéis laterais, Linha do
@@ -38,7 +40,7 @@ type LayoutProps = { items: HomeItem[]; suggested: HomeItem[]; onMenu: (m: MenuT
 const hh = (d: Date) => String(d.getHours()).padStart(2, '0');
 const mm = (d: Date) => String(d.getMinutes()).padStart(2, '0');
 // Data por extenso com maiúscula só no início ("Terça-feira, 29 de dezembro"); capitalize poria maiúscula em todas as palavras.
-const longDate = (d: Date) => capitalise(d.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }));
+const longDate = (d: Date) => capitalise(formatDate(d, { weekday: 'long', day: 'numeric', month: 'long' }));
 
 /** Relógio do início na posição escolhida: em cima, ao centro, em baixo, de lado ou escondido. */
 export function ClockBlock({ pos, big, onLongPress }: { pos: 'topo' | 'centro' | 'fundo' | 'lado' | 'escondido'; big?: boolean; onLongPress?: () => void }) {
@@ -48,7 +50,7 @@ export function ClockBlock({ pos, big, onLongPress }: { pos: 'topo' | 'centro' |
   const size = big || pos === 'centro' ? 96 : 64;
   if (pos === 'lado') {
     return (
-      <Pressable onLongPress={onLongPress} delayLongPress={400} accessibilityRole="button" accessibilityLabel={`São ${now.getHours()} e ${now.getMinutes()}. Toque sem largar para mudar a disposição`} style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+      <Pressable onLongPress={onLongPress} delayLongPress={400} accessibilityRole="button" accessibilityLabel={tLauncher('ecra_disposicoes.sao_toque_sem_largar', { now: now.getHours(), now2: now.getMinutes() })} style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         <View><Dot size={size * 0.8} style={{ lineHeight: size * 0.8 }}>{hh(now)}</Dot><Dot size={size * 0.8} color={theme.accent} style={{ lineHeight: size * 0.8 }}>{mm(now)}</Dot></View>
         <View style={{ width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: theme.line }} />
         <Etiqueta size={12} upper={false} style={{ flexShrink: 1 }}>{longDate(now)}</Etiqueta>
@@ -56,7 +58,7 @@ export function ClockBlock({ pos, big, onLongPress }: { pos: 'topo' | 'centro' |
     );
   }
   return (
-    <Pressable onLongPress={onLongPress} delayLongPress={400} accessibilityRole="button" accessibilityLabel={`São ${now.getHours()} e ${now.getMinutes()}. Toque sem largar para mudar a disposição`} style={{ alignItems: pos === 'centro' ? 'center' : 'flex-start' }}>
+    <Pressable onLongPress={onLongPress} delayLongPress={400} accessibilityRole="button" accessibilityLabel={tLauncher('ecra_disposicoes.sao_toque_sem_largar', { now: now.getHours(), now2: now.getMinutes() })} style={{ alignItems: pos === 'centro' ? 'center' : 'flex-start' }}>
       <Numeral hh={hh(now)} mm={mm(now)} size={size} />
       <Etiqueta size={12} upper={false} style={{ marginTop: 4 }}>{longDate(now)}</Etiqueta>
     </Pressable>
@@ -81,7 +83,7 @@ export function DockRail({ onOpenDrawer }: { onOpenDrawer: () => void }) {
     <View style={{ position: 'absolute', right: 8, top: insets.top + 80, bottom: insets.bottom + 24, justifyContent: 'center' }} pointerEvents="box-none">
       <View style={{ paddingVertical: 8, paddingHorizontal: 4, borderRadius: 32, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, gap: 4, alignItems: 'center' }}>
         {items.map((it) => <AppIcon key={it.key} label={it.label} glyph={it.glyph} moduleId={it.moduleId} image={it.image} size={44} width={52} showLabel={false} onPress={it.open} onLongPress={() => setMenu(it.menu)} />)}
-        <Pressable onPress={() => { tap('light'); onOpenDrawer(); }} accessibilityRole="button" accessibilityLabel="Todas as apps" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: theme.invert, alignItems: 'center', justifyContent: 'center', marginVertical: 6 }}>
+        <Pressable onPress={() => { tap('light'); onOpenDrawer(); }} accessibilityRole="button" accessibilityLabel={tLauncher('ecra_disposicoes.todas_apps')} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: theme.invert, alignItems: 'center', justifyContent: 'center', marginVertical: 6 }}>
           <View style={{ width: 16, flexDirection: 'row', flexWrap: 'wrap', gap: 3 }}>{Array.from({ length: 9 }).map((_, i) => <View key={i} style={{ width: 3.4, height: 3.4, borderRadius: 1.7, backgroundColor: i === 4 ? theme.accent : theme.onInvert }} />)}</View>
         </Pressable>
       </View>
@@ -96,7 +98,7 @@ export function HiddenDock({ onOpenDrawer }: { onOpenDrawer: () => void }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 6, alignItems: 'center' }} pointerEvents="box-none">
-      <Pressable onPress={() => { tap('light'); onOpenDrawer(); }} accessibilityRole="button" accessibilityLabel="Abrir a gaveta de apps" accessibilityHint="Também pode deslizar para cima" hitSlop={{ top: 20, bottom: 10, left: 60, right: 60 }} style={{ paddingVertical: 10 }}>
+      <Pressable onPress={() => { tap('light'); onOpenDrawer(); }} accessibilityRole="button" accessibilityLabel={tLauncher('ecra_disposicoes.abrir_gaveta_apps')} accessibilityHint={tLauncher('ecra_disposicoes.tambem_pode_deslizar_cima')} hitSlop={{ top: 20, bottom: 10, left: 60, right: 60 }} style={{ paddingVertical: 10 }}>
         <View style={{ width: 48, height: 5, borderRadius: 3, backgroundColor: theme.line }} />
       </Pressable>
     </View>
@@ -137,15 +139,15 @@ function Editorial({ items, onEdit }: LayoutProps) {
   const page = usePage0();
   const usable = Math.min(width, 720) - 40;
   const pos = positionsOf(usePrefs());
-  const weekday = now.toLocaleDateString('pt-PT', { weekday: 'long' });
-  const rest = now.toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' });
+  const weekday = formatDate(now, { weekday: 'long' });
+  const rest = formatDate(now, { day: 'numeric', month: 'long', year: 'numeric' });
   const lead = page.find((p) => p.type === 'manchete') ?? { id: 'ed-m', type: 'manchete', size: 'l' } as Placed;
   const others = page.filter((p) => p !== lead).slice(0, 4);
   return (
     <View style={{ gap: 18 }}>
       <Pressable onLongPress={onEdit} delayLongPress={450} accessible={false} style={{ gap: 4 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-          <T size={12} muted style={{ letterSpacing: 2, textTransform: 'uppercase' }}>{`Edição de ${hh(now)}:${mm(now)}`}</T>
+          <T size={12} muted style={{ letterSpacing: 2, textTransform: 'uppercase' }}>{tLauncher('ecra_disposicoes.edicao', { v: hh(now), v2: mm(now) })}</T>
           <T size={12} muted style={{ letterSpacing: 2 }}>NOTHING</T>
         </View>
         <View style={{ height: 2, backgroundColor: theme.ink }} />
@@ -157,7 +159,7 @@ function Editorial({ items, onEdit }: LayoutProps) {
       <WidgetView type={lead.type} w={4} h={2} width={usable} height={usable * 0.56} opts={{ ...lead.opts, bg: lead.opts?.bg ?? 'invertido' }} />
       {others.map((p) => <WidgetView key={p.id} type={p.type} w={4} h={p.h && p.h >= 2 ? 2 : 1} width={usable} height={p.h && p.h >= 2 ? usable * 0.48 : usable * 0.24} opts={{ ...p.opts, bg: p.opts?.bg ?? 'transparente' }} />)}
       <View style={{ gap: 2 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ height: 2, width: 18, backgroundColor: theme.accent }} /><T size={12} muted style={{ letterSpacing: 2, textTransform: 'uppercase' }}>Índice</T></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ height: 2, width: 18, backgroundColor: theme.accent }} /><T size={12} muted style={{ letterSpacing: 2, textTransform: 'uppercase' }}>{tLauncher('ecra_disposicoes.indice')}</T></View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
           {items.slice(0, 18).map((it, i) => (
             <Pressable key={it.key} onPress={it.open} accessibilityRole="button" accessibilityLabel={it.label} style={({ pressed }) => ({ width: '50%', flexDirection: 'row', alignItems: 'baseline', gap: 8, paddingVertical: 9, minHeight: 44, opacity: pressed ? 0.5 : 1, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line })}>
@@ -181,7 +183,7 @@ function Colunas({ onEdit, onAddWidget }: LayoutProps) {
   const colW = (usable - gap) / 2;
   const unit = (colW - gap) / 2;
   const [a, b] = useMemo(() => twoColumns(page, (p) => Math.min(4, p.h ?? (p.size === 'l' ? 2 : 1))), [page]);
-  if (!page.length) return <Pressable onPress={onAddWidget} accessibilityRole="button" style={{ padding: 24 }}><T muted>Toque para juntar widgets às colunas.</T></Pressable>;
+  if (!page.length) return <Pressable onPress={onAddWidget} accessibilityRole="button" style={{ padding: 24 }}><T muted>{tLauncher('ecra_disposicoes.toque_juntar_widgets_colunas')}</T></Pressable>;
   const col = (list: Placed[]) => (
     <View style={{ width: colW, gap }}>
       {list.map((p) => { const h = Math.min(4, p.h ?? (p.size === 'l' ? 2 : 1)); return <WidgetView key={p.id} type={p.type} w={2} h={h} width={colW} height={h * unit + (h - 1) * gap} opts={p.opts} onLongPress={onEdit} />; })}
@@ -224,14 +226,14 @@ function Matriz({ items, onMenu, onEdit }: LayoutProps) {
   const ring = usable / 3 - 12;
   return (
     <View style={{ gap: 26, alignItems: 'center' }}>
-      <Pressable onLongPress={onEdit} delayLongPress={450} accessibilityRole="button" accessibilityLabel={`São ${now.getHours()} e ${now.getMinutes()}`} style={{ alignItems: 'center', gap: 12 }}>
+      <Pressable onLongPress={onEdit} delayLongPress={450} accessibilityRole="button" accessibilityLabel={tLauncher('ecra_disposicoes.sao', { now: now.getHours(), now2: now.getMinutes() })} style={{ alignItems: 'center', gap: 12 }}>
         <Matrix text={text} dot={dot} accentColon dim />
-        <Dot size={16} style={{ letterSpacing: 3, textTransform: 'uppercase' }}>{now.toLocaleDateString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '')}</Dot>
+        <Dot size={16} style={{ letterSpacing: 3, textTransform: 'uppercase' }}>{formatDate(now, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '')}</Dot>
       </Pressable>
       <View style={{ flexDirection: 'row', gap: 18, justifyContent: 'center' }}>
-        <Ring size={ring} progress={typeof s?.battery === 'number' ? s.battery / 100 : null} dots={30} live={!!s?.charging} label={`Bateria a ${s?.battery ?? 'sem leitura'}`}><Dot size={ring * 0.22}>{typeof s?.battery === 'number' ? String(s.battery) : '--'}</Dot><T size={9} muted>bateria</T></Ring>
-        <Ring size={ring} progress={fastFrac} dots={30} color={theme.accent} live={!!fast.active} label={fast.active ? 'Jejum a decorrer' : 'Sem jejum'}><Dot size={ring * 0.22}>{fast.active ? `${Math.floor((nowMs - fast.active.start) / 3600000)}h` : '--'}</Dot><T size={9} muted>jejum</T></Ring>
-        <Ring size={ring} progress={now.getHours() / 24 + now.getMinutes() / 1440} dots={24} label="Dia passado"><Dot size={ring * 0.22}>{`${Math.round((now.getHours() / 24 + now.getMinutes() / 1440) * 100)}`}</Dot><T size={9} muted>do dia</T></Ring>
+        <Ring size={ring} progress={typeof s?.battery === 'number' ? s.battery / 100 : null} dots={30} live={!!s?.charging} label={tLauncher('ecra_disposicoes.bateria', { v: s?.battery ?? tLauncher('ecra_disposicoes.sem_leitura') })}><Dot size={ring * 0.22}>{typeof s?.battery === 'number' ? String(s.battery) : '--'}</Dot><T size={9} muted>bateria</T></Ring>
+        <Ring size={ring} progress={fastFrac} dots={30} color={theme.accent} live={!!fast.active} label={fast.active ? tLauncher('ecra_disposicoes.jejum_decorrer') : tLauncher('ecra_disposicoes.sem_jejum')}><Dot size={ring * 0.22}>{fast.active ? `${Math.floor((nowMs - fast.active.start) / 3600000)}h` : '--'}</Dot><T size={9} muted>jejum</T></Ring>
+        <Ring size={ring} progress={now.getHours() / 24 + now.getMinutes() / 1440} dots={24} label={tLauncher('ecra_disposicoes.dia_passado')}><Dot size={ring * 0.22}>{`${Math.round((now.getHours() / 24 + now.getMinutes() / 1440) * 100)}`}</Dot><T size={9} muted>{tLauncher('ecra_disposicoes.dia')}</T></Ring>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 14, width: usable }}>
         {items.slice(0, 12).map((it) => (
@@ -289,7 +291,7 @@ function Laterais({ items, onMenu, onEdit, onAddWidget, edit }: LayoutProps) {
     <View style={{ height: height - insets.top - insets.bottom - 20 }}>
       <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(e) => setPane(Math.round(e.nativeEvent.contentOffset.x / pw))} contentOffset={{ x: pw, y: 0 }}>
         <ScrollView style={{ width: pw }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: DOCK_SPACE + 40, gap: 12 }} showsVerticalScrollIndicator={false}>
-          <Label accent>Widgets</Label>
+          <Label accent>{tLauncher('ecra_disposicoes.widgets')}</Label>
           <WidgetGrid page={0} editing={edit} onAddWidget={onAddWidget} />
         </ScrollView>
         <Pressable onLongPress={onEdit} delayLongPress={450} accessible={false} style={{ width: pw, paddingHorizontal: 20, justifyContent: 'center', gap: 28 }}>
@@ -297,9 +299,9 @@ function Laterais({ items, onMenu, onEdit, onAddWidget, edit }: LayoutProps) {
           {pos.bar !== 'flutuante' && <AgentBlock compact />}
           {/* Atalhos para os painéis: antes eram só duas palavras cinzentas, sem dizer que se podia tocar. */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            {([['Widgets', 0], ['Apps', 2]] as const).map(([label, to]) => (
+            {([[tLauncher('ecra_disposicoes.widgets'), 0], [tLauncher('ecra_disposicoes.apps'), 2]] as const).map(([label, to]) => (
               <Pressable key={label} onPress={() => { tap('select'); ref.current?.scrollTo({ x: pw * to, animated: true }); setPane(to); }}
-                accessibilityRole="button" accessibilityLabel={`Ver o painel ${label}`} hitSlop={8}
+                accessibilityRole="button" accessibilityLabel={tLauncher('ecra_disposicoes.ver_painel', { label })} hitSlop={8}
                 style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 16, borderRadius: 22, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, opacity: pressed ? 0.6 : 1 })}>
                 <T size={13} weight="600">{label}</T>
               </Pressable>
@@ -307,12 +309,12 @@ function Laterais({ items, onMenu, onEdit, onAddWidget, edit }: LayoutProps) {
           </View>
         </Pressable>
         <ScrollView style={{ width: pw }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: DOCK_SPACE + 40 }} showsVerticalScrollIndicator={false}>
-          <Label accent>Apps de A a Z</Label>
+          <Label accent>{tLauncher('ecra_disposicoes.apps_z')}</Label>
           <View style={{ height: 12 }} />
           <IconRow items={sorted} onMenu={onMenu} max={200} />
         </ScrollView>
       </ScrollView>
-      <View pointerEvents="none" style={{ position: 'absolute', bottom: 8, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 8 }} accessibilityLabel={['Widgets', 'Início', 'Apps'][pane]}>
+      <View pointerEvents="none" style={{ position: 'absolute', bottom: 8, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 8 }} accessibilityLabel={[tLauncher('ecra_disposicoes.widgets'), tLauncher('ecra_disposicoes.inicio'), tLauncher('ecra_disposicoes.apps')][pane]}>
         {[0, 1, 2].map((i) => <View key={i} style={{ width: i === pane ? 16 : 6, height: 6, borderRadius: 3, backgroundColor: i === pane ? theme.accent : theme.line }} />)}
       </View>
     </View>
@@ -358,7 +360,7 @@ function Linha({ onEdit }: LayoutProps) {
           const t = new Date(it.at);
           return (
             <Pressable key={it.id} disabled={!it.open} onPress={() => it.open && go(it.open.module, it.open.screen ?? 'index')} accessibilityRole={it.open ? 'button' : 'text'}
-              accessibilityLabel={isNow ? `Agora, ${hh(t)}:${mm(t)}` : `${hh(t)}:${mm(t)}, ${it.title}${it.detail ? `, ${it.detail}` : ''}`}
+              accessibilityLabel={isNow ? tLauncher('ecra_disposicoes.agora', { v: hh(t), v2: mm(t) }) : `${hh(t)}:${mm(t)}, ${it.title}${it.detail ? `, ${it.detail}` : ''}`}
               style={{ flexDirection: 'row', gap: 14, minHeight: isNow ? 40 : 52 }}>
               <T size={13} weight={isNow ? '700' : undefined} muted={!isNow && it.past} style={{ width: 46, paddingTop: 2, color: isNow ? theme.accent : undefined }}>{`${hh(t)}:${mm(t)}`}</T>
               <View style={{ alignItems: 'center', width: 18 }}>
@@ -376,7 +378,7 @@ function Linha({ onEdit }: LayoutProps) {
             </Pressable>
           );
         })}
-        {items.length === 1 && <T muted size={13}>O dia está livre. Os eventos, as tarefas com data de hoje, o jejum e os alarmes aparecem nesta linha.</T>}
+        {items.length === 1 && <T muted size={13}>{tLauncher('ecra_disposicoes.dia_esta_livre_eventos')}</T>}
       </View>
     </View>
   );
@@ -392,7 +394,7 @@ function Mosaico({ onEdit, onAddWidget }: LayoutProps) {
   const cell = (usable - gap * 3) / 4;
   const boxes = useMemo(() => resolve(page.map((p, i) => { const [w, h] = bentoSpan(i); return { ...p, x: undefined, y: undefined, w, h }; }), 4), [page]);
   const rows = boxes.reduce((m, b) => Math.max(m, b.y + b.h), 0);
-  if (!page.length) return <Pressable onPress={onAddWidget} accessibilityRole="button" style={{ padding: 24 }}><T muted>Toque para juntar widgets ao mosaico.</T></Pressable>;
+  if (!page.length) return <Pressable onPress={onAddWidget} accessibilityRole="button" style={{ padding: 24 }}><T muted>{tLauncher('ecra_disposicoes.toque_juntar_widgets_ao')}</T></Pressable>;
   return (
     <View style={{ height: rows * cell + (rows - 1) * gap }}>
       {boxes.map((b) => (
@@ -430,7 +432,7 @@ export function NewLayoutHome(props: LayoutProps & { style: HomeStyle; header: R
   if (props.edit && usesWidgets) {
     return (
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 40, paddingHorizontal: 20, paddingBottom: DOCK_SPACE + insets.bottom + 140, gap: 12 }} showsVerticalScrollIndicator={false}>
-        <T size={13} muted style={{ maxWidth: 720, alignSelf: 'center', width: '100%' }}>Os widgets desta disposição vêm da primeira página. Toque sem largar num widget para o mover, mudar o tamanho ou as definições.</T>
+        <T size={13} muted style={{ maxWidth: 720, alignSelf: 'center', width: '100%' }}>{tLauncher('ecra_disposicoes.widgets_desta_disposicao_vem')}</T>
         <WidgetGrid page={0} editing onAddWidget={props.onAddWidget} />
       </ScrollView>
     );

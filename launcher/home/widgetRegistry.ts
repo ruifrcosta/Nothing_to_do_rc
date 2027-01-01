@@ -1,6 +1,7 @@
 import type React from 'react';
 import type { Theme } from '@nothing/core/theme';
 import type { InkPref } from '@nothing/core/launcher';
+import { tLauncher } from '../i18n';
 
 /*
  * Registo de widgets do ecrã inicial. Cada tipo de widget regista-se aqui com o nome, a família, os tamanhos em
@@ -40,17 +41,17 @@ export type WProps = { size: Size; w: number; h: number; cell: number; width: nu
 /** Famílias, pela ordem em que aparecem na folha de adicionar. */
 export const FAMILIES = [
   { id: 'fdaie', label: 'FDAIE' },
-  { id: 'saude', label: 'Saúde' },
-  { id: 'agenda', label: 'Agenda e tarefas' },
-  { id: 'relogio', label: 'Relógios' },
-  { id: 'tempo', label: 'Tempo e céu' },
-  { id: 'media', label: 'Música e rádio' },
-  { id: 'leitura', label: 'Notícias e leitura' },
-  { id: 'conversas', label: 'Conversas' },
-  { id: 'carteira', label: 'Carteira' },
-  { id: 'ficheiros', label: 'Ficheiros' },
-  { id: 'sistema', label: 'Telefone' },
-  { id: 'ferramentas', label: 'Ferramentas' },
+  { id: 'saude', get label() { return tLauncher('d_widgetregistry.saude'); } },
+  { id: 'agenda', get label() { return tLauncher('d_widgetregistry.agenda_tarefas'); } },
+  { id: 'relogio', get label() { return tLauncher('d_widgetregistry.relogios'); } },
+  { id: 'tempo', get label() { return tLauncher('d_widgetregistry.tempo_ceu'); } },
+  { id: 'media', get label() { return tLauncher('d_widgetregistry.musica_radio'); } },
+  { id: 'leitura', get label() { return tLauncher('d_widgetregistry.noticias_leitura'); } },
+  { id: 'conversas', get label() { return tLauncher('d_widgetregistry.conversas'); } },
+  { id: 'carteira', get label() { return tLauncher('d_widgetregistry.carteira'); } },
+  { id: 'ficheiros', get label() { return tLauncher('d_widgetregistry.ficheiros'); } },
+  { id: 'sistema', get label() { return tLauncher('d_widgetregistry.telefone'); } },
+  { id: 'ferramentas', get label() { return tLauncher('d_widgetregistry.ferramentas'); } },
 ] as const;
 export type Family = (typeof FAMILIES)[number]['id'];
 
@@ -123,7 +124,10 @@ export const sizeIdOf = (w: number, h: number) => `${w}x${h}` as SizeId;
 export function registerWidget(d: WidgetDef): () => void {
   if (!d || typeof d.type !== 'string' || !/^[a-z0-9][a-z0-9:._-]*$/i.test(d.type)) throw new Error(`Tipo de widget inválido: ${String(d?.type)}`);
   const sizes = (d.sizes?.length ? d.sizes : [d.defaultSize ?? '2x2']).filter((s) => /^\dx\d$/.test(s));
-  const def: WidgetDef = { ...d, sizes, defaultSize: sizes.includes(d.defaultSize) ? d.defaultSize : sizes[0] };
+  // Copy with the property descriptors, so label and description getters keep following the language (docs/I18N.md).
+  const def = Object.defineProperties({}, Object.getOwnPropertyDescriptors(d)) as WidgetDef;
+  def.sizes = sizes;
+  def.defaultSize = sizes.includes(d.defaultSize) ? d.defaultSize : sizes[0];
   defs.set(d.type, def);
   version++;
   listeners.forEach((f) => f());

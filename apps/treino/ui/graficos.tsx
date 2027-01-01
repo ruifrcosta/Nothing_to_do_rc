@@ -6,6 +6,7 @@ import { withAlpha } from '@nothing/core/temas/cor';
 import { T } from '@nothing/ui/componentes';
 import { BODY_COLS, LEVEL_LABEL, bodyCells } from '../logica/volume';
 import { Label } from './estilo';
+import { tTreino } from '../i18n';
 
 /** Frente e costas lado a lado; cada ponto toma a cor do nível do músculo (0 a 4). */
 export function BodyMap({ levels, size = 6 }: { levels: Record<string, number>; size?: number }) {
@@ -22,12 +23,12 @@ export function BodyMap({ levels, size = 6 }: { levels: Record<string, number>; 
           </View>
         ))}
       </View>
-      <Label>{s === 'frente' ? 'Frente' : 'Costas'}</Label>
+      <Label>{s === 'frente' ? tTreino('ui_graficos.frente') : tTreino('ui_graficos.costas')}</Label>
     </View>
   );
   const width = BODY_COLS * size * 1.45;
   return (
-    <View accessibilityLabel="Mapa do corpo com o volume de treino por músculo" style={{ gap: 16 }}>
+    <View accessibilityLabel={tTreino('ui_graficos.mapa_corpo_volume_treino')} style={{ gap: 16 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: Math.max(24, width * 0.25) }}>
         {side('frente')}
         {side('costas')}
@@ -54,7 +55,7 @@ export function DotColumns({ values, labels, rows = 8, format }: { values: numbe
   const d = Math.max(4, Math.min(10, colW * 0.5));
   const onLayout = (e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width);
   return (
-    <View onLayout={onLayout} accessibilityLabel={format ? `Valores: ${values.map(format).join(', ')}` : undefined}>
+    <View onLayout={onLayout} accessibilityLabel={format ? tTreino('ui_graficos.valores', { v: values.map(format).join(', ') }) : undefined}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: rows * (d + 3) }}>
         {w > 0 && values.map((v, i) => {
           const lit = v > 0 ? Math.max(1, Math.round((v / max) * rows)) : 0;

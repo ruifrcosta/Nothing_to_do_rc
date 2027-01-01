@@ -11,6 +11,8 @@ import { Button, Card, Chip, Dot, DotArt, EmptyState, Field, Glass, HeroFade, Ic
 import { DUR, EASE_OUT, SPRING, isReduced, rubberband, useFadeIn, usePressScale } from '@nothing/ui/motion';
 import { HAIRLINE, HairIcon, type HairDef } from '@nothing/ui/hairline';
 import { openSetup } from './setup/store';
+import { tServicos } from './i18n';
+import { formatDate, formatTime } from '@nothing/core/i18n';
 
 /*
  * Central do NOTHING: painel que desce do topo, com a central de controlo (mosaicos, brilho, volume,
@@ -102,9 +104,9 @@ function useNotifications() {
 export function ago(t: number) {
   const m = Math.round((Date.now() - t) / 60000);
   if (m < 1) return 'agora';
-  if (m < 60) return `há ${m} min`;
+  if (m < 60) return tServicos('central.ha_min', { m });
   const h = Math.round(m / 60);
-  return h < 24 ? `há ${h} h` : new Date(t).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' });
+  return h < 24 ? tServicos('central.ha_h', { h }) : formatDate(new Date(t), { day: 'numeric', month: 'short' });
 }
 
 const clock = (ms: number) => {
@@ -189,9 +191,9 @@ function Chevron({ open, size = 16 }: { open: boolean; size?: number }) {
 export function NotificationAccessCard({ why }: { why: string }) {
   return (
     <Card>
-      <Dot size={20}>Acesso às notificações</Dot>
-      <T size={14} muted style={{ marginTop: 8 }}>{why} O Android pede que active o NOTHING em Acesso às notificações. Pode retirar o acesso quando quiser.</T>
-      <Button kind="accent" label="Configurar" onPress={setupAccess} style={{ marginTop: 12 }} />
+      <Dot size={20}>{tServicos('central.acesso_notificacoes')}</Dot>
+      <T size={14} muted style={{ marginTop: 8 }}>{tServicos('central.android_pede_active_nothing', { why })}</T>
+      <Button kind="accent" label={tServicos('central.configurar')} onPress={setupAccess} style={{ marginTop: 12 }} />
     </Card>
   );
 }
@@ -204,18 +206,18 @@ function AccessRow() {
   const openAccess = () => { tap('select'); if (granted) safe(() => Ponto?.openMediaAccess(), false); else setupAccess(); };
   return (
     <View style={{ borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, padding: 16, gap: 12 }}>
-      <Pressable onPress={openAccess} accessibilityRole="button" accessibilityLabel={granted ? 'A ligar às notificações. Abrir a definição' : 'Dar acesso às notificações'}
+      <Pressable onPress={openAccess} accessibilityRole="button" accessibilityLabel={granted ? tServicos('central.ligar_notificacoes_abrir_definicao') : tServicos('central.dar_acesso_notificacoes')}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
         <Ico id="cc-bell" size={24} />
-        <T size={16} weight="600" style={{ flex: 1 }}>{granted ? 'A ligar às notificações' : 'Dar acesso às notificações'}</T>
+        <T size={16} weight="600" style={{ flex: 1 }}>{granted ? tServicos('central.ligar_notificacoes') : tServicos('central.dar_acesso_notificacoes')}</T>
         {!granted && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />}
       </Pressable>
       <T size={14} muted>
         {granted
-          ? 'O acesso está dado, mas o Android ainda não ligou o serviço do NOTHING. Se as notificações não aparecerem, desligue e volte a ligar o acesso.'
-          : 'O acesso está desligado. Para ver aqui as notificações de todas as apps, responder e adiar, active o NOTHING em Acesso às notificações. Os dados ficam no telefone.'}
+          ? tServicos('central.acesso_esta_dado_mas')
+          : tServicos('central.acesso_esta_desligado_ver')}
       </T>
-      <Button kind="accent" label={granted ? 'Abrir definição' : 'Dar acesso às notificações'} onPress={openAccess} />
+      <Button kind="accent" label={granted ? tServicos('central.abrir_definicao') : tServicos('central.dar_acesso_notificacoes')} onPress={openAccess} />
     </View>
   );
 }
@@ -235,9 +237,9 @@ const tomorrowAt8 = () => {
   return d.getTime() - Date.now();
 };
 const SNOOZE: { label: string; ms: () => number }[] = [
-  { label: '15 minutos', ms: () => 15 * 60000 },
-  { label: '1 hora', ms: () => 60 * 60000 },
-  { label: 'Até amanhã às 08:00', ms: tomorrowAt8 },
+  { get label() { return tServicos('central.15_minutos'); }, ms: () => 15 * 60000 },
+  { get label() { return tServicos('central.1_hora'); }, ms: () => 60 * 60000 },
+  { get label() { return tServicos('central.ate_amanha_08_00'); }, ms: tomorrowAt8 },
 ];
 
 function NotifRow({ n, icon, showApp, first, act }: { n: SysNotification; icon?: string | null; showApp: boolean; first: boolean; act: RowActions }) {
@@ -277,31 +279,31 @@ function NotifRow({ n, icon, showApp, first, act }: { n: SysNotification; icon?:
   const sendReply = () => {
     if (!replyAction || !text.trim()) return;
     const ok = safe(() => !!Ponto?.replyNotification(n.key, replyAction.index, text.trim()), false);
-    if (ok) { tap('success'); setText(''); setMode('none'); say('Resposta enviada.'); setTimeout(act.changed, 600); }
-    else say('A app não aceitou a resposta. Abra a notificação para responder na própria app.');
+    if (ok) { tap('success'); setText(''); setMode('none'); say(tServicos('central.resposta_enviada')); setTimeout(act.changed, 600); }
+    else say(tServicos('central.app_nao_aceitou_resposta'));
   };
   const snooze = (ms: number) => {
     const ok = safe(() => !!Ponto?.snoozeNotification(n.key, ms), false);
     if (ok) { tap('success'); animateLayout(); act.changed(); }
-    else say('Este Android não permite adiar notificações a partir de outra app.');
+    else say(tServicos('central.este_android_nao_permite'));
   };
   const runAction = (index: number) => {
     const ok = safe(() => !!Ponto?.notificationAction(n.key, index), false);
-    if (!ok) say('A acção já não está disponível. Abra a notificação.');
+    if (!ok) say(tServicos('central.accao_ja_nao_esta'));
     setTimeout(act.changed, 500);
   };
   const toggleOpen = () => { tap('select'); animateLayout(); setOpen((v) => !v); setMode('none'); };
 
   const label = [n.app, n.title, n.text].filter(Boolean).join('. ');
-  const a11yActions = [{ name: 'activate', label: 'Abrir' }];
-  if (n.clearable) a11yActions.push({ name: 'dismiss', label: 'Limpar' });
-  if (expandable) a11yActions.push({ name: 'longpress', label: 'Mostrar acções' });
+  const a11yActions = [{ name: 'activate', get label() { return tServicos('central.abrir'); } }];
+  if (n.clearable) a11yActions.push({ name: 'dismiss', get label() { return tServicos('central.limpar'); } });
+  if (expandable) a11yActions.push({ name: 'longpress', get label() { return tServicos('central.mostrar_accoes'); } });
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ borderTopWidth: first ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line }}>
       {n.clearable && (
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, backgroundColor: theme.bg }]}>
-          <T size={13} muted>Limpar</T>
-          <T size={13} muted>Limpar</T>
+          <T size={13} muted>{tServicos('central.limpar')}</T>
+          <T size={13} muted>{tServicos('central.limpar')}</T>
         </View>
       )}
       <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: x }], backgroundColor: theme.card }}>
@@ -311,7 +313,7 @@ function NotifRow({ n, icon, showApp, first, act }: { n: SysNotification; icon?:
           delayLongPress={320}
           accessibilityRole="button"
           accessibilityLabel={label}
-          accessibilityHint="Toque para abrir. Toque longo mostra as acções."
+          accessibilityHint={tServicos('central.toque_abrir_toque_longo')}
           accessibilityActions={a11yActions}
           onAccessibilityAction={(e) => {
             if (e.nativeEvent.actionName === 'dismiss') act.dismiss(n);
@@ -338,7 +340,7 @@ function NotifRow({ n, icon, showApp, first, act }: { n: SysNotification; icon?:
               )}
             </View>
             {expandable && (
-              <Pressable onPress={toggleOpen} hitSlop={10} accessibilityRole="button" accessibilityLabel={open ? 'Esconder acções' : 'Mostrar acções'}
+              <Pressable onPress={toggleOpen} hitSlop={10} accessibilityRole="button" accessibilityLabel={open ? tServicos('central.esconder_accoes') : tServicos('central.mostrar_accoes')}
                 style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
                 <Chevron open={open} />
               </Pressable>
@@ -348,16 +350,16 @@ function NotifRow({ n, icon, showApp, first, act }: { n: SysNotification; icon?:
           {open && (
             <View style={{ gap: 12 }}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {replyAction && <Chip label={replyAction.title || 'Responder'} active={mode === 'reply'} onPress={() => setMode(mode === 'reply' ? 'none' : 'reply')} />}
+                {replyAction && <Chip label={replyAction.title || tServicos('central.responder')} active={mode === 'reply'} onPress={() => setMode(mode === 'reply' ? 'none' : 'reply')} />}
                 {buttons.map((a) => <Chip key={a.index} label={a.title} onPress={() => runAction(a.index)} />)}
-                <Chip label="Adiar" active={mode === 'snooze'} onPress={() => setMode(mode === 'snooze' ? 'none' : 'snooze')} />
-                {n.clearable && <Chip label="Limpar" onPress={() => act.dismiss(n)} />}
+                <Chip label={tServicos('central.adiar')} active={mode === 'snooze'} onPress={() => setMode(mode === 'snooze' ? 'none' : 'snooze')} />
+                {n.clearable && <Chip label={tServicos('central.limpar')} onPress={() => act.dismiss(n)} />}
               </View>
               {mode === 'reply' && replyAction && (
                 <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
-                  <Field value={text} onChangeText={setText} placeholder={replyAction.placeholder || 'Escreva a resposta'} autoFocus multiline maxHeight={120}
-                    returnKeyType="send" submitBehavior="blurAndSubmit" onSubmitEditing={sendReply} containerStyle={{ flex: 1 }} accessibilityLabel={`Resposta para ${n.title || n.app}`} />
-                  <IconButton label="Enviar resposta" onPress={sendReply} active={!!text.trim()} size={48}>
+                  <Field value={text} onChangeText={setText} placeholder={replyAction.placeholder || tServicos('central.escreva_resposta')} autoFocus multiline maxHeight={120}
+                    returnKeyType="send" submitBehavior="blurAndSubmit" onSubmitEditing={sendReply} containerStyle={{ flex: 1 }} accessibilityLabel={tServicos('central.resposta', { v: n.title || n.app })} />
+                  <IconButton label={tServicos('central.enviar_resposta')} onPress={sendReply} active={!!text.trim()} size={48}>
                     <Ico id="cc-send" size={20} color={text.trim() ? theme.accentInk : theme.muted} />
                   </IconButton>
                 </View>
@@ -398,7 +400,7 @@ function AppGroup({ items, icon, expanded, onToggle, act, index }: { items: SysN
   const toggle = () => { tap('select'); animateLayout(); onToggle(); };
   return (
     <Box index={index}>
-      <Pressable onPress={toggle} accessibilityRole="button" accessibilityState={{ expanded }} accessibilityLabel={`${head.app}, ${items.length} notificações`}
+      <Pressable onPress={toggle} accessibilityRole="button" accessibilityState={{ expanded }} accessibilityLabel={tServicos('central.notificacoes', { app: head.app, itemsLength: items.length })}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4, minHeight: 44 }}>
         <AppGlyph uri={icon} seed={head.package} size={28} />
         <T size={14} weight="600" numberOfLines={1} style={{ flex: 1 }}>{head.app}</T>
@@ -410,7 +412,7 @@ function AppGroup({ items, icon, expanded, onToggle, act, index }: { items: SysN
       {shown.map((n, i) => <NotifRow key={n.key} n={n} icon={icon} showApp={false} first={i === 0} act={act} />)}
       {!expanded && (
         <Pressable onPress={toggle} accessibilityRole="button" style={{ paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line, minHeight: 44, justifyContent: 'center' }}>
-          <T size={13} muted>{more === 1 ? 'Mais 1 notificação' : `Mais ${more} notificações`}</T>
+          <T size={13} muted>{more === 1 ? tServicos('central.mais_1_notificacao') : tServicos('central.mais_notificacoes', { more })}</T>
         </Pressable>
       )}
     </Box>
@@ -471,7 +473,7 @@ function NotificationsSection({ mediaActive, onOpened }: { mediaActive: boolean;
   const [hist, setHist] = useState<NotificationHistoryItem[]>([]);
   const histAvailable = typeof Ponto?.notificationHistory === 'function';
 
-  if (items === null) return (<><SectionTitle>Notificações</SectionTitle><AccessRow /></>);
+  if (items === null) return (<><SectionTitle>{tServicos('central.notificacoes_2')}</SectionTitle><AccessRow /></>);
 
   const loadHist = () => setHist(safe(() => Ponto?.notificationHistory() ?? [], []));
   const visible = items.filter((n) => !hidden.has(n.key) && !(n.media && mediaActive));
@@ -507,15 +509,15 @@ function NotificationsSection({ mediaActive, onOpened }: { mediaActive: boolean;
     <>
       <SectionTitle action={clearable.length ? (
         <Pressable onPress={clearAll} hitSlop={10} accessibilityRole="button" style={{ minHeight: 32, justifyContent: 'center' }}>
-          <T size={14} weight="600" style={{ color: theme.accent }}>Limpar tudo</T>
+          <T size={14} weight="600" style={{ color: theme.accent }}>{tServicos('central.limpar_tudo')}</T>
         </Pressable>
-      ) : undefined}>Notificações</SectionTitle>
+      ) : undefined}>{tServicos('central.notificacoes_2')}</SectionTitle>
 
-      {!visible.length && <EmptyState title="Sem notificações" hint="As notificações novas de todas as apps aparecem aqui." />}
+      {!visible.length && <EmptyState title={tServicos('central.sem_notificacoes')} hint={tServicos('central.notificacoes_novas_todas_apps')} />}
 
       {convs.length > 0 && (
         <View style={{ gap: 8 }}>
-          <T size={13} muted weight="600">Conversas</T>
+          <T size={13} muted weight="600">{tServicos('central.conversas')}</T>
           <Box index={idx++}>
             {convs.map((n, i) => <NotifRow key={n.key} n={n} icon={icons.get(n.package)} showApp first={i === 0} act={act} />)}
           </Box>
@@ -524,7 +526,7 @@ function NotificationsSection({ mediaActive, onOpened }: { mediaActive: boolean;
 
       {alertGroups.length > 0 && (
         <View style={{ gap: 12 }}>
-          {convs.length > 0 && <T size={13} muted weight="600">Alertas</T>}
+          {convs.length > 0 && <T size={13} muted weight="600">{tServicos('central.alertas')}</T>}
           {alertGroups.map(([pkg, list]) => (
             <AppGroup key={pkg} items={list} icon={icons.get(pkg)} expanded={!!expanded[pkg]} onToggle={() => toggle(pkg)} act={act} index={idx++} />
           ))}
@@ -533,7 +535,7 @@ function NotificationsSection({ mediaActive, onOpened }: { mediaActive: boolean;
 
       {silent.length > 0 && (
         <View style={{ gap: 12 }}>
-          {sectionHead(`Silenciosas (${silent.length})`, silentOpen, () => setSilentOpen((v) => !v))}
+          {sectionHead(tServicos('central.silenciosas', { silentLength: silent.length }), silentOpen, () => setSilentOpen((v) => !v))}
           {silentOpen && silentGroups.map(([pkg, list]) => (
             <AppGroup key={`s:${pkg}`} items={list} icon={icons.get(pkg)} expanded={!!expanded[`s:${pkg}`]} onToggle={() => toggle(`s:${pkg}`)} act={act} index={0} />
           ))}
@@ -542,9 +544,9 @@ function NotificationsSection({ mediaActive, onOpened }: { mediaActive: boolean;
 
       {histAvailable && (
         <View style={{ gap: 12 }}>
-          {sectionHead('Histórico das últimas 24 horas', histOpen, () => { if (!histOpen) loadHist(); setHistOpen((v) => !v); }, 'cc-bell')}
+          {sectionHead(tServicos('central.historico_ultimas_24_horas'), histOpen, () => { if (!histOpen) loadHist(); setHistOpen((v) => !v); }, 'cc-bell')}
           {histOpen && (hist.length === 0 ? (
-            <EmptyState title="Histórico vazio" hint="As notificações que chegarem a partir de agora ficam aqui durante 24 horas, só no telefone." />
+            <EmptyState title={tServicos('central.historico_vazio')} hint={tServicos('central.notificacoes_chegarem_partir_agora')} />
           ) : (
             <>
               <Box>
@@ -567,7 +569,7 @@ function NotificationsSection({ mediaActive, onOpened }: { mediaActive: boolean;
                   </Pressable>
                 ))}
               </Box>
-              <Button kind="ghost" label="Apagar histórico" onPress={() => { safe(() => Ponto?.clearNotificationHistory(), false); animateLayout(); setHist([]); }} />
+              <Button kind="ghost" label={tServicos('central.apagar_historico')} onPress={() => { safe(() => Ponto?.clearNotificationHistory(), false); animateLayout(); setHist([]); }} />
             </>
           ))}
         </View>
@@ -598,28 +600,28 @@ const TOGGLES = new Set<TileId>(['torch', 'dnd', 'ringer', 'rotation', 'autobrig
 type TileView = { label: string; icon: string; on: boolean; state: string; attention?: string };
 
 function tileView(id: TileId, s: ControlState, ctl: boolean): TileView | null {
-  const onOff = (v: boolean | null | undefined, m = false) => (v == null ? 'Abrir painel' : v ? (m ? 'Ligado' : 'Ligada') : (m ? 'Desligado' : 'Desligada'));
+  const onOff = (v: boolean | null | undefined, m = false) => (v == null ? tServicos('central.abrir_painel') : v ? (m ? tServicos('central.ligado') : tServicos('central.ligada')) : (m ? tServicos('central.desligado') : tServicos('central.desligada')));
   const base = { label: TILE_NAMES[id], icon: TILE_ICONS[id] };
   switch (id) {
-    case 'wifi': return { ...base, on: !!s.wifi, state: s.network === 'wifi' ? 'Ligado a uma rede' : onOff(s.wifi, true) };
-    case 'internet': return { ...base, on: s.network === 'mobile', state: s.network === 'mobile' ? 'Em uso' : 'Abrir painel' };
+    case 'wifi': return { ...base, on: !!s.wifi, state: s.network === 'wifi' ? tServicos('central.ligado_rede') : onOff(s.wifi, true) };
+    case 'internet': return { ...base, on: s.network === 'mobile', state: s.network === 'mobile' ? tServicos('central.uso') : tServicos('central.abrir_painel') };
     case 'bluetooth': return { ...base, on: !!s.bluetooth, state: onOff(s.bluetooth, true) };
     case 'torch': return s.hasFlash === false ? null : { ...base, on: s.torch, state: onOff(s.torch) };
-    case 'dnd': return { ...base, on: s.dnd, state: s.dndAccess ? onOff(s.dnd, true) : 'Precisa de acesso', attention: s.dndAccess ? undefined : 'Dar acesso' };
+    case 'dnd': return { ...base, on: s.dnd, state: s.dndAccess ? onOff(s.dnd, true) : tServicos('central.precisa_acesso'), attention: s.dndAccess ? undefined : tServicos('central.dar_acesso') };
     case 'ringer': {
       const icon = s.ringer === 'vibrate' ? 'cc-vibrate' : s.ringer === 'silent' ? 'cc-silent' : 'cc-sound';
-      const label = s.ringer === 'vibrate' ? 'Vibrar' : s.ringer === 'silent' ? 'Silêncio' : 'Som';
-      return { label, icon, on: s.ringer !== 'normal', state: 'Toque para mudar' };
+      const label = s.ringer === 'vibrate' ? tServicos('central.vibrar') : s.ringer === 'silent' ? tServicos('central.silencio') : tServicos('central.som');
+      return { label, icon, on: s.ringer !== 'normal', state: tServicos('central.toque_mudar') };
     }
-    case 'rotation': return { ...base, on: !!s.autoRotate, state: s.canWriteSettings ? onOff(s.autoRotate) : 'Precisa de autorização', attention: s.canWriteSettings ? undefined : 'Autorizar' };
-    case 'autobright': return { ...base, on: s.autoBrightness, state: s.canWriteSettings ? onOff(s.autoBrightness, true) : 'Precisa de autorização', attention: s.canWriteSettings ? undefined : 'Autorizar' };
+    case 'rotation': return { ...base, on: !!s.autoRotate, state: s.canWriteSettings ? onOff(s.autoRotate) : tServicos('central.precisa_autorizacao'), attention: s.canWriteSettings ? undefined : tServicos('central.autorizar') };
+    case 'autobright': return { ...base, on: s.autoBrightness, state: s.canWriteSettings ? onOff(s.autoBrightness, true) : tServicos('central.precisa_autorizacao'), attention: s.canWriteSettings ? undefined : tServicos('central.autorizar') };
     case 'battery': return { ...base, on: !!s.powerSave, state: onOff(s.powerSave ?? null) };
     case 'location': return { ...base, on: !!s.location, state: onOff(s.location) };
     case 'airplane': return { ...base, on: !!s.airplane, state: onOff(s.airplane, true) };
-    case 'hotspot': return { ...base, on: false, state: 'Abrir definições' };
+    case 'hotspot': return { ...base, on: false, state: tServicos('central.abrir_definicoes') };
     case 'nfc': return s.hasNfc === false ? null : { ...base, on: !!s.nfc, state: onOff(s.nfc, true) };
     case 'screenshot': case 'lock': case 'power':
-      return canGlobal() ? { ...base, on: false, state: ctl ? 'Tocar para usar' : 'Precisa do controlo do telefone', attention: ctl ? undefined : 'Activar' } : null;
+      return canGlobal() ? { ...base, on: false, state: ctl ? tServicos('central.tocar_usar') : tServicos('central.precisa_controlo_telefone'), attention: ctl ? undefined : tServicos('central.activar') } : null;
   }
   return null;
 }
@@ -669,7 +671,7 @@ function Tile({ v, size, index, onPress, onLongPress, toggle }: { v: TileView; s
       <Pressable onPress={() => { tap(toggle ? 'select' : 'light'); onPress(); }} onLongPress={() => { tap('warn'); onLongPress(); }} delayLongPress={380}
         onPressIn={press.onPressIn} onPressOut={press.onPressOut}
         accessibilityRole={toggle ? 'switch' : 'button'} accessibilityState={toggle ? { checked: v.on } : undefined}
-        accessibilityLabel={`${v.label}, ${v.state}`} accessibilityHint="Toque longo abre as definições do Android">
+        accessibilityLabel={`${v.label}, ${v.state}`} accessibilityHint={tServicos('central.toque_longo_abre_definicoes')}>
         <Animated.View style={[press.style, {
           width: size, height: h, borderRadius: 24, alignItems: 'center', justifyContent: 'center',
           backgroundColor: v.on ? theme.invert : theme.card, borderWidth: v.on ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line,
@@ -719,40 +721,40 @@ function TileEditor({ ids, onChange, onDone }: { ids: TileId[]; onChange: (ids: 
   const rowStyle = (i: number) => ({ flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12, paddingHorizontal: 16, paddingVertical: 8, minHeight: 60, borderTopWidth: i === 0 ? 0 : StyleSheet.hairlineWidth, borderColor: theme.line });
   return (
     <View style={{ gap: 12 }}>
-      <T size={14} muted>{`Os primeiros ${COMPACT} aparecem com o painel recolhido. Toque longo num mosaico abre as definições do Android.`}</T>
-      {ids.length === 0 ? <EmptyState title="Sem mosaicos" hint="Junte mosaicos a partir da lista de disponíveis." /> : (
+      <T size={14} muted>{tServicos('central.primeiros_aparecem_painel_recolhido', { COMPACT })}</T>
+      {ids.length === 0 ? <EmptyState title={tServicos('central.sem_mosaicos')} hint={tServicos('central.junte_mosaicos_partir_lista')} /> : (
         <Box>
           {ids.map((id, i) => (
             <View key={id} style={rowStyle(i)}>
               <Ico id={TILE_ICONS[id]} size={22} />
               <View style={{ flex: 1 }}>
                 <T size={15} weight="600" numberOfLines={1}>{TILE_NAMES[id]}</T>
-                {i === COMPACT && <T size={12} muted>A partir daqui, só com o painel aberto</T>}
+                {i === COMPACT && <T size={12} muted>{tServicos('central.partir_daqui_so_painel')}</T>}
               </View>
-              <IconButton label={`Subir ${TILE_NAMES[id]}`} onPress={() => move(i, -1)} size={40}><Ico id="cc-up" size={18} /></IconButton>
-              <IconButton label={`Descer ${TILE_NAMES[id]}`} onPress={() => move(i, 1)} size={40}><Ico id="cc-chev" size={18} /></IconButton>
-              <IconButton label={`Retirar ${TILE_NAMES[id]}`} onPress={() => { animateLayout(); onChange(ids.filter((t) => t !== id)); }} size={40}><Ico id="close" size={16} /></IconButton>
+              <IconButton label={tServicos('central.subir', { v: TILE_NAMES[id] })} onPress={() => move(i, -1)} size={40}><Ico id="cc-up" size={18} /></IconButton>
+              <IconButton label={tServicos('central.descer', { v: TILE_NAMES[id] })} onPress={() => move(i, 1)} size={40}><Ico id="cc-chev" size={18} /></IconButton>
+              <IconButton label={tServicos('central.retirar', { v: TILE_NAMES[id] })} onPress={() => { animateLayout(); onChange(ids.filter((t) => t !== id)); }} size={40}><Ico id="close" size={16} /></IconButton>
             </View>
           ))}
         </Box>
       )}
       {rest.length > 0 && (
         <>
-          <SectionTitle>Disponíveis</SectionTitle>
+          <SectionTitle>{tServicos('central.disponiveis')}</SectionTitle>
           <Box>
             {rest.map((id, i) => (
               <View key={id} style={rowStyle(i)}>
                 <Ico id={TILE_ICONS[id]} size={22} color={theme.muted} />
                 <T size={15} numberOfLines={1} style={{ flex: 1 }}>{TILE_NAMES[id]}</T>
-                <IconButton label={`Juntar ${TILE_NAMES[id]}`} onPress={() => { animateLayout(); onChange([...ids, id]); }} size={40}><Ico id="add" size={18} /></IconButton>
+                <IconButton label={tServicos('central.juntar', { v: TILE_NAMES[id] })} onPress={() => { animateLayout(); onChange([...ids, id]); }} size={40}><Ico id="add" size={18} /></IconButton>
               </View>
             ))}
           </Box>
         </>
       )}
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Button kind="ghost" label="Repor" onPress={() => { animateLayout(); onChange(DEFAULT_TILES); }} style={{ flex: 1 }} />
-        <Button kind="accent" label="Concluído" onPress={onDone} style={{ flex: 1 }} />
+        <Button kind="ghost" label={tServicos('central.repor')} onPress={() => { animateLayout(); onChange(DEFAULT_TILES); }} style={{ flex: 1 }} />
+        <Button kind="accent" label={tServicos('central.concluido')} onPress={onDone} style={{ flex: 1 }} />
       </View>
     </View>
   );
@@ -873,18 +875,18 @@ function MediaCard({ onActive }: { onActive: (active: boolean) => void }) {
     <HeroFade id={m.title}>
       <View style={{ borderRadius: 28, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, padding: 16, gap: 16 }}>
         <Pressable onPress={() => { if (m.package) safe(() => Ponto?.openApp(m.package), false); }} accessibilityRole="button"
-          accessibilityLabel={`A tocar: ${m.title}${m.artist ? `, ${m.artist}` : ''}. Abrir a app`} style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
+          accessibilityLabel={tServicos('central.tocar_abrir_app', { mTitle: m.title, v: m.artist ? `, ${m.artist}` : '' })} style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
           {m.art ? <Image source={{ uri: m.art }} style={{ width: 72, height: 72, borderRadius: 16 }} /> : <DotArt seed={m.title || 'musica'} size={72} />}
           <View style={{ flex: 1, gap: 2 }}>
-            <T size={13} muted numberOfLines={1}>{m.app ? `A tocar em ${m.app}` : 'A tocar'}</T>
-            <T size={17} weight="600" numberOfLines={1}>{m.title || 'Sem título'}</T>
+            <T size={13} muted numberOfLines={1}>{m.app ? tServicos('central.tocar', { app: m.app }) : tServicos('central.tocar_2')}</T>
+            <T size={17} weight="600" numberOfLines={1}>{m.title || tServicos('central.sem_titulo')}</T>
             {!!m.artist && <T size={14} muted numberOfLines={1}>{m.artist}</T>}
           </View>
         </Pressable>
         {dur > 0 && (
           <View style={{ gap: 8 }}>
             <View onLayout={(e) => setBarW(e.nativeEvent.layout.width)} {...seekPan.panHandlers} style={{ height: 24, justifyContent: 'center' }}
-              accessibilityLabel="Posição" accessibilityValue={{ text: `${clock(pos)} de ${clock(dur)}` }}>
+              accessibilityLabel={tServicos('central.posicao')} accessibilityValue={{ text: `${clock(pos)} de ${clock(dur)}` }}>
               <View style={{ height: 3, borderRadius: 2, backgroundColor: theme.line, overflow: 'hidden' }}>
                 <View style={{ height: 3, width: `${f * 100}%`, backgroundColor: theme.accent }} />
               </View>
@@ -897,12 +899,12 @@ function MediaCard({ onActive }: { onActive: (active: boolean) => void }) {
           </View>
         )}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 24 }}>
-          <IconButton label="Anterior" onPress={() => run('previous')} size={48}><Ico id="cc-prev" size={20} /></IconButton>
-          <Pressable onPress={() => { tap('light'); run('toggle'); }} accessibilityRole="button" accessibilityLabel={m.playing ? 'Pausa' : 'Tocar'}
+          <IconButton label={tServicos('central.anterior')} onPress={() => run('previous')} size={48}><Ico id="cc-prev" size={20} /></IconButton>
+          <Pressable onPress={() => { tap('light'); run('toggle'); }} accessibilityRole="button" accessibilityLabel={m.playing ? tServicos('central.pausa') : tServicos('central.tocar_3')}
             style={({ pressed }) => ({ width: 64, height: 64, borderRadius: 32, backgroundColor: theme.invert, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
             <Ico id={m.playing ? 'pause' : 'play'} size={24} color={theme.onInvert} play={m.playing} />
           </Pressable>
-          <IconButton label="Seguinte" onPress={() => run('next')} size={48}><Ico id="cc-next" size={20} /></IconButton>
+          <IconButton label={tServicos('central.seguinte')} onPress={() => run('next')} size={48}><Ico id="cc-next" size={20} /></IconButton>
         </View>
       </View>
     </HeroFade>
@@ -1083,8 +1085,8 @@ export function CentralPanel({ initialTab = 'notificacoes', onClose, dragged = f
 
   const contentW = Math.min(width, 640) - 40;
   const d = new Date(now);
-  const time = d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
-  const date = d.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' });
+  const time = formatTime(d);
+  const date = formatDate(d, { weekday: 'long', day: 'numeric', month: 'long' });
   const onMediaActive = useCallback((v: boolean) => setMediaActive(v), []);
   const closeAfterOpen = useCallback(() => close(), [close]);
   const net = NET_LABEL[s?.network ?? 'unknown'] ?? '';
@@ -1104,23 +1106,23 @@ export function CentralPanel({ initialTab = 'notificacoes', onClose, dragged = f
                 <T size={14} muted>{date}</T>
               </View>
               {s && (
-                <IconButton label={editing ? 'Terminar edição dos mosaicos' : 'Editar mosaicos'} onPress={() => { animateLayout(); setEditing((v) => !v); }} active={editing}>
+                <IconButton label={editing ? tServicos('central.terminar_edicao_mosaicos') : tServicos('central.editar_mosaicos')} onPress={() => { animateLayout(); setEditing((v) => !v); }} active={editing}>
                   <Ico id="cc-edit" size={20} color={editing ? theme.accentInk : theme.ink} />
                 </IconButton>
               )}
-              <IconButton label="Definições do Android" onPress={() => safe(() => Ponto?.openTileSettings('settings'), false)}><Ico id="cc-gear" size={20} /></IconButton>
+              <IconButton label={tServicos('central.definicoes_android')} onPress={() => safe(() => Ponto?.openTileSettings('settings'), false)}><Ico id="cc-gear" size={20} /></IconButton>
             </View>
 
             {s && (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                <StatusPill text={`Bateria ${s.battery}%${s.charging ? ', a carregar' : ''}`} accent={s.charging} />
+                <StatusPill text={`Bateria ${s.battery}%${s.charging ? tServicos('central.carregar') : ''}`} accent={s.charging} />
                 {!!net && <StatusPill text={net} />}
                 {s.dnd && <StatusPill text="Não incomodar" accent />}
-                {s.ringer !== 'normal' && <StatusPill text={s.ringer === 'vibrate' ? 'Vibrar' : 'Silêncio'} />}
+                {s.ringer !== 'normal' && <StatusPill text={s.ringer === 'vibrate' ? tServicos('central.vibrar') : tServicos('central.silencio')} />}
               </View>
             )}
 
-            {!s && <EmptyState title="Central de controlo" hint="Os mosaicos, o brilho e o volume funcionam na app Android." />}
+            {!s && <EmptyState title={tServicos('central.central_controlo')} hint={tServicos('central.mosaicos_brilho_volume_funcionam')} />}
 
             {s && (editing ? (
               <TileEditor ids={tiles} onChange={changeTiles} onDone={() => { animateLayout(); setEditing(false); }} />
@@ -1130,23 +1132,23 @@ export function CentralPanel({ initialTab = 'notificacoes', onClose, dragged = f
                 {tiles.length > COMPACT && (
                   <Pressable onPress={() => { tap('select'); animateLayout(); setExpanded((v) => !v); }} accessibilityRole="button" accessibilityState={{ expanded }}
                     style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 16 }}>
-                    <T size={13} muted>{expanded ? 'Mostrar menos' : 'Mostrar todos'}</T>
+                    <T size={13} muted>{expanded ? tServicos('central.mostrar_menos') : tServicos('central.mostrar_todos')}</T>
                     <Chevron open={expanded} size={14} />
                   </Pressable>
                 )}
 
                 <View style={{ gap: 12 }}>
-                  <BigSlider label="Brilho" icon="cc-sun" value={Math.max(s.brightness, 0)} max={255} disabled={!s.canWriteSettings}
+                  <BigSlider label={tServicos('central.brilho')} icon="cc-sun" value={Math.max(s.brightness, 0)} max={255} disabled={!s.canWriteSettings}
                     onDisabledPress={() => safe(() => Ponto?.openWriteSettings(), false)}
                     onChange={(v, final) => { safe(() => Ponto?.setBrightness(Math.max(1, v)), false); if (final) setTimeout(refresh, 200); }} />
                   {!s.canWriteSettings ? (
-                    <T size={13} muted>Para mudar o brilho e a rotação aqui, toque na barra e autorize o NOTHING a modificar as definições do sistema.</T>
+                    <T size={13} muted>{tServicos('central.mudar_brilho_rotacao_aqui')}</T>
                   ) : (
                     <View style={{ flexDirection: 'row', gap: 8 }}>
-                      <Chip label="Brilho automático" active={s.autoBrightness} onPress={() => { safe(() => Ponto?.setAutoBrightness(!s.autoBrightness), false); setTimeout(refresh, 200); }} />
+                      <Chip label={tServicos('central.brilho_automatico')} active={s.autoBrightness} onPress={() => { safe(() => Ponto?.setAutoBrightness(!s.autoBrightness), false); setTimeout(refresh, 200); }} />
                     </View>
                   )}
-                  <BigSlider label="Volume" icon="cc-sound" value={s.volume} max={s.volumeMax}
+                  <BigSlider label={tServicos('central.volume')} icon="cc-sound" value={s.volume} max={s.volumeMax}
                     onChange={(v, final) => { safe(() => Ponto?.setVolume(v), false); if (final) setTimeout(refresh, 200); }} />
                 </View>
               </>
@@ -1157,14 +1159,14 @@ export function CentralPanel({ initialTab = 'notificacoes', onClose, dragged = f
             {!editing && <NotificationsSection mediaActive={mediaActive} onOpened={closeAfterOpen} />}
 
             {s && !editing && (
-              <T size={13} muted>Wi-Fi, dados, Bluetooth, localização e modo de avião abrem o painel do próprio Android: o sistema não deixa outras apps ligá-los ou desligá-los. Toque longo num mosaico abre as definições.</T>
+              <T size={13} muted>{tServicos('central.wi_fi_dados_bluetooth')}</T>
             )}
           </ScrollView>
           </View>
 
           {/* Barra de estado e pega em vidro: o conteúdo que passa por baixo fica desfocado. */}
           <Glass strong style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top }} />
-          <View {...pull.panHandlers} accessible accessibilityRole="button" accessibilityLabel="Fechar a central" accessibilityHint="Arraste para cima ou toque para fechar"
+          <View {...pull.panHandlers} accessible accessibilityRole="button" accessibilityLabel={tServicos('central.fechar_central')} accessibilityHint={tServicos('central.arraste_cima_ou_toque')}
             style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: handleH }}>
             <Glass strong style={{ flex: 1, alignItems: 'center', paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
               <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: theme.muted, opacity: 0.6 }} />

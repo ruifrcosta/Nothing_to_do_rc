@@ -422,6 +422,7 @@ function QuoteHomeCard() {
 
 registerModule({
   id: 'motivation',
+  en: { title: "Motivation", tagline: "Quote of the day, an intention and a word for today" },
   title: 'Motivação',
   glyph: 'F',
   tagline: 'Frase do dia, intenção e uma palavra para hoje',

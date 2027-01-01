@@ -13,6 +13,7 @@ import { LOCAL_LABEL, NIVEL_LABEL, OBJECTIVO_LABEL, musclesPt, type Local, type 
 import { BigButton, Choice, Label, Panel, Pill, Seg } from './estilo';
 import { HealthNote, useStart } from './comum';
 import { estimateMin } from './hoje';
+import { tTreino } from '../i18n';
 
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
 const SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -48,10 +49,10 @@ export function Planos() {
   return (
     <View style={{ gap: 20 }}>
       {/* O plano da semana, numa linha. */}
-      <Panel onPress={() => go('workout', 'plano')} label="Editar o plano semanal">
+      <Panel onPress={() => go('workout', 'plano')} label={tTreino('ui_planos.editar_plano_semanal')}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Label>{hasPlan ? 'O seu plano semanal' : 'Plano semanal'}</Label>
-          <T size={13} muted>Editar</T>
+          <Label>{hasPlan ? tTreino('ui_planos.seu_plano_semanal') : tTreino('ui_planos.plano_semanal')}</Label>
+          <T size={13} muted>{tTreino('ui_planos.editar')}</T>
         </View>
         <View style={{ flexDirection: 'row', marginTop: 16 }}>
           {WEEK.map((d) => {
@@ -68,28 +69,28 @@ export function Planos() {
             );
           })}
         </View>
-        {!hasPlan && <T size={13} muted style={{ marginTop: 12 }}>Escolha um programa abaixo, ou ponha as suas rotinas nos dias que quiser.</T>}
+        {!hasPlan && <T size={13} muted style={{ marginTop: 12 }}>{tTreino('ui_planos.escolha_programa_abaixo_ou')}</T>}
       </Panel>
 
-      <SectionTitle action={<Pressable onPress={() => { tap(); setNewOpen(true); }} hitSlop={10} accessibilityRole="button"><T size={14} weight="600" style={{ color: theme.accent }}>Nova</T></Pressable>}>Rotinas</SectionTitle>
+      <SectionTitle action={<Pressable onPress={() => { tap(); setNewOpen(true); }} hitSlop={10} accessibilityRole="button"><T size={14} weight="600" style={{ color: theme.accent }}>{tTreino('ui_planos.nova')}</T></Pressable>}>{tTreino('ui_planos.rotinas')}</SectionTitle>
       {!w.routines.length ? (
-        <T size={14} muted>Ainda sem rotinas. Comece por um programa, ou crie uma rotina e junte exercícios.</T>
+        <T size={14} muted>{tTreino('ui_planos.ainda_sem_rotinas_comece')}</T>
       ) : (
         <View>
           {w.routines.map((r, i) => (
-            <Pressable key={r.id} onPress={() => { tap(); go('workout', 'rotina', { id: r.id }); }} onLongPress={() => { tap('warn'); setMenu(r); }} accessibilityRole="button" accessibilityHint="Toque longo para mais opções"
+            <Pressable key={r.id} onPress={() => { tap(); go('workout', 'rotina', { id: r.id }); }} onLongPress={() => { tap('warn'); setMenu(r); }} accessibilityRole="button" accessibilityHint={tTreino('ui_planos.toque_longo_mais_opcoes')}
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16, borderTopWidth: i ? 1 : 0, borderColor: theme.line, opacity: pressed ? 0.7 : 1 })}>
               <View style={{ flex: 1, gap: 2 }}>
                 <T size={16} weight="700" numberOfLines={1}>{r.name}</T>
-                <T size={13} muted numberOfLines={1}>{r.items.length ? `${r.items.length} exercícios, ${estimateMin(r.items)} min. ${musclesOf(r)}` : 'Sem exercícios'}</T>
+                <T size={13} muted numberOfLines={1}>{r.items.length ? tTreino('ui_planos.exercicios_min', { itemsLength: r.items.length, v: estimateMin(r.items), v2: musclesOf(r) }) : tTreino('ui_planos.sem_exercicios')}</T>
               </View>
-              {r.items.length > 0 && <Pill label="Começar" tone="ink" onPress={() => start(r)} />}
+              {r.items.length > 0 && <Pill label={tTreino('ui_planos.comecar')} tone="ink" onPress={() => start(r)} />}
             </Pressable>
           ))}
         </View>
       )}
 
-      <SectionTitle>Programas por objectivo</SectionTitle>
+      <SectionTitle>{tTreino('ui_planos.programas_objectivo')}</SectionTitle>
       <View>
         {OBJECTIVOS.map((o, i) => (
           <Pressable key={o} onPress={() => { tap(); go('workout', 'programa', { objectivo: o }); }} accessibilityRole="button"
@@ -104,29 +105,29 @@ export function Planos() {
         ))}
       </View>
 
-      <SectionTitle>Circuitos guiados</SectionTitle>
+      <SectionTitle>{tTreino('ui_planos.circuitos_guiados')}</SectionTitle>
       <Group>
         {PLANS.map((p, i) => (
-          <Line key={p.id} last={i === PLANS.length - 1} title={p.name} subtitle={`${p.minutes} min, ${p.level}, ${p.rounds} voltas de ${p.items.length} exercícios`} onPress={() => go('workout', 'session', { planId: p.id })} />
+          <Line key={p.id} last={i === PLANS.length - 1} title={p.name} subtitle={tTreino('ui_planos.min_voltas_exercicios', { minutes: p.minutes, level: p.level, rounds: p.rounds, itemsLength: p.items.length })} onPress={() => go('workout', 'session', { planId: p.id })} />
         ))}
       </Group>
 
       <Sheet visible={newOpen} onClose={() => setNewOpen(false)}>
-        <Dot size={22}>Nova rotina</Dot>
-        <Field value={name} onChangeText={setName} placeholder="Nome, por exemplo Peito e costas" accessibilityLabel="Nome da rotina" />
-        <BigButton label="Criar e juntar exercícios" onPress={createEmpty} />
-        <Label>Ou comece com um modelo</Label>
+        <Dot size={22}>{tTreino('ui_planos.nova_rotina')}</Dot>
+        <Field value={name} onChangeText={setName} placeholder={tTreino('ui_planos.nome_exemplo_peito_costas')} accessibilityLabel={tTreino('ui_planos.nome_rotina')} />
+        <BigButton label={tTreino('ui_planos.criar_juntar_exercicios')} onPress={createEmpty} />
+        <Label>{tTreino('ui_planos.ou_comece_modelo')}</Label>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {templateNames().map((n) => <Pill key={n} label={n} onPress={() => { const r = createFromTemplate(n); setNewOpen(false); if (r) go('workout', 'rotina', { id: r.id }); }} />)}
         </View>
       </Sheet>
       <Sheet visible={!!menu} onClose={() => setMenu(null)}>
         <Dot size={22}>{menu?.name ?? ''}</Dot>
-        <BigButton kind="solid" label="Começar" onPress={() => { const r = menu; setMenu(null); if (r) start(r); }} />
-        <BigButton kind="ghost" label="Duplicar" onPress={() => { const r = menu && duplicateRoutine(menu.id); setMenu(null); if (r) go('workout', 'rotina', { id: r.id }); }} />
-        <BigButton kind="ghost" label="Apagar rotina" onPress={() => {
+        <BigButton kind="solid" label={tTreino('ui_planos.comecar')} onPress={() => { const r = menu; setMenu(null); if (r) start(r); }} />
+        <BigButton kind="ghost" label={tTreino('ui_planos.duplicar')} onPress={() => { const r = menu && duplicateRoutine(menu.id); setMenu(null); if (r) go('workout', 'rotina', { id: r.id }); }} />
+        <BigButton kind="ghost" label={tTreino('ui_planos.apagar_rotina')} onPress={() => {
           const r = menu; setMenu(null);
-          if (r) alerta('Apagar rotina', `${r.name} sai das rotinas e do plano. Os treinos feitos ficam no histórico.`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => removeRoutine(r.id) }]);
+          if (r) alerta(tTreino('ui_planos.apagar_rotina'), tTreino('ui_planos.sai_rotinas_plano_treinos', { rName: r.name }), [{ text: tTreino('ui_planos.cancelar'), style: 'cancel' }, { text: tTreino('ui_planos.apagar'), style: 'destructive', onPress: () => removeRoutine(r.id) }]);
         }} />
       </Sheet>
     </View>
@@ -145,19 +146,19 @@ export function ProgramaScreen({ params }: ScreenProps) {
   const use = (startNow: boolean) => {
     const run = () => { const res = adoptProgram(p); if (startNow) start(res.today ?? res.routines[0] ?? null); else back(); };
     if (Object.values(w.plan.days).some(Boolean)) {
-      alerta('Trocar de plano', 'O plano semanal passa a ser este. As rotinas antigas e o histórico ficam.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Trocar', onPress: run }]);
+      alerta(tTreino('ui_planos.trocar_plano'), tTreino('ui_planos.plano_semanal_passa_ser'), [{ text: tTreino('ui_planos.cancelar'), style: 'cancel' }, { text: tTreino('ui_planos.trocar'), onPress: run }]);
     } else run();
   };
   return (
     <Screen title={OBJECTIVO_LABEL[p.objectivo]}>
       <T size={15} muted>{prog.descricao}</T>
-      <Label>Onde</Label>
+      <Label>{tTreino('ui_planos.onde')}</Label>
       <View style={{ gap: 8 }}>{(Object.keys(LOCAL_LABEL) as Local[]).map((l) => <Choice key={l} title={LOCAL_LABEL[l]} on={p.local === l} onPress={() => set({ local: l })} />)}</View>
-      <Label>Dias por semana</Label>
+      <Label>{tTreino('ui_planos.dias_semana')}</Label>
       <Seg value={String(p.dias) as any} options={['2', '3', '4', '5', '6'].map((k) => ({ key: k, label: k }))} onChange={(k) => set({ dias: parseInt(k, 10) })} />
-      <Label>Experiência</Label>
+      <Label>{tTreino('ui_planos.experiencia')}</Label>
       <Seg value={p.nivel} options={(Object.keys(NIVEL_LABEL) as Nivel[]).map((k) => ({ key: k, label: NIVEL_LABEL[k] }))} onChange={(k) => set({ nivel: k })} />
-      <Label>Minutos</Label>
+      <Label>{tTreino('ui_planos.minutos')}</Label>
       <Seg value={String(p.minutos) as any} options={['30', '45', '60', '75'].map((k) => ({ key: k, label: k }))} onChange={(k) => set({ minutos: parseInt(k, 10) })} />
       <SectionTitle>{`${prog.routines.length} ${prog.routines.length === 1 ? 'rotina' : 'rotinas'}`}</SectionTitle>
       {prog.routines.map((r) => (
@@ -170,14 +171,14 @@ export function ProgramaScreen({ params }: ScreenProps) {
             <View key={it.uid} style={{ flexDirection: 'row', gap: 8 }}>
               {it.group ? <View style={{ width: 2, backgroundColor: theme.accent, borderRadius: 1 }} /> : <View style={{ width: 2 }} />}
               <T size={14} style={{ flex: 1 }} numberOfLines={1}>{displayName(it.ex)}</T>
-              <T size={13} muted>{it.ex.kind === 'forca' ? `${it.sets} x ${it.reps}${it.repsMax ? ` a ${it.repsMax}` : ''}` : it.seconds >= 120 ? `${Math.round(it.seconds / 60)} min` : `${it.sets} x ${it.seconds} s`}</T>
+              <T size={13} muted>{it.ex.kind === 'forca' ? `${it.sets} x ${it.reps}${it.repsMax ? ` a ${it.repsMax}` : ''}` : it.seconds >= 120 ? `${Math.round(it.seconds / 60)} min` : tTreino('ui_planos.x_s', { sets: it.sets, seconds: it.seconds })}</T>
             </View>
           ))}
         </View>
       ))}
       <HealthNote />
-      <BigButton label="Usar este plano e começar" onPress={() => use(true)} />
-      <BigButton kind="ghost" label="Só guardar o plano" onPress={() => use(false)} />
+      <BigButton label={tTreino('ui_planos.usar_este_plano_comecar')} onPress={() => use(true)} />
+      <BigButton kind="ghost" label={tTreino('ui_planos.so_guardar_plano')} onPress={() => use(false)} />
     </Screen>
   );
 }
@@ -196,27 +197,27 @@ export function PlanoScreen() {
   };
   const nameOf = (id: string | null | undefined) => (id ? w.routines.find((r) => r.id === id)?.name ?? 'Descanso' : 'Descanso');
   return (
-    <Screen title="Plano semanal">
-      <SectionTitle>Todas as semanas</SectionTitle>
+    <Screen title={tTreino('ui_planos.plano_semanal')}>
+      <SectionTitle>{tTreino('ui_planos.todas_semanas')}</SectionTitle>
       <Group>
         {WEEK.map((d, i) => <Line key={d} last={i === 6} title={DIAS[d].charAt(0).toUpperCase() + DIAS[d].slice(1)} subtitle={nameOf(w.plan.days[String(d)])} onPress={() => setPick({ kind: 'day', d })} />)}
       </Group>
-      <SectionTitle>Só nos próximos dias</SectionTitle>
-      <T size={13} muted>Mude um treino de dia sem mexer no plano: por exemplo, passar o de hoje para amanhã.</T>
+      <SectionTitle>{tTreino('ui_planos.so_nos_proximos_dias')}</SectionTitle>
+      <T size={13} muted>{tTreino('ui_planos.mude_treino_dia_sem')}</T>
       <Group>
         {next7.map((date, i) => {
           const o = date in w.plan.overrides;
           const r = plannedFor(date, w);
-          return <Line key={date} last={i === 6} title={fmtDay(date)} subtitle={`${r ? r.name : 'Descanso'}${o ? ', trocado' : ''}`} onPress={() => setPick({ kind: 'date', date })} right={o ? <Pill label="Repor" onPress={() => setOverride(date, undefined)} /> : undefined} />;
+          return <Line key={date} last={i === 6} title={fmtDay(date)} subtitle={`${r ? r.name : 'Descanso'}${o ? ', trocado' : ''}`} onPress={() => setPick({ kind: 'date', date })} right={o ? <Pill label={tTreino('ui_planos.repor')} onPress={() => setOverride(date, undefined)} /> : undefined} />;
         })}
       </Group>
       <Sheet visible={!!pick} onClose={() => setPick(null)}>
         <Dot size={22}>{pick?.kind === 'day' ? DIAS[pick.d] : pick ? fmtDay(pick.date) : ''}</Dot>
         <View style={{ gap: 8 }}>
-          <Choice title="Descanso" on={false} onPress={() => choose(null)} />
+          <Choice title={tTreino('ui_planos.descanso')} on={false} onPress={() => choose(null)} />
           {w.routines.map((r) => <Choice key={r.id} title={r.name} sub={`${r.items.length} exercícios`} on={false} onPress={() => choose(r.id)} />)}
         </View>
-        {!w.routines.length && <T size={14} muted>Crie primeiro uma rotina no separador Planos.</T>}
+        {!w.routines.length && <T size={14} muted>{tTreino('ui_planos.crie_primeiro_rotina_separador')}</T>}
         <View style={{ height: 8, backgroundColor: theme.bg }} />
       </Sheet>
     </Screen>

@@ -19,6 +19,7 @@ import { playlistTracks, playlistTracksKey, searchTracks, userTracks, userTracks
 import { usePlayerBridge } from './tools';
 import { CatAlbumScreen, CatArtistScreen, CatGenreScreen, CatTopsScreen, CatTracksScreen, CollectionScreen, DownloadsScreen, ExploreScreen } from './catalogo';
 import { useLibrary as useLib } from './library';
+import { tMusica } from './i18n';
 
 /*
  * Música do FDAIE: estrutura de app de música (Início, Pesquisa, Biblioteca) com o leitor único do FDAIE.
@@ -39,13 +40,13 @@ function ListHead({ title, by, art, tracks, group }: { title: string; by?: strin
   const free = tracks.filter((t) => canDownload(t));
   const missing = free.filter((t) => !D.item(t.id)).length;
   return (
-    <Hero label={tracks.length ? `${tracks.length} faixas` : 'Lista'} title={title} subtitle={by} art={<Cover uri={art} seed={title} width={112} radius={20} />}>
+    <Hero label={tracks.length ? `${tracks.length} faixas` : tMusica('index.lista')} title={title} subtitle={by} art={<Cover uri={art} seed={title} width={112} radius={20} />}>
       {tracks.length > 0 && (
         <>
-          <PlayButton playing={playingHere && player.playing} label={playingHere && player.playing ? 'Pausa' : 'Tocar tudo'}
+          <PlayButton playing={playingHere && player.playing} label={playingHere && player.playing ? tMusica('index.pausa') : tMusica('index.tocar_tudo')}
             onPress={() => (playingHere ? player.toggle() : player.playQueue(withLocal(tracks), 0))} />
-          <Button kind="ghost" label="Abrir o leitor" onPress={() => { if (!playingHere) player.playQueue(withLocal(tracks), 0); go('audio', 'player'); }} />
-          {missing > 0 && <Button kind="ghost" label={missing === free.length ? 'Transferir tudo' : `Transferir o resto (${missing})`} onPress={() => { downloadMany(free, group).catch(() => {}); }} />}
+          <Button kind="ghost" label={tMusica('index.abrir_leitor')} onPress={() => { if (!playingHere) player.playQueue(withLocal(tracks), 0); go('audio', 'player'); }} />
+          {missing > 0 && <Button kind="ghost" label={missing === free.length ? tMusica('index.transferir_tudo') : tMusica('index.transferir_resto', { missing })} onPress={() => { downloadMany(free, group).catch(() => {}); }} />}
         </>
       )}
     </Hero>
@@ -55,14 +56,14 @@ function ListHead({ title, by, art, tracks, group }: { title: string; by?: strin
 function Album({ params }: ScreenProps) {
   const r = useResource({ load: () => albumTracks(String(params.id)), deps: [params.id] });
   return (
-    <Screen title="Álbum" onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
-      {r.status === 'loading' && !r.data && <Loading label="A abrir o álbum" />}
-      {r.status === 'error' && <ErrorState message={`${r.error ?? ''} Tente de novo.`} onRetry={r.reload} />}
+    <Screen title={tMusica('index.album')} onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
+      {r.status === 'loading' && !r.data && <Loading label={tMusica('index.abrir_album')} />}
+      {r.status === 'error' && <ErrorState message={tMusica('index.tente_novo', { v: r.error ?? '' })} onRetry={r.reload} />}
       {r.data && (
         <>
           <ListHead title={r.data.title} by={r.data.artist} art={albumArt(String(params.id))} tracks={r.data.tracks} group={`ia:${params.id}`} />
-          {r.data.tracks.length > 0 ? <TrackRows tracks={r.data.tracks} numbered /> : <EmptyState title="Sem faixas para tocar" hint="Este álbum não tem faixas em MP3. Escolha outro álbum." />}
-          <Attribution>Internet Archive. Licença Creative Commons ou domínio público, indicada na página do álbum.</Attribution>
+          {r.data.tracks.length > 0 ? <TrackRows tracks={r.data.tracks} numbered /> : <EmptyState title={tMusica('index.sem_faixas_tocar')} hint={tMusica('index.este_album_nao_tem')} />}
+          <Attribution>{tMusica('index.internet_archive_licenca_creative')}</Attribution>
         </>
       )}
     </Screen>
@@ -73,12 +74,12 @@ function Playlist({ params }: ScreenProps) {
   const id = String(params.id);
   const r = useResource({ load: () => playlistTracks(id), cacheUrl: playlistTracksKey(id), deps: [id] });
   return (
-    <Screen title="Lista" onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
+    <Screen title={tMusica('index.lista')} onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
       <ListHead title={String(params.name ?? 'Lista')} by={params.by ? `De ${params.by}` : undefined} art={params.art} tracks={r.data ?? []} />
-      <Status r={r} label="A carregar as faixas" />
+      <Status r={r} label={tMusica('index.carregar_faixas')} />
       {!!r.data?.length && <TrackRows tracks={r.data} numbered />}
-      {r.data && !r.data.length && <EmptyState title="Lista sem faixas disponíveis" hint="As faixas desta lista não podem ser tocadas fora do Audius." />}
-      <Attribution>Música: Audius, publicada pelos próprios artistas.</Attribution>
+      {r.data && !r.data.length && <EmptyState title={tMusica('index.lista_sem_faixas_disponiveis')} hint={tMusica('index.faixas_desta_lista_nao')} />}
+      <Attribution>{tMusica('index.musica_audius_publicada_pelos')}</Attribution>
     </Screen>
   );
 }
@@ -87,12 +88,12 @@ function Artist({ params }: ScreenProps) {
   const id = String(params.id);
   const r = useResource({ load: () => userTracks(id), cacheUrl: userTracksKey(id), deps: [id] });
   return (
-    <Screen title="Artista" onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
+    <Screen title={tMusica('index.artista')} onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
       <ListHead title={String(params.name ?? 'Artista')} by={r.data?.length ? plays(r.data.reduce((n, t) => n + t.plays, 0)) : undefined} art={r.data?.[0]?.artwork} tracks={r.data ?? []} />
-      <Status r={r} label="A carregar as faixas do artista" />
+      <Status r={r} label={tMusica('index.carregar_faixas_artista')} />
       {!!r.data?.length && <TrackRows tracks={r.data} />}
-      {r.data && !r.data.length && <EmptyState title="Sem faixas disponíveis" hint="Este artista não tem faixas que se possam tocar aqui." />}
-      <Attribution>Música: Audius, publicada pelos próprios artistas.</Attribution>
+      {r.data && !r.data.length && <EmptyState title={tMusica('index.sem_faixas_disponiveis')} hint={tMusica('index.este_artista_nao_tem')} />}
+      <Attribution>{tMusica('index.musica_audius_publicada_pelos')}</Attribution>
     </Screen>
   );
 }
@@ -100,18 +101,18 @@ function Artist({ params }: ScreenProps) {
 function Podcast({ params }: ScreenProps) {
   const r = useResource({ load: () => episodes(String(params.feed), String(params.name), params.art), deps: [params.feed] });
   return (
-    <Screen title="Podcast" onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
+    <Screen title={tMusica('index.podcast')} onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
       <ListHead title={String(params.name)} by={params.by} art={params.art} tracks={r.data ?? []} group={`pod:${params.feed}`} />
-      {r.status === 'loading' && !r.data && <Loading label="A ler os episódios" />}
-      {r.status === 'error' && <ErrorState message={`${r.error ?? ''} O feed do podcast pode estar em baixo. Tente de novo.`} onRetry={r.reload} />}
+      {r.status === 'loading' && !r.data && <Loading label={tMusica('index.ler_episodios')} />}
+      {r.status === 'error' && <ErrorState message={tMusica('index.feed_podcast_pode_estar', { v: r.error ?? '' })} onRetry={r.reload} />}
       {!!r.data?.length && (
         <>
-          <SectionTitle>Episódios</SectionTitle>
+          <SectionTitle>{tMusica('index.episodios')}</SectionTitle>
           <TrackRows tracks={r.data} />
         </>
       )}
-      {r.data && !r.data.length && <EmptyState title="Sem episódios" hint="Este podcast não tem episódios com áudio no feed." action={{ label: 'Tentar de novo', onPress: r.reload }} />}
-      <Attribution>Áudio do feed público do próprio podcast.</Attribution>
+      {r.data && !r.data.length && <EmptyState title={tMusica('index.sem_episodios')} hint={tMusica('index.este_podcast_nao_tem')} action={{ get label() { return tMusica('index.tentar_novo'); }, onPress: r.reload }} />}
+      <Attribution>{tMusica('index.audio_feed_publico_proprio')}</Attribution>
     </Screen>
   );
 }
@@ -122,21 +123,21 @@ function Livro({ params }: ScreenProps) {
   const kind = params.kind === 'story' ? 'story' : 'book';
   const tracks = r.data ? bookTracks(r.data, kind) : [];
   return (
-    <Screen title={kind === 'story' ? 'História' : 'Audiolivro'}>
+    <Screen title={kind === 'story' ? tMusica('index.historia') : tMusica('index.audiolivro')}>
       {r.status === 'loading' && <Loading />}
-      {r.status === 'error' && <ErrorState message={`${r.error ?? ''} Tente de novo.`} onRetry={r.reload} />}
-      {r.status === 'ready' && !r.data && <EmptyState title="Título não encontrado" hint="A LibriVox já não tem este título. Volte e escolha outro." />}
+      {r.status === 'error' && <ErrorState message={tMusica('index.tente_novo', { v: r.error ?? '' })} onRetry={r.reload} />}
+      {r.status === 'ready' && !r.data && <EmptyState title={tMusica('index.titulo_nao_encontrado')} hint={tMusica('index.librivox_ja_nao_tem')} />}
       {r.data && (
         <>
           <ListHead title={r.data.title} by={[author(r.data), lang(r.data.language), r.data.totaltime].filter(Boolean).join(', ')} tracks={tracks} group={`lv:${r.data.id}`} />
-          {tracks.length > 0 && <SectionTitle>Capítulos</SectionTitle>}
+          {tracks.length > 0 && <SectionTitle>{tMusica('index.capitulos')}</SectionTitle>}
           {tracks.map((t, i) => {
             const now = player.track?.id === t.id;
             const time = Number(r.data!.sections?.[i]?.playtime);
             return <MediaRow key={t.id} title={t.title} subtitle={time ? fmt(time) : undefined} active={now} right={now ? <NowDot /> : <T size={13} muted>{`${i + 1}`}</T>} last={i === tracks.length - 1} onPress={() => player.playQueue(withLocal(tracks), i)} />;
           })}
-          {!tracks.length && <EmptyState title="Sem capítulos" hint="Este título ainda não tem capítulos gravados." />}
-          <Attribution>LibriVox, domínio público.</Attribution>
+          {!tracks.length && <EmptyState title={tMusica('index.sem_capitulos')} hint={tMusica('index.este_titulo_ainda_nao')} />}
+          <Attribution>{tMusica('index.librivox_dominio_publico')}</Attribution>
         </>
       )}
     </Screen>
@@ -147,7 +148,7 @@ function Livro({ params }: ScreenProps) {
 // ---- ecrã principal
 
 type View_ = 'inicio' | 'pesquisa' | 'biblioteca';
-const VIEWS: { id: View_; label: string }[] = [{ id: 'inicio', label: 'Início' }, { id: 'pesquisa', label: 'Pesquisa' }, { id: 'biblioteca', label: 'Biblioteca' }];
+const VIEWS: { id: View_; label: string }[] = [{ id: 'inicio', get label() { return tMusica('index.inicio'); } }, { id: 'pesquisa', get label() { return tMusica('index.pesquisa'); } }, { id: 'biblioteca', get label() { return tMusica('index.biblioteca'); } }];
 
 /** Separadores grandes no topo: Início, Pesquisa, Biblioteca. */
 function Segments({ value, onChange }: { value: View_; onChange: (v: View_) => void }) {
@@ -194,7 +195,7 @@ function AudioHome({ params }: ScreenProps) {
   const [view, setView] = useRouteState<View_>('view', initial);
   // O que está a tocar aparece só no leitor flutuante e no ecrã A tocar: um único leitor à vista.
   return (
-    <Screen title="Música" right={<IconButton label="Definições da Música" onPress={() => go('audio', 'definicoes')}><SettingsGlyph /></IconButton>}>
+    <Screen title={tMusica('index.musica')} right={<IconButton label={tMusica('index.definicoes_musica')} onPress={() => go('audio', 'definicoes')}><SettingsGlyph /></IconButton>}>
       <Segments value={view} onChange={setView} />
       {view === 'inicio' && <HomeTab />}
       {view === 'pesquisa' && <SearchTab />}
@@ -209,15 +210,15 @@ function AudioCard() {
   const player = usePlayerState();
   const t = player.track && player.track.kind !== 'radio' ? player.track : null;
   return (
-    <Card onPress={() => go('audio', t ? 'player' : 'index')} accessibilityLabel={t ? `A tocar: ${t.title}. Abrir o leitor` : 'Abrir a Música'}>
+    <Card onPress={() => go('audio', t ? 'player' : 'index')} accessibilityLabel={t ? tMusica('index.tocar_abrir_leitor', { tTitle: t.title }) : tMusica('index.abrir_musica')}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         <Cover uri={t?.artwork} seed={t?.title ?? 'FDAIE Música'} width={56} radius={14} />
         <View style={{ flex: 1 }}>
-          <T size={13} muted weight="600">{t ? 'A tocar' : 'Música'}</T>
-          <T size={16} weight="600" numberOfLines={1}>{t?.title ?? 'Música, podcasts e audiolivros'}</T>
+          <T size={13} muted weight="600">{t ? tMusica('index.tocar') : tMusica('index.musica')}</T>
+          <T size={16} weight="600" numberOfLines={1}>{t?.title ?? tMusica('index.musica_podcasts_audiolivros')}</T>
           {!!t && <T size={13} muted numberOfLines={1}>{t.subtitle}</T>}
         </View>
-        {!!t && <PlayButton playing={player.playing} label={player.playing ? 'Pausa' : 'Continuar'} onPress={player.toggle} size={44} />}
+        {!!t && <PlayButton playing={player.playing} label={player.playing ? tMusica('index.pausa') : tMusica('index.continuar')} onPress={player.toggle} size={44} />}
       </View>
     </Card>
   );
@@ -225,6 +226,7 @@ function AudioCard() {
 
 registerModule({
   id: 'audio',
+  en: { title: "Music", tagline: "Music, podcasts, audiobooks and stories" },
   title: 'Música',
   glyph: 'M',
   tagline: 'Música, podcasts, audiolivros e histórias',

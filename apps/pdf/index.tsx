@@ -391,6 +391,7 @@ function NewPdf() {
 
 registerModule({
   id: 'pdf',
+  en: { title: "PDF", tagline: "View, create and share documents" },
   title: 'PDF',
   glyph: 'P',
   tagline: 'Ver, criar e partilhar documentos',

@@ -5,6 +5,8 @@ import { useTheme } from '@nothing/core/theme';
 import { T, tap, Avatar as UiAvatar } from '@nothing/ui/componentes';
 import { ChatError } from '@nothing/services/neon';
 import type { Session } from './backend';
+import { tChat } from './i18n';
+import { formatDate, formatTime } from '@nothing/core/i18n';
 
 // ---------------------------------------------------------------------------
 // Estado partilhado entre ecrãs: sessão e se a app está à frente.
@@ -34,7 +36,7 @@ export function daysAgo(d: Date) {
 }
 export function hora(iso: string) {
   const d = new Date(iso);
-  return isNaN(d.getTime()) ? '' : d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+  return isNaN(d.getTime()) ? '' : formatTime(d);
 }
 export function quando(iso: string) {
   const d = new Date(iso);
@@ -42,8 +44,8 @@ export function quando(iso: string) {
   const days = daysAgo(d);
   if (days <= 0) return hora(iso);
   if (days === 1) return 'Ontem';
-  if (days < 7) return d.toLocaleDateString('pt-PT', { weekday: 'short' }).replace('.', '');
-  return d.toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit' });
+  if (days < 7) return formatDate(d, { weekday: 'short' }).replace('.', '');
+  return formatDate(d, { day: '2-digit', month: '2-digit' });
 }
 export function dia(iso: string) {
   const d = new Date(iso);
@@ -51,7 +53,7 @@ export function dia(iso: string) {
   const days = daysAgo(d);
   if (days <= 0) return 'Hoje';
   if (days === 1) return 'Ontem';
-  return d.toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+  return formatDate(d, { day: 'numeric', month: 'long', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
 }
 
 export const newClientId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -69,9 +71,9 @@ export function Avatar({ name, colour = 0, size = 44, group = false }: { name: s
 export function ColourPicker({ value, onChange }: { value: number; onChange: (c: number) => void }) {
   const { theme } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }} accessibilityRole="radiogroup" accessibilityLabel="Cor das iniciais">
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }} accessibilityRole="radiogroup" accessibilityLabel={tChat('ui.cor_iniciais')}>
       {[0, 1, 2, 3, 4, 5, 6, 7].map((c) => (
-        <Pressable key={c} onPress={() => { tap('select'); onChange(c); }} accessibilityRole="radio" accessibilityState={{ selected: value === c }} accessibilityLabel={`Cor ${c + 1}`} hitSlop={4}
+        <Pressable key={c} onPress={() => { tap('select'); onChange(c); }} accessibilityRole="radio" accessibilityState={{ selected: value === c }} accessibilityLabel={tChat('ui.cor', { v: c + 1 })} hitSlop={4}
           style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: value === c ? 2 : 0, borderColor: theme.accent }}>
           <Avatar name="" colour={c} size={34} />
         </Pressable>
@@ -122,7 +124,7 @@ export function OfflineNote({ show }: { show: boolean }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityLiveRegion="polite">
       <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.accent }} />
-      <T size={13} muted style={{ flex: 1 }}>Sem ligação. Está a ver o que ficou guardado neste telefone.</T>
+      <T size={13} muted style={{ flex: 1 }}>{tChat('ui.sem_ligacao_esta_ver')}</T>
     </View>
   );
 }

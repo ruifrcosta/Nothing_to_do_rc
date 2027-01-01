@@ -13,6 +13,7 @@ import type { Espec } from '@nothing/services/gerador/espec';
 import { lerBiblioteca, aoMudar, registarObservacoes, registarUso, useBiblioteca } from '@nothing/services/gerador/store';
 import type { Guardado } from '@nothing/services/gerador/aprender';
 import { GeneratedWidget } from './GeneratedWidget';
+import { tLauncher } from '../i18n';
 
 /*
  * Os widgets gerados no ecrã inicial, pelo registo de widgets (launcher/home/widgetRegistry.ts):
@@ -38,11 +39,11 @@ function Convite({ compacto }: { compacto: boolean }) {
   const press = usePress();
   return (
     <Pressable onPress={() => { tap('light'); go('gerador', 'index', { criar: true }); }} onLongPress={press.onLongPress} onPressOut={press.onPressOut} delayLongPress={press.delayLongPress ?? 350}
-      accessibilityRole="button" accessibilityLabel="Criar widget por pedido" accessibilityHint="Descreva o que quer ver e o FDAIE monta o widget"
+      accessibilityRole="button" accessibilityLabel={tLauncher('gerador_inicio.criar_widget_pedido')} accessibilityHint={tLauncher('gerador_inicio.descreva_quer_ver_fdaie')}
       style={{ flex: 1, padding: 16, justifyContent: 'center', gap: 4 }}>
       <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: i === 0 ? theme.accent : theme.line }} />)}</View>
-      <T size={compacto ? 13 : 15} weight="600" numberOfLines={2}>Widget por pedido</T>
-      {!compacto && <T size={12} muted numberOfLines={2}>Toque e descreva o que quer ver.</T>}
+      <T size={compacto ? 13 : 15} weight="600" numberOfLines={2}>{tLauncher('gerador_inicio.widget_pedido')}</T>
+      {!compacto && <T size={12} muted numberOfLines={2}>{tLauncher('gerador_inicio.toque_descreva_quer_ver')}</T>}
     </Pressable>
   );
 }
@@ -81,10 +82,10 @@ let ligado = false;
  */
 export function registarWidgetsGerados() {
   registerWidget({
-    type: TIPO, label: 'Widget por pedido', family: 'fdaie', sizes: [...SIZE_IDS], defaultSize: '2x2', render: GeradoNoInicio,
-    description: 'Descreva o que quer ver e o FDAIE monta o widget com os seus dados.',
-    keywords: ['gerado', 'pedido', 'personalizado', 'criar', 'jejum', 'água', 'agenda'],
-    settings: [{ key: 'pedido', label: 'O que quer ver', kind: 'texto', placeholder: 'Jejum e água lado a lado', max: 120, hint: 'Usado quando o widget não tem uma especificação guardada.' }],
+    type: TIPO, get label() { return tLauncher('gerador_inicio.widget_pedido'); }, family: 'fdaie', sizes: [...SIZE_IDS], defaultSize: '2x2', render: GeradoNoInicio,
+    description: tLauncher('gerador_inicio.descreva_quer_ver_fdaie_2'),
+    keywords: ['gerado', 'pedido', 'personalizado', 'criar', 'jejum', tLauncher('gerador_inicio.agua'), 'agenda'],
+    settings: [{ key: 'pedido', get label() { return tLauncher('gerador_inicio.quer_ver'); }, kind: 'texto', get placeholder() { return tLauncher('gerador_inicio.jejum_agua_lado_lado'); }, max: 120, get hint() { return tLauncher('gerador_inicio.usado_quando_widget_nao'); } }],
     heavy: true, legacyPresets: true, min: [1, 1], max: [4, 4], apps: ['gerador'],
   });
   if (ligado) return;
@@ -97,7 +98,7 @@ export function registarWidgetsGerados() {
         const Render = (p: WProps) => <GeradoNoInicio {...p} opts={{ ...(p.opts ?? {}), guardado: g.id }} />;
         return registerWidget({
           type: `${TIPO}.${g.id}`, label: g.espec.titulo, family: 'fdaie', sizes: tamanhos, defaultSize: tamanhos[0], render: Render,
-          description: g.pedido ? `Criado por pedido: ${g.pedido}`.slice(0, 90) : 'Criado por pedido.', keywords: ['gerado', 'biblioteca'], heavy: true, legacyPresets: true,
+          description: g.pedido ? tLauncher('gerador_inicio.criado_pedido', { pedido: g.pedido }).slice(0, 90) : tLauncher('gerador_inicio.criado_pedido_2'), keywords: ['gerado', 'biblioteca'], heavy: true, legacyPresets: true,
           min: [g.espec.tamanho.w, g.espec.tamanho.h], max: [4, 4], apps: ['gerador'],
         });
       });

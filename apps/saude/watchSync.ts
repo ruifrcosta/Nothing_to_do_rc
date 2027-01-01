@@ -2,6 +2,7 @@ import { AppState } from 'react-native';
 import { Ponto } from '@nothing/native';
 import { Watch, type WatchCommand } from '@nothing/native/watch';
 import * as FastingLogic from './fasting/logic';
+import { tSaude } from './i18n';
 
 /*
  * FDAIE Watch (pasta watch/): envia ao relógio o estado da família Saúde e aplica os pedidos que vêm dele.
@@ -58,11 +59,11 @@ const L = FastingLogic as unknown as Logic;
 
 const GLASS_ML = 250;
 const FALLBACK_STAGES: WatchStage[] = [
-  { from: 0, title: 'Digestão', text: '' },
-  { from: 4, title: 'Glicemia a estabilizar', text: '' },
-  { from: 12, title: 'Mais gordura como energia', text: '' },
-  { from: 16, title: 'Cetose ligeira', text: '' },
-  { from: 24, title: 'Jejum prolongado', text: '' },
+  { from: 0, get title() { return tSaude('watchsync.digestao'); }, text: '' },
+  { from: 4, get title() { return tSaude('watchsync.glicemia_estabilizar'); }, text: '' },
+  { from: 12, get title() { return tSaude('watchsync.mais_gordura_como_energia'); }, text: '' },
+  { from: 16, get title() { return tSaude('watchsync.cetose_ligeira'); }, text: '' },
+  { from: 24, get title() { return tSaude('watchsync.jejum_prolongado'); }, text: '' },
 ];
 
 export const dayOf = (ms: number) => {

@@ -13,6 +13,7 @@ import { EQUIP, KIND_LABEL, LOCAL_LABEL, MUSCULOS, musclesPt, type Local } from 
 import { BigButton, ExImage, Label, Num, Pill, Stepper, fmtKg } from './estilo';
 import { DotColumns } from './graficos';
 import { HealthNote } from './comum';
+import { tTreino } from '../i18n';
 
 const NIVEL = ['', 'Iniciante', 'Intermédio', 'Avançado'];
 const ORDER: Padrao[] = ['peito', 'costas-v', 'costas-h', 'ombros', 'bracos', 'joelho', 'anca', 'gemeos', 'core', 'potencia', 'cardio', 'corrida', 'luta', 'mobilidade'];
@@ -67,30 +68,30 @@ function Library({ onPick, pickLabel, swapFor, initialMuscle = '', basePick }: {
   const grouped = !q && !muscle;
   return (
     <View style={{ gap: 12 }}>
-      <SearchField placeholder="Procurar por nome ou músculo" value={q} onChangeText={setQ} onSubmit={setQ} />
+      <SearchField placeholder={tTreino('ui_exercicios.procurar_nome_ou_musculo')} value={q} onChangeText={setQ} onSubmit={setQ} />
       <Chips>
-        <Chip label="Todos os locais" active={!local} onPress={() => setLocal('')} />
+        <Chip label={tTreino('ui_exercicios.todos_locais')} active={!local} onPress={() => setLocal('')} />
         {(Object.keys(LOCAL_LABEL) as Local[]).map((l) => <Chip key={l} label={LOCAL_LABEL[l]} active={local === l} onPress={() => setLocal(l)} />)}
       </Chips>
       <Chips>
-        <Chip label="Todos os músculos" active={!muscle} onPress={() => setMuscle('')} />
-        <Chip label="Judo e jiu-jitsu" active={muscle === 'luta'} onPress={() => setMuscle('luta')} />
+        <Chip label={tTreino('ui_exercicios.todos_musculos')} active={!muscle} onPress={() => setMuscle('')} />
+        <Chip label={tTreino('ui_exercicios.judo_jiu_jitsu')} active={muscle === 'luta'} onPress={() => setMuscle('luta')} />
         {Object.entries(MUSCULOS).map(([k, v]) => <Chip key={k} label={v} active={muscle === k} onPress={() => setMuscle(k)} />)}
       </Chips>
       {alternatives.length > 0 && (
         <>
-          <SectionTitle>Alternativas para o mesmo músculo</SectionTitle>
+          <SectionTitle>{tTreino('ui_exercicios.alternativas_mesmo_musculo')}</SectionTitle>
           <View>{alternatives.map((e, i) => <ExRow key={e.id} e={e} first={i === 0} onPress={() => onPick(e)} right={pickLabel ? <Pill label={pickLabel} /> : undefined} />)}</View>
         </>
       )}
       {mine.length > 0 && (
         <>
-          <SectionTitle action={<Pressable onPress={() => setCustom(null)} hitSlop={8} accessibilityRole="button"><T size={14} weight="600" style={{ color: theme.accent }}>Criar</T></Pressable>}>Os seus exercícios</SectionTitle>
-          <View>{mine.map((e, i) => <ExRow key={e.id} e={e} first={i === 0} onPress={() => onPick(e)} right={!pickLabel ? <Pill label="Editar" onPress={() => setCustom(e)} /> : <Pill label={pickLabel} />} />)}</View>
+          <SectionTitle action={<Pressable onPress={() => setCustom(null)} hitSlop={8} accessibilityRole="button"><T size={14} weight="600" style={{ color: theme.accent }}>{tTreino('ui_exercicios.criar')}</T></Pressable>}>{tTreino('ui_exercicios.seus_exercicios')}</SectionTitle>
+          <View>{mine.map((e, i) => <ExRow key={e.id} e={e} first={i === 0} onPress={() => onPick(e)} right={!pickLabel ? <Pill label={tTreino('ui_exercicios.editar')} onPress={() => setCustom(e)} /> : <Pill label={pickLabel} />} />)}</View>
         </>
       )}
       {!list.length && !mine.length ? (
-        <EmptyState title="Nenhum exercício encontrado" hint="Experimente outro nome ou retire um filtro." action={{ label: 'Limpar filtros', onPress: () => { setQ(''); setMuscle(''); setLocal(''); } }} />
+        <EmptyState title={tTreino('ui_exercicios.nenhum_exercicio_encontrado')} hint={tTreino('ui_exercicios.experimente_outro_nome_ou')} action={{ get label() { return tTreino('ui_exercicios.limpar_filtros'); }, onPress: () => { setQ(''); setMuscle(''); setLocal(''); } }} />
       ) : grouped ? (
         ORDER.map((p) => {
           const items = list.filter((e) => e.padrao === p);
@@ -109,10 +110,10 @@ function Library({ onPick, pickLabel, swapFor, initialMuscle = '', basePick }: {
         </View>
       )}
       <View style={{ flexDirection: 'row', gap: 12, marginTop: 8 }}>
-        {!mine.length && <BigButton kind="ghost" label="Criar exercício" onPress={() => setCustom(null)} style={{ flex: 1 }} />}
-        <BigButton kind="ghost" label="Base completa" sub="mais de 800, em inglês" onPress={() => go('workout', 'base', basePick ? { pick: basePick } : {})} style={{ flex: 1 }} />
+        {!mine.length && <BigButton kind="ghost" label={tTreino('ui_exercicios.criar_exercicio')} onPress={() => setCustom(null)} style={{ flex: 1 }} />}
+        <BigButton kind="ghost" label={tTreino('ui_exercicios.base_completa')} sub="mais de 800, em inglês" onPress={() => go('workout', 'base', basePick ? { pick: basePick } : {})} style={{ flex: 1 }} />
       </View>
-      <T size={12} muted>Imagens: free-exercise-db, domínio público. Instruções escritas para o FDAIE.</T>
+      <T size={12} muted>{tTreino('ui_exercicios.imagens_free_exercise_db')}</T>
       <CustomSheet visible={custom !== undefined} initial={custom} onClose={() => setCustom(undefined)} />
     </View>
   );
@@ -138,7 +139,7 @@ export function Biblioteca({ params }: ScreenProps) {
   const title = pick?.kind === 'swap' ? 'Trocar exercício' : pick?.kind === 'routine' ? 'Juntar à rotina' : pick ? 'Juntar ao treino' : 'Exercícios';
   return (
     <Screen title={title}>
-      {swapEx && <T size={14} muted>{`Em vez de ${displayName(swapEx)}. As séries já feitas ficam guardadas.`}</T>}
+      {swapEx && <T size={14} muted>{tTreino('ui_exercicios.vez_series_ja_feitas', { v: displayName(swapEx) })}</T>}
       <Library onPick={choose} pickLabel={pick ? (pick.kind === 'swap' ? 'Trocar' : 'Juntar') : undefined} swapFor={swapEx?.id} initialMuscle={params.muscle ?? ''} basePick={pick} />
     </Screen>
   );
@@ -154,14 +155,14 @@ export function ExercicioScreen({ params }: ScreenProps) {
   const ref: ExRef | null = cat ? refOfCat(cat) : (params.ex as ExRef) ?? null;
   const [routinePick, setRoutinePick] = useState(false);
   const [log, setLog] = useState<{ reps: number; kg: number } | null>(null);
-  if (!ref) return <Screen title="Exercício"><EmptyState title="Exercício não encontrado" hint="Volte à lista e escolha outro." action={{ label: 'Voltar', onPress: back }} /></Screen>;
+  if (!ref) return <Screen title={tTreino('ui_exercicios.exercicio')}><EmptyState title={tTreino('ui_exercicios.exercicio_nao_encontrado')} hint={tTreino('ui_exercicios.volte_lista_escolha_outro')} action={{ get label() { return tTreino('ui_exercicios.voltar'); }, onPress: back }} /></Screen>;
   const rec = recordsFor(ref.id, w.sessions);
   const series = rmSeries(ref.id, w.sessions).slice(-12);
   const history = w.sessions.filter((s) => s.exercises.some((e) => e.ex.id === ref.id)).length;
   const toSession = () => { pickExercise({ kind: 'session' }, ref); tap('success'); go('workout', 'agora'); };
   return (
-    <Screen title="Exercício">
-      <ExImage images={cat?.img ?? [ref.image]} seed={ref.id} size={Math.min(width - 40, 560)} radius={theme.r.l} animate label={`Demonstração de ${displayName(ref)}`} />
+    <Screen title={tTreino('ui_exercicios.exercicio')}>
+      <ExImage images={cat?.img ?? [ref.image]} seed={ref.id} size={Math.min(width - 40, 560)} radius={theme.r.l} animate label={tTreino('ui_exercicios.demonstracao', { v: displayName(ref) })} />
       <Dot size={30} accessibilityRole="header">{displayName(ref)}</Dot>
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
         {ref.muscles.map((m) => <Pill key={m} tone="ink" label={MUSCULOS[m] ?? m} />)}
@@ -172,7 +173,7 @@ export function ExercicioScreen({ params }: ScreenProps) {
 
       {cat ? (
         <View style={{ gap: 12, marginTop: 4 }}>
-          <Label>Como se faz</Label>
+          <Label>{tTreino('ui_exercicios.como_faz')}</Label>
           {cat.passos.map((p, i) => (
             <View key={i} style={{ flexDirection: 'row', gap: 16 }}>
               <Dot size={20} color={theme.accent}>{String(i + 1)}</Dot>
@@ -185,47 +186,47 @@ export function ExercicioScreen({ params }: ScreenProps) {
 
       {history > 0 && (
         <View style={{ gap: 12, marginTop: 8 }}>
-          <Label>Os seus números</Label>
+          <Label>{tTreino('ui_exercicios.seus_numeros')}</Label>
           <View style={{ flexDirection: 'row', gap: 24, flexWrap: 'wrap' }}>
-            {rec.kg > 0 && <Num value={fmtKg(rec.kg)} unit="kg" size={34} label="Melhor carga" />}
-            {rec.rm > 0 && <Num value={fmtKg(Math.round(rec.rm))} unit="kg" size={34} label="1RM estimado" color={theme.accent} />}
-            {rec.kg === 0 && rec.reps > 0 && <Num value={String(rec.reps)} size={34} label="Mais repetições" />}
-            {rec.seconds > 0 && ref.kind !== 'forca' && <Num value={String(rec.seconds)} unit="s" size={34} label="Mais tempo" />}
-            <Num value={String(history)} size={34} label="Treinos" />
+            {rec.kg > 0 && <Num value={fmtKg(rec.kg)} unit="kg" size={34} label={tTreino('ui_exercicios.melhor_carga')} />}
+            {rec.rm > 0 && <Num value={fmtKg(Math.round(rec.rm))} unit="kg" size={34} label={tTreino('ui_exercicios.1rm_estimado')} color={theme.accent} />}
+            {rec.kg === 0 && rec.reps > 0 && <Num value={String(rec.reps)} size={34} label={tTreino('ui_exercicios.mais_repeticoes')} />}
+            {rec.seconds > 0 && ref.kind !== 'forca' && <Num value={String(rec.seconds)} unit="s" size={34} label={tTreino('ui_exercicios.mais_tempo')} />}
+            <Num value={String(history)} size={34} label={tTreino('ui_exercicios.treinos')} />
           </View>
           {series.length > 1 && series.some((s) => s.rm > 0) && (
             <View style={{ gap: 8 }}>
-              <Label>1RM estimado por treino</Label>
+              <Label>{tTreino('ui_exercicios.1rm_estimado_treino')}</Label>
               <DotColumns values={series.map((s) => s.rm)} labels={series.map((s) => { const d = new Date(s.t); return `${d.getDate()}/${d.getMonth() + 1}`; })} format={(v) => `${fmtKg(Math.round(v))} kg`} />
             </View>
           )}
         </View>
       )}
 
-      <BigButton label={w.active ? 'Juntar ao treino em curso' : 'Começar um treino com este'} onPress={toSession} style={{ marginTop: 8 }} />
+      <BigButton label={w.active ? tTreino('ui_exercicios.juntar_ao_treino_curso') : tTreino('ui_exercicios.comecar_treino_este')} onPress={toSession} style={{ marginTop: 8 }} />
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <BigButton kind="ghost" label="Pôr numa rotina" onPress={() => (w.routines.length ? setRoutinePick(true) : alerta('Sem rotinas', 'Crie primeiro uma rotina no separador Planos.'))} style={{ flex: 1 }} />
-        {ref.kind === 'forca' && <BigButton kind="ghost" label="Registar série" onPress={() => setLog({ reps: 10, kg: rec.kg || 0 })} style={{ flex: 1 }} />}
+        <BigButton kind="ghost" label={tTreino('ui_exercicios.numa_rotina')} onPress={() => (w.routines.length ? setRoutinePick(true) : alerta(tTreino('ui_exercicios.sem_rotinas'), tTreino('ui_exercicios.crie_primeiro_rotina_separador')))} style={{ flex: 1 }} />
+        {ref.kind === 'forca' && <BigButton kind="ghost" label={tTreino('ui_exercicios.registar_serie')} onPress={() => setLog({ reps: 10, kg: rec.kg || 0 })} style={{ flex: 1 }} />}
       </View>
       <HealthNote />
       <Sheet visible={routinePick} onClose={() => setRoutinePick(false)}>
-        <Dot size={22}>Pôr numa rotina</Dot>
+        <Dot size={22}>{tTreino('ui_exercicios.numa_rotina')}</Dot>
         {w.routines.map((r) => <BigButton key={r.id} kind="ghost" label={r.name} onPress={() => { pickExercise({ kind: 'routine', routineId: r.id }, ref); setRoutinePick(false); tap('success'); }} />)}
       </Sheet>
       <Sheet visible={!!log} onClose={() => setLog(null)}>
-        <Dot size={22}>Registar série</Dot>
-        <T size={13} muted>Fica no treino livre de hoje, com o histórico e os recordes.</T>
+        <Dot size={22}>{tTreino('ui_exercicios.registar_serie')}</Dot>
+        <T size={13} muted>{tTreino('ui_exercicios.fica_treino_livre_hoje')}</T>
         {log && (
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Stepper label="Carga" value={log.kg} step={2.5} unit="kg" onChange={(v) => setLog({ ...log, kg: v })} />
-            <Stepper label="Repetições" value={log.reps} step={1} decimals={false} onChange={(v) => setLog({ ...log, reps: v })} />
+            <Stepper label={tTreino('ui_exercicios.carga')} value={log.kg} step={2.5} unit="kg" onChange={(v) => setLog({ ...log, kg: v })} />
+            <Stepper label={tTreino('ui_exercicios.repeticoes')} value={log.reps} step={1} decimals={false} onChange={(v) => setLog({ ...log, reps: v })} />
           </View>
         )}
-        <BigButton label="Guardar" onPress={() => {
+        <BigButton label={tTreino('ui_exercicios.guardar')} onPress={() => {
           if (!log || !log.reps) return;
           const pr = quickLog(ref, { reps: log.reps, kg: log.kg, seconds: 0, km: 0 });
           tap('success'); setLog(null);
-          if (pr) alerta('Novo recorde', `${displayName(ref)}: ${log.reps} repetições${log.kg ? ` com ${fmtKg(log.kg)} kg` : ''}.`);
+          if (pr) alerta(tTreino('ui_exercicios.novo_recorde'), tTreino('ui_exercicios.repeticoes_2', { v: displayName(ref), reps: log.reps, v2: log.kg ? tTreino('ui_exercicios.kg', { v: fmtKg(log.kg) }) : '' }));
         }} />
       </Sheet>
     </Screen>
@@ -246,24 +247,24 @@ function CustomSheet({ visible, onClose, initial }: { visible: boolean; onClose:
     setName(initial?.name ?? ''); setMuscle(initial?.muscles[0] ?? 'chest'); setKind(initial?.kind ?? 'forca'); setEquip(initial?.equipment ?? 'body only'); setDesc(initial?.description ?? '');
   }
   const commit = () => {
-    if (!name.trim()) { alerta('Falta o nome', 'Dê um nome ao exercício.'); return; }
+    if (!name.trim()) { alerta(tTreino('ui_exercicios.falta_nome'), tTreino('ui_exercicios.nome_ao_exercicio')); return; }
     saveCustom({ id: initial?.id ?? `custom-${uid()}`, name: name.trim(), muscles: [muscle], equipment: equip, kind, custom: true, description: desc.trim(), image: null });
     setSeen(NONE);
     onClose();
   };
   return (
     <Sheet visible={visible} onClose={() => { setSeen(NONE); onClose(); }}>
-      <Dot size={22}>{initial ? 'Exercício próprio' : 'Novo exercício'}</Dot>
-      <Field value={name} onChangeText={setName} placeholder="Nome do exercício" accessibilityLabel="Nome do exercício" />
-      <Label>Músculo principal</Label>
+      <Dot size={22}>{initial ? tTreino('ui_exercicios.exercicio_proprio') : tTreino('ui_exercicios.novo_exercicio')}</Dot>
+      <Field value={name} onChangeText={setName} placeholder={tTreino('ui_exercicios.nome_exercicio')} accessibilityLabel={tTreino('ui_exercicios.nome_exercicio')} />
+      <Label>{tTreino('ui_exercicios.musculo_principal')}</Label>
       <Chips>{Object.entries(MUSCULOS).map(([k, v]) => <Chip key={k} label={v} active={muscle === k} onPress={() => setMuscle(k)} />)}</Chips>
-      <Label>Registo</Label>
+      <Label>{tTreino('ui_exercicios.registo')}</Label>
       <Chips>{(Object.keys(KIND_LABEL) as ExKind[]).map((k) => <Chip key={k} label={KIND_LABEL[k]} active={kind === k} onPress={() => setKind(k)} />)}</Chips>
-      <Label>Equipamento</Label>
+      <Label>{tTreino('ui_exercicios.equipamento')}</Label>
       <Chips>{Object.entries(EQUIP).map(([k, v]) => <Chip key={k} label={v} active={equip === k} onPress={() => setEquip(k)} />)}</Chips>
-      <Field value={desc} onChangeText={setDesc} placeholder="Como se faz (opcional)" multiline accessibilityLabel="Descrição" />
-      <BigButton label="Guardar" onPress={commit} />
-      {initial && <BigButton kind="ghost" label="Apagar exercício" onPress={() => { removeCustom(initial.id); setSeen(NONE); onClose(); }} />}
+      <Field value={desc} onChangeText={setDesc} placeholder={tTreino('ui_exercicios.como_faz_opcional')} multiline accessibilityLabel={tTreino('ui_exercicios.descricao')} />
+      <BigButton label={tTreino('ui_exercicios.guardar')} onPress={commit} />
+      {initial && <BigButton kind="ghost" label={tTreino('ui_exercicios.apagar_exercicio')} onPress={() => { removeCustom(initial.id); setSeen(NONE); onClose(); }} />}
     </Sheet>
   );
 }

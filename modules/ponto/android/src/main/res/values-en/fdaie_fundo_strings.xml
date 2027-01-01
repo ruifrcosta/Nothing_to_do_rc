@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English of values/fdaie_fundo_strings.xml. docs/I18N.md -->
+<resources>
+    <string name="fdaie_animado_label">FDAIE, wallpaper that reacts to touch</string>
+    <string name="fdaie_animado_desc">Rippling dots, particles that follow your finger, the breathing Cursor or grainy light, in the colours of your NOTHING theme. Stops when it is not visible.</string>
+</resources>

@@ -1,6 +1,7 @@
 package expo.modules.ponto.relogio
 
 import android.app.Notification
+import expo.modules.ponto.Lingua
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -63,10 +64,10 @@ class AlarmService : Service() {
         }
 
         private fun titleOf(ctx: Context, kind: String, value: String): Pair<String, String> {
-            if (kind == KIND_TIMER) return (if (value.isNotBlank()) value else "Temporizador") to "O tempo terminou."
+            if (kind == KIND_TIMER) return (if (value.isNotBlank()) value else Lingua.s(ctx, R.string.relogio_temporizador)) to Lingua.s(ctx, R.string.relogio_tempo_terminou)
             val a = AlarmStore.get(ctx, value)
             val now = System.currentTimeMillis()
-            return (a?.label?.takeIf { it.isNotBlank() } ?: "Alarme") to ClockScheduler.hhmm(now)
+            return (a?.label?.takeIf { it.isNotBlank() } ?: Lingua.s(ctx, R.string.relogio_alarme)) to ClockScheduler.hhmm(now)
         }
 
         /** Notificação com o som do canal de reserva, para quando o serviço não pode arrancar. */
@@ -172,9 +173,9 @@ class AlarmService : Service() {
             .setOngoing(true)
             .setFullScreenIntent(full, true)
             .setContentIntent(full)
-        if (info.canSnooze) b.addAction(Notification.Action.Builder(null, "Adiar ${info.snoozeMin} min", pending(ACTION_SNOOZE, 0x52_ff21)).build())
-        if (kind == KIND_TIMER) b.addAction(Notification.Action.Builder(null, "Mais 1 min", pending(ACTION_TIMER_AGAIN, 0x52_ff23)).build())
-        b.addAction(Notification.Action.Builder(null, "Parar", pending(ACTION_DISMISS, 0x52_ff22)).build())
+        if (info.canSnooze) b.addAction(Notification.Action.Builder(null, Lingua.s(this, R.string.relogio_adiar_min, info.snoozeMin), pending(ACTION_SNOOZE, 0x52_ff21)).build())
+        if (kind == KIND_TIMER) b.addAction(Notification.Action.Builder(null, Lingua.s(this, R.string.relogio_mais_1_min), pending(ACTION_TIMER_AGAIN, 0x52_ff23)).build())
+        b.addAction(Notification.Action.Builder(null, Lingua.s(this, R.string.relogio_parar), pending(ACTION_DISMISS, 0x52_ff22)).build())
         if (!goForeground(b.build())) {
             Ringing.current = null
             fallback(this, kind, value)
@@ -266,7 +267,7 @@ class AlarmService : Service() {
             val s = AlarmMath.snooze(a.copy(enabled = true), now)
             AlarmStore.upsert(this, s)
             ClockScheduler.rescheduleAll(this)
-            ClockScheduler.notice(this, r.label, "Adiado até às ${ClockScheduler.hhmm(s.snoozedUntil)}.", ClockScheduler.cancelSnoozeAction(this, a.id))
+            ClockScheduler.notice(this, r.label, Lingua.s(this, R.string.relogio_adiado_ate, ClockScheduler.hhmm(s.snoozedUntil)), ClockScheduler.cancelSnoozeAction(this, a.id))
         }
         end(stopService = true)
     }
@@ -286,7 +287,7 @@ class AlarmService : Service() {
             }
         }
         if (missed && r != null) {
-            ClockScheduler.notice(this, if (r.kind == KIND_TIMER) r.label else "Alarme perdido", if (r.kind == KIND_TIMER) "O temporizador tocou e ninguém o parou." else "${r.label}, ${ClockScheduler.hhmm(r.startedAt)}.")
+            ClockScheduler.notice(this, if (r.kind == KIND_TIMER) r.label else Lingua.s(this, R.string.relogio_alarme_perdido), if (r.kind == KIND_TIMER) Lingua.s(this, R.string.relogio_temporizador_ninguem) else "${r.label}, ${ClockScheduler.hhmm(r.startedAt)}.")
         }
         end(stopService)
     }

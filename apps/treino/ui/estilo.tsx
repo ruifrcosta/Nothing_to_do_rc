@@ -7,6 +7,7 @@ import { useTheme } from '@nothing/core/theme';
 import { Dot, DotArt, T, surfaceStyle, tap, useLetra } from '@nothing/ui/componentes';
 import { useReduceMotion } from '@nothing/ui/motion';
 import { withAlpha } from '@nothing/core/temas/cor';
+import { tTreino } from '../i18n';
 
 const DB_IMG = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
 export const imgOf = (path?: string | null) => (path ? (path.startsWith('http') ? path : DB_IMG + path) : null);
@@ -110,7 +111,7 @@ export function Stepper({ label, value, step, unit, onChange, min = 0, decimals 
             onBlur={() => { onChange(Math.max(min, round(parseNum(edit)))); setEdit(null); }} onSubmitEditing={() => { onChange(Math.max(min, round(parseNum(edit)))); setEdit(null); }}
             style={[{ minWidth: 72, textAlign: 'center', fontSize: 34, color: theme.ink, fontWeight: '700', borderBottomWidth: 2, borderColor: theme.accent, paddingVertical: 0 }, letra]} />
         ) : (
-          <Pressable onPress={() => setEdit(fmtKg(value))} accessibilityRole="button" accessibilityLabel={`${label}: ${fmtKg(value)} ${unit ?? ''}. Tocar para escrever`} style={{ minWidth: 72, alignItems: 'center' }}>
+          <Pressable onPress={() => setEdit(fmtKg(value))} accessibilityRole="button" accessibilityLabel={tTreino('ui_estilo.tocar_escrever', { label, v: fmtKg(value), v2: unit ?? '' })} style={{ minWidth: 72, alignItems: 'center' }}>
             <Dot size={38} numberOfLines={1} adjustsFontSizeToFit>{fmtKg(value)}</Dot>
           </Pressable>
         )}
@@ -125,7 +126,7 @@ export function Stepper({ label, value, step, unit, onChange, min = 0, decimals 
 export function DotRow({ total, done, current, size = 7, label }: { total: number; done: number; current?: number; size?: number; label?: string }) {
   const { theme } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }} accessible accessibilityLabel={label ?? `${done} de ${total} séries feitas`}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }} accessible accessibilityLabel={label ?? tTreino('ui_estilo.series_feitas', { done, total })}>
       {Array.from({ length: total }, (_, i) => (
         <View key={i} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: i < done ? theme.accent : i === current ? theme.ink : withAlpha(theme.ink, 0.16) }} />
       ))}
@@ -184,7 +185,7 @@ export function Skeleton({ h = 18, w = '100%', r, style }: { h?: number; w?: num
 }
 export function SkeletonList({ rows = 4 }: { rows?: number }) {
   return (
-    <View style={{ gap: 20 }} accessibilityLabel="A carregar">
+    <View style={{ gap: 20 }} accessibilityLabel={tTreino('ui_estilo.carregar')}>
       <Skeleton h={120} r={24} />
       {Array.from({ length: rows }, (_, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
@@ -206,7 +207,7 @@ export function Panel({ children, style, onPress, label }: { children: React.Rea
 
 export type TabKey = 'hoje' | 'planos' | 'exercicios' | 'progresso';
 export const TABS: { key: TabKey; label: string }[] = [
-  { key: 'hoje', label: 'Hoje' }, { key: 'planos', label: 'Planos' }, { key: 'exercicios', label: 'Exercícios' }, { key: 'progresso', label: 'Progresso' },
+  { key: 'hoje', get label() { return tTreino('ui_estilo.hoje'); } }, { key: 'planos', get label() { return tTreino('ui_estilo.planos'); } }, { key: 'exercicios', get label() { return tTreino('ui_estilo.exercicios'); } }, { key: 'progresso', get label() { return tTreino('ui_estilo.progresso'); } },
 ];
 export const TAB_H = 64;
 

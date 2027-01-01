@@ -14,6 +14,8 @@ import { deviceRandom, nativeKeyStore } from '@nothing/circle/keystore-native';
 import { createGenesis, verifyLog, type CircleRecord, type CircleState, type Role } from '@nothing/circle/log';
 import { PairingInviter, ReplayCache, parseQr, qrSummary, PairingError } from '@nothing/circle/pairing';
 import type { DeviceIdentity } from '@nothing/circle/identity';
+import { tLauncher } from '../i18n';
+import { formatDate } from '@nothing/core/i18n';
 
 const K_IDENTITY = 'circle:identity';
 const K_LOG = 'circle:log';
@@ -36,18 +38,18 @@ const ERROS: Record<string, string> = {
   validity: 'O código diz valer mais de 5 minutos e foi recusado.',
 };
 
-const hora = (t: number) => new Date(t).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const hora = (t: number) => formatDate(new Date(t), { hour: '2-digit', minute: '2-digit', second: '2-digit' , hour12: false });
 const curto = (id: string) => `${id.slice(0, 4)} ${id.slice(4, 8)} ${id.slice(8, 12)}`;
 
 /** Código QR desenhado com vistas (a mesma técnica do convite da Família). */
 function CodigoQR({ texto, lado = 260 }: { texto: string; lado?: number }) {
   const { theme } = useTheme();
   const m = useMemo(() => { try { return qrMatriz(texto); } catch { return null; } }, [texto]);
-  if (!m) return <T muted>Não foi possível desenhar o código.</T>;
+  if (!m) return <T muted>{tLauncher('circulo.nao_foi_possivel_desenhar')}</T>;
   const n = m.length + 8;
   const px = lado / n;
   return (
-    <View accessible accessibilityLabel="Código QR do convite para o círculo" style={{ width: lado, height: lado, backgroundColor: MEDIA.papel, borderRadius: 12, alignSelf: 'center' }}>
+    <View accessible accessibilityLabel={tLauncher('circulo.codigo_qr_convite_circulo')} style={{ width: lado, height: lado, backgroundColor: MEDIA.papel, borderRadius: 12, alignSelf: 'center' }}>
       {m.map((linha, y) => {
         const blocos: { x: number; w: number }[] = [];
         for (let x = 0; x < linha.length; x++) {
@@ -84,7 +86,7 @@ export function MeusDispositivos() {
   const [lido, setLido] = useState<string | null>(null);
 
   const abrir = useCallback(async () => {
-    if (!random) { setErro('Este aparelho não tem gerador aleatório seguro. O círculo fica desligado.'); return; }
+    if (!random) { setErro(tLauncher('circulo.este_aparelho_nao_tem')); return; }
     const store = nativeKeyStore() ?? new MemoryKeyStore(random);
     const info = await store.info();
     const rec = parseIdentityRecord(await load<unknown>(K_IDENTITY, null));
@@ -92,7 +94,7 @@ export function MeusDispositivos() {
     const records = await load<CircleRecord[]>(K_LOG, []);
     let state: CircleState | null = null;
     if (identity && records.length) {
-      try { state = verifyLog(records); } catch { setErro('A cópia do círculo neste aparelho não passa a verificação.'); }
+      try { state = verifyLog(records); } catch { setErro(tLauncher('circulo.copia_circulo_neste_aparelho')); }
     }
     setE({ store, level: info.available ? info.level : 'unknown', identity, records, state });
   }, [random]);
@@ -115,14 +117,14 @@ export function MeusDispositivos() {
         const made = await createIdentity(e.store, random, Date.now());
         identity = made.identity; rec = made.record;
       }
-      const g = createGenesis(identity, 'Este telefone', random, Date.now());
+      const g = createGenesis(identity, tLauncher('circulo.este_telefone'), random, Date.now());
       const records = [g];
       const state = verifyLog(records);
       if (rec) await save(K_IDENTITY, rec);
       await save(K_LOG, records);
       setE({ ...e, identity, records, state });
     } catch {
-      setErro('Não foi possível criar as chaves deste aparelho.');
+      setErro(tLauncher('circulo.nao_foi_possivel_criar'));
     }
   };
 
@@ -134,22 +136,22 @@ export function MeusDispositivos() {
       setConvite(inv.createQrInvitation());
       await save(K_REPLAY, replay.toJSON());
     } catch (x) {
-      setErro(x instanceof PairingError && x.code === 'not-admin' ? 'Só um aparelho com administração do círculo pode convidar.' : 'Não foi possível criar o convite.');
+      setErro(x instanceof PairingError && x.code === 'not-admin' ? tLauncher('circulo.so_aparelho_administracao_circulo') : tLauncher('circulo.nao_foi_possivel_criar_2'));
     }
   };
 
   const ler = () => {
     try {
       const s = qrSummary(parseQr(colado, Date.now()));
-      setLido(`Código válido até às ${hora(s.expiresAt)}. Aparelho ${curto(s.deviceId)}, círculo ${curto(s.circleId)}. A ligação ao outro aparelho chega numa próxima versão.`);
+      setLido(tLauncher('circulo.codigo_valido_ate_aparelho', { v: hora(s.expiresAt), v2: curto(s.deviceId), v3: curto(s.circleId) }));
     } catch (x) {
-      setLido(x instanceof PairingError ? (ERROS[x.code] ?? 'Código recusado.') : 'Código recusado.');
+      setLido(x instanceof PairingError ? (ERROS[x.code] ?? tLauncher('circulo.codigo_recusado')) : tLauncher('circulo.codigo_recusado'));
     }
   };
 
-  const esquecer = () => alerta('Apagar o círculo deste aparelho?', 'As chaves e a lista de aparelhos saem deste telefone. Os outros aparelhos do círculo não são avisados nesta versão.', [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: 'Apagar', style: 'destructive', onPress: async () => {
+  const esquecer = () => alerta(tLauncher('circulo.apagar_circulo_deste_aparelho'), tLauncher('circulo.chaves_lista_aparelhos_saem'), [
+    { text: tLauncher('circulo.cancelar'), style: 'cancel' },
+    { text: tLauncher('circulo.apagar'), style: 'destructive', onPress: async () => {
       const rec = parseIdentityRecord(await load<unknown>(K_IDENTITY, null));
       if (rec && e) await e.store.remove(rec.alias);
       await save(K_IDENTITY, null); await save(K_LOG, []);
@@ -158,59 +160,59 @@ export function MeusDispositivos() {
     } },
   ]);
 
-  if (erro) return <><SectionTitle>Os meus dispositivos</SectionTitle><T size={14} style={{ color: theme.danger }}>{erro}</T></>;
-  if (!e) return <><SectionTitle>Os meus dispositivos</SectionTitle><T size={14} muted>A abrir o cofre de chaves.</T></>;
+  if (erro) return <><SectionTitle>{tLauncher('circulo.meus_dispositivos')}</SectionTitle><T size={14} style={{ color: theme.danger }}>{erro}</T></>;
+  if (!e) return <><SectionTitle>{tLauncher('circulo.meus_dispositivos')}</SectionTitle><T size={14} muted>{tLauncher('circulo.abrir_cofre_chaves')}</T></>;
 
   const eu = e.identity && e.state ? e.state.members[e.identity.deviceId] : null;
 
   return (
     <>
-      <SectionTitle>Os meus dispositivos</SectionTitle>
-      <T size={14} muted>Pré-visualização do círculo FDAIE: os seus aparelhos reconhecem-se por chaves criadas em cada um, sem conta na nuvem. Nesta versão ainda não há ligação entre aparelhos.</T>
+      <SectionTitle>{tLauncher('circulo.meus_dispositivos')}</SectionTitle>
+      <T size={14} muted>{tLauncher('circulo.pre_visualizacao_circulo_fdaie')}</T>
 
-      <SectionTitle>Este aparelho</SectionTitle>
+      <SectionTitle>{tLauncher('circulo.este_aparelho')}</SectionTitle>
       <Card>
-        <Row title="Onde fica a chave" subtitle={ONDE[e.level]} />
+        <Row title={tLauncher('circulo.onde_fica_chave')} subtitle={ONDE[e.level]} />
         {e.identity ? (
           <>
-            <Row title="Identificador" subtitle={curto(e.identity.deviceId)} />
-            <Row title="Código de segurança" subtitle={e.identity.fingerprint()} />
-            <Row title="Papel no círculo" subtitle={eu ? PAPEL[eu.role] : 'Sem círculo'} />
+            <Row title={tLauncher('circulo.identificador')} subtitle={curto(e.identity.deviceId)} />
+            <Row title={tLauncher('circulo.codigo_seguranca')} subtitle={e.identity.fingerprint()} />
+            <Row title={tLauncher('circulo.papel_circulo')} subtitle={eu ? PAPEL[eu.role] : tLauncher('circulo.sem_circulo')} />
           </>
-        ) : <Row title="Sem chaves" subtitle="São criadas ao criar o círculo" />}
+        ) : <Row title={tLauncher('circulo.sem_chaves')} subtitle={tLauncher('circulo.sao_criadas_ao_criar')} />}
       </Card>
-      <T size={13} muted>Compare o código de segurança com o que o outro aparelho mostra antes de o aceitar no círculo.</T>
+      <T size={13} muted>{tLauncher('circulo.compare_codigo_seguranca_outro')}</T>
 
       {!e.state ? (
-        <Button label="Criar o círculo" onPress={criar} />
+        <Button label={tLauncher('circulo.criar_circulo')} onPress={criar} />
       ) : (
         <>
-          <SectionTitle>Aparelhos no círculo</SectionTitle>
+          <SectionTitle>{tLauncher('circulo.aparelhos_circulo')}</SectionTitle>
           <Card>
             {Object.values(e.state.members).map((m) => (
-              <Row key={m.deviceId} title={m.name} subtitle={`${PAPEL[m.role]}. ${m.active ? 'Activo' : 'Retirado'}. ${curto(m.deviceId)}`} />
+              <Row key={m.deviceId} title={m.name} subtitle={`${PAPEL[m.role]}. ${m.active ? tLauncher('circulo.activo') : tLauncher('circulo.retirado')}. ${curto(m.deviceId)}`} />
             ))}
           </Card>
-          <T size={13} muted>{`Época ${e.state.epoch}. Registos no histórico: ${e.state.history.length}.`}</T>
+          <T size={13} muted>{tLauncher('circulo.epoca_registos_historico', { epoch: e.state.epoch, historyLength: e.state.history.length })}</T>
 
-          <SectionTitle>Convidar um aparelho</SectionTitle>
+          <SectionTitle>{tLauncher('circulo.convidar_aparelho')}</SectionTitle>
           {convite ? (
             <>
               <CodigoQR texto={convite.text} />
-              <T size={13} muted>{`Válido até às ${hora(convite.expiresAt)}, para um só aparelho. Não o fotografe nem o partilhe.`}</T>
-              <Button kind="ghost" label="Esconder o código" onPress={() => setConvite(null)} />
+              <T size={13} muted>{tLauncher('circulo.valido_ate_so_aparelho', { v: hora(convite.expiresAt) })}</T>
+              <Button kind="ghost" label={tLauncher('circulo.esconder_codigo')} onPress={() => setConvite(null)} />
             </>
-          ) : <Button label="Mostrar código de convite" onPress={convidar} />}
+          ) : <Button label={tLauncher('circulo.mostrar_codigo_convite')} onPress={convidar} />}
         </>
       )}
 
-      <SectionTitle>Ler um código</SectionTitle>
-      <T size={13} muted>A leitura pela câmara chega numa próxima versão. Para já pode colar o texto de um código para o verificar.</T>
-      <Field placeholder="fdaie-circle:1:..." value={colado} onChangeText={setColado} autoCapitalize="none" autoCorrect={false} accessibilityLabel="Texto do código do círculo" />
-      <Button kind="ghost" label="Verificar o código" onPress={ler} disabled={!colado.trim()} />
+      <SectionTitle>{tLauncher('circulo.ler_codigo')}</SectionTitle>
+      <T size={13} muted>{tLauncher('circulo.leitura_pela_camara_chega')}</T>
+      <Field placeholder="fdaie-circle:1:..." value={colado} onChangeText={setColado} autoCapitalize="none" autoCorrect={false} accessibilityLabel={tLauncher('circulo.texto_codigo_circulo')} />
+      <Button kind="ghost" label={tLauncher('circulo.verificar_codigo')} onPress={ler} disabled={!colado.trim()} />
       {lido && <T size={13} muted>{lido}</T>}
 
-      {e.identity && <Row title="Apagar o círculo deste aparelho" destructive subtitle="Apaga as chaves e a lista guardadas aqui" onPress={esquecer} />}
+      {e.identity && <Row title={tLauncher('circulo.apagar_circulo_deste_aparelho_2')} destructive subtitle={tLauncher('circulo.apaga_chaves_lista_guardadas')} onPress={esquecer} />}
     </>
   );
 }

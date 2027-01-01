@@ -3,6 +3,7 @@
 import { registerMetric, type Point } from '@nothing/services/dados/metrics';
 import { getWorkout } from './store';
 import { sessionMinutes, sessionSets, sessionVolume } from './logica/volume';
+import { tTreino } from './i18n';
 
 const APP = 'workout';
 const DAY = 86400000;
@@ -17,7 +18,7 @@ export function registerWorkoutMetrics() {
   done = true;
   // Mesmo id da versão 1 (antes registado pela Saúde Hoje), para os modelos e agentes continuarem a ler.
   registerMetric({
-    id: 'saude.treino.min', label: 'Minutos de treino', unit: 'min', app: APP, daily: 'sum', higherIsBetter: true,
+    id: 'saude.treino.min', get label() { return tTreino('metrics.minutos_treino'); }, unit: 'min', app: APP, daily: 'sum', higherIsBetter: true,
     read: (days) => guard(async () => {
       const w = await getWorkout();
       const from = since(days);
@@ -27,15 +28,15 @@ export function registerWorkoutMetrics() {
     }),
   });
   registerMetric({
-    id: 'treino.volume.kg', label: 'Volume de treino', unit: 'kg', app: APP, daily: 'sum', higherIsBetter: true,
+    id: 'treino.volume.kg', get label() { return tTreino('metrics.volume_treino'); }, unit: 'kg', app: APP, daily: 'sum', higherIsBetter: true,
     read: (days) => guard(async () => (await getWorkout()).sessions.filter((s) => s.startedAt >= since(days)).map((s) => ({ t: s.startedAt, v: Math.round(sessionVolume(s)) }))),
   });
   registerMetric({
-    id: 'treino.series', label: 'Séries de treino', unit: 'séries', app: APP, daily: 'sum', higherIsBetter: true,
+    id: 'treino.series', get label() { return tTreino('metrics.series_treino'); }, unit: 'séries', app: APP, daily: 'sum', higherIsBetter: true,
     read: (days) => guard(async () => (await getWorkout()).sessions.filter((s) => s.startedAt >= since(days)).map((s) => ({ t: s.startedAt, v: sessionSets(s) }))),
   });
   registerMetric({
-    id: 'treino.sessoes', label: 'Treinos', unit: 'treinos', app: APP, daily: 'sum', higherIsBetter: true,
+    id: 'treino.sessoes', get label() { return tTreino('metrics.treinos'); }, unit: 'treinos', app: APP, daily: 'sum', higherIsBetter: true,
     read: (days) => guard(async () => (await getWorkout()).sessions.filter((s) => s.startedAt >= since(days)).map((s) => ({ t: s.startedAt, v: 1 }))),
   });
 }

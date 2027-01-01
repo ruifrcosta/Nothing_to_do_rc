@@ -14,6 +14,7 @@ import { PLAN_SCHEMA, SAFETY, adjustments, adjustmentsText, allowedIds, mentions
 import { gerarPrograma } from '../logica/planos';
 import { BigButton, Label, Pill } from './estilo';
 import { useStart } from './comum';
+import { tTreino } from '../i18n';
 
 type Msg = { mine: boolean; text: string };
 const SUGGEST = ['Como se faz o peso morto romeno?', 'Quanto tempo descanso?', 'O que são repetições em reserva?', 'Treino para o judo'];
@@ -92,13 +93,13 @@ export function TreinadorScreen() {
   };
 
   return (
-    <Screen title="Treinador">
-      <T size={14} muted>{ai.ready ? 'O modelo corre no telefone: nada sai do aparelho. As cargas vêm sempre das regras de progressão.' : 'Sem modelo descarregado, o treinador responde pelas regras e pelo catálogo.'}</T>
+    <Screen title={tTreino('ui_treinador.treinador')}>
+      <T size={14} muted>{ai.ready ? tTreino('ui_treinador.modelo_corre_telefone_nada') : tTreino('ui_treinador.sem_modelo_descarregado_treinador')}</T>
       {!ai.ready && <ModelLink />}
 
       {r && adj.length > 0 && (
         <>
-          <SectionTitle>{`Próximo treino: ${r.name}`}</SectionTitle>
+          <SectionTitle>{tTreino('ui_treinador.proximo_treino', { rName: r.name })}</SectionTitle>
           <View>
             {adj.map((a, i) => (
               <View key={a.uid} style={{ flexDirection: 'row', gap: 12, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderColor: theme.line }}>
@@ -110,17 +111,17 @@ export function TreinadorScreen() {
               </View>
             ))}
           </View>
-          {ai.ready && <BigButton kind="ghost" label={busy === 'explain' ? 'A explicar' : 'Explicar porquê'} disabled={!!busy} onPress={runExplain} />}
+          {ai.ready && <BigButton kind="ghost" label={busy === 'explain' ? tTreino('ui_treinador.explicar') : tTreino('ui_treinador.explicar_porque')} disabled={!!busy} onPress={runExplain} />}
           {!!explain && <T size={15} style={{ lineHeight: 23 }}>{explain}</T>}
-          <BigButton label={`Começar ${r.name}`} onPress={() => start(r)} />
+          <BigButton label={tTreino('ui_treinador.comecar', { rName: r.name })} onPress={() => start(r)} />
         </>
       )}
 
-      <SectionTitle>Plano</SectionTitle>
-      <T size={14} muted>Um plano novo a partir das suas respostas. Pode sempre ajustar no separador Planos.</T>
+      <SectionTitle>{tTreino('ui_treinador.plano')}</SectionTitle>
+      <T size={14} muted>{tTreino('ui_treinador.plano_novo_partir_suas')}</T>
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <BigButton kind="ghost" label="Plano pelas regras" onPress={() => go('workout', 'programa', { objectivo: w.perfil.objectivo })} style={{ flex: 1 }} />
-        {ai.ready && <BigButton kind="solid" label={busy === 'plan' ? 'A pensar' : 'Proposta do modelo'} disabled={!!busy} onPress={runPlan} style={{ flex: 1 }} />}
+        <BigButton kind="ghost" label={tTreino('ui_treinador.plano_pelas_regras')} onPress={() => go('workout', 'programa', { objectivo: w.perfil.objectivo })} style={{ flex: 1 }} />
+        {ai.ready && <BigButton kind="solid" label={busy === 'plan' ? tTreino('ui_treinador.pensar') : tTreino('ui_treinador.proposta_modelo')} disabled={!!busy} onPress={runPlan} style={{ flex: 1 }} />}
       </View>
       {proposal && (
         <View style={{ gap: 12 }}>
@@ -131,11 +132,11 @@ export function TreinadorScreen() {
               <T size={13} muted>{x.items.map((i) => displayName(i.ex)).join(', ')}</T>
             </View>
           ))}
-          <BigButton label="Usar este plano" onPress={() => { adoptProgram(w.perfil, proposal); setProposal(null); tap('success'); }} />
+          <BigButton label={tTreino('ui_treinador.usar_este_plano')} onPress={() => { adoptProgram(w.perfil, proposal); setProposal(null); tap('success'); }} />
         </View>
       )}
 
-      <SectionTitle>Perguntar</SectionTitle>
+      <SectionTitle>{tTreino('ui_treinador.perguntar')}</SectionTitle>
       <ScrollView ref={scroll} style={{ maxHeight: 420 }} contentContainerStyle={{ gap: 8 }} nestedScrollEnabled>
         {!msgs.length && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -144,10 +145,10 @@ export function TreinadorScreen() {
         )}
         {msgs.map((m, i) => <Bubble key={i} mine={m.mine} text={m.text || 'A pensar'} />)}
       </ScrollView>
-      <Field value={q} onChangeText={setQ} onSubmitEditing={() => ask(q)} returnKeyType="send" placeholder="Técnica, descanso, progressão" accessibilityLabel="Pergunta ao treinador" />
-      <BigButton label="Perguntar" disabled={!q.trim() || !!busy} onPress={() => ask(q)} />
-      <Label>Segurança</Label>
-      <T size={12} muted>{`${SAFETY} Com dor ou lesão, pare e fale com um médico ou fisioterapeuta.`}</T>
+      <Field value={q} onChangeText={setQ} onSubmitEditing={() => ask(q)} returnKeyType="send" placeholder={tTreino('ui_treinador.tecnica_descanso_progressao')} accessibilityLabel={tTreino('ui_treinador.pergunta_ao_treinador')} />
+      <BigButton label={tTreino('ui_treinador.perguntar')} disabled={!q.trim() || !!busy} onPress={() => ask(q)} />
+      <Label>{tTreino('ui_treinador.seguranca')}</Label>
+      <T size={12} muted>{tTreino('ui_treinador.dor_ou_lesao_pare', { SAFETY })}</T>
     </Screen>
   );
 }

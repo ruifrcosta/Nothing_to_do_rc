@@ -19,16 +19,17 @@ import { calcularRotas, paragensPerto, procurar, tabela, type Hit } from '../red
 import { guardarRotas, mudarPrefs, prefs, rotasGuardadas } from '../estado';
 import { lerGrafo, pacotes } from '../offlineStore';
 import { fmtMin } from '../logica';
+import { tMapas } from '../i18n';
 
 export type PontoRota = { nome: string; lat: number; lon: number };
 type ModoUi = Modo | 'transportes';
-const MODOS_UI: [ModoUi, string][] = [['carro', 'Carro'], ['pe', 'A pé'], ['bicicleta', 'Bicicleta'], ['transportes', 'Público']];
-const PARTIDAS: [string, string, (agora: number) => number][] = [
-  ['agora', 'Agora', (a) => a],
-  ['30', 'Daqui a 30 min', (a) => a + 30 * 60_000],
-  ['60', 'Daqui a 1 h', (a) => a + 60 * 60_000],
-  ['amanha8', 'Amanhã às 8:00', (a) => { const d = new Date(a); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0); return d.getTime(); }],
-];
+const MODOS_UI = (): [ModoUi, string][] => ([['carro', tMapas('rotas.carro')], ['pe', tMapas('rotas.pe')], ['bicicleta', tMapas('rotas.bicicleta')], ['transportes', tMapas('rotas.publico')]]);
+const PARTIDAS = (): [string, string, (agora: number) => number][] => ([
+  ['agora', tMapas('rotas.agora'), (a) => a],
+  ['30', tMapas('rotas.daqui_30_min'), (a) => a + 30 * 60_000],
+  ['60', tMapas('rotas.daqui_1_h'), (a) => a + 60 * 60_000],
+  ['amanha8', tMapas('rotas.amanha_8_00'), (a) => { const d = new Date(a); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0); return d.getTime(); }],
+]);
 const perfil = perfilPorOmissao();
 
 /** Rota no grafo de um pacote sem rede que cubra os dois pontos (carro). */
@@ -108,7 +109,7 @@ export function PlaneadorRotas({ origem, destino, onRotas, onIniciar, onParagens
 
   useEffect(() => { onRotas(estado.rotas, escolhida); }, [estado.rotas, escolhida]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const partidaMs = (PARTIDAS.find((x) => x[0] === partida) ?? PARTIDAS[0])[2](Date.now());
+  const partidaMs = (PARTIDAS().find((x) => x[0] === partida) ?? PARTIDAS()[0])[2](Date.now());
   const nomes = etiquetar(estado.rotas);
 
   const optimizar = async () => {
@@ -116,46 +117,46 @@ export function PlaneadorRotas({ origem, destino, onRotas, onIniciar, onParagens
     const pts = [origem, ...paragens, destino];
     const tempos = await tabela(modoRota, pts);
     const o = optimizarParagens(tempos ?? matrizHaversine(pts), true);
-    if (o.poupanca <= 0) { aviso('A ordem actual já é a melhor que encontrei'); return; }
+    if (o.poupanca <= 0) { aviso(tMapas('rotas.ordem_actual_ja_melhor')); return; }
     setParagens(o.ordem.slice(1, -1).map((i) => pts[i]));
     tap('success');
-    aviso(`Ordem optimizada: poupa cerca de ${tempos ? fmtMin(o.poupanca / 60) : fmtDistancia(o.poupanca)}`);
+    aviso(tMapas('rotas.ordem_optimizada_poupa_cerca', { v: tempos ? fmtMin(o.poupanca / 60) : fmtDistancia(o.poupanca) }));
   };
 
   if (!origem) {
-    return <T size="apoio" muted>Para calcular a rota, autorize a localização ou escolha um ponto de partida.</T>;
+    return <T size="apoio" muted>{tMapas('rotas.calcular_rota_autorize_localizacao')}</T>;
   }
 
   return (
     <View style={{ gap: ESPACO.l }}>
-      <Segmented label="Modo da viagem" options={MODOS_UI} value={modo} onChange={(m) => setModo(m as ModoUi)} />
+      <Segmented label={tMapas('rotas.modo_viagem')} options={MODOS_UI()} value={modo} onChange={(m) => setModo(m as ModoUi)} />
       <Card>
-        <Row title="Partida" subtitle={origem.nome} />
+        <Row title={tMapas('rotas.partida')} subtitle={origem.nome} />
         {paragens.map((x, i) => (
-          <Row key={`${x.lat},${x.lon},${i}`} title={`Paragem ${i + 1}`} subtitle={x.nome} onPress={() => setParagens(paragens.filter((_, k) => k !== i))} accessibilityHint="Retira esta paragem" />
+          <Row key={`${x.lat},${x.lon},${i}`} title={tMapas('rotas.paragem', { v: i + 1 })} subtitle={x.nome} onPress={() => setParagens(paragens.filter((_, k) => k !== i))} accessibilityHint={tMapas('rotas.retira_esta_paragem')} />
         ))}
-        <Row title="Destino" subtitle={destino.nome} />
+        <Row title={tMapas('rotas.destino')} subtitle={destino.nome} />
       </Card>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.s }}>
-        {modo !== 'transportes' && paragens.length < 8 && <Button kind="ghost" size="s" label="Juntar paragem" onPress={() => setJuntar(true)} />}
-        {paragens.length >= 2 && <Button kind="ghost" size="s" label="Optimizar a ordem" onPress={optimizar} />}
-        {modo === 'carro' && <Button kind="ghost" size="s" label="Opções da rota" onPress={() => setOpcoes(true)} />}
+        {modo !== 'transportes' && paragens.length < 8 && <Button kind="ghost" size="s" label={tMapas('rotas.juntar_paragem')} onPress={() => setJuntar(true)} />}
+        {paragens.length >= 2 && <Button kind="ghost" size="s" label={tMapas('rotas.optimizar_ordem')} onPress={optimizar} />}
+        {modo === 'carro' && <Button kind="ghost" size="s" label={tMapas('rotas.opcoes_rota')} onPress={() => setOpcoes(true)} />}
       </View>
       {modo !== 'transportes' && (
         <Chips>
-          {PARTIDAS.map(([k, n]) => <Chip key={k} label={n} active={partida === k} onPress={() => setPartida(k)} />)}
+          {PARTIDAS().map(([k, n]) => <Chip key={k} label={n} active={partida === k} onPress={() => setPartida(k)} />)}
         </Chips>
       )}
 
       {modo === 'transportes' ? (
         <Transportes origem={origem} destino={destino} />
       ) : estado.s === 'a-calcular' ? (
-        <Loading label="A calcular as rotas" />
+        <Loading label={tMapas('rotas.calcular_rotas')} />
       ) : estado.s === 'erro' ? (
         <View style={{ gap: ESPACO.s }}>
-          <T size="apoio">{`${fmtDistancia(haversineM(origem, destino))} em linha recta`}</T>
+          <T size="apoio">{tMapas('rotas.linha_recta', { v: fmtDistancia(haversineM(origem, destino)) })}</T>
           <T size="nota" muted>{estado.nota}</T>
-          <View style={{ flexDirection: 'row' }}><Button kind="ghost" label="Tentar de novo" onPress={() => setTentativa((t) => t + 1)} /></View>
+          <View style={{ flexDirection: 'row' }}><Button kind="ghost" label={tMapas('rotas.tentar_novo')} onPress={() => setTentativa((t) => t + 1)} /></View>
         </View>
       ) : (
         <View style={{ gap: ESPACO.s }}>
@@ -163,31 +164,31 @@ export function PlaneadorRotas({ origem, destino, onRotas, onIniciar, onParagens
             const s = modo === 'carro' ? etaDeDuracao(r.segundos, partidaMs, perfil) : r.segundos;
             const sel = i === escolhida;
             return (
-              <Card key={i} tone={sel ? 'invert' : 'card'} onPress={() => { setEscolhida(i); }} accessibilityLabel={`${nomes[i]}: ${fmtMin(s / 60)}, ${fmtDistancia(r.metros)}, chegada às ${fmtHora(partidaMs + s * 1000)}`}>
+              <Card key={i} tone={sel ? 'invert' : 'card'} onPress={() => { setEscolhida(i); }} accessibilityLabel={tMapas('rotas.chegada', { v: nomes[i], v2: fmtMin(s / 60), v3: fmtDistancia(r.metros), v4: fmtHora(partidaMs + s * 1000) })}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: ESPACO.m }}>
                   <View style={{ flex: 1, gap: ESPACO.xs }}>
                     <Dot size={28} color={sel ? theme.onInvert : theme.ink}>{fmtMin(s / 60)}</Dot>
-                    <T size="apoio" style={{ color: sel ? theme.onInvert : theme.muted }} numberOfLines={1}>{`Chegada às ${fmtHora(partidaMs + s * 1000)}, ${fmtDistancia(r.metros)}`}</T>
-                    {!!r.resumo && <T size="nota" style={{ color: sel ? theme.onInvert : theme.muted }} numberOfLines={1}>{`Por ${r.resumo}`}</T>}
+                    <T size="apoio" style={{ color: sel ? theme.onInvert : theme.muted }} numberOfLines={1}>{tMapas('rotas.chegada_2', { v: fmtHora(partidaMs + s * 1000), v2: fmtDistancia(r.metros) })}</T>
+                    {!!r.resumo && <T size="nota" style={{ color: sel ? theme.onInvert : theme.muted }} numberOfLines={1}>{tMapas('rotas.por', { resumo: r.resumo })}</T>}
                   </View>
                   <Badge label={nomes[i]} tone={sel ? 'accent' : 'neutral'} />
                 </View>
               </Card>
             );
           })}
-          {modo === 'carro' && <T size="legenda" muted>Tempo com o perfil de trânsito por omissão (estimativa para Luanda por hora do dia); fica mais certo com as amostras da multidão.</T>}
+          {modo === 'carro' && <T size="legenda" muted>{tMapas('rotas.tempo_perfil_transito_omissao')}</T>}
           {!!estado.nota && <T size="nota" muted>{estado.nota}</T>}
           {estado.rotas[escolhida] && (
-            <Button label={modo === 'pe' ? 'Começar a caminhar' : 'Iniciar a navegação'} onPress={() => onIniciar(estado.rotas[escolhida], destino, paragens, modoRota)} />
+            <Button label={modo === 'pe' ? tMapas('rotas.comecar_caminhar') : tMapas('rotas.iniciar_navegacao')} onPress={() => onIniciar(estado.rotas[escolhida], destino, paragens, modoRota)} />
           )}
         </View>
       )}
 
-      <Sheet visible={opcoes} onClose={() => setOpcoes(false)} title="Opções da rota" subtitle="Aplicam-se às rotas de carro">
-        <SwitchRow title="Evitar portagens" value={evitar.portagens} onValueChange={(v) => mudarPrefs({ evitar: { ...evitar, portagens: v } })} />
-        <SwitchRow title="Evitar auto-estradas" value={evitar.autoestradas} onValueChange={(v) => mudarPrefs({ evitar: { ...evitar, autoestradas: v } })} />
-        <SwitchRow title="Evitar terra batida" subtitle="Só com um servidor Valhalla configurado; o OSRM não conhece o piso" value={evitar.terraBatida} onValueChange={(v) => mudarPrefs({ evitar: { ...evitar, terraBatida: v } })} />
-        <SwitchRow title="Evitar ferries" value={evitar.ferries} onValueChange={(v) => mudarPrefs({ evitar: { ...evitar, ferries: v } })} />
+      <Sheet visible={opcoes} onClose={() => setOpcoes(false)} title={tMapas('rotas.opcoes_rota')} subtitle={tMapas('rotas.aplicam_rotas_carro')}>
+        <SwitchRow title={tMapas('rotas.evitar_portagens')} value={evitar.portagens} onValueChange={(v) => mudarPrefs({ evitar: { ...evitar, portagens: v } })} />
+        <SwitchRow title={tMapas('rotas.evitar_auto_estradas')} value={evitar.autoestradas} onValueChange={(v) => mudarPrefs({ evitar: { ...evitar, autoestradas: v } })} />
+        <SwitchRow title={tMapas('rotas.evitar_terra_batida')} subtitle={tMapas('rotas.so_servidor_valhalla_configurado')} value={evitar.terraBatida} onValueChange={(v) => mudarPrefs({ evitar: { ...evitar, terraBatida: v } })} />
+        <SwitchRow title={tMapas('rotas.evitar_ferries')} value={evitar.ferries} onValueChange={(v) => mudarPrefs({ evitar: { ...evitar, ferries: v } })} />
       </Sheet>
       <JuntarParagem visible={juntar} perto={origem} onClose={() => setJuntar(false)} onEscolher={(x) => { setParagens([...paragens, x]); setJuntar(false); }} />
     </View>
@@ -205,9 +206,9 @@ function JuntarParagem({ visible, perto, onClose, onEscolher }: { visible: boole
     try { setRes((await procurar(t, perto)).slice(0, 8)); } catch { setErro(true); setRes([]); }
   };
   return (
-    <Sheet visible={visible} onClose={onClose} title="Juntar paragem">
-      <SearchField value={q} onChangeText={setQ} onSubmit={ir} placeholder="Lugar ou morada" />
-      {erro && <T size="nota" muted>A pesquisa falhou. Verifique a ligação.</T>}
+    <Sheet visible={visible} onClose={onClose} title={tMapas('rotas.juntar_paragem')}>
+      <SearchField value={q} onChangeText={setQ} onSubmit={ir} placeholder={tMapas('rotas.lugar_ou_morada')} />
+      {erro && <T size="nota" muted>{tMapas('rotas.pesquisa_falhou_verifique_ligacao')}</T>}
       {(res ?? []).map((h) => (
         <Row key={h.place_id} title={h.name || h.display_name.split(',')[0]} subtitle={h.display_name.split(',').slice(1, 3).join(',').trim()}
           onPress={() => onEscolher({ nome: h.name || h.display_name.split(',')[0], lat: +h.lat, lon: +h.lon })} />
@@ -228,21 +229,21 @@ function Transportes({ origem, destino }: { origem: PontoRota; destino: PontoRot
       .catch(() => { if (vivo) setErro(true); });
     return () => { vivo = false; };
   }, [origem.lat, origem.lon, destino.lat, destino.lon]);
-  if (erro) return <T size="nota" muted>Não consegui ler as paragens do OpenStreetMap agora. Tente de novo mais tarde.</T>;
-  if (!d) return <Loading label="A procurar paragens" />;
+  if (erro) return <T size="nota" muted>{tMapas('rotas.nao_consegui_ler_paragens')}</T>;
+  if (!d) return <Loading label={tMapas('rotas.procurar_paragens')} />;
   const linhasO = new Set(d.o.flatMap((x) => x.linhas));
   const comuns = [...new Set(d.f.flatMap((x) => x.linhas))].filter((l) => linhasO.has(l));
   const lista = (ps: Paragem[]) => ps.length
-    ? ps.map((x) => <Row key={x.id} title={x.nome} subtitle={`${x.tipos.join(', ')}, ${minutosAPe(x.distM)} min a pé${x.linhas.length ? `, ${x.linhas.slice(0, 3).join('; ')}` : ''}`} />)
-    : <T size="nota" muted>Sem paragens registadas no OpenStreetMap a menos de 800 m.</T>;
+    ? ps.map((x) => <Row key={x.id} title={x.nome} subtitle={tMapas('rotas.min_pe', { tipos: x.tipos.join(', '), v: minutosAPe(x.distM), v2: x.linhas.length ? `, ${x.linhas.slice(0, 3).join('; ')}` : '' })} />)
+    : <T size="nota" muted>{tMapas('rotas.sem_paragens_registadas_openstreetmap')}</T>;
   return (
     <View style={{ gap: ESPACO.m }}>
-      {comuns.length > 0 && <Card><Row title="Linhas que servem a partida e o destino" subtitle={comuns.slice(0, 5).join('; ')} /></Card>}
-      <SectionTitle>Perto da partida</SectionTitle>
+      {comuns.length > 0 && <Card><Row title={tMapas('rotas.linhas_servem_partida_destino')} subtitle={comuns.slice(0, 5).join('; ')} /></Card>}
+      <SectionTitle>{tMapas('rotas.perto_partida')}</SectionTitle>
       {lista(d.o)}
-      <SectionTitle>Perto do destino</SectionTitle>
+      <SectionTitle>{tMapas('rotas.perto_destino')}</SectionTitle>
       {lista(d.f)}
-      <T size="legenda" muted>Paragens e linhas do OpenStreetMap (autocarro, candongueiro, comboio e barco). Sem horários: não há um GTFS aberto confirmado para Luanda.</T>
+      <T size="legenda" muted>{tMapas('rotas.paragens_linhas_openstreetmap_autocarro')}</T>
     </View>
   );
 }

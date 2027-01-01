@@ -22,6 +22,7 @@ import { mudarPrefs, prefs, tokenDeHoje } from '../estado';
 import { juntarAmostras } from '../multidaoRede';
 import { fmtMin } from '../logica';
 import { SetaManobra, SinalLimite } from './comum';
+import { tMapas } from '../i18n';
 
 export type Destino = { nome: string; lat: number; lon: number };
 
@@ -72,7 +73,7 @@ export function Navegacao({ rotaInicial, destino, modo, relatos, onPosicao, onRo
     (async () => {
       const { status } = await Location.requestForegroundPermissionsAsync().catch(() => ({ status: 'denied' as const }));
       if (!vivo) return;
-      if (status !== 'granted') { alerta('Sem localização', 'A navegação precisa da localização do telefone. Autorize a Localização nas definições da app.'); return; }
+      if (status !== 'granted') { alerta(tMapas('navegacao.sem_localizacao'), tMapas('navegacao.navegacao_precisa_localizacao_telefone')); return; }
       sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 2 }, (l) => {
         const f: Fix = { lat: l.coords.latitude, lon: l.coords.longitude, precisaoM: l.coords.accuracy ?? undefined, rumo: l.coords.heading != null && l.coords.heading >= 0 ? l.coords.heading : null, velocidadeMs: l.coords.speed };
         setFix(f);
@@ -109,7 +110,7 @@ export function Navegacao({ rotaInicial, destino, modo, relatos, onPosicao, onRo
       falar('A recalcular a rota');
       calcularRotas(modo, [fix, destino], modo === 'carro' ? prefs.agora().evitar : {}).then((r) => {
         if (r.rotas[0]) { setRota(r.rotas[0]); onRota(r.rotas[0]); ditos.current.clear(); fora.current = 0; }
-      }).catch(() => aviso('Sem rede para recalcular. Siga em direcção ao destino.')).finally(() => setARecalcular(false));
+      }).catch(() => aviso(tMapas('navegacao.sem_rede_recalcular_siga'))).finally(() => setARecalcular(false));
     }
     const u = ultimoLimite.current;
     if (modo === 'carro' && (!u || haversineM(u.p, fix) > 250 || Date.now() - u.t > 30_000)) {
@@ -149,21 +150,21 @@ export function Navegacao({ rotaInicial, destino, modo, relatos, onPosicao, onRo
           <Glass strong style={{ padding: ESPACO.l, gap: ESPACO.s, backgroundColor: theme.invert }}>
             {terminou ? (
               <View accessibilityLiveRegion="polite" style={{ gap: ESPACO.xs }}>
-                <Dot size={28} color={theme.onInvert}>Chegou</Dot>
+                <Dot size={28} color={theme.onInvert}>{tMapas('navegacao.chegou')}</Dot>
                 <T size="apoio" style={{ color: theme.onInvert }}>{destino.nome}</T>
               </View>
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.l }} accessibilityLiveRegion="polite"
-                accessibilityLabel={m ? `${prog ? fmtDistancia(prog.metrosAteManobra) : ''}, ${instrucao(m)}` : 'A começar'}>
+                accessibilityLabel={m ? `${prog ? fmtDistancia(prog.metrosAteManobra) : ''}, ${instrucao(m)}` : tMapas('navegacao.comecar')}>
                 {m && <SetaManobra tipo={m.tipo} modificador={m.modificador} color={theme.onInvert} size={48} />}
                 <View style={{ flex: 1, gap: ESPACO.xxs }}>
                   <Dot size={34} color={theme.onInvert}>{prog ? fmtDistancia(prog.metrosAteManobra) : fmtDistancia(rota.manobras[0]?.metros ?? 0)}</Dot>
-                  <T size="corpo" weight="600" style={{ color: theme.onInvert }} numberOfLines={2}>{m ? instrucao(m) : 'Siga a rota'}</T>
+                  <T size="corpo" weight="600" style={{ color: theme.onInvert }} numberOfLines={2}>{m ? instrucao(m) : tMapas('navegacao.siga_rota')}</T>
                 </View>
               </View>
             )}
             {!terminou && faixas && faixas.length > 1 && (
-              <View style={{ flexDirection: 'row', gap: ESPACO.xs }} accessibilityLabel={`Faixas: ${faixas.map((f) => `${setaFaixa(f).join(' e ')}${f.valida ? ' (use esta)' : ''}`).join(', ')}`}>
+              <View style={{ flexDirection: 'row', gap: ESPACO.xs }} accessibilityLabel={tMapas('navegacao.faixas', { v: faixas.map((f) => `${setaFaixa(f).join(' e ')}${f.valida ? tMapas('navegacao.use_esta') : ''}`).join(', ') })}>
                 {faixas.map((f, i) => (
                   <View key={i} style={{ width: 28, height: 32, borderRadius: 6, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: f.valida ? theme.onInvert : theme.muted, opacity: f.valida ? 1 : 0.4 }}>
                     <SetaManobra tipo="turn" modificador={f.direccoes.includes('left') ? 'left' : f.direccoes.includes('right') ? 'right' : 'straight'} color={theme.onInvert} size={20} />
@@ -175,14 +176,14 @@ export function Navegacao({ rotaInicial, destino, modo, relatos, onPosicao, onRo
         </View>
         {!terminou && depois && prog && prog.metrosAteManobra < 800 && (
           <View style={{ borderRadius: 16, overflow: 'hidden', alignSelf: 'flex-start' }}>
-            <Glass strong style={{ paddingHorizontal: ESPACO.m, paddingVertical: ESPACO.s }}><T size="apoio">{`Depois: ${instrucao(depois)}`}</T></Glass>
+            <Glass strong style={{ paddingHorizontal: ESPACO.m, paddingVertical: ESPACO.s }}><T size="apoio">{tMapas('navegacao.depois', { v: instrucao(depois) })}</T></Glass>
           </View>
         )}
-        {aRecalcular && <View style={{ borderRadius: 16, overflow: 'hidden', alignSelf: 'flex-start' }}><Glass strong style={{ paddingHorizontal: ESPACO.m, paddingVertical: ESPACO.s }}><T size="apoio">A recalcular a rota</T></Glass></View>}
+        {aRecalcular && <View style={{ borderRadius: 16, overflow: 'hidden', alignSelf: 'flex-start' }}><Glass strong style={{ paddingHorizontal: ESPACO.m, paddingVertical: ESPACO.s }}><T size="apoio">{tMapas('navegacao.recalcular_rota')}</T></Glass></View>}
         {aFrente && (
           <View style={{ borderRadius: 16, overflow: 'hidden', alignSelf: 'flex-start' }} accessibilityLiveRegion="polite">
             <Glass strong style={{ paddingHorizontal: ESPACO.m, paddingVertical: ESPACO.s, borderWidth: 1, borderColor: theme.warning }}>
-              <T size="apoio" weight="600">{`${TIPOS_RELATO.find((t) => t.id === aFrente.tipo)?.nome ?? 'Aviso'} relatado à frente, a ${fmtDistancia(fix ? haversineM(aFrente, fix) : 0)}`}</T>
+              <T size="apoio" weight="600">{tMapas('navegacao.relatado_frente', { v: TIPOS_RELATO.find((t) => t.id === aFrente.tipo)?.nome ?? tMapas('navegacao.aviso'), v2: fmtDistancia(fix ? haversineM(aFrente, fix) : 0) })}</T>
             </Glass>
           </View>
         )}
@@ -196,7 +197,7 @@ export function Navegacao({ rotaInicial, destino, modo, relatos, onPosicao, onRo
               <View style={{ borderRadius: 12, overflow: 'hidden' }}><Glass strong style={{ paddingHorizontal: ESPACO.m, paddingVertical: ESPACO.xs }}><T size="apoio" weight="700">{`${Math.round(vel)} km/h`}</T></Glass></View>
             )}
           </View>
-          <IconButton label="Relatar um problema na estrada" size={48} onPress={() => fix && onRelatar(fix)}><T weight="800">!</T></IconButton>
+          <IconButton label={tMapas('navegacao.relatar_problema_estrada')} size={48} onPress={() => fix && onRelatar(fix)}><T weight="800">!</T></IconButton>
         </View>
         <View style={{ borderRadius: 24, overflow: 'hidden' }}>
           <Glass strong style={{ padding: ESPACO.l, gap: ESPACO.m, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
@@ -211,11 +212,11 @@ export function Navegacao({ rotaInicial, destino, modo, relatos, onPosicao, onRo
               </View>
             </View>
             <View style={{ flexDirection: 'row', gap: ESPACO.s, flexWrap: 'wrap' }}>
-              <Button kind={terminou ? 'solid' : 'ghost'} size="s" label={terminou ? 'Concluir' : 'Terminar'} onPress={terminar} />
-              <Button kind="ghost" size="s" label="Partilhar a chegada" onPress={partilhar} />
-              <Button kind="ghost" size="s" label={p.voz ? 'Voz ligada' : 'Voz desligada'} onPress={() => mudarPrefs({ voz: !p.voz })} accessibilityHint="Liga ou desliga as instruções faladas" />
+              <Button kind={terminou ? 'solid' : 'ghost'} size="s" label={terminou ? tMapas('navegacao.concluir') : tMapas('navegacao.terminar')} onPress={terminar} />
+              <Button kind="ghost" size="s" label={tMapas('navegacao.partilhar_chegada')} onPress={partilhar} />
+              <Button kind="ghost" size="s" label={p.voz ? tMapas('navegacao.voz_ligada') : tMapas('navegacao.voz_desligada')} onPress={() => mudarPrefs({ voz: !p.voz })} accessibilityHint={tMapas('navegacao.liga_ou_desliga_instrucoes')} />
             </View>
-            {!vozPronta() && <T size="legenda" muted>A voz precisa da app instalada no Android; as instruções aparecem no ecrã.</T>}
+            {!vozPronta() && <T size="legenda" muted>{tMapas('navegacao.voz_precisa_app_instalada')}</T>}
           </Glass>
         </View>
       </View>

@@ -235,13 +235,32 @@ class KeyboardService : InputMethodService(), KeyboardView.Host, PanelHost {
             showSwitch = showSwitchKey(), signed = profile.signed, decimal = profile.decimal,
         ))
         glideLayout = if (layout.letters) GlideLayout(layout) else null
-        kb?.configure(layout, palette, settings, profile.actionLabel, barVisible())
+        kb?.configure(layout, palette, settings, enterLabel(profile), barVisible())
         kb?.setTools(tools())
     }
 
     /** Barra de ferramentas aberta: ligada nas definições, não fechada no teclado e o campo não é só de números. */
     private fun barVisible(): Boolean = settings.toolbar && !settings.toolbarCollapsed &&
         profile.kind != FieldKind.NUMBER && profile.kind != FieldKind.PHONE && profile.kind != FieldKind.DATETIME
+
+    /**
+     * Enter key text in the chosen language. The field's own label stays as the app wrote it; the standard actions
+     * (Go, Search, Send...) come from res/values or res/values-en (docs/I18N.md).
+     */
+    private fun enterLabel(p: EditorProfile): String? {
+        val label = p.actionLabel ?: return null
+        if (label != EditorProfile.actionLabel(p.action)) return label
+        val id = when (p.action) {
+            Ime.ACTION_GO -> R.string.kb_accao_ir
+            Ime.ACTION_SEARCH -> R.string.kb_accao_pesquisar
+            Ime.ACTION_SEND -> R.string.kb_accao_enviar
+            Ime.ACTION_NEXT -> R.string.kb_accao_seguinte
+            Ime.ACTION_DONE -> R.string.kb_accao_concluido
+            Ime.ACTION_PREVIOUS -> R.string.kb_accao_anterior
+            else -> return label
+        }
+        return Lingua.s(this, id)
+    }
 
     private fun tools(): List<KeyboardView.Tool> {
         val t = ArrayList<KeyboardView.Tool>()

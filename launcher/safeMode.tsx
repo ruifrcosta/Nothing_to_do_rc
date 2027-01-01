@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { load, save } from '@nothing/core/storage';
 import { crashesWithin, onNativeCatchUp, recentNativeCrashes, type NativeCrashMark } from '@nothing/core/telemetry';
 import { Button, Card, T, setBlur } from '@nothing/ui/componentes';
+import { tLauncher } from './i18n';
 
 /*
  * Modo seguro do NOTHING: depois de dois fechos nativos em 24 horas, o NOTHING desliga sozinho o que mais
@@ -81,12 +82,12 @@ export function useSafeMode(): SafeMode | null {
 export function SafeModeNote({ onBlurChange }: { onBlurChange?: (on: boolean) => void }) {
   const m = useSafeMode();
   if (!m) return null;
-  const where = m.screens.length ? ` Último ecrã aberto: ${m.screens.join(', ')}.` : '';
+  const where = m.screens.length ? tLauncher('modo_seguro.ultimo_ecra_aberto', { screens: m.screens.join(', ') }) : '';
   return (
     <Card>
-      <T weight="600">Modo seguro ligado</T>
-      <T size={14} muted style={{ marginTop: 8 }}>{`O NOTHING fechou ${m.count} vezes por um erro do sistema nas últimas 24 horas. Para evitar novos fechos, desligou a desfocagem e deixou de pré-carregar o modelo do FDAIE ao abrir.${where}`}</T>
-      <Button kind="ghost" label="Voltar ao normal" onPress={() => { leaveSafeMode().then((blur) => onBlurChange?.(blur)).catch(() => {}); }} />
+      <T weight="600">{tLauncher('modo_seguro.modo_seguro_ligado')}</T>
+      <T size={14} muted style={{ marginTop: 8 }}>{tLauncher('modo_seguro.nothing_fechou_vezes_erro', { mCount: m.count, where })}</T>
+      <Button kind="ghost" label={tLauncher('modo_seguro.voltar_ao_normal')} onPress={() => { leaveSafeMode().then((blur) => onBlurChange?.(blur)).catch(() => {}); }} />
     </Card>
   );
 }

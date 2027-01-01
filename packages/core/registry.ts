@@ -1,4 +1,5 @@
 import type React from 'react';
+import { getLanguage } from './i18n/engine';
 
 export type SearchResult = {
   id: string;
@@ -29,6 +30,8 @@ export type ModuleDefinition = {
   order?: number;
   /** Módulo interno: fora do ecrã inicial, da gaveta e da pesquisa (por exemplo, o registo de APIs). */
   hidden?: boolean;
+  /** English name and tagline (docs/I18N.md). title and tagline read them while the language is English. */
+  en?: { title?: string; tagline?: string };
 };
 
 const modules = new Map<string, ModuleDefinition>();
@@ -39,7 +42,14 @@ const modules = new Map<string, ModuleDefinition>();
  */
 export function registerModule(def: ModuleDefinition) {
   if (modules.has(def.id)) throw new Error(`Módulo duplicado: ${def.id}`);
-  modules.set(def.id, def);
+  // title and tagline follow the current language every time they are read (home, drawer, search, Recents).
+  // Writing title or tagline later (an app that changes another module's entry) replaces the Portuguese text; the
+  // English text is in entry.en and can be replaced the same way.
+  const entry: ModuleDefinition = { ...def };
+  const pt = { title: def.title, tagline: def.tagline };
+  Object.defineProperty(entry, 'title', { enumerable: true, get: () => (getLanguage() === 'en' && entry.en?.title) || pt.title, set: (v: string) => { pt.title = v; } });
+  Object.defineProperty(entry, 'tagline', { enumerable: true, get: () => (getLanguage() === 'en' && entry.en?.tagline) || pt.tagline, set: (v: string) => { pt.tagline = v; } });
+  modules.set(def.id, entry);
 }
 
 const byOrder = (a: ModuleDefinition, b: ModuleDefinition) => (a.order ?? 99) - (b.order ?? 99);

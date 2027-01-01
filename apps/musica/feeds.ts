@@ -1,5 +1,6 @@
 import { getJson, getText, qs } from '@nothing/core/http';
 import type { Track } from '@nothing/core/player';
+import { formatDate } from '@nothing/core/i18n';
 
 /*
  * Catálogos de áudio fora do Audius: álbuns de netlabels do Internet Archive (Creative Commons
@@ -52,7 +53,7 @@ export async function episodes(feed: string, show: string, art?: string): Promis
     const date = tag(it, 'pubDate');
     const d = date ? new Date(date) : null;
     // Identificador pelo endereço do áudio: a posição no feed muda quando sai um episódio novo.
-    return { id: `pod:${url.replace(/&amp;/g, '&') || `${feed}#${i}`}`, title: tag(it, 'title') || `Episódio ${i + 1}`, subtitle: [show, d && !isNaN(d.getTime()) ? d.toLocaleDateString('pt-PT') : ''].filter(Boolean).join(', '), uri: url.replace(/&amp;/g, '&'), kind: 'podcast' as const, artwork: art, homepage: site.startsWith('http') ? site : undefined,
+    return { id: `pod:${url.replace(/&amp;/g, '&') || `${feed}#${i}`}`, title: tag(it, 'title') || `Episódio ${i + 1}`, subtitle: [show, d && !isNaN(d.getTime()) ? formatDate(d, { day: 'numeric', month: 'long', year: 'numeric' }) : ''].filter(Boolean).join(', '), uri: url.replace(/&amp;/g, '&'), kind: 'podcast' as const, artwork: art, homepage: site.startsWith('http') ? site : undefined,
       // O ficheiro do episódio é o que o próprio feed publica para transferir (docs/MUSICA.md).
       licence: 'Episódio publicado pelo podcast', download: url.startsWith('https://'), downloadUrl: url.replace(/&amp;/g, '&').replace(/^http:/, 'https:') };
   }).filter((t) => t.uri.startsWith('http'));

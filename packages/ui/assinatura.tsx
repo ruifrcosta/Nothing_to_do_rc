@@ -4,6 +4,7 @@ import { useTheme } from '@nothing/core/theme';
 import { useMotionQuality } from './motion';
 import { espacoEtiqueta } from './marca';
 import { sombraTexto } from './sombra';
+import { tUi } from './i18n';
 
 /*
  * Assinatura visual do FDAIE (docs/os/IDENTIDADE-FDAIE.md):
@@ -69,7 +70,7 @@ export function Numeral({ hh, mm, size = 76, blink = false }: { hh: string; mm: 
   const base: TextStyle = { fontFamily: family, fontWeight: family ? undefined : '300', color: theme.ink, fontSize: size, lineHeight: Math.round(size * (theme.dotIsMatrix ? 1.08 : 1.12)), letterSpacing: theme.dotIsMatrix ? theme.dotSpacing : -size * 0.035, ...sombraTexto(theme, size) };
   if (theme.signature === 'cursor' && !theme.dotIsMatrix) {
     return (
-      <View accessible accessibilityLabel={`São ${hh} e ${mm}`} style={{ flexDirection: 'row', alignItems: 'center', gap: Math.round(size * 0.1) }}>
+      <View accessible accessibilityLabel={tUi('assinatura.hora', { hh, mm })} style={{ flexDirection: 'row', alignItems: 'center', gap: Math.round(size * 0.1) }}>
         <Text style={base}>{hh}</Text>
         <Cursor size={size * 0.72} blink={blink} style={{ marginTop: size * 0.06 }} />
         <Text style={base}>{mm}</Text>
@@ -77,7 +78,7 @@ export function Numeral({ hh, mm, size = 76, blink = false }: { hh: string; mm: 
     );
   }
   return (
-    <Text accessibilityLabel={`São ${hh} e ${mm}`} style={base}>
+    <Text accessibilityLabel={tUi('assinatura.hora', { hh, mm })} style={base}>
       {hh}<Text style={{ color: theme.signature === 'nenhuma' ? theme.ink : theme.accent }}>:</Text>{mm}
     </Text>
   );

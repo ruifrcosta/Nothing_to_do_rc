@@ -17,11 +17,12 @@ import { prepareE2E, useE2E } from './e2e';
 import { cachedKeys, fetchKeys, loadPins, savePins } from './keys';
 import { formatPhone, normalisePhone, phoneHash } from './phone';
 import { isOffline, msgOf, useSessionValue } from './ui';
+import { tChat } from './i18n';
 
 function Digits({ lines }: { lines: string[] }) {
   const { theme } = useTheme();
   return (
-    <View style={{ gap: 8, alignItems: 'center', paddingVertical: 8 }} accessible accessibilityLabel={`Algarismos: ${lines.join(' ')}`}>
+    <View style={{ gap: 8, alignItems: 'center', paddingVertical: 8 }} accessible accessibilityLabel={tChat('seguranca.algarismos', { lines: lines.join(' ') })}>
       {lines.map((l, i) => (
         <T key={i} size={20} weight="600" selectable style={{ letterSpacing: 2, color: theme.ink, fontVariant: ['tabular-nums'] }}>{l}</T>
       ))}
@@ -72,71 +73,71 @@ export function SecurityScreen() {
     else setPolicy({ apps: policy.apps.filter((a) => a !== 'chat') });
   };
 
-  if (!s) return <Screen title="Privacidade e segurança"><EmptyState title="Não entrou" hint="Entre nas Conversas primeiro." /></Screen>;
+  if (!s) return <Screen title={tChat('seguranca.privacidade_seguranca')}><EmptyState title={tChat('seguranca.nao_entrou')} hint={tChat('seguranca.entre_nas_conversas_primeiro')} /></Screen>;
   return (
-    <Screen title="Privacidade e segurança">
+    <Screen title={tChat('seguranca.privacidade_seguranca')}>
       <Card>
-        <Dot size={24}>Cifra ponta a ponta</Dot>
+        <Dot size={24}>{tChat('seguranca.cifra_ponta_ponta')}</Dot>
         <T size={15} style={{ marginTop: 8, lineHeight: 22 }}>{STATUS_TEXT[e2e.status]}</T>
         {e2e.status === 'ready' && identity && (
           <T size={13} muted style={{ marginTop: 8 }}>
             {identity.protectedAtRest
-              ? 'A sua chave privada está guardada no cofre do Android (Keystore) e nunca sai deste telefone.'
-              : 'Este telefone não tem cofre do Android disponível: a chave privada fica no armazenamento da app, sem a protecção do Keystore. Actualize a app.'}
+              ? tChat('seguranca.sua_chave_privada_esta')
+              : tChat('seguranca.este_telefone_nao_tem')}
           </T>
         )}
         {e2e.status === 'ready' && proto && (
           <T size={13} muted style={{ marginTop: 8 }}>
             {proto.prekeys
-              ? `Sigilo futuro activo: cada mensagem usa uma chave nova, apagada depois de usada (catraca dupla). ${proto.sessions} conversas a dois e ${proto.groups} grupos com chaves próprias.`
-              : 'O sigilo futuro (uma chave nova por mensagem) liga-se quando o servidor for actualizado. Até lá, cada mensagem tem uma chave própria embrulhada para cada pessoa.'}
+              ? tChat('seguranca.sigilo_futuro_activo_cada', { sessions: proto.sessions, groups: proto.groups })
+              : tChat('seguranca.sigilo_futuro_chave_nova')}
           </T>
         )}
         {(e2e.status === 'error' || e2e.status === 'off-server') && (
-          <View style={{ marginTop: 12, flexDirection: 'row' }}><Button kind="ghost" label={busy ? 'A verificar' : 'Tentar de novo'} onPress={retry} disabled={busy} /></View>
+          <View style={{ marginTop: 12, flexDirection: 'row' }}><Button kind="ghost" label={busy ? tChat('seguranca.verificar') : tChat('seguranca.tentar_novo')} onPress={retry} disabled={busy} /></View>
         )}
       </Card>
 
       {identity && (
         <>
-          <SectionTitle>A sua chave</SectionTitle>
+          <SectionTitle>{tChat('seguranca.sua_chave')}</SectionTitle>
           <Card>
-            <T size={13} muted>Estes 30 algarismos resumem a chave pública deste telefone. Fazem parte do número de segurança que os seus contactos vêem.</T>
+            <T size={13} muted>{tChat('seguranca.estes_30_algarismos_resumem')}</T>
             <Digits lines={mine} />
           </Card>
         </>
       )}
 
-      <SectionTitle>Bloqueio da app</SectionTitle>
+      <SectionTitle>{tChat('seguranca.bloqueio_app')}</SectionTitle>
       <Card>
         {!lockAvailable ? (
-          <T size={14} muted>Esta versão da app não tem bloqueio por PIN ou impressão digital. Actualize a app.</T>
+          <T size={14} muted>{tChat('seguranca.esta_versao_app_nao')}</T>
         ) : !ready ? <Loading /> : (
           <>
-            <Toggle title="Pedir PIN ou impressão digital" subtitle="Ao abrir as Conversas e ao voltar a elas" value={locked} onChange={setLock} disabled={!canUnlock && !locked} />
-            {!canUnlock && <T size={13} muted style={{ marginTop: 8 }}>Para ligar, defina primeiro um PIN nas definições do FDAIE, em Privacidade, ou um bloqueio de ecrã no Android.</T>}
-            {locked && <T size={13} muted style={{ marginTop: 8 }}>Com o bloqueio ligado, as Conversas não aparecem nas apps recentes e não é possível fazer capturas de ecrã.</T>}
+            <Toggle title={tChat('seguranca.pedir_pin_ou_impressao')} subtitle={tChat('seguranca.ao_abrir_conversas_ao')} value={locked} onChange={setLock} disabled={!canUnlock && !locked} />
+            {!canUnlock && <T size={13} muted style={{ marginTop: 8 }}>{tChat('seguranca.ligar_defina_primeiro_pin')}</T>}
+            {locked && <T size={13} muted style={{ marginTop: 8 }}>{tChat('seguranca.bloqueio_ligado_conversas_nao')}</T>}
           </>
         )}
       </Card>
 
-      <SectionTitle>Notificações</SectionTitle>
+      <SectionTitle>{tChat('seguranca.notificacoes')}</SectionTitle>
       <Card>
-        <T size={14} style={{ lineHeight: 21 }}>As Conversas nunca põem o texto das mensagens nas notificações, nem com o telefone bloqueado. Como as mensagens são cifradas, o servidor não as consegue ler: um aviso só pode dizer que há mensagem nova.</T>
+        <T size={14} style={{ lineHeight: 21 }}>{tChat('seguranca.conversas_nunca_poem_texto')}</T>
       </Card>
 
-      <SectionTitle>Mais</SectionTitle>
+      <SectionTitle>{tChat('seguranca.mais')}</SectionTitle>
       <Card>
-        <Row title="Número de telefone" subtitle="Opcional e não verificado" onPress={() => go('chat', 'phone')} />
-        <Row title="Perto de mim" subtitle="Sem internet, com telefones próximos" onPress={() => go('chat', 'nearby')} />
+        <Row title={tChat('seguranca.numero_telefone')} subtitle={tChat('seguranca.opcional_nao_verificado')} onPress={() => go('chat', 'phone')} />
+        <Row title={tChat('seguranca.perto_mim')} subtitle={tChat('seguranca.sem_internet_telefones_proximos')} onPress={() => go('chat', 'nearby')} />
       </Card>
 
-      <SectionTitle>O que o servidor vê</SectionTitle>
+      <SectionTitle>{tChat('seguranca.servidor_ve')}</SectionTitle>
       <Card>
-        <T size={14} style={{ lineHeight: 21 }}>Vê quem fala com quem e quando, o tamanho aproximado das mensagens, os nomes e os códigos dos perfis. Não vê o texto das mensagens cifradas nem as chaves privadas.</T>
-        <T size={13} muted style={{ marginTop: 8, lineHeight: 20 }}>Se mudar de telefone ou reinstalar a app, é criada uma chave nova: as mensagens cifradas antigas não podem ser lidas no telefone novo e os seus contactos vêem um aviso de chave nova. Uma conta usa a cifra num telefone de cada vez.</T>
+        <T size={14} style={{ lineHeight: 21 }}>{tChat('seguranca.ve_quem_fala_quem')}</T>
+        <T size={13} muted style={{ marginTop: 8, lineHeight: 20 }}>{tChat('seguranca.mudar_telefone_ou_reinstalar')}</T>
       </Card>
-      <Attribution>Cifra com TweetNaCl: X25519, XSalsa20 e Poly1305, chave nova em cada mensagem.</Attribution>
+      <Attribution>{tChat('seguranca.cifra_tweetnacl_x25519_xsalsa20')}</Attribution>
     </Screen>
   );
 }
@@ -180,31 +181,31 @@ export function SafetyScreen({ params }: ScreenProps) {
     await savePins(myId, next);
   };
 
-  if (!userId) return <Screen title="Número de segurança"><EmptyState title="Contacto indisponível" /></Screen>;
-  if (key === undefined) return <Screen title="Número de segurança"><Loading /></Screen>;
-  if (!identity) return <Screen title="Número de segurança"><EmptyState title="A cifra não está activa" hint="Veja Privacidade e segurança na sua conta." /></Screen>;
-  if (!key) return <Screen title="Número de segurança"><EmptyState title={`${name} ainda não tem chave`} hint={error || 'Esta pessoa ainda não usa a versão das Conversas com cifra ponta a ponta.'} /></Screen>;
+  if (!userId) return <Screen title={tChat('seguranca.numero_seguranca')}><EmptyState title={tChat('seguranca.contacto_indisponivel')} /></Screen>;
+  if (key === undefined) return <Screen title={tChat('seguranca.numero_seguranca')}><Loading /></Screen>;
+  if (!identity) return <Screen title={tChat('seguranca.numero_seguranca')}><EmptyState title={tChat('seguranca.cifra_nao_esta_activa')} hint={tChat('seguranca.veja_privacidade_seguranca_sua')} /></Screen>;
+  if (!key) return <Screen title={tChat('seguranca.numero_seguranca')}><EmptyState title={tChat('seguranca.ainda_nao_tem_chave', { name })} hint={error || tChat('seguranca.esta_pessoa_ainda_nao')} /></Screen>;
 
   const statusText = status === 'verified' ? 'Verificada por si.' : status === 'same' ? 'Ainda não verificada.' : status === 'new' ? 'Chave vista pela primeira vez.' : 'A chave mudou desde a última vez.';
   const match = typed.replace(/\D/g, '').length === 60 ? sameSafetyNumber(typed, number) : null;
   return (
-    <Screen title="Número de segurança">
+    <Screen title={tChat('seguranca.numero_seguranca')}>
       <Card>
         <Dot size={22}>{name}</Dot>
         <T size={14} style={{ marginTop: 4, color: status === 'changed' || status === 'old' ? theme.accent : theme.ink }}>{statusText}</T>
         <Digits lines={formatSafetyNumber(number)} />
-        <T size={13} muted style={{ lineHeight: 20 }}>Encontrem-se pessoalmente ou falem por chamada. Cada um abre este ecrã no seu telefone e compara os 60 algarismos. Se forem iguais, ninguém está a interceptar as vossas mensagens.</T>
+        <T size={13} muted style={{ lineHeight: 20 }}>{tChat('seguranca.encontrem_pessoalmente_ou_falem')}</T>
       </Card>
-      <Field label="Comparar (opcional)" placeholder="Escreva os algarismos do outro telefone" value={typed} onChangeText={(v) => setTyped(v.replace(/[^\d\s]/g, ''))} keyboardType="number-pad" maxLength={80}
+      <Field label={tChat('seguranca.comparar_opcional')} placeholder={tChat('seguranca.escreva_algarismos_outro_telefone')} value={typed} onChangeText={(v) => setTyped(v.replace(/[^\d\s]/g, ''))} keyboardType="number-pad" maxLength={80}
         error={match === false ? 'Os números não são iguais. Não marque como verificada.' : null}
-        helper={match ? 'Os números são iguais.' : undefined} />
+        helper={match ? tChat('seguranca.numeros_sao_iguais') : undefined} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {(status === 'changed' || status === 'old' || status === 'new') && <Button kind="ghost" label="Aceitar esta chave" onPress={() => update((cur) => ({ ...cur, [userId]: acceptKey(cur[userId], key) }))} />}
+        {(status === 'changed' || status === 'old' || status === 'new') && <Button kind="ghost" label={tChat('seguranca.aceitar_esta_chave')} onPress={() => update((cur) => ({ ...cur, [userId]: acceptKey(cur[userId], key) }))} />}
         {status !== 'verified'
-          ? <Button label="Marcar como verificada" disabled={match === false} onPress={() => update((cur) => ({ ...cur, [userId]: setVerified(cur[userId], key, true) }))} />
-          : <Button kind="ghost" label="Retirar verificação" onPress={() => update((cur) => ({ ...cur, [userId]: setVerified(cur[userId], key, false) }))} />}
+          ? <Button label={tChat('seguranca.marcar_como_verificada')} disabled={match === false} onPress={() => update((cur) => ({ ...cur, [userId]: setVerified(cur[userId], key, true) }))} />
+          : <Button kind="ghost" label={tChat('seguranca.retirar_verificacao')} onPress={() => update((cur) => ({ ...cur, [userId]: setVerified(cur[userId], key, false) }))} />}
       </View>
-      <Attribution>Se a chave desta pessoa mudar, as Conversas avisam antes de enviar e retiram a verificação.</Attribution>
+      <Attribution>{tChat('seguranca.chave_desta_pessoa_mudar')}</Attribution>
     </Screen>
   );
 }
@@ -247,7 +248,7 @@ export function PhoneScreen() {
 
   const e164 = normalisePhone(input);
   const save = async (disc = discoverable) => {
-    if (!e164) return setError('Esse número não parece válido. Escreva com o indicativo, por exemplo +244 923 000 000.');
+    if (!e164) return setError(tChat('seguranca.esse_numero_nao_parece'));
     setBusy(true); setError(''); setInfo('');
     try {
       const st = await setPhone(myId, e164, phoneHash(e164), disc);
@@ -259,9 +260,9 @@ export function PhoneScreen() {
     finally { setBusy(false); }
   };
   const remove = () => {
-    alerta('Apagar o número?', 'Deixa de o poderem encontrar pelo número. O número é apagado deste telefone e o resumo é apagado do servidor.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Apagar', style: 'destructive', onPress: async () => {
+    alerta(tChat('seguranca.apagar_numero'), tChat('seguranca.deixa_poderem_encontrar_pelo'), [
+      { text: tChat('seguranca.cancelar'), style: 'cancel' },
+      { text: tChat('seguranca.apagar'), style: 'destructive', onPress: async () => {
         setBusy(true); setError('');
         try { await clearPhone(myId); setSaved(''); setInput(''); setState(null); setDiscoverable(false); setInfo('Número apagado.'); }
         catch (e) { setError(msgOf(e, 'Não foi possível apagar. Tente de novo.')); }
@@ -270,27 +271,27 @@ export function PhoneScreen() {
     ]);
   };
 
-  if (!s) return <Screen title="Número de telefone"><EmptyState title="Não entrou" hint="Entre nas Conversas primeiro." /></Screen>;
-  if (available === null) return <Screen title="Número de telefone"><Loading /></Screen>;
-  if (!available) return <Screen title="Número de telefone"><EmptyState title="Ainda não disponível" hint="O número de telefone fica disponível quando o servidor das Conversas for actualizado." /></Screen>;
+  if (!s) return <Screen title={tChat('seguranca.numero_telefone')}><EmptyState title={tChat('seguranca.nao_entrou')} hint={tChat('seguranca.entre_nas_conversas_primeiro')} /></Screen>;
+  if (available === null) return <Screen title={tChat('seguranca.numero_telefone')}><Loading /></Screen>;
+  if (!available) return <Screen title={tChat('seguranca.numero_telefone')}><EmptyState title={tChat('seguranca.ainda_nao_disponivel')} hint={tChat('seguranca.numero_telefone_fica_disponivel')} /></Screen>;
   return (
-    <Screen title="Número de telefone">
+    <Screen title={tChat('seguranca.numero_telefone')}>
       <Card>
-        <T size={14} style={{ lineHeight: 21 }}>Opcional. Serve para que as pessoas que já têm o seu número o encontrem nas Conversas.</T>
-        <T size={13} muted style={{ marginTop: 8, lineHeight: 20 }}>O número fica escrito só neste telefone. Ao servidor vai apenas um resumo (SHA-256) que não mostra o número; o servidor junta-lhe um segredo próprio antes de o guardar e limita o número de procuras.</T>
+        <T size={14} style={{ lineHeight: 21 }}>{tChat('seguranca.opcional_serve_pessoas_ja')}</T>
+        <T size={13} muted style={{ marginTop: 8, lineHeight: 20 }}>{tChat('seguranca.numero_fica_escrito_so')}</T>
       </Card>
-      <Field label="O seu número" placeholder="923 000 000" value={input} onChangeText={(v) => { setInput(v); setInfo(''); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" maxLength={24}
-        helper={e164 ? `Vai ser guardado como ${formatPhone(e164)}` : 'Sem indicativo, assume Angola (+244).'} error={input && !e164 ? 'Número incompleto ou inválido.' : null} />
+      <Field label={tChat('seguranca.seu_numero')} placeholder="923 000 000" value={input} onChangeText={(v) => { setInput(v); setInfo(''); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" maxLength={24}
+        helper={e164 ? tChat('seguranca.vai_ser_guardado_como', { v: formatPhone(e164) }) : tChat('seguranca.sem_indicativo_assume_angola')} error={input && !e164 ? 'Número incompleto ou inválido.' : null} />
       <Card>
-        <Toggle title="Deixar que me encontrem pelo número" subtitle="Desligado por omissão" value={discoverable} onChange={(v) => (saved ? save(v) : setDiscoverable(v))} disabled={busy} />
-        <Row title="Estado" subtitle={saved ? 'Não verificado' : 'Sem número'} />
+        <Toggle title={tChat('seguranca.deixar_me_encontrem_pelo')} subtitle={tChat('seguranca.desligado_omissao')} value={discoverable} onChange={(v) => (saved ? save(v) : setDiscoverable(v))} disabled={busy} />
+        <Row title={tChat('seguranca.estado')} subtitle={saved ? tChat('seguranca.nao_verificado') : tChat('seguranca.sem_numero')} />
       </Card>
-      <T size={13} muted style={{ lineHeight: 20 }}>Não verificado quer dizer que as Conversas ainda não confirmaram que o número é seu. Essa confirmação precisa de um SMS com código, um serviço pago que ainda não está ligado. Quem o procurar vê este aviso e deve confirmar o nome e o código consigo.</T>
+      <T size={13} muted style={{ lineHeight: 20 }}>{tChat('seguranca.nao_verificado_quer_dizer')}</T>
       {!!error && <T size={14} accessibilityLiveRegion="polite">{error}</T>}
       {!!info && <T size={14} muted accessibilityLiveRegion="polite">{info}</T>}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Button label={busy ? 'A guardar' : 'Guardar'} onPress={() => save()} disabled={busy || !e164} />
-        {(!!saved || !!state) && <Button kind="ghost" label="Apagar número" onPress={remove} disabled={busy} />}
+        <Button label={busy ? tChat('seguranca.guardar') : tChat('seguranca.guardar_2')} onPress={() => save()} disabled={busy || !e164} />
+        {(!!saved || !!state) && <Button kind="ghost" label={tChat('seguranca.apagar_numero_2')} onPress={remove} disabled={busy} />}
       </View>
     </Screen>
   );
@@ -319,7 +320,7 @@ export function ReportScreen({ params }: ScreenProps) {
   useEffect(() => () => { pendingEvidence = []; }, []);
 
   const submit = async () => {
-    if (!reason) return setError('Escolha um motivo.');
+    if (!reason) return setError(tChat('seguranca.escolha_motivo'));
     setBusy(true); setError('');
     try {
       await reportUser(userId, conversationId, reason, note, attach ? evidence : null);
@@ -327,35 +328,35 @@ export function ReportScreen({ params }: ScreenProps) {
         await blockUser(userId, name);
         if (conversationId) await hideConversation(conversationId);
       }
-      alerta('Denúncia enviada', alsoBlock ? `Obrigado. Bloqueámos esta pessoa e a conversa saiu da sua lista.` : 'Obrigado. Quem gere o serviço vai analisar.');
+      alerta(tChat('seguranca.denuncia_enviada'), alsoBlock ? tChat('seguranca.obrigado_bloqueamos_esta_pessoa') : tChat('seguranca.obrigado_quem_gere_servico'));
       back();
     } catch (e) {
-      if (e instanceof ChatError && e.code === 'rate_limited') setError('Enviou muitas denúncias hoje. Tente amanhã.');
-      else if (isMissing(e)) setError('As denúncias ainda não estão disponíveis no servidor. Pode bloquear a pessoa na conversa.');
+      if (e instanceof ChatError && e.code === 'rate_limited') setError(tChat('seguranca.enviou_muitas_denuncias_hoje'));
+      else if (isMissing(e)) setError(tChat('seguranca.denuncias_ainda_nao_estao'));
       else setError(msgOf(e, 'Não foi possível enviar a denúncia. Tente de novo.'));
     } finally { setBusy(false); }
   };
 
-  if (!userId) return <Screen title="Denunciar"><EmptyState title="Pessoa indisponível" /></Screen>;
+  if (!userId) return <Screen title={tChat('seguranca.denunciar')}><EmptyState title={tChat('seguranca.pessoa_indisponivel')} /></Screen>;
   return (
-    <Screen title={`Denunciar ${name}`}>
-      <SectionTitle>Motivo</SectionTitle>
+    <Screen title={tChat('seguranca.denunciar_2', { name })}>
+      <SectionTitle>{tChat('seguranca.motivo')}</SectionTitle>
       <Chips>
         {REPORT_REASONS.map((r) => <Chip key={r.value} label={r.label} active={reason === r.value} onPress={() => setReason(r.value)} />)}
       </Chips>
-      <Field label="Nota (opcional)" placeholder="O que aconteceu" value={note} onChangeText={setNote} multiline maxLength={500} counter />
+      <Field label={tChat('seguranca.nota_opcional')} placeholder={tChat('seguranca.aconteceu')} value={note} onChangeText={setNote} multiline maxLength={500} counter />
       <Card>
         {evidence.length > 0 && (
-          <Toggle title={`Juntar as últimas ${evidence.length} mensagens desta pessoa`} subtitle="Quem analisa a denúncia passa a poder ler estas mensagens. As outras continuam cifradas." value={attach} onChange={setAttach} />
+          <Toggle title={tChat('seguranca.juntar_ultimas_mensagens_desta', { evidenceLength: evidence.length })} subtitle={tChat('seguranca.quem_analisa_denuncia_passa')} value={attach} onChange={setAttach} />
         )}
-        <Toggle title={`Bloquear ${name}`} subtitle="Deixa de receber mensagens desta pessoa" value={alsoBlock} onChange={setAlsoBlock} />
+        <Toggle title={tChat('seguranca.bloquear', { name })} subtitle={tChat('seguranca.deixa_receber_mensagens_desta')} value={alsoBlock} onChange={setAlsoBlock} />
       </Card>
       {!!error && <T size={14} accessibilityLiveRegion="polite">{error}</T>}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Button kind="accent" label={busy ? 'A enviar' : 'Enviar denúncia'} onPress={submit} disabled={busy} />
-        <Button kind="ghost" label="Cancelar" onPress={back} />
+        <Button kind="accent" label={busy ? tChat('seguranca.enviar') : tChat('seguranca.enviar_denuncia')} onPress={submit} disabled={busy} />
+        <Button kind="ghost" label={tChat('seguranca.cancelar')} onPress={back} />
       </View>
-      <Attribution>A pessoa denunciada não é avisada. Com a cifra ponta a ponta, o servidor só fica com as mensagens que decidir juntar.</Attribution>
+      <Attribution>{tChat('seguranca.pessoa_denunciada_nao_avisada')}</Attribution>
     </Screen>
   );
 }

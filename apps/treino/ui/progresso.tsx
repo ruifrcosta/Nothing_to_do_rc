@@ -18,6 +18,8 @@ import { BodyMap, DotColumns } from './graficos';
 import { shareSession } from './partilhar';
 import { sessoesCsv } from '../logica/exportar';
 import { AccaoTopo } from '@nothing/services/ui-apps/topo';
+import { tTreino } from '../i18n';
+import { formatDate } from '@nothing/core/i18n';
 
 const DAY = 86400000;
 const LETTERS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
@@ -54,9 +56,9 @@ export function Progresso() {
   if (!w.sessions.length && !w.circuits.length) {
     return (
       <View style={{ gap: 16 }}>
-        <Dot size={36}>Ainda sem treinos</Dot>
-        <T size={15} muted>Depois do primeiro treino aparecem aqui os recordes, o volume por músculo, o mapa do corpo e o calendário.</T>
-        <BigButton kind="ghost" label="Peso e medidas" onPress={() => go('workout', 'corpo')} />
+        <Dot size={36}>{tTreino('ui_progresso.ainda_sem_treinos')}</Dot>
+        <T size={15} muted>{tTreino('ui_progresso.depois_primeiro_treino_aparecem')}</T>
+        <BigButton kind="ghost" label={tTreino('ui_progresso.peso_medidas')} onPress={() => go('workout', 'corpo')} />
       </View>
     );
   }
@@ -64,41 +66,41 @@ export function Progresso() {
   return (
     <View style={{ gap: 24 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Num value={String(monthCount)} label="Dias este mês" size={40} />
-        <Num value={String(streak.weeks)} label={streak.weeks === 1 ? 'Semana cumprida' : 'Semanas seguidas'} size={40} />
-        <Num value={String(prs30)} label="Recordes em 30 dias" size={40} color={prs30 ? theme.accent : undefined} />
+        <Num value={String(monthCount)} label={tTreino('ui_progresso.dias_este_mes')} size={40} />
+        <Num value={String(streak.weeks)} label={streak.weeks === 1 ? tTreino('ui_progresso.semana_cumprida') : tTreino('ui_progresso.semanas_seguidas')} size={40} />
+        <Num value={String(prs30)} label={tTreino('ui_progresso.recordes_30_dias')} size={40} color={prs30 ? theme.accent : undefined} />
       </View>
-      <T size={13} muted>{`A semana conta quando faz ${streak.target} treinos. Faltar uma semana não apaga o que já fez.`}</T>
+      <T size={13} muted>{tTreino('ui_progresso.semana_conta_quando_faz', { target: streak.target })}</T>
 
-      <SectionTitle>Mapa do corpo</SectionTitle>
-      <Seg value={period} options={[{ key: 'semana', label: 'Semana' }, { key: 'mes', label: '30 dias' }, { key: 'tudo', label: 'Tudo' }]} onChange={setPeriod} />
+      <SectionTitle>{tTreino('ui_progresso.mapa_corpo')}</SectionTitle>
+      <Seg value={period} options={[{ key: 'semana', get label() { return tTreino('ui_progresso.semana'); } }, { key: 'mes', get label() { return tTreino('ui_progresso.30_dias'); } }, { key: 'tudo', get label() { return tTreino('ui_progresso.tudo'); } }]} onChange={setPeriod} />
       <BodyMap levels={levels} size={7} />
       <View style={{ gap: 4 }}>
         {Object.entries(sets).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([m, v]) => (
           <View key={m} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }}>
             <T size={14}>{musclePt(m)}</T>
-            <T size={14} muted>{`${String(Math.round((v / weeks) * 10) / 10).replace('.', ',')} séries por semana`}</T>
+            <T size={14} muted>{tTreino('ui_progresso.series_semana', { v: String(Math.round((v / weeks) * 10) / 10).replace('.', ',') })}</T>
           </View>
         ))}
       </View>
-      {left.length > 0 && <T size={13} muted>{`Sem treino nas últimas duas semanas: ${left.map(musclePt).join(', ')}.`}</T>}
+      {left.length > 0 && <T size={13} muted>{tTreino('ui_progresso.sem_treino_nas_ultimas', { v: left.map(musclePt).join(', ') })}</T>}
 
-      <SectionTitle>Volume por semana</SectionTitle>
+      <SectionTitle>{tTreino('ui_progresso.volume_semana')}</SectionTitle>
       <DotColumns values={weekVol.out} labels={weekVol.labels} format={(v) => `${fmtInt(v)} kg`} />
 
-      <SectionTitle action={<Pressable onPress={() => go('workout', 'historico')} hitSlop={8} accessibilityRole="button"><T size={14} weight="600" style={{ color: theme.accent }}>Histórico</T></Pressable>}>Calendário</SectionTitle>
+      <SectionTitle action={<Pressable onPress={() => go('workout', 'historico')} hitSlop={8} accessibilityRole="button"><T size={14} weight="600" style={{ color: theme.accent }}>{tTreino('ui_progresso.historico')}</T></Pressable>}>{tTreino('ui_progresso.calendario')}</SectionTitle>
       <MonthDots days={days} />
 
       {prs.length > 0 && (
         <>
-          <SectionTitle action={<Pressable onPress={() => go('workout', 'recordes')} hitSlop={8} accessibilityRole="button"><T size={14} weight="600" style={{ color: theme.accent }}>Todos</T></Pressable>}>Recordes</SectionTitle>
+          <SectionTitle action={<Pressable onPress={() => go('workout', 'recordes')} hitSlop={8} accessibilityRole="button"><T size={14} weight="600" style={{ color: theme.accent }}>{tTreino('ui_progresso.todos')}</T></Pressable>}>{tTreino('ui_progresso.recordes')}</SectionTitle>
           <View>
             {prs.map((p, i) => (
               <Pressable key={p.ex.id} onPress={() => { tap(); go('workout', 'exercicio', { id: p.ex.id, ex: p.ex }); }} accessibilityRole="button"
                 style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderColor: theme.line, gap: 12 }}>
                 <View style={{ flex: 1 }}>
                   <T size={15} weight="600" numberOfLines={1}>{displayName(p.ex)}</T>
-                  <T size={12} muted>{p.rm ? `1RM estimado ${fmtKg(Math.round(p.rm))} kg` : `${p.sessions} treinos`}</T>
+                  <T size={12} muted>{p.rm ? tTreino('ui_progresso.1rm_estimado_kg', { v: fmtKg(Math.round(p.rm)) }) : `${p.sessions} treinos`}</T>
                 </View>
                 <Dot size={22}>{p.kg ? `${fmtKg(p.kg)} x ${p.reps}` : p.seconds && !p.reps ? `${p.seconds} s` : `${p.reps}`}</Dot>
               </Pressable>
@@ -109,8 +111,8 @@ export function Progresso() {
 
       <Hair />
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <BigButton kind="ghost" label="Peso e medidas" onPress={() => go('workout', 'corpo')} style={{ flex: 1 }} />
-        <BigButton kind="ghost" label="Histórico" onPress={() => go('workout', 'historico')} style={{ flex: 1 }} />
+        <BigButton kind="ghost" label={tTreino('ui_progresso.peso_medidas')} onPress={() => go('workout', 'corpo')} style={{ flex: 1 }} />
+        <BigButton kind="ghost" label={tTreino('ui_progresso.historico')} onPress={() => go('workout', 'historico')} style={{ flex: 1 }} />
       </View>
     </View>
   );
@@ -129,11 +131,11 @@ function MonthDots({ days }: { days: Map<string, number> }) {
   return (
     <View style={{ gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Pressable onPress={() => { tap('select'); setOffset(offset - 1); }} hitSlop={12} accessibilityRole="button" accessibilityLabel="Mês anterior" style={{ width: 44, height: 36, justifyContent: 'center' }}>
+        <Pressable onPress={() => { tap('select'); setOffset(offset - 1); }} hitSlop={12} accessibilityRole="button" accessibilityLabel={tTreino('ui_progresso.mes_anterior')} style={{ width: 44, height: 36, justifyContent: 'center' }}>
           <View style={{ width: 9, height: 9, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: theme.ink, transform: [{ rotate: '45deg' }], marginLeft: 8 }} />
         </Pressable>
-        <T size={15} weight="600">{`${MESES[d.getMonth()]} de ${d.getFullYear()}, ${count} ${count === 1 ? 'dia' : 'dias'}`}</T>
-        <Pressable onPress={() => { if (offset < 0) { tap('select'); setOffset(offset + 1); } }} hitSlop={12} accessibilityRole="button" accessibilityLabel="Mês seguinte" style={{ width: 44, height: 36, justifyContent: 'center', alignItems: 'flex-end', opacity: offset < 0 ? 1 : 0.3 }}>
+        <T size={15} weight="600">{tTreino('ui_progresso.de', { v: MESES[d.getMonth()], d: d.getFullYear(), count, v2: count === 1 ? 'dia' : 'dias' })}</T>
+        <Pressable onPress={() => { if (offset < 0) { tap('select'); setOffset(offset + 1); } }} hitSlop={12} accessibilityRole="button" accessibilityLabel={tTreino('ui_progresso.mes_seguinte')} style={{ width: 44, height: 36, justifyContent: 'center', alignItems: 'flex-end', opacity: offset < 0 ? 1 : 0.3 }}>
           <View style={{ width: 9, height: 9, borderRightWidth: 2, borderTopWidth: 2, borderColor: theme.ink, transform: [{ rotate: '45deg' }], marginRight: 8 }} />
         </Pressable>
       </View>
@@ -160,12 +162,12 @@ export function RecordesScreen() {
   const w = useWorkout();
   const prs = useMemo(() => personalRecords(w.sessions), [w.sessions]);
   return (
-    <Screen title="Recordes">
-      {!prs.length ? <EmptyState title="Ainda sem recordes" hint="Os recordes aparecem depois do primeiro treino." /> : prs.map((p, i) => (
+    <Screen title={tTreino('ui_progresso.recordes')}>
+      {!prs.length ? <EmptyState title={tTreino('ui_progresso.ainda_sem_recordes')} hint={tTreino('ui_progresso.recordes_aparecem_depois_primeiro')} /> : prs.map((p, i) => (
         <Pressable key={p.ex.id} onPress={() => go('workout', 'exercicio', { id: p.ex.id, ex: p.ex })} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderColor: theme.line, gap: 12 }}>
           <View style={{ flex: 1 }}>
             <T size={15} weight="600">{displayName(p.ex)}</T>
-            <T size={12} muted>{`${new Date(p.at).toLocaleDateString('pt-PT')}${p.rm ? `, 1RM estimado ${fmtKg(Math.round(p.rm))} kg` : ''}`}</T>
+            <T size={12} muted>{`${formatDate(new Date(p.at), { day: 'numeric', month: 'long', year: 'numeric' })}${p.rm ? `, 1RM estimado ${fmtKg(Math.round(p.rm))} kg` : ''}`}</T>
           </View>
           <Dot size={20}>{p.kg ? `${fmtKg(p.kg)} x ${p.reps}` : p.seconds && !p.reps ? `${p.seconds} s` : `${p.reps}`}</Dot>
         </Pressable>
@@ -187,56 +189,56 @@ export function CorpoScreen() {
   const goal = w.prefs.goalWeight;
   if (!allowed) {
     return (
-      <Screen title="Peso e medidas">
-        <T size={15}>Escolheu na Saúde não ver números do corpo. O Treino respeita essa escolha: aqui não aparecem pesos, tendências nem metas.</T>
-        <T size={13} muted>Se precisar de apoio, fale com um profissional de saúde. Pode mudar a escolha no Jejum, em Segurança.</T>
+      <Screen title={tTreino('ui_progresso.peso_medidas')}>
+        <T size={15}>{tTreino('ui_progresso.escolheu_saude_nao_ver')}</T>
+        <T size={13} muted>{tTreino('ui_progresso.precisar_apoio_fale_profissional')}</T>
       </Screen>
     );
   }
   return (
-    <Screen title="Peso e medidas">
+    <Screen title={tTreino('ui_progresso.peso_medidas')}>
       {last ? (
         <View style={{ gap: 8 }}>
-          <Num value={fmtKg(last.kg)} unit="kg" size={56} label={`Último registo, ${new Date(last.date + 'T12:00').toLocaleDateString('pt-PT')}`} />
+          <Num value={fmtKg(last.kg)} unit="kg" size={56} label={tTreino('ui_progresso.ultimo_registo', { v: formatDate(new Date(last.date + 'T12:00'), { day: 'numeric', month: 'long', year: 'numeric' }) })} />
         </View>
-      ) : <T size={15} muted>Registe o peso quando quiser, por exemplo uma vez por semana, à mesma hora.</T>}
+      ) : <T size={15} muted>{tTreino('ui_progresso.registe_peso_quando_quiser')}</T>}
       {series.length > 1 && <LineChart values={series.map((b) => b.kg)} labels={[series[0].date.slice(5).split('-').reverse().join('/'), series[series.length - 1].date.slice(5).split('-').reverse().join('/')]} goal={goal} format={(v) => `${fmtKg(Math.round(v * 10) / 10)} kg`} />}
-      <Stepper label="Peso de hoje" value={kg} step={0.1} unit="kg" onChange={setKg} />
-      <BigButton label="Registar" onPress={() => { addBody(kg); tap('success'); }} />
-      <SectionTitle>Meta (opcional)</SectionTitle>
+      <Stepper label={tTreino('ui_progresso.peso_hoje')} value={kg} step={0.1} unit="kg" onChange={setKg} />
+      <BigButton label={tTreino('ui_progresso.registar')} onPress={() => { addBody(kg); tap('success'); }} />
+      <SectionTitle>{tTreino('ui_progresso.meta_opcional')}</SectionTitle>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-        <T size={14} style={{ flex: 1 }}>{goal ? `Meta: ${fmtKg(goal)} kg` : 'Sem meta. Uma linha no gráfico, sem contagens nem avisos.'}</T>
-        {goal ? <Pill label="Tirar" onPress={() => setPrefs({ goalWeight: null })} /> : <Pill label="Usar o peso actual" onPress={() => setPrefs({ goalWeight: kg })} />}
+        <T size={14} style={{ flex: 1 }}>{goal ? tTreino('ui_progresso.meta_kg', { v: fmtKg(goal) }) : tTreino('ui_progresso.sem_meta_linha_grafico')}</T>
+        {goal ? <Pill label={tTreino('ui_progresso.tirar')} onPress={() => setPrefs({ goalWeight: null })} /> : <Pill label={tTreino('ui_progresso.usar_peso_actual')} onPress={() => setPrefs({ goalWeight: kg })} />}
       </View>
-      <SectionTitle action={<Pressable onPress={() => { setM({ date: todayISO() }); setMOpen(true); }} hitSlop={8} accessibilityRole="button"><T size={14} weight="600" style={{ color: theme.accent }}>Registar</T></Pressable>}>Medidas</SectionTitle>
-      {!w.measures.length ? <T size={13} muted>Cintura, peito, anca, braço, coxa e gordura corporal, quando quiser.</T> : (
+      <SectionTitle action={<Pressable onPress={() => { setM({ date: todayISO() }); setMOpen(true); }} hitSlop={8} accessibilityRole="button"><T size={14} weight="600" style={{ color: theme.accent }}>{tTreino('ui_progresso.registar')}</T></Pressable>}>{tTreino('ui_progresso.medidas')}</SectionTitle>
+      {!w.measures.length ? <T size={13} muted>{tTreino('ui_progresso.cintura_peito_anca_braco')}</T> : (
         [...w.measures].reverse().slice(0, 8).map((x, i) => (
-          <Pressable key={x.date} onLongPress={() => alerta('Apagar medidas', 'Apagar as medidas deste dia?', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => removeMeasure(x.date) }])}
+          <Pressable key={x.date} onLongPress={() => alerta(tTreino('ui_progresso.apagar_medidas'), tTreino('ui_progresso.apagar_medidas_deste_dia'), [{ text: tTreino('ui_progresso.cancelar'), style: 'cancel' }, { text: tTreino('ui_progresso.apagar'), style: 'destructive', onPress: () => removeMeasure(x.date) }])}
             style={{ paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderColor: theme.line }}>
-            <T size={14} weight="600">{new Date(x.date + 'T12:00').toLocaleDateString('pt-PT')}</T>
+            <T size={14} weight="600">{formatDate(new Date(x.date + 'T12:00'), { day: 'numeric', month: 'long', year: 'numeric' })}</T>
             <T size={13} muted>{(Object.keys(MEASURE_LABEL) as (keyof typeof MEASURE_LABEL)[]).filter((k) => x[k]).map((k) => `${MEASURE_LABEL[k].split(' (')[0]} ${fmtKg(x[k]!)}`).join(', ')}</T>
           </Pressable>
         ))
       )}
       {w.body.length > 0 && (
         <>
-          <SectionTitle>Registos de peso</SectionTitle>
+          <SectionTitle>{tTreino('ui_progresso.registos_peso')}</SectionTitle>
           {[...w.body].reverse().slice(0, 10).map((b, i) => (
-            <Pressable key={b.date} onLongPress={() => alerta('Apagar registo', `Apagar o peso de ${b.date}?`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => removeBody(b.date) }])}
+            <Pressable key={b.date} onLongPress={() => alerta(tTreino('ui_progresso.apagar_registo'), tTreino('ui_progresso.apagar_peso', { date: b.date }), [{ text: tTreino('ui_progresso.cancelar'), style: 'cancel' }, { text: tTreino('ui_progresso.apagar'), style: 'destructive', onPress: () => removeBody(b.date) }])}
               style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderColor: theme.line }}>
-              <T size={14}>{new Date(b.date + 'T12:00').toLocaleDateString('pt-PT')}</T>
+              <T size={14}>{formatDate(new Date(b.date + 'T12:00'), { day: 'numeric', month: 'long', year: 'numeric' })}</T>
               <T size={14} weight="600">{`${fmtKg(b.kg)} kg`}</T>
             </Pressable>
           ))}
-          <T size={12} muted>Mantenha um registo premido para o apagar.</T>
+          <T size={12} muted>{tTreino('ui_progresso.mantenha_registo_premido_apagar')}</T>
         </>
       )}
       <Sheet visible={mOpen} onClose={() => setMOpen(false)}>
-        <Dot size={22}>Medidas de hoje</Dot>
+        <Dot size={22}>{tTreino('ui_progresso.medidas_hoje')}</Dot>
         {(Object.keys(MEASURE_LABEL) as (keyof typeof MEASURE_LABEL)[]).map((k) => (
           <Field key={k} label={MEASURE_LABEL[k]} keyboardType="decimal-pad" value={m[k] ? String(m[k]).replace('.', ',') : ''} onChangeText={(t) => setM({ ...m, [k]: parseNum(t) || undefined })} />
         ))}
-        <BigButton label="Guardar" onPress={() => { addMeasure(m); setMOpen(false); tap('success'); }} />
+        <BigButton label={tTreino('ui_progresso.guardar')} onPress={() => { addMeasure(m); setMOpen(false); tap('success'); }} />
       </Sheet>
     </Screen>
   );
@@ -252,10 +254,10 @@ export function HistoricoScreen() {
     for (const s of [...w.sessions].reverse()) { const k = dayKey(s.startedAt).slice(0, 7); m.set(k, [...(m.get(k) ?? []), s]); }
     return [...m.entries()];
   }, [w.sessions]);
-  const exportCsv = () => { Share.share({ title: 'Treinos do FDAIE', message: sessoesCsv(w.sessions, displayName) }).catch(() => {}); };
+  const exportCsv = () => { Share.share({ get title() { return tTreino('ui_progresso.treinos_fdaie'); }, message: sessoesCsv(w.sessions, displayName) }).catch(() => {}); };
   return (
-    <Screen title="Histórico" right={w.sessions.length ? <AccaoTopo icon="share" label="Exportar o histórico em CSV" onPress={exportCsv} /> : undefined}>
-      {!groups.length && <EmptyState title="Ainda sem treinos" hint="Os treinos terminados ficam aqui." />}
+    <Screen title={tTreino('ui_progresso.historico')} right={w.sessions.length ? <AccaoTopo icon="share" label={tTreino('ui_progresso.exportar_historico_csv')} onPress={exportCsv} /> : undefined}>
+      {!groups.length && <EmptyState title={tTreino('ui_progresso.ainda_sem_treinos')} hint={tTreino('ui_progresso.treinos_terminados_ficam_aqui')} />}
       {groups.map(([k, list]) => (
         <View key={k} style={{ gap: 2 }}>
           <SectionTitle>{`${MESES[parseInt(k.slice(5), 10) - 1]} de ${k.slice(0, 4)}`}</SectionTitle>
@@ -264,11 +266,11 @@ export function HistoricoScreen() {
               style={{ flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderColor: theme.line }}>
               <View style={{ width: 40, alignItems: 'center' }}>
                 <Dot size={22}>{String(new Date(s.startedAt).getDate())}</Dot>
-                <T size={10} muted>{new Date(s.startedAt).toLocaleDateString('pt-PT', { weekday: 'short' })}</T>
+                <T size={10} muted>{formatDate(new Date(s.startedAt), { weekday: 'short' })}</T>
               </View>
               <View style={{ flex: 1 }}>
                 <T size={15} weight="600" numberOfLines={1}>{s.name}</T>
-                <T size={12} muted>{`${sessionMinutes(s)} min, ${sessionSets(s)} séries, ${fmtInt(sessionVolume(s))} kg`}</T>
+                <T size={12} muted>{tTreino('ui_progresso.min_series_kg', { v: sessionMinutes(s), v2: sessionSets(s), v3: fmtInt(sessionVolume(s)) })}</T>
               </View>
               {prsIn(s) > 0 && <Pill tone="accent" label={String(prsIn(s))} />}
             </Pressable>
@@ -285,19 +287,19 @@ export function SessionDetail({ params }: ScreenProps) {
   const { back, go } = useNav();
   const w = useWorkout();
   const s = w.sessions.find((x) => x.id === params.id);
-  if (!s) return <Screen title="Treino"><EmptyState title="Treino não encontrado" hint="Pode ter sido apagado." action={{ label: 'Voltar', onPress: back }} /></Screen>;
-  const remove = () => alerta('Apagar o treino', 'Sai do histórico e dos recordes.', [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: 'Apagar', style: 'destructive', onPress: () => {
+  if (!s) return <Screen title={tTreino('ui_progresso.treino')}><EmptyState title={tTreino('ui_progresso.treino_nao_encontrado')} hint={tTreino('ui_progresso.pode_ter_sido_apagado')} action={{ get label() { return tTreino('ui_progresso.voltar'); }, onPress: back }} /></Screen>;
+  const remove = () => alerta(tTreino('ui_progresso.apagar_treino'), tTreino('ui_progresso.sai_historico_recordes'), [
+    { text: tTreino('ui_progresso.cancelar'), style: 'cancel' },
+    { text: tTreino('ui_progresso.apagar'), style: 'destructive', onPress: () => {
       const old = removeSession(s.id); back();
-      if (old) setTimeout(() => alerta('Treino apagado', `${old.name} foi apagado.`, [{ text: 'Desfazer', onPress: () => restoreSession(old) }, { text: 'Fechar' }]), 300);
+      if (old) setTimeout(() => alerta(tTreino('ui_progresso.treino_apagado'), tTreino('ui_progresso.foi_apagado', { oldName: old.name }), [{ text: tTreino('ui_progresso.desfazer'), onPress: () => restoreSession(old) }, { text: tTreino('ui_progresso.fechar') }]), 300);
     } },
   ]);
   return (
-    <Screen title="Treino" right={<AccaoTopo icon="apagar" label="Apagar este treino" onPress={remove} />}>
+    <Screen title={tTreino('ui_progresso.treino')} right={<AccaoTopo icon="apagar" label={tTreino('ui_progresso.apagar_este_treino')} onPress={remove} />}>
       <SessionBody s={s} />
-      <BigButton label="Partilhar imagem" onPress={() => shareSession(s, theme)} />
-      {s.routineId && w.routines.some((r) => r.id === s.routineId) && <BigButton kind="ghost" label="Abrir a rotina" onPress={() => go('workout', 'rotina', { id: s.routineId })} />}
+      <BigButton label={tTreino('ui_progresso.partilhar_imagem')} onPress={() => shareSession(s, theme)} />
+      {s.routineId && w.routines.some((r) => r.id === s.routineId) && <BigButton kind="ghost" label={tTreino('ui_progresso.abrir_rotina')} onPress={() => go('workout', 'rotina', { id: s.routineId })} />}
     </Screen>
   );
 }
@@ -308,14 +310,14 @@ export function SessionSummary({ params }: ScreenProps) {
   const { back } = useNav();
   const w = useWorkout();
   const s = w.sessions.find((x) => x.id === params.id);
-  if (!s) return <Screen title="Resumo"><EmptyState title="Treino guardado" action={{ label: 'Voltar', onPress: back }} /></Screen>;
+  if (!s) return <Screen title={tTreino('ui_progresso.resumo')}><EmptyState title={tTreino('ui_progresso.treino_guardado')} action={{ get label() { return tTreino('ui_progresso.voltar'); }, onPress: back }} /></Screen>;
   const prs = prsIn(s);
   return (
-    <Screen title="Resumo">
-      <Label color={theme.accent}>Treino terminado</Label>
+    <Screen title={tTreino('ui_progresso.resumo')}>
+      <Label color={theme.accent}>{tTreino('ui_progresso.treino_terminado')}</Label>
       <SessionBody s={s} big />
       <View style={{ gap: 12 }}>
-        <Label>Como se sentiu?</Label>
+        <Label>{tTreino('ui_progresso.como_sentiu')}</Label>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {['Esgotado', 'Cansado', 'Normal', 'Bem', 'Muito bem'].map((l, i) => (
             <Pressable key={l} onPress={() => { tap('select'); updateSession({ ...s, feel: i + 1 }); }} accessibilityRole="radio" accessibilityState={{ checked: s.feel === i + 1 }} accessibilityLabel={l}
@@ -326,9 +328,9 @@ export function SessionSummary({ params }: ScreenProps) {
           ))}
         </View>
       </View>
-      {prs > 0 && <T size={15} weight="600" style={{ color: theme.accent }}>{`${prs} ${prs === 1 ? 'recorde novo' : 'recordes novos'}. Os números sobem com consistência, não com pressa.`}</T>}
-      <BigButton label="Partilhar imagem" onPress={() => shareSession(s, theme)} />
-      <BigButton kind="ghost" label="Fechar" onPress={back} />
+      {prs > 0 && <T size={15} weight="600" style={{ color: theme.accent }}>{tTreino('ui_progresso.numeros_sobem_consistencia_nao', { prs, v: prs === 1 ? tTreino('ui_progresso.recorde_novo') : tTreino('ui_progresso.recordes_novos') })}</T>}
+      <BigButton label={tTreino('ui_progresso.partilhar_imagem')} onPress={() => shareSession(s, theme)} />
+      <BigButton kind="ghost" label={tTreino('ui_progresso.fechar')} onPress={back} />
     </Screen>
   );
 }
@@ -338,11 +340,11 @@ function SessionBody({ s, big }: { s: WorkoutSession; big?: boolean }) {
   return (
     <View style={{ gap: 16 }}>
       <Dot size={big ? 40 : 32} numberOfLines={2}>{s.name}</Dot>
-      <T size={13} muted>{new Date(s.startedAt).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}</T>
+      <T size={13} muted>{formatDate(new Date(s.startedAt), { weekday: 'long', day: 'numeric', month: 'long' })}</T>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Num value={String(sessionMinutes(s))} unit="min" size={big ? 40 : 30} label="Tempo" />
-        <Num value={fmtInt(sessionVolume(s))} unit="kg" size={big ? 40 : 30} label="Volume" />
-        <Num value={String(sessionSets(s))} size={big ? 40 : 30} label="Séries" />
+        <Num value={String(sessionMinutes(s))} unit="min" size={big ? 40 : 30} label={tTreino('ui_progresso.tempo')} />
+        <Num value={fmtInt(sessionVolume(s))} unit="kg" size={big ? 40 : 30} label={tTreino('ui_progresso.volume')} />
+        <Num value={String(sessionSets(s))} size={big ? 40 : 30} label={tTreino('ui_progresso.series')} />
       </View>
       {s.exercises.map((e) => (
         <View key={e.uid} style={{ gap: 4, paddingTop: 12, borderTopWidth: 1, borderColor: theme.line }}>
@@ -368,7 +370,7 @@ export function ProgressoAntigo({ params }: ScreenProps) {
   if (t === 'corpo') return <CorpoScreen />;
   if (t === 'historico') return <HistoricoScreen />;
   if (t === 'recordes') return <RecordesScreen />;
-  return <Screen title="Progresso"><Progresso /></Screen>;
+  return <Screen title={tTreino('ui_progresso.progresso')}><Progresso /></Screen>;
 }
 
 export { workSets };

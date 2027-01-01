@@ -19,6 +19,8 @@ import { AppIcon, useGridColumns } from './launcherUi';
 import { PerfilSection } from './apps/assistant/PerfilSection';
 import { forgetInterests, topInterests, useInterests } from '@nothing/services/ai';
 import { Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Row, Screen, SectionTitle, T, alerta, SwitchRow } from '@nothing/ui/componentes';
+import { tLauncher } from './i18n';
+import { formatDate } from '@nothing/core/i18n';
 
 /*
  * Ecrãs e peças da aprendizagem do FDAIE: Próximas apps, Sugestões do FDAIE e o ecrã
@@ -100,7 +102,7 @@ type Openable = { key: string; label: string; app?: InstalledApp; module?: Modul
  * "Próximas apps": as quatro que a pessoa costuma abrir a esta hora e depois da última.
  * Na gaveta recebe as entradas e a função de abrir da própria gaveta; noutros sítios usa as apps instaladas.
  */
-export function NextApps({ entries, onOpen, refreshKey, title = 'Próximas apps' }: { entries?: Openable[]; onOpen?: (e: Openable) => void; refreshKey?: unknown; title?: string }) {
+export function NextApps({ entries, onOpen, refreshKey, title = tLauncher('aprender.proximas_apps') }: { entries?: Openable[]; onOpen?: (e: Openable) => void; refreshKey?: unknown; title?: string }) {
   const { go } = useNav();
   const { apps } = useInstalledApps();
   const prefs = usePrefs();
@@ -148,7 +150,7 @@ export function LearnSearchEmpty() {
     <View style={{ gap: 12, marginTop: 8 }}>
       <NextApps />
       <View style={{ gap: 8 }}>
-        <T size={13} muted>Sugestões do FDAIE</T>
+        <T size={13} muted>{tLauncher('aprender.sugestoes_fdaie')}</T>
         <FdaieChips />
       </View>
     </View>
@@ -162,7 +164,7 @@ export function LearnSearchEmpty() {
 export function LearnWidget({ height }: { height?: number }) {
   return (
     <View style={{ flex: 1, paddingHorizontal: 12, paddingTop: 12, gap: 8, justifyContent: 'center' }}>
-      <NextApps title="Próximas apps" />
+      <NextApps title={tLauncher('aprender.proximas_apps')} />
       {(height ?? 0) > 170 && <FdaieChips n={3} />}
     </View>
   );
@@ -191,7 +193,7 @@ export function LearnedScreen() {
       const [f, p, pt, s] = await Promise.all([memory(), learnedFacts(names), refreshPatterns(), stats()]);
       setFacts(f); setPrefsL(p); setPatterns(pt.filter((x) => x.status !== 'recusado')); setSt(s);
     } catch {
-      setMsg('Não consegui ler o que foi aprendido. Tente de novo.');
+      setMsg(tLauncher('aprender.nao_consegui_ler_foi'));
     }
     setLoading(false);
   }, []);
@@ -204,7 +206,7 @@ export function LearnedScreen() {
     if (edit.kind === 'fact') await editFact(edit.id, t);
     else await confirmFact(edit.id, t);
     setEdit(null);
-    setMsg('Corrigido.');
+    setMsg(tLauncher('aprender.corrigido'));
     refresh();
   };
 
@@ -213,9 +215,9 @@ export function LearnedScreen() {
       const json = await exportJson({ factos: await memory() });
       const path = `${FileSystem.documentDirectory ?? ''}fdaie-aprendizagem.json`;
       await FileSystem.writeAsStringAsync(path, json);
-      setMsg('Exportado para o ficheiro fdaie-aprendizagem.json, na pasta da app neste telefone.');
+      setMsg(tLauncher('aprender.exportado_ficheiro_fdaie_aprendizagem'));
     } catch {
-      setMsg('Não consegui gravar o ficheiro. Verifique o espaço livre e tente de novo.');
+      setMsg(tLauncher('aprender.nao_consegui_gravar_ficheiro'));
     }
   };
   const doShare = async () => {
@@ -223,61 +225,59 @@ export function LearnedScreen() {
   };
 
   const eraseAll = () => alerta(
-    'Apagar tudo o que o FDAIE aprendeu?',
-    'Apaga os factos que lhe disse, as preferências, as rotinas aprendidas e o registo de utilização deste telefone. Não se pode desfazer.',
-    [{ text: 'Cancelar', style: 'cancel' }, {
-      text: 'Apagar', style: 'destructive', onPress: async () => {
+    tLauncher('aprender.apagar_tudo_fdaie_aprendeu'),
+    tLauncher('aprender.apaga_factos_lhe_disse'),
+    [{ text: tLauncher('aprender.cancelar'), style: 'cancel' }, {
+      text: tLauncher('aprender.apagar'), style: 'destructive', onPress: async () => {
         for (const p of patterns.filter((x) => x.status === 'aceite')) await removeLearned(p.id).catch(() => {});
         await clearLearning(false);
         await setMemory([]);
-        setMsg('Apagado. O FDAIE começa a aprender do zero.');
+        setMsg(tLauncher('aprender.apagado_fdaie_comeca_aprender'));
         refresh();
       },
     }],
   );
 
-  if (loading) return <Screen title="O que o FDAIE aprendeu"><Loading label="A ler o que foi aprendido" /></Screen>;
+  if (loading) return <Screen title={tLauncher('aprender.fdaie_aprendeu')}><Loading label={tLauncher('aprender.ler_foi_aprendido')} /></Screen>;
   const learning = st ? !st.paused : true;
-  const since = st?.since ? new Date(st.since).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long' }) : null;
+  const since = st?.since ? formatDate(new Date(st.since), { day: 'numeric', month: 'long' }) : null;
   const editor = (
     <View style={{ gap: 8, paddingVertical: 8 }}>
-      <Field value={edit?.text ?? ''} onChangeText={(t) => setEdit((e) => (e ? { ...e, text: t } : e))} autoFocus accessibilityLabel="Corrigir o texto" maxLength={300} />
+      <Field value={edit?.text ?? ''} onChangeText={(t) => setEdit((e) => (e ? { ...e, text: t } : e))} autoFocus accessibilityLabel={tLauncher('aprender.corrigir_texto')} maxLength={300} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button kind="accent" label="Guardar" onPress={saveEdit} />
-        <Button kind="ghost" label="Cancelar" onPress={() => setEdit(null)} />
+        <Button kind="accent" label={tLauncher('aprender.guardar')} onPress={saveEdit} />
+        <Button kind="ghost" label={tLauncher('aprender.cancelar')} onPress={() => setEdit(null)} />
       </View>
     </View>
   );
   const tag = (s: string) => <T size={12} muted style={{ borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>{s}</T>;
 
   return (
-    <Screen title="O que o FDAIE aprendeu" subtitle="Fica só neste telefone">
+    <Screen title={tLauncher('aprender.fdaie_aprendeu')} subtitle={tLauncher('aprender.fica_so_neste_telefone')}>
       <Card>
-        <Dot size={28}>{learning ? 'A aprender' : 'Em pausa'}</Dot>
+        <Dot size={28}>{learning ? tLauncher('aprender.aprender') : tLauncher('aprender.pausa')}</Dot>
         <T size={14} muted style={{ marginTop: 8 }}>
-          {st && st.events ? `${st.events} registos${since ? ` desde ${since}` : ''}. ` : 'Ainda sem registos. '}
-          O FDAIE aprende com as apps que abre, as pesquisas, os pedidos e a música, para prever a próxima app e sugerir rotinas. Nada disto sai do telefone.
-        </T>
+          {tLauncher('aprender.fdaie_aprende_apps_abre', { v: st && st.events ? tLauncher('aprender.registos', { events: st.events, v: since ? ` desde ${since}` : '' }) : tLauncher('aprender.ainda_sem_registos') })}</T>
       </Card>
       <Chips>
-        <Chip label="Aprender" active={learning} onPress={async () => { await setLearning(true); refresh(); }} />
-        <Chip label="Pausar" active={!learning} onPress={async () => { await setLearning(false); refresh(); }} />
+        <Chip label={tLauncher('aprender.aprender_2')} active={learning} onPress={async () => { await setLearning(true); refresh(); }} />
+        <Chip label={tLauncher('aprender.pausar')} active={!learning} onPress={async () => { await setLearning(false); refresh(); }} />
       </Chips>
-      <SwitchRow title="Guardar o texto das pesquisas" subtitle={st?.keepQueryText ? 'O texto fica no telefone' : 'Guarda só um código e a categoria'}
+      <SwitchRow title={tLauncher('aprender.guardar_texto_pesquisas')} subtitle={st?.keepQueryText ? tLauncher('aprender.texto_fica_telefone') : tLauncher('aprender.guarda_so_codigo_categoria')}
         value={!!st?.keepQueryText} onValueChange={async (v) => { await setKeepQueryText(v); refresh(); }} />
 
       <PerfilSection />
-      <SectionTitle>Factos que me disse</SectionTitle>
-      {!facts.length ? <T size={14} muted>Nenhum. Diga, por exemplo, "o meu ginásio é o Kilamba Fitness" ou "prefiro respostas curtas".</T> : facts.map((f) => (
+      <SectionTitle>{tLauncher('aprender.factos_me_disse')}</SectionTitle>
+      {!facts.length ? <T size={14} muted>{tLauncher('aprender.nenhum_diga_exemplo_meu')}</T> : facts.map((f) => (
         edit?.kind === 'fact' && edit.id === f.id ? <View key={f.id}>{editor}</View> : (
-          <Row key={f.id} title={f.text} subtitle="Toque para corrigir, toque sem largar para apagar"
+          <Row key={f.id} title={f.text} subtitle={tLauncher('aprender.toque_corrigir_toque_sem')}
             onPress={() => setEdit({ kind: 'fact', id: f.id, text: f.text })}
-            onLongPress={() => alerta('Apagar este facto?', f.text, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: async () => { await deleteFact(f.id); refresh(); } }])} />
+            onLongPress={() => alerta(tLauncher('aprender.apagar_este_facto'), f.text, [{ text: tLauncher('aprender.cancelar'), style: 'cancel' }, { text: tLauncher('aprender.apagar'), style: 'destructive', onPress: async () => { await deleteFact(f.id); refresh(); } }])} />
         )
       ))}
 
-      <SectionTitle>Preferências</SectionTitle>
-      {!prefsL.length ? <T size={14} muted>Ainda não há uso suficiente para deduzir preferências.</T> : prefsL.map((p) => (
+      <SectionTitle>{tLauncher('aprender.preferencias')}</SectionTitle>
+      {!prefsL.length ? <T size={14} muted>{tLauncher('aprender.ainda_nao_ha_uso')}</T> : prefsL.map((p) => (
         edit?.kind === 'pref' && edit.id === p.id ? <View key={p.id}>{editor}</View> : (
           <View key={p.id} style={{ paddingVertical: 12, gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -285,33 +285,33 @@ export function LearnedScreen() {
               {tag(p.status === 'confirmado' ? 'confirmada' : 'inferida')}
             </View>
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-              {p.status !== 'confirmado' && <Button kind="ghost" label="Confirmar" onPress={async () => { await confirmFact(p.id); refresh(); }} />}
-              <Button kind="ghost" label="Corrigir" onPress={() => setEdit({ kind: 'pref', id: p.id, text: p.text })} />
-              <Button kind="ghost" label="Apagar" onPress={async () => { await rejectFact(p.id); refresh(); }} />
+              {p.status !== 'confirmado' && <Button kind="ghost" label={tLauncher('aprender.confirmar')} onPress={async () => { await confirmFact(p.id); refresh(); }} />}
+              <Button kind="ghost" label={tLauncher('aprender.corrigir')} onPress={() => setEdit({ kind: 'pref', id: p.id, text: p.text })} />
+              <Button kind="ghost" label={tLauncher('aprender.apagar')} onPress={async () => { await rejectFact(p.id); refresh(); }} />
             </View>
           </View>
         )
       ))}
 
-      <SectionTitle>Rotinas aprendidas</SectionTitle>
-      {!patterns.length ? <T size={14} muted>Quando repetir algo quase todos os dias à mesma hora, o FDAIE propõe fazê-lo sozinho.</T> : patterns.map((p) => {
-        const label = labelFor(p, apps) ?? 'app removida';
-        const what = p.kind === 'open' ? `Abrir ${label}` : `Pedir "${label}"`;
+      <SectionTitle>{tLauncher('aprender.rotinas_aprendidas')}</SectionTitle>
+      {!patterns.length ? <T size={14} muted>{tLauncher('aprender.quando_repetir_algo_quase')}</T> : patterns.map((p) => {
+        const label = labelFor(p, apps) ?? tLauncher('aprender.app_removida_2');
+        const what = p.kind === 'open' ? tLauncher('aprender.abrir', { label }) : tLauncher('aprender.pedir', { label });
         return (
           <View key={p.id} style={{ paddingVertical: 12, gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <View style={{ flex: 1 }}>
                 <T>{what}</T>
-                <T size={13} muted>{`${daysPhrase(p.days)}, por volta das ${minuteText(p.minute)}. Visto em ${p.n} dias.`}</T>
+                <T size={13} muted>{tLauncher('aprender.volta_visto_dias', { v: daysPhrase(p.days), v2: minuteText(p.minute), n: p.n })}</T>
               </View>
               {tag(p.status === 'aceite' ? 'ligada' : 'proposta')}
             </View>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {p.status === 'aceite'
-                ? <Button kind="ghost" label="Desligar" onPress={async () => { await removeLearned(p.id); refresh(); }} />
+                ? <Button kind="ghost" label={tLauncher('aprender.desligar')} onPress={async () => { await removeLearned(p.id); refresh(); }} />
                 : <>
-                    <Button kind="accent" label="Ligar" onPress={async () => { await acceptPattern(p, label); setMsg('Rotina ligada. Corre sozinha à hora, quando o NOTHING estiver no ecrã.'); refresh(); }} />
-                    <Button kind="ghost" label="Recusar" onPress={async () => { await setPatternStatus(p.id, 'recusado'); refresh(); }} />
+                    <Button kind="accent" label={tLauncher('aprender.ligar')} onPress={async () => { await acceptPattern(p, label); setMsg(tLauncher('aprender.rotina_ligada_corre_sozinha')); refresh(); }} />
+                    <Button kind="ghost" label={tLauncher('aprender.recusar')} onPress={async () => { await setPatternStatus(p.id, 'recusado'); refresh(); }} />
                   </>}
             </View>
           </View>
@@ -319,24 +319,24 @@ export function LearnedScreen() {
       })}
 
       <InterestsSection />
-      <SectionTitle>Uso nos últimos 30 dias</SectionTitle>
-      {!st?.top.length ? <EmptyState title="Ainda sem dados" hint="Use o telefone normalmente: as apps que abre aparecem aqui." /> : st.top.map((t) => (
-        <Row key={t.id} title={nameOf(t.id, apps) ?? 'App removida'} subtitle={`${t.n} ${t.n === 1 ? 'abertura' : 'aberturas'}`}
-          right={<T size={14} weight="600" style={{ color: theme.accent }}>Esquecer</T>}
-          onPress={() => alerta('Esquecer esta app?', 'O FDAIE deixa de a prever e de a sugerir até voltar a usá-la.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Esquecer', style: 'destructive', onPress: async () => { await forgetTarget(t.id); refresh(); } }])} />
+      <SectionTitle>{tLauncher('aprender.uso_nos_ultimos_30')}</SectionTitle>
+      {!st?.top.length ? <EmptyState title={tLauncher('aprender.ainda_sem_dados')} hint={tLauncher('aprender.use_telefone_normalmente_apps')} /> : st.top.map((t) => (
+        <Row key={t.id} title={nameOf(t.id, apps) ?? tLauncher('aprender.app_removida')} subtitle={`${t.n} ${t.n === 1 ? 'abertura' : 'aberturas'}`}
+          right={<T size={14} weight="600" style={{ color: theme.accent }}>{tLauncher('aprender.esquecer')}</T>}
+          onPress={() => alerta(tLauncher('aprender.esquecer_esta_app'), tLauncher('aprender.fdaie_deixa_prever_sugerir'), [{ text: tLauncher('aprender.cancelar'), style: 'cancel' }, { text: tLauncher('aprender.esquecer'), style: 'destructive', onPress: async () => { await forgetTarget(t.id); refresh(); } }])} />
       ))}
       {!!st && (
         <T size={14} muted>
-          {`${st.searches} ${st.searches === 1 ? 'pesquisa' : 'pesquisas'}. ${st.commands.total} ${st.commands.total === 1 ? 'pedido' : 'pedidos'} ao FDAIE, ${st.commands.ok} com resposta útil ou acção feita.`}
-          {st.artists.length ? ` Música mais ouvida: ${st.artists.map((a) => a.name).join(', ')}.` : ''}
+          {tLauncher('aprender.ao_fdaie_resposta_util', { searches: st.searches, v: st.searches === 1 ? 'pesquisa' : 'pesquisas', commandsTotal: st.commands.total, v2: st.commands.total === 1 ? 'pedido' : 'pedidos', ok: st.commands.ok })}
+          {st.artists.length ? tLauncher('aprender.musica_mais_ouvida', { v: st.artists.map((a) => a.name).join(', ') }) : ''}
         </T>
       )}
-      <T size={13} muted>Os botões Útil e Não útil nas respostas do FDAIE mudam as sugestões que aparecem e o tom das respostas.</T>
+      <T size={13} muted>{tLauncher('aprender.botoes_util_nao_util')}</T>
 
-      <SectionTitle>Os seus dados</SectionTitle>
-      <Row title="Exportar em JSON" subtitle="Grava um ficheiro na pasta da app, neste telefone" onPress={doExport} />
-      <Row title="Partilhar a exportação" subtitle="Escolhe para onde enviar o texto" onPress={doShare} />
-      <Row title="Apagar tudo" destructive subtitle="Factos, preferências, rotinas aprendidas e registo" onPress={eraseAll} />
+      <SectionTitle>{tLauncher('aprender.seus_dados')}</SectionTitle>
+      <Row title={tLauncher('aprender.exportar_json')} subtitle={tLauncher('aprender.grava_ficheiro_pasta_app')} onPress={doExport} />
+      <Row title={tLauncher('aprender.partilhar_exportacao')} subtitle={tLauncher('aprender.escolhe_onde_enviar_texto')} onPress={doShare} />
+      <Row title={tLauncher('aprender.apagar_tudo')} destructive subtitle={tLauncher('aprender.factos_preferencias_rotinas_aprendidas')} onPress={eraseAll} />
       {msg && <T size={13} muted>{msg}</T>}
     </Screen>
   );
@@ -348,18 +348,18 @@ function InterestsSection() {
   const top = topInterests(m, 12);
   return (
     <>
-      <SectionTitle>Temas de interesse</SectionTitle>
+      <SectionTitle>{tLauncher('aprender.temas_interesse')}</SectionTitle>
       {top.length ? (
         <>
-          <T size={13} muted>O que lê, estuda e regista nas apps NOTHING ajusta a ordem das notícias, os artigos sugeridos e os alimentos frequentes. O peso de cada tema cai para metade a cada três semanas sem uso. Toque num tema para o esquecer.</T>
+          <T size={13} muted>{tLauncher('aprender.le_estuda_regista_nas')}</T>
           <Chips>{top.map((t) => <Chip key={t} label={t} onPress={() => { forgetInterests(undefined, t).catch(() => {}); }} />)}</Chips>
-          <Button kind="ghost" label="Esquecer todos os temas" onPress={() => alerta('Esquecer os temas?', 'As apps deixam de usar os temas aprendidos até voltar a usá-las.', [
-            { text: 'Cancelar', style: 'cancel' },
-            { text: 'Esquecer', style: 'destructive', onPress: () => { forgetInterests().catch(() => {}); } },
+          <Button kind="ghost" label={tLauncher('aprender.esquecer_todos_temas')} onPress={() => alerta(tLauncher('aprender.esquecer_temas'), tLauncher('aprender.apps_deixam_usar_temas'), [
+            { text: tLauncher('aprender.cancelar'), style: 'cancel' },
+            { text: tLauncher('aprender.esquecer'), style: 'destructive', onPress: () => { forgetInterests().catch(() => {}); } },
           ])} />
         </>
       ) : (
-        <T size={13} muted>Ainda sem temas. À medida que lê notícias, estuda ou regista refeições, os temas aparecem aqui.</T>
+        <T size={13} muted>{tLauncher('aprender.ainda_sem_temas_medida')}</T>
       )}
     </>
   );

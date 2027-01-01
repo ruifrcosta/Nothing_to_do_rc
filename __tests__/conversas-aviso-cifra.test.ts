@@ -18,8 +18,8 @@ const ler = (f: string) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 describe('Conversas: aviso de mensagens sem cifra', () => {
   test('o aviso existe só no estado off-server', () => {
-    expect(AVISO_SEM_CIFRA).toBe('As mensagens ainda não estão cifradas no servidor');
-    expect(avisoSemCifra('off-server')).toBe(AVISO_SEM_CIFRA);
+    expect(AVISO_SEM_CIFRA()).toBe('As mensagens ainda não estão cifradas no servidor');
+    expect(avisoSemCifra('off-server')).toBe(AVISO_SEM_CIFRA());
     for (const s of ['ready', 'unknown', 'no-random', 'error'] as const) expect(avisoSemCifra(s)).toBeNull();
   });
 
@@ -28,7 +28,7 @@ describe('Conversas: aviso de mensagens sem cifra', () => {
     mockCaps.e2e = false;
     const off = await prepareE2E('ana', true);
     expect(off.status).toBe('off-server');
-    expect(avisoSemCifra(off.status)).toBe(AVISO_SEM_CIFRA);
+    expect(avisoSemCifra(off.status)).toBe(AVISO_SEM_CIFRA());
     mockCaps.e2e = true;
     resetE2E();
     const on = await prepareE2E('ana', true);

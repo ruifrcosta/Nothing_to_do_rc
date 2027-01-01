@@ -14,6 +14,7 @@
 // são os mesmos da linha no servidor, para o servidor não poder mudar a mensagem de sítio ou de autor.
 // O servidor guarda só o envelope; não tem K nem chaves privadas.
 import nacl from 'tweetnacl';
+import { tChat } from './i18n';
 
 // ---------------------------------------------------------------------------
 // Bytes, Base64 e UTF-8
@@ -442,5 +443,5 @@ export function planSend(otherIds: string[], serverKeys: Record<string, string |
 
 /** Texto de uma notificação: nunca mostra o conteúdo (as mensagens cifradas não podem ser lidas pelo servidor). */
 export function notificationText(count: number): { title: string; body: string } {
-  return { title: 'Conversas', body: count <= 1 ? 'Nova mensagem' : `${count} mensagens novas` };
+  return { get title() { return tChat('crypto.conversas'); }, body: tChat('crypto.mensagens_novas', { count: Math.max(1, count) }) };
 }

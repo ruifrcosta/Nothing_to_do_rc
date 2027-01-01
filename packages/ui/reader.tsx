@@ -5,6 +5,7 @@ import { load, save } from '@nothing/core/storage';
 import { Button, Chip, Dot, Glass, IconButton, Screen, T, tap } from './kit';
 import { DUR, EASE_OUT, isReduced } from './motion';
 
+import { tUi } from './i18n';
 /*
  * Leitor partilhado pelas apps de texto longo (Leitura, Bíblia, Notícias).
  * Coluna de leitura com largura máxima, temas próprios do leitor (não mudam a app),
@@ -19,9 +20,9 @@ export type ReaderPrefs = { size: number; theme: ReaderTheme; font: ReaderFont; 
 const SIZES = [15, 16, 17, 18, 19, 20, 22, 24, 26];
 const DEFAULT: ReaderPrefs = { size: 18, theme: 'claro', font: 'sans', spacing: 'normal' };
 const LINE: Record<ReaderSpacing, number> = { compacto: 1.5, normal: 1.65, amplo: 1.85 };
-const THEMES: { id: ReaderTheme; label: string }[] = [{ id: 'claro', label: 'Claro' }, { id: 'sepia', label: 'Sépia' }, { id: 'escuro', label: 'Escuro' }];
-const FONTS: { id: ReaderFont; label: string }[] = [{ id: 'sans', label: 'Sem serifa' }, { id: 'serif', label: 'Serifa' }];
-const SPACINGS: { id: ReaderSpacing; label: string }[] = [{ id: 'compacto', label: 'Compacto' }, { id: 'normal', label: 'Normal' }, { id: 'amplo', label: 'Amplo' }];
+const THEMES: { id: ReaderTheme; label: string }[] = [{ id: 'claro', get label() { return tUi('reader.claro'); } }, { id: 'sepia', get label() { return tUi('reader.sepia'); } }, { id: 'escuro', get label() { return tUi('reader.escuro'); } }];
+const FONTS: { id: ReaderFont; label: string }[] = [{ id: 'sans', get label() { return tUi('reader.sem_serifa'); } }, { id: 'serif', get label() { return tUi('reader.serifa'); } }];
+const SPACINGS: { id: ReaderSpacing; label: string }[] = [{ id: 'compacto', get label() { return tUi('reader.compacto'); } }, { id: 'normal', get label() { return tUi('reader.normal'); } }, { id: 'amplo', get label() { return tUi('reader.amplo'); } }];
 
 const SERIF = Platform.select({ android: 'serif', ios: 'Georgia', default: 'serif' });
 
@@ -109,7 +110,7 @@ export function ReaderView(props: Props) {
   return <ThemeOverride patch={patch}><ReaderInner {...props} /></ThemeOverride>;
 }
 
-function ReaderInner({ title, subtitle, paragraphs, onPrev, onNext, prevLabel = 'Anterior', nextLabel = 'Seguinte', progress, position, footer, barTitle = '', renderParagraph, highlight, header }: Props) {
+function ReaderInner({ title, subtitle, paragraphs, onPrev, onNext, prevLabel = tUi('reader.anterior'), nextLabel = tUi('reader.seguinte'), progress, position, footer, barTitle = '', renderParagraph, highlight, header }: Props) {
   const { theme } = useTheme();
   const { prefs, update, step, canSmaller, canBigger } = useReaderPrefs();
   const scrollRef = useRef<any>(null);
@@ -148,15 +149,15 @@ function ReaderInner({ title, subtitle, paragraphs, onPrev, onNext, prevLabel = 
 
   return (
     <Screen title={barTitle} scroll={false}
-      right={<IconButton label={controls ? 'Esconder opções de leitura' : 'Mostrar opções de leitura'} active={controls} onPress={() => setControls((c) => !c)}>
+      right={<IconButton label={controls ? tUi('reader.esconder_opcoes_leitura') : tUi('reader.mostrar_opcoes_leitura')} active={controls} onPress={() => setControls((c) => !c)}>
         <Text style={{ color: controls ? '#FFFFFF' : theme.ink, fontSize: 15, fontWeight: '700' }}>Aa</Text>
       </IconButton>}>
       <View style={{ flex: 1 }}>
-        <View style={{ height: 2, backgroundColor: theme.line }} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(bar * 100) }} accessibilityLabel={position ?? `Progresso ${pct}`}>
+        <View style={{ height: 2, backgroundColor: theme.line }} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(bar * 100) }} accessibilityLabel={position ?? tUi('reader.progresso', { pct })}>
           <View style={{ height: 2, width: `${bar * 100}%`, backgroundColor: theme.accent }} />
         </View>
         <ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={64} contentContainerStyle={{ paddingBottom: 160 }}>
-          <Pressable onPress={toggle} accessibilityHint="Toque para mostrar ou esconder as opções de leitura" style={{ width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 20 }}>
+          <Pressable onPress={toggle} accessibilityHint={tUi('reader.toque_mostrar_ou_esconder')} style={{ width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 20 }}>
             {header}
             <Dot size={30} style={{ letterSpacing: 0 }} accessibilityRole="header">{title}</Dot>
             {!!subtitle && <T muted size={14} style={{ marginTop: 8 }}>{subtitle}</T>}
@@ -190,20 +191,20 @@ function ReaderInner({ title, subtitle, paragraphs, onPrev, onNext, prevLabel = 
           <Glass strong style={{ width: '100%', maxWidth: 560, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
             <View style={{ padding: 16, gap: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <IconButton label="Diminuir letra" onPress={() => canSmaller && step(-1)}>
+                <IconButton label={tUi('reader.diminuir_letra')} onPress={() => canSmaller && step(-1)}>
                   <Text style={{ color: canSmaller ? theme.ink : theme.muted, fontSize: 14, fontWeight: '700' }}>A-</Text>
                 </IconButton>
                 <View style={{ flex: 1, alignItems: 'center' }}>
                   <T size={13} muted>{position ?? pct}</T>
-                  <T size={13} muted>{`Letra ${prefs.size}`}</T>
+                  <T size={13} muted>{tUi('reader.letra', { size: prefs.size })}</T>
                 </View>
-                <IconButton label="Aumentar letra" onPress={() => canBigger && step(1)}>
+                <IconButton label={tUi('reader.aumentar_letra')} onPress={() => canBigger && step(1)}>
                   <Text style={{ color: canBigger ? theme.ink : theme.muted, fontSize: 18, fontWeight: '700' }}>A+</Text>
                 </IconButton>
               </View>
-              <OptionRow label="Tema" options={THEMES} value={prefs.theme} onPick={(v) => update({ theme: v })} />
-              <OptionRow label="Letra" options={FONTS} value={prefs.font} onPick={(v) => update({ font: v })} />
-              <OptionRow label="Linhas" options={SPACINGS} value={prefs.spacing} onPick={(v) => update({ spacing: v })} />
+              <OptionRow label={tUi('reader.tema')} options={THEMES} value={prefs.theme} onPick={(v) => update({ theme: v })} />
+              <OptionRow label={tUi('reader.letra_2')} options={FONTS} value={prefs.font} onPick={(v) => update({ font: v })} />
+              <OptionRow label={tUi('reader.linhas')} options={SPACINGS} value={prefs.spacing} onPick={(v) => update({ spacing: v })} />
             </View>
           </Glass>
         </Animated.View>

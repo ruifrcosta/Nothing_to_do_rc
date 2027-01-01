@@ -20,6 +20,7 @@ import { dayScore } from './insights';
 import { MeScreen, PrivacyScreen } from './me';
 import { bestSteps, lastNightSleep, sourcesText } from './sources';
 import { WatchScreen } from './watch';
+import { tSaude } from '../i18n';
 
 /** Saúde: uma entrada para Treino, Bem-estar e Jejum, com o resumo do dia e o relógio. */
 function HealthHome() {
@@ -56,61 +57,62 @@ function HealthHome() {
   const connected = isConnected(hc);
 
   return (
-    <Screen title="Saúde" subtitle={`${WEEKDAY_NAME[now.getDay()].replace(/^./, (c) => c.toUpperCase())}, ${now.getDate()} de ${MONTH_NAME[now.getMonth()].toLowerCase()}`}>
+    <Screen title={tSaude('health_index.saude')} subtitle={tSaude('health_index.de', { v: WEEKDAY_NAME[now.getDay()].replace(/^./, (c) => c.toUpperCase()), now: now.getDate(), v2: MONTH_NAME[now.getMonth()].toLowerCase() })}>
       <Card style={{ alignItems: 'center', paddingVertical: 28 }}>
-        <DotRing value={score / 100} size={200} label={`Dia: ${score} por cento das metas`}>
+        <DotRing value={score / 100} size={200} label={tSaude('health_index.dia_cento_metas', { score })}>
           <Dot size={42}>{`${score}`}</Dot>
-          <T muted size={13}>pontos do dia</T>
+          <T muted size={13}>{tSaude('health_index.pontos_dia')}</T>
         </DotRing>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch', marginTop: 20, paddingHorizontal: 8 }}>
-          <Stat value={steps.from ? fmtInt(steps.steps) : '0'} label={steps.from === 'relógio' ? 'passos, relógio' : 'passos'} accent={steps.steps >= settings.stepGoal} />
-          <Stat value={fmtMl(water)} label="água" accent={water >= waterGoal} />
+          <Stat value={steps.from ? fmtInt(steps.steps) : '0'} label={steps.from === 'relógio' ? tSaude('health_index.passos_relogio') : 'passos'} accent={steps.steps >= settings.stepGoal} />
+          <Stat value={fmtMl(water)} label={tSaude('health_index.agua')} accent={water >= waterGoal} />
           <Stat value={sleepMin ? fmtDuration(sleepMin) : 'Sem registo'} label="sono" />
         </View>
       </Card>
 
-      <SectionTitle>Hoje</SectionTitle>
+      <SectionTitle>{tSaude('health_index.hoje')}</SectionTitle>
       <Group>
-        <Line title="Passos" subtitle={steps.from ? `${fmtInt(steps.steps)} de ${fmtInt(settings.stepGoal)}, do ${steps.from}` : phone.status === 'permission' ? 'Falta autorização de actividade física' : 'Sem contagem hoje'} onPress={() => go('wellbeing', 'passos')} />
-        <Line title="Água" subtitle={`${fmtMl(water)} de ${fmtMl(waterGoal)}`} onPress={() => go('wellbeing', 'agua')}
-          right={<Chip label="+ 250 ml" onPress={() => { add(250); tap(water < waterGoal && water + 250 >= waterGoal ? 'success' : 'light'); }} />} />
-        <Line title="Sono" subtitle={sleepMin ? `${fmtDuration(sleepMin)} na última noite${!night ? ', do relógio' : ''}` : 'Sem registo da última noite'} onPress={() => go('wellbeing', 'sono')} />
-        <Line title="Treino" subtitle={w.active ? 'Treino em curso' : trained ? 'Treino feito hoje' : planned ? `Previsto: ${planned.name}` : 'Sem treino marcado'} onPress={hasModule('workout') ? () => go('workout', w.active ? 'agora' : 'index') : undefined} />
-        <Line title="Jejum" subtitle={fa ? `${fmtHours(hoursBetween(fa.start, Date.now()))} de ${fa.targetH} h` : fastOk ? `Plano ${planOf(fast.plan, fast.customH).name}, sem jejum em curso` : 'Ver planos e segurança'} onPress={() => go('fasting')} />
-        <Line last title="Hábitos" subtitle={due.length ? `${done.length} de ${due.length} feitos` : 'Nada previsto para hoje'} onPress={() => go('wellbeing', 'habitos')} />
+        <Line title={tSaude('health_index.passos')} subtitle={steps.from ? tSaude('health_index.de_do', { v: fmtInt(steps.steps), v2: fmtInt(settings.stepGoal), from: steps.from }) : phone.status === 'permission' ? tSaude('health_index.falta_autorizacao_actividade_fisica') : tSaude('health_index.sem_contagem_hoje')} onPress={() => go('wellbeing', 'passos')} />
+        <Line title={tSaude('health_index.agua_2')} subtitle={`${fmtMl(water)} de ${fmtMl(waterGoal)}`} onPress={() => go('wellbeing', 'agua')}
+          right={<Chip label={tSaude('health_index.250_ml')} onPress={() => { add(250); tap(water < waterGoal && water + 250 >= waterGoal ? 'success' : 'light'); }} />} />
+        <Line title={tSaude('health_index.sono')} subtitle={sleepMin ? tSaude('health_index.ultima_noite', { v: fmtDuration(sleepMin), v2: !night ? tSaude('health_index.relogio') : '' }) : tSaude('health_index.sem_registo_ultima_noite')} onPress={() => go('wellbeing', 'sono')} />
+        <Line title={tSaude('health_index.treino')} subtitle={w.active ? tSaude('health_index.treino_curso') : trained ? tSaude('health_index.treino_feito_hoje') : planned ? tSaude('health_index.previsto', { plannedName: planned.name }) : tSaude('health_index.sem_treino_marcado')} onPress={hasModule('workout') ? () => go('workout', w.active ? 'agora' : 'index') : undefined} />
+        <Line title={tSaude('health_index.jejum')} subtitle={fa ? tSaude('health_index.h', { v: fmtHours(hoursBetween(fa.start, Date.now())), targetH: fa.targetH }) : fastOk ? tSaude('health_index.plano_sem_jejum_curso', { name: planOf(fast.plan, fast.customH).name }) : tSaude('health_index.ver_planos_seguranca')} onPress={() => go('fasting')} />
+        <Line last title={tSaude('health_index.habitos')} subtitle={due.length ? tSaude('health_index.feitos', { doneLength: done.length, dueLength: due.length }) : tSaude('health_index.nada_previsto_hoje')} onPress={() => go('wellbeing', 'habitos')} />
       </Group>
 
       {connected && (typeof hcToday.restingHr === 'number' || hc.heart || typeof hcToday.kcal === 'number') && (
         <>
-          <SectionTitle>Do relógio</SectionTitle>
+          <SectionTitle>{tSaude('health_index.relogio_2')}</SectionTitle>
           <Group>
-            {(hc.heart || typeof hcToday.restingHr === 'number') && <Line title="Coração" subtitle={[hc.heart ? `último ${Math.round(hc.heart.bpm)} bpm` : '', typeof hcToday.restingHr === 'number' ? `repouso ${Math.round(hcToday.restingHr)} bpm` : ''].filter(Boolean).join(', ')} onPress={() => go('health', 'relogio')} />}
-            <Line last title="Calorias e exercício" subtitle={[typeof hcToday.kcal === 'number' ? `${fmtInt(hcToday.kcal)} kcal` : '', typeof hcToday.exerciseMin === 'number' ? `${fmtDuration(hcToday.exerciseMin)} de exercício` : ''].filter(Boolean).join(', ') || 'Sem dados hoje'} onPress={() => go('health', 'relogio')} />
+            {(hc.heart || typeof hcToday.restingHr === 'number') && <Line title={tSaude('health_index.coracao')} subtitle={[hc.heart ? `último ${Math.round(hc.heart.bpm)} bpm` : '', typeof hcToday.restingHr === 'number' ? `repouso ${Math.round(hcToday.restingHr)} bpm` : ''].filter(Boolean).join(', ')} onPress={() => go('health', 'relogio')} />}
+            <Line last title={tSaude('health_index.calorias_exercicio')} subtitle={[typeof hcToday.kcal === 'number' ? `${fmtInt(hcToday.kcal)} kcal` : '', typeof hcToday.exerciseMin === 'number' ? `${fmtDuration(hcToday.exerciseMin)} de exercício` : ''].filter(Boolean).join(', ') || tSaude('health_index.sem_dados_hoje')} onPress={() => go('health', 'relogio')} />
           </Group>
         </>
       )}
 
-      <SectionTitle>Apps</SectionTitle>
+      <SectionTitle>{tSaude('health_index.apps')}</SectionTitle>
       <Group>
-        {hasModule('workout') && <Line title="Treino" subtitle="Planos, sessão guiada, recordes e circuitos" onPress={() => go('workout')} />}
-        <Line title="Bem-estar" subtitle="Água, sono, hábitos, respiração e diário" onPress={() => go('wellbeing')} />
-        <Line last title="Jejum" subtitle="Planos, fases e treinador local" onPress={() => go('fasting')} />
+        {hasModule('workout') && <Line title={tSaude('health_index.treino')} subtitle={tSaude('health_index.planos_sessao_guiada_recordes')} onPress={() => go('workout')} />}
+        <Line title={tSaude('health_index.bem_estar')} subtitle={tSaude('health_index.agua_sono_habitos_respiracao')} onPress={() => go('wellbeing')} />
+        <Line last title={tSaude('health_index.jejum')} subtitle={tSaude('health_index.planos_fases_treinador_local')} onPress={() => go('fasting')} />
       </Group>
 
-      <SectionTitle>Relógio e privacidade</SectionTitle>
+      <SectionTitle>{tSaude('health_index.relogio_privacidade')}</SectionTitle>
       <Group>
-        <Line title="Relógio" subtitle={connected ? `Ligado: ${sourcesText(hc.sources) || 'Health Connect'}` : hc.status === 'none' ? 'Só na app Android' : 'Ligar pelo Health Connect'} onPress={() => go('health', 'relogio')}
-          right={<View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: connected ? theme.accent : theme.line }} accessibilityLabel={connected ? 'Ligado' : 'Desligado'} />} />
-        <Line title="Eu" subtitle="Visão 360 dos seus dados, só neste telefone" onPress={() => go('health', 'eu')} />
-        <Line last title="Privacidade" subtitle="O que é usado, onde fica e como apagar" onPress={() => go('health', 'privacidade')} />
+        <Line title={tSaude('health_index.relogio_3')} subtitle={connected ? tSaude('health_index.ligado', { v: sourcesText(hc.sources) || tSaude('health_index.health_connect') }) : hc.status === 'none' ? tSaude('health_index.so_app_android') : tSaude('health_index.ligar_pelo_health_connect')} onPress={() => go('health', 'relogio')}
+          right={<View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: connected ? theme.accent : theme.line }} accessibilityLabel={connected ? tSaude('health_index.ligado_2') : tSaude('health_index.desligado')} />} />
+        <Line title="Eu" subtitle={tSaude('health_index.visao_360_seus_dados')} onPress={() => go('health', 'eu')} />
+        <Line last title={tSaude('health_index.privacidade')} subtitle={tSaude('health_index.usado_onde_fica_como')} onPress={() => go('health', 'privacidade')} />
       </Group>
-      <T size={12} muted>Informação geral, não substitui aconselhamento médico.</T>
+      <T size={12} muted>{tSaude('health_index.informacao_geral_nao_substitui')}</T>
     </Screen>
   );
 }
 
 registerModule({
   id: 'health',
+  en: { title: "Health", tagline: "Workouts, wellbeing, fasting and your watch in one summary" },
   title: 'Saúde',
   glyph: 'S',
   tagline: 'Treino, bem-estar, jejum e relógio num só resumo',

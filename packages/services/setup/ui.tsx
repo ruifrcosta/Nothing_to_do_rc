@@ -8,28 +8,35 @@ import { isFrontRoot } from '@nothing/core/tasks';
 import { Button, Card, Dot, Row, SectionTitle, T } from '@nothing/ui/componentes';
 import {
   ITEMS, bannerVisible, deviceHints, finishMemory, importanceOf, markConfirmed, markSkipped, markTried, restrictedGuide,
-  shouldAutoRun, stateLabel, wizardSteps, type GuideStep, type ItemState, type SetupId,
+  shouldAutoRun, stateLabel, wizardSteps, type GuideStep, type ItemState, type SetupId, type WizardStep,
 } from './logic';
 import { openScreen, performStep, type StepResult } from './native';
 import { currentView, loadMemory, onOpenSetup, openSetup, refreshSetup, updateMemory, useSetup } from './store';
+import { tSetup, useTSetup } from './i18n';
+import { LanguageChoice } from '@nothing/ui/componentes';
+import { getLanguage, tComum } from '@nothing/core/i18n';
+import { Platform } from 'react-native';
 
 /*
  * Ecrãs da configuração: o assistente (um passo por ecrã), o Estado das autorizações nas Definições,
  * o aviso discreto do início e o botão Configurar das funções que precisam de uma autorização.
  */
 
-const RESULT_TEXT: Record<StepResult, string | null> = {
-  opened: null,
-  granted: null,
-  denied: 'O Android não deu a autorização. Pode tentar de novo ou saltar este passo.',
-  blocked: 'O Android já não pergunta. Abrimos as informações da app: em Autorizações, permita e volte aqui.',
-  unavailable: 'Este telefone não abriu o ecrã. Procure o NOTHING nas Definições do Android.',
-};
+/** Message after a step, in the current language (null: nothing to say). */
+function resultText(r: StepResult): string | null {
+  switch (r) {
+    case 'denied': return tSetup('resultado.negado');
+    case 'blocked': return tSetup('resultado.bloqueado');
+    case 'unavailable': return tSetup('resultado.indisponivel');
+    default: return null;
+  }
+}
+
 
 /** Ecrã de telefone desenhado em ponto pequeno, com a linha onde tocar realçada. */
 function MiniScreen({ step, n }: { step: GuideStep; n: number }) {
   const { theme } = useTheme();
-  const dots = step.tap.startsWith('Três pontos');
+  const dots = !!step.dots;
   return (
     <View style={{ width: 150, gap: 8 }}>
       <View style={{ borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, backgroundColor: theme.card, padding: 12, height: 168, gap: 8 }}>
@@ -72,7 +79,7 @@ function StateDot({ state }: { state: ItemState | undefined }) {
   return <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: on ? theme.accent : 'transparent', borderWidth: on ? 0 : 1.5, borderColor: theme.muted }} />;
 }
 
-type WizardProps = { start: SetupId | null; auto: boolean; onClose: () => void };
+type WizardProps = { start: WizardStep | null; auto: boolean; onClose: () => void };
 
 /** Assistente de configuração: um passo por ecrã, detecta sozinho quando a pessoa volta com o passo feito. */
 export function SetupWizard({ start, auto, onClose }: WizardProps) {
@@ -80,18 +87,23 @@ export function SetupWizard({ start, auto, onClose }: WizardProps) {
   const insets = useSafeAreaInsets();
   const { go } = useNav();
   const v = useSetup();
+  // Follows a language change made in the language step without closing the wizard.
+  useTSetup();
   // A lista fica fixa enquanto o assistente está aberto, para os passos não mudarem de lugar.
-  const [steps] = useState<SetupId[]>(() => {
+  const [steps] = useState<WizardStep[]>(() => {
     const now = currentView();
-    const list = wizardSteps(now.items, now.states, now.memory, auto, now.app);
-    if (start && now.items.includes(start) && !list.includes(start)) return [start, ...list];
+    let list: WizardStep[] = wizardSteps(now.items, now.states, now.memory, auto, now.app);
+    if (start && start !== 'lingua' && now.items.includes(start) && !list.includes(start)) list = [start, ...list];
+    // The first run starts with the language; it can also be opened on its own (openSetup('lingua')).
+    if (start === 'lingua' || (auto && !now.memory.done)) list = ['lingua', ...list.filter((x) => x !== 'lingua')];
     return list;
   });
   const [index, setIndex] = useState(() => Math.max(0, start ? steps.indexOf(start) : 0));
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const waiting = useRef<SetupId | null>(null);
-  const id = steps[index] as SetupId | undefined;
+  const step = steps[index] as WizardStep | undefined;
+  const id = step === 'lingua' ? undefined : step;
   const state = id ? v.states[id] : undefined;
   const done = index >= steps.length;
 
@@ -139,13 +151,13 @@ export function SetupWizard({ start, auto, onClose }: WizardProps) {
       if (screen === 'tentar') {
         const target: SetupId = v.facts.accessibilityComponent ? 'acessibilidade' : 'acesso_notificacoes';
         waiting.current = target;
-        if (!openScreen(target)) setMsg(RESULT_TEXT.unavailable);
+        if (!openScreen(target)) setMsg(resultText('unavailable'));
         return;
       }
       waiting.current = what;
       const r = await performStep(what, v.facts, { go });
       if (r !== 'opened') waiting.current = r === 'granted' ? what : null;
-      setMsg(RESULT_TEXT[r]);
+      setMsg(resultText(r));
       if (r === 'granted' || r === 'denied' || r === 'blocked') await refreshSetup();
     } finally {
       setBusy(false);
@@ -159,16 +171,29 @@ export function SetupWizard({ start, auto, onClose }: WizardProps) {
   const confirm = () => { if (!id) return; updateMemory((m) => markConfirmed(m, id)).then(() => { refreshSetup().catch(() => {}); next(); }).catch(() => {}); };
 
   const body = () => {
+    if (step === 'lingua') {
+      return (
+        <View style={{ gap: 16 }}>
+          <Dot size={30} accessibilityRole="header">{tSetup('lingua.titulo')}</Dot>
+          {/* The same title in the other language, so the person finds the step whatever is on screen. */}
+          <T size={13} muted>{tSetup.in(getLanguage() === 'en' ? 'pt' : 'en', 'lingua.titulo')}</T>
+          <T>{tSetup('lingua.pergunta')}</T>
+          <LanguageChoice />
+          <T size={13} muted>{tComum('lingua.explicacao')}</T>
+          <Button kind="accent" label={tSetup('ui.seguinte')} onPress={next} />
+        </View>
+      );
+    }
     if (done || !id) {
       const h = v.health;
       return (
         <View style={{ gap: 16 }}>
-          <Dot size={32}>{h.missing.length ? 'Quase pronto' : 'Tudo pronto'}</Dot>
-          <T muted>{`${h.ready} de ${h.total} prontas.`}</T>
+          <Dot size={32}>{h.missing.length ? tSetup('ui.quase_pronto') : tSetup('ui.tudo_pronto')}</Dot>
+          <T muted>{tSetup('ui.prontas', { ready: h.ready, hTotal: h.total })}</T>
           <T>{h.missing.length
-            ? `Falta ${h.missing.map((x) => ITEMS[x].title.toLowerCase()).join(', ')}. Pode acabar quando quiser em Definições, Estado das autorizações.`
-            : 'O NOTHING tem o que precisa deste telefone.'}</T>
-          <Button kind="accent" label="Começar" onPress={onClose} />
+            ? tSetup('ui.falta_pode_acabar_quando', { v: h.missing.map((x) => ITEMS[x].title.toLowerCase()).join(', ') })
+            : tSetup('ui.nothing_tem_precisa_deste')}</T>
+          <Button kind="accent" label={tSetup('ui.comecar')} onPress={onClose} />
         </View>
       );
     }
@@ -181,35 +206,35 @@ export function SetupWizard({ start, auto, onClose }: WizardProps) {
       <View style={{ gap: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <StateDot state={state} />
-          <T size={13} muted>{state ? stateLabel(state) : 'A ler'}{opt ? ', opcional' : ''}</T>
+          <T size={13} muted>{state ? stateLabel(state) : tSetup('ui.ler')}{opt ? tSetup('ui.opcional') : ''}</T>
         </View>
         <Dot size={30} accessibilityRole="header">{def.title}</Dot>
         <T>{def.reason}</T>
         {restricted && <Guide steps={restrictedGuide(v.facts)} />}
         {id === 'acessibilidade' && v.facts.sideloaded && v.facts.sdk >= 33 && state !== 'ok' && (
-          <T size={13} muted>Se o Android disser que é uma definição restrita, volte aqui: o passo anterior mostra onde a permitir.</T>
+          <T size={13} muted>{tSetup('ui.android_disser_definicao_restrita')}</T>
         )}
         {hints.map((h) => <T key={h} size={14} muted>{h}</T>)}
         {msg && <T size={14} style={{ color: theme.accent }}>{msg}</T>}
         <View style={{ gap: 12, marginTop: 4 }}>
           {state === 'ok' ? (
-            <Button kind="accent" label="Seguinte" onPress={next} />
+            <Button kind="accent" label={tSetup('ui.seguinte')} onPress={next} />
           ) : restricted ? (
             <>
               {triedService
                 ? <Button kind="accent" label={def.action} disabled={busy} onPress={() => run(id)} />
-                : <Button kind="accent" label={v.facts.accessibilityComponent ? 'Tentar ligar em Acessibilidade' : 'Tentar ligar em Acesso às notificações'} disabled={busy} onPress={() => run(id, 'tentar')} />}
+                : <Button kind="accent" label={v.facts.accessibilityComponent ? tSetup('ui.tentar_ligar_acessibilidade') : tSetup('ui.tentar_ligar_acesso_notificacoes')} disabled={busy} onPress={() => run(id, 'tentar')} />}
               {!triedService && <Button kind="ghost" label={def.action} disabled={busy} onPress={() => run(id)} />}
-              {v.facts.autoBlockerHint && <Button kind="ghost" label="Abrir Segurança e privacidade" onPress={() => { openScreen('bloqueio_automatico'); }} />}
-              <Button kind="ghost" label="Já permiti" onPress={confirm} />
+              {v.facts.autoBlockerHint && <Button kind="ghost" label={tSetup('ui.abrir_seguranca_privacidade')} onPress={() => { openScreen('bloqueio_automatico'); }} />}
+              <Button kind="ghost" label={tSetup('ui.ja_permiti')} onPress={confirm} />
             </>
           ) : (
             <>
               <Button kind="accent" label={def.action} disabled={busy} onPress={() => run(id)} />
-              {state === 'confirmar' && <Button kind="ghost" label="Já está feito" onPress={confirm} />}
+              {state === 'confirmar' && <Button kind="ghost" label={tSetup('ui.ja_esta_feito')} onPress={confirm} />}
             </>
           )}
-          {state !== 'ok' && <Button kind="ghost" label={opt ? 'Saltar' : 'Agora não'} onPress={skip} />}
+          {state !== 'ok' && <Button kind="ghost" label={opt ? tSetup('ui.saltar') : tSetup('ui.agora_nao')} onPress={skip} />}
         </View>
       </View>
     );
@@ -219,12 +244,12 @@ export function SetupWizard({ start, auto, onClose }: WizardProps) {
     <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 }]} accessibilityViewIsModal>
       <View style={{ paddingHorizontal: 24, gap: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <T size={13} muted>{done ? 'Configurar o NOTHING' : `Passo ${index + 1} de ${steps.length}`}</T>
-          <Button kind="ghost" label="Fechar" onPress={onClose} style={{ minHeight: 36, paddingHorizontal: 16 }} />
+          <T size={13} muted>{done ? tSetup('ui.configurar_nothing') : tSetup('ui.passo', { v: index + 1, stepsLength: steps.length })}</T>
+          <Button kind="ghost" label={tSetup('ui.fechar')} onPress={onClose} style={{ minHeight: 36, paddingHorizontal: 16 }} />
         </View>
         <View style={{ flexDirection: 'row', gap: 4 }} accessibilityElementsHidden>
           {steps.map((s, i) => (
-            <View key={s} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: i < index || v.states[s] === 'ok' ? theme.accent : theme.line }} />
+            <View key={s} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: i < index || (s !== 'lingua' && v.states[s] === 'ok') ? theme.accent : theme.line }} />
           ))}
         </View>
       </View>
@@ -241,9 +266,15 @@ export function SetupWizard({ start, auto, onClose }: WizardProps) {
  */
 export function SetupHost() {
   const v = useSetup();
-  const [open, setOpen] = useState<{ start: SetupId | null; auto: boolean; at: number } | null>(null);
+  const [open, setOpen] = useState<{ start: WizardStep | null; auto: boolean; at: number } | null>(null);
   // Relê o telefone antes de abrir: a lista de passos do assistente fica fixa a partir desse momento.
   useEffect(() => onOpenSetup((r) => { refreshSetup().catch(() => {}).finally(() => setOpen({ start: r.step, auto: false, at: r.at })); }), []);
+  // Web preview: ?setup=lingua opens the language step (the wizard only opens by itself on Android).
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof location === 'undefined') return;
+    const step = new URLSearchParams(location.search).get('setup');
+    if (step === 'lingua') setOpen({ start: 'lingua', auto: false, at: Date.now() });
+  }, []);
   const checked = useRef(false);
   useEffect(() => {
     if (checked.current || !v.ready) return;
@@ -286,8 +317,8 @@ export function SetupStatusSection({ title = 'Estado das autorizações' }: { ti
   const v = useSetup();
   const { theme } = useTheme();
   // Fora do Android só o ecrã próprio das Definições do launcher explica porquê; as apps autónomas não mostram nada.
-  if (!v.facts.android) return v.ready && title === null ? <T muted>Disponível na app instalada no Android.</T> : null;
-  if (!v.ready) return <T muted>A ler as autorizações do telefone.</T>;
+  if (!v.facts.android) return v.ready && title === null ? <T muted>{tSetup('ui.disponivel_app_instalada_android')}</T> : null;
+  if (!v.ready) return <T muted>{tSetup('ui.ler_autorizacoes_telefone')}</T>;
   if (v.items.length === 0) return null;
   const h = v.health;
   return (
@@ -296,12 +327,12 @@ export function SetupStatusSection({ title = 'Estado das autorizações' }: { ti
       <Card style={{ gap: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
           <Dot size={34} color={h.missing.length ? theme.ink : theme.accent}>{`${h.ready}/${h.total}`}</Dot>
-          <T muted>{h.missing.length ? `${h.ready} de ${h.total} prontas` : 'Todas prontas'}</T>
+          <T muted>{h.missing.length ? tSetup('ui.prontas_2', { ready: h.ready, hTotal: h.total }) : tSetup('ui.todas_prontas')}</T>
         </View>
         {h.missingEssential.length > 0 && (
-          <T size={14}>{`Essencial por fazer: ${h.missingEssential.map((x) => ITEMS[x].title.toLowerCase()).join(', ')}.`}</T>
+          <T size={14}>{tSetup('ui.essencial_fazer', { v: h.missingEssential.map((x) => ITEMS[x].title.toLowerCase()).join(', ') })}</T>
         )}
-        {h.missing.length > 0 && <Button kind="accent" label="Configurar o que falta" onPress={() => openSetup(null)} />}
+        {h.missing.length > 0 && <Button kind="accent" label={tSetup('ui.configurar_falta')} onPress={() => openSetup(null)} />}
       </Card>
       <View>
         {v.items.map((id) => {
@@ -309,17 +340,17 @@ export function SetupStatusSection({ title = 'Estado das autorizações' }: { ti
           const opt = importanceOf(id, v.app) === 'opcional';
           return (
             <Row key={id} title={ITEMS[id].title}
-              subtitle={s === 'ok' ? 'Pronto' : `${stateLabel(s ?? 'falta')}${opt ? ', opcional' : ''}. ${ITEMS[id].reason}`}
+              subtitle={s === 'ok' ? tSetup('ui.pronto') : `${stateLabel(s ?? 'falta')}${opt ? tSetup('ui.opcional') : ''}. ${ITEMS[id].reason}`}
               left={<StateDot state={s} />}
-              right={s === 'ok' ? undefined : <Button kind="ghost" label="Configurar" onPress={() => openSetup(id)} style={{ minHeight: 36, paddingHorizontal: 16 }} />}
+              right={s === 'ok' ? undefined : <Button kind="ghost" label={tSetup('ui.configurar')} onPress={() => openSetup(id)} style={{ minHeight: 36, paddingHorizontal: 16 }} />}
               onPress={() => openSetup(id)} />
           );
         })}
       </View>
       {v.installer && (
         <T size={12} muted>{v.facts.sideloaded
-          ? `Instalado fora de uma loja${v.installer.label ? `, por ${v.installer.label}` : ''}. No Android 13 ou superior, o Android pede que permita as definições restritas.`
-          : `Instalado por ${v.installer.label ?? v.installer.pkg ?? 'uma loja'}.`}</T>
+          ? tSetup('ui.instalado_fora_loja_android', { v: v.installer.label ? tSetup('ui.por', { installerLabel: v.installer.label }) : '' })
+          : tSetup('ui.instalado', { v: v.installer.label ?? v.installer.pkg ?? tSetup('ui.loja') })}</T>
       )}
       {!!v.device && <T size={12} muted>{v.device}.</T>}
     </>
@@ -335,11 +366,11 @@ export function SetupBanner() {
   const names = missing.map((x) => ITEMS[x].title.toLowerCase());
   return (
     <Card>
-      <T weight="600">Falta configurar</T>
-      <T size={14} muted style={{ marginTop: 4 }}>{`${names.join(', ')}. Sem isto, parte do NOTHING não funciona.`}</T>
+      <T weight="600">{tSetup('ui.falta_configurar')}</T>
+      <T size={14} muted style={{ marginTop: 4 }}>{tSetup('ui.sem_isto_parte_nothing', { names: names.join(', ') })}</T>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-        <View style={{ flex: 1 }}><Button kind="accent" label="Configurar" onPress={() => openSetup(missing[0] ?? null)} /></View>
-        <View style={{ flex: 1 }}><Button kind="ghost" label="Agora não" onPress={() => { updateMemory((m) => ({ ...m, bannerDismissedAt: Date.now() })).catch(() => {}); }} /></View>
+        <View style={{ flex: 1 }}><Button kind="accent" label={tSetup('ui.configurar')} onPress={() => openSetup(missing[0] ?? null)} /></View>
+        <View style={{ flex: 1 }}><Button kind="ghost" label={tSetup('ui.agora_nao')} onPress={() => { updateMemory((m) => ({ ...m, bannerDismissedAt: Date.now() })).catch(() => {}); }} /></View>
       </View>
     </Card>
   );

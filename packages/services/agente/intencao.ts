@@ -3,6 +3,7 @@ import { scoreTool } from './rank';
 import { fold } from './texto';
 import { metricasPara } from './dadosTools';
 import { dataDe, diaDe, duracaoDe, duracaoTexto, enumDe, horaDe, limpar, numeroDe, numeroInicial, periodoDe } from './slots';
+import { INTENTS_EN, englishText } from './ingles';
 
 /*
  * Encaminhador de intenções: o caminho rápido do agente, sem modelo.
@@ -407,6 +408,21 @@ export function encaminhar(texto: string, tools: Tool[], o: OpcoesRota = {}): Ro
     if (!raw) continue;
     const r = rotaDe(t, raw, f, it.confianca ?? 0.95, 'intencao');
     if (r) { cands.push(r); break; }
+  }
+  // English: the same core intents, read when no Portuguese intent matched completely (docs/I18N.md, Agent).
+  if (cands.every((c) => c.falta)) {
+    // From the text before the Portuguese corrections ("alarm" must not become "alarme").
+    const e = englishText(fold(texto).replace(/\u2019/g, "'").replace(/\s+/g, ' '));
+    for (const it of INTENTS_EN) {
+      const names = Array.isArray(it.tool) ? it.tool : [it.tool];
+      const t = names.map((n) => byName.get(n)).find(Boolean);
+      if (!t) continue;
+      let raw: Record<string, unknown> | null = null;
+      try { raw = it.read(e); } catch { raw = null; }
+      if (!raw) continue;
+      const r = rotaDe(t, raw, e, it.confidence ?? 0.95, 'intencao');
+      if (r) { cands.push(r); break; }
+    }
   }
   for (const t of list) {
     if (!t.match) continue;

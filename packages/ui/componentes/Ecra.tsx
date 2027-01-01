@@ -14,6 +14,7 @@ import { MARGEM } from './tokens';
 import { Dot, T, titleSize } from './Texto';
 import { IconButton } from './BotaoIcone';
 
+import { tUi } from '../i18n';
 /** Espaço que o leitor flutuante ocupa no fundo do ecrã, para não tapar botões nem listas. */
 export function usePlayerInset() {
   const p = usePlayer();
@@ -76,7 +77,7 @@ export function SoloSettingsButton() {
   const { theme } = useTheme();
   const { go } = useNav();
   if (!useSoloHome()) return null;
-  return <IconButton label="Definições da app" haptic="select" onPress={() => go(null, 'settings')}><SettingsGlyph color={theme.ink} /></IconButton>;
+  return <IconButton label={tUi('ecra.definicoes_app')} haptic="select" onPress={() => go(null, 'settings')}><SettingsGlyph color={theme.ink} /></IconButton>;
 }
 
 /** Botão voltar redondo do cabeçalho (ou as Definições, no ecrã principal de uma app autónoma). */
@@ -86,7 +87,7 @@ function BackSlot() {
   const soloHome = useSoloHome();
   if (soloHome) return <SoloSettingsButton />;
   if (depth <= 1) return <View style={{ width: 44 }} />;
-  return <IconButton label="Voltar" haptic="select" onPress={() => { if (!runBackInterceptors()) back(); }}><BackGlyph color={theme.ink} /></IconButton>;
+  return <IconButton label={tUi('ecra.voltar')} haptic="select" onPress={() => { if (!runBackInterceptors()) back(); }}><BackGlyph color={theme.ink} /></IconButton>;
 }
 
 const HEADER = { flexDirection: 'row', alignItems: 'center', paddingHorizontal: MARGEM.topo, height: 60, gap: 8 } as const;

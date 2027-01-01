@@ -22,6 +22,8 @@ import { decodePack, encodePack } from './stickers';
 import { cleanScheduled } from './agenda';
 import { Avatar, CifraNote, msgOf, quando, useSessionValue } from './ui';
 import { askNotificationPermission } from './notificacoes';
+import { tChat } from './i18n';
+import { formatDate, formatDateTime } from '@nothing/core/i18n';
 
 const AUTO: { id: AutoDownload; nome: string }[] = [{ id: 'sempre', nome: 'Sempre' }, { id: 'wifi', nome: 'Só no Wi-Fi' }, { id: 'nunca', nome: 'Nunca' }];
 
@@ -50,92 +52,92 @@ export function SettingsScreen() {
   const vaultCount = Object.values(prefs).filter((p) => p.cofre).length;
 
   return (
-    <Screen title="Definições das Conversas">
-      <SectionTitle>Protecção</SectionTitle>
+    <Screen title={tChat('definicoesui.definicoes_conversas')}>
+      <SectionTitle>{tChat('definicoesui.proteccao')}</SectionTitle>
       <Card>
-        <Row title="Cifra ponta a ponta" subtitle={e2e.status === 'ready' ? (proto?.prekeys ? `Activa, com sigilo futuro. ${proto.sessions} sessões a dois e ${proto.groups} grupos com chaves próprias.` : 'Activa. O sigilo futuro liga-se quando o servidor for actualizado (migração 008).') : 'Ainda não activa neste telefone'} onPress={() => go('chat', 'security')} />
-        <Row title="Dados guardados neste telefone" subtitle={protectedLocal === null ? 'A verificar' : protectedLocal ? 'Cifrados com uma chave do Android Keystore' : 'Sem cofre nesta versão: guardados sem cifra local. Actualize a app.'} />
-        <Row title="Como funciona" subtitle="Um ecrã com o essencial" onPress={() => go('chat', 'intro')} />
+        <Row title={tChat('definicoesui.cifra_ponta_ponta')} subtitle={e2e.status === 'ready' ? (proto?.prekeys ? tChat('definicoesui.activa_sigilo_futuro_sessoes', { sessions: proto.sessions, groups: proto.groups }) : tChat('definicoesui.activa_sigilo_futuro_liga')) : tChat('definicoesui.ainda_nao_activa_neste')} onPress={() => go('chat', 'security')} />
+        <Row title={tChat('definicoesui.dados_guardados_neste_telefone')} subtitle={protectedLocal === null ? tChat('definicoesui.verificar') : protectedLocal ? tChat('definicoesui.cifrados_chave_android_keystore') : tChat('definicoesui.sem_cofre_nesta_versao')} />
+        <Row title={tChat('definicoesui.como_funciona')} subtitle={tChat('definicoesui.ecra_essencial')} onPress={() => go('chat', 'intro')} />
       </Card>
 
-      <SectionTitle>Privacidade</SectionTitle>
+      <SectionTitle>{tChat('definicoesui.privacidade')}</SectionTitle>
       <Card>
-        <Interruptor title="Confirmações de leitura" subtitle={caps?.estados ? 'Desligadas, os outros não vêem quando lê, e também não vê quando eles lêem.' : 'Desligadas, os outros não vêem quando lê. Até o servidor ser actualizado, as conversas ficam marcadas como por ler neste telefone.'} value={settings.privacidade.leitura} onChange={(v) => set((x) => ({ ...x, privacidade: { ...x.privacidade, leitura: v } }))} />
-        <Interruptor title="Mostrar que estou a escrever" subtitle={caps?.estados ? undefined : 'Disponível quando o servidor for actualizado.'} value={settings.privacidade.escrever} disabled={!caps?.estados} onChange={(v) => set((x) => ({ ...x, privacidade: { ...x.privacidade, escrever: v } }))} />
-        <Interruptor title="Registar que vi os estados" subtitle="Desligado, quem publicou não sabe que viu." value={settings.privacidade.vistosEstados} onChange={(v) => set((x) => ({ ...x, privacidade: { ...x.privacidade, vistosEstados: v } }))} />
+        <Interruptor title={tChat('definicoesui.confirmacoes_leitura')} subtitle={caps?.estados ? tChat('definicoesui.desligadas_outros_nao_veem') : tChat('definicoesui.desligadas_outros_nao_veem_2')} value={settings.privacidade.leitura} onChange={(v) => set((x) => ({ ...x, privacidade: { ...x.privacidade, leitura: v } }))} />
+        <Interruptor title={tChat('definicoesui.mostrar_estou_escrever')} subtitle={caps?.estados ? undefined : tChat('definicoesui.disponivel_quando_servidor_for')} value={settings.privacidade.escrever} disabled={!caps?.estados} onChange={(v) => set((x) => ({ ...x, privacidade: { ...x.privacidade, escrever: v } }))} />
+        <Interruptor title={tChat('definicoesui.registar_vi_estados')} subtitle={tChat('definicoesui.desligado_quem_publicou_nao')} value={settings.privacidade.vistosEstados} onChange={(v) => set((x) => ({ ...x, privacidade: { ...x.privacidade, vistosEstados: v } }))} />
       </Card>
 
-      <SectionTitle>Cofre</SectionTitle>
+      <SectionTitle>{tChat('definicoesui.cofre')}</SectionTitle>
       <Card>
-        <Row title={vaultOpen ? 'Fechar o Cofre' : 'Abrir o Cofre'} subtitle={`${vaultCount} ${vaultCount === 1 ? 'conversa escondida' : 'conversas escondidas'}. Abre com a impressão digital ou o PIN do FDAIE.`}
-          onPress={async () => { if (vaultOpen) closeVault(); else { const r = await openVault(); if (!r.ok && r.message) alerta('Cofre', r.message); } }} />
-        <T size={12} muted style={{ paddingVertical: 8 }}>As conversas do Cofre saem da lista e da pesquisa, têm sempre ecrã protegido e teclado incógnito, e as notificações não dizem de quem são.</T>
+        <Row title={vaultOpen ? tChat('definicoesui.fechar_cofre') : tChat('definicoesui.abrir_cofre')} subtitle={tChat('definicoesui.abre_impressao_digital_ou', { vaultCount, v: vaultCount === 1 ? tChat('definicoesui.conversa_escondida') : tChat('definicoesui.conversas_escondidas') })}
+          onPress={async () => { if (vaultOpen) closeVault(); else { const r = await openVault(); if (!r.ok && r.message) alerta(tChat('definicoesui.cofre'), r.message); } }} />
+        <T size={12} muted style={{ paddingVertical: 8 }}>{tChat('definicoesui.conversas_cofre_saem_lista')}</T>
       </Card>
 
-      <SectionTitle>Notificações</SectionTitle>
+      <SectionTitle>{tChat('definicoesui.notificacoes')}</SectionTitle>
       <Card>
-        <Interruptor title="Notificações" subtitle="Avisos locais, feitos no telefone. Sem serviços Google e sem o texto das mensagens." value={settings.notificacoes.activas} onChange={async (v) => { if (v && !(await askNotificationPermission())) alerta('Notificações', 'Autorize as notificações do NOTHING nas definições do Android.'); set((x) => ({ ...x, notificacoes: { ...x.notificacoes, activas: v } })); }} />
-        <Interruptor title="Mostrar o nome de quem escreve" subtitle="O texto das mensagens nunca aparece na notificação. Com o telefone bloqueado, nunca mostra o nome." value={settings.notificacoes.mostrarNome} onChange={(v) => set((x) => ({ ...x, notificacoes: { ...x.notificacoes, mostrarNome: v } }))} />
-        <Interruptor title="Vibrar" value={settings.notificacoes.vibrar} onChange={(v) => set((x) => ({ ...x, notificacoes: { ...x.notificacoes, vibrar: v } }))} />
-        <Interruptor title="Receber em segundo plano" subtitle="Sem os serviços Google, a app tem de ficar ligada para saber de mensagens novas. Mantém uma notificação fixa e gasta mais bateria. Liga-se na próxima versão da app com o serviço em segundo plano." value={settings.notificacoes.segundoPlano} onChange={(v) => set((x) => ({ ...x, notificacoes: { ...x.notificacoes, segundoPlano: v } }))} />
+        <Interruptor title={tChat('definicoesui.notificacoes')} subtitle={tChat('definicoesui.avisos_locais_feitos_telefone')} value={settings.notificacoes.activas} onChange={async (v) => { if (v && !(await askNotificationPermission())) alerta(tChat('definicoesui.notificacoes'), tChat('definicoesui.autorize_notificacoes_nothing_nas')); set((x) => ({ ...x, notificacoes: { ...x.notificacoes, activas: v } })); }} />
+        <Interruptor title={tChat('definicoesui.mostrar_nome_quem_escreve')} subtitle={tChat('definicoesui.texto_mensagens_nunca_aparece')} value={settings.notificacoes.mostrarNome} onChange={(v) => set((x) => ({ ...x, notificacoes: { ...x.notificacoes, mostrarNome: v } }))} />
+        <Interruptor title={tChat('definicoesui.vibrar')} value={settings.notificacoes.vibrar} onChange={(v) => set((x) => ({ ...x, notificacoes: { ...x.notificacoes, vibrar: v } }))} />
+        <Interruptor title={tChat('definicoesui.receber_segundo_plano')} subtitle={tChat('definicoesui.sem_servicos_google_app')} value={settings.notificacoes.segundoPlano} onChange={(v) => set((x) => ({ ...x, notificacoes: { ...x.notificacoes, segundoPlano: v } }))} />
       </Card>
 
-      <SectionTitle>Armazenamento e dados</SectionTitle>
+      <SectionTitle>{tChat('definicoesui.armazenamento_dados')}</SectionTitle>
       <Card>
         {(['foto', 'video', 'voz', 'ficheiro'] as const).map((k) => (
           <View key={k} style={{ paddingVertical: 8, gap: 8 }}>
-            <T size={14} weight="600">{`Transferir ${k === 'foto' ? 'fotografias' : k === 'video' ? 'vídeos' : k === 'voz' ? 'notas de voz' : 'ficheiros'} sozinho`}</T>
+            <T size={14} weight="600">{tChat('definicoesui.transferir_sozinho', { v: k === 'foto' ? 'fotografias' : k === 'video' ? tChat('definicoesui.videos') : k === 'voz' ? tChat('definicoesui.notas_voz') : 'ficheiros' })}</T>
             <Chips>{AUTO.map((a) => <Chip key={a.id} label={a.nome} active={settings.armazenamento[k] === a.id} onPress={() => set((x) => ({ ...x, armazenamento: { ...x.armazenamento, [k]: a.id } }))} />)}</Chips>
           </View>
         ))}
         <View style={{ paddingVertical: 8, gap: 8 }}>
-          <T size={14} weight="600">Qualidade ao enviar fotografias e vídeos</T>
+          <T size={14} weight="600">{tChat('definicoesui.qualidade_ao_enviar_fotografias')}</T>
           <Chips>
-            <Chip label="Optimizada" active={settings.armazenamento.qualidade === 'optimizada'} onPress={() => set((x) => ({ ...x, armazenamento: { ...x.armazenamento, qualidade: 'optimizada' } }))} />
-            <Chip label="Original" active={settings.armazenamento.qualidade === 'original'} onPress={() => set((x) => ({ ...x, armazenamento: { ...x.armazenamento, qualidade: 'original' } }))} />
+            <Chip label={tChat('definicoesui.optimizada')} active={settings.armazenamento.qualidade === 'optimizada'} onPress={() => set((x) => ({ ...x, armazenamento: { ...x.armazenamento, qualidade: 'optimizada' } }))} />
+            <Chip label={tChat('definicoesui.original')} active={settings.armazenamento.qualidade === 'original'} onPress={() => set((x) => ({ ...x, armazenamento: { ...x.armazenamento, qualidade: 'original' } }))} />
           </Chips>
         </View>
-        <Row title="Anexos decifrados neste telefone" subtitle={usage ? `${usage.files} ficheiros, ${formatBytes(usage.bytes)}` : 'A calcular'} right={<Button kind="ghost" label="Limpar" onPress={() => alerta('Limpar anexos?', 'Os anexos voltam a ser descarregados quando os abrir (enquanto estiverem no servidor).', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Limpar', style: 'destructive', onPress: async () => { await clearCache(); setUsage(await cacheUsage()); } }])} />} />
-        {caps && !caps.media && <T size={12} muted style={{ paddingVertical: 8 }}>Os anexos ficam disponíveis quando o servidor for actualizado (migração 009 e função chatmedia).</T>}
+        <Row title={tChat('definicoesui.anexos_decifrados_neste_telefone')} subtitle={usage ? `${usage.files} ficheiros, ${formatBytes(usage.bytes)}` : tChat('definicoesui.calcular')} right={<Button kind="ghost" label={tChat('definicoesui.limpar')} onPress={() => alerta(tChat('definicoesui.limpar_anexos'), tChat('definicoesui.anexos_voltam_ser_descarregados'), [{ text: tChat('definicoesui.cancelar'), style: 'cancel' }, { text: tChat('definicoesui.limpar'), style: 'destructive', onPress: async () => { await clearCache(); setUsage(await cacheUsage()); } }])} />} />
+        {caps && !caps.media && <T size={12} muted style={{ paddingVertical: 8 }}>{tChat('definicoesui.anexos_ficam_disponiveis_quando')}</T>}
       </Card>
 
-      <SectionTitle>Cópia de segurança</SectionTitle>
+      <SectionTitle>{tChat('definicoesui.copia_seguranca')}</SectionTitle>
       <Card>
-        <Row title="Criar cópia cifrada" subtitle="Mensagens decifradas, autocolantes e definições, cifrados com uma frase-passe que só você sabe" onPress={() => setBackup('create')} />
-        <Row title="Repor de uma cópia" onPress={() => setBackup('restore')} />
-        <T size={12} muted style={{ paddingVertical: 8 }}>A cópia não inclui as chaves de cifra. Depois de repor noutro telefone, os contactos vêem que a sua chave mudou, como deve ser.</T>
+        <Row title={tChat('definicoesui.criar_copia_cifrada')} subtitle={tChat('definicoesui.mensagens_decifradas_autocolantes_definicoes')} onPress={() => setBackup('create')} />
+        <Row title={tChat('definicoesui.repor_copia')} onPress={() => setBackup('restore')} />
+        <T size={12} muted style={{ paddingVertical: 8 }}>{tChat('definicoesui.copia_nao_inclui_chaves')}</T>
       </Card>
 
-      <SectionTitle>Aparência</SectionTitle>
+      <SectionTitle>{tChat('definicoesui.aparencia')}</SectionTitle>
       <Card>
         <View style={{ paddingVertical: 8, gap: 8 }}>
-          <T size={14} weight="600">Tema das conversas</T>
-          <T size={12} muted>Cada conversa também pode ter o seu tema, nas opções da conversa.</T>
+          <T size={14} weight="600">{tChat('definicoesui.tema_conversas')}</T>
+          <T size={12} muted>{tChat('definicoesui.cada_conversa_tambem_pode')}</T>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <Chips>
-              <Chip label="O do FDAIE" active={!settings.aparencia.tema} onPress={() => set((x) => ({ ...x, aparencia: { ...x.aparencia, tema: null } }))} />
+              <Chip label={tChat('definicoesui.fdaie')} active={!settings.aparencia.tema} onPress={() => set((x) => ({ ...x, aparencia: { ...x.aparencia, tema: null } }))} />
               {TEMAS.map((t) => <Chip key={t.id} label={t.nome} active={settings.aparencia.tema === t.id} onPress={() => set((x) => ({ ...x, aparencia: { ...x.aparencia, tema: t.id } }))} />)}
             </Chips>
           </ScrollView>
         </View>
       </Card>
 
-      <SectionTitle>Dispositivos ligados</SectionTitle>
+      <SectionTitle>{tChat('definicoesui.dispositivos_ligados')}</SectionTitle>
       <Card>
-        <Row title="Usar noutro aparelho" subtitle="Planeado. Veja como vai funcionar." onPress={() => setDevices(true)} />
+        <Row title={tChat('definicoesui.usar_noutro_aparelho')} subtitle={tChat('definicoesui.planeado_veja_como_vai')} onPress={() => setDevices(true)} />
       </Card>
-      <Attribution>As definições de privacidade e as conversas do Cofre ficam só neste telefone, cifradas.</Attribution>
+      <Attribution>{tChat('definicoesui.definicoes_privacidade_conversas_cofre')}</Attribution>
 
       <BackupSheet mode={backup} onClose={() => setBackup('none')} myId={myId} />
       <Sheet visible={devices} onClose={() => setDevices(false)}>
         <ScrollView style={{ maxHeight: 520 }}>
           <View style={{ gap: 12 }}>
-            <T weight="700" size={18}>Dispositivos ligados (plano)</T>
-            <T size={14} style={{ lineHeight: 22 }}>Cada aparelho terá a sua própria chave de identidade, gerada nele e que nunca sai dele, como no WhatsApp e no Signal.</T>
-            <T size={14} style={{ lineHeight: 22 }}>Para ligar um aparelho novo, o telefone principal lê um código QR mostrado no aparelho novo. O código leva uma chave temporária; os dois aparelhos combinam um segredo por X25519 e o telefone principal assina a chave do aparelho novo com a sua.</T>
-            <T size={14} style={{ lineHeight: 22 }}>Quem lhe escreve cifra cada mensagem para todos os seus aparelhos (uma sessão de catraca dupla por aparelho). O histórico pode ser passado ao aparelho novo, cifrado, pelo telefone principal.</T>
-            <T size={14} style={{ lineHeight: 22 }}>O número de segurança passa a cobrir a lista assinada dos seus aparelhos, para que um aparelho acrescentado sem autorização se note.</T>
-            <T size={12} muted>Precisa de uma tabela de aparelhos no servidor e de mudanças na cifra. Não está activo nesta versão.</T>
+            <T weight="700" size={18}>{tChat('definicoesui.dispositivos_ligados_plano')}</T>
+            <T size={14} style={{ lineHeight: 22 }}>{tChat('definicoesui.cada_aparelho_tera_sua')}</T>
+            <T size={14} style={{ lineHeight: 22 }}>{tChat('definicoesui.ligar_aparelho_novo_telefone')}</T>
+            <T size={14} style={{ lineHeight: 22 }}>{tChat('definicoesui.quem_lhe_escreve_cifra')}</T>
+            <T size={14} style={{ lineHeight: 22 }}>{tChat('definicoesui.numero_seguranca_passa_cobrir')}</T>
+            <T size={12} muted>{tChat('definicoesui.precisa_tabela_aparelhos_servidor')}</T>
           </View>
         </ScrollView>
       </Sheet>
@@ -191,7 +193,7 @@ function BackupSheet({ mode, onClose, myId }: { mode: 'none' | 'create' | 'resto
       for (const [cid, p] of Object.entries((d?.prefs ?? {}) as Record<string, any>)) await setChatPrefs(myId, cid, p);
       const ag = cleanScheduled(d?.agenda);
       if (ag.length) await saveScheduled(myId, (cur) => [...cur, ...ag.filter((x) => !cur.some((y) => y.id === x.id))]);
-      setMsg(`Cópia de ${new Date(o.criado).toLocaleDateString('pt-PT')} reposta. Reabra as conversas para ver o histórico.`);
+      setMsg(`Cópia de ${formatDate(new Date(o.criado), { day: 'numeric', month: 'long', year: 'numeric' })} reposta. Reabra as conversas para ver o histórico.`);
     } catch (e) { setMsg(msgOf(e, 'Não foi possível repor.')); }
     finally { setBusy(false); }
   };
@@ -199,11 +201,11 @@ function BackupSheet({ mode, onClose, myId }: { mode: 'none' | 'create' | 'resto
   return (
     <Sheet visible={mode !== 'none'} onClose={onClose}>
       <View style={{ gap: 12 }}>
-        <T weight="700" size={18}>{mode === 'create' ? 'Criar cópia cifrada' : 'Repor de uma cópia'}</T>
-        <Field label="Frase-passe" value={p1} onChangeText={setP1} secureTextEntry autoCapitalize="none" autoCorrect={false} helper={mode === 'create' ? 'Pelo menos 12 caracteres. Uma frase com várias palavras é fácil de lembrar.' : undefined} />
-        {mode === 'create' && <Field label="Repetir" value={p2} onChangeText={setP2} secureTextEntry autoCapitalize="none" autoCorrect={false} error={problem && p1.length > 0 ? problem : null} />}
+        <T weight="700" size={18}>{mode === 'create' ? tChat('definicoesui.criar_copia_cifrada') : tChat('definicoesui.repor_copia')}</T>
+        <Field label={tChat('definicoesui.frase_passe')} value={p1} onChangeText={setP1} secureTextEntry autoCapitalize="none" autoCorrect={false} helper={mode === 'create' ? tChat('definicoesui.pelo_menos_12_caracteres') : undefined} />
+        {mode === 'create' && <Field label={tChat('definicoesui.repetir')} value={p2} onChangeText={setP2} secureTextEntry autoCapitalize="none" autoCorrect={false} error={problem && p1.length > 0 ? problem : null} />}
         {!!msg && <T size={13} accessibilityLiveRegion="polite">{msg}</T>}
-        {busy ? <Loading label="Aguarde" /> : <Button label={mode === 'create' ? 'Criar e guardar' : 'Escolher ficheiro e repor'} onPress={mode === 'create' ? create : restore} disabled={mode === 'create' ? !!problem || !p2 : p1.length < 1} />}
+        {busy ? <Loading label={tChat('definicoesui.aguarde')} /> : <Button label={mode === 'create' ? tChat('definicoesui.criar_guardar') : tChat('definicoesui.escolher_ficheiro_repor')} onPress={mode === 'create' ? create : restore} disabled={mode === 'create' ? !!problem || !p2 : p1.length < 1} />}
       </View>
     </Sheet>
   );
@@ -236,14 +238,14 @@ export function GalleryScreen({ params }: ScreenProps) {
   }, [myId, id]);
   const list = (rows ?? []).filter((r) => (tab === 'media' ? r.a && (r.a.tipo === 'foto' || r.a.tipo === 'video') : tab === 'ficheiros' ? r.a && (r.a.tipo === 'ficheiro' || r.a.tipo === 'voz') : !!r.link));
   return (
-    <Screen title="Fotografias e ficheiros" subtitle={typeof params.title === 'string' ? params.title : undefined}>
+    <Screen title={tChat('definicoesui.fotografias_ficheiros')} subtitle={typeof params.title === 'string' ? params.title : undefined}>
       <Chips>
-        <Chip label="Fotografias e vídeos" active={tab === 'media'} onPress={() => setTab('media')} />
-        <Chip label="Ficheiros e voz" active={tab === 'ficheiros'} onPress={() => setTab('ficheiros')} />
-        <Chip label="Ligações" active={tab === 'ligacoes'} onPress={() => setTab('ligacoes')} />
+        <Chip label={tChat('definicoesui.fotografias_videos')} active={tab === 'media'} onPress={() => setTab('media')} />
+        <Chip label={tChat('definicoesui.ficheiros_voz')} active={tab === 'ficheiros'} onPress={() => setTab('ficheiros')} />
+        <Chip label={tChat('definicoesui.ligacoes')} active={tab === 'ligacoes'} onPress={() => setTab('ligacoes')} />
       </Chips>
       {!!err && <T size={13}>{err}</T>}
-      {rows === null ? <Loading /> : list.length === 0 ? <EmptyState title="Nada aqui" hint="Aparece o que foi decifrado neste telefone." /> : tab === 'media' ? (
+      {rows === null ? <Loading /> : list.length === 0 ? <EmptyState title={tChat('definicoesui.nada_aqui')} hint={tChat('definicoesui.aparece_foi_decifrado_neste')} /> : tab === 'media' ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
           {list.map((r) => <GalleryTile key={r.key} a={r.a!} conversationId={id} onOpen={(uri) => setOpen({ a: r.a!, uri })} onError={setErr} />)}
         </View>
@@ -251,12 +253,12 @@ export function GalleryScreen({ params }: ScreenProps) {
         <Card>
           {list.map((r) => r.link
             ? <Row key={r.key} title={r.link} subtitle={quando(new Date(r.at).toISOString())} onPress={() => openInside(r.link!)} />
-            : <Row key={r.key} title={r.a!.nome ?? (r.a!.tipo === 'voz' ? 'Nota de voz' : 'Ficheiro')} subtitle={`${formatBytes(r.a!.tam)}, ${quando(new Date(r.at).toISOString())}`} onPress={async () => { try { openInside(await downloadAttachment(r.a!, id)); } catch (e) { setErr(msgOf(e, 'Não foi possível abrir.')); } }} />)}
+            : <Row key={r.key} title={r.a!.nome ?? (r.a!.tipo === 'voz' ? tChat('definicoesui.nota_voz') : tChat('definicoesui.ficheiro'))} subtitle={`${formatBytes(r.a!.tam)}, ${quando(new Date(r.at).toISOString())}`} onPress={async () => { try { openInside(await downloadAttachment(r.a!, id)); } catch (e) { setErr(msgOf(e, 'Não foi possível abrir.')); } }} />)}
         </Card>
       )}
       <Sheet visible={!!open} onClose={() => setOpen(null)} maxWidth={900}>
         {open && open.a.tipo === 'foto' && <Image source={{ uri: open.uri }} style={{ width: '100%', aspectRatio: open.a.w && open.a.h ? open.a.w / open.a.h : 1, borderRadius: 12 }} resizeMode="contain" />}
-        {open && open.a.tipo === 'video' && <Button label="Abrir vídeo" onPress={() => openInside(open.uri)} />}
+        {open && open.a.tipo === 'video' && <Button label={tChat('definicoesui.abrir_video')} onPress={() => openInside(open.uri)} />}
       </Sheet>
       <View style={{ height: 1, backgroundColor: theme.line, opacity: 0 }} />
     </Screen>
@@ -269,10 +271,10 @@ function GalleryTile({ a, conversationId, onOpen, onError }: { a: Attachment; co
   useEffect(() => { localCopy(a).then(setUri); }, [a.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Pressable onPress={async () => { try { const u = uri ?? (await downloadAttachment(a, conversationId)); setUri(u); onOpen(u); } catch (e) { onError(msgOf(e, 'Não foi possível abrir.')); } }}
-      accessibilityRole="imagebutton" accessibilityLabel={a.tipo === 'video' ? 'Vídeo' : 'Fotografia'}
+      accessibilityRole="imagebutton" accessibilityLabel={a.tipo === 'video' ? tChat('definicoesui.video') : tChat('definicoesui.fotografia')}
       style={{ width: '32%', aspectRatio: 1, borderRadius: 8, overflow: 'hidden', backgroundColor: theme.card, alignItems: 'center', justifyContent: 'center' }}>
       {uri && a.tipo === 'foto' ? <Image source={{ uri }} style={StyleSheet.absoluteFill} /> : a.mini ? <Image source={{ uri: `data:image/jpeg;base64,${a.mini}` }} style={StyleSheet.absoluteFill} blurRadius={6} /> : null}
-      {(!uri || a.tipo === 'video') && <T size={11} muted>{a.tipo === 'video' ? 'Vídeo' : 'Descarregar'}</T>}
+      {(!uri || a.tipo === 'video') && <T size={11} muted>{a.tipo === 'video' ? tChat('definicoesui.video') : tChat('definicoesui.descarregar')}</T>}
     </Pressable>
   );
 }
@@ -303,11 +305,11 @@ export function ContactScreen({ params }: ScreenProps) {
         <Dot size={28}>{name}</Dot>
       </View>
       <Card>
-        <Row title="Número de segurança" subtitle="Compare ao vivo para confirmar que fala com a pessoa certa" onPress={() => go('chat', 'safety', { userId, name })} />
-        <Row title="Fotografias e ficheiros" subtitle={count === null ? undefined : `${count} neste telefone`} onPress={() => go('chat', 'gallery', { id: conversationId, title: name })} />
-        <Row title="Silenciar" subtitle={isMuted(p) ? `Até ${new Date(p!.silenciadaAte!).toLocaleString('pt-PT')}` : 'Notificações ligadas'} onPress={() => setChatPrefs(myId, conversationId, { silenciadaAte: isMuted(p) ? null : Date.now() + (MUTE_OPTIONS[0].ms ?? 0) })} />
-        <Row title={p?.cofre ? 'Tirar do Cofre' : 'Mover para o Cofre'} onPress={() => setChatPrefs(myId, conversationId, { cofre: !p?.cofre })} />
-        <Row title="Tema da conversa" subtitle={temaPorId(p?.tema)?.nome ?? 'O do FDAIE'} onPress={() => go('chat', 'conversation', { id: conversationId })} />
+        <Row title={tChat('definicoesui.numero_seguranca')} subtitle={tChat('definicoesui.compare_ao_vivo_confirmar')} onPress={() => go('chat', 'safety', { userId, name })} />
+        <Row title={tChat('definicoesui.fotografias_ficheiros')} subtitle={count === null ? undefined : tChat('definicoesui.neste_telefone', { count })} onPress={() => go('chat', 'gallery', { id: conversationId, title: name })} />
+        <Row title={tChat('definicoesui.silenciar')} subtitle={isMuted(p) ? tChat('definicoesui.ate', { v: formatDateTime(new Date(p!.silenciadaAte!), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) }) : tChat('definicoesui.notificacoes_ligadas')} onPress={() => setChatPrefs(myId, conversationId, { silenciadaAte: isMuted(p) ? null : Date.now() + (MUTE_OPTIONS[0].ms ?? 0) })} />
+        <Row title={p?.cofre ? tChat('definicoesui.tirar_cofre') : tChat('definicoesui.mover_cofre')} onPress={() => setChatPrefs(myId, conversationId, { cofre: !p?.cofre })} />
+        <Row title={tChat('definicoesui.tema_conversa')} subtitle={temaPorId(p?.tema)?.nome ?? tChat('definicoesui.fdaie')} onPress={() => go('chat', 'conversation', { id: conversationId })} />
       </Card>
     </Screen>
   );
@@ -329,16 +331,16 @@ export function IntroScreen() {
     </View>
   );
   return (
-    <Screen title="As suas conversas">
-      <Dot size={30}>Só quem conversa lê.</Dot>
-      <CifraNote texto={avisoSemCifra(e2e.status)} detalhe={AVISO_SEM_CIFRA_DETALHE} />
+    <Screen title={tChat('definicoesui.suas_conversas')}>
+      <Dot size={30}>{tChat('definicoesui.so_quem_conversa_le')}</Dot>
+      <CifraNote texto={avisoSemCifra(e2e.status)} detalhe={AVISO_SEM_CIFRA_DETALHE()} />
       <View style={{ gap: 20, marginTop: 8 }}>
         <Item n="1" t="Cifradas no telefone" d="Cada mensagem, fotografia, nota de voz, reacção ou voto é cifrado no seu telefone antes de sair. O servidor guarda apenas texto cifrado." />
         <Item n="2" t="Chaves que mudam a cada mensagem" d="Com a catraca dupla, cada mensagem usa uma chave nova que é apagada depois de usada. Mesmo que alguém roube o telefone amanhã, não lê o que já passou." />
         <Item n="3" t="Confirme com quem fala" d="O número de segurança compara-se ao vivo. Se a chave de alguém mudar, a app avisa antes de enviar." />
         <Item n="4" t="O que o servidor ainda sabe" d="Quem fala com quem, quando, e o tamanho aproximado. Não sabe o conteúdo nem o tipo de mensagem." />
       </View>
-      <Button label="Percebi" onPress={done} />
+      <Button label={tChat('definicoesui.percebi')} onPress={done} />
     </Screen>
   );
 }

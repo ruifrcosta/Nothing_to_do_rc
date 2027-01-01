@@ -462,6 +462,7 @@ function CorreioCard() {
 
 registerModule({
   id: 'mail',
+  en: { title: "Mail", tagline: "Your mail, with your own accounts" },
   title: 'Correio',
   glyph: '@',
   tagline: 'O seu correio, com as suas contas',

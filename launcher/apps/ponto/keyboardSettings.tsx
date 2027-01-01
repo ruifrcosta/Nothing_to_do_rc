@@ -8,15 +8,16 @@ import {
   DEFAULT_KEYBOARD, KEYBOARD_THEMES, Keyboard, THEME_NOTHING, THEME_SYSTEM, applyKeyboard, keyboardState, normalizeKeyboardPrefs,
   type HapticStrength, type KeyHeight, type KeyboardPrefs, type KeyboardState, type KeyboardTheme, type SoundVolume,
 } from '@nothing/native/keyboard';
+import { tLauncher } from '../../i18n';
 
 const PREFS_KEY = 'keyboard:prefs';
-const HEIGHTS: [KeyHeight, string][] = [['minimo', 'Mínimo'], ['compacto', 'Compacto'], ['normal', 'Normal'], ['alto', 'Alto'], ['maximo', 'Máximo']];
-const HAPTICS: [HapticStrength, string][] = [['leve', 'Leve'], ['media', 'Média'], ['forte', 'Forte']];
-const VOLUMES: [SoundVolume, string][] = [['baixo', 'Baixo'], ['medio', 'Médio'], ['alto', 'Alto']];
+const HEIGHTS = (): [KeyHeight, string][] => ([['minimo', tLauncher('teclado.minimo')], ['compacto', tLauncher('teclado.compacto')], ['normal', tLauncher('teclado.normal')], ['alto', tLauncher('teclado.alto')], ['maximo', tLauncher('teclado.maximo')]]);
+const HAPTICS = (): [HapticStrength, string][] => ([['leve', tLauncher('teclado.leve')], ['media', tLauncher('teclado.media')], ['forte', tLauncher('teclado.forte')]]);
+const VOLUMES = (): [SoundVolume, string][] => ([['baixo', tLauncher('teclado.baixo')], ['medio', tLauncher('teclado.medio')], ['alto', tLauncher('teclado.alto')]]);
 
 /** Linha com um interruptor em forma de etiqueta (Ligado ou Desligado). */
 function Toggle({ title, subtitle, value, onChange }: { title: string; subtitle?: string; value: boolean; onChange: (v: boolean) => void }) {
-  return <Row title={title} subtitle={subtitle} right={<Chip label={value ? 'Ligado' : 'Desligado'} active={value} onPress={() => onChange(!value)} />} />;
+  return <Row title={title} subtitle={subtitle} right={<Chip label={value ? tLauncher('teclado.ligado') : tLauncher('teclado.desligado')} active={value} onPress={() => onChange(!value)} />} />;
 }
 
 /**
@@ -51,15 +52,15 @@ export function KeyboardSettings() {
   };
 
   const kb = Keyboard;
-  if (!kb) return <EmptyState title="Só no Android" hint="O teclado do NOTHING funciona na app instalada num telefone Android." />;
+  if (!kb) return <EmptyState title={tLauncher('teclado.so_android')} hint={tLauncher('teclado.teclado_nothing_funciona_app')} />;
 
-  const status = state.selected ? 'Activo e escolhido' : state.enabled ? 'Activo, falta escolhê-lo' : 'Ainda não está activo';
-  const pickTheme = (id: string, name: string) => { tap('select'); update({ theme: id }); setNote(`Tema ${name} escolhido. Abra um campo de texto para o ver.`); };
-  const clearWords = () => Alert.alert('Apagar palavras aprendidas?', 'O teclado esquece as palavras novas e as sequências que aprendeu consigo. A lista de palavras portuguesas fica.', [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: 'Apagar', style: 'destructive', onPress: () => { kb.clearLearnedWords?.(); refresh(); setNote('Palavras aprendidas apagadas.'); } },
+  const status = state.selected ? tLauncher('teclado.activo_escolhido') : state.enabled ? tLauncher('teclado.activo_falta_escolhe_lo') : tLauncher('teclado.ainda_nao_esta_activo');
+  const pickTheme = (id: string, name: string) => { tap('select'); update({ theme: id }); setNote(tLauncher('teclado.tema_escolhido_abra_campo', { name })); };
+  const clearWords = () => Alert.alert(tLauncher('teclado.apagar_palavras_aprendidas_2'), tLauncher('teclado.teclado_esquece_palavras_novas'), [
+    { text: tLauncher('teclado.cancelar'), style: 'cancel' },
+    { text: tLauncher('teclado.apagar'), style: 'destructive', onPress: () => { kb.clearLearnedWords?.(); refresh(); setNote(tLauncher('teclado.palavras_aprendidas_apagadas')); } },
   ]);
-  const clearClips = () => { kb.clearClipboardHistory?.(); refresh(); setNote('Histórico da área de transferência limpo.'); };
+  const clearClips = () => { kb.clearClipboardHistory?.(); refresh(); setNote(tLauncher('teclado.historico_area_transferencia_limpo')); };
   const oneHanded = state.oneHanded ?? 'off';
   const setOneHanded = (m: 'off' | 'left' | 'right') => { kb.setOneHanded?.(m); refresh(); };
 
@@ -69,39 +70,39 @@ export function KeyboardSettings() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <HairIcon id="keyboard" size={32} color={theme.ink} accent={theme.accent} play={status} />
           <View style={{ flex: 1 }}>
-            <Dot size={22}>Teclado NOTHING</Dot>
+            <Dot size={22}>{tLauncher('teclado.teclado_nothing')}</Dot>
             <T size={14} muted>{status}</T>
           </View>
         </View>
         {!state.selected && (
           <T size={14} style={{ marginTop: 12 }}>{state.enabled
-            ? 'Toque em Escolher e seleccione NOTHING na lista de teclados.'
-            : 'Definições do Android, Teclados, activar NOTHING. O Android mostra o mesmo aviso para todos os teclados: o teclado do NOTHING não usa a internet e não guarda o que escreve, só as palavras novas, no telefone.'}</T>
+            ? tLauncher('teclado.toque_escolher_seleccione_nothing')
+            : tLauncher('teclado.definicoes_android_teclados_activar')}</T>
         )}
         <View style={{ gap: 8, marginTop: 14 }}>
-          {!state.enabled && <Button kind="accent" label="Abrir definições de teclados" onPress={() => { if (!kb.openKeyboardSettings()) setNote('Não consegui abrir as definições. Abra Definições, Sistema, Teclados.'); }} />}
-          {state.enabled && !state.selected && <Button kind="accent" label="Escolher o teclado" onPress={() => kb.showKeyboardPicker()} />}
-          {state.enabled && state.selected && <Button kind="ghost" label="Mudar de teclado" onPress={() => kb.showKeyboardPicker()} />}
+          {!state.enabled && <Button kind="accent" label={tLauncher('teclado.abrir_definicoes_teclados')} onPress={() => { if (!kb.openKeyboardSettings()) setNote(tLauncher('teclado.nao_consegui_abrir_definicoes')); }} />}
+          {state.enabled && !state.selected && <Button kind="accent" label={tLauncher('teclado.escolher_teclado')} onPress={() => kb.showKeyboardPicker()} />}
+          {state.enabled && state.selected && <Button kind="ghost" label={tLauncher('teclado.mudar_teclado')} onPress={() => kb.showKeyboardPicker()} />}
         </View>
       </Card>
 
-      <SectionTitle>Experimentar</SectionTitle>
-      <Field label="Texto" value={trial} onChangeText={setTrial} placeholder="Olá, tudo bem?" helper={state.selected ? 'Está a usar o teclado NOTHING.' : 'Com o teclado NOTHING escolhido, aparece aqui.'} multiline autoCapitalize="sentences" />
-      <Field label="Email" value={trialMail} onChangeText={setTrialMail} placeholder="nome@exemplo.ao" keyboardType="email-address" autoCapitalize="none" helper="Teclas @ e .com" />
-      <Field label="Número" value={trialNumber} onChangeText={setTrialNumber} placeholder="923 000 000" keyboardType="phone-pad" helper="Teclado de telefone" />
+      <SectionTitle>{tLauncher('teclado.experimentar')}</SectionTitle>
+      <Field label={tLauncher('teclado.texto')} value={trial} onChangeText={setTrial} placeholder={tLauncher('teclado.ola_tudo_bem')} helper={state.selected ? tLauncher('teclado.esta_usar_teclado_nothing') : tLauncher('teclado.teclado_nothing_escolhido_aparece')} multiline autoCapitalize="sentences" />
+      <Field label={tLauncher('teclado.email')} value={trialMail} onChangeText={setTrialMail} placeholder="nome@exemplo.ao" keyboardType="email-address" autoCapitalize="none" helper={tLauncher('teclado.teclas')} />
+      <Field label={tLauncher('teclado.numero')} value={trialNumber} onChangeText={setTrialNumber} placeholder="923 000 000" keyboardType="phone-pad" helper={tLauncher('teclado.teclado_telefone')} />
 
-      <SectionTitle>Tema</SectionTitle>
+      <SectionTitle>{tLauncher('teclado.tema')}</SectionTitle>
       <Chips>
-        <Chip label="Segue o NOTHING" active={prefs.theme === THEME_NOTHING} onPress={() => pickTheme(THEME_NOTHING, 'do NOTHING')} />
-        {state.materialYou && <Chip label="Cores do sistema" active={prefs.theme === THEME_SYSTEM} onPress={() => pickTheme(THEME_SYSTEM, 'com as cores do sistema')} />}
+        <Chip label={tLauncher('teclado.segue_nothing')} active={prefs.theme === THEME_NOTHING} onPress={() => pickTheme(THEME_NOTHING, tLauncher('teclado.nothing'))} />
+        {state.materialYou && <Chip label={tLauncher('teclado.cores_sistema')} active={prefs.theme === THEME_SYSTEM} onPress={() => pickTheme(THEME_SYSTEM, tLauncher('teclado.cores_sistema_2'))} />}
       </Chips>
-      <T size={13} muted>Segue o NOTHING: escuro ou claro como a app, Enter na cor de destaque. Cores do sistema: as do Android 12 ou superior, tiradas do fundo do ecrã.</T>
+      <T size={13} muted>{tLauncher('teclado.segue_nothing_escuro_ou')}</T>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 4 }}>
         {KEYBOARD_THEMES.map((t, i) => {
           const on = prefs.theme === t.id;
           return (
             <Stagger key={t.id} index={i}>
-              <Pressable onPress={() => pickTheme(t.id, t.name)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Teclado ${t.name}${on ? ', escolhido' : ''}`}
+              <Pressable onPress={() => pickTheme(t.id, t.name)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={tLauncher('teclado.teclado', { tName: t.name, v: on ? tLauncher('teclado.escolhido') : '' })}
                 style={({ pressed }) => ({ width: 176, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
                 <View style={{ borderRadius: 20, overflow: 'hidden', borderWidth: on ? 2 : StyleSheet.hairlineWidth, borderColor: on ? theme.accent : theme.line }}>
                   <KeyboardPreview t={t} accent={t.accent ?? theme.accent} width={176} numberRow={prefs.numberRow} />
@@ -115,59 +116,59 @@ export function KeyboardSettings() {
       </ScrollView>
       {!!note && <T size={14} muted>{note}</T>}
 
-      <SectionTitle>Disposição</SectionTitle>
+      <SectionTitle>{tLauncher('teclado.disposicao')}</SectionTitle>
       <Chips>
-        <Chip label="Português" active={prefs.layout === 'pt'} onPress={() => update({ layout: 'pt' })} />
-        <Chip label="Inglês" active={prefs.layout === 'en'} onPress={() => update({ layout: 'en' })} />
+        <Chip label={tLauncher('teclado.portugues')} active={prefs.layout === 'pt'} onPress={() => update({ layout: 'pt' })} />
+        <Chip label={tLauncher('teclado.ingles')} active={prefs.layout === 'en'} onPress={() => update({ layout: 'en' })} />
       </Chips>
-      <T size={13} muted>Altura das teclas</T>
-      <Chips>{HEIGHTS.map(([k, label]) => <Chip key={k} label={label} active={prefs.height === k} onPress={() => update({ height: k })} />)}</Chips>
-      <T size={13} muted>Uma mão</T>
+      <T size={13} muted>{tLauncher('teclado.altura_teclas')}</T>
+      <Chips>{HEIGHTS().map(([k, label]) => <Chip key={k} label={label} active={prefs.height === k} onPress={() => update({ height: k })} />)}</Chips>
+      <T size={13} muted>{tLauncher('teclado.mao')}</T>
       <Chips>
-        <Chip label="Desligado" active={oneHanded === 'off'} onPress={() => setOneHanded('off')} />
-        <Chip label="Esquerda" active={oneHanded === 'left'} onPress={() => setOneHanded('left')} />
-        <Chip label="Direita" active={oneHanded === 'right'} onPress={() => setOneHanded('right')} />
+        <Chip label={tLauncher('teclado.desligado')} active={oneHanded === 'off'} onPress={() => setOneHanded('off')} />
+        <Chip label={tLauncher('teclado.esquerda')} active={oneHanded === 'left'} onPress={() => setOneHanded('left')} />
+        <Chip label={tLauncher('teclado.direita')} active={oneHanded === 'right'} onPress={() => setOneHanded('right')} />
       </Chips>
       <Card>
-        <Toggle title="Fila de números" subtitle="Números por cima das letras; sem ela, toque longo na primeira fila" value={prefs.numberRow} onChange={(v) => update({ numberRow: v })} />
-        <Toggle title="Barra de ferramentas" subtitle="Por cima das sugestões: área de transferência, emojis, teclas de cursor, voz, uma mão e definições. A seta fecha-a; os três pontos voltam a abri-la" value={prefs.toolbar} onChange={(v) => update({ toolbar: v })} />
-        <Toggle title="Letra matricial" subtitle="Letra de pontos no espaço e na faixa de sugestões" value={prefs.dotMatrix} onChange={(v) => update({ dotMatrix: v })} />
-        <Toggle title="Balão ao tocar" subtitle="Mostra a letra por cima do dedo" value={prefs.preview} onChange={(v) => update({ preview: v })} />
-        <Toggle title="Vibração" subtitle="Segue também a definição de vibração ao tocar do Android" value={prefs.haptic} onChange={(v) => update({ haptic: v })} />
-        {prefs.haptic && <Chips>{HAPTICS.map(([k, label]) => <Chip key={k} label={label} active={prefs.hapticStrength === k} onPress={() => update({ hapticStrength: k })} />)}</Chips>}
-        <Toggle title="Som das teclas" subtitle="Só com o telefone em modo normal, nunca em silêncio" value={prefs.sound} onChange={(v) => update({ sound: v })} />
-        {prefs.sound && <Chips>{VOLUMES.map(([k, label]) => <Chip key={k} label={label} active={prefs.soundVolume === k} onPress={() => update({ soundVolume: k })} />)}</Chips>}
+        <Toggle title={tLauncher('teclado.fila_numeros')} subtitle={tLauncher('teclado.numeros_cima_letras_sem')} value={prefs.numberRow} onChange={(v) => update({ numberRow: v })} />
+        <Toggle title={tLauncher('teclado.barra_ferramentas')} subtitle={tLauncher('teclado.cima_sugestoes_area_transferencia')} value={prefs.toolbar} onChange={(v) => update({ toolbar: v })} />
+        <Toggle title={tLauncher('teclado.letra_matricial')} subtitle={tLauncher('teclado.letra_pontos_espaco_faixa')} value={prefs.dotMatrix} onChange={(v) => update({ dotMatrix: v })} />
+        <Toggle title={tLauncher('teclado.balao_ao_tocar')} subtitle={tLauncher('teclado.mostra_letra_cima_dedo')} value={prefs.preview} onChange={(v) => update({ preview: v })} />
+        <Toggle title={tLauncher('teclado.vibracao')} subtitle={tLauncher('teclado.segue_tambem_definicao_vibracao')} value={prefs.haptic} onChange={(v) => update({ haptic: v })} />
+        {prefs.haptic && <Chips>{HAPTICS().map(([k, label]) => <Chip key={k} label={label} active={prefs.hapticStrength === k} onPress={() => update({ hapticStrength: k })} />)}</Chips>}
+        <Toggle title={tLauncher('teclado.som_teclas')} subtitle={tLauncher('teclado.so_telefone_modo_normal')} value={prefs.sound} onChange={(v) => update({ sound: v })} />
+        {prefs.sound && <Chips>{VOLUMES().map(([k, label]) => <Chip key={k} label={label} active={prefs.soundVolume === k} onPress={() => update({ soundVolume: k })} />)}</Chips>}
       </Card>
 
-      <SectionTitle>Deslize</SectionTitle>
+      <SectionTitle>{tLauncher('teclado.deslize')}</SectionTitle>
       <Card>
-        <Toggle title="Escrever a deslizar" subtitle="Passe o dedo pelas letras sem levantar; o espaço entre palavras é posto sozinho e o apagar tira a palavra inteira" value={prefs.glide} onChange={(v) => update({ glide: v })} />
-        {prefs.glide && <Toggle title="Rasto do dedo" subtitle="Linha fina que segue o dedo enquanto desliza" value={prefs.glideTrail} onChange={(v) => update({ glideTrail: v })} />}
+        <Toggle title={tLauncher('teclado.escrever_deslizar')} subtitle={tLauncher('teclado.passe_dedo_pelas_letras')} value={prefs.glide} onChange={(v) => update({ glide: v })} />
+        {prefs.glide && <Toggle title={tLauncher('teclado.rasto_dedo')} subtitle={tLauncher('teclado.linha_fina_segue_dedo')} value={prefs.glideTrail} onChange={(v) => update({ glideTrail: v })} />}
       </Card>
 
-      <SectionTitle>Escrita</SectionTitle>
+      <SectionTitle>{tLauncher('teclado.escrita')}</SectionTitle>
       <Card>
-        <Toggle title="Sugestões" subtitle="Faixa por cima das teclas com a palavra e a seguinte" value={prefs.suggestions} onChange={(v) => update({ suggestions: v })} />
-        <Toggle title="Correcção automática" subtitle="Corrige ao escrever espaço; toque no apagar logo a seguir para desfazer" value={prefs.autoCorrect} onChange={(v) => update({ autoCorrect: v })} />
-        <Toggle title="Maiúscula no início da frase" subtitle="Quando o campo o pede" value={prefs.autoCaps} onChange={(v) => update({ autoCaps: v })} />
-        <Toggle title="Ponto com dois espaços" value={prefs.doubleSpace} onChange={(v) => update({ doubleSpace: v })} />
-        <Toggle title="Pontuação inteligente" subtitle="Sem espaço antes de vírgula, ponto, ponto de exclamação e de interrogação; espaço depois" value={prefs.smartPunct} onChange={(v) => update({ smartPunct: v })} />
-        <Toggle title="Fechar aspas e parênteses" subtitle="Escreve o par e deixa o cursor no meio" value={prefs.autoPairs} onChange={(v) => update({ autoPairs: v })} />
-        <Toggle title="Emojis nas sugestões" subtitle="Para algumas palavras, como obrigado, parabéns ou café" value={prefs.emojiSuggest} onChange={(v) => update({ emojiSuggest: v })} />
-        <Toggle title="Deslizar no espaço move o cursor" value={prefs.spaceCursor} onChange={(v) => update({ spaceCursor: v })} />
-        <Toggle title="Deslizar no apagar apaga palavras" subtitle="Para a esquerda marca palavras; largue para apagar" value={prefs.deleteSwipe} onChange={(v) => update({ deleteSwipe: v })} />
+        <Toggle title={tLauncher('teclado.sugestoes')} subtitle={tLauncher('teclado.faixa_cima_teclas_palavra')} value={prefs.suggestions} onChange={(v) => update({ suggestions: v })} />
+        <Toggle title={tLauncher('teclado.correccao_automatica')} subtitle={tLauncher('teclado.corrige_ao_escrever_espaco')} value={prefs.autoCorrect} onChange={(v) => update({ autoCorrect: v })} />
+        <Toggle title={tLauncher('teclado.maiuscula_inicio_frase')} subtitle={tLauncher('teclado.quando_campo_pede')} value={prefs.autoCaps} onChange={(v) => update({ autoCaps: v })} />
+        <Toggle title={tLauncher('teclado.ponto_dois_espacos')} value={prefs.doubleSpace} onChange={(v) => update({ doubleSpace: v })} />
+        <Toggle title={tLauncher('teclado.pontuacao_inteligente')} subtitle={tLauncher('teclado.sem_espaco_antes_virgula')} value={prefs.smartPunct} onChange={(v) => update({ smartPunct: v })} />
+        <Toggle title={tLauncher('teclado.fechar_aspas_parenteses')} subtitle={tLauncher('teclado.escreve_par_deixa_cursor')} value={prefs.autoPairs} onChange={(v) => update({ autoPairs: v })} />
+        <Toggle title={tLauncher('teclado.emojis_nas_sugestoes')} subtitle={tLauncher('teclado.algumas_palavras_como_obrigado')} value={prefs.emojiSuggest} onChange={(v) => update({ emojiSuggest: v })} />
+        <Toggle title={tLauncher('teclado.deslizar_espaco_move_cursor')} value={prefs.spaceCursor} onChange={(v) => update({ spaceCursor: v })} />
+        <Toggle title={tLauncher('teclado.deslizar_apagar_apaga_palavras')} subtitle={tLauncher('teclado.esquerda_marca_palavras_largue')} value={prefs.deleteSwipe} onChange={(v) => update({ deleteSwipe: v })} />
       </Card>
-      <T size={13} muted>Acentos: toque sem largar em a, e, i, o, u, c, n ou s e deslize até ao acento. Maiúsculas: um toque na seta; dois toques seguidos fixam. Toque sem largar na vírgula abre os emojis. Toque sem largar no espaço muda de teclado. Abreviaturas como vc, tb ou obg mostram a palavra inteira na faixa.</T>
+      <T size={13} muted>{tLauncher('teclado.acentos_toque_sem_largar')}</T>
 
-      <SectionTitle>Privacidade</SectionTitle>
+      <SectionTitle>{tLauncher('teclado.privacidade')}</SectionTitle>
       <Card>
-        <Toggle title="Aprender palavras novas" subtitle={`Só no telefone, nunca em palavras-passe nem quando a app pede para não aprender. ${state.learnedWords} palavras aprendidas.`} value={prefs.learn} onChange={(v) => update({ learn: v })} />
-        <Toggle title="Aprender a palavra seguinte" subtitle={`Lembra as palavras que costuma escrever juntas, para as sugerir a seguir. ${state.learnedPairs ?? 0} pares aprendidos.`} value={prefs.learnPairs} onChange={(v) => update({ learnPairs: v })} />
-        <Row title="Apagar palavras aprendidas" subtitle="Esquece o que o teclado aprendeu consigo, palavras e pares" onPress={clearWords} />
-        <Toggle title="Histórico da área de transferência" subtitle="Guarda os textos copiados na última hora, só em memória; nunca palavras-passe" value={prefs.clipboard} onChange={(v) => update({ clipboard: v })} />
-        {prefs.clipboard && <Row title="Limpar o histórico" subtitle={`${state.clips} textos guardados`} onPress={clearClips} />}
+        <Toggle title={tLauncher('teclado.aprender_palavras_novas')} subtitle={tLauncher('teclado.so_telefone_nunca_palavras', { learnedWords: state.learnedWords })} value={prefs.learn} onChange={(v) => update({ learn: v })} />
+        <Toggle title={tLauncher('teclado.aprender_palavra_seguinte')} subtitle={tLauncher('teclado.lembra_palavras_costuma_escrever', { v: state.learnedPairs ?? 0 })} value={prefs.learnPairs} onChange={(v) => update({ learnPairs: v })} />
+        <Row title={tLauncher('teclado.apagar_palavras_aprendidas')} subtitle={tLauncher('teclado.esquece_teclado_aprendeu_consigo')} onPress={clearWords} />
+        <Toggle title={tLauncher('teclado.historico_area_transferencia')} subtitle={tLauncher('teclado.guarda_textos_copiados_ultima')} value={prefs.clipboard} onChange={(v) => update({ clipboard: v })} />
+        {prefs.clipboard && <Row title={tLauncher('teclado.limpar_historico')} subtitle={tLauncher('teclado.textos_guardados', { clips: state.clips })} onPress={clearClips} />}
       </Card>
-      <T size={13} muted>O teclado não tem acesso à internet e não regista o que escreve. As palavras aprendidas ficam num ficheiro privado da app, fora das cópias de segurança. A lista de palavras portuguesas vem do projecto FrequencyWords (CC BY-SA 4.0).</T>
+      <T size={13} muted>{tLauncher('teclado.teclado_nao_tem_acesso')}</T>
     </>
   );
 }
@@ -201,5 +202,5 @@ function KeyboardPreview({ t, accent, width, numberRow }: { t: KeyboardTheme; ac
 
 /** Ecrã próprio, aberto pelo botão de definições do teclado (nothingapp://m/ponto/teclado). */
 export function KeyboardScreen() {
-  return <Screen title="Teclado"><KeyboardSettings /></Screen>;
+  return <Screen title={tLauncher('teclado.teclado_2')}><KeyboardSettings /></Screen>;
 }

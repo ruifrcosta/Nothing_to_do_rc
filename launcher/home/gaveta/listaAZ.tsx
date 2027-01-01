@@ -8,6 +8,7 @@ import { Etiqueta } from '@nothing/ui/assinatura';
 import { IconFace, usePressScale } from '../../launcherUi';
 import { LETRAS, letraNaPosicao, letrasComApps, onda, seccaoMaisProxima, seccoes } from '../ecra/lista';
 import type { Entry } from '../drawer';
+import { tLauncher } from '../../i18n';
 
 /*
  * Lista de todas as apps de A a Z, com o índice de letras da beira (o mesmo efeito de onda e vibração do modo
@@ -43,7 +44,7 @@ const LinhaApp = memo(function LinhaApp({ e, sub, onAbrir, onMenu }: { e: Entry;
   const press = usePressScale(0.985);
   return (
     <Pressable onPress={() => onAbrir(e)} onLongPress={() => { tap('warn'); onMenu(e); }} onPressIn={press.pressIn} onPressOut={press.pressOut} delayLongPress={350}
-      accessibilityRole="button" accessibilityLabel={sub ? `${e.label}, ${sub}` : e.label} accessibilityHint="Toque sem largar para mais opções"
+      accessibilityRole="button" accessibilityLabel={sub ? `${e.label}, ${sub}` : e.label} accessibilityHint={tLauncher('gaveta_az.toque_sem_largar_mais')}
       style={{ height: ALT_APP, justifyContent: 'center' }}>
       <Animated.View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, transform: [{ scale: press.scale }] }}>
         <IconFace size={40} image={e.app?.icon} app={e.app ?? null} glyph={e.module?.glyph} moduleId={e.module?.id} label={e.label} accent={e.module?.id === 'assistant'} badge={e.kind === 'dup'} />
@@ -139,7 +140,7 @@ export function ListaAZ({ entradas, pesquisa, margem, onAbrir, onMenu, onVoltar,
       />
       {mostrarIndice && (
         <View {...indice.panHandlers} onLayout={(e) => { alturaIndice.current = Math.max(1, e.nativeEvent.layout.height); }}
-          accessibilityRole="adjustable" accessibilityLabel="Índice alfabético. Arraste para ir a uma letra"
+          accessibilityRole="adjustable" accessibilityLabel={tLauncher('gaveta_az.indice_alfabetico_arraste_ir')}
           style={{ position: 'absolute', right: 0, top: 8, bottom: insets.bottom + 24, width: 36, paddingRight: 8 }}>
           <View pointerEvents="none" style={{ flex: 1, justifyContent: 'space-between', alignItems: 'flex-end' }}>
             {LETRAS.map((l, i) => {

@@ -12,6 +12,7 @@ import { EASE_OUT, motionDuration, motionQuality } from '@nothing/ui/motion';
 import { Dot } from '@nothing/ui/componentes';
 import { getPageGrids, getPages, setPageGrids, setPages, validPages, type Placed } from './widgets';
 import type { GridId } from './ecra/grelha';
+import { tLauncher } from '../i18n';
 
 /*
  * Ambientes: várias configurações completas do ecrã inicial, guardadas com nome.
@@ -176,7 +177,7 @@ export function ProfileVeil() {
   }, [v]);
   if (name === null) return null;
   return (
-    <Animated.View pointerEvents="auto" accessibilityLiveRegion="polite" accessibilityLabel={`A mudar para o ambiente ${name}`}
+    <Animated.View pointerEvents="auto" accessibilityLiveRegion="polite" accessibilityLabel={tLauncher('perfis.mudar_ambiente', { name })}
       style={[StyleSheet.absoluteFill, { backgroundColor: theme.solid, opacity: v, alignItems: 'center', justifyContent: 'center', gap: 16 }]}>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {[0, 1, 2].map((i) => <View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === 2 ? theme.accent : theme.ink }} />)}
@@ -189,7 +190,7 @@ export function ProfileVeil() {
 // ---- operações
 
 export async function createProfile(name: string): Promise<Profile> {
-  const p: Profile = { id: newId(), name: name.trim() || 'Ambiente', setup: await captureSetup(), auto: null, at: Date.now() };
+  const p: Profile = { id: newId(), name: name.trim() || tLauncher('perfis.ambiente'), setup: await captureSetup(), auto: null, at: Date.now() };
   await commit([...(await getProfiles()), p], p.id);
   return p;
 }
@@ -241,9 +242,9 @@ export async function switchProfile(id: string): Promise<{ ok: boolean; skipped:
 
 const fmtH = (h: number) => `${Math.floor(h)}h${h % 1 ? '30' : ''}`;
 export function describeAuto(a: AutoRule | null) {
-  if (!a) return 'Só à mão';
-  const d = a.days === 'uteis' ? ', dias úteis' : a.days === 'fim' ? ', fim de semana' : '';
-  return `Das ${fmtH(a.from)} às ${fmtH(a.to)}${d}`;
+  if (!a) return tLauncher('perfis.so_mao');
+  const d = a.days === 'uteis' ? tLauncher('perfis.dias_uteis') : a.days === 'fim' ? tLauncher('perfis.fim_semana') : '';
+  return tLauncher('perfis.das_as', { v: fmtH(a.from), v2: fmtH(a.to), d });
 }
 const inWindow = (h: number, a: AutoRule) => (a.from <= a.to ? h >= a.from && h < a.to : h >= a.from || h < a.to);
 const length = (a: AutoRule) => (a.to - a.from + 24) % 24 || 24;

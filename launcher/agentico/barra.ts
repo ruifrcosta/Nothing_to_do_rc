@@ -5,6 +5,7 @@ import { planFast } from '@nothing/services/agente/runtime';
 import { rankTools } from '@nothing/services/agente/rank';
 import { fold } from '@nothing/services/agente/texto';
 import { actionTitle, riskText, toolLabel } from './pesquisa';
+import { tLauncher } from '../i18n';
 
 /*
  * Barra FDAIE do ecrã inicial: enquanto a pessoa escreve, junta o que pode fazer já (uma ferramenta que reconhece
@@ -115,7 +116,7 @@ export function barSuggestions(q: string, src: BarSources, limit = 8): BarItem[]
 
   for (const a of src.apps) {
     const s = nameScore(a.label, text);
-    if (s) items.push({ id: `app:${a.key}`, kind: 'app', score: 26 + s, title: a.label, subtitle: 'Abrir', appKey: a.key });
+    if (s) items.push({ id: `app:${a.key}`, kind: 'app', score: 26 + s, title: a.label, get subtitle() { return tLauncher('d_agentico_barra.abrir'); }, appKey: a.key });
   }
   for (const c of src.contacts) {
     const s = nameScore(c.name, text);
@@ -123,7 +124,7 @@ export function barSuggestions(q: string, src: BarSources, limit = 8): BarItem[]
   }
   for (const st of src.settings) {
     const s = Math.max(nameScore(st.title, text), fold(st.keywords).split(/[^a-z0-9]+/).some((w) => w.length >= 3 && w.startsWith(fold(text).trim())) ? 14 : 0);
-    if (s) items.push({ id: `definicao:${st.id}`, kind: 'definicao', score: 10 + s, title: st.title, subtitle: 'Definições', settingId: st.id });
+    if (s) items.push({ id: `definicao:${st.id}`, kind: 'definicao', score: 10 + s, title: st.title, get subtitle() { return tLauncher('d_agentico_barra.definicoes'); }, settingId: st.id });
   }
 
   const seen = new Set<string>();
@@ -133,7 +134,7 @@ export function barSuggestions(q: string, src: BarSources, limit = 8): BarItem[]
     .slice(0, Math.max(0, limit - 2));
   return [
     ...top,
-    { id: 'perguntar', kind: 'perguntar', score: 2, title: `Perguntar ao FDAIE`, subtitle: text, query: text },
-    { id: 'pesquisar', kind: 'pesquisar', score: 1, title: 'Procurar em tudo', subtitle: text, query: text },
+    { id: 'perguntar', kind: 'perguntar', score: 2, get title() { return tLauncher('d_agentico_barra.perguntar_ao_fdaie'); }, subtitle: text, query: text },
+    { id: 'pesquisar', kind: 'pesquisar', score: 1, get title() { return tLauncher('d_agentico_barra.procurar_tudo'); }, subtitle: text, query: text },
   ];
 }

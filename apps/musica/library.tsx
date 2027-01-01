@@ -13,6 +13,7 @@ import { Cover, fmt, Hero, MediaRow, NowDot, PlayButton } from '@nothing/service
 import { download, exportToMusic, removeDownload, useDownloads, withLocal } from './downloads';
 import { canDownload, distinctRecent } from '@nothing/core/playerLogic';
 import { deezerAlbum, deezerArtist, deezerChart, deezerChartKey, fullTrackQuery, getJamendoKey, jamendo, SAMPLE_LABEL, savedJamendoKey, setJamendoKey, type DzCard } from './sources';
+import { tMusica } from './i18n';
 
 /*
  * A minha música: favoritas, listas próprias e ouvidas recentemente, tudo guardado no telefone.
@@ -93,33 +94,33 @@ export function TrackActions({ track, onClose, listId, inQueue }: { track: Track
           <Dot size={22} numberOfLines={2}>{t.title}</Dot>
           <T size={14} muted numberOfLines={2}>{t.subtitle}</T>
           <View>
-            <MediaRow title={L.isFav(t.id) ? 'Tirar das favoritas' : 'Guardar nas favoritas'} onPress={() => { L.toggleFav(t); close(); }} />
-            {!isCurrent && !inQueue && <MediaRow title="Tocar a seguir" subtitle={player.track ? 'Depois da faixa que está a tocar' : undefined} onPress={() => { player.playNext(withLocal([t])[0]); close(); }} />}
-            {!isCurrent && !inQueue && !!player.track && <MediaRow title="Juntar ao fim da fila" onPress={() => { player.addToQueue(withLocal([t])[0]); close(); }} />}
-            {!!radioFrom && !t.id.startsWith('dz:') && t.kind === 'track' && <MediaRow title="Rádio a partir desta faixa" subtitle="Mais do mesmo artista e do mesmo estilo, sem fim" onPress={() => { close(); radioFrom?.(player, t); go('audio', 'player'); }} />}
+            <MediaRow title={L.isFav(t.id) ? tMusica('library.tirar_favoritas') : tMusica('library.guardar_nas_favoritas')} onPress={() => { L.toggleFav(t); close(); }} />
+            {!isCurrent && !inQueue && <MediaRow title={tMusica('library.tocar_seguir')} subtitle={player.track ? tMusica('library.depois_faixa_esta_tocar') : undefined} onPress={() => { player.playNext(withLocal([t])[0]); close(); }} />}
+            {!isCurrent && !inQueue && !!player.track && <MediaRow title={tMusica('library.juntar_ao_fim_fila')} onPress={() => { player.addToQueue(withLocal([t])[0]); close(); }} />}
+            {!!radioFrom && !t.id.startsWith('dz:') && t.kind === 'track' && <MediaRow title={tMusica('library.radio_partir_desta_faixa')} subtitle={tMusica('library.mais_mesmo_artista_mesmo')} onPress={() => { close(); radioFrom?.(player, t); go('audio', 'player'); }} />}
             {D.has(t.id) ? (
               <>
-                <MediaRow title="Exportar para a pasta Música" subtitle="Cópia numa pasta do telefone que escolher" onPress={() => { setMsg('A exportar.'); exportToMusic(t.id).then(() => setMsg('Cópia guardada na pasta escolhida.')).catch((e: any) => setMsg(e?.message ?? 'Não foi possível exportar.')); }} />
-                <MediaRow title="Apagar do telefone" subtitle="Tira a faixa transferida" onPress={() => { removeDownload(t.id); close(); }} />
+                <MediaRow title={tMusica('library.exportar_pasta_musica')} subtitle={tMusica('library.copia_numa_pasta_telefone')} onPress={() => { setMsg('A exportar.'); exportToMusic(t.id).then(() => setMsg('Cópia guardada na pasta escolhida.')).catch((e: any) => setMsg(e?.message ?? 'Não foi possível exportar.')); }} />
+                <MediaRow title={tMusica('library.apagar_telefone')} subtitle={tMusica('library.tira_faixa_transferida')} onPress={() => { removeDownload(t.id); close(); }} />
               </>
-            ) : canDownload(t) ? <MediaRow title={D.progress(t.id) !== undefined ? `A transferir, ${D.progress(t.id)}%` : 'Transferir para ouvir sem rede'} subtitle={t.licence ? `${t.licence}: pode guardar no telefone` : 'Licença livre: pode guardar no telefone'} onPress={() => fetchIt(t)} />
-              : !!t.licence && <MediaRow title="Só para ouvir" subtitle={`${t.licence}. A licença não deixa guardar esta faixa no telefone.`} />}
+            ) : canDownload(t) ? <MediaRow title={D.progress(t.id) !== undefined ? tMusica('library.transferir', { D: D.progress(t.id) }) : tMusica('library.transferir_ouvir_sem_rede')} subtitle={t.licence ? tMusica('library.pode_guardar_telefone', { licence: t.licence }) : tMusica('library.licenca_livre_pode_guardar')} onPress={() => fetchIt(t)} />
+              : !!t.licence && <MediaRow title={tMusica('library.so_ouvir')} subtitle={tMusica('library.licenca_nao_deixa_guardar', { licence: t.licence })} />}
             {!!t.attribution && <T size={13} muted>{t.attribution}</T>}
-            {t.id.startsWith('au:') && !!t.artistId && <MediaRow title={`Ver ${t.subtitle}`} subtitle="Faixas do artista no Audius" onPress={() => { close(); go('audio', 'artist', { id: t.artistId, name: t.subtitle }); }} />}
+            {t.id.startsWith('au:') && !!t.artistId && <MediaRow title={tMusica('library.ver', { subtitle: t.subtitle })} subtitle={tMusica('library.faixas_artista_audius')} onPress={() => { close(); go('audio', 'artist', { id: t.artistId, name: t.subtitle }); }} />}
             {t.id.startsWith('dz:') && (
-              <MediaRow title="Procurar a faixa completa numa fonte livre" subtitle="Audius e Jamendo, música publicada com autorização" onPress={() => { close(); go('audio', 'index', { tab: 'musica', musicaTerm: fullTrackQuery(t) }); }} />
+              <MediaRow title={tMusica('library.procurar_faixa_completa_numa')} subtitle={tMusica('library.audius_jamendo_musica_publicada')} onPress={() => { close(); go('audio', 'index', { tab: 'musica', musicaTerm: fullTrackQuery(t) }); }} />
             )}
-            {!!listId && <MediaRow title="Tirar desta lista" onPress={() => { L.removeFrom(listId, t.id); close(); }} />}
-            <MediaRow title="Juntar a uma lista nova" onPress={() => setNaming(true)} last={!L.lists.length} />
+            {!!listId && <MediaRow title={tMusica('library.tirar_desta_lista')} onPress={() => { L.removeFrom(listId, t.id); close(); }} />}
+            <MediaRow title={tMusica('library.juntar_lista_nova')} onPress={() => setNaming(true)} last={!L.lists.length} />
             {L.lists.filter((p) => p.id !== listId).map((p, i, arr) => (
-              <MediaRow key={p.id} title={`Juntar a ${p.name}`} subtitle={`${p.tracks.length} faixas`} last={i === arr.length - 1} onPress={() => { L.addTo(p.id, t); close(); }} />
+              <MediaRow key={p.id} title={tMusica('library.juntar', { pName: p.name })} subtitle={`${p.tracks.length} faixas`} last={i === arr.length - 1} onPress={() => { L.addTo(p.id, t); close(); }} />
             ))}
           </View>
           {!!msg && <T size={14} muted>{msg}</T>}
           {naming && (
             <View style={{ gap: 8 }}>
-              <Field value={name} onChangeText={setName} placeholder="Nome da lista" autoFocus onSubmitEditing={() => { L.createList(name, t); close(); }} />
-              <Button kind="accent" label="Criar lista" onPress={() => { L.createList(name, t); close(); }} />
+              <Field value={name} onChangeText={setName} placeholder={tMusica('library.nome_lista')} autoFocus onSubmitEditing={() => { L.createList(name, t); close(); }} />
+              <Button kind="accent" label={tMusica('library.criar_lista')} onPress={() => { L.createList(name, t); close(); }} />
             </View>
           )}
         </>
@@ -159,7 +160,7 @@ export function TrackRows({ tracks, numbered, listId }: { tracks: Track[]; numbe
             right={(
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 {now ? <NowDot /> : dur ? <T size={13} muted>{fmt(dur)}</T> : null}
-                <IconButton label={`Mais opções para ${t.title}`} onPress={() => setMenu(t)} size={40}><DotsGlyph /></IconButton>
+                <IconButton label={tMusica('library.mais_opcoes', { tTitle: t.title })} onPress={() => setMenu(t)} size={40}><DotsGlyph /></IconButton>
               </View>
             )}
             onPress={() => player.playQueue(withLocal(tracks), i)} onLongPress={() => setMenu(t)} />
@@ -184,7 +185,7 @@ function CardRows({ items, onOpen }: { items: DzCard[]; onOpen: (c: DzCard) => v
 
 type LibTab = 'favoritas' | 'listas' | 'transferidas' | 'historico';
 const LIB_TABS: { id: LibTab; label: string }[] = [
-  { id: 'favoritas', label: 'Favoritas' }, { id: 'listas', label: 'Listas' }, { id: 'transferidas', label: 'No telefone' }, { id: 'historico', label: 'Histórico' },
+  { id: 'favoritas', get label() { return tMusica('library.favoritas'); } }, { id: 'listas', get label() { return tMusica('library.listas'); } }, { id: 'transferidas', get label() { return tMusica('library.telefone_2'); } }, { id: 'historico', get label() { return tMusica('library.historico'); } },
 ];
 const mb = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1).replace('.', ',')} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`);
 
@@ -207,19 +208,19 @@ export function LibraryBody() {
       {!L.ready && <Loading />}
       {L.ready && tab === 'favoritas' && (L.favs.length ? (
         <>
-          <SectionTitle action={<Button kind="ghost" label="Tocar tudo" onPress={() => { player.playQueue(withLocal(L.favs), 0); go('audio', 'player'); }} />}>Favoritas</SectionTitle>
+          <SectionTitle action={<Button kind="ghost" label={tMusica('library.tocar_tudo')} onPress={() => { player.playQueue(withLocal(L.favs), 0); go('audio', 'player'); }} />}>{tMusica('library.favoritas')}</SectionTitle>
           <TrackRows tracks={L.favs} />
         </>
-      ) : <EmptyState title="Ainda sem favoritas" hint="No leitor, toque no círculo ao lado do título. Numa lista, toque nos três pontos da faixa." />)}
+      ) : <EmptyState title={tMusica('library.ainda_sem_favoritas')} hint={tMusica('library.leitor_toque_circulo_ao')} />)}
       {L.ready && tab === 'listas' && (
         <>
-          <SectionTitle action={<Button kind="ghost" label="Lista nova" onPress={() => setNaming(true)} />}>As suas listas</SectionTitle>
+          <SectionTitle action={<Button kind="ghost" label={tMusica('library.lista_nova')} onPress={() => setNaming(true)} />}>{tMusica('library.suas_listas')}</SectionTitle>
           {naming && (
             <View style={{ gap: 8 }}>
-              <Field value={name} onChangeText={setName} placeholder="Nome da lista" autoFocus onSubmitEditing={create} />
+              <Field value={name} onChangeText={setName} placeholder={tMusica('library.nome_lista')} autoFocus onSubmitEditing={create} />
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Button kind="accent" label="Criar" onPress={create} />
-                <Button kind="ghost" label="Cancelar" onPress={() => { setNaming(false); setName(''); }} />
+                <Button kind="accent" label={tMusica('library.criar')} onPress={create} />
+                <Button kind="ghost" label={tMusica('library.cancelar')} onPress={() => { setNaming(false); setName(''); }} />
               </View>
             </View>
           )}
@@ -230,31 +231,31 @@ export function LibraryBody() {
                   left={<Cover uri={p.tracks[0]?.artwork} seed={p.name} width={48} radius={12} />} onPress={() => go('audio', 'lista', { id: p.id })} />
               ))}
             </View>
-          ) : !naming && <EmptyState title="Ainda sem listas" hint="Crie uma lista e junte faixas a partir dos três pontos de cada faixa." action={{ label: 'Criar lista', onPress: () => setNaming(true) }} />}
+          ) : !naming && <EmptyState title={tMusica('library.ainda_sem_listas')} hint={tMusica('library.crie_lista_junte_faixas')} action={{ get label() { return tMusica('library.criar_lista'); }, onPress: () => setNaming(true) }} />}
         </>
       )}
       {L.ready && tab === 'transferidas' && (D.items.length ? (
         <>
-          <SectionTitle action={<Button kind="ghost" label="Tocar tudo" onPress={() => { player.playQueue(withLocal(D.items.map((d) => d.track)), 0); go('audio', 'player'); }} />}>
-            {D.totalBytes ? `No telefone, ${mb(D.totalBytes)}` : 'No telefone'}
+          <SectionTitle action={<Button kind="ghost" label={tMusica('library.tocar_tudo')} onPress={() => { player.playQueue(withLocal(D.items.map((d) => d.track)), 0); go('audio', 'player'); }} />}>
+            {D.totalBytes ? tMusica('library.telefone', { v: mb(D.totalBytes) }) : tMusica('library.telefone_2')}
           </SectionTitle>
-          <Button kind="ghost" label="Gerir transferências e espaço" onPress={() => go('audio', 'transferencias')} />
+          <Button kind="ghost" label={tMusica('library.gerir_transferencias_espaco')} onPress={() => go('audio', 'transferencias')} />
           <TrackRows tracks={D.items.map((d) => d.track)} />
         </>
-      ) : <EmptyState title="Nada transferido" hint="Faixas com licença livre (Creative Commons, domínio público, faixas que o artista deixou transferir e episódios de podcast) podem ficar no telefone. Use os três pontos da faixa e escolha Transferir." action={{ label: 'Abrir Transferências', onPress: () => go('audio', 'transferencias') }} />)}
+      ) : <EmptyState title={tMusica('library.nada_transferido')} hint={tMusica('library.faixas_licenca_livre_creative')} action={{ get label() { return tMusica('library.abrir_transferencias'); }, onPress: () => go('audio', 'transferencias') }} />)}
       {L.ready && tab === 'historico' && (recent.length ? (
         <>
-          <SectionTitle>Ouvidas recentemente</SectionTitle>
+          <SectionTitle>{tMusica('library.ouvidas_recentemente')}</SectionTitle>
           <TrackRows tracks={recent} />
         </>
-      ) : <EmptyState title="Nada ouvido ainda" hint="As faixas que ouvir aparecem aqui." />)}
-      <Attribution>Guardado apenas neste telefone.</Attribution>
+      ) : <EmptyState title={tMusica('library.nada_ouvido_ainda')} hint={tMusica('library.faixas_ouvir_aparecem_aqui')} />)}
+      <Attribution>{tMusica('library.guardado_apenas_neste_telefone')}</Attribution>
     </>
   );
 }
 
 export function LibraryScreen() {
-  return <Screen title="Biblioteca"><LibraryBody /></Screen>;
+  return <Screen title={tMusica('library.biblioteca')}><LibraryBody /></Screen>;
 }
 
 export function PlaylistLocalScreen({ params }: ScreenProps) {
@@ -265,23 +266,23 @@ export function PlaylistLocalScreen({ params }: ScreenProps) {
   const [renaming, setRenaming] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [name, setName] = useState('');
-  if (!L.ready) return <Screen title="Lista"><Loading /></Screen>;
-  if (!p) return <Screen title="Lista"><EmptyState title="Lista não encontrada" hint="Esta lista foi apagada." action={{ label: 'Voltar', onPress: back }} /></Screen>;
+  if (!L.ready) return <Screen title={tMusica('library.lista')}><Loading /></Screen>;
+  if (!p) return <Screen title={tMusica('library.lista')}><EmptyState title={tMusica('library.lista_nao_encontrada')} hint={tMusica('library.esta_lista_foi_apagada')} action={{ get label() { return tMusica('library.voltar'); }, onPress: back }} /></Screen>;
   return (
-    <Screen title="Lista">
+    <Screen title={tMusica('library.lista')}>
       <Hero label={`${p.tracks.length} faixas`} title={p.name} art={<Cover uri={p.tracks[0]?.artwork} seed={p.name} width={112} radius={20} />}>
-        {p.tracks.length > 0 && <PlayButton playing={false} label="Tocar a lista" onPress={() => { player.playQueue(withLocal(p.tracks), 0); go('audio', 'player'); }} />}
-        <Button kind="ghost" label="Mudar o nome" onPress={() => { setName(p.name); setRenaming(true); }} />
-        {confirm ? <Button kind="accent" label="Confirmar: apagar" onPress={() => { L.deleteList(p.id); back(); }} />
-          : <Button kind="ghost" label="Apagar a lista" onPress={() => setConfirm(true)} />}
+        {p.tracks.length > 0 && <PlayButton playing={false} label={tMusica('library.tocar_lista')} onPress={() => { player.playQueue(withLocal(p.tracks), 0); go('audio', 'player'); }} />}
+        <Button kind="ghost" label={tMusica('library.mudar_nome')} onPress={() => { setName(p.name); setRenaming(true); }} />
+        {confirm ? <Button kind="accent" label={tMusica('library.confirmar_apagar')} onPress={() => { L.deleteList(p.id); back(); }} />
+          : <Button kind="ghost" label={tMusica('library.apagar_lista')} onPress={() => setConfirm(true)} />}
       </Hero>
       {renaming && (
         <View style={{ gap: 8 }}>
-          <Field value={name} onChangeText={setName} placeholder="Nome da lista" autoFocus />
-          <Button kind="accent" label="Guardar o nome" onPress={() => { L.renameList(p.id, name); setRenaming(false); }} />
+          <Field value={name} onChangeText={setName} placeholder={tMusica('library.nome_lista')} autoFocus />
+          <Button kind="accent" label={tMusica('library.guardar_nome')} onPress={() => { L.renameList(p.id, name); setRenaming(false); }} />
         </View>
       )}
-      {p.tracks.length ? <TrackRows tracks={p.tracks} numbered listId={p.id} /> : <EmptyState title="Lista vazia" hint="Junte faixas a partir dos três pontos ao lado de cada faixa." />}
+      {p.tracks.length ? <TrackRows tracks={p.tracks} numbered listId={p.id} /> : <EmptyState title={tMusica('library.lista_vazia')} hint={tMusica('library.junte_faixas_partir_tres')} />}
     </Screen>
   );
 }
@@ -292,22 +293,22 @@ export function TopsScreen() {
   const { go } = useNav();
   const r = useResource({ load: deezerChart, cacheUrl: deezerChartKey });
   return (
-    <Screen title="Tops do momento" onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
-      <T size={14} muted>{`As faixas do Deezer tocam como ${SAMPLE_LABEL.toLowerCase()}. Para ouvir a faixa inteira, use os três pontos e procure-a numa fonte livre, ou abra o Deezer.`}</T>
+    <Screen title={tMusica('library.tops_momento')} onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
+      <T size={14} muted>{tMusica('library.faixas_deezer_tocam_como', { SAMPLE_LABEL: SAMPLE_LABEL().toLowerCase() })}</T>
       <SourceNote source={r.source} error={r.error} onRetry={r.reload} />
-      {r.status === 'loading' && !r.data && <Loading label="A carregar os tops" />}
-      {r.status === 'error' && <ErrorState message={`${r.error ?? 'O Deezer não respondeu.'} Tente de novo.`} onRetry={r.reload} />}
+      {r.status === 'loading' && !r.data && <Loading label={tMusica('library.carregar_tops')} />}
+      {r.status === 'error' && <ErrorState message={tMusica('library.tente_novo', { v: r.error ?? tMusica('library.deezer_nao_respondeu') })} onRetry={r.reload} />}
       {r.data && (
         <>
-          <SectionTitle>Faixas</SectionTitle>
-          {r.data.tracks.length ? <TrackRows tracks={r.data.tracks} numbered /> : <T size={14} muted>Sem faixas de momento.</T>}
-          <SectionTitle>Álbuns</SectionTitle>
+          <SectionTitle>{tMusica('library.faixas')}</SectionTitle>
+          {r.data.tracks.length ? <TrackRows tracks={r.data.tracks} numbered /> : <T size={14} muted>{tMusica('library.sem_faixas_momento')}</T>}
+          <SectionTitle>{tMusica('library.albuns')}</SectionTitle>
           <CardRows items={r.data.albums} onOpen={(c) => go('audio', 'dzalbum', { id: c.id, title: c.title })} />
-          <SectionTitle>Artistas</SectionTitle>
+          <SectionTitle>{tMusica('library.artistas')}</SectionTitle>
           <CardRows items={r.data.artists} onOpen={(c) => go('audio', 'dzartist', { id: c.id, name: c.title })} />
         </>
       )}
-      <Attribution>Dados e amostras: Deezer.</Attribution>
+      <Attribution>{tMusica('library.dados_amostras_deezer')}</Attribution>
     </Screen>
   );
 }
@@ -318,25 +319,25 @@ export function DzArtistScreen({ params }: ScreenProps) {
   const id = String(params.id ?? '');
   const r = useResource({ load: () => deezerArtist(id), deps: [id], enabled: !!id });
   return (
-    <Screen title="Artista" onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
-      {r.status === 'loading' && !r.data && <Loading label="A abrir o artista" />}
-      {r.status === 'error' && <ErrorState message={`${r.error ?? 'O Deezer não respondeu.'} Tente de novo.`} onRetry={r.reload} />}
+    <Screen title={tMusica('library.artista')} onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
+      {r.status === 'loading' && !r.data && <Loading label={tMusica('library.abrir_artista')} />}
+      {r.status === 'error' && <ErrorState message={tMusica('library.tente_novo', { v: r.error ?? tMusica('library.deezer_nao_respondeu') })} onRetry={r.reload} />}
       {r.data && (
         <>
-          <Hero label="Artista" title={r.data.name} subtitle={SAMPLE_LABEL} art={<Cover uri={r.data.artwork} seed={r.data.name} width={112} radius={56} />}>
-            <Button kind="ghost" label="Procurar em fontes livres" onPress={() => go('audio', 'index', { tab: 'musica', musicaTerm: r.data!.name })} />
-            <Button kind="ghost" label="Discografia completa" onPress={() => go('audio', 'mbartist', { name: r.data!.name })} />
-            {!!r.data.link && <Button kind="ghost" label="Ver a página no Deezer" onPress={() => openExternal({ appId: 'none', webUrl: r.data!.link! })} />}
+          <Hero label={tMusica('library.artista')} title={r.data.name} subtitle={SAMPLE_LABEL()} art={<Cover uri={r.data.artwork} seed={r.data.name} width={112} radius={56} />}>
+            <Button kind="ghost" label={tMusica('library.procurar_fontes_livres')} onPress={() => go('audio', 'index', { tab: 'musica', musicaTerm: r.data!.name })} />
+            <Button kind="ghost" label={tMusica('library.discografia_completa')} onPress={() => go('audio', 'mbartist', { name: r.data!.name })} />
+            {!!r.data.link && <Button kind="ghost" label={tMusica('library.ver_pagina_deezer')} onPress={() => openExternal({ appId: 'none', webUrl: r.data!.link! })} />}
           </Hero>
-          <SectionTitle>Mais ouvidas</SectionTitle>
-          {r.data.top.length ? <TrackRows tracks={r.data.top} numbered /> : <T size={14} muted>Sem amostras disponíveis.</T>}
+          <SectionTitle>{tMusica('library.mais_ouvidas')}</SectionTitle>
+          {r.data.top.length ? <TrackRows tracks={r.data.top} numbered /> : <T size={14} muted>{tMusica('library.sem_amostras_disponiveis')}</T>}
           {r.data.albums.length > 0 && (
             <>
-              <SectionTitle>Álbuns, os mais recentes primeiro</SectionTitle>
+              <SectionTitle>{tMusica('library.albuns_mais_recentes_primeiro')}</SectionTitle>
               <CardRows items={r.data.albums} onOpen={(c) => go('audio', 'dzalbum', { id: c.id, title: c.title })} />
             </>
           )}
-          <Attribution>Dados e amostras: Deezer.</Attribution>
+          <Attribution>{tMusica('library.dados_amostras_deezer')}</Attribution>
         </>
       )}
     </Screen>
@@ -349,17 +350,17 @@ export function DzAlbumScreen({ params }: ScreenProps) {
   const id = String(params.id ?? '');
   const r = useResource({ load: () => deezerAlbum(id), deps: [id], enabled: !!id });
   return (
-    <Screen title="Álbum" onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
-      {r.status === 'loading' && !r.data && <Loading label="A abrir o álbum" />}
-      {r.status === 'error' && <ErrorState message={`${r.error ?? 'O Deezer não respondeu.'} Tente de novo.`} onRetry={r.reload} />}
+    <Screen title={tMusica('library.album')} onRefresh={r.reload} refreshing={r.status === 'loading' && !!r.data}>
+      {r.status === 'loading' && !r.data && <Loading label={tMusica('library.abrir_album')} />}
+      {r.status === 'error' && <ErrorState message={tMusica('library.tente_novo', { v: r.error ?? tMusica('library.deezer_nao_respondeu') })} onRetry={r.reload} />}
       {r.data && (
         <>
-          <Hero label={[r.data.year, SAMPLE_LABEL].filter(Boolean).join(', ')} title={r.data.title} subtitle={r.data.artist} art={<Cover uri={r.data.artwork} seed={r.data.title} width={112} radius={20} />}>
-            <Button kind="ghost" label="Ficha completa" onPress={() => go('audio', 'mbalbum', { title: r.data!.title, artist: r.data!.artist })} />
-            {!!r.data.link && <Button kind="ghost" label="Ver a página no Deezer" onPress={() => openExternal({ appId: 'none', webUrl: r.data!.link! })} />}
+          <Hero label={[r.data.year, SAMPLE_LABEL()].filter(Boolean).join(', ')} title={r.data.title} subtitle={r.data.artist} art={<Cover uri={r.data.artwork} seed={r.data.title} width={112} radius={20} />}>
+            <Button kind="ghost" label={tMusica('library.ficha_completa')} onPress={() => go('audio', 'mbalbum', { title: r.data!.title, artist: r.data!.artist })} />
+            {!!r.data.link && <Button kind="ghost" label={tMusica('library.ver_pagina_deezer')} onPress={() => openExternal({ appId: 'none', webUrl: r.data!.link! })} />}
           </Hero>
-          {r.data.tracks.length ? <TrackRows tracks={r.data.tracks} numbered /> : <EmptyState title="Sem amostras" hint="Este álbum não tem amostras disponíveis." />}
-          <Attribution>Dados e amostras: Deezer.</Attribution>
+          {r.data.tracks.length ? <TrackRows tracks={r.data.tracks} numbered /> : <EmptyState title={tMusica('library.sem_amostras')} hint={tMusica('library.este_album_nao_tem')} />}
+          <Attribution>{tMusica('library.dados_amostras_deezer')}</Attribution>
         </>
       )}
     </Screen>
@@ -388,14 +389,14 @@ export function AudioSettingsScreen() {
   };
   const remove = async () => { await setJamendoKey(''); setKey(''); setSaved(''); setMsg(await getJamendoKey() ? 'Chave apagada. Fica a chave da própria app.' : 'Chave apagada do telefone.'); };
   return (
-    <Screen title="Definições" subtitle="Música">
-      <SectionTitle>Jamendo, opcional</SectionTitle>
-      <T size={14} muted>O Jamendo tem música completa com licença Creative Commons. Para o usar, crie uma conta de programador gratuita no Jamendo e cole aqui o identificador de cliente. Fica só neste telefone.</T>
-      <Field value={key} onChangeText={setKey} placeholder="Identificador de cliente do Jamendo" autoCapitalize="none" autoCorrect={false} />
+    <Screen title={tMusica('library.definicoes')} subtitle={tMusica('library.musica')}>
+      <SectionTitle>{tMusica('library.jamendo_opcional')}</SectionTitle>
+      <T size={14} muted>{tMusica('library.jamendo_tem_musica_completa')}</T>
+      <Field value={key} onChangeText={setKey} placeholder={tMusica('library.identificador_cliente_jamendo')} autoCapitalize="none" autoCorrect={false} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Button kind="accent" label={busy ? 'A confirmar' : 'Confirmar e guardar'} disabled={!key.trim() || busy} onPress={check} />
-        {!!saved && <Button kind="ghost" label="Apagar a chave" onPress={remove} />}
-        <Button kind="ghost" label="Pedir uma chave no Jamendo" onPress={() => openExternal({ appId: 'none', webUrl: 'https://devportal.jamendo.com/' })} />
+        <Button kind="accent" label={busy ? tMusica('library.confirmar') : tMusica('library.confirmar_guardar')} disabled={!key.trim() || busy} onPress={check} />
+        {!!saved && <Button kind="ghost" label={tMusica('library.apagar_chave')} onPress={remove} />}
+        <Button kind="ghost" label={tMusica('library.pedir_chave_jamendo')} onPress={() => openExternal({ appId: 'none', webUrl: 'https://devportal.jamendo.com/' })} />
       </View>
       {!!msg && <T size={14} muted>{msg}</T>}
       <LastfmKeyCard />

@@ -4,7 +4,7 @@ import { load, save } from '@nothing/core/storage';
 import { SOLO } from '@nothing/core/solo';
 import {
   EMPTY_MEMORY, NO_FACTS, health, itemsFor, needsForApp, normalizeMemory, statesFor,
-  type Facts, type Health, type ItemState, type Memory, type SetupId, type StatusInput,
+  type Facts, type Health, type ItemState, type Memory, type SetupId, type StatusInput, type WizardStep,
 } from './logic';
 import { readSnapshot } from './native';
 
@@ -41,7 +41,7 @@ export function useMemory(): Memory {
 
 // ---- pedidos para abrir o assistente
 
-export type OpenRequest = { step: SetupId | null; at: number };
+export type OpenRequest = { step: WizardStep | null; at: number };
 const openSubs = new Set<(r: OpenRequest) => void>();
 let pending: OpenRequest | null = null;
 
@@ -49,7 +49,7 @@ let pending: OpenRequest | null = null;
  * Abre o assistente no passo pedido (ou no primeiro que falta). Usado pelos botões Configurar das funções
  * que precisam de uma autorização. Devolve false se o assistente não está montado (o chamador usa a alternativa).
  */
-export function openSetup(step: SetupId | null = null): boolean {
+export function openSetup(step: WizardStep | null = null): boolean {
   const r = { step, at: Date.now() };
   if (openSubs.size === 0) { pending = r; return false; }
   openSubs.forEach((f) => f(r));

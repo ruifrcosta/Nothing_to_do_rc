@@ -1,6 +1,7 @@
 package expo.modules.ponto.relogio
 
 import android.app.Activity
+import expo.modules.ponto.Lingua
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -87,7 +88,7 @@ class AlarmActivity : Activity() {
         }
         root.addView(clock, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         val label = TextView(this).apply {
-            text = if (info.kind == AlarmService.KIND_TIMER) "${info.label}, o tempo terminou" else info.label
+            text = if (info.kind == AlarmService.KIND_TIMER) Lingua.s(this@AlarmActivity, R.string.relogio_tempo_terminou_de, info.label) else info.label
             textSize = 20f
             setTextColor(Color.parseColor("#BDBDBD"))
             gravity = Gravity.CENTER
@@ -95,13 +96,13 @@ class AlarmActivity : Activity() {
         root.addView(label, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12f).toInt() })
         root.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
         if (info.canSnooze) {
-            root.addView(pill("Adiar ${info.snoozeMin} minutos", false) { AlarmService.command(this, AlarmService.ACTION_SNOOZE) },
+            root.addView(pill(Lingua.s(this, R.string.relogio_adiar_minutos, info.snoozeMin), false) { AlarmService.command(this, AlarmService.ACTION_SNOOZE) },
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(14f).toInt() })
         } else if (info.kind == AlarmService.KIND_TIMER) {
-            root.addView(pill("Mais um minuto", false) { AlarmService.command(this, AlarmService.ACTION_TIMER_AGAIN) },
+            root.addView(pill(Lingua.s(this, R.string.relogio_mais_um_minuto), false) { AlarmService.command(this, AlarmService.ACTION_TIMER_AGAIN) },
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(14f).toInt() })
         }
-        root.addView(pill("Parar", true) { AlarmService.command(this, AlarmService.ACTION_DISMISS) },
+        root.addView(pill(Lingua.s(this, R.string.relogio_parar), true) { AlarmService.command(this, AlarmService.ACTION_DISMISS) },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         return root
     }

@@ -4,6 +4,7 @@ import { useTheme } from '@nothing/core/theme';
 import { Button, Chip, Chips, Sheet, T, tap, SwitchRow, Switch } from '@nothing/ui/componentes';
 import { Stepper } from '../wellbeing/charts';
 import { fmtWhen, stageMarks, validStart } from './logic';
+import { tSaude } from '../i18n';
 
 /*
  * Componentes próprios do Jejum: anel com as fases, interruptor com explicação, barra de progresso
@@ -101,17 +102,17 @@ export function StartTimeSheet({ visible, initial, title, onClose, onPick }: { v
     <Sheet visible={visible} onClose={onClose}>
       <T size={18} weight="600">{title}</T>
       <Chips>
-        <Chip label="Hoje" active={dayBack === 0} onPress={() => setDayBack(0)} />
-        <Chip label="Ontem" active={dayBack === 1} onPress={() => setDayBack(1)} />
+        <Chip label={tSaude('fasting_ui.hoje')} active={dayBack === 0} onPress={() => setDayBack(0)} />
+        <Chip label={tSaude('fasting_ui.ontem')} active={dayBack === 1} onPress={() => setDayBack(1)} />
       </Chips>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16, flexWrap: 'wrap', paddingVertical: 8 }}>
-        <Stepper value={hour} onChange={setHour} min={0} max={23} format={(v) => `${pad(v)} h`} label="Hora" />
-        <Stepper value={minute} onChange={setMinute} step={5} min={0} max={55} format={(v) => `${pad(v)} min`} label="Minutos" />
+        <Stepper value={hour} onChange={setHour} min={0} max={23} format={(v) => `${pad(v)} h`} label={tSaude('fasting_ui.hora')} />
+        <Stepper value={minute} onChange={setMinute} step={5} min={0} max={55} format={(v) => `${pad(v)} min`} label={tSaude('fasting_ui.minutos')} />
       </View>
-      <T size={14} muted>{error ?? `Início ${fmtWhen(value, now)}.`}</T>
+      <T size={14} muted>{error ?? tSaude('fasting_ui.inicio', { v: fmtWhen(value, now) })}</T>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button kind="ghost" label="Cancelar" onPress={onClose} style={{ flex: 1 }} />
-        <Button kind="accent" label="Guardar" disabled={!!error} onPress={() => { onPick(value); tap('success'); onClose(); }} style={{ flex: 1 }} />
+        <Button kind="ghost" label={tSaude('fasting_ui.cancelar')} onPress={onClose} style={{ flex: 1 }} />
+        <Button kind="accent" label={tSaude('fasting_ui.guardar')} disabled={!!error} onPress={() => { onPick(value); tap('success'); onClose(); }} style={{ flex: 1 }} />
       </View>
     </Sheet>
   );

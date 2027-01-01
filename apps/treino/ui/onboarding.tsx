@@ -12,6 +12,7 @@ import { LOCAL_LABEL, NIVEL_LABEL, OBJECTIVO_LABEL, type Local, type Nivel, type
 import { displayName } from '../store';
 import { BigButton, Choice, DotRow, Label, Seg } from './estilo';
 import { HealthNote, useStart } from './comum';
+import { tTreino } from '../i18n';
 
 const SUB: Record<Objectivo, string> = {
   hipertrofia: 'Ganhar músculo e forma', forca: 'Levantar mais, com técnica', perda: 'Gastar energia e manter o músculo', resistencia: 'Aguentar mais tempo',
@@ -44,22 +45,22 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     <View style={{ flex: 1, backgroundColor: theme.bg, paddingTop: insets.top }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, height: 60, gap: 12 }}>
         {step > 0 || !soloHome ? (
-          <IconButton label={step > 0 ? 'Pergunta anterior' : 'Voltar'} haptic="select" onPress={() => { if (step > 0) setStep(step - 1); else nav.back(); }}>
+          <IconButton label={step > 0 ? tTreino('ui_onboarding.pergunta_anterior') : tTreino('ui_onboarding.voltar')} haptic="select" onPress={() => { if (step > 0) setStep(step - 1); else nav.back(); }}>
             <BackGlyph color={theme.ink} />
           </IconButton>
         ) : <SoloSettingsButton />}
-        <View style={{ flex: 1, alignItems: 'center' }}><DotRow total={4} done={step + 1} size={8} label={`Passo ${step + 1} de 4`} /></View>
-        <Pressable onPress={skip} accessibilityRole="button" accessibilityLabel="Saltar as perguntas" hitSlop={12} style={{ minWidth: 44, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' }}><T size={14} muted>Saltar</T></Pressable>
+        <View style={{ flex: 1, alignItems: 'center' }}><DotRow total={4} done={step + 1} size={8} label={tTreino('ui_onboarding.passo_4', { v: step + 1 })} /></View>
+        <Pressable onPress={skip} accessibilityRole="button" accessibilityLabel={tTreino('ui_onboarding.saltar_perguntas')} hitSlop={12} style={{ minWidth: 44, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' }}><T size={14} muted>{tTreino('ui_onboarding.saltar')}</T></Pressable>
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 140 + insets.bottom, gap: 12 }}>
-        <Label style={{ marginTop: 8 }}>{step < 3 ? `Pergunta ${step + 1} de 3` : 'Proposta'}</Label>
+        <Label style={{ marginTop: 8 }}>{step < 3 ? tTreino('ui_onboarding.pergunta_3', { v: step + 1 }) : tTreino('ui_onboarding.proposta')}</Label>
         <Dot size={32} accessibilityRole="header">{titles[step]}</Dot>
         {step === 0 && OBJECTIVOS.map((o) => <Choice key={o} title={OBJECTIVO_LABEL[o]} sub={SUB[o]} on={p.objectivo === o} onPress={() => set({ objectivo: o })} />)}
         {step === 1 && (Object.keys(LOCAL_LABEL) as Local[]).map((l) => <Choice key={l} title={LOCAL_LABEL[l]} sub={LOCAL_SUB[l]} on={p.local === l} onPress={() => set({ local: l })} />)}
         {step === 2 && (
           <View style={{ gap: 24, marginTop: 8 }}>
             <View style={{ gap: 12 }}>
-              <Label>Dias por semana</Label>
+              <Label>{tTreino('ui_onboarding.dias_semana')}</Label>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 {[1, 2, 3, 4, 5, 6].map((d) => (
                   <Pressable key={d} onPress={() => { tap('select'); set({ dias: d }); }} accessibilityRole="radio" accessibilityState={{ checked: p.dias === d }} accessibilityLabel={`${d} dias`}
@@ -70,11 +71,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
               </View>
             </View>
             <View style={{ gap: 12 }}>
-              <Label>Tempo por treino</Label>
-              <Seg value={String(p.minutos) as '30' | '45' | '60' | '75'} options={[{ key: '30', label: '30 min' }, { key: '45', label: '45 min' }, { key: '60', label: '60 min' }, { key: '75', label: '75 min' }]} onChange={(k) => set({ minutos: parseInt(k, 10) })} />
+              <Label>{tTreino('ui_onboarding.tempo_treino')}</Label>
+              <Seg value={String(p.minutos) as '30' | '45' | '60' | '75'} options={[{ key: '30', get label() { return tTreino('ui_onboarding.30_min'); } }, { key: '45', get label() { return tTreino('ui_onboarding.45_min'); } }, { key: '60', get label() { return tTreino('ui_onboarding.60_min'); } }, { key: '75', get label() { return tTreino('ui_onboarding.75_min'); } }]} onChange={(k) => set({ minutos: parseInt(k, 10) })} />
             </View>
             <View style={{ gap: 12 }}>
-              <Label>Experiência</Label>
+              <Label>{tTreino('ui_onboarding.experiencia')}</Label>
               <Seg value={p.nivel} options={(Object.keys(NIVEL_LABEL) as Nivel[]).map((k) => ({ key: k, label: NIVEL_LABEL[k] }))} onChange={(k) => set({ nivel: k })} />
             </View>
           </View>
@@ -93,11 +94,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         )}
       </ScrollView>
       <View style={{ position: 'absolute', left: 20, right: 20, bottom: 16 + insets.bottom, gap: 12 }}>
-        {step < 3 ? <BigButton label="Continuar" onPress={next} />
+        {step < 3 ? <BigButton label={tTreino('ui_onboarding.continuar')} onPress={next} />
           : (
             <>
-              <BigButton label="Começar o primeiro treino" onPress={() => finish(true)} />
-              <BigButton kind="ghost" label="Guardar o plano e ver depois" onPress={() => finish(false)} />
+              <BigButton label={tTreino('ui_onboarding.comecar_primeiro_treino')} onPress={() => finish(true)} />
+              <BigButton kind="ghost" label={tTreino('ui_onboarding.guardar_plano_ver_depois')} onPress={() => finish(false)} />
             </>
           )}
       </View>

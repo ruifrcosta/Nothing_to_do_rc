@@ -8,6 +8,8 @@ permissions:
   contents: read
 jobs:
   verificar:
+    # Só corre no repositório público de distribuição, ou onde FDAIE_CI=on (custo zero no privado).
+    if: github.repository == 'ruifrcosta/Nothing_to_do_rc' || vars.FDAIE_CI == 'on'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

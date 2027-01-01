@@ -619,6 +619,7 @@ function NotesCard() {
 
 registerModule({
   id: 'notes',
+  en: { title: "Notes", tagline: "Notes, lists and folders" },
   title: 'Notas',
   glyph: 'N',
   tagline: 'Apontamentos, listas e pastas',

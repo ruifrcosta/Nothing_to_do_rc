@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Button, Field, Row, SectionTitle, T, alerta } from '@nothing/ui/componentes';
 import { carregarPerfil, comLinha, guardarPerfil, lerDeclaracao, perfilLinhas, semLinha, type Perfil } from '@nothing/services/agente/perfil';
+import { tLauncher } from '../../i18n';
 
 /*
  * O perfil do FDAIE em O que o FDAIE aprendeu: o que a pessoa disse sobre si (nome, família, lugares,
@@ -20,7 +21,7 @@ export function PerfilSection() {
   const juntar = async () => {
     if (!p || !frase.trim()) return;
     const d = lerDeclaracao(frase, p);
-    if (!d) { setMsg('Não percebi. Experimente "chamo-me Ana", "a minha filha chama-se Nzinga" ou "trabalho na Talatona".'); return; }
+    if (!d) { setMsg(tLauncher('assistente_perfil.nao_percebi_experimente_chamo')); return; }
     if ('recusa' in d) { setMsg(d.recusa); return; }
     setFrase('');
     await guardar(d.perfil, d.resposta.replace(/ Pode ver e corrigir em O que o FDAIE aprendeu\.$/, ''));
@@ -30,25 +31,25 @@ export function PerfilSection() {
   const linhas = perfilLinhas(p);
   return (
     <View>
-      <SectionTitle>O seu perfil</SectionTitle>
-      {!linhas.length ? <T size={14} muted>Ainda vazio. O FDAIE só guarda o que disser sobre si, por exemplo "a minha filha chama-se Nzinga". Depois percebe "manda mensagem à minha filha".</T> : linhas.map((l) => (
+      <SectionTitle>{tLauncher('assistente_perfil.seu_perfil')}</SectionTitle>
+      {!linhas.length ? <T size={14} muted>{tLauncher('assistente_perfil.ainda_vazio_fdaie_so')}</T> : linhas.map((l) => (
         edit?.chave === l.chave ? (
           <View key={l.chave} style={{ gap: 8, paddingVertical: 8 }}>
-            <Field value={edit.texto} onChangeText={(t) => setEdit({ ...edit, texto: t })} autoFocus accessibilityLabel="Corrigir" maxLength={80} />
+            <Field value={edit.texto} onChangeText={(t) => setEdit({ ...edit, texto: t })} autoFocus accessibilityLabel={tLauncher('assistente_perfil.corrigir')} maxLength={80} />
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Button kind="accent" label="Guardar" onPress={async () => { await guardar(comLinha(p, edit.chave, edit.texto), 'Corrigido.'); setEdit(null); }} />
-              <Button kind="ghost" label="Cancelar" onPress={() => setEdit(null)} />
+              <Button kind="accent" label={tLauncher('assistente_perfil.guardar')} onPress={async () => { await guardar(comLinha(p, edit.chave, edit.texto), tLauncher('assistente_perfil.corrigido')); setEdit(null); }} />
+              <Button kind="ghost" label={tLauncher('assistente_perfil.cancelar')} onPress={() => setEdit(null)} />
             </View>
           </View>
         ) : (
-          <Row key={l.chave} title={l.texto} subtitle="Toque para corrigir, toque sem largar para apagar"
+          <Row key={l.chave} title={l.texto} subtitle={tLauncher('assistente_perfil.toque_corrigir_toque_sem')}
             onPress={() => setEdit({ chave: l.chave, texto: l.texto.replace(/^[^:]+:\s*/, '').replace(/^Prefere /, '') })}
-            onLongPress={() => alerta('Apagar do perfil?', l.texto, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Apagar', style: 'destructive', onPress: () => { guardar(semLinha(p, l.chave), 'Apagado.').catch(() => {}); } }])} />
+            onLongPress={() => alerta(tLauncher('assistente_perfil.apagar_perfil'), l.texto, [{ text: tLauncher('assistente_perfil.cancelar'), style: 'cancel' }, { text: tLauncher('assistente_perfil.apagar'), style: 'destructive', onPress: () => { guardar(semLinha(p, l.chave), tLauncher('assistente_perfil.apagado')).catch(() => {}); } }])} />
         )
       ))}
       <View style={{ gap: 8, paddingTop: 8 }}>
-        <Field value={frase} onChangeText={setFrase} placeholder="Diga algo sobre si" accessibilityLabel="Juntar ao perfil" maxLength={160} onSubmitEditing={juntar} returnKeyType="done" />
-        <View style={{ flexDirection: 'row' }}><Button kind="ghost" label="Juntar ao perfil" onPress={juntar} disabled={!frase.trim()} /></View>
+        <Field value={frase} onChangeText={setFrase} placeholder={tLauncher('assistente_perfil.diga_algo_sobre_si')} accessibilityLabel={tLauncher('assistente_perfil.juntar_ao_perfil')} maxLength={160} onSubmitEditing={juntar} returnKeyType="done" />
+        <View style={{ flexDirection: 'row' }}><Button kind="ghost" label={tLauncher('assistente_perfil.juntar_ao_perfil')} onPress={juntar} disabled={!frase.trim()} /></View>
         {msg && <T size={13} muted>{msg}</T>}
       </View>
     </View>
