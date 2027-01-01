@@ -8,6 +8,8 @@ import { load, save } from '@nothing/core/storage';
 import { guardarRota, type RotaGuardada } from '@nothing/services/mapas/offline';
 import { activo, novoToken, type Amostra, type Relato } from '@nothing/services/mapas/multidao';
 import type { Rota } from '@nothing/services/mapas/rotas';
+import { CUSTOS_OMISSAO, type ModoOrdem, type RelatoPreco } from '@nothing/services/mapas/precos';
+import type { Anuncio } from '@nothing/services/mapas/imoveis';
 import { limparGuardados, type Guardado } from './logica';
 
 export function armazem<T>(chave: string, inicial: T, limpar: (v: unknown) => T = (v) => (v ?? inicial) as T) {
@@ -37,10 +39,14 @@ export type Prefs = {
   partilharVelocidade: boolean;
   voz: boolean;
   evitar: { portagens: boolean; autoestradas: boolean; terraBatida: boolean; ferries: boolean };
+  /** Procurar para comprar: ordem da lista e custo da deslocação por km (estimativa da pessoa, em kwanzas). */
+  ordemComprar: ModoOrdem;
+  custoKm: number;
 };
 export const PREFS_OMISSAO: Prefs = {
   estilo: 'tema', satelite: 'nenhum', relevo: false, relatosNoMapa: true, transito: true, partilharVelocidade: false, voz: true,
   evitar: { portagens: false, autoestradas: false, terraBatida: false, ferries: false },
+  ordemComprar: 'valor', custoKm: CUSTOS_OMISSAO.custoKm,
 };
 export const prefs = armazem<Prefs>('maps:prefs', PREFS_OMISSAO, (v) => {
   const p = (v && typeof v === 'object' ? v : {}) as Partial<Prefs>;
@@ -81,3 +87,11 @@ export function desligarPartilha() {
 
 export const rotasGuardadas = armazem<RotaGuardada<Rota>[]>('maps:rotas', [], (v) => (Array.isArray(v) ? v as RotaGuardada<Rota>[] : []));
 export const guardarRotas = (chave: string, rs: Rota[]) => rotasGuardadas.escrever(guardarRota(rotasGuardadas.agora(), chave, rs));
+
+/** Preços relatados neste telefone (e, nas capturas, dados de exemplo marcados). Até 180 dias e 1000 relatos. */
+export const precosLocais = armazem<RelatoPreco[]>('maps:precos', [], (v) => (Array.isArray(v)
+  ? (v as RelatoPreco[]).filter((r) => r && typeof r.preco === 'number' && typeof r.data === 'number' && Date.now() - r.data < 180 * 86_400_000).slice(0, 1000)
+  : []));
+
+/** Anúncios de imóveis escritos neste telefone (protótipo: sem servidor não saem daqui). */
+export const anunciosLocais = armazem<Anuncio[]>('maps:imoveis', [], (v) => (Array.isArray(v) ? (v as Anuncio[]).filter((a) => a && typeof a.id === 'string').slice(0, 50) : []));

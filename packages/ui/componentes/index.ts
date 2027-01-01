@@ -9,6 +9,7 @@ export { InCard, Gutter, RowPos, setUiBusy, uiBusy, blurTarget, setBlur, BlurOut
 export * from './Texto';
 export * from './Vidro';
 export * from './Folha';
+export * from './Expansao';
 export * from './BotaoIcone';
 export * from './Ecra';
 export * from './Cartao';

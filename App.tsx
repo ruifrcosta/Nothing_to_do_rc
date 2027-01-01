@@ -214,28 +214,11 @@ const Layer = memo(function Layer({ ctx, route, depth, active, enter, inner }: {
   );
 });
 
-/**
- * Troca de tema numa só transição: quando a cor de fundo muda, uma película com a cor antiga cobre o ecrã já
- * pintado com o tema novo e esbate em 200 ms. Nunca há dois fundos montados ao mesmo tempo (o ecrã novo pinta
- * logo a cor nova) e uma troca a meio recomeça a partir da cor que estava. Sem movimento, a troca é imediata.
+/*
+ * Troca de tema: imediata, num só fotograma. A película com a cor antiga que esbatia por cima do ecrã escondia o
+ * conteúdo durante 200 ms e parecia um fundo sobreposto às apps. Uma troca de tema não tem origem nem destino no
+ * ecrã, por isso não leva animação (docs/MOVIMENTO.md).
  */
-function ThemeFade({ color, skip }: { color: string; skip: boolean }) {
-  const prev = useRef(color);
-  const v = useRef(new Animated.Value(0)).current;
-  const [from, setFrom] = useState<string | null>(null);
-  useLayoutEffect(() => {
-    if (prev.current === color) return;
-    const old = prev.current;
-    prev.current = color;
-    if (skip || isReduced() || motionQuality() === 'desligada' || old === 'transparent' || color === 'transparent') { setFrom(null); return; }
-    setFrom(old);
-    v.setValue(1);
-    // Uma animação nova no mesmo valor substitui a anterior; não há limpeza que a deixe parada a meio.
-    Animated.timing(v, { toValue: 0, duration: 200, easing: EASE_OUT, useNativeDriver: true }).start(({ finished }) => { if (finished) setFrom(null); });
-  }, [color, skip, v]);
-  if (!from || skip) return null;
-  return <Animated.View pointerEvents="none" accessible={false} style={[StyleSheet.absoluteFill, { backgroundColor: from, opacity: v }]} />;
-}
 
 /** Serviços de fundo que arrancam uma só vez por processo, seja qual for a superfície que abre primeiro. */
 let backgroundStarted = false;
@@ -310,7 +293,6 @@ function Shell() {
           );
         })}
       </BlurTargetView>
-      <ThemeFade color={theme.bg} skip={showWall || ownWall} />
       <Boundary moduleId="leitor"><MiniPlayer /></Boundary>
       <Boundary moduleId="video"><FloatingVideo /></Boundary>
       {!bare && (

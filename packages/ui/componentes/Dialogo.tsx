@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useTheme } from '@nothing/core/theme';
+import { Opaco, useTheme } from '@nothing/core/theme';
 import { DUR, EASE_OUT, isReduced } from '../motion';
 import { setUiBusy } from './contexto';
 import { tap } from './toque';
@@ -52,12 +52,17 @@ export function _anfitriao(n: 1 | -1) { anfitrioes += n; }
 function Caixa({ p }: { p: Pedido }) {
   const { theme } = useTheme();
   const v = useRef(new Animated.Value(isReduced() ? 1 : 0)).current;
-  useEffect(() => { Animated.timing(v, { toValue: 1, duration: isReduced() ? 0 : DUR.enter, easing: EASE_OUT, useNativeDriver: true }).start(); }, [v]);
+  useEffect(() => { Animated.timing(v, { toValue: 1, duration: isReduced() ? 0 : DUR.small, easing: EASE_OUT, useNativeDriver: true }).start(); }, [v]);
   const cancel = p.buttons.find((b) => b.style === 'cancel');
+  // Sai como entrou (esbate e recua para 0,96) em 150 ms; a acção corre logo, sem esperar pela animação.
+  const saindo = useRef(false);
   const fechar = (b?: BotaoAlerta) => {
-    tirarDaFila(p.id);
+    if (saindo.current) return;
+    saindo.current = true;
     if (b) b.onPress?.();
     else p.opts?.onDismiss?.();
+    if (isReduced()) { tirarDaFila(p.id); return; }
+    Animated.timing(v, { toValue: 0, duration: 150, easing: EASE_OUT, useNativeDriver: true }).start(() => tirarDaFila(p.id));
   };
   // Tocar fora ou Voltar: o botão Cancelar, se houver; um aviso de um só botão também fecha (é só leitura).
   const dispensar = () => {
@@ -74,6 +79,7 @@ function Caixa({ p }: { p: Pedido }) {
       <View pointerEvents="box-none" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         <Animated.View accessibilityViewIsModal accessibilityLiveRegion="assertive"
           style={[{ width: '100%', maxWidth: 400, maxHeight: '80%', borderRadius: theme.r.xl, backgroundColor: theme.solid, borderWidth: linha(theme), borderColor: theme.line, padding: 24, gap: 16, opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }, elevacao(theme, 3)]}>
+          <Opaco>
           <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
             <T size="destaque" weight="700" accessibilityRole="header">{p.title}</T>
             {!!p.message && <T size="apoio" muted selectable>{p.message}</T>}
@@ -84,6 +90,7 @@ function Caixa({ p }: { p: Pedido }) {
                 kind={b.style === 'cancel' ? 'ghost' : b.style === 'destructive' ? 'danger' : 'solid'} />
             ))}
           </View>
+          </Opaco>
         </Animated.View>
       </View>
     </Modal>

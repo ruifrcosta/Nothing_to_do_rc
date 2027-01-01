@@ -48,7 +48,7 @@ function RecentsView() {
 
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>
-      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: theme.solid, opacity: 0.97 }]} onPress={hideRecents} accessibilityLabel="Fechar os Recentes" />
+      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: theme.solid }]} onPress={hideRecents} accessibilityLabel="Fechar os Recentes" />
       <View pointerEvents="box-none" style={{ flex: 1, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 20, gap: 12 }}>
           <View style={{ flex: 1 }}>

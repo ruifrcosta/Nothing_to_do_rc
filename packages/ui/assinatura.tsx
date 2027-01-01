@@ -3,6 +3,7 @@ import { Animated, Text, View, type StyleProp, type TextStyle, type ViewStyle } 
 import { useTheme } from '@nothing/core/theme';
 import { useMotionQuality } from './motion';
 import { espacoEtiqueta } from './marca';
+import { sombraTexto } from './sombra';
 
 /*
  * Assinatura visual do FDAIE (docs/os/IDENTIDADE-FDAIE.md):
@@ -52,7 +53,7 @@ export function Etiqueta({ children, size = 11, color, style, upper = true }: { 
   const { theme } = useTheme();
   const mono = !!theme.label;
   return (
-    <Text style={[{ fontFamily: theme.label ?? theme.font, fontWeight: mono ? undefined : '600', fontSize: size, letterSpacing: upper ? (mono ? espacoEtiqueta(theme, size) : 0.6) : (mono ? -0.2 : 0), color: color ?? theme.muted, textTransform: upper ? 'uppercase' : 'none' }, style]}>
+    <Text style={[{ fontFamily: theme.label ?? theme.font, fontWeight: mono ? undefined : '600', fontSize: size, letterSpacing: upper ? (mono ? espacoEtiqueta(theme, size) : 0.6) : (mono ? -0.2 : 0), color: color ?? theme.muted, textTransform: upper ? 'uppercase' : 'none' }, !color || color === theme.ink || color === theme.muted ? sombraTexto(theme, size) : null, style]}>
       {children}
     </Text>
   );
@@ -65,7 +66,7 @@ export function Etiqueta({ children, size = 11, color, style, upper = true }: { 
 export function Numeral({ hh, mm, size = 76, blink = false }: { hh: string; mm: string; size?: number; blink?: boolean }) {
   const { theme } = useTheme();
   const family = theme.numeral ?? theme.dot;
-  const base: TextStyle = { fontFamily: family, fontWeight: family ? undefined : '300', color: theme.ink, fontSize: size, lineHeight: Math.round(size * (theme.dotIsMatrix ? 1.08 : 1.12)), letterSpacing: theme.dotIsMatrix ? theme.dotSpacing : -size * 0.035 };
+  const base: TextStyle = { fontFamily: family, fontWeight: family ? undefined : '300', color: theme.ink, fontSize: size, lineHeight: Math.round(size * (theme.dotIsMatrix ? 1.08 : 1.12)), letterSpacing: theme.dotIsMatrix ? theme.dotSpacing : -size * 0.035, ...sombraTexto(theme, size) };
   if (theme.signature === 'cursor' && !theme.dotIsMatrix) {
     return (
       <View accessible accessibilityLabel={`São ${hh} e ${mm}`} style={{ flexDirection: 'row', alignItems: 'center', gap: Math.round(size * 0.1) }}>

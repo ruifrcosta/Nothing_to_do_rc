@@ -1,8 +1,8 @@
 {
   "name": "@nothing/app-mapas",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
-  "description": "Mapas abertos com rotas inteligentes, navegação por voz, mapas sem rede e trânsito da multidão.",
+  "description": "Mapas abertos com rotas inteligentes, navegação por voz, mapas sem rede, trânsito da multidão e procurar para comprar com preços da comunidade.",
   "main": "index.tsx",
   "nothing": {
     "nome": "Mapas",

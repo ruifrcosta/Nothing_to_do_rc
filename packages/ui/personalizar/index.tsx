@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
-import { useTheme } from '@nothing/core/theme';
+import { Opaco, useTheme } from '@nothing/core/theme';
 import { T, tap } from '../kit';
 import { DUR, EASE_OUT, SPRING, isReduced } from '../motion';
 
@@ -192,7 +192,7 @@ export function FolhaPersonalizar({ baixa, alta, aberta, onAberta, topo, childre
         </Pressable>
         {topo}
       </View>
-      <View style={{ flex: 1 }}>{children}</View>
+      <View style={{ flex: 1 }}><Opaco>{children}</Opaco></View>
     </Animated.View>
   );
 }

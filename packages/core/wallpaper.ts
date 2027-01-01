@@ -333,5 +333,8 @@ export function wallTheme(base: Theme, p: WallPrefs): Partial<Theme> | null {
     solid: lightInk ? mix('#FFFFFF', tint, 0.06) : mix('#141414', tint, 0.16),
     accent,
     mode: lightInk ? 'light' : 'dark',
+    // Texto directamente sobre a imagem (data, relógio, nomes dos ícones): sombra oposta à tinta.
+    sobreImagem: true,
+    sombra: lightInk ? 'rgba(255,255,255,0.75)' : 'rgba(0,0,0,0.7)',
   };
 }

@@ -36,6 +36,14 @@ export type Theme = Paleta & Tokens & {
    * transparente para a imagem se ver; tudo o que se abre por cima tem de usar solid para ser legível.
    */
   solid: string;
+  /**
+   * O texto está desenhado directamente sobre a imagem de fundo do início (sem cartão por baixo). T, Dot, Etiqueta
+   * e o relógio juntam-lhe uma sombra na cor `sombra`, para se lerem sobre qualquer imagem. Tudo o que é opaco
+   * (folhas, diálogos, gaveta, pastas) usa `Opaco`, que desliga isto e torna bg igual a solid.
+   */
+  sobreImagem?: boolean;
+  /** Cor da sombra do texto sobre a imagem: escura para tinta clara, clara para tinta escura. */
+  sombra?: string;
   mode: Modo;
   /** Raio de origem dos cartões grandes (compatibilidade). */
   radius: number;
@@ -281,6 +289,17 @@ export const useTheme = () => useContext(Context);
 export function ThemeOverride({ patch, children }: { patch: Partial<Theme> | null; children: React.ReactNode }) {
   const parent = useContext(Context);
   const value = useMemo(() => (patch ? { ...parent, theme: { ...parent.theme, ...patch } } : parent), [parent, patch]);
+  return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+
+/**
+ * Superfície opaca (folha, diálogo, gaveta, pasta aberta): por baixo dela nunca se vê a imagem de fundo, por isso o
+ * fundo do tema passa a ser solid e o texto deixa de levar sombra. Quem usa theme.bg lá dentro recebe uma cor opaca.
+ */
+export function Opaco({ children }: { children: React.ReactNode }) {
+  const parent = useContext(Context);
+  const t = parent.theme;
+  const value = useMemo(() => (t.bg === t.solid && !t.sobreImagem ? parent : { ...parent, theme: { ...t, bg: t.solid, sobreImagem: false } }), [parent, t]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

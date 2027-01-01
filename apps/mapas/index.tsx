@@ -21,8 +21,8 @@ import type { Modo, Rota } from '@nothing/services/mapas/rotas';
 import { Mapa } from './MapaNativo';
 import type { Camadas, LatLon, MapHandle, Vista } from './MapView';
 import { MODOS, MODO_FRASE, alternarGuardado, detalhesDeTags, estaGuardado, fmtMin, geoUri, type Guardado } from './logica';
-import { inverso, overpass, procurar, type Hit } from './rede';
-import { guardados, LISTAS, prefs, relatos as relatosLocais, type GuardadoComLista } from './estado';
+import { inverso, overpass, procurar, tabela, type Hit } from './rede';
+import { guardados, LISTAS, precosLocais, prefs, relatos as relatosLocais, type GuardadoComLista } from './estado';
 import { lerIndice, lerMosaico, pacotes } from './offlineStore';
 import { relatosDaZona } from './multidaoRede';
 import { Alvo, BotaoMapa, CamadasGlyph, Cruz, Etiqueta, Lupa, MapChip } from './ecras/comum';
@@ -30,6 +30,14 @@ import { PlaneadorRotas, type PontoRota } from './ecras/Rotas';
 import { Navegacao } from './ecras/Navegacao';
 import { OfflineScreen } from './ecras/Offline';
 import { FolhaCamadas, FolhaRelatar, FolhaRelato } from './ecras/Folhas';
+import { FolhaComparar, FolhaPreco, ListaComprar, PrecosAqui, type LugarLinha } from './ecras/Comprar';
+import { FolhaImoveis } from './ecras/Imoveis';
+import { lugarId, lugaresParaComprar, perceber, precosDaZona, type LugarCompra } from './comprarRede';
+import { CATEGORIAS, GRUPOS, categoriaDeTags, type Categoria } from '@nothing/services/mapas/produtos';
+import { lerIntencao, type Intencao } from '@nothing/services/mapas/procurarCompra';
+import { fmtPino, type Agregado } from '@nothing/services/mapas/precos';
+import { montar } from '@nothing/services/mapas/ofertas';
+import { descreverHorario, estadoAgora, fraseHorario } from '@nothing/services/mapas/horario';
 import './tools';
 
 /*
@@ -49,6 +57,19 @@ const NEARBY = [
   { label: 'Combustível', q: 'fuel', tag: '"amenity"="fuel"', cat: 'combustível' }, { label: 'Supermercados', q: 'supermarket', tag: '"shop"~"supermarket|convenience"', cat: 'supermercado' },
   { label: 'Paragens', q: 'bus_stop', tag: '"highway"="bus_stop"', cat: 'paragem' },
 ];
+
+/** Camadas de lugares por grupo (Lazer, Empresas, Segurança e saúde): todas as categorias do grupo no Overpass. */
+const GRUPOS_CHIP = GRUPOS.filter((g) => g.id === 'lazer' || g.id === 'empresas' || g.id === 'seguranca');
+function intencaoDeGrupo(id: string): Intencao {
+  const base = lerIntencao('');
+  return { ...base, texto: GRUPOS.find((g) => g.id === id)?.nome ?? '', tipo: 'lugar', lugar: null, categorias: CATEGORIAS.filter((c) => c.grupo === id).map((c) => c.id) };
+}
+const linhaDe = (h: LugarCompra): LugarLinha => ({ id: h.osm, lat: +h.lat, lon: +h.lon, tags: h.tags, name: h.name ?? 'Lugar', categoria: h.categoria, hit: h });
+const paraLinha = (h: Hit): LugarLinha => {
+  const osm = lugarId(h as Hit & { osm?: string });
+  const categoria: Categoria | null = categoriaDeTags(h.tags ?? h.extratags ?? null);
+  return linhaDe({ ...h, osm, categoria });
+};
 
 const nameOf = (h: Hit) => h.name || h.display_name.split(',')[0];
 const addrOf = (h: Hit) => h.display_name.split(',').slice(1, 4).join(',').trim();
@@ -140,7 +161,7 @@ function MapSheet({ snaps, index, onIndex, header, children, floating }: {
 }
 
 /** Detalhe de um lugar: tempo de viagem, rotas, guardar numa lista, ligar, site, horário, partilhar, abrir noutra app. */
-function PlaceDetails({ hit, me, onRotas, onUseMine }: { hit: Hit; me: Place | null; onRotas: () => void; onUseMine: () => void }) {
+function PlaceDetails({ hit, me, onRotas, onUseMine, extra }: { hit: Hit; me: Place | null; onRotas: () => void; onUseMine: () => void; extra?: React.ReactNode }) {
   const askApp = useAskApp();
   const openInside = useOpenInside();
   const saved = guardados.usar();
@@ -182,12 +203,13 @@ function PlaceDetails({ hit, me, onRotas, onUseMine }: { hit: Hit; me: Place | n
       </View>
       {(info.telefone || info.site || info.horario) && (
         <Card>
-          {info.horario && <Row title="Horário" subtitle={info.horario} />}
+          {info.horario && <Row title="Horário" subtitle={[...new Set([estadoAgora(hit.tags?.opening_hours ?? hit.extratags?.opening_hours).estado !== 'desconhecido' ? fraseHorario(estadoAgora(hit.tags?.opening_hours ?? hit.extratags?.opening_hours)) : '', descreverHorario(info.horario)])].filter(Boolean).join('. ')} />}
           {info.telefone && <Row title="Ligar" subtitle={info.telefone} onPress={() => askApp(`tel:${info.telefone}`)} />}
           {info.site && <Row title="Site" subtitle={info.site.replace(/^https?:\/\//, '')} onPress={() => openInside(info.site!, { title: name })} />}
         </Card>
       )}
       {!!info.horario && <T size="legenda" muted>Horário indicado no OpenStreetMap. Confirme antes de ir.</T>}
+      {extra}
     </View>
   );
 }
@@ -228,6 +250,15 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
   const [remotos, setRemotos] = useState<Relato[]>([]);
   const [semRede, setSemRede] = useState(false);
   const [snap, setSnap] = useState(initialHit ? 1 : 0);
+  // Procurar para comprar: intenção percebida, título (produto ou grupo), folhas de preço, comparação e imóveis.
+  const [compra, setCompra] = useState<{ i: Intencao; titulo: string } | null>(null);
+  const [aPerceber, setAPerceber] = useState(false);
+  const [indicar, setIndicar] = useState<LugarLinha | null>(null);
+  const [comparar, setComparar] = useState(false);
+  const [imoveisAberto, setImoveisAberto] = useState(false);
+  const [remotosPreco, setRemotosPreco] = useState<Map<string, Agregado>>(new Map());
+  const [minutosRota, setMinutosRota] = useState<Map<string, number>>(new Map());
+  const meusPrecos = precosLocais.usar();
   const center = useRef<LatLon | null>(null);
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
@@ -236,6 +267,9 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
     getPlace().then((pl) => { if (!alive.current) return; setPlace(pl); if (!initialHit && !pl.approximate) map.current?.flyTo(pl, 15); }).catch(() => { if (alive.current) setPlace(LUANDA); });
     load<string[]>(RECENT_KEY, []).then((r) => { if (alive.current) setRecent(Array.isArray(r) ? r : []); });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Pedido vindo do FDAIE (mapas.produto.procurar): abre já a lista das lojas.
+  const pedidoInicial = typeof params?.pesquisa === 'string' ? params.pesquisa : '';
+  useEffect(() => { if (pedidoInicial && place) search(pedidoInicial); }, [pedidoInicial, !!place]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const r = useResource({
     load: async () => {
@@ -254,13 +288,37 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
     enabled: !!query && !!place, deps: [query?.q, query?.bounded, !!place],
   });
   const origin = place ?? LUANDA;
+  const rc = useResource({
+    load: async () => lugaresParaComprar(compra!.i.categorias, center.current ?? place ?? LUANDA, compra!.i.restricoes.perto ? 1500 : 3000),
+    enabled: !!compra && !!place, deps: [compra?.i.texto, compra?.i.categorias.join(','), !!place],
+  });
+  const linhasBase = useMemo(() => (rc.data ?? []).map(linhaDe), [rc.data]);
+  const resCompra = useMemo(() => (compra && rc.data ? montar(linhasBase, {
+    perto: origin, intencao: compra.i, relatos: meusPrecos, remotos: remotosPreco, minutos: minutosRota, agora: Date.now(), quando: new Date(), custoKm: p.custoKm, ordem: compra.i.produto ? p.ordemComprar : 'perto',
+  }) : null), [compra, rc.data, linhasBase, origin, meusPrecos, remotosPreco, minutosRota, p.custoKm, p.ordemComprar]);
+  // Tempo de carro pelo motor de rotas (uma só tabela do OSRM, até 24 lojas mais perto), só com a posição exacta.
+  useEffect(() => {
+    setMinutosRota(new Map());
+    if (!compra || !linhasBase.length || !place || place.approximate) return;
+    let vivo = true;
+    const perto = [...linhasBase].sort((a, b) => haversineM(place, a) - haversineM(place, b)).slice(0, 24);
+    tabela('carro', [place, ...perto]).then((m) => {
+      if (!vivo || !m) return;
+      setMinutosRota(new Map(perto.map((l, i) => [l.id, Math.round((m[0][i + 1] ?? 1e9) / 60)] as [string, number]).filter(([, v]) => v < 1e6)));
+    }).catch(() => {});
+    return () => { vivo = false; };
+  }, [linhasBase]); // eslint-disable-line react-hooks/exhaustive-deps
   const hits = useMemo<Hit[]>(() => {
+    if (compra && !pinned) return (resCompra?.linhas ?? []).map((l) => l.lugar.hit);
     if (pinned && !query) return [pinned];
     if (initialHit && !query) return [initialHit];
     const list = (r.data ?? []).filter(valid);
     return [...list].sort((a, b) => distM(origin, a) - distM(origin, b)).slice(0, 40);
-  }, [r.data, origin, initialHit, query, pinned]);
-  const markers = useMemo(() => hits.map((h) => ({ lat: +h.lat, lon: +h.lon, label: nameOf(h) })), [hits]);
+  }, [r.data, origin, initialHit, query, pinned, compra, resCompra]);
+  const markers = useMemo(() => hits.map((h, i) => {
+    const l = compra && !pinned ? resCompra?.linhas[i] : undefined;
+    return { lat: +h.lat, lon: +h.lon, label: nameOf(h), ...(l?.preco && !l.preco.antigo ? { preco: fmtPino(l.preco) } : {}) };
+  }), [hits, compra, pinned, resCompra]);
   const selected = sel != null && sel < hits.length ? hits[sel] : null;
   const me = useMemo(() => (posNav ?? (place && !place.approximate ? { lat: place.lat, lon: place.lon } : null)), [place, posNav]);
   const modo: Modo2 = planear && selected ? 'rotas' : selected ? 'lugar' : 'inicio';
@@ -278,6 +336,13 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
     relatosDaZona(caixaVista).then((rs) => { if (vivo) setRemotos(rs); }).catch(() => {});
     return () => { vivo = false; };
   }, [chaveZona, p.relatosNoMapa]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const prod = compra?.i.produto?.id;
+    if (!prod || !caixaVista) { setRemotosPreco(new Map()); return; }
+    let vivo = true;
+    precosDaZona(prod, caixaVista).then((rs) => { if (vivo) setRemotosPreco(new Map(rs.map((x) => [x.lugar, x.agregado]))); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [compra?.i.produto?.id, chaveZona]); // eslint-disable-line react-hooks/exhaustive-deps
   const todosRelatos = useMemo(() => {
     const vistos = new Set<string>();
     return [...locais, ...remotos].filter((x) => activo(x) && !vistos.has(x.id) && (vistos.add(x.id), true));
@@ -290,6 +355,11 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
     map.current?.fit(hits.slice(0, 30).map((h) => ({ lat: +h.lat, lon: +h.lon })), 15);
   }, [r.data, initialHit, query]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (!compra || !rc.data?.length) return;
+    setSel(null);
+    map.current?.fit(rc.data.slice(0, 30).map((h) => ({ lat: +h.lat, lon: +h.lon })), 16);
+  }, [rc.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const rotaSel = rotas.lista[rotas.sel];
   useEffect(() => {
     const l = rotaSel?.linha;
@@ -306,21 +376,42 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
     setSnap(1);
     map.current?.flyTo({ lat: +h.lat, lon: +h.lon }, 16);
   };
-  const search = (v: string) => {
+  const search = async (v: string) => {
     const t = v.trim();
     Keyboard.dismiss();
     setSel(null); setPinned(null); setPlanear(false);
-    if (!t) { setQuery(null); return; }
+    if (!t) { setQuery(null); setCompra(null); return; }
     setQ(t);
-    setQuery({ q: t, bounded: false });
     setSnap(1);
     const next = [t, ...recent.filter((x) => x.toLowerCase() !== t.toLowerCase())].slice(0, 8);
     setRecent(next);
     save(RECENT_KEY, next);
+    // "quero comprar carne", "farmácia aberta agora": lojas e preços. O resto: lugar ou morada pelo Nominatim.
+    let i = lerIntencao(t);
+    if (i.tipo === 'desconhecido' && i.comprar) {
+      setAPerceber(true); setQuery(null); setCompra(null);
+      i = await perceber(t).catch(() => i);
+      if (!alive.current) return;
+      setAPerceber(false);
+    }
+    if (i.tipo !== 'desconhecido') {
+      setQuery(null);
+      setCompra({ i, titulo: i.produto ? `Comprar ${i.produto.nome.toLowerCase()}` : CATEGORIAS.find((c) => c.id === i.lugar)?.plural ?? 'Lugares' });
+      return;
+    }
+    setCompra(null);
+    setQuery({ q: i.comprar && i.resto ? i.resto : t, bounded: false });
+  };
+  const grupo = (id: string) => {
+    Keyboard.dismiss();
+    setSel(null); setPinned(null); setPlanear(false); setQuery(null); setQ('');
+    if (compra?.i.texto === GRUPOS.find((g) => g.id === id)?.nome) { setCompra(null); setSnap(0); return; }
+    setCompra({ i: intencaoDeGrupo(id), titulo: GRUPOS.find((g) => g.id === id)?.nome ?? 'Lugares' });
+    setSnap(1);
   };
   const category = (cq: string) => {
     Keyboard.dismiss();
-    setSel(null); setPinned(null); setPlanear(false);
+    setSel(null); setPinned(null); setPlanear(false); setCompra(null); setQ('');
     if (query?.q === cq && query.bounded) { setQuery(null); setSnap(0); return; }
     setQuery({ q: cq, bounded: true });
     setSnap(1);
@@ -367,6 +458,7 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
     if (planear) { setPlanear(false); setRotas({ lista: [], sel: 0 }); return true; }
     if (selected) { setSel(null); setPinned(null); return true; }
     if (query) { setQuery(null); setQ(''); setSnap(0); return true; }
+    if (compra) { setCompra(null); setQ(''); setSnap(0); return true; }
     return false;
   });
 
@@ -392,9 +484,11 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
     return rotas.lista.map((x, i) => ({ linha: x.linha, principal: i === rotas.sel, id: i })).sort((a, b) => Number(a.principal) - Number(b.principal));
   }, [rotas, planear, nav]);
 
-  const title = modo === 'rotas' && destino ? `Até ${destino.nome}` : selected ? nameOf(selected) : query ? (query.bounded ? NEARBY.find((n) => n.q === query.q)?.label ?? 'Resultados' : query.q) : 'Perto de si';
+  const title = modo === 'rotas' && destino ? `Até ${destino.nome}` : selected ? nameOf(selected) : compra ? compra.titulo : aPerceber ? 'A perceber o pedido' : query ? (query.bounded ? NEARBY.find((n) => n.q === query.q)?.label ?? 'Resultados' : query.q) : 'Perto de si';
   const sub = modo === 'rotas' ? (rotaSel ? `${rotas.lista.length} ${rotas.lista.length === 1 ? 'rota' : 'rotas'}, a escolhida com ${fmtDistancia(rotaSel.metros)}` : 'A preparar as rotas')
     : selected ? (me ? `${fmtDistancia(distM(me, selected))} daqui` : addrOf(selected))
+      : compra
+        ? (rc.status === 'loading' ? 'A procurar lojas perto' : rc.status === 'error' ? 'O mapa das lojas não respondeu' : `${resCompra?.linhas.length ?? 0} ${(resCompra?.linhas.length ?? 0) === 1 ? 'lugar' : 'lugares'}${compra.i.produto ? `, ${resCompra?.linhas.filter((l) => l.preco).length ?? 0} com preço` : ''}`)
       : query
         ? (r.status === 'loading' ? 'A procurar' : r.status === 'error' ? 'A pesquisa falhou' : `${hits.length} ${hits.length === 1 ? 'lugar' : 'lugares'}${semRede ? ', sem rede' : ''}`)
         : weather.data ? `${Math.round(weather.data.temp)}°, ${describe(weather.data.code).toLowerCase()}` : place?.approximate ? 'Posição aproximada' : 'Pesquise ou escolha uma categoria';
@@ -402,7 +496,7 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
   const fecharTopo = () => {
     if (planear) { setPlanear(false); setRotas({ lista: [], sel: 0 }); return; }
     if (selected) { setSel(null); setPinned(null); return; }
-    setQuery(null); setQ(''); setSnap(0);
+    setQuery(null); setCompra(null); setQ(''); setSnap(0);
   };
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.m, paddingHorizontal: 20, paddingBottom: ESPACO.m }}>
@@ -410,7 +504,7 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
         <Dot size={22} numberOfLines={1} accessibilityRole="header">{title}</Dot>
         <T size="nota" muted numberOfLines={1}>{sub}</T>
       </View>
-      {(selected || query) && (
+      {(selected || query || compra) && (
         <IconButton label={planear ? 'Fechar as rotas' : selected ? 'Voltar aos resultados' : 'Fechar a pesquisa'} size={40} onPress={fecharTopo}>
           <Cruz color={theme.ink} />
         </IconButton>
@@ -437,7 +531,15 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
         onIniciar={(rota, d, _p, m) => { setNav({ rota, destino: d, modo: m }); setSnap(0); Keyboard.dismiss(); }} />
     );
   } else if (selected) {
-    content = <PlaceDetails key={selected.place_id} hit={selected} me={place} onUseMine={useMine} onRotas={() => { setOrigemFixa(origemRota); setPlanear(true); setSnap(1); }} />;
+    const loja = compra?.i.produto || categoriaDeTags(selected.tags ?? selected.extratags ?? null)?.grupo === 'comprar';
+    const linha = paraLinha(selected);
+    content = <PlaceDetails key={selected.place_id} hit={selected} me={place} onUseMine={useMine} onRotas={() => { setOrigemFixa(origemRota); setPlanear(true); setSnap(1); }}
+      extra={loja ? <PrecosAqui lugarId={linha.id} onIndicar={() => setIndicar(linha)} /> : undefined} />;
+  } else if (aPerceber) {
+    content = <Loading label="A perceber o pedido" />;
+  } else if (compra) {
+    content = <ListaComprar intencao={compra.i} res={resCompra} status={rc.status === 'loading' ? 'loading' : rc.status === 'error' ? 'error' : 'ready'} erro={rc.error} onRetry={rc.reload}
+      onPick={pick} onIndicar={(l) => setIndicar(l)} onComparar={() => setComparar(true)} />;
   } else if (query) {
     if (r.status === 'loading' && !initialHit) content = <Loading label="A procurar" />;
     else if (r.status === 'error') content = <ErrorState message={r.error ?? 'A pesquisa falhou. Verifique a ligação e tente de novo.'} onRetry={r.reload} />;
@@ -516,11 +618,14 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
               )}
               <Glass strong style={{ flex: 1, height: 50, borderRadius: 25, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, flexDirection: 'row', alignItems: 'center', paddingLeft: ESPACO.l, paddingRight: ESPACO.s, gap: ESPACO.m }}>
                 <Lupa color={theme.muted} />
-                <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => search(q)} placeholder="Procurar lugar ou morada" placeholderTextColor={theme.muted}
-                  returnKeyType="search" accessibilityLabel="Procurar lugar ou morada" autoCorrect={false}
-                  style={{ flex: 1, fontSize: 16, color: theme.ink, paddingVertical: 0, height: 50 }} />
+                {/* Numa View: na web o véu do vidro (posicionado) ficava por cima de um input sem posição e o texto parecia apagado. */}
+                <View style={{ flex: 1 }}>
+                  <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => search(q)} placeholder="Lugar, morada ou produto" placeholderTextColor={theme.muted}
+                    returnKeyType="search" accessibilityLabel="Procurar lugar, morada ou o que quer comprar" autoCorrect={false}
+                    style={{ flex: 1, fontSize: 16, color: theme.ink, paddingVertical: 0, height: 50 }} />
+                </View>
                 {!!q && (
-                  <Pressable onPress={() => { tap('select'); setQ(''); if (query && !query.bounded) { setQuery(null); setSnap(0); } }} accessibilityRole="button" accessibilityLabel="Limpar pesquisa" hitSlop={8}
+                  <Pressable onPress={() => { tap('select'); setQ(''); if (query && !query.bounded) { setQuery(null); setSnap(0); } if (compra) { setCompra(null); setSnap(0); } }} accessibilityRole="button" accessibilityLabel="Limpar pesquisa" hitSlop={8}
                     style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }}>
                     <Cruz color={theme.muted} />
                   </Pressable>
@@ -530,6 +635,8 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: ESPACO.s, paddingHorizontal: ESPACO.m }} style={{ flexGrow: 0 }}>
               {NEARBY.map((n) => <MapChip key={n.q} label={n.label} active={query?.q === n.q && query.bounded} onPress={() => category(n.q)} />)}
+              {GRUPOS_CHIP.map((g) => <MapChip key={g.id} label={g.id === 'seguranca' ? 'Segurança' : g.nome} active={compra?.titulo === g.nome} onPress={() => grupo(g.id)} />)}
+              <MapChip label="Imóveis" onPress={() => setImoveisAberto(true)} />
             </ScrollView>
             {det && vista!.zoom >= 17 && (
               <View pointerEvents="none" style={{ paddingHorizontal: ESPACO.m }} accessibilityLiveRegion="polite">
@@ -550,6 +657,9 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
       <FolhaCamadas visible={camadasAbertas} onClose={() => setCamadasAbertas(false)} onOffline={() => go('maps', 'offline', caixaVista ? { caixa: caixaVista } : undefined)} />
       <FolhaRelatar ponto={relatar} onClose={() => setRelatar(null)} />
       <FolhaRelato relato={relatoAberto} onClose={() => setRelatoAberto(null)} />
+      <FolhaPreco lugar={indicar} produtoInicial={compra?.i.produto ?? null} onClose={() => setIndicar(null)} />
+      {compra && <FolhaComparar visible={comparar} onClose={() => setComparar(false)} intencao={compra.i} res={resCompra} />}
+      <FolhaImoveis visible={imoveisAberto} onClose={() => setImoveisAberto(false)} centro={vista ?? origin} />
     </View>
   );
 }
@@ -590,7 +700,7 @@ registerModule({
   id: 'maps',
   title: 'Mapas',
   glyph: 'P',
-  tagline: 'Lugares, rotas inteligentes e mapas sem rede',
+  tagline: 'Lugares, lojas com preços, rotas inteligentes e mapas sem rede',
   order: 6,
   screens: { index: MapsHome, place: PlaceScreen, offline: OfflinePage },
   HomeCard: WeatherCard,
@@ -610,5 +720,7 @@ registerModule({
     { name: 'EOX Sentinel-2 cloudless', url: 'https://cloudless.eox.at/', licence: 'CC BY-NC-SA 4.0, só uso não comercial' },
     { name: 'Mapzen Terrain Tiles (AWS)', url: 'https://registry.opendata.aws/terrain-tiles/', licence: 'Dados abertos com atribuição das fontes' },
     { name: 'Open-Meteo', url: 'https://open-meteo.com/', licence: 'Sem chave; não comercial até 10 000/dia; CC BY 4.0' },
+    { name: 'Open Prices (Open Food Facts)', url: 'https://prices.openfoodfacts.org/', licence: 'ODbL; 2 pedidos por segundo por IP; só produtos com código de barras, a pedido da pessoa' },
+    { name: 'Preços da comunidade (função precos da Neon)', url: 'https://neon.com/', licence: 'Dados próprios sem identidade; por publicar' },
   ],
 });

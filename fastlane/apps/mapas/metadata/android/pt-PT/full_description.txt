@@ -10,6 +10,8 @@ Relatos na estrada (acidente, obra, buraco, controlo de trânsito, inundação) 
 
 Paragens de autocarro e de candongueiro do OpenStreetMap, satélite da NASA, relevo e lugares guardados em listas.
 
+Procurar para comprar: escreva o que quer comprar, por exemplo carne, fuba, gás butano ou arroz de 25 kg, e veja as lojas perto com o horário e o intervalo de preços em kwanzas indicado pela comunidade. Nenhum preço é inventado: sem dados, a loja aparece e pode ser o primeiro a indicar o preço.
+
 A localização só é usada com a sua autorização.
 
 Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

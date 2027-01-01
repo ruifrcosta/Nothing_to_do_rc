@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, FlatList, Pressable, StyleSheet, View, useWindowDimensions, type GestureResponderEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { InstalledApp } from '@nothing/native';
@@ -7,7 +7,8 @@ import { useBackIntercept } from '@nothing/core/nav';
 import { Dot, IconButton, BackGlyph, T, tap } from '@nothing/ui/componentes';
 import { Etiqueta } from '@nothing/ui/assinatura';
 import { Enquadrar } from '@nothing/ui/marca';
-import { SPRING, animateValue, isReduced } from '@nothing/ui/motion';
+import { DUR, EASE_OUT, SPRING, animateValue, isReduced } from '@nothing/ui/motion';
+import { OPACIDADE_CONTEUDO, SEM_ORIGEM, transformDaOrigem, type Retangulo, type TransformOrigem } from '@nothing/ui/origem';
 import { AppIcon, IconFace, useGridColumns, usePressScale } from '../../launcherUi';
 import type { Entry } from '../drawer';
 import {
@@ -78,7 +79,7 @@ function useMedidasMosaico(margem: number) {
 }
 
 type Medidas = ReturnType<typeof useMedidasMosaico>;
-export type AccoesBiblioteca = { abrir: (e: Entry) => void; menu: (e: Entry) => void; categoria: (m: MosaicoGaveta) => void; gerir: (m: MosaicoGaveta) => void };
+export type AccoesBiblioteca = { abrir: (e: Entry) => void; menu: (e: Entry) => void; categoria: (m: MosaicoGaveta, origem?: Retangulo) => void; gerir: (m: MosaicoGaveta) => void };
 
 const IconeGrande = memo(function IconeGrande({ it, size, a }: { it: ItemGaveta; size: number; a: React.MutableRefObject<AccoesBiblioteca> }) {
   const press = usePressScale(0.92);
@@ -98,12 +99,20 @@ const MosaicoView = memo(function MosaicoView({ m, med, a }: { m: MosaicoGaveta;
   const { theme } = useTheme();
   const { grandes, pequenos, resto } = pecasDoMosaico(m.itens, m.especial);
   const press = usePressScale(0.92);
+  // A categoria abre a crescer a partir do mosaico (e fecha de volta para ele): mede a caixa no toque.
+  const caixaRef = useRef<React.ComponentRef<typeof View>>(null);
+  const abrirCategoria = () => {
+    tap('light');
+    const el = caixaRef.current;
+    if (!el?.measureInWindow) { a.current.categoria(m); return; }
+    el.measureInWindow((x, y, width, height) => a.current.categoria(m, { x, y, width, height }));
+  };
   // Quatro lugares em duas linhas explícitas (e não flexWrap): a linha fina do contorno não empurra o quarto lugar
   // para baixo em nenhum tamanho de ecrã.
   const lugares: React.ReactNode[] = grandes.map((it) => <IconeGrande key={it.key} it={it} size={med.grande} a={a} />);
   if (pequenos.length > 0) {
     lugares.push(
-      <Pressable key="grupo" onPress={() => { tap('light'); a.current.categoria(m); }} onPressIn={press.pressIn} onPressOut={press.pressOut}
+      <Pressable key="grupo" onPress={abrirCategoria} onPressIn={press.pressIn} onPressOut={press.pressOut}
         accessibilityRole="button" accessibilityLabel={`Abrir ${m.nome}, mais ${resto === 1 ? '1 app' : `${resto} apps`}`}>
         <Animated.View style={{ width: med.grande, height: med.grande, justifyContent: 'space-between', transform: [{ scale: press.scale }] }} importantForAccessibility="no-hide-descendants">
           {[pequenos.slice(0, 2), pequenos.slice(2, 4)].map((fila, i) => (
@@ -118,7 +127,7 @@ const MosaicoView = memo(function MosaicoView({ m, med, a }: { m: MosaicoGaveta;
   const vazio = (k: string) => <View key={k} style={{ width: med.grande, height: med.grande }} />;
   while (lugares.length < 4) lugares.push(vazio(`v${lugares.length}`));
   const caixa = (
-    <View style={{ width: med.lado, height: med.lado, borderRadius: theme.r.l, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, padding: med.pad, justifyContent: 'space-between' }}>
+    <View ref={caixaRef} collapsable={false} style={{ width: med.lado, height: med.lado, borderRadius: theme.r.l, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, padding: med.pad, justifyContent: 'space-between' }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{lugares.slice(0, 2)}</View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{lugares.slice(2, 4)}</View>
     </View>
@@ -127,7 +136,7 @@ const MosaicoView = memo(function MosaicoView({ m, med, a }: { m: MosaicoGaveta;
     <View style={{ width: med.lado }} accessibilityLabel={descreverMosaico(m.nome, m.itens.length)}>
       {/* Os cantos da marca marcam o agora: só no mosaico das Sugestões. */}
       {m.id === 'sugestoes' ? <Enquadrar tamanho={12} folga={4}>{caixa}</Enquadrar> : caixa}
-      <Pressable onPress={() => { tap('light'); a.current.categoria(m); }} onLongPress={m.especial ? undefined : () => { tap('warn'); a.current.gerir(m); }} delayLongPress={350}
+      <Pressable onPress={abrirCategoria} onLongPress={m.especial ? undefined : () => { tap('warn'); a.current.gerir(m); }} delayLongPress={350}
         accessibilityRole="button" accessibilityLabel={`${m.nome}. Abrir a categoria`} accessibilityHint={m.especial ? undefined : 'Toque sem largar para mudar o nome ou esconder'}
         style={{ height: med.nome, justifyContent: 'center', alignItems: 'center' }}>
         <Etiqueta size={12} upper={false} style={{ textAlign: 'center' }}>{m.nome}</Etiqueta>
@@ -234,19 +243,43 @@ function PuxarAZ({ v }: { v: Animated.Value }) {
 /* ---------------------------------------------------------------- categoria aberta */
 
 /** Categoria inteira por cima dos mosaicos: todas as apps em grelha, com Voltar e Gerir. */
-export function CategoriaAberta({ m, onFechar, accoes, podeGerir }: { m: MosaicoGaveta; onFechar: () => void; accoes: AccoesBiblioteca; podeGerir: boolean }) {
+export function CategoriaAberta({ m, onFechar, accoes, podeGerir, origem }: { m: MosaicoGaveta; onFechar: () => void; accoes: AccoesBiblioteca; podeGerir: boolean; origem?: Retangulo | null }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { cols, cell, icon, labels, labelSize } = useGridColumns();
   const { width } = useWindowDimensions();
-  useBackIntercept(() => { onFechar(); return true; });
+  // Cresce a partir do mosaico tocado (mola sem ressalto) e fecha de volta para ele em 200 ms com saída suave.
+  // Sem origem, cresce de 0,96 no sítio. Tocar em Voltar a meio da abertura fecha a partir de onde está.
   const v = useRef(new Animated.Value(isReduced() ? 1 : 0)).current;
-  useEffect(() => { if (!isReduced()) animateValue(v, 1, { spring: SPRING.ui }); }, [v]);
+  const [t, setT] = useState<TransformOrigem | null>(isReduced() ? { translateX: 0, translateY: 0, scale: 1 } : null);
+  const caixa = useRef<React.ComponentRef<typeof View>>(null);
+  const aFechar = useRef(false);
+  const medir = () => {
+    if (t) return;
+    const el = caixa.current;
+    const arrancar = (dest: Retangulo | null) => { setT(origem && dest ? transformDaOrigem(origem, dest) : SEM_ORIGEM); animateValue(v, 1, { spring: SPRING.ui }); };
+    if (!el?.measureInWindow || !origem) { arrancar(null); return; }
+    el.measureInWindow((x, y, w, h) => arrancar({ x, y, width: w, height: h }));
+  };
+  const fechar = () => {
+    if (aFechar.current) return;
+    aFechar.current = true;
+    if (isReduced()) { onFechar(); return; }
+    v.stopAnimation();
+    Animated.timing(v, { toValue: 0, duration: DUR.exit, easing: EASE_OUT, useNativeDriver: true }).start(() => onFechar());
+  };
+  useBackIntercept(() => { fechar(); return true; });
   const rows = useMemo(() => emLinhas(m.itens, cols), [m.itens, cols]);
   const pad = Math.max(0, (Math.min(width, 1100) - cols * cell) / 2);
   const rowH = icon + 20 + (labels ? Math.round(labelSize * 1.45) + 12 : 0);
   const a = useRef(accoes);
   a.current = accoes;
+  const k = t ?? SEM_ORIGEM;
+  const tr = [
+    { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [k.translateX, 0] }) },
+    { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [k.translateY, 0] }) },
+    { scale: v.interpolate({ inputRange: [0, 1], outputRange: [k.scale, 1] }) },
+  ];
   const renderItem = useCallback(({ item }: { item: ItemGaveta[] }) => (
     <View style={{ flexDirection: 'row', height: rowH, paddingHorizontal: pad }}>
       {item.map((it) => {
@@ -259,10 +292,12 @@ export function CategoriaAberta({ m, onFechar, accoes, podeGerir }: { m: Mosaico
     </View>
   ), [rowH, pad, icon, cell, labels, labelSize]);
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.solid, opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }]}
+    <Animated.View ref={caixa} collapsable={false} onLayout={medir} pointerEvents={aFechar.current ? 'none' : 'auto'}
+      style={[StyleSheet.absoluteFill, { backgroundColor: theme.solid, overflow: 'hidden', opacity: t ? v.interpolate({ inputRange: [0, 0.12, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }) : 0, transform: tr }]}
       accessibilityViewIsModal>
+      <Animated.View style={{ flex: 1, opacity: isReduced() ? 1 : v.interpolate({ inputRange: [...OPACIDADE_CONTEUDO.inputRange], outputRange: [...OPACIDADE_CONTEUDO.outputRange], extrapolate: 'clamp' }) }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 8 }}>
-        <IconButton label="Voltar às categorias" haptic="select" onPress={onFechar}><BackGlyph color={theme.ink} /></IconButton>
+        <IconButton label="Voltar às categorias" haptic="select" onPress={fechar}><BackGlyph color={theme.ink} /></IconButton>
         <View style={{ flex: 1 }}>
           <Dot size="titulo" numberOfLines={1} accessibilityRole="header">{m.nome}</Dot>
           <T size="nota" muted>{m.itens.length === 1 ? '1 app' : `${m.itens.length} apps`}</T>
@@ -275,6 +310,7 @@ export function CategoriaAberta({ m, onFechar, accoes, podeGerir }: { m: Mosaico
       </View>
       <FlatList data={rows} renderItem={renderItem} keyExtractor={(_, i) => `c${i}`} getItemLayout={(_, i) => ({ length: rowH, offset: rowH * i, index: i })}
         initialNumToRender={6} windowSize={5} removeClippedSubviews contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 32 }} />
+      </Animated.View>
     </Animated.View>
   );
 }

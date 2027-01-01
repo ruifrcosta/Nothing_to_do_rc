@@ -51,7 +51,7 @@ Escala usada nas tabelas:
 | Família | Em parte | Sem a migração 012 mostra "O servidor ainda não tem a Família" e não envia nada | db/neon/012_familia.sql, docs/FAMILIA.md |
 | Academia FDAIE | Em parte | Joga toda no telefone; rankings precisam da migração 013 e da função `academia` | docs/ACADEMIA.md |
 | Música | Em parte | Chama as fontes abertas directamente; a função `catalogo` e a migração 011 por publicar | docs/MUSICA.md |
-| Mapas | Em reconstrução | Versão 2.0 em curso noutro trabalho; a 1.1.0 usa OpenFreeMap, Nominatim, Overpass e OSRM públicos | docs/MATRIZ-APIS.md |
+| Mapas | Funciona (2.1.0) | Rotas, voz, mapas sem rede e relatos da 2.0; Procurar para comprar com lojas do OpenStreetMap, horários e preços relatados no telefone. Preços da comunidade e anúncios de imóveis à espera da migração 015 e da função `precos` | docs/MAPAS.md |
 | Correio | Feito, por testar no telefone | Contas IMAP e SMTP da pessoa | docs/REVISAO-UX-APPS.md |
 | Ficheiros, Relógio, Centro de som, PDF, Agenda | Feito, por testar no telefone | Dependem do módulo nativo; a web não os mostra | docs/REVISAO-UX-APPS.md |
 | Saúde, Treino, Notas, Tarefas, Carteira, Bíblia, Leitura, Notícias, Rádio, Filmes e séries, Anime, Estudo, Motivação, Navegador, Loja, APIs | Feito | Revistas em UI e UX a 31/12/2026 | docs/REVISAO-UX-APPS.md, docs/REVISAO-APPS.md |
@@ -107,6 +107,7 @@ Projecto Neon "FDAIE", Postgres 18, aws-eu-central-1, plano gratuito (db/neon/00
 | `012_familia.sql` | Famílias, convites, consentimentos, dados cifrados | **Por aplicar** (depois da 006) |
 | `013_academia.sql` | Perfis, rondas, resultados e rankings da Academia | **Por aplicar** |
 | `014_mapas.sql` | Relatos e trânsito da comunidade dos Mapas | **Por aplicar** |
+| `015_precos.sql` | Preços da comunidade, listas dos comerciantes, anúncios de imóveis e moderação dos Mapas | **Por aplicar** |
 
 | Função (Neon Functions) | Para quê | Estado |
 |---|---|---|
@@ -116,6 +117,7 @@ Projecto Neon "FDAIE", Postgres 18, aws-eu-central-1, plano gratuito (db/neon/00
 | `catalogo` | Junta as APIs abertas de música num só esquema | **Por publicar** |
 | `academia` | Emite e valida as rondas dos rankings | **Por publicar** |
 | `mapas` | Recebe relatos e amostras de velocidade anónimas | **Por publicar** |
+| `precos` | Recebe preços, listas dos comerciantes e anúncios; lê só o agregado com 3 pessoas ou mais | **Por publicar** |
 
 Os números 003 e 010 não têm SQL: 003 é o desenho do Realtime em Markdown e 010 ficou livre. Cada migração por aplicar diz no topo a ordem e o passo na consola. A app detecta o que o servidor tem e só liga o que existe.
 
@@ -127,7 +129,7 @@ Ordenados por gravidade. O README resume os primeiros.
 |---|---|---|---|
 | 1 | APK assinados com a chave de depuração do Expo, que é pública | Qualquer pessoa pode assinar uma actualização que o Android aceita; lojas recusam; a verificação de programadores exige chave própria | docs/DISTRIBUICAO.md |
 | 2 | Migração 006 por aplicar | As Conversas funcionam sem cifra ponta a ponta no servidor, apesar de a app a descrever | db/neon/006_e2e_telefone.sql |
-| 3 | Migrações 007, 008, 009, 011, 012, 013, 014 e funções `chatmedia`, `catalogo`, `academia`, `mapas` por publicar | Sem anexos e estados nas Conversas, sem Família online, sem rankings da Academia, sem catálogo de música no servidor, sem relatório diário do diagnóstico | secção 4 |
+| 3 | Migrações 007, 008, 009, 011, 012, 013, 014, 015 e funções `chatmedia`, `catalogo`, `academia`, `mapas`, `precos` por publicar | Sem anexos e estados nas Conversas, sem Família online, sem rankings da Academia, sem catálogo de música no servidor, sem relatório diário do diagnóstico, sem preços da comunidade nem imóveis nos Mapas | secção 4 |
 | 4 | Planos de teste no aparelho por correr | Fluxos nativos verificados por código, testes de lógica e pré-visualização web; Samsung, Huawei e tablet por confirmar | docs/AUDITORIA.md secção 7, docs/APPS-REAIS.md, docs/FAMILIA.md, docs/PERSONALIZAR.md |
 | 5 | Nome "Nothing" em pacotes e nomes internos (`com.osam.nothingapp`, `@nothing/*`, `nothing.apk`, nome NOTHING no `app.json`) | Risco de marca com a Nothing Technology Limited nas lojas com revisão manual | docs/DISTRIBUICAO-LOJAS.md, docs/os/NOTHING-REPOS.md |
 | 6 | Sincronização não cifrada ponta a ponta | Com a sincronização ligada, o servidor guarda os dados das apps em claro (protegidos por RLS) | docs/ecossistema/ECOSSISTEMA.md |

@@ -27,7 +27,8 @@ const WebView = RNWebView as unknown as React.ComponentType<any>;
  * O motor nativo (MapLibre, com edifícios em 3D) está em MapaNativo.tsx, atrás de EXPO_PUBLIC_MAPAS_MOTOR=nativo.
  */
 
-export type Marker = { lat: number; lon: number; label: string };
+/** preco: intervalo curto no pino ("2 500 a 3 200 Kz"), só quando há preço. */
+export type Marker = { lat: number; lon: number; label: string; preco?: string };
 export type LatLon = { lat: number; lon: number };
 export type RotaDesenho = { linha: [number, number][]; principal: boolean; id: number };
 export type Camadas = { satelite: { url: string; nivelMax: number; atribuicao: string } | null; relevo: boolean };
@@ -83,6 +84,8 @@ export function mapHtml(o: Opcoes) {
 .cone{position:absolute;left:50%;top:50%;width:0;height:0;margin-left:-9px;margin-top:-30px;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:22px solid ${o.accent}55;transform-origin:9px 30px}
 .pin{width:12px;height:12px;border-radius:6px;background:${o.accent};border:2px solid ${o.bg};transition:transform .18s cubic-bezier(.23,1,.32,1)}
 .pin.sel{transform:scale(1.6);background:${o.ink};border-color:${o.accent}}
+.pp{padding:2px 8px;border-radius:10px;background:${o.ink};color:${o.bg};font:700 11px sans-serif;white-space:nowrap;border:2px solid ${o.bg};box-shadow:0 1px 4px rgba(0,0,0,.25);transition:transform .18s cubic-bezier(.23,1,.32,1)}
+.pp.sel{transform:scale(1.12);background:${o.accent};color:${o.bg}}
 .stop{min-width:20px;height:20px;border-radius:10px;background:${o.ink};color:${o.bg};font:700 11px sans-serif;display:flex;align-items:center;justify-content:center;border:2px solid ${o.bg}}</style>
 <script>${OL_JS}</script>
 <script>${OLMS_JS}</script></head>
@@ -116,7 +119,7 @@ function sombra(inputs,data){var e=inputs[0],w=e.width,h=e.height,d=e.data,out=n
 var api={
   data:function(d){
     markers.forEach(function(o){map.removeOverlay(o)});markers=[];
-    (d.markers||[]).forEach(function(p,i){var e=el('pin'+(d.selected===i?' sel':''));e.addEventListener('click',function(ev){ev.stopPropagation();post({type:'select',index:i})});markers.push(overlay(e,p))});
+    (d.markers||[]).forEach(function(p,i){var e=p.preco?el('pp'+(d.selected===i?' sel':''),p.preco):el('pin'+(d.selected===i?' sel':''));e.addEventListener('click',function(ev){ev.stopPropagation();post({type:'select',index:i})});markers.push(overlay(e,p))});
     stops.forEach(function(o){map.removeOverlay(o)});stops=[];
     (d.paragens||[]).forEach(function(p,i){stops.push(overlay(el('stop',String(i+1)),p))});
     rotasSrc.clear();

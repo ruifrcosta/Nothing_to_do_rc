@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '@nothing/core/theme';
+import { Opaco, useTheme } from '@nothing/core/theme';
 import { useNav } from '@nothing/core/nav';
 import { getModules } from '@nothing/core/registry';
 import { openInstalled, useInstalledApps, usePrefs } from '@nothing/core/launcher';
@@ -249,7 +249,7 @@ function AgentPanel({ runner, q, setQ, focusSeq, voiceSeq }: { runner: Runner; q
       </Animated.View>
       <Animated.View accessibilityViewIsModal style={{ position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center', opacity: enter, transform: [{ translateY }] }}>
         <View style={{ width: '100%', maxWidth: 640, paddingTop: insets.top + 10, paddingHorizontal: 12 }}>
-          <View style={{ backgroundColor: theme.solid, borderRadius: 28, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, overflow: 'hidden', maxHeight: 640 }}>
+          <Opaco><View style={{ backgroundColor: theme.solid, borderRadius: 28, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, overflow: 'hidden', maxHeight: 640 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16, paddingRight: 8, minHeight: 60, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
               <GlyphRing state={listening ? { kind: 'musica', progress: null, label: 'A ouvir' } : glyph} size={24} />
               <TextInput ref={input} value={q} onChangeText={(t) => { setQ(t); if (runner.trace && !runner.running) runner.reset(); }}
@@ -323,7 +323,7 @@ function AgentPanel({ runner, q, setQ, focusSeq, voiceSeq }: { runner: Runner; q
                 </>
               )}
             </ScrollView>
-          </View>
+          </View></Opaco>
         </View>
       </Animated.View>
     </Modal>

@@ -39,7 +39,33 @@ describe('fundo opaco por cima da imagem de fundo', () => {
         expect(t.solid).toMatch(/^#[0-9A-Fa-f]{6}$/);
         const lum = (h: string) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114) / 255; };
         expect(Math.abs(lum(t.solid) - lum(t.ink))).toBeGreaterThan(0.45);
+        // Texto directamente sobre a imagem leva sombra oposta à tinta.
+        expect(t.sobreImagem).toBe(true);
+        const clara = lum(t.ink) > 0.5;
+        expect(t.sombra).toMatch(clara ? /^rgba\(0,0,0/ : /^rgba\(255,255,255/);
       }
     }
+  });
+});
+
+describe('superfícies opacas e sombra do texto', () => {
+  it('a sombra só existe sobre a imagem', () => {
+    const { sombraTexto } = require('@nothing/ui/sombra');
+    expect(sombraTexto({})).toBeNull();
+    expect(sombraTexto({ sobreImagem: true })).toBeNull();
+    const s = sombraTexto({ sobreImagem: true, sombra: 'rgba(0,0,0,0.7)' }, 40);
+    expect(s.textShadowColor).toBe('rgba(0,0,0,0.7)');
+    expect(s.textShadowRadius).toBeGreaterThanOrEqual(3);
+    expect(s.textShadowRadius).toBeLessThanOrEqual(8);
+  });
+
+  it('folhas, diálogos, pastas, gaveta e barra FDAIE desligam a imagem por baixo (Opaco)', () => {
+    const usa = (f: string) => fs.readFileSync(path.join(raiz, f), 'utf8').includes('<Opaco>');
+    for (const f of ['packages/ui/componentes/Folha.tsx', 'packages/ui/componentes/Dialogo.tsx', 'packages/ui/componentes/Expansao.tsx', 'launcher/home/drawer.tsx', 'launcher/home/barra.tsx']) expect([f, usa(f)]).toEqual([f, true]);
+  });
+
+  it('nenhuma superfície por cima do início deixa ver a imagem a 0,97', () => {
+    const maus = ['launcher/home/drawer.tsx', 'launcher/recents.tsx'].filter((f) => /theme\.solid, opacity: 0\.9/.test(fs.readFileSync(path.join(raiz, f), 'utf8')));
+    expect(maus).toEqual([]);
   });
 });

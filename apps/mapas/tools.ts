@@ -1,6 +1,7 @@
 // Ferramentas do FDAIE nos Mapas: procurar um local, rotas (simples e com opções), lugares guardados, mapas sem
-// rede e relatos na estrada. Usam o OpenStreetMap (Nominatim na fila de um pedido por segundo, Overpass), o OSRM da
-// FOSSGIS e os dados do telefone; os locais abrem dentro dos Mapas. Ids antigos mantidos.
+// rede, relatos na estrada, lojas com preços (Procurar para comprar) e o registo de um preço no telefone. Usam o
+// OpenStreetMap (Nominatim na fila de um pedido por segundo, Overpass), o OSRM da FOSSGIS e os dados do telefone;
+// os locais abrem dentro dos Mapas. Ids antigos mantidos.
 import { getPlace } from '@nothing/services/geo/location';
 import { registerTool, type ToolResult } from '@nothing/services/agente/tools';
 import { fmtDistancia, haversineM } from '@nothing/services/mapas/geo';
@@ -9,7 +10,14 @@ import { estimar, fmtBytes, niveisPorOmissao, planear, ZONAS } from '@nothing/se
 import { etiquetar, type Evitar } from '@nothing/services/mapas/rotas';
 import { activo, novoRelato, TIPOS_RELATO, type TipoRelato } from '@nothing/services/mapas/multidao';
 import { fold } from '@nothing/core/texto';
-import { guardados, relatos } from './estado';
+import { caixaEmVolta } from '@nothing/services/mapas/geo';
+import { fraseHorario } from '@nothing/services/mapas/horario';
+import { montar } from '@nothing/services/mapas/ofertas';
+import { PRODUTOS } from '@nothing/services/mapas/produtos';
+import { lerIntencao, resumoIntencao } from '@nothing/services/mapas/procurarCompra';
+import { fmtIntervalo, validarRelato, type ModoOrdem, type RelatoPreco, type Unidade } from '@nothing/services/mapas/precos';
+import { lugarId, lugaresParaComprar, precosDaZona } from './comprarRede';
+import { guardados, precosLocais, relatos } from './estado';
 import { pacotes } from './offlineStore';
 import { calcularRotas, procurar, type Hit } from './rede';
 import { osrm } from './compat';
@@ -204,5 +212,79 @@ registerTool({
     const nome = TIPOS_RELATO.find((t) => t.id === tipo)!.nome;
     const horas = Math.max(1, Math.round((r.expira - r.criado) / 3600_000));
     return { ok: true, text: `${nome} relatado aqui. Fica no mapa durante ${horas} h ou até deixar de estar.`, data: { tipo, lat: r.lat, lon: r.lon }, undo: async () => { relatos.escrever(antes); } };
+  },
+});
+
+registerTool({
+  name: 'mapas.produto.procurar',
+  app: APP,
+  description: 'Lojas perto da pessoa que vendem um produto, com o intervalo de preços quando alguém o indicou, por exemplo "quero comprar carne".',
+  params: {
+    pedido: { type: 'string', description: 'O que a pessoa quer comprar ou o lugar, por exemplo "arroz 25 kg barato" ou "farmácia aberta agora".', required: true },
+    ordem: { type: 'string', description: 'valor (produto mais deslocação), barato ou perto.', enum: ['valor', 'barato', 'perto'] },
+  },
+  risk: 'read',
+  run: async (a) => {
+    const texto = String(a.pedido ?? '').trim();
+    const i = lerIntencao(texto);
+    if (i.tipo === 'desconhecido') return fail(`Não percebi o que quer comprar em "${texto}". Experimente, por exemplo, "carne", "fuba", "gás butano" ou "farmácia".`);
+    const me = await getPlace().catch(() => null);
+    if (!me) return fail('Sem localização não sei que lojas estão perto. Abra os Mapas e autorize a localização.');
+    let lugares: Awaited<ReturnType<typeof lugaresParaComprar>>;
+    try { lugares = await lugaresParaComprar(i.categorias, me, i.restricoes.perto ? 1500 : 3000); } catch { return fail(SEM_REDE); }
+    const relatosTel = await precosLocais.ler();
+    const remotos = i.produto ? await precosDaZona(i.produto.id, caixaEmVolta(me, 3)).catch(() => []) : [];
+    const ordem: ModoOrdem = a.ordem === 'barato' || a.ordem === 'perto' ? a.ordem : i.produto ? 'valor' : 'perto';
+    const res = montar(lugares.map((h) => ({ id: h.osm, lat: +h.lat, lon: +h.lon, tags: h.tags, nome: h.name ?? 'Lugar' })), {
+      perto: me, intencao: i, relatos: relatosTel, remotos: new Map(remotos.map((x) => [x.lugar, x.agregado])), agora: Date.now(), quando: new Date(), custoKm: 100, ordem,
+    });
+    const open = { module: APP, screen: 'index', params: { pesquisa: texto } };
+    if (!res.linhas.length) return ok(`Não encontrei lojas para ${resumoIntencao(i)} perto daqui no OpenStreetMap.`, { lojas: [], open });
+    const lojas = res.linhas.slice(0, 6).map((l) => ({
+      nome: l.lugar.nome, distancia: fmtDistancia(l.distM), horario: fraseHorario(l.horario),
+      preco: l.preco ? fmtIntervalo(l.preco) : null, relatos: l.preco?.n ?? 0, antigo: l.preco?.antigo ?? false,
+    }));
+    const frase = lojas.map((l) => `${l.nome} (${l.distancia}${i.produto ? `, ${l.preco ?? 'sem preço indicado'}` : ''})`).join('; ');
+    const semPreco = i.produto && !lojas.some((l) => l.preco) ? ' Ainda ninguém indicou preços destas lojas.' : '';
+    return ok(`${resumoIntencao(i)}: ${frase}.${semPreco}`, { lojas, zona: res.zona, open });
+  },
+});
+
+const UNIDADES_TOOL: Unidade[] = ['kg', 'g', 'l', 'ml', 'un'];
+
+registerTool({
+  name: 'mapas.preco.registar',
+  app: APP,
+  description: 'Guarda no telefone o preço que a pessoa pagou por um produto numa loja, para comparar depois.',
+  params: {
+    produto: { type: 'string', description: 'Produto, por exemplo "arroz" ou "carne".', required: true },
+    preco: { type: 'number', description: 'Preço pago em kwanzas.', required: true },
+    loja: { type: 'string', description: 'Nome da loja ou do mercado.', required: true },
+    quantidade: { type: 'number', description: 'Quantidade comprada (1 por omissão).' },
+    unidade: { type: 'string', description: 'Unidade da quantidade.', enum: UNIDADES_TOOL },
+  },
+  risk: 'write',
+  run: async (a) => {
+    const prod = lerIntencao(String(a.produto ?? '')).produto;
+    if (!prod) return fail(`Não conheço o produto "${String(a.produto ?? '')}". Experimente um nome comum, como arroz, fuba ou carne.`);
+    const me = await getPlace().catch(() => null);
+    let hit: Hit | undefined;
+    try { hit = (await procurar(String(a.loja ?? ''), me ?? undefined)).find(valid); } catch { return fail(SEM_REDE); }
+    if (!hit) return fail(`Não encontrei a loja "${String(a.loja ?? '')}" no mapa.`);
+    const unidade: Unidade = UNIDADES_TOOL.includes(a.unidade as Unidade) ? (a.unidade as Unidade) : prod.unidade === 'l' ? 'l' : prod.unidade === 'un' ? 'un' : 'kg';
+    const agora = Date.now();
+    const r: RelatoPreco = {
+      id: `p-${agora.toString(36)}`, produto: prod.id, preco: Number(a.preco), quantidade: Number(a.quantidade) > 0 ? Number(a.quantidade) : 1, unidade,
+      lugar: lugarId(hit as Hit & { osm_type?: string; osm_id?: number }), lugarNome: nameOf(hit), lat: +hit.lat, lon: +hit.lon, data: agora, autor: 'eu', fonte: 'comunidade',
+    };
+    const erros = validarRelato(r, agora, PRODUTOS.map((p) => p.id));
+    if (erros.length) return fail(erros.join(' '));
+    const antes = await precosLocais.ler();
+    precosLocais.escrever([r, ...antes].slice(0, 1000));
+    return {
+      ok: true, text: `${prod.nome} a ${r.preco} Kz (${r.quantidade} ${r.unidade}) em ${nameOf(hit)}, guardado neste telefone.`,
+      data: { produto: prod.id, loja: nameOf(hit), preco: r.preco, quantidade: r.quantidade, unidade: r.unidade, open: openOf(hit) },
+      undo: async () => { precosLocais.escrever(antes); },
+    };
   },
 });

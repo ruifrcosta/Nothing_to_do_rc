@@ -3,6 +3,7 @@ import { StyleSheet, Text, type StyleProp, type TextProps, type TextStyle } from
 import { useTheme } from '@nothing/core/theme';
 import { estiloLetra } from '@nothing/core/temas/tokens';
 import { LETRA, type Letra } from './tokens';
+import { sombraTexto } from '../sombra';
 
 /**
  * Letra do tema para um texto: com uma letra incluída, usa o ficheiro negrito em vez de engrossar a letra.
@@ -16,6 +17,8 @@ export function useLetra(weight?: TextStyle['fontWeight'], style?: StyleProp<Tex
   if (flat?.fontFamily) return null;
   return estiloLetra(theme, (weight ?? flat?.fontWeight) as string | undefined) as TextStyle;
 }
+
+export { sombraTexto } from '../sombra';
 
 const tamanho = (size: number | Letra | undefined, omissao: number) => (typeof size === 'string' ? LETRA[size] : size ?? omissao);
 
@@ -35,14 +38,17 @@ export function T({ style, muted, size, weight, tone, ...p }: TextoProps) {
   const px = tamanho(size, LETRA.corpo) * (theme.fontScale || 1);
   const letra = useLetra(weight, style);
   const cor = tone ? theme[tone] : muted ? theme.muted : theme.ink;
-  return <Text {...p} style={[{ color: cor, fontSize: px, lineHeight: Math.round(px * 1.45), fontWeight: weight }, style, letra]} />;
+    // A sombra só serve à tinta do tema sobre a imagem: um texto com cor própria está numa pílula ou botão com fundo.
+  const propria = (StyleSheet.flatten(style) as TextStyle | undefined)?.color;
+  const semFundo = (!tone || tone === 'ink' || tone === 'muted') && (!propria || propria === theme.ink || propria === theme.muted);
+  return <Text {...p} style={[{ color: cor, fontSize: px, lineHeight: Math.round(px * 1.45), fontWeight: weight }, semFundo ? sombraTexto(theme, px) : null, style, letra]} />;
 }
 
 /** Títulos na letra dos títulos do tema (pontos, grotesca ou a do sistema em negrito). */
 export function Dot({ style, size, color, ...p }: Omit<TextProps, 'children'> & { size?: number | Letra; color?: string; children?: React.ReactNode }) {
   const { theme } = useTheme();
   const px = tamanho(size, LETRA.ecra) * (theme.fontScale || 1);
-  return <Text {...p} style={[{ fontFamily: theme.dot, fontWeight: theme.dot ? undefined : '700', color: color ?? theme.ink, fontSize: px, lineHeight: Math.round(px * (theme.dotIsMatrix ? 1.08 : 1.18)), letterSpacing: theme.dotSpacing }, style]} />;
+  return <Text {...p} style={[{ fontFamily: theme.dot, fontWeight: theme.dot ? undefined : '700', color: color ?? theme.ink, fontSize: px, lineHeight: Math.round(px * (theme.dotIsMatrix ? 1.08 : 1.18)), letterSpacing: theme.dotSpacing }, !color || color === theme.ink ? sombraTexto(theme, px) : null, style]} />;
 }
 
 /** Fonte dos dados (APIs públicas), em letra pequena no fim do ecrã. */

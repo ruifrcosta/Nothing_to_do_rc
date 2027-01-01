@@ -3,7 +3,7 @@ import { Animated, AppState, Easing, Modal, Pressable, ScrollView, useWindowDime
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ponto } from '@nothing/native';
 import { useNav } from '@nothing/core/nav';
-import { useTheme } from '@nothing/core/theme';
+import { Opaco, useTheme } from '@nothing/core/theme';
 import { Button, IconButton, T } from '@nothing/ui/componentes';
 import { DUR, EASE_OUT, useReduceMotion } from '@nothing/ui/motion';
 import {
@@ -257,6 +257,7 @@ export function VoiceMode({ ask, stop, bind, onClose, onKeyboard, onSettings, fi
   const orb = Math.min(width * 0.68, height * 0.36, 300);
   return (
     <Modal visible animationType="fade" onRequestClose={close} statusBarTranslucent>
+      <Opaco>
       <View style={{ flex: 1, backgroundColor: theme.solid, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 }}>
           <IconButton label="Fechar o modo de voz" onPress={close}>
@@ -305,6 +306,7 @@ export function VoiceMode({ ask, stop, bind, onClose, onKeyboard, onSettings, fi
           )}
         </View>
       </View>
+      </Opaco>
     </Modal>
   );
 }

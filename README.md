@@ -113,7 +113,7 @@ O que é próprio do FDAIE OS, e se pode verificar neste repositório:
 |---|---|---|---|
 | Launcher | Ecrã inicial, gaveta por categorias, Personalizar, centro próprio, apps como tarefas, teclado, bloqueio de anúncios | Análise do diagnóstico no servidor (migração 007) | Arrastar widgets, gaveta com 200 apps, tempo de abertura do Personalizar, ecrã dividido |
 | Agente | Caminho rápido, índice local, modelo local, regras de segurança, avaliação de 150 pedidos | | Velocidade do modelo num gama média; Qwen3.5 2B |
-| Apps sem servidor | Saúde, Treino, Notas, Tarefas, Carteira, Bíblia, Leitura, Notícias, Rádio, Filmes, Anime, Estudo, Motivação, Navegador, Loja, APIs | Mapas 2.0 com satélite e relevo por confirmar no telefone; trânsito da comunidade à espera da migração 014 | Correio, Ficheiros, Relógio, Centro de som, PDF, Agenda |
+| Apps sem servidor | Saúde, Treino, Notas, Tarefas, Carteira, Bíblia, Leitura, Notícias, Rádio, Filmes, Anime, Estudo, Motivação, Navegador, Loja, APIs | Mapas 2.1 com satélite e relevo por confirmar no telefone; trânsito da comunidade à espera da migração 014; preços da comunidade e imóveis à espera da 015 | Correio, Ficheiros, Relógio, Centro de som, PDF, Agenda |
 | Apps com servidor | Música com fontes abertas directas | Conversas sem cifra no servidor até à migração 006; Família e rankings da Academia à espera das migrações 012 e 013 | Conversas com conta, Família em segundo plano |
 | Outras peças | NOTHING Watch (Wear OS), overlays do FDAIE OS | Sincronização opcional, sem cifra ponta a ponta | Relógio com o telefone; overlays só numa ROM |
 
@@ -153,7 +153,7 @@ Cada app vive em `apps/<pasta>`, com o pacote `@nothing/app-<pasta>`, e compila 
 | Família | `familia`, `family` | 1.1.0 | Localização, lugares, tempo de ecrã e limites para crianças, tudo aceite por cada membro | Neon com cifra ponta a ponta (migração 012 por aplicar) |
 | Ficheiros | `ficheiros`, `files` e `gallery` | 1.1.0 | Fotografias, vídeos, áudio, documentos, transferências e lixo | Armazenamento do telefone |
 | Leitura | `leitura`, `reading` | 1.1.0 | Livros e textos de domínio público, com posição guardada | Gutendex, Open Library, Wikisource, Standard Ebooks, LibriVox |
-| Mapas | `mapas`, `maps` | 2.0.0 | Mapa vectorial até ao nível 24, rotas com alternativas e várias paragens, navegação por voz, mapas sem rede, relatos e trânsito da comunidade com consentimento; algoritmos em Python (py/mapas) | OpenFreeMap e OpenStreetMap (ODbL), Nominatim, Overpass, OSRM, NASA GIBS, EOX Sentinel-2 (CC BY-NC-SA), Terrarium, Open-Meteo (CC BY 4.0) |
+| Mapas | `mapas`, `maps` | 2.1.0 | Mapa vectorial até ao nível 24, rotas com alternativas e várias paragens, navegação por voz, mapas sem rede, relatos e trânsito da comunidade com consentimento; Procurar para comprar ("quero comprar carne": lojas perto, horário e intervalo de preços da comunidade, nunca inventado), camadas de lazer, empresas e segurança, protótipo de imóveis; algoritmos em Python (py/mapas) | OpenFreeMap e OpenStreetMap (ODbL), Nominatim, Overpass, OSRM, NASA GIBS, EOX Sentinel-2 (CC BY-NC-SA), Terrarium, Open-Meteo (CC BY 4.0), Open Prices (ODbL) |
 | Motivação | `motivacao`, `motivation` | 1.2.0 | Frase e intenção do dia, biblioteca com pesquisa | ZenQuotes, com atribuição |
 | Música | `musica`, `audio` | 1.2.0 | Música aberta, biblioteca local, transferências com licença, leitor | Audius, Jamendo, Internet Archive, ccMixter, LibriVox, podcasts; Deezer só amostras |
 | Navegador | `navegador`, `browser` | 1.2.0 | Navegador interno com separadores, leitor de vídeo e bloqueio de anúncios | Páginas abertas pela pessoa |
@@ -350,11 +350,12 @@ O FDAIE OS funciona sem servidor. O servidor só entra nas funções que ligam p
 | 012 | Família | Por aplicar |
 | 013 | Academia: perfis, rondas, rankings | Por aplicar |
 | 014 | Mapas: relatos e trânsito da comunidade (mínimo de 5 pessoas por troço) | Por aplicar |
+| 015 | Mapas: preços da comunidade (mínimo de 3 pessoas por loja), listas dos comerciantes, anúncios de imóveis e moderação | Por aplicar |
 
 | Função | Estado |
 |---|---|
 | `chatrt` (tempo real das Conversas) e `diag` (relatórios de erros) | Publicadas |
-| `chatmedia` (anexos), `catalogo` (música), `academia` (rankings), `mapas` (relatos e trânsito) | Por publicar |
+| `chatmedia` (anexos), `catalogo` (música), `academia` (rankings), `mapas` (relatos e trânsito), `precos` (preços e imóveis dos Mapas) | Por publicar |
 
 Cada migração por aplicar diz no topo a ordem e o passo seguinte, e todas foram testadas num Postgres local. A app detecta o que o servidor já tem e só liga essas funções: sem a 012, a Família diz que o servidor ainda não a tem; sem a 013, a Academia joga sem ranking. Detalhe em [docs/ESTADO.md](docs/ESTADO.md).
 
@@ -413,7 +414,7 @@ O que está errado ou incompleto, por ordem de gravidade. Lista completa, com a 
 
 1. **Chave de depuração.** Os APK são assinados com a chave pública do Expo: qualquer pessoa pode assinar uma actualização que o Android aceita, e as lojas recusam estes ficheiros.
 2. **Conversas sem cifra no servidor.** A cifra ponta a ponta está escrita e testada, mas só liga quando a migração 006 for aplicada. Até lá, as mensagens ficam no servidor protegidas só pela RLS.
-3. **Funções à espera do servidor.** Sem as migrações 007, 008, 009, 011, 012, 013 e 014 e as funções `chatmedia`, `catalogo`, `academia` e `mapas`: não há anexos nem estados nas Conversas, a Família não funciona online, a Academia não tem rankings, os relatos dos Mapas ficam no telefone, a Música não usa o catálogo no servidor e o diagnóstico diário não corre.
+3. **Funções à espera do servidor.** Sem as migrações 007, 008, 009, 011, 012, 013, 014 e 015 e as funções `chatmedia`, `catalogo`, `academia`, `mapas` e `precos`: não há anexos nem estados nas Conversas, a Família não funciona online, a Academia não tem rankings, os relatos e os preços dos Mapas ficam no telefone, a Música não usa o catálogo no servidor e o diagnóstico diário não corre.
 4. **Poucos testes no aparelho.** Os planos de teste no Samsung, no Huawei e num tablet não foram corridos. Muitos fluxos nativos foram verificados só por código, testes de lógica e pré-visualização web. Não há testes automáticos de interface no emulador.
 5. **Nome "Nothing".** Pacotes e nomes internos (`com.osam.nothingapp`, `@nothing/*`, `nothing.apk`, o nome NOTHING no `app.json`) coincidem com a marca da Nothing Technology Limited. É um risco nas lojas com revisão manual.
 6. **Sincronização sem cifra ponta a ponta.** Opcional e desligada por omissão; ligada, o servidor guarda os dados das apps em claro, protegidos pela RLS.
@@ -438,7 +439,7 @@ O que está errado ou incompleto, por ordem de gravidade. Lista completa, com a 
 
 **Próximas semanas.** Fechar o que já está escrito: chave própria, migrações e funções do Neon, planos de teste no telefone, nome público, registo de programador, lançamento da Academia e do relógio.
 
-**Próximos meses.** Lojas sem custo e depois a Play Store; testes de interface no emulador e metas de desempenho medidas por versão; sincronização cifrada ponta a ponta; Conversas em segundo plano e com vários aparelhos; Mapas 2.0; apps no iPhone.
+**Próximos meses.** Lojas sem custo e depois a Play Store; testes de interface no emulador e metas de desempenho medidas por versão; sincronização cifrada ponta a ponta; Conversas em segundo plano e com vários aparelhos; Mapas com preços da comunidade no servidor; apps no iPhone.
 
 **Longo prazo.** O FDAIE OS como sistema: ROM sobre LineageOS no Pixel 8a, depois árvore própria com actualizações OTA e a IA do FDAIE como serviço do sistema; tablet com ecrã em dois painéis; computador; hardware próprio com um fabricante contratado ([docs/os/FDAIE-OS.md](docs/os/FDAIE-OS.md)).
 

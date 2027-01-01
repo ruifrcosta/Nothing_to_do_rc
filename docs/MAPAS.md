@@ -1,6 +1,6 @@
-# Mapas 2.0
+# Mapas 2.1
 
-Versão 2.0.0 da app Mapas (apps/mapas, módulo `maps`, pacote Android com.osam.nothing.mapas). Documento de 01/01/2027.
+Versão 2.1.0 da app Mapas (apps/mapas, módulo `maps`, pacote Android com.osam.nothing.mapas). Documento de 01/01/2027. A 2.1 junta o Procurar para comprar (secção própria, abaixo) à 2.0.
 
 ## O que é, e o que não é
 
@@ -25,14 +25,20 @@ apps/mapas/
   multidaoRede.ts    cliente da função mapas da Neon
   compat.ts          funções da versão 1 (osrm simples, nominatim)
   config.ts          EXPO_PUBLIC_VALHALLA_URL, EXPO_PUBLIC_NEON_MAPAS_URL, EXPO_PUBLIC_MAPAS_MOTOR
-  ecras/             Rotas, Navegacao, Offline, Folhas (camadas, relatar, relato), comum (símbolos)
+  ecras/             Rotas, Navegacao, Offline, Folhas (camadas, relatar, relato), comum (símbolos),
+                     Comprar (lista, comparar, indicar preço, preços do lugar), Imoveis (protótipo local)
+  comprarRede.ts     lojas pelo Overpass, preços da função precos, Open Prices, ajuda opcional do modelo
   tools.ts           ferramentas do FDAIE
 packages/services/mapas/     lógica pura, sem React (testada em __tests__/mapas-servicos.test.ts)
   geo.ts grafo.ts grafoOsm.ts tsp.ts eta.ts navegacao.ts rotas.ts velocidade.ts offline.ts
   pesquisaLocal.ts multidao.ts transportes.ts fontes.ts estilo.ts base64.ts vectores.json
+  produtos.ts procurarCompra.ts horario.ts precos.ts ofertas.ts imoveis.ts precos-vectores.json
+                             (Procurar para comprar, testado em __tests__/mapas-comprar.test.ts)
 py/mapas/                    algoritmos em Python 3.11+ (biblioteca padrão), testes e exportação
 db/neon/014_mapas.sql        esquema do trânsito e dos relatos (NÃO APLICADO)
 db/neon/functions/mapas/     função mapas (NÃO PUBLICADA)
+db/neon/015_precos.sql       preços, listas dos comerciantes, imóveis e moderação (NÃO APLICADO)
+db/neon/functions/precos/    função precos (NÃO PUBLICADA)
 ```
 
 Dependências entre camadas: apps/mapas importa services, ui, core e native; packages/services/mapas só importa core (texto). Nenhuma outra app importa os Mapas.
@@ -80,6 +86,68 @@ Zonas sugeridas (Luanda, Grande Luanda, Kilamba, Benguela e Lobito, Huambo, Luba
 - **Relatos:** acidente, trânsito parado, obra, buraco, inundação, controlo de trânsito (palavra neutra; não há relato de "polícia") e perigo. Posição arredondada a 4 casas (cerca de 10 m), validade por tipo, confirmar prolonga, dois votos contra a mais retiram. Sem servidor ficam no telefone.
 - **Servidor (por aprovar):** db/neon/014_mapas.sql e db/neon/functions/mapas. Escrever pede sessão só para a quota diária, guardada como H(sal do dia, tipo, conta) e apagada ao fim de 2 dias; os dados nunca levam a conta. Amostras apagadas ao fim de 56 dias. Variável secreta `MAPAS_SAL` na consola da Neon.
 
+## Procurar para comprar
+
+O pedido do Rui: "abro o mapa, escrevo quero comprar carne e ele indica as lojas e as margens de preços". É o que a 2.1 faz, com uma regra fixa: **nenhum preço é inventado**. Sem dados, a loja aparece com "Seja o primeiro a indicar o preço".
+
+### Como funciona
+
+1. **Perceber o pedido, sem rede e sem modelo** (`procurarCompra.ts`, `produtos.ts`). A barra de pesquisa aceita frases como "quero comprar carne", "onde há pão barato", "farmácia aberta agora", "arroz 25 kg", "gasolina", "cabeleireiro perto", "uma botija de gás até 12 mil kz com entrega". Sai o produto (ou o tipo de lugar), outros produtos da frase, a quantidade e a unidade (25 kg, meio quilo, 1,5 l, uma dúzia, uma grade, um saco de arroz é o saco de 25 kg), o preço máximo e as restrições: barato, aberto agora, perto, entrega. Erros de uma letra e plurais passam ("carnne", "tomates").
+2. **Dicionário angolano.** 57 produtos com sinónimos e nomes locais (fuba de milho e de bombó, kizaka, gindungo, jimboa, ginguba, múcua, quitaba, dendém, peixe seco, carapau, cacusso, gás butano, saldo Unitel, Africell e Movicel, cimento, blocos) e 35 tipos de lugar em 5 grupos. Cada produto diz em que lojas do OpenStreetMap costuma estar (carne: talho, supermercado, mercearia ou cantina, mercado) e em que unidade se compara o preço (kg, litro ou unidade).
+3. **O modelo do telefone só ajuda** (`askStructured`) quando o dicionário não conhece a frase e ela fala de comprar; a resposta só conta se bater com o dicionário (`validarSugestao`). Frases que não são produtos nem lugares vão para a pesquisa de moradas de sempre (Nominatim).
+4. **Lojas pelo Overpass** (`comprarRede.ts`): um pedido por pesquisa com todas as categorias, fila de um pedido a cada 2 s, cache de 30 min, raio de 3 km (1,5 km com "perto"), alargado uma vez a 6 km quando há menos de 5 lugares.
+5. **Horário** (`horario.ts`): lê a etiqueta `opening_hours` (dias, várias faixas, passagem da meia-noite, "off", feriados ignorados) e diz "Aberto até às 18:00", "Fechado, abre amanhã às 08:00". Formas raras dão "Horário desconhecido" em vez de um palpite. Com "aberto agora", os fechados saem e os abertos vêm antes dos que não têm horário.
+6. **Tempo de viagem**: uma tabela do OSRM (a mesma fila de um pedido por segundo) para as 24 lojas mais perto; sem posição exacta ou sem resposta, a estimativa a 25 km/h, dita como "cerca de".
+7. **Ordem** (`precos.ts`, `ofertas.ts`): Melhor valor (produto na quantidade pedida mais ida e volta ao custo por km que a pessoa escolhe, 100 Kz por omissão), Mais barato (mediana) ou Mais perto. Preços antigos vêm depois dos recentes; lojas sem preço no fim.
+
+### Preços: fontes honestas
+
+| Fonte | Como entra | Licença e termos | Cobertura |
+|---|---|---|---|
+| Relatos da comunidade | A pessoa indica produto, preço pago, quantidade e unidade, loja e dia; fotografia da etiqueta opcional, sempre só no telefone | Dados próprios sem identidade (015_precos.sql) | Começa a zero. Sem servidor, só os relatos deste telefone |
+| Listas dos comerciantes | Formato JSON abaixo, validado por `validarLista`, em revisão antes de aparecer | Dados do comerciante | Nenhuma lista ainda |
+| Open Prices (Open Food Facts) | Só produtos com código de barras, a pedido da pessoa na folha Comparar | ODbL com menção da fonte; 2 pedidos por segundo por IP em média, 429 com Retry-After, bloqueio de um dia depois de 300 erros em 10 min (guia da API e relatório de 15/12/2026) | Provavelmente muito baixa em Angola. Os parâmetros `product_code`, `currency=AOA`, `order_by`, `size` não foram confirmados daqui (o servidor e o API.md não abriram neste ambiente): confirmar em prices.openfoodfacts.org/api/docs |
+
+**Agregação, igual em três sítios** (precos.ts, py/mapas/mapas/precos.py e a vista `precos.por_lugar`): preço por kg, litro ou unidade (500 g a 1 350 Kz dá 2 700 Kz/kg); atípicos fora quando |x - mediana| passa max(3 x 1,4826 x MAD, 20% da mediana), com 3 ou mais valores; só relatos dos últimos 30 dias, ou, sem recentes, os dos últimos 180 marcados como antigos (a cinzento na lista); mínimo, máximo, mediana, número de relatos e de pessoas distintas, data do mais recente. No servidor, um preço por loja só aparece com 3 pessoas distintas ou mais, contadas depois de tirar os atípicos. Um preço 3 vezes acima ou abaixo da mediana da zona pede confirmação antes de guardar ("confira os zeros"). Vectores partilhados: `python3 -m mapas.exportar precos` escreve `packages/services/mapas/precos-vectores.json`, que o jest e o unittest lêem.
+
+**Formato das listas dos comerciantes** (versão 1):
+
+```json
+{
+  "versao": 1,
+  "moeda": "AOA",
+  "actualizado": "2027-01-01",
+  "validade": "2027-01-08",
+  "comerciante": { "nome": "Talho Exemplo", "osm": "n123456", "lat": -8.9, "lon": 13.2, "telefone": "+244 ...", "site": "https://..." },
+  "entrega": { "raioKm": 5, "preco": 1000 },
+  "itens": [
+    { "produto": "carne", "nome": "Carne de vaca para guisar", "preco": 2600, "quantidade": 1, "unidade": "kg", "promocao": false, "stock": "ha" },
+    { "produto": "arroz", "nome": "Arroz agulha 25 kg", "preco": 22000, "quantidade": 25, "unidade": "kg", "codigoBarras": "5601234567890" }
+  ]
+}
+```
+
+`produto` é um id de `produtos.ts`; `unidade` é kg, g, l, ml ou un; `stock` é ha, pouco ou esgotado; validade até 31 dias depois de `actualizado`. Pensado para ligar a outros sistemas (o sistema de facturação do Rui, lojas online) por `POST /v1/listas`. Os preços das listas mostram-se à parte dos da comunidade, nunca misturados na mediana.
+
+### Outras camadas, com o âmbito dito
+
+- **Lazer**: restaurantes e cafés, bares, praias, parques e jardins, cinemas e teatros, desporto, museus e monumentos, alojamento (OpenStreetMap).
+- **Empresas**: escritórios, indústrias e armazéns, imobiliárias (etiquetas office, landuse e building).
+- **Segurança e saúde**: só instalações úteis (esquadras, hospitais e centros de saúde, bombeiros, farmácias) e os relatos que já existem (inundação, perigo). **Não há classificações de crime nem de "bairros perigosos"**: os dados não são fiáveis e estigmatizam quem lá vive.
+- **Imóveis** (`imoveis.ts`, ecras/Imoveis.tsx): modelo de anúncio de venda e arrendamento escrito pelo proprietário ou por quem tem autorização escrita dele (consentimento obrigatório com data), posição pública arredondada a cerca de 110 m salvo escolha do proprietário, revisão antes de publicar, denúncias (3 pessoas diferentes escondem o anúncio), validade de 60 dias, nunca o nome nem o telefone de quem anuncia. Sem servidor é só um protótipo: os rascunhos ficam no telefone e ninguém os vê. Para ser útil precisa da migração 015, da função precos e de quem modere.
+
+### Sem rede
+
+O dicionário, a leitura do pedido, os horários, a agregação e a ordenação correm no telefone. Os relatos feitos aqui ficam em `maps:precos` (até 180 dias e 1000 relatos) e entram na lista mesmo sem servidor. As lojas precisam do Overpass; sem rede aparece o erro com Tentar de novo.
+
+### Servidor (por aprovar)
+
+`db/neon/015_precos.sql` (esquema `precos`, papel `precos_rw`, testado num Postgres 16 local, aplicado duas vezes sem erro) e `db/neon/functions/precos` (testes em `__tests__/precos-funcao.test.ts`). Guarda o autor só como H(PRECOS_SAL, conta), o dia sem hora, a posição da loja a 4 casas; a fotografia nunca sai do telefone. Quotas por dia: 40 relatos, 50 denúncias, 5 listas, 5 anúncios. Moderação pela função `precos.moderar` na consola, com o dono da base de dados (não é dada ao papel da função). Limpeza diária por `precos.limpar()`. Variável secreta `PRECOS_SAL` na consola da Neon; na app, `EXPO_PUBLIC_NEON_PRECOS_URL`.
+
+### Ferramentas do FDAIE
+
+`mapas.produto.procurar` (pedido e ordem; lojas, horário e preço quando existe, abre a lista nos Mapas) e `mapas.preco.registar` (produto, preço, loja, quantidade e unidade; só no telefone, com Desfazer). O nome pedido era `mapas.comprar.procurar`, mas o teste das ferramentas recusa nomes com "comprar" (nenhuma ferramenta pode parecer que compra ou paga), por isso ficou `mapas.produto.procurar`.
+
 ## Algoritmos em Python (py/mapas)
 
 Python 3.11 ou mais recente, só biblioteca padrão (pytest e osmium opcionais, em requirements.txt).
@@ -94,11 +162,13 @@ Python 3.11 ou mais recente, só biblioteca padrão (pytest e osmium opcionais, 
 | eta.py | perfis por classe e hora da semana, tempo por troços e a partir da duração livre |
 | mapmatch.py | correspondência de traços GPS com HMM e Viterbi (Newson e Krumm, simplificado) |
 | transito.py, privacidade.py | agregação com k-anonimato, perfil medido, hash dos troços |
-| exportar.py | `grafo`, `perfil` e `vectores` (ficheiro de teste partilhado com o TypeScript) |
+| precos.py | preço por kg, litro ou unidade, MAD, agregação com recentes e antigos, ordem por valor (igual a precos.ts e à vista precos.por_lugar) |
+| exportar.py | `grafo`, `perfil`, `vectores` e `precos` (ficheiros de teste partilhados com o TypeScript) |
 
 ```
 cd py/mapas
-python3 -m unittest discover -s testes        # 18 testes
+python3 -m unittest discover -s testes        # 23 testes
+python3 -m mapas.exportar precos               # actualiza packages/services/mapas/precos-vectores.json
 python3 -m mapas.exportar vectores             # actualiza packages/services/mapas/vectores.json
 python3 -m mapas.exportar grafo --entrada extracto.json --modo carro --saida grafo.json
 ```
@@ -107,17 +177,18 @@ python3 -m mapas.exportar grafo --entrada extracto.json --modo carro --saida gra
 
 ## Ferramentas do FDAIE
 
-`mapas.local.procurar`, `mapas.rota.calcular`, `mapas.guardados.ver`, `mapas.lugar.guardar` (ids da versão 1) e as novas `mapas.rota.planear` (alternativas, evitar, hora de partida), `mapas.offline.pacotes` (zonas guardadas e estimativa; a descarga fica para a pessoa) e `mapas.relato.criar` (com Desfazer).
+`mapas.local.procurar`, `mapas.rota.calcular`, `mapas.guardados.ver`, `mapas.lugar.guardar` (ids da versão 1) as da 2.0 `mapas.rota.planear` (alternativas, evitar, hora de partida), `mapas.offline.pacotes` (zonas guardadas e estimativa; a descarga fica para a pessoa) e `mapas.relato.criar` (com Desfazer).
 
 ## Configuração a juntar ao .env.example
 
 ```
-# Mapas (docs/MAPAS.md). Vazios: a app usa só os serviços públicos e guarda relatos e amostras no telefone.
+# Mapas (docs/MAPAS.md). Vazios: a app usa só os serviços públicos e guarda relatos, amostras e preços no telefone.
 EXPO_PUBLIC_VALHALLA_URL=
 EXPO_PUBLIC_NEON_MAPAS_URL=
+EXPO_PUBLIC_NEON_PRECOS_URL=
 EXPO_PUBLIC_MAPAS_MOTOR=
 ```
 
 ## O que falta experimentar no telefone
 
-Voz e GPS em navegação real; mosaicos sem rede servidos à WebView; relevo e satélite (endereços não abertos daqui); desempenho do OpenLayers acima do nível 20 em telefones fracos; motor nativo quando for instalado; manter o ecrã ligado durante a navegação (pede `expo-keep-awake` 58.0.4, não instalado).
+Voz e GPS em navegação real; mosaicos sem rede servidos à WebView; relevo e satélite (endereços não abertos daqui); desempenho do OpenLayers acima do nível 20 em telefones fracos; motor nativo quando for instalado; manter o ecrã ligado durante a navegação (pede `expo-keep-awake` 58.0.4, não instalado). Procurar para comprar: fotografia da etiqueta com a câmara própria e a reserva do expo-image-picker, cópia para a pasta da app, teclado numérico dos preços, Overpass real em Luanda (quantas cantinas e praças estão mapeadas), tempo da tabela do OSRM, resposta do modelo do telefone para frases desconhecidas.

@@ -326,12 +326,14 @@ function HomeInner() {
       : null;
     const head = (
       <Stagger index={0} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', maxWidth: 720, width: '100%', alignSelf: 'center' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {/* Sobre a imagem de fundo, a data e os dois botões ficam numa pílula do mesmo material dos widgets: os
+            pontos e o círculo não têm sombra e perdiam-se em imagens claras ou com muito detalhe. */}
+        <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 8 }, theme.sobreImagem && { backgroundColor: theme.card, borderRadius: theme.r.pill, paddingHorizontal: 12, minHeight: 36 }]}>
           <Marca size={12} />
-          <Etiqueta size={12} upper={false}>{pos.clock === 'escondido' || pos.clock === 'lado' ? 'FDAIE' : dateLabel}</Etiqueta>
+          <Etiqueta size={12} upper={false} color={theme.sobreImagem ? theme.ink : undefined}>{pos.clock === 'escondido' || pos.clock === 'lado' ? 'FDAIE' : dateLabel}</Etiqueta>
           {usaMarca(theme) && <TresBarras altura={9} />}
         </View>
-        <View style={{ flexDirection: 'row' }}>
+        <View style={[{ flexDirection: 'row' }, theme.sobreImagem && { backgroundColor: theme.card, borderRadius: theme.r.pill }]}>
           <Pressable onPress={() => go(null, 'search')} accessibilityRole="search" accessibilityLabel="Pesquisar" hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 15, height: 15, borderRadius: 8, borderWidth: 2, borderColor: theme.ink }} />
           </Pressable>

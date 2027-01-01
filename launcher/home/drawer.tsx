@@ -2,7 +2,7 @@ import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from '
 import { Animated, FlatList, Keyboard, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ponto, type InstalledApp } from '@nothing/native';
-import { useTheme } from '@nothing/core/theme';
+import { Opaco, useTheme } from '@nothing/core/theme';
 import { useBackIntercept, useNav } from '@nothing/core/nav';
 import { getModules, type ModuleDefinition } from '@nothing/core/registry';
 import { getUsage } from '@nothing/core/usage';
@@ -14,9 +14,10 @@ import {
   addToFolder, appKey, createFolder, deleteFolder, dupKey, fold, folderKey, launcherAvailable, moduleKey, openInstalled, setPrefs,
   updateFolder, useDrawer, useInstalledApps, usePrefs, useSeen, type Duplicate, type Folder, type SortMode,
 } from '@nothing/core/launcher';
-import { Button, Chip, Chips, Dot, EmptyState, Field, IconButton, Loading, Row, SearchField, Sheet, T, setUiBusy, tap } from '@nothing/ui/componentes';
+import { Button, Chip, Chips, Dot, EmptyState, Expansao, Field, IconButton, Loading, MARGEM, Row, SearchField, Sheet, T, setUiBusy, tap } from '@nothing/ui/componentes';
 import { AppIcon, AppMenu, FOLDER_COLORS, FolderIcon, IconFace, folderTint, useGridColumns, type FolderPreviewItem, type MenuTarget } from '../launcherUi';
 import { SPRING, animateValue, isReduced, rubberband } from '@nothing/ui/motion';
+import type { Retangulo } from '@nothing/ui/origem';
 import { IconPlayContext } from '@nothing/ui/themedIcons';
 import { ESPECIAIS, nomeDa, type CatId } from './gaveta/categorias';
 import { demo, setArrumacao, useArrumacao, useMetaApps } from './gaveta/estado';
@@ -195,8 +196,9 @@ export const DrawerOverlay = memo(function DrawerOverlay({ motion }: { motion: D
   return (
     <Animated.View pointerEvents={motion.isOpen ? 'auto' : 'none'} importantForAccessibility={motion.isOpen ? 'auto' : 'no-hide-descendants'}
       style={[StyleSheet.absoluteFill, { opacity, transform: [{ translateY }] }]}>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.solid, opacity: 0.97 }]} />
-      <DrawerPanel active={motion.isOpen} motion={motion} onClose={motion.close} />
+      {/* Opaca por inteiro: a 0,97 uma imagem de fundo com muito detalhe via-se por trás dos nomes das apps. */}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.solid }]} />
+      <Opaco><DrawerPanel active={motion.isOpen} motion={motion} onClose={motion.close} /></Opaco>
     </Animated.View>
   );
 });
@@ -214,7 +216,7 @@ export function homeStyleFor(progress: Animated.Value) {
 
 // ---- grelha
 
-type Handlers = { press: (e: Entry) => void; longPress: (e: Entry) => void; pressOut: (e: Entry) => void };
+type Handlers = { press: (e: Entry, origem?: Retangulo) => void; longPress: (e: Entry) => void; pressOut: (e: Entry) => void };
 
 const Cell = memo(function Cell({ entry, width, size, labels, labelSize, hover, lifted, selected, h }: {
   entry: Entry; width: number; size: number; labels: boolean; labelSize?: number; hover: boolean; lifted: boolean; selected?: boolean; h: Handlers;
@@ -222,7 +224,7 @@ const Cell = memo(function Cell({ entry, width, size, labels, labelSize, hover, 
   if (entry.kind === 'folder') {
     return (
       <FolderIcon label={entry.label} size={size} width={width} color={entry.folder!.color} items={entry.children!.slice(0, 4).map(previewOf)} showLabel={labels}
-        hover={hover} lifted={lifted} onPress={() => h.press(entry)} onLongPress={() => h.longPress(entry)} onPressOut={() => h.pressOut(entry)} />
+        hover={hover} lifted={lifted} onPress={(o) => h.press(entry, o)} onLongPress={() => h.longPress(entry)} onPressOut={() => h.pressOut(entry)} />
     );
   }
   return (
@@ -276,6 +278,9 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
   const [cat, setCat] = useState<Category | null>(null);
   const [menu, setMenu] = useState<MenuTarget | null>(null);
   const [folderOpen, setFolderOpen] = useState<string | null>(null);
+  // Rectângulo do ícone da pasta tocada: a pasta abre a crescer dali e fecha de volta para lá.
+  const [folderOrigem, setFolderOrigem] = useState<Retangulo | null>(null);
+  const [catOrigem, setCatOrigem] = useState<Retangulo | null>(null);
   const [options, setOptions] = useState(false);
   const [select, setSelect] = useState<{ keys: string[]; folderId?: string } | null>(null);
   const [hoverKey, setHoverKey] = useState<string | null>(null);
@@ -431,14 +436,14 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
 
   // Mãos do toque: estáveis para a grelha não se redesenhar a cada gesto.
   const hRef = useRef<Handlers>({ press: () => {}, longPress: () => {}, pressOut: () => {} });
-  hRef.current.press = (e) => {
+  hRef.current.press = (e, origem) => {
     if (select) {
       if (e.kind === 'folder') return;
       tap('select');
       setSelect((s) => s && ({ ...s, keys: s.keys.includes(e.key) ? s.keys.filter((k) => k !== e.key) : [...s.keys, e.key] }));
       return;
     }
-    if (e.kind === 'folder') { setFolderOpen(e.folder!.id); return; }
+    if (e.kind === 'folder') { setFolderOrigem(origem ?? null); setFolderOpen(e.folder!.id); return; }
     openEntry(e);
   };
   hRef.current.longPress = (e) => { measure(); mode.current = 'pending'; pendingEntry.current = e; };
@@ -449,7 +454,7 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
     if (e.kind === 'folder') setFolderOpen(e.folder!.id);
     else setMenu(toMenuTarget(e));
   };
-  const handlers = useMemo<Handlers>(() => ({ press: (e) => hRef.current.press(e), longPress: (e) => hRef.current.longPress(e), pressOut: (e) => hRef.current.pressOut(e) }), []);
+  const handlers = useMemo<Handlers>(() => ({ press: (e, o) => hRef.current.press(e, o), longPress: (e) => hRef.current.longPress(e), pressOut: (e) => hRef.current.pressOut(e) }), []);
 
   // Nos mosaicos (e numa categoria aberta) o puxar para baixo do corpo abre a lista de A a Z: fechar a gaveta
   // fica para o gesto que começa no cabeçalho.
@@ -565,7 +570,7 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
   const accoes: AccoesBiblioteca = {
     abrir: openEntry,
     menu: abrirMenu,
-    categoria: (m) => setAberta(m.id),
+    categoria: (m, origem) => { setCatOrigem(origem ?? null); setAberta(m.id); },
     gerir: (m) => { if (!m.especial) setGerirCat(m.id as CatId); },
   };
   const listaPesquisa = useMemo(() => (f ? list.filter((e) => e.kind !== 'folder') : []), [f, list]);
@@ -702,7 +707,7 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
           </View>
         )}
         {vista === 'biblioteca' && mosaicoAberto && (
-          <CategoriaAberta key={mosaicoAberto.id} m={mosaicoAberto} onFechar={() => setAberta(null)} accoes={accoes} podeGerir={!mosaicoAberto.especial} />
+          <CategoriaAberta key={mosaicoAberto.id} m={mosaicoAberto} origem={catOrigem} onFechar={() => setAberta(null)} accoes={accoes} podeGerir={!mosaicoAberto.especial} />
         )}
       </View>
 
@@ -727,7 +732,7 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
       <MoverFolha app={itemMover} actual={itemMover ? categoriaItem(itemMover, arr.mover) : null} onFechar={() => setMover(null)} />
       <GerirCategoria id={gerirCat} onFechar={() => setGerirCat(null)} onTodas={() => setGerirTodas(true)} />
       <GerirCategorias aberta={gerirTodas} onFechar={() => setGerirTodas(false)} contagem={contagem} />
-      <FolderSheet entry={openFolder} onClose={() => setFolderOpen(null)} onOpen={(e) => { setFolderOpen(null); openEntry(e); }}
+      <FolderSheet entry={openFolder} origem={folderOrigem} onClose={() => setFolderOpen(null)} onOpen={(e) => { setFolderOpen(null); openEntry(e); }}
         onMenu={(e) => setMenu(toMenuTarget(e, openFolder?.folder?.id))}
         onAddApps={() => { const id = openFolder?.folder?.id; setFolderOpen(null); if (id) { setQ(''); setSelect({ keys: [], folderId: id }); } }} />
       <OptionsSheet open={options} onClose={() => setOptions(false)} modo={modo} onGerir={() => { setOptions(false); setGerirTodas(true); }}
@@ -737,7 +742,6 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
   );
 }
 
-/** Folha da pasta: nome, cor, apps, juntar mais e desfazer. */
 /** "Fazer: ..." do agente para o texto escrito na gaveta: corre no painel do agente, com as regras de segurança. */
 function DrawerActions({ q, onRun }: { q: string; onRun: () => void }) {
   const { theme } = useTheme();
@@ -756,42 +760,64 @@ function DrawerActions({ q, onRun }: { q: string; onRun: () => void }) {
   );
 }
 
-function FolderSheet({ entry, onClose, onOpen, onMenu, onAddApps }: { entry: Entry | null; onClose: () => void; onOpen: (e: Entry) => void; onMenu: (e: Entry) => void; onAddApps: () => void }) {
+/**
+ * Pasta aberta: cresce a partir do ícone tocado e volta para lá ao fechar, como no iPhone. Abre no que interessa,
+ * as apps; o nome, a cor, juntar e desfazer ficam em Editar, para não aparecerem a cada abertura.
+ */
+function FolderSheet({ entry, origem, onClose, onOpen, onMenu, onAddApps }: { entry: Entry | null; origem: Retangulo | null; onClose: () => void; onOpen: (e: Entry) => void; onMenu: (e: Entry) => void; onAddApps: () => void }) {
   const { theme } = useTheme();
   const { width } = useWindowDimensions();
   const prefs = usePrefs();
-  const folder = entry?.folder;
+  // A pasta continua desenhada enquanto fecha: guarda a última entrada aberta.
+  const last = useRef<Entry | null>(entry);
+  if (entry) last.current = entry;
+  const shown = entry ?? last.current;
+  const folder = shown?.folder;
   const [name, setName] = useState(folder?.name ?? '');
-  useEffect(() => { setName(folder?.name ?? ''); }, [folder?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!entry || !folder) return null;
-  const inner = Math.min(width, 560) - 48;
+  const [editar, setEditar] = useState(false);
+  useEffect(() => { setName(folder?.name ?? ''); setEditar(false); }, [folder?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!entry) setEditar(false); }, [entry]);
+  if (!shown || !folder) return null;
+  const panelW = Math.min(width - 2 * MARGEM.folha, 400);
+  const inner = panelW - 2 * MARGEM.folha;
   const cols = 4;
   const cellW = inner / cols;
-  const size = Math.min(60, Math.round(cellW * 0.62));
+  const size = Math.min(60, Math.round(cellW * 0.66));
   const saveName = () => { if (name.trim() && name.trim() !== folder.name) updateFolder(folder.id, { name }); };
+  const fechar = () => { saveName(); onClose(); };
   return (
-    <Sheet visible onClose={() => { saveName(); onClose(); }} style={{ paddingHorizontal: 24 }} maxWidth={560}>
-      <Field value={name} onChangeText={setName} onEndEditing={saveName} onSubmitEditing={saveName} placeholder="Nome da pasta" accessibilityLabel="Nome da pasta" maxLength={30} returnKeyType="done"
-        style={{ fontFamily: theme.dot, fontSize: 22 }} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingVertical: 4 }} accessibilityLabel="Cor da pasta">
-        {FOLDER_COLORS.map((c) => {
-          const t = folderTint(c.id, theme);
-          const on = folder.color === c.id;
-          return (
-            <Pressable key={c.id} onPress={() => { tap('select'); updateFolder(folder.id, { color: c.id }); }} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={`Cor ${c.label}`} hitSlop={6}
-              style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: t.bg, borderWidth: on ? 3 : t.border ? StyleSheet.hairlineWidth : 0, borderColor: on ? theme.ink : theme.line }} />
-          );
-        })}
+    <Expansao visible={!!entry} origem={origem} onClose={fechar} accessibilityLabel={`Pasta ${folder.name}`}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 }}>
+        {editar
+          ? <View style={{ flex: 1 }}><Field value={name} onChangeText={setName} onEndEditing={saveName} onSubmitEditing={saveName} placeholder="Nome da pasta" accessibilityLabel="Nome da pasta" maxLength={30} returnKeyType="done" /></View>
+          : <Dot size="titulo" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>{folder.name}</Dot>}
+        <Button kind="text" size="s" label={editar ? 'Feito' : 'Editar'} onPress={() => { if (editar) saveName(); setEditar(!editar); }} />
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        {entry.children!.map((c) => (
+      {editar && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingVertical: 4 }} accessibilityLabel="Cor da pasta">
+          {FOLDER_COLORS.map((c) => {
+            const t = folderTint(c.id, theme);
+            const on = folder.color === c.id;
+            return (
+              <Pressable key={c.id} onPress={() => { tap('select'); updateFolder(folder.id, { color: c.id }); }} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={`Cor ${c.label}`} hitSlop={8}
+                style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: t.bg, borderWidth: on ? 3 : t.border ? StyleSheet.hairlineWidth : 0, borderColor: on ? theme.ink : theme.line }} />
+            );
+          })}
+        </View>
+      )}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -2 }}>
+        {shown.children!.map((c) => (
           <AppIcon key={c.key} label={c.label} image={c.app?.icon} app={c.app ?? null} glyph={c.module?.glyph} moduleId={c.module?.id} badge={c.kind === 'dup'} size={size} width={cellW} showLabel={prefs.labels}
             onPress={() => onOpen(c)} onLongPress={() => onMenu(c)} />
         ))}
       </View>
-      <Row title="Juntar apps" subtitle="Escolha na gaveta as apps a pôr nesta pasta" onPress={onAddApps} />
-      <Row title="Desfazer a pasta" subtitle="As apps voltam para a gaveta" onPress={() => { onClose(); deleteFolder(folder.id); }} />
-    </Sheet>
+      {editar && (
+        <>
+          <Row title="Juntar apps" subtitle="Escolha na gaveta as apps a pôr nesta pasta" onPress={onAddApps} />
+          <Row title="Desfazer a pasta" destructive subtitle="As apps voltam para a gaveta" onPress={() => { onClose(); deleteFolder(folder.id); }} />
+        </>
+      )}
+    </Expansao>
   );
 }
 

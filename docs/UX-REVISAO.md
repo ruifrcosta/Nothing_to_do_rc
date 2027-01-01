@@ -132,3 +132,50 @@ Mudanças nos componentes: botões com 48 de altura (eram 46), caixas de texto c
 
 Fora desta revisão (outra frente em curso): edição do ecrã inicial, galeria de disposições, Personalizar, Temas, Fundos, Ícones e Teclado. Ficam na lista de permitidos da auditoria até essa frente fechar.
 
+
+# Revisão de experiência e movimento (1 de janeiro de 2027)
+
+Pedido do Rui depois da versão com Mapas 2.0: ao abrir uma pasta, o fundo ficava transparente e os ícones mal se liam. A causa directa (pastas, folhas e diálogos a pintar `theme.bg`, que é transparente com a imagem de fundo) ficou corrigida no commit 9bfb326. Esta revisão passou o launcher ponto a ponto com a imagem de fundo ligada e desligada, em claro e escuro, nos temas FDAIE, Vidro Cinza e Carvão, sobre uma imagem de teste propositadamente cheia de detalhe, e refez o movimento das peças partilhadas segundo os princípios de Emil Kowalski (docs/MOVIMENTO.md).
+
+Capturas fora do repositório: `/tmp/ux-emil/antes` e `/tmp/ux-emil/depois` (um ficheiro por tema e superfície: `<tema>-inicio`, `-gaveta-categorias`, `-gaveta-grelha`, `-gaveta-lista`, `-categoria`, `-pasta`, `-barra`, `-definicoes`). Pares e folhas de contacto: `depois/m-*.png` e `depois/f-*.png`. Fotogramas a meio da animação, com o relógio parado: `depois/pasta-t16.png` a `pasta-t400.png`, `pasta-fecho-t50.png` a `t300`, `categoria-t16.png` a `t400`, e as montagens `m-pasta-movimento.png` e `m-categoria-movimento.png`.
+
+## Legibilidade sobre a imagem de fundo
+
+| Antes | Depois | Porquê |
+| --- | --- | --- |
+| A data, a lupa e os três pontos do topo do início desenhados directamente sobre a imagem, em cinzento, quase invisíveis (`antes/fdaie-claro-fundo-inicio.png`) | Data na cor da tinta e os dois grupos numa pílula do material dos widgets (`depois/m-fdaie-claro-fundo-inicio.png`, `m-carvao-topo.png`) | Os pontos e o círculo são vistas, não texto: não aceitam sombra. A pílula usa a mesma cor calculada para os widgets, que já garante contraste |
+| Texto directamente sobre a imagem (relógio, nomes dos ícones, etiquetas) sem qualquer apoio | `theme.sobreImagem` e `theme.sombra` no tema da imagem; `T`, `Dot`, `Etiqueta` e o relógio juntam uma sombra oposta à tinta (`packages/ui/sombra.ts`) | Um texto claro sobre uma zona clara da imagem desaparece; a sombra dá-lhe contorno sem mudar o desenho. Só se aplica à tinta do tema: um texto com cor própria está numa pílula ou botão com fundo |
+| A gaveta pintava `theme.solid` a 0,97: a imagem via-se por trás dos nomes das apps e no topo da categoria aberta (`antes/fdaie-claro-fundo-gaveta-categorias.png`, `-categoria.png`) | Gaveta e Recentes opacos por inteiro (`depois/m-fdaie-claro-fundo-categoria.png`) | 3% de uma imagem muito contrastada chega para riscar o texto |
+| Dentro de folhas, diálogos e painéis, `theme.bg` continuava transparente para qualquer componente que o lesse | `Opaco` (packages/core/theme.tsx) em Folha, Diálogo, Expansão, gaveta, barra FDAIE, modo de voz e folha do Personalizar: lá dentro `bg` é igual a `solid` e o texto não leva sombra | Corrige na raiz: nenhum componente reutilizado dentro de uma superfície opaca volta a pintar transparente |
+| Widget do próximo feriado: "Hoje" com o tamanho pensado para dois algarismos, cortado na beira (`antes/fdaie-claro-fundo-inicio.png`) | Letra a 60% quando é hoje e a ajustar-se à largura | Quatro letras não cabem onde cabem dois números |
+
+## Pastas e categorias
+
+| Antes | Depois | Porquê |
+| --- | --- | --- |
+| A pasta abria como folha de baixo para cima, com o campo do nome, dez cores e duas linhas de gestão antes das apps (`antes/m-pasta-frames.png`) | Painel que cresce a partir do ícone tocado e fecha de volta para ele; abre com o nome e as apps, e Editar mostra nome, cor, Juntar apps e Desfazer (`depois/m-pasta-movimento.png`, `vidro-claro-fundo-pasta.png`) | Continuidade espacial: a pasta vem de onde se tocou. Abrir uma pasta é para abrir uma app; editar é raro e fica um toque atrás |
+| Categoria da gaveta aparecia no sítio (0,96 para 1) e desaparecia num fotograma ao voltar | Cresce a partir do mosaico tocado e volta para ele em 200 ms (`depois/m-categoria-movimento.png`) | O mosaico é a categoria em pequeno: abri-la a partir dele mostra a relação. Sair sem animação era um salto |
+| Sem geometria comum para abrir a partir do toque | `packages/ui/origem.ts` (lógica pura, testada) e `Expansao` (packages/ui/componentes) | Uma só regra para pastas, categorias e o que vier; o conteúdo só aparece depois de o painel passar o tamanho do ícone, para não se ver uma cópia minúscula |
+
+## Movimento das peças partilhadas
+
+| Antes | Depois | Porquê |
+| --- | --- | --- |
+| Folha: entrava sempre de 420 px e saía para 520 px, fosse qual fosse a altura; uma folha alta aparecia já a meio e era cortada ao fechar | Mede a própria altura, entra e sai por ela; o fecho depois de um gesto continua à velocidade do dedo; fecha também a um quarto da altura (`deveFechar`) | A folha deve sair por onde entrou, sem cortes, e responder ao gesto como um objecto físico |
+| Folha: arrastar a meio da entrada lutava com a mola | O toque pára a animação e o dedo passa a mandar | Interrompível: nada bloqueia a mão |
+| Diálogo: aparecia em 220 ms e desaparecia num fotograma | Entra em 180 ms e sai em 150 ms, do centro (0,96); a acção corre logo | Saída com a mesma linguagem da entrada, sem atrasar a acção |
+| Troca de tema: película com a cor antiga a cobrir o ecrã inteiro durante 200 ms, por cima do conteúdo; parecia um fundo sobreposto às apps (queixa antiga do Rui) | Troca imediata, num só fotograma | Uma troca de tema não tem origem nem destino no ecrã; animá-la mistura estados e esconde o conteúdo |
+
+## Visto e sem mudança
+
+- Gaveta em categorias, lista e grelha, nos três temas, com e sem imagem: hierarquia, contraste e alvos de toque certos.
+- Barra FDAIE e Definições em claro e escuro: opacas e legíveis (`depois/m-barra-definicoes.png`).
+- Gaveta: já segue o dedo com mola e resistência nas pontas; botões, linhas e ícones já encolhem ao toque.
+- As 27 apps herdam a folha, o diálogo e a superfície opaca das peças partilhadas; nenhuma tinha um problema próprio de transparência (fora do início, `theme.bg` é sempre opaco).
+
+## Precisa do telefone
+
+- Pasta e categoria a crescer do ícone: confirmar no Samsung (Android 16) e no Huawei P40 Pro (EMUI 10) que a origem bate certo com o ícone. `measureInWindow` e o `Modal` com `statusBarTranslucent` devem partilhar a mesma origem; se a pasta nascer deslocada pela altura da barra de estado, acertar em `Expansao`.
+- Sombra do texto e pílula do topo sobre fotografias reais, com a imagem do Android (não só em modo local).
+- Fecho da folha com um gesto rápido: sensação da velocidade no telefone.
+- EMUI 10 com animações reduzidas pelo sistema: pastas, folhas e diálogos devem só esbater.

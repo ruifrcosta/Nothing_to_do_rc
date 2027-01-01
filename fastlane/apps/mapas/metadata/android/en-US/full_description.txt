@@ -10,6 +10,8 @@ Road reports (crash, roadworks, pothole, traffic check, flooding) and optional a
 
 Bus and shared taxi stops from OpenStreetMap, NASA satellite imagery, terrain and saved places in lists.
 
+Search to buy: type what you want to buy and see nearby shops with opening hours and the community price range in kwanzas. No price is ever made up: with no data, the shop is listed and you can be the first to add the price.
+
 Your location is only used with your permission.
 
 Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

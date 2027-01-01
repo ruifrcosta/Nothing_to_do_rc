@@ -2,6 +2,7 @@ import React, { memo, useContext, useRef, useState } from 'react';
 import { Animated, Image, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACCENTS, useTheme, type Theme } from '@nothing/core/theme';
+import type { Retangulo } from '@nothing/ui/origem';
 import { inkOn, withAlpha } from '@nothing/core/temas/cor';
 import { useWall } from '@nothing/core/wallpaper';
 
@@ -235,18 +236,28 @@ export const FolderFace = memo(function FolderFace({ size, color, items }: { siz
 
 export const FolderIcon = memo(function FolderIcon({ label, size, width, color, items, showLabel = true, onPress, onLongPress, onPressOut, hover, lifted }: {
   label: string; size: number; width: number; color: FolderColor; items: FolderPreviewItem[]; showLabel?: boolean;
-  onPress: () => void; onLongPress?: () => void; onPressOut?: () => void; hover?: boolean; lifted?: boolean;
+  /** Recebe o rectângulo do ícone no ecrã, para a pasta abrir a crescer a partir dele. */
+  onPress: (origem?: Retangulo) => void; onLongPress?: () => void; onPressOut?: () => void; hover?: boolean; lifted?: boolean;
 }) {
   const { theme } = useTheme();
   const press = usePressScale();
   const shape = useIconShape();
   const ringR = iconPlate(shape === 'nenhuma' ? 'squircle' : shape, size).radius + 5;
+  const face = useRef<React.ComponentRef<typeof View>>(null);
+  const abrir = () => {
+    const el = face.current;
+    if (!el?.measureInWindow) { onPress(); return; }
+    let feito = false;
+    // Sem resposta em 80 ms (vista a sair do ecrã), abre na mesma, do centro.
+    const t = setTimeout(() => { if (!feito) { feito = true; onPress(); } }, 80);
+    el.measureInWindow((x, y, w, h) => { if (feito) return; feito = true; clearTimeout(t); onPress({ x, y, width: w, height: h }); });
+  };
   return (
-    <Pressable onPress={onPress} onLongPress={onLongPress ? () => { tap('warn'); onLongPress(); } : undefined} onPressIn={press.pressIn} onPressOut={() => { press.pressOut(); onPressOut?.(); }} delayLongPress={350}
+    <Pressable onPress={abrir} onLongPress={onLongPress ? () => { tap('warn'); onLongPress(); } : undefined} onPressIn={press.pressIn} onPressOut={() => { press.pressOut(); onPressOut?.(); }} delayLongPress={350}
       accessibilityRole="button" accessibilityLabel={`Pasta ${label}, ${items.length} apps`}
       style={{ width, alignItems: 'center', paddingVertical: 8, opacity: lifted ? 0.3 : 1, transform: [{ scale: hover ? 1.12 : 1 }] }}>
       <Animated.View style={{ borderRadius: ringR, padding: 4, borderWidth: 2, borderColor: hover ? theme.accent : 'transparent', margin: -4, transform: [{ scale: press.scale }] }}>
-        <FolderFace size={size} color={color} items={items} />
+        <View ref={face} collapsable={false}><FolderFace size={size} color={color} items={items} /></View>
       </Animated.View>
       {showLabel && <T size={LABEL_PX[prefsNow().labelSize] ?? 12} numberOfLines={1} style={{ marginTop: 8, maxWidth: width - 6, textAlign: 'center', flexShrink: 0 }}>{label}</T>}
     </Pressable>

@@ -109,6 +109,16 @@ Folha inferior: escurece o fundo, sobe com a mola da folha, fecha com arrastar, 
 - Props: `visible`, `onClose`, `title`, `subtitle`, `style`, `maxWidth`.
 - Usar `title` em vez de um `T size={20}` solto, para todas as folhas terem o mesmo cabeçalho.
 - Não: folhas dentro de folhas; acções destrutivas sem confirmação.
+- Sobe e sai pela própria altura medida; o fecho depois de um gesto segue a velocidade do dedo. Opaca por dentro (`Opaco`). Regras em docs/MOVIMENTO.md.
+
+### Expansao
+Painel que cresce a partir do que se tocou (pasta, mosaico) e fecha de volta para lá, como as pastas do iPhone.
+- Props: `visible`, `onClose`, `origem` (rectângulo do ícone, de `measureInWindow`), `maxWidth`, `style`, `accessibilityLabel`.
+- Sem `origem`, cresce de 0,96 no centro. Geometria em `@nothing/ui/origem` (lógica pura, testada).
+- Sempre opaca (`Opaco`). Com menos movimento, só esbate.
+
+### Opaco
+Superfície que nunca deixa ver a imagem de fundo: dentro dela `theme.bg` é igual a `theme.solid` e o texto não leva a sombra de `theme.sobreImagem`. Já está em Sheet, diálogo, Expansao, gaveta e barra FDAIE; usar em qualquer painel próprio por cima do início.
 
 ### alerta, confirmar e o diálogo
 Perguntas que pedem uma decisão e avisos que pedem leitura. Mesma assinatura do `Alert.alert` do React Native.
