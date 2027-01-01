@@ -25,7 +25,7 @@ jobs:
           MODO: ${{ inputs.modo }}
         run: |
           if [ "$MODO" = "verificar" ]; then node scripts/modelos-resumos.mjs --verificar; else node scripts/modelos-resumos.mjs; fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: modelos-resumos
           path: packages/core/modelos-resumos.json

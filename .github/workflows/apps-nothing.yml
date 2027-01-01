@@ -118,7 +118,7 @@ jobs:
             echo "App NOTHING autónoma para Android 8 ou superior. Também está incluída no launcher NOTHING."
             echo "Instale e actualize pela NOTHING Store (Apps NOTHING para o telefone), que confirma o SHA-256 do ficheiro antes de o instalar. O SHA-256 está também em SHA256SUMS."
           } > notas.md
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: nothing-${{ matrix.app }}
           path: nothing-${{ matrix.app }}.apk
