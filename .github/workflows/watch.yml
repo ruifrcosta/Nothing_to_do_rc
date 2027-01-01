@@ -86,7 +86,7 @@ jobs:
             echo "A chave de depuração é pública: qualquer pessoa pode assinar um APK que o Android aceita como actualização deste."
             echo "Os passos para criar a chave própria estão em docs/DISTRIBUICAO.md, secção Assinatura própria."
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: nothing-watch
           path: nothing-watch.apk

@@ -118,7 +118,7 @@ jobs:
           Link directo para a versão mais recente: https://github.com/${{ github.repository }}/releases/latest/download/nothing.apk
           NOTAS
           } | sed 's/^          //' > notas.md
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: nothing-apk
           path: |
