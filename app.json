@@ -76,7 +76,7 @@
         {
           "photosPermission": "O NOTHING usa a fotografia que escolher como fundo do ecrã inicial ou para analisar uma refeição nas Calorias. A imagem não sai do telefone.",
           "cameraPermission": "O NOTHING usa a câmara para fotografar refeições nas Calorias. A fotografia é analisada no telefone e não sai do aparelho.",
-          "microphonePermission": false
+          "microphonePermission": "O NOTHING usa o microfone só quando toca nele: notas de voz nas Conversas, modo de voz e ditado do FDAIE."
         }
       ],
       [
@@ -100,7 +100,6 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true,
             "minSdkVersion": 26,
             "extraProguardRules": "-keep class com.rnllama.** { *; }"
           }
@@ -116,7 +115,8 @@
       ],
       "./plugins/withBuildSize",
       "./plugins/withLargeHeap",
-      "./plugins/withReleaseSigning"
+      "./plugins/withReleaseSigning",
+      "./plugins/withRedeSegura"
     ]
   }
 }

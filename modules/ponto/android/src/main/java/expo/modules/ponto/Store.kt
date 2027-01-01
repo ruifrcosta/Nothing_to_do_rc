@@ -65,7 +65,7 @@ object Store {
     /** Instalações: os repositórios do índice e os lançamentos das apps NOTHING no GitHub do projecto. */
     private fun installAllowed(url: String): Boolean = indexAllowed(url) || try {
         val u = URL(url)
-        u.protocol == "https" && u.host == "github.com" && u.path.startsWith("/ruifrcosta/Nothing_to_do_rc/releases/download/")
+        u.protocol == "https" && u.host == "github.com" && Updater.SOURCES.any { u.path.startsWith("/$it/releases/download/") } && !u.path.contains("..")
     } catch (e: Exception) { false }
 
     /** Ecrã de confirmação do Android guardado, para abrir a partir da Store quando o sistema não o abre sozinho. */

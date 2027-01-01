@@ -1,7 +1,7 @@
 /// <reference types="jest" />
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API } from '@nothing/core/api';
-import { checkArgs, getTool, listTools, registerTool, runTool, unregisterTool, type Tool } from '@nothing/services/agente/tools';
+import { checkArgs, getTool, grantConfirmation, listTools, registerTool, runTool, unregisterTool, type Tool } from '@nothing/services/agente/tools';
 import { cut, fold, stem, stems, words } from '@nothing/services/agente/texto';
 import { MAX_TOOLS, rankTools, scoreTool } from '@nothing/services/agente/rank';
 import { callKey, describeCall, FINAL, parseStep, stepSchema } from '@nothing/services/agente/step';
@@ -39,8 +39,10 @@ describe('registo de ferramentas', () => {
     expect((await runTool('t.interna', {})).ok).toBe(false);
     expect((await runTool('t.interna', {}, { origin: 'link' })).text).toMatch(/chat do FDAIE/);
     expect((await runTool('t.interna', {}, { origin: 'proactive' })).ok).toBe(false);
-    expect((await runTool('t.interna', {}, { origin: 'agent' })).ok).toBe(true);
-    expect((await runTool('t.interna', {}, { origin: 'chat' })).ok).toBe(true);
+    // Externa: só corre com o bilhete da confirmação da pessoa (runTool aplica as regras).
+    expect((await runTool('t.interna', {}, { origin: 'agent' })).blocked).toBe('confirm');
+    expect((await runTool('t.interna', {}, { origin: 'agent', confirmation: grantConfirmation('t.interna', {}) })).ok).toBe(true);
+    expect((await runTool('t.interna', {}, { origin: 'chat', confirmation: grantConfirmation('t.interna', {}) })).ok).toBe(true);
   });
   test('erros da ferramenta não sobem e a ferramenta pode sair do registo', async () => {
     registerTool(tool({ name: 't.lancar', run: async () => { throw new Error('rebentou'); } }));
@@ -52,8 +54,11 @@ describe('registo de ferramentas', () => {
   test('o contexto chega à ferramenta', async () => {
     const run = jest.fn(async () => ({ ok: true, text: 'ok' }));
     registerTool(tool({ name: 't.lancar', run }));
+    // confirmed vem do bilhete, nunca de quem chama.
     await runTool('t.lancar', {}, { origin: 'agent', confirmed: true, request: 'pedido' });
-    expect(run).toHaveBeenCalledWith({}, { origin: 'agent', confirmed: true, request: 'pedido' });
+    expect(run).toHaveBeenLastCalledWith({}, { origin: 'agent', confirmed: false, request: 'pedido' });
+    await runTool('t.lancar', {}, { origin: 'agent', request: 'pedido', confirmation: grantConfirmation('t.lancar', {}) });
+    expect(run).toHaveBeenLastCalledWith({}, { origin: 'agent', confirmed: true, request: 'pedido' });
   });
 });
 
@@ -257,7 +262,7 @@ describe('API como ferramentas', () => {
     setApiExecutor(exec);
     const r = await runTool('telefone.volume', { value: 30 }, { origin: 'agent' });
     expect(r).toMatchObject({ ok: true, text: 'Volume a 30%.' });
-    expect(exec).toHaveBeenCalledWith({ type: 'volume', value: 30 }, { origin: 'agent' });
+    expect(exec).toHaveBeenCalledWith({ type: 'volume', value: 30 }, { origin: 'agent', confirmed: false });
     await r.undo!();
     expect(undo).toHaveBeenCalled();
     setApiExecutor(async () => 'Não consegui abrir esse painel.');
@@ -272,7 +277,8 @@ describe('API como ferramentas', () => {
     setApiExecutor(async () => 'Feito.');
     expect((await runTool('telefone.tap', { query: 'Enviar' }, { origin: 'link' })).ok).toBe(false);
     expect((await runTool('telefone.phone_task', { query: 'x' }, { origin: 'proactive' })).ok).toBe(false);
-    expect((await runTool('telefone.tap', { query: 'Enviar' }, { origin: 'agent' })).ok).toBe(true);
+    expect((await runTool('telefone.tap', { query: 'Enviar' }, { origin: 'agent' })).blocked).toBe('confirm');
+    expect((await runTool('telefone.tap', { query: 'Enviar' }, { origin: 'agent', confirmation: grantConfirmation('telefone.tap', { query: 'Enviar' }) })).ok).toBe(true);
   });
   test('frases reconhecidas sem modelo', () => {
     const m = (type: string, t: string) => toolFromApi(API.find((a) => a.type === type)!).match!(t);

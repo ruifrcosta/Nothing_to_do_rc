@@ -10,7 +10,7 @@ import { TEMAS, temaPorId } from '@nothing/core/temas';
 import { openInside } from '@nothing/core/openInside';
 import { Attribution, Button, Card, Chip, Chips, Dot, EmptyState, Field, Loading, Row, Screen, SectionTitle, Sheet, T, alerta } from '@nothing/ui/componentes';
 import { cachedInbox, serverCaps } from './backend';
-import { useE2E } from './e2e';
+import { AVISO_SEM_CIFRA_DETALHE, avisoSemCifra, useE2E } from './e2e';
 import { Interruptor } from './pecas';
 import { useChatPrefs, useSettings, updateSettings, setChatPrefs, loadPacks, savePack, loadChatPrefs, loadScheduled, saveScheduled, useVault, openVault, closeVault } from './loja';
 import { BACKUP_ITERATIONS, formatBytes, isMuted, MUTE_OPTIONS, openBackup, passphraseProblem, sealBackup, type AutoDownload } from './definicoes';
@@ -20,7 +20,7 @@ import { parseContent, type Attachment } from './conteudo';
 import { cacheUsage, clearCache, downloadAttachment, localCopy } from './media';
 import { decodePack, encodePack } from './stickers';
 import { cleanScheduled } from './agenda';
-import { Avatar, msgOf, quando, useSessionValue } from './ui';
+import { Avatar, CifraNote, msgOf, quando, useSessionValue } from './ui';
 import { askNotificationPermission } from './notificacoes';
 
 const AUTO: { id: AutoDownload; nome: string }[] = [{ id: 'sempre', nome: 'Sempre' }, { id: 'wifi', nome: 'Só no Wi-Fi' }, { id: 'nunca', nome: 'Nunca' }];
@@ -320,6 +320,7 @@ export function ContactScreen({ params }: ScreenProps) {
 export function IntroScreen() {
   const { theme } = useTheme();
   const { back } = useNav();
+  const e2e = useE2E();
   const done = async () => { await updateSettings((x) => ({ ...x, introVista: true })); back(); };
   const Item = ({ n, t, d }: { n: string; t: string; d: string }) => (
     <View style={{ flexDirection: 'row', gap: 16, alignItems: 'flex-start' }}>
@@ -330,6 +331,7 @@ export function IntroScreen() {
   return (
     <Screen title="As suas conversas">
       <Dot size={30}>Só quem conversa lê.</Dot>
+      <CifraNote texto={avisoSemCifra(e2e.status)} detalhe={AVISO_SEM_CIFRA_DETALHE} />
       <View style={{ gap: 20, marginTop: 8 }}>
         <Item n="1" t="Cifradas no telefone" d="Cada mensagem, fotografia, nota de voz, reacção ou voto é cifrado no seu telefone antes de sair. O servidor guarda apenas texto cifrado." />
         <Item n="2" t="Chaves que mudam a cada mensagem" d="Com a catraca dupla, cada mensagem usa uma chave nova que é apagada depois de usada. Mesmo que alguém roube o telefone amanhã, não lê o que já passou." />

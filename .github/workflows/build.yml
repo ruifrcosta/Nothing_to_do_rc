@@ -77,6 +77,47 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk ../nothing.apk
           # Pacote para a Play Store (AAB), só com a chave própria.
           if [ -n "$NOTHING_KEYSTORE" ]; then ./gradlew bundleRelease --no-daemon && cp app/build/outputs/bundle/release/app-release.aab ../nothing.aab; fi
+      - name: Resumos SHA-256
+        # O launcher e a Store só instalam um ficheiro com SHA-256 confirmado: o digest do GitHub ou este SHA256SUMS.
+        run: |
+          sha256sum nothing.apk > SHA256SUMS
+          cat SHA256SUMS
+      - name: Aviso de assinatura
+        # Sem os quatro segredos da chave própria a compilação continua (não falha), mas fica marcada como de teste
+        # no resumo do trabalho e nas notas do lançamento. Passos e nomes dos segredos: docs/DISTRIBUICAO.md.
+        if: env.TEM_CHAVE != 'true'
+        run: |
+          echo "::warning title=Assinatura::Compilação de teste, assinada com a chave de depuração (pública). Ver docs/DISTRIBUICAO.md, Assinatura própria."
+          {
+            echo "## Aviso: compilação de teste, assinada com a chave de depuração"
+            echo
+            echo "Faltam os segredos NOTHING_KEYSTORE_BASE64, NOTHING_KEYSTORE_PASSWORD, NOTHING_KEY_ALIAS e NOTHING_KEY_PASSWORD."
+            echo "A chave de depuração é pública: qualquer pessoa pode assinar um APK que o Android aceita como actualização deste."
+            echo "Os passos para criar a chave própria estão em docs/DISTRIBUICAO.md, secção Assinatura própria."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Notas do lançamento
+        run: |
+          {
+          if [ "$TEM_CHAVE" != "true" ]; then
+            echo "**Compilação de teste, assinada com a chave de depuração.** A chave é pública: instale só a partir desta página do projecto."
+            echo
+          fi
+            cat <<'NOTAS'
+          APK para Android 7 ou superior: telefones, tablets e Huawei com EMUI ou HarmonyOS até à versão 4.
+          O NOTHING é também um ecrã inicial: depois de instalar, escolha-o quando a app pedir.
+
+          Instalar no Samsung:
+          1. No telefone, descarregue o ficheiro nothing.apk abaixo.
+          2. Abra o ficheiro. Na primeira vez, o Android pede autorização para instalar apps desconhecidas: permita e volte a tocar no ficheiro.
+          3. Se o Play Protect avisar, toque em Mais detalhes e Instalar mesmo assim. O aviso aparece porque a app não vem da Play Store.
+          4. Abra o NOTHING e toque em Escolher para o usar como ecrã inicial.
+
+          Depois desta versão, as seguintes chegam dentro da app: aparece um aviso no ecrã inicial e basta tocar em Actualizar.
+          O SHA-256 de cada ficheiro está em SHA256SUMS; a app confirma-o antes de instalar.
+
+          Link directo para a versão mais recente: https://github.com/${{ github.repository }}/releases/latest/download/nothing.apk
+          NOTAS
+          } | sed 's/^          //' > notas.md
       - uses: actions/upload-artifact@v4
         with:
           name: nothing-apk
@@ -90,17 +131,7 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: NOTHING 1.0.${{ github.run_number }}
           make_latest: true
-          files: nothing.apk
-          body: |
-            APK para Android 7 ou superior: telefones, tablets e Huawei com EMUI ou HarmonyOS até à versão 4.
-            O NOTHING é também um ecrã inicial: depois de instalar, escolha-o quando a app pedir.
-
-            Instalar no Samsung:
-            1. No telefone, descarregue o ficheiro nothing.apk abaixo.
-            2. Abra o ficheiro. Na primeira vez, o Android pede autorização para instalar apps desconhecidas: permita e volte a tocar no ficheiro.
-            3. Se o Play Protect avisar, toque em Mais detalhes e Instalar mesmo assim. O aviso aparece porque a app não vem da Play Store.
-            4. Abra o NOTHING e toque em Escolher para o usar como ecrã inicial.
-
-            Depois desta versão, as seguintes chegam dentro da app: aparece um aviso no ecrã inicial e basta tocar em Actualizar.
-
-            Link directo para a versão mais recente: https://github.com/ruifrcosta/Nothing_to_do_rc/releases/latest/download/nothing.apk
+          files: |
+            nothing.apk
+            SHA256SUMS
+          body_path: notas.md

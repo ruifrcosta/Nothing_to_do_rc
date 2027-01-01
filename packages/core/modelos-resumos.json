@@ -1,0 +1,4 @@
+{
+  "nota": "SHA-256 e revisão (commit) de cada ficheiro de modelo, lidos da API do Hugging Face (lfs.oid). Gerado por node scripts/modelos-resumos.mjs; não editar à mão. Vazio: a app lê o SHA-256 ao Hugging Face na altura da descarga.",
+  "ficheiros": {}
+}

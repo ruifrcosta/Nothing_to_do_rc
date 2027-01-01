@@ -83,7 +83,7 @@ export function useAgentBusy(): boolean {
 /** O que abre o painel: só a barra, um texto já escrito, ou um passo a correr (com as regras de segurança). */
 export type PanelRequest =
   | { kind: 'escrever'; text?: string; voice?: boolean }
-  | { kind: 'passo'; tool: string; args: Record<string, unknown>; label: string; feedbackId?: string }
+  | { kind: 'passo'; tool: string; args: Record<string, unknown>; label: string; feedbackId?: string; importado?: boolean }
   | { kind: 'objectivo'; goal: string };
 
 let pending: { req: PanelRequest; seq: number } | null = null;

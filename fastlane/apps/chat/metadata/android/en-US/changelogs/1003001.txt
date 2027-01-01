@@ -1,0 +1,1 @@
+A clear notice in every conversation while messages are not yet encrypted on the server, and only the permissions the app uses.

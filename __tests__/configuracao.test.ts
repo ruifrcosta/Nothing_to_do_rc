@@ -181,13 +181,12 @@ describe('configuração: apps autónomas', () => {
     for (const app of Object.keys(APP_NEEDS)) expect(fs.existsSync(path.join(__dirname, '..', 'apps', app, 'package.json'))).toBe(true);
   });
 
-  test('Saúde: notificações, actividade e Health Connect; Bluetooth só com serviços Google', () => {
+  test('Saúde: notificações, actividade e Health Connect; sem Bluetooth (o relógio liga pela Data Layer)', () => {
     const solo = { ...S24, listenerComponent: false, accessibilityComponent: false, vpnComponent: false, installDeclared: false, providers: [] };
-    const withGms = needsForApp('saude', solo);
-    expect(withGms).toEqual(['notificacoes', 'actividade', 'bluetooth', 'saude_connect']);
+    expect(needsForApp('saude', solo)).toEqual(['notificacoes', 'actividade', 'saude_connect']);
     const huawei = { ...P40, listenerComponent: false, accessibilityComponent: false, vpnComponent: false, installDeclared: false, providers: [] };
     expect(needsForApp('saude', huawei)).toEqual(['notificacoes', 'actividade']);
-    expect(importanceOf('bluetooth', 'saude')).toBe('opcional');
+    expect(importanceOf('saude_connect', 'saude')).toBe('opcional');
     expect(importanceOf('bluetooth', 'chat')).toBe('recomendado');
   });
 

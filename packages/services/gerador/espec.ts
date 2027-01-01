@@ -64,6 +64,8 @@ export type Espec = {
   titulo: string;
   tamanho: Tamanho;
   raiz: No;
+  /** Veio de um código partilhado (partilha.ts): apagar e enviar pedem sempre confirmação (agente/policy.ts). */
+  origem?: 'partilha';
 };
 
 /** Limites do formato: protegem o ecrã inicial de widgets pesados ou ilegíveis. */

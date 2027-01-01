@@ -140,6 +140,8 @@ class PontoExtraModule : Module() {
             if (Build.VERSION.SDK_INT >= 26) start(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))) else false
         }
         Function("startUpdate") { url: String, sha256: String? -> Updater.start(ctx, url, sha256); true }
+        // SHA-256 de um ficheiro da própria app (modelos descarregados), lido aos bocados: serve para ficheiros de vários GB.
+        AsyncFunction("fileSha256") { path: String -> Updater.sha256Of(ctx, path) }
         Function("confirmUpdate") { Updater.confirm(ctx, appContext.currentActivity) }
         Function("updateState") { mapOf("state" to Updater.state, "progress" to Updater.progress, "error" to Updater.error) }
 

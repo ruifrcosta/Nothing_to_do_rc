@@ -1,4 +1,4 @@
-import { listTools, runTool, type Tool, type ToolResult, type ToolRisk } from './tools';
+import { grantConfirmation, listTools, runTool, type Tool, type ToolResult, type ToolRisk } from './tools';
 import { MAX_TOOLS, scoreTool } from './rank';
 import { callKey, describeCall, parseStep, stepSchema } from './step';
 import { addResult, asData, cleanTaint, isUntrusted, type Taint } from './taint';
@@ -100,6 +100,8 @@ export type AgentOptions = {
   allowRisk?: ToolRisk[];
   feedback?: (tool: string, kind: FbKind) => void;
   now?: () => number;
+  /** Os passos vêm de um widget partilhado por outra pessoa: apagar e enviar pedem confirmação (policy.ts). */
+  imported?: boolean;
 };
 
 const TIMEOUT = Symbol('timeout');
@@ -135,10 +137,15 @@ class Run {
     return false;
   }
 
+  /** Contexto das regras para esta execução; o mesmo vai para runTool(), que volta a decidir. */
+  private policyCtx(tool: Tool) {
+    const o = this.o;
+    return { origin: o.origin ?? 'agent', canAct: o.canAct ?? true, safe: !!o.isSafe?.(tool.app), taint: this.taint, goal: this.goal, imported: !!o.imported } as const;
+  }
+
   /** A chamada corre já, sem confirmação nem sugestão (leitura permitida)? Serve para correr leituras em paralelo. */
   runsFreely(tool: Tool, args: Record<string, unknown>): boolean {
-    const o = this.o;
-    return tool.risk === 'read' && decide(tool, args, { origin: o.origin ?? 'agent', canAct: o.canAct ?? true, safe: !!o.isSafe?.(tool.app), taint: this.taint, goal: this.goal }).action === 'run';
+    return tool.risk === 'read' && decide(tool, args, this.policyCtx(tool)).action === 'run';
   }
 
   /** Corre várias leituras ao mesmo tempo; os passos aparecem pela ordem pedida. */
@@ -151,7 +158,7 @@ class Run {
   async call(tool: Tool, args: Record<string, unknown>, thought: string): Promise<ToolResult | null> {
     const o = this.o;
     const label = describeCall(tool, args);
-    const d = decide(tool, args, { origin: o.origin ?? 'agent', canAct: o.canAct ?? true, safe: !!o.isSafe?.(tool.app), taint: this.taint, goal: this.goal });
+    const d = decide(tool, args, this.policyCtx(tool));
     const base = { thought, tool: tool.name, label, args, risk: tool.risk };
     if (d.action === 'deny') {
       this.push({ ...base, status: 'skip', result: d.reason });
@@ -189,7 +196,12 @@ class Run {
   private async exec(tool: Tool, args: Record<string, unknown>, st: RunStep, confirmed: boolean): Promise<ToolResult> {
     let r: ToolResult;
     try {
-      const out = await withTimeout(runTool(tool.name, args, { origin: this.o.origin ?? 'agent', confirmed, request: this.goal }), this.o.toolTimeoutMs ?? TOOL_TIMEOUT_MS);
+      // A pessoa disse que sim neste cartão: o bilhete vale uma vez, para esta ferramenta e estes argumentos.
+      const p = this.policyCtx(tool);
+      const out = await withTimeout(runTool(tool.name, args, {
+        origin: p.origin, request: this.goal, canAct: p.canAct, safe: p.safe, taint: p.taint, imported: p.imported,
+        ...(confirmed ? { confirmation: grantConfirmation(tool.name, args) } : {}),
+      }), this.o.toolTimeoutMs ?? TOOL_TIMEOUT_MS);
       r = out === TIMEOUT ? { ok: false, text: 'A ferramenta demorou demasiado.' } : out;
     } catch (e) {
       r = { ok: false, text: e instanceof Error ? e.message : 'A ferramenta falhou.' };

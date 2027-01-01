@@ -21,6 +21,16 @@ object Updater {
 
     private const val HOST = "github.com"
 
+    /**
+     * Origens dos lançamentos do projecto ("dono/repositório"), iguais a RELEASE_SOURCES em packages/core/repos.ts
+     * (o teste __tests__/actualizacoes.test.ts confirma). Para mudar de repositório, juntar a origem nova aqui numa
+     * versão publicada antes da mudança.
+     */
+    val SOURCES = listOf("ruifrcosta/Nothing_to_do_rc")
+
+    /** Caminho https://github.com/<origem>/releases/ de uma das origens do projecto. */
+    fun projectPath(path: String): Boolean = SOURCES.any { path.startsWith("/$it/releases/") } && !path.contains("..")
+
     fun versionName(ctx: Context): String = try {
         ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "0"
     } catch (e: Exception) { "0" }
@@ -30,6 +40,23 @@ object Updater {
         if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong()
     } catch (e: Exception) { 0 }
 
+    /**
+     * SHA-256 (hexadecimal) de um ficheiro dentro da pasta da app; null se o caminho sair dela ou não se ler.
+     * Aceita "file://..." ou o caminho directo.
+     */
+    fun sha256Of(ctx: Context, path: String): String? = try {
+        val f = java.io.File(path.removePrefix("file://")).canonicalFile
+        val dentro = listOfNotNull(ctx.filesDir, ctx.cacheDir, ctx.noBackupFilesDir).any { f.path.startsWith(it.canonicalPath + java.io.File.separator) }
+        if (!dentro || !f.isFile) null else {
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            f.inputStream().use { inp ->
+                val buf = ByteArray(1 shl 20)
+                while (true) { val n = inp.read(buf); if (n < 0) break; md.update(buf, 0, n) }
+            }
+            md.digest().joinToString("") { "%02x".format(it) }
+        }
+    } catch (e: Exception) { null }
+
     fun canInstall(ctx: Context): Boolean =
         Build.VERSION.SDK_INT < 26 || ctx.packageManager.canRequestPackageInstalls()
 
@@ -37,7 +64,7 @@ object Updater {
     private fun allowed(url: String): Boolean = try {
         val u = URL(url)
         u.protocol == "https" && (u.host == HOST || u.host.endsWith(".githubusercontent.com")) &&
-            (u.host != HOST || u.path.startsWith("/ruifrcosta/Nothing_to_do_rc/releases/"))
+            (u.host != HOST || projectPath(u.path))
     } catch (e: Exception) { false }
 
     /** Ecrã de confirmação do Android guardado, para abrir a partir da app quando o sistema não o deixa abrir sozinho. */
@@ -56,6 +83,8 @@ object Updater {
     fun start(ctx: Context, url: String, sha256: String? = null) {
         val expected = sha256?.lowercase()?.removePrefix("sha256:")?.takeIf { it.length == 64 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
         if (!allowed(url)) { state = "error"; error = "origem"; return }
+        // Sem SHA-256 confirmado (digest do GitHub ou SHA256SUMS do lançamento) nada é descarregado nem instalado.
+        if (expected == null) { state = "error"; error = "sem-resumo"; progress = -1; return }
         // Uma descarga presa (rede caída, instalador que não respondeu) deixa de bloquear novas tentativas ao fim de 10 minutos.
         if ((state == "downloading" || state == "installing") && System.currentTimeMillis() - startedAt < 600000) return
         startedAt = System.currentTimeMillis(); pendingConfirm = null
@@ -100,8 +129,8 @@ object Updater {
                         session.fsync(out)
                     }
                     conn.disconnect()
-                    // Com o resumo publicado pelo GitHub, um ficheiro alterado ou incompleto nunca chega ao instalador.
-                    if (expected != null && md.digest().joinToString("") { "%02x".format(it) } != expected) {
+                    // Com o resumo publicado, um ficheiro alterado ou incompleto nunca chega ao instalador.
+                    if (md.digest().joinToString("") { "%02x".format(it) } != expected) {
                         session.abandon(); throw Exception("verificacao")
                     }
                     state = "installing"

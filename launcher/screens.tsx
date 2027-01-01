@@ -40,7 +40,7 @@ import { useBackIntercept } from '@nothing/core/nav';
 import { SPRING as homeSpring, isReduced as homeReduced } from '@nothing/ui/motion';
 import { placementFor, useWall, wallTheme } from '@nothing/core/wallpaper';
 import { CANAL } from '@nothing/core/solo';
-import { checkUpdate, currentVersion, lockEnabled, refreshLockScreen, setLockEnabled, useInstaller, useUpdate } from './system';
+import { checkUpdate, currentVersion, lockEnabled, refreshLockScreen, setLockEnabled, UNVERIFIED_UPDATE, useInstaller, useUpdate } from './system';
 import { clearUsage, learningEnabled, scoreNow, setLearning } from '@nothing/core/usage';
 import { isPreview } from '@nothing/core/preview';
 import { Button, Card, Chip, Chips, Dot, Field, Loading, Row, Screen, SectionTitle, Stagger, T, Glass, Sheet, setBlur, setHaptics, tap, alerta, aviso, Segmented, SwitchRow } from '@nothing/ui/componentes';
@@ -636,6 +636,7 @@ const UPDATE_ERRORS: Record<string, string> = {
   origem: 'O endereço da versão não é o do projecto.',
   confirmacao: 'O Android não abriu o ecrã de confirmação.',
   verificacao: 'O ficheiro descarregado não corresponde ao publicado. Por segurança não foi instalado; tente de novo.',
+  'sem-resumo': UNVERIFIED_UPDATE,
 };
 function updateErrorText(e: string | null) {
   if (!e) return 'A actualização falhou. Tente de novo.';
@@ -654,12 +655,18 @@ function UpdateBanner() {
   const [note, setNote] = useState<string | null>(null);
   if (!u) return null;
   const st = progress.state;
-  const start = () => { setNote(null); const r = install(u); if (r === 'permission') setNote('Autorize o NOTHING a instalar actualizações e toque de novo em Actualizar.'); };
+  const start = () => {
+    setNote(null);
+    const r = install(u);
+    if (r === 'permission') setNote('Autorize o NOTHING a instalar actualizações e toque de novo em Actualizar.');
+    if (r === 'unverified') setNote(UNVERIFIED_UPDATE);
+  };
   const text = st === 'downloading' ? `A descarregar, ${Math.max(0, progress.progress)}%`
     : st === 'installing' ? 'A entregar ao instalador do Android.'
     : st === 'confirm' ? 'Falta confirmar a instalação no ecrã do Android.'
     : st === 'done' ? 'Instalada. O NOTHING reinicia com a versão nova.'
-    : 'Há uma versão nova do NOTHING. Descarrega aqui e o Android pede para confirmar a instalação.';
+    : u.sha256 ? 'Há uma versão nova do NOTHING. Descarrega aqui e o Android pede para confirmar a instalação.'
+    : UNVERIFIED_UPDATE;
   return (
     <Card>
       <Dot size={20}>Versão {u.version}</Dot>
@@ -667,7 +674,7 @@ function UpdateBanner() {
       {st === 'error' && <T size={13} style={{ marginTop: 8, color: theme.danger }}>{updateErrorText(progress.error)}</T>}
       {note && <T size={13} muted style={{ marginTop: 8 }}>{note}</T>}
       {st === 'confirm' && !!Ponto?.confirmUpdate && <View style={{ marginTop: 12 }}><Button kind="accent" label="Confirmar instalação" onPress={() => { if (!Ponto?.confirmUpdate?.()) setNote('O Android não abriu a confirmação. Toque em Actualizar para descarregar de novo.'); }} /></View>}
-      {(st === 'idle' || st === 'error' || st === 'confirm') && <View style={{ marginTop: 12 }}><Button kind={st === 'confirm' ? 'ghost' : 'accent'} label={st === 'confirm' ? 'Descarregar de novo' : 'Actualizar'} onPress={start} /></View>}
+      {(st === 'idle' || st === 'error' || st === 'confirm') && !!u.sha256 && <View style={{ marginTop: 12 }}><Button kind={st === 'confirm' ? 'ghost' : 'accent'} label={st === 'confirm' ? 'Descarregar de novo' : 'Actualizar'} onPress={start} /></View>}
       {st === 'installing' && <View style={{ marginTop: 12 }}><Button kind="ghost" label="Tentar de novo" onPress={start} /></View>}
     </Card>
   );

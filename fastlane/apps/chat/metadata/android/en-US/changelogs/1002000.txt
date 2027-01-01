@@ -1,1 +1,1 @@
-Forward secrecy for messages, 24-hour status updates and a sticker studio.
+Forward secrecy prepared for messages (active once the server has encryption), 24-hour status updates and a sticker studio.

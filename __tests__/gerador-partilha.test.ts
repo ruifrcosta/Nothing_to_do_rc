@@ -16,7 +16,8 @@ describe('código curto de um widget', () => {
       expect(c.length).toBeLessThan(MAX_CODIGO);
       const r = lerCodigo(c, cat);
       expect([e, r.ok]).toEqual([e, true]);
-      if (r.ok) expect(r.espec).toEqual(espec);
+      // O código lido fica marcado como vindo de outra pessoa (apagar e enviar pedem confirmação).
+      if (r.ok) expect(r.espec).toEqual({ ...espec, origem: 'partilha' });
     }
   });
 

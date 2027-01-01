@@ -310,14 +310,17 @@ describe('apps autónomas: componentes nativos só onde são precisos (plugins/w
     expect(removed(r, 'activity', 'relogio.AlarmActivity')).toBe(false);
     expect(removed(r, 'activity', 'camara.CamaraActivity')).toBe(true);
     const b = soloManifest(mk(), { usesHealth: false, app: 'biblia' });
-    expect(kept(b)).toEqual(['SCHEDULE_EXACT_ALARM']);
+    expect(kept(b)).toEqual([]);
     expect(removed(b, 'service', 'relogio.AlarmService')).toBe(true);
     expect(removed(b, 'receiver', 'relogio.ClockBootReceiver')).toBe(true);
   });
 
-  it('câmara nas Notas e na Saúde; fotografias e vídeos só nos Ficheiros', () => {
-    expect(kept(soloManifest(mk(), { usesHealth: false, app: 'notas' }))).toContain('CAMERA');
-    expect(kept(soloManifest(mk(), { usesHealth: true, app: 'saude' }))).toContain('CAMERA');
-    expect(kept(soloManifest(mk(), { usesHealth: false, app: 'ficheiros' }))).toEqual(['READ_MEDIA_IMAGES', 'SCHEDULE_EXACT_ALARM']);
+  it('câmara nas Notas, na Saúde, nas Conversas e nos Mapas; fotografias e vídeos só nos Ficheiros', () => {
+    for (const app of ['notas', 'saude', 'chat', 'mapas']) {
+      const m = soloManifest(mk(), { app });
+      expect(kept(m)).toContain('CAMERA');
+      expect(removed(m, 'activity', 'camara.CamaraActivity')).toBe(false);
+    }
+    expect(kept(soloManifest(mk(), { usesHealth: false, app: 'ficheiros' }))).toEqual(['READ_MEDIA_IMAGES']);
   });
 });

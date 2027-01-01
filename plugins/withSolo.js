@@ -1,8 +1,14 @@
-// App NOTHING autónoma (NOTHING_APP=<nome>): o módulo nativo traz componentes do launcher (widgets, mosaicos das
-// Definições rápidas, teclado, acessibilidade, fundo animado, receptor de actualizações). Numa app autónoma não
-// fazem sentido e apareceriam repetidos no telefone, por isso são retirados do manifesto final com tools:node="remove".
+// App NOTHING autónoma (NOTHING_APP=<nome>): o módulo nativo traz componentes e permissões do launcher (widgets,
+// mosaicos das Definições rápidas, teclado, acessibilidade, fundo animado, Health Connect, calendário, Bluetooth...).
+// O Gradle junta o manifesto do módulo ao da app, por isso o que a app não usa é retirado do manifesto final com
+// entradas tools:node="remove" no manifesto da app. O que cada app mantém vem dos seus módulos
+// (apps/<nome>/package.json, nothing.modulos) pelo mapa de plugins/permissoes.js.
+const fs = require('fs');
+const path = require('path');
 const { withAndroidManifest } = require('expo/config-plugins');
+const { planoDaApp } = require('./permissoes');
 
+// Componentes que só o launcher tem, em qualquer app autónoma.
 const LAUNCHER_ONLY = [
   ['receiver', 'ClockWidget'], ['receiver', 'WeekWidget'], ['receiver', 'BatteryWidget'], ['receiver', 'PlayerWidget'],
   ['receiver', 'SearchWidget'], ['receiver', 'UpdateReceiver'], ['receiver', 'StoreReceiver'],
@@ -13,61 +19,45 @@ const LAUNCHER_ONLY = [
   // Fundo animado do FDAIE (reage ao toque): só o launcher.
   ['service', 'fundoanimado.FundoAnimadoService'],
 ];
-const HEALTH = [['activity', 'HealthPrivacyActivity'], ['activity', 'HealthPermissionUsage']];
-// Bloqueio de anúncios por DNS (VPN local e mosaico): só o launcher e as apps autónomas Navegador e Família o mantêm.
-const ADBLOCK = [['service', 'AdBlockVpnService'], ['service', 'AdBlockTile']];
-const PERMS_ADBLOCK = ['android.permission.FOREGROUND_SERVICE_SPECIAL_USE'];
 
-// Permissões que só o launcher usa (instalar e remover apps, fundo, painel, definições do sistema, voz).
-const PERMS_LAUNCHER = [
-  'android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.REQUEST_DELETE_PACKAGES',
-  'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION', 'android.permission.SET_WALLPAPER', 'android.permission.SET_WALLPAPER_HINTS',
-  'android.permission.EXPAND_STATUS_BAR', 'android.permission.WRITE_SETTINGS', 'android.permission.RECORD_AUDIO',
-  'android.permission.ACCESS_NOTIFICATION_POLICY', 'com.android.alarm.permission.SET_ALARM',
-  'android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.QUERY_ALL_PACKAGES', 'android.permission.BIND_ACCESSIBILITY_SERVICE',
-];
-const PERMS_HEALTH_PREFIX = 'android.permission.health.';
-
-// Relógio do NOTHING (alarmes que tocam pelo próprio NOTHING): só o launcher e a app autónoma Relógio.
-const CLOCK = [['activity', 'relogio.AlarmActivity'], ['service', 'relogio.AlarmService'], ['receiver', 'relogio.ClockReceiver'], ['receiver', 'relogio.ClockBootReceiver']];
-const PERMS_CLOCK = ['android.permission.USE_FULL_SCREEN_INTENT', 'android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED', 'android.permission.USE_EXACT_ALARM'];
-// Câmara do NOTHING (CameraX): o launcher e as apps que fotografam (Saúde, nas Calorias, e Notas).
-const CAMERA = [['activity', 'camara.CamaraActivity']];
-const PERMS_CAMERA = ['android.permission.CAMERA'];
-const CAMERA_APPS = ['saude', 'notas'];
-// Ficheiros e Galeria: leitura das fotografias, vídeos e áudio só no launcher e na app autónoma Ficheiros.
-const PERMS_MEDIA = ['android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO', 'android.permission.READ_MEDIA_AUDIO', 'android.permission.READ_MEDIA_VISUAL_USER_SELECTED'];
-// Família (partilha com consentimento, docs/FAMILIA.md): só o launcher e a app autónoma Família. A Família mantém
-// também SYSTEM_ALERT_WINDOW (ecrã de limite por cima das apps) e o bloqueio por DNS (filtro da família).
-const FAMILIA = [['service', 'familia.FamiliaServico'], ['service', 'familia.FamiliaGuarda'], ['receiver', 'familia.FamiliaArranque']];
-const PERMS_FAMILIA = ['android.permission.FOREGROUND_SERVICE_LOCATION', 'android.permission.ACCESS_BACKGROUND_LOCATION', 'android.permission.PACKAGE_USAGE_STATS'];
-const PERMS_FAMILIA_LAUNCHER = ['android.permission.SYSTEM_ALERT_WINDOW'];
-
-function soloManifest(manifest, { usesHealth, adBlock = false, app: soloApp = null }) {
-  manifest.manifest.$['xmlns:tools'] = manifest.manifest.$['xmlns:tools'] || 'http://schemas.android.com/tools';
-  const app = manifest.manifest.application[0];
-  const clock = soloApp === 'relogio';
-  const camera = CAMERA_APPS.includes(soloApp);
-  const media = soloApp === 'ficheiros';
-  const familia = soloApp === 'familia';
-  const remove = [...LAUNCHER_ONLY, ...(usesHealth ? [] : HEALTH), ...(adBlock ? [] : ADBLOCK), ...(clock ? [] : CLOCK), ...(camera ? [] : CAMERA), ...(familia ? [] : FAMILIA)];
-  for (const [tag, cls] of remove) {
-    const name = `expo.modules.ponto.${cls}`;
-    app[tag] = (app[tag] || []).filter((e) => e.$['android:name'] !== name);
-    app[tag].push({ $: { 'android:name': name, 'tools:node': 'remove' } });
+/** Módulos de apps/<app>/package.json; [] se a app não existir. */
+function modulosDe(app) {
+  if (!app) return [];
+  try {
+    const pj = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'apps', app, 'package.json'), 'utf8'));
+    return (pj.nothing && pj.nothing.modulos) || [];
+  } catch {
+    return [];
   }
+}
+
+/**
+ * Aplica o plano ao manifesto da app. Opções:
+ *   modulos     módulos da app (por omissão, os de apps/<app>/package.json);
+ *   app         nome da app (para ler os módulos);
+ *   usesHealth  junta o grupo saude_connect (compatibilidade);
+ *   adBlock     true junta o grupo adblock, false retira-o mesmo que um módulo o peça.
+ */
+function soloManifest(manifest, opts = {}) {
+  const { usesHealth = false, adBlock, app: soloApp = null } = opts;
+  const modulos = opts.modulos || modulosDe(soloApp);
+  const extra = [...(usesHealth ? ['saude_connect'] : []), ...(adBlock ? ['adblock'] : [])];
+  const plano = planoDaApp(modulos, extra, adBlock === false ? ['adblock'] : []);
+  manifest.manifest.$['xmlns:tools'] = manifest.manifest.$['xmlns:tools'] || 'http://schemas.android.com/tools';
+  const application = manifest.manifest.application[0];
+  for (const [tag, cls] of [...LAUNCHER_ONLY, ...plano.componentes]) {
+    const name = `expo.modules.ponto.${cls}`;
+    application[tag] = (application[tag] || []).filter((e) => e.$['android:name'] !== name);
+    application[tag].push({ $: { 'android:name': name, 'tools:node': 'remove' } });
+  }
+  const drop = new Set(plano.retirar);
+  const dropped = (n) => drop.has(n) || plano.prefixosRetirar.some((p) => n.startsWith(p));
   const perms = manifest.manifest['uses-permission'] || [];
-  // As Conversas autónomas gravam notas de voz: mantêm o microfone.
-  // A Família autónoma mostra o ecrã de limite por cima das apps: mantém SYSTEM_ALERT_WINDOW.
-  const keepLauncher = [...(soloApp === 'chat' ? ['android.permission.RECORD_AUDIO'] : []), ...(familia ? PERMS_FAMILIA_LAUNCHER : [])];
-  const launcherPerms = PERMS_LAUNCHER.filter((x) => !keepLauncher.includes(x));
-  const dropList = [...launcherPerms, ...(adBlock ? [] : PERMS_ADBLOCK), ...(clock ? [] : PERMS_CLOCK), ...(camera ? [] : PERMS_CAMERA), ...(media ? [] : PERMS_MEDIA), ...(familia ? [] : PERMS_FAMILIA)];
-  const drop = new Set(dropList);
-  const kept = perms.filter((p) => !drop.has(p.$['android:name']) && (usesHealth || !p.$['android:name'].startsWith(PERMS_HEALTH_PREFIX)));
-  for (const name of dropList) kept.push({ $: { 'android:name': name, 'tools:node': 'remove' } });
+  const kept = perms.filter((p) => !dropped(p.$['android:name']));
+  for (const name of plano.retirar) kept.push({ $: { 'android:name': name, 'tools:node': 'remove' } });
   manifest.manifest['uses-permission'] = kept;
   // Sem HOME: a app autónoma nunca se oferece como ecrã inicial.
-  for (const act of app.activity || []) {
+  for (const act of application.activity || []) {
     for (const f of act['intent-filter'] || []) {
       f.category = (f.category || []).filter((c) => !['android.intent.category.HOME', 'android.intent.category.DEFAULT'].includes(c.$['android:name']) || !(f.category || []).some((x) => x.$['android:name'] === 'android.intent.category.HOME'));
     }
@@ -77,11 +67,9 @@ function soloManifest(manifest, { usesHealth, adBlock = false, app: soloApp = nu
 
 module.exports = function withSolo(config, props = {}) {
   return withAndroidManifest(config, (c) => {
-    // adBlock: por defeito só nas apps autónomas Navegador e Família, para o filtro da família (app.config.js pode
-    // passar o valor explicitamente).
-    const adBlock = props.adBlock !== undefined ? !!props.adBlock : ['navegador', 'familia'].includes(process.env.NOTHING_APP);
-    c.modResults = soloManifest(c.modResults, { usesHealth: !!props.usesHealth, adBlock, app: process.env.NOTHING_APP || null });
+    c.modResults = soloManifest(c.modResults, { ...props, app: props.app || process.env.NOTHING_APP || null });
     return c;
   });
 };
 module.exports.soloManifest = soloManifest;
+module.exports.LAUNCHER_ONLY = LAUNCHER_ONLY;

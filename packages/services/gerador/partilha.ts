@@ -112,5 +112,7 @@ export function lerCodigo(codigo: string, cat: Catalogo): LeituraCodigo {
   if (!json) return { ok: false, erros: ['O código está incompleto. Copie-o de novo.'] };
   let bruto: unknown;
   try { bruto = JSON.parse(json); } catch { return { ok: false, erros: ['O código está incompleto. Copie-o de novo.'] }; }
-  return validarEspec({ v: 1, ...(trocarChaves(bruto, LONGAS) as object) }, cat);
+  const r = validarEspec({ v: 1, ...(trocarChaves(bruto, LONGAS) as object) }, cat);
+  // Argumentos escolhidos por quem enviou: fica marcado como importado (apagar e enviar pedem confirmação).
+  return r.ok ? { ...r, espec: { ...r.espec, origem: 'partilha' } } : r;
 }

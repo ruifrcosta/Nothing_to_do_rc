@@ -3,7 +3,9 @@ import { AppState, Platform } from 'react-native';
 import * as Calendar from 'expo-calendar/legacy';
 import { Ponto } from '@nothing/native';
 import { load, save } from '@nothing/core/storage';
-import { getJson } from '@nothing/core/http';
+import { getJson, getText } from '@nothing/core/http';
+import { isProjectDownload, LAUNCHER_ASSET, latestReleaseApi } from '@nothing/core/repos';
+import { digestOf as digestOfAsset, parseSums, sumsAssetOf, verifiedSha } from '@nothing/services/net/releases';
 import { selfUpdates } from '@nothing/core/solo';
 import { palettes } from '@nothing/core/theme';
 import { readEvents } from '@nothing/app-agenda';
@@ -113,27 +115,39 @@ export function currentVersion() {
 }
 
 /** Resumo SHA-256 que o GitHub publica com cada ficheiro do lançamento (sha256:...), se existir. */
-export function digestOf(asset: { digest?: unknown } | null | undefined): string | null {
-  const d = typeof asset?.digest === 'string' ? asset.digest.toLowerCase() : '';
-  const m = d.match(/^sha256:([0-9a-f]{64})$/);
-  return m ? m[1] : null;
+export const digestOf = digestOfAsset;
+
+/**
+ * Versão nova do launcher a partir do último lançamento, ou null. sha256 fica null quando nem o digest do GitHub nem
+ * o SHA256SUMS do lançamento o confirmam: a versão aparece, mas a instalação é recusada (install, Updater.kt).
+ * Só aceita ficheiros publicados numa origem do projecto (packages/core/repos.ts). Função pura.
+ */
+export function launcherUpdateFrom(r: any, mineCode: number | null, sums: Record<string, string> | null): Update | null {
+  const tag = String(r?.tag_name ?? '');
+  const code = Number(tag.split('.').pop());
+  const asset = (r?.assets ?? []).find((a: any) => a?.name === LAUNCHER_ASSET);
+  const url = String(asset?.browser_download_url ?? '');
+  if (!asset || !code || !mineCode || code <= mineCode || !isProjectDownload(url)) return null;
+  return { version: tag.replace(/^v/, ''), code, url, notes: String(r.body ?? '').split('\n').slice(0, 6).join('\n'), sha256: verifiedSha(asset, sums) };
 }
 
 export async function checkUpdate(force = false): Promise<Update | null> {
   if (!Ponto || !selfUpdates()) return null;
   if (!force && Date.now() - lastCheck < 6 * 3600000) return latest;
   lastCheck = Date.now();
-  const r = await getJson<any>('https://api.github.com/repos/ruifrcosta/Nothing_to_do_rc/releases/latest', { ttlMs: 0, retries: 1 });
-  const tag = String(r.tag_name ?? '');
-  const code = Number(tag.split('.').pop());
-  const asset = (r.assets ?? []).find((a: any) => a.name === 'nothing.apk');
-  const mine = currentVersion();
-  latest = asset && code && mine && code > mine.code
-    ? { version: tag.replace(/^v/, ''), code, url: asset.browser_download_url, notes: String(r.body ?? '').split('\n').slice(0, 6).join('\n'), sha256: digestOf(asset) }
-    : null;
+  const r = await getJson<any>(latestReleaseApi(), { ttlMs: 0, retries: 1 });
+  const asset = (r?.assets ?? []).find((a: any) => a?.name === LAUNCHER_ASSET);
+  // Sem digest do GitHub, o resumo vem do SHA256SUMS que a compilação publica no mesmo lançamento.
+  let sums: Record<string, string> | null = null;
+  const s = sumsAssetOf(r);
+  if (asset && !digestOfAsset(asset) && s) { try { sums = parseSums(await getText(s.url)); } catch { sums = null; } }
+  latest = launcherUpdateFrom(r, currentVersion()?.code ?? null, sums);
   upListeners.forEach((f) => f(latest));
   return latest;
 }
+
+/** Frase para uma versão que não se consegue confirmar (sem SHA-256): nunca é instalada. */
+export const UNVERIFIED_UPDATE = 'Não foi possível confirmar o ficheiro desta versão (falta o resumo SHA-256). Por segurança não é instalada. Tente mais tarde ou descarregue-a na página de versões do projecto.';
 
 export function useUpdate() {
   const [u, setU] = useState<Update | null>(latest);
@@ -172,8 +186,10 @@ export function useInstaller(enabled = true) {
   }, [enabled]);
   const install = (u: Update) => {
     if (!Ponto) return 'unsupported' as const;
+    // Sem resumo confirmado não se descarrega nada (o Updater.kt também recusa).
+    if (!u.sha256) return 'unverified' as const;
     if (!Ponto.canInstallUpdates()) { Ponto.openInstallPermission(); return 'permission' as const; }
-    Ponto.startUpdate(u.url, u.sha256 ?? null);
+    Ponto.startUpdate(u.url, u.sha256);
     return 'started' as const;
   };
   return { progress: p, install };

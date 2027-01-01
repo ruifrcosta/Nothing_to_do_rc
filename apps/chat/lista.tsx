@@ -10,9 +10,9 @@ import { Attribution, Card, Chip, Chips, Dot, EmptyState, ErrorState, IconButton
 import {
   POLL_INBOX_MS, blockUser, cachedInbox, cachedMe, hiddenConversations, hideConversation, inbox, leaveConversation, loadSession, watch, type InboxItem,
 } from './backend';
-import { prepareE2E, useE2E } from './e2e';
+import { AVISO_SEM_CIFRA_DETALHE, avisoSemCifra, prepareE2E, useE2E } from './e2e';
 import { AuthForm, ProfileForm } from './entrar';
-import { Avatar, Plus, getSession, isActive, isAuth, isOffline, msgOf, OfflineNote, quando, setSession, useSessionValue } from './ui';
+import { Avatar, CifraNote, Plus, getSession, isActive, isAuth, isOffline, msgOf, OfflineNote, quando, setSession, useSessionValue } from './ui';
 import { SwipeRow } from './pecas';
 import { effectivePrefs, filterList, isMuted, LIST_FILTERS, type ListFilter } from './definicoes';
 import { openVault, setChatPrefs, touchVault, useChatPrefs, useSettings, useVault } from './loja';
@@ -206,6 +206,7 @@ export function ChatHome() {
       }
     >
       <OfflineNote show={offline} />
+      <CifraNote texto={avisoSemCifra(e2e.status)} detalhe={AVISO_SEM_CIFRA_DETALHE} onPress={() => go('chat', 'security')} />
       {!settings.introVista && (
         <Card onPress={() => go('chat', 'intro')} accessibilityLabel="Como as suas conversas são protegidas">
           <T size={14} weight="700">Como as suas conversas são protegidas</T>

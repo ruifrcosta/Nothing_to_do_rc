@@ -24,6 +24,7 @@ jobs:
     timeout-minutes: 40
     outputs:
       version: ${{ steps.meta.outputs.version }}
+      chave: ${{ steps.meta.outputs.chave }}
     env:
       # Os segredos de assinatura nunca entram em pull requests.
       TEM_CHAVE: ${{ github.event_name != 'pull_request' && secrets.NOTHING_KEYSTORE_BASE64 != '' }}
@@ -43,6 +44,7 @@ jobs:
           V=$(grep -E '^versionName=' watch/versao.properties | cut -d= -f2 | tr -d '[:space:]')
           echo "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "Versão inválida em watch/versao.properties: $V"; exit 1; }
           echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "chave=$TEM_CHAVE" >> "$GITHUB_OUTPUT"
       - name: Chave de lançamento
         if: env.TEM_CHAVE == 'true'
         env:
@@ -71,6 +73,19 @@ jobs:
           ./gradlew assembleRelease --no-daemon --stacktrace
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/nothing-watch.apk"
           sha256sum "$GITHUB_WORKSPACE/nothing-watch.apk"
+      - name: Aviso de assinatura
+        # Sem os quatro segredos da chave própria a compilação continua (não falha), mas fica marcada como de teste
+        # no resumo do trabalho e nas notas do lançamento. Passos e nomes dos segredos: docs/DISTRIBUICAO.md.
+        if: env.TEM_CHAVE != 'true' && github.event_name != 'pull_request'
+        run: |
+          echo "::warning title=Assinatura::Compilação de teste, assinada com a chave de depuração (pública). Ver docs/DISTRIBUICAO.md, Assinatura própria."
+          {
+            echo "## Aviso: compilação de teste, assinada com a chave de depuração"
+            echo
+            echo "Faltam os segredos NOTHING_KEYSTORE_BASE64, NOTHING_KEYSTORE_PASSWORD, NOTHING_KEY_ALIAS e NOTHING_KEY_PASSWORD."
+            echo "A chave de depuração é pública: qualquer pessoa pode assinar um APK que o Android aceita como actualização deste."
+            echo "Os passos para criar a chave própria estão em docs/DISTRIBUICAO.md, secção Assinatura própria."
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: nothing-watch
@@ -103,7 +118,26 @@ jobs:
       - name: Soma do ficheiro
         if: steps.existe.outputs.publicar == 'true'
         id: soma
-        run: echo "sha256=$(sha256sum nothing-watch.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "sha256=$(sha256sum nothing-watch.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          sha256sum nothing-watch.apk > SHA256SUMS
+      - name: Notas do lançamento
+        if: steps.existe.outputs.publicar == 'true'
+        env:
+          TEM_CHAVE: ${{ needs.compilar.outputs.chave }}
+          SOMA: ${{ steps.soma.outputs.sha256 }}
+        run: |
+          {
+          if [ "$TEM_CHAVE" != "true" ]; then
+            echo "**Compilação de teste, assinada com a chave de depuração.** A chave é pública: instale só a partir desta página do projecto."
+            echo
+          fi
+            echo "NOTHING Watch para relógios Wear OS 3 ou superior (Samsung Galaxy Watch 4 e seguintes, Pixel Watch e outros)."
+            echo "Jejum, água, calorias, passos e música do telefone, com mosaicos e complicação para o mostrador."
+            echo
+            echo "Instalação: docs/RELOGIO.md. O relógio só se liga ao NOTHING do telefone quando os dois estão assinados com a mesma chave."
+            echo "SHA-256: $SOMA"
+          } > notas.md
       - name: Publicar lançamento do relógio
         if: steps.existe.outputs.publicar == 'true'
         uses: softprops/action-gh-release@v2
@@ -112,10 +146,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: NOTHING Watch ${{ needs.compilar.outputs.version }}
           make_latest: false
-          files: nothing-watch.apk
-          body: |
-            NOTHING Watch para relógios Wear OS 3 ou superior (Samsung Galaxy Watch 4 e seguintes, Pixel Watch e outros).
-            Jejum, água, calorias, passos e música do telefone, com mosaicos e complicação para o mostrador.
-
-            Instalação: docs/RELOGIO.md. O relógio só se liga ao NOTHING do telefone quando os dois estão assinados com a mesma chave.
-            SHA-256: ${{ steps.soma.outputs.sha256 }}
+          files: |
+            nothing-watch.apk
+            SHA256SUMS
+          body_path: notas.md

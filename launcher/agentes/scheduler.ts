@@ -32,7 +32,7 @@ export async function runProactive(def: ProactiveDef, now = Date.now()): Promise
       const d = decide(t, args, { origin: 'proactive', canAct, safe: getSafeMode(t.app), taint, goal: def.title });
       if (d.action === 'deny') return null;
       if (d.action === 'suggest' || d.action === 'confirm') { ctx.suggest({ label: describeCall(t, args), tool: name, args }); return null; }
-      const r = await runTool(name, args, { origin: 'proactive' });
+      const r = await runTool(name, args, { origin: 'proactive', canAct, safe: getSafeMode(t.app), taint, request: def.title });
       taint = addResult(taint, t, r);
       return r;
     },

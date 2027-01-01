@@ -87,6 +87,37 @@ jobs:
         id: meta
         run: |
           node -e "const p=require('./apps/'+process.env.NOTHING_APP+'/package.json');console.log('version='+p.version);console.log('nome='+p.nothing.nome);console.log('desc='+p.description)" >> "$GITHUB_OUTPUT"
+      - name: Resumos SHA-256
+        # A Store só oferece um ficheiro com SHA-256 confirmado: o digest do GitHub ou este SHA256SUMS.
+        run: |
+          sha256sum "nothing-$NOTHING_APP.apk" > SHA256SUMS
+          cat SHA256SUMS
+      - name: Aviso de assinatura
+        # Sem os quatro segredos da chave própria a compilação continua (não falha), mas fica marcada como de teste
+        # no resumo do trabalho e nas notas do lançamento. Passos e nomes dos segredos: docs/DISTRIBUICAO.md.
+        if: env.TEM_CHAVE != 'true'
+        run: |
+          echo "::warning title=Assinatura::Compilação de teste, assinada com a chave de depuração (pública). Ver docs/DISTRIBUICAO.md, Assinatura própria."
+          {
+            echo "## Aviso: compilação de teste, assinada com a chave de depuração"
+            echo
+            echo "Faltam os segredos NOTHING_KEYSTORE_BASE64, NOTHING_KEYSTORE_PASSWORD, NOTHING_KEY_ALIAS e NOTHING_KEY_PASSWORD."
+            echo "A chave de depuração é pública: qualquer pessoa pode assinar um APK que o Android aceita como actualização deste."
+            echo "Os passos para criar a chave própria estão em docs/DISTRIBUICAO.md, secção Assinatura própria."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Notas do lançamento
+        env:
+          DESC: ${{ steps.meta.outputs.desc }}
+        run: |
+          {
+          if [ "$TEM_CHAVE" != "true" ]; then
+            echo "**Compilação de teste, assinada com a chave de depuração.** A chave é pública: instale só a partir desta página do projecto."
+            echo
+          fi
+            printf '%s\n\n' "$DESC"
+            echo "App NOTHING autónoma para Android 8 ou superior. Também está incluída no launcher NOTHING."
+            echo "Instale e actualize pela NOTHING Store (Apps NOTHING para o telefone), que confirma o SHA-256 do ficheiro antes de o instalar. O SHA-256 está também em SHA256SUMS."
+          } > notas.md
       - uses: actions/upload-artifact@v4
         with:
           name: nothing-${{ matrix.app }}
@@ -97,9 +128,7 @@ jobs:
           tag_name: ${{ matrix.app }}-v${{ steps.meta.outputs.version }}
           name: NOTHING ${{ steps.meta.outputs.nome }} ${{ steps.meta.outputs.version }}
           make_latest: false
-          files: nothing-${{ matrix.app }}.apk
-          body: |
-            ${{ steps.meta.outputs.desc }}
-
-            App NOTHING autónoma para Android 8 ou superior. Também está incluída no launcher NOTHING.
-            Instale e actualize pela NOTHING Store (Apps NOTHING para o telefone), que confirma o SHA-256 do ficheiro antes de o instalar.
+          files: |
+            nothing-${{ matrix.app }}.apk
+            SHA256SUMS
+          body_path: notas.md

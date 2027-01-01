@@ -36,7 +36,7 @@ type Props = {
   aoAgir?: (r: ResultadoAccao) => void;
 };
 
-type Ctx = { activo: boolean; leituras: Leituras; agora: number; actualizar: () => void; edicao?: Edicao; aoTocarSemLargar?: () => void; aoAgir?: (r: ResultadoAccao) => void; chave: string; painel: boolean };
+type Ctx = { activo: boolean; leituras: Leituras; agora: number; actualizar: () => void; edicao?: Edicao; aoTocarSemLargar?: () => void; aoAgir?: (r: ResultadoAccao) => void; chave: string; painel: boolean; importado: boolean };
 
 const GAP = 8;
 
@@ -220,7 +220,7 @@ function useAccao(ctx: Ctx) {
     if (estado.k === 'a fazer' || ctx.edicao || !ctx.activo) return;
     tap('light');
     setEstado({ k: 'a fazer' });
-    const r = await executarAccao(accao, rotulo);
+    const r = await executarAccao(accao, rotulo, { importado: ctx.importado });
     if (!vivo.current) return;
     tap(r.estado === 'feito' ? 'success' : r.estado === 'fdaie' ? 'select' : 'warn');
     setEstado({ k: 'fim', r, at: Date.now() });
@@ -306,7 +306,7 @@ function Temporizador({ no, w, h, ctx, chave }: { no: Extract<No, { t: 'temporiz
     tap('light');
     setSt({ fim: Date.now() + resta, resta });
     // O Relógio do NOTHING toca no fim mesmo com a app fechada (acção de escrita, com Desfazer).
-    if (no.accao && resta === total) executarAccao(no.accao, `${no.rotulo ?? 'Temporizador'} de ${no.minutos} minutos`).then((r) => ctx.aoAgir?.(r)).catch(() => {});
+    if (no.accao && resta === total) executarAccao(no.accao, `${no.rotulo ?? 'Temporizador'} de ${no.minutos} minutos`, { importado: ctx.importado }).then((r) => ctx.aoAgir?.(r)).catch(() => {});
   };
   const pausar = () => { tap('light'); setSt({ fim: null, resta }); };
   const repor = () => { tap('select'); setSt({ fim: null, resta: total }); };
@@ -344,7 +344,7 @@ export const GeneratedWidget = memo(function GeneratedWidget({ spec, size, modo 
   const altTitulo = mostraTitulo ? 22 : 0;
   const w = Math.max(0, size.width - pad * 2);
   const h = Math.max(0, size.height - pad * 2 - altTitulo);
-  const ctx: Ctx = { activo, leituras, agora, actualizar, edicao, aoTocarSemLargar, aoAgir, chave, painel: modo === 'painel' };
+  const ctx: Ctx = { activo, leituras, agora, actualizar, edicao, aoTocarSemLargar, aoAgir, chave, painel: modo === 'painel', importado: spec.origem === 'partilha' };
   return (
     <View accessibilityLabel={spec.titulo} style={[semFundo ? null : surfaceStyle(theme), { width: size.width, height: size.height, borderRadius: theme.r.l, padding: pad, overflow: 'hidden' }]}>
       {mostraTitulo ? (

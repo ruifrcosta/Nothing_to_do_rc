@@ -81,7 +81,7 @@ export function useAgentRunner() {
    * Um passo escolhido pela pessoa (sugestão, menu, pesquisa, frase reconhecida). Respeita o interruptor
    * "Agente pode agir"; explicit (a pessoa tocou na sugestão que o próprio agente deixou) corre como no chat.
    */
-  const runStep = useCallback(async (toolName: string, args: Record<string, unknown>, label: string, o: { feedbackId?: string; explicit?: boolean } = {}) => {
+  const runStep = useCallback(async (toolName: string, args: Record<string, unknown>, label: string, o: { feedbackId?: string; explicit?: boolean; imported?: boolean } = {}) => {
     if (running) return null;
     const tool = getTool(toolName);
     if (!tool || tool.internal) { setTrace({ ...emptyTrace(label), final: 'Esta acção já não está disponível aqui. Peça-a no chat do FDAIE.' }); return null; }
@@ -90,7 +90,8 @@ export function useAgentRunner() {
     let t: RunTrace | null = null;
     try {
       const base = await baseOptions();
-      t = await runSteps(label, [{ tool, args }], hooks, o.explicit ? { ...base, canAct: true } : base);
+      const opts = { ...(o.explicit ? { ...base, canAct: true } : base), imported: !!o.imported };
+      t = await runSteps(label, [{ tool, args }], hooks, opts);
       return t;
     } catch {
       t = { ...emptyTrace(label), final: 'O passo falhou. Tente de novo.' };

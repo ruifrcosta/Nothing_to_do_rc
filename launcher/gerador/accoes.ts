@@ -14,6 +14,8 @@ import { invalidar } from './dados';
  * leitura e mudanças nos dados da pessoa correm no sítio, com Desfazer e registo no ecrã Agentes; o que é externo
  * nunca corre daqui e abre o painel do FDAIE, onde a pessoa confirma ou recusa. Nenhuma confirmação é dada em nome
  * da pessoa: se o motor pedir confirmação a uma acção no sítio, o passo passa para o painel.
+ * Widgets importados de um código partilhado (espec.origem 'partilha'): apagar ou enviar pede sempre confirmação no
+ * painel (policy.ts); runTool() recusa o passo sem o bilhete dessa confirmação. Mudanças simples mantêm o Desfazer.
  */
 
 export type ResultadoAccao =
@@ -23,14 +25,15 @@ export type ResultadoAccao =
 
 const rotuloDe = (accao: Accao, rotulo: string) => rotulo || getTool(accao.ferramenta)?.description || accao.ferramenta;
 
-export async function executarAccao(accao: Accao, rotulo: string): Promise<ResultadoAccao> {
+export async function executarAccao(accao: Accao, rotulo: string, o: { importado?: boolean } = {}): Promise<ResultadoAccao> {
   const tool = getTool(accao.ferramenta);
   const podeAgir = await getCanAct().catch(() => true);
-  const m = modoDaAccao(tool, { podeAgir, seguro: tool ? getSafeMode(tool.app) : false });
+  const importado = !!o.importado;
+  const m = modoDaAccao(tool, { podeAgir, seguro: tool ? getSafeMode(tool.app) : false, importado });
   const label = rotuloDe(accao, rotulo);
   if (m.modo === 'recusar') return { estado: 'recusado', texto: m.motivo };
   if (m.modo === 'fdaie') {
-    openAgentPanel({ kind: 'passo', tool: accao.ferramenta, args: accao.args ?? {}, label });
+    openAgentPanel({ kind: 'passo', tool: accao.ferramenta, args: accao.args ?? {}, label, importado });
     return { estado: 'fdaie', texto: m.motivo };
   }
   let desfazer: (() => Promise<void>) | undefined;
@@ -43,12 +46,12 @@ export async function executarAccao(accao: Accao, rotulo: string): Promise<Resul
   try {
     const weights = await loadToolWeights().catch(() => ({}));
     const t = await runSteps(label, [{ tool: tool!, args: accao.args ?? {} }], hooks, {
-      origin: 'agent', canAct: podeAgir, weights, isSafe: (app) => getSafeMode(app),
+      origin: 'agent', canAct: podeAgir, weights, isSafe: (app) => getSafeMode(app), imported: importado,
       feedback: (nome, kind) => { recordToolFeedback(nome, kind).catch(() => {}); },
     });
     saveTrace(traceSummary(t)).catch(() => {});
     if (pediuConfirmacao) {
-      openAgentPanel({ kind: 'passo', tool: accao.ferramenta, args: accao.args ?? {}, label });
+      openAgentPanel({ kind: 'passo', tool: accao.ferramenta, args: accao.args ?? {}, label, importado });
       return { estado: 'fdaie', texto: 'Este passo precisa da sua confirmação no FDAIE.' };
     }
     const passo = t.steps[t.steps.length - 1];

@@ -1,12 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { PontoStore } from '@nothing/native';
-import { getJson } from '@nothing/core/http';
 import { useTheme } from '@nothing/core/theme';
 import { HairIcon } from '@nothing/ui/icons';
 import { Button, SectionTitle, T } from '@nothing/ui/componentes';
 import { Group, Line } from '@nothing/services/productivity/shared';
-import { RELEASES_URL, latestNothingApps, nothingStatus, type NothingRelease } from './nothingApps';
+import { loadNothingApps, nothingStatus, type NothingRelease } from './nothingApps';
 import { canConfirmInstall, confirmInstall, openApp, openInstallPermission, useInstallState } from './data';
 import { formatSize, installMessage } from './logic';
 
@@ -24,7 +23,7 @@ export function NothingAppsSection() {
 
   const refresh = useCallback(async () => {
     try {
-      const rels = latestNothingApps(await getJson<any[]>(RELEASES_URL, { ttlMs: 10 * 60 * 1000, retries: 1 }));
+      const rels = await loadNothingApps();
       setList(rels);
       const pkgs = rels.map((r) => r.pkg);
       const got = pkgs.length ? await PontoStore?.storeInstalled?.(pkgs) : null;

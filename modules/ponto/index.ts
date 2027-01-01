@@ -111,6 +111,8 @@ export type PontoNative = {
   canInstallUpdates(): boolean;
   openInstallPermission(): boolean;
   startUpdate(url: string, sha256?: string | null): boolean;
+  /** SHA-256 de um ficheiro da pasta da app (modelos); null fora dela ou sem leitura. */
+  fileSha256?(path: string): Promise<string | null>;
   /** Abre o ecrã de confirmação do Android guardado (versões antigas da app não têm). */
   confirmUpdate?(): boolean;
   updateState(): { state: 'idle' | 'downloading' | 'confirm' | 'installing' | 'done' | 'error'; progress: number; error: string | null };

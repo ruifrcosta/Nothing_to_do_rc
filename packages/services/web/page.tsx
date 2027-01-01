@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Linking, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 import { WebView as RNWebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ScreenProps } from '@nothing/core/registry';
@@ -210,9 +210,10 @@ export function PageScreen({ params }: ScreenProps) {
           <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, padding: 20, justifyContent: 'center' }]}>
             <Card>
               <Dot size={22}>Página indisponível</Dot>
-              <T muted size={14} style={{ marginTop: 8 }}>{`${hostOf(failed)} não respondeu. Confirme a ligação à Internet e tente de novo.`}</T>
+              <T muted size={14} style={{ marginTop: 8 }}>{isSecure(failed) ? `${hostOf(failed)} não respondeu. Confirme a ligação à Internet e tente de novo.` : `${hostOf(failed)} não abriu. A página usa http, sem cifra, e esta app pode só aceitar páginas seguras: tente por https ou abra no navegador do telefone.`}</T>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
-                <Button label="Tentar de novo" onPress={() => load(failed)} />
+                {isSecure(failed) ? <Button label="Tentar de novo" onPress={() => load(failed)} /> : <Button label="Tentar por https" onPress={() => load(failed.replace(/^http:/i, 'https:'))} />}
+                {!isSecure(failed) && <Button kind="ghost" label="Abrir no navegador" onPress={() => { Linking.openURL(failed).catch(() => {}); }} />}
                 <Button kind="ghost" label="Voltar" onPress={back} />
               </View>
             </Card>

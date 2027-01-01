@@ -40,6 +40,14 @@ def juntarCorreio = tasks.register('juntarCorreio', Jar) {
   from({ configurations.correioOriginal.collect { zipTree(it) } }) {
     exclude 'META-INF/LICENSE.md', 'META-INF/NOTICE.md', 'META-INF/MANIFEST.MF', 'META-INF/maven/**'
   }
+  // A licença (EPL-2.0 ou GPL-2.0 com a excepção Classpath) e o aviso do Jakarta Mail seguem com o código, num
+  // caminho próprio: em META-INF/LICENSE.md colidiam com os de outras bibliotecas ao montar o APK.
+  // Os mesmos textos estão em licencas/javamail/ e THIRD_PARTY_NOTICES.md.
+  from({ configurations.correioOriginal.collect { zipTree(it) } }) {
+    include 'META-INF/LICENSE.md', 'META-INF/NOTICE.md'
+    eachFile { it.path = "META-INF/licencas/jakarta-mail/${it.name}" }
+    includeEmptyDirs = false
+  }
 }
 
 dependencies {

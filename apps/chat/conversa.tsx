@@ -22,7 +22,7 @@ import {
   setTyping, typingNow, watch, type Conversation, type InboxItem, type Member, type Message, type Outgoing,
 } from './backend';
 import { acceptKey, planSend, randomId, type Pins } from './crypto';
-import { prepareE2E, useE2E } from './e2e';
+import { avisoSemCifra, prepareE2E, useE2E } from './e2e';
 import { cachedKeys, fetchKeys, loadPins, savePins } from './keys';
 import { smsUri } from './phone';
 import {
@@ -30,7 +30,7 @@ import {
   parseContent, summary, validReaction, type Content, type Effect, type Entry, type Item,
 } from './conteudo';
 import { failReadable, forgetPlain, openIncoming, plainFor, readCached, syncPlainWith, rememberSent, resetPeer, sealOutgoing, KeyMismatch, type Plain, type Readable } from './sessoes';
-import { Arrow, Avatar, Dots, OfflineNote, dia, getSession, hora, isActive, isAuth, isOffline, msgOf, newClientId, setSession, useSessionValue } from './ui';
+import { Arrow, Avatar, CifraNote, Dots, OfflineNote, dia, getSession, hora, isActive, isAuth, isOffline, msgOf, newClientId, setSession, useSessionValue } from './ui';
 import { setReportEvidence } from './seguranca';
 import { DotsEffect, Progress, StickerView, Waveform } from './pecas';
 import { effectivePrefs, isMuted, MUTE_OPTIONS } from './definicoes';
@@ -692,6 +692,7 @@ function ConversationInner({ params }: ScreenProps) {
           keyboardDismissMode="interactive"
         >
           <OfflineNote show={offline} />
+          <CifraNote texto={avisoSemCifra(e2e.status)} />
           {link.via === 'perto' && !conv?.is_group && (
             <Card>
               <T size={14} weight="700">Sem internet, mas {title} está perto</T>

@@ -11,6 +11,18 @@ import { ensureIdentity, initRandom, loadIdentity, syncIdentity, type Identity }
 export type E2EStatus = 'unknown' | 'off-server' | 'no-random' | 'ready' | 'error';
 export type E2EState = { status: E2EStatus; identity: Identity | null };
 
+/**
+ * Aviso fixo na lista e na conversa enquanto o servidor não confirmar a migração 006: nesse estado o texto segue
+ * sem cifra ponta a ponta (auditoria H1). Só desaparece quando o servidor responde que tem as chaves (caps.e2e).
+ */
+export const AVISO_SEM_CIFRA = 'As mensagens ainda não estão cifradas no servidor';
+export const AVISO_SEM_CIFRA_DETALHE = 'Até o servidor das Conversas ser actualizado, o texto segue sem cifra ponta a ponta. Veja Privacidade e segurança na sua conta.';
+
+/** Texto do aviso para o estado da cifra; null quando não há aviso a mostrar. */
+export function avisoSemCifra(status: E2EStatus): string | null {
+  return status === 'off-server' ? AVISO_SEM_CIFRA : null;
+}
+
 let state: E2EState = { status: 'unknown', identity: null };
 const subs = new Set<(s: E2EState) => void>();
 const set = (s: E2EState) => { state = s; subs.forEach((f) => f(s)); };

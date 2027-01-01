@@ -140,7 +140,7 @@ export function AgentHost() {
     if (!req || req.seq === handled.current) return;
     handled.current = req.seq;
     const r = req.req;
-    if (r.kind === 'passo') { setQ(''); runner.runStep(r.tool, r.args, r.label, { feedbackId: r.feedbackId }).catch(() => {}); return; }
+    if (r.kind === 'passo') { setQ(''); runner.runStep(r.tool, r.args, r.label, { feedbackId: r.feedbackId, imported: r.importado }).catch(() => {}); return; }
     if (r.kind === 'objectivo') { setQ(r.goal); runner.runGoal(r.goal).catch(() => {}); return; }
     if (!runner.running) runner.reset();
     setQ(r.text ?? '');

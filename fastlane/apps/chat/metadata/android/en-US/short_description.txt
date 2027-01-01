@@ -1,1 +1,1 @@
-End-to-end encrypted messages with attachments, status and stickers.
+Messages between people and Nearby. End-to-end encryption awaits the server.

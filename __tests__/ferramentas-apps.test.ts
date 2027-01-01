@@ -7,7 +7,7 @@
 import fs from 'fs';
 import path from 'path';
 import { getModule } from '@nothing/core/registry';
-import { listTools, getTool, runTool, type Tool, type ToolResult } from '@nothing/services/agente/tools';
+import { listTools, getTool, grantConfirmation, runTool, type Tool, type ToolResult } from '@nothing/services/agente/tools';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getNotes } from '@nothing/services/productivity/notesStore';
 import { getTasks } from '@nothing/app-tarefas/store';
@@ -39,7 +39,8 @@ afterAll(() => { global.fetch = realFetch; });
 
 const tools = () => listTools().filter((t) => APPS.some((a) => t.name.startsWith(`${prefixOf(a)}.`)));
 const toolsOfApp = (app: string) => tools().filter((t) => t.name.startsWith(`${prefixOf(app)}.`));
-const run = (name: string, args: Record<string, unknown> = {}) => runTool(name, args);
+// Com o bilhete de confirmação: estes testes vêem o que a própria ferramenta faz depois de a pessoa dizer que sim.
+const run = (name: string, args: Record<string, unknown> = {}) => runTool(name, args, { origin: 'agent', confirmation: grantConfirmation(name, args) });
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 
 /** Texto em português de Portugal e Angola, sem travessões, ponto médio nem aspas angulares, nem palavras inglesas comuns. */

@@ -194,7 +194,9 @@ export function validarEspec(v: unknown, cat: Catalogo): Validacao {
   if (!raiz) return { ok: false, erros: ['Nenhuma peça válida para este telefone.', ...avisos] };
   const titulo = limparTexto(v.titulo, LIMITES.titulo) || tituloDe(raiz, cat);
   const tamanho = ajustarTamanho(isObj(v.tamanho) ? (v.tamanho as Partial<Tamanho>) : undefined, raiz);
-  return { ok: true, espec: { v: ESPEC_VERSAO, titulo, tamanho, raiz }, avisos: [...new Set(avisos)] };
+  // A marca de importado nunca se perde ao validar de novo (ajustes, início, biblioteca).
+  const origem = v.origem === 'partilha' ? { origem: 'partilha' as const } : {};
+  return { ok: true, espec: { v: ESPEC_VERSAO, titulo, tamanho, raiz, ...origem }, avisos: [...new Set(avisos)] };
 }
 
 /** Título por omissão: os nomes das métricas e das ferramentas usadas. */

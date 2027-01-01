@@ -1,5 +1,7 @@
 // Página do visualizador de PDF do FDAIE (corre dentro de uma WebView).
-// Usa o pdf.js (Apache-2.0, Mozilla) carregado do jsDelivr numa versão fixa. O ficheiro nunca
+// Usa o pdf.js (Apache-2.0, Mozilla) carregado do jsDelivr numa versão fixa e confirmado por SHA-384: o script
+// principal pela integridade de sub-recurso (integrity), o worker lido, resumido com crypto.subtle e só depois
+// arrancado a partir de um Blob. Um ficheiro diferente do publicado no npm não corre. O ficheiro nunca
 // sai do telefone: chega à página em base64, aos pedaços, por injectJavaScript. Cada pedaço é
 // convertido logo em bytes e confirmado (mensagem "got"), para a app só ler o pedaço seguinte
 // depois disso: o ficheiro nunca fica inteiro em texto, nem na app nem na página.
@@ -8,6 +10,14 @@
 
 export const PDFJS_VERSION = '3.11.174';
 export const PDFJS_BASE = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}`;
+/**
+ * SHA-384 dos ficheiros do pacote pdfjs-dist 3.11.174 no npm (tarball com integridade sha512 confirmada no
+ * registo). O jsDelivr serve os mesmos bytes. Ao mudar de versão, recalcular os dois.
+ */
+export const PDFJS_SRI = {
+  lib: 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e',
+  worker: 'sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2',
+} as const;
 /** Tamanho de cada pedaço enviado à página pelo comando antigo "chunk" (múltiplo de 4). */
 export const CHUNK = 512 * 1024;
 
@@ -100,13 +110,20 @@ function post(o){try{window.ReactNativeWebView.postMessage(JSON.stringify(o))}ca
 window.__libFail=function(){post({type:'error',code:'lib'})};
 })();
 </script>
-<script src="${PDFJS_BASE}/build/pdf.min.js" onerror="window.__libFail()"></script>
+<script src="${PDFJS_BASE}/build/pdf.min.js" integrity="${PDFJS_SRI.lib}" crossorigin="anonymous" onerror="window.__libFail()"></script>
 <script>
 (function(){
 var MODE=${JSON.stringify(mode)};
 function post(o){try{window.ReactNativeWebView.postMessage(JSON.stringify(o))}catch(e){}}
 if(typeof pdfjsLib==='undefined'){post({type:'error',code:'lib'});return;}
-pdfjsLib.GlobalWorkerOptions.workerSrc='${PDFJS_BASE}/build/pdf.worker.min.js';
+// O worker só arranca depois de o SHA-384 bater com o publicado; antes disso a página não diz que está pronta.
+var workerOk=fetch('${PDFJS_BASE}/build/pdf.worker.min.js',{mode:'cors',credentials:'omit'}).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer();}).then(function(b){
+  return crypto.subtle.digest('SHA-384',b).then(function(h){
+    var u=new Uint8Array(h),t='';for(var i=0;i<u.length;i++)t+=String.fromCharCode(u[i]);
+    if('sha384-'+btoa(t)!=='${PDFJS_SRI.worker}')throw 0;
+    pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([b],{type:'text/javascript'}));
+  });
+});
 var buf=[],parts=[],partBytes=0,data=null,pdf=null,views=[],zoom=1,cur=0,thumbsOn=false,matches=[],mi=-1,searchToken=0,textToken=0;
 var pagesEl=document.getElementById('pages'),thumbsEl=document.getElementById('thumbs');
 function bytes(b){var s=atob(b),n=s.length,u=new Uint8Array(n);for(var i=0;i<n;i++)u[i]=s.charCodeAt(i);return u;}
@@ -322,7 +339,7 @@ window.__nd=function(cmd){
     else if(cmd.c==='pageText'){var v=views[Number(cmd.n)-1];if(v)textOf(v).then(function(items){post({type:'pageText',n:v.n,s:itemsText(items)});});}
   }catch(e){if(cmd&&(cmd.c==='part'||cmd.c==='end'||cmd.c==='chunk'))post({type:'error',code:'open'});else post({type:'error',code:'render'});}
 };
-post({type:'ready'});
+workerOk.then(function(){post({type:'ready'})},function(){post({type:'error',code:'lib'})});
 })();
 </script></body></html>`;
 }

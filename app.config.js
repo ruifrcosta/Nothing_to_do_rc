@@ -35,7 +35,8 @@ function build(config) {
   const icons = path.join(__dirname, 'assets', 'module-icons');
   const has = (f) => fs.existsSync(path.join(icons, f));
   const plugins = (config.plugins || []).filter((p) => !LAUNCHER_ONLY_PLUGINS.includes(Array.isArray(p) ? p[0] : p));
-  plugins.push(['./plugins/withSolo', { usesHealth: (meta.modulos || []).includes('health') }]);
+  // Permissões e componentes nativos pelos módulos da app (plugins/permissoes.js).
+  plugins.push(['./plugins/withSolo', { app, modulos: meta.modulos || [] }]);
   return {
     ...config,
     name: meta.nome,

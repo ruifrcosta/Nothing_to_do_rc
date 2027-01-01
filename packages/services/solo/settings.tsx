@@ -6,12 +6,12 @@ import { useTheme, type ThemePref } from '@nothing/core/theme';
 import { TemaGaleria } from '../temas/ui';
 import { CANAL, SOLO } from '@nothing/core/solo';
 import { getModule } from '@nothing/core/registry';
-import { getJson } from '@nothing/core/http';
 import { openInside } from '@nothing/core/openInside';
 import { clearErrorLog, getErrorLog, type ErrorEntry } from '@nothing/core/errors';
 import { getConsent, onConsent, setConsent, type Consent } from '@nothing/core/telemetry';
 import { Button, Card, Chip, Chips, Row, Screen, SectionTitle, T } from '@nothing/ui/componentes';
-import { RELEASES_URL, codeOf, latestNothingApps, type NothingRelease } from '../net/releases';
+import { codeOf, type NothingRelease } from '../net/releases';
+import { loadNothingApps } from '../net/releasesRede';
 import { NOTHING_RELEASES } from './launcherOnly';
 import { SetupStatusSection } from '../setup/ui';
 
@@ -45,7 +45,7 @@ const openPkg = (pkg: string) => { try { return !!Ponto?.openApp?.(pkg); } catch
 
 /** Procura a última versão desta app nos lançamentos do GitHub (mesma regra e SHA-256 que a NOTHING Store). */
 export async function findUpdate(app: string, installedVersion: string): Promise<NothingRelease | null> {
-  const list = latestNothingApps(await getJson<any[]>(RELEASES_URL, { ttlMs: 0, retries: 1 }));
+  const list = await loadNothingApps(0);
   const rel = list.find((r) => r.app === app);
   return rel && rel.code > codeOf(installedVersion) ? rel : null;
 }

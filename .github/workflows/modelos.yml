@@ -1,0 +1,31 @@
+name: Resumos dos modelos
+# Lê ao Hugging Face a revisão e o SHA-256 de cada ficheiro de modelo (scripts/modelos-resumos.mjs) e entrega
+# packages/core/modelos-resumos.json como artefacto, para rever e juntar ao repositório. Não escreve no repositório.
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "gerar (novo catálogo) ou verificar (compara o catálogo fixado com o Hugging Face)"
+        required: false
+        default: gerar
+permissions:
+  contents: read
+jobs:
+  resumos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Resumos
+        env:
+          MODO: ${{ inputs.modo }}
+        run: |
+          if [ "$MODO" = "verificar" ]; then node scripts/modelos-resumos.mjs --verificar; else node scripts/modelos-resumos.mjs; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: modelos-resumos
+          path: packages/core/modelos-resumos.json

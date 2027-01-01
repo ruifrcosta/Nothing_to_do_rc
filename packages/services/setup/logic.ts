@@ -130,23 +130,26 @@ export const APP_NEEDS: Record<string, SetupId[]> = {
   navegador: ['vpn'],
   relogio: ['notificacoes', 'alarmes', 'ecra_completo', 'bateria'],
   ficheiros: ['multimedia'],
-  saude: ['notificacoes', 'actividade', 'alarmes', 'saude_connect', 'bluetooth'],
+  // Sem Bluetooth: o relógio Wear OS liga pela Data Layer dos serviços Google, que não pede autorização à app.
+  saude: ['notificacoes', 'actividade', 'alarmes', 'saude_connect'],
   treino: ['notificacoes'],
   store: ['notificacoes', 'instalar_apps'],
 };
 
-/** Passos que numa app concreta são opcionais (por exemplo o Bluetooth do relógio na Saúde). */
-const OPTIONAL_IN_APP: Record<string, SetupId[]> = { saude: ['bluetooth', 'saude_connect'], chat: ['notificacoes'], treino: ['notificacoes'] };
+/** Passos que numa app concreta são opcionais (por exemplo o Health Connect na Saúde). */
+const OPTIONAL_IN_APP: Record<string, SetupId[]> = { saude: ['saude_connect'], chat: ['notificacoes'], treino: ['notificacoes'] };
 
 export function importanceOf(id: SetupId, app: string | null = null): Importance {
   if (app && OPTIONAL_IN_APP[app]?.includes(id)) return 'opcional';
   return ITEMS[id].importance;
 }
 
-/** Passos de uma app autónoma, já filtrados pelo telefone. A Saúde só pede Bluetooth com serviços Google (relógio Wear OS). */
+/**
+ * Passos de uma app autónoma, já filtrados pelo telefone. As autorizações de cada passo têm de estar no manifesto da
+ * app (plugins/permissoes.js); __tests__/permissoes-apps.test.ts confirma.
+ */
 export function needsForApp(app: string, f: Facts): SetupId[] {
-  const list = (APP_NEEDS[app] ?? []).filter((id) => !(app === 'saude' && id === 'bluetooth' && !f.hasGms));
-  return itemsFor(list, { ...f, soloApp: app });
+  return itemsFor(APP_NEEDS[app] ?? [], { ...f, soloApp: app });
 }
 
 export type Scope = 'launcher' | SetupId[];

@@ -1,12 +1,11 @@
 // Ferramentas do FDAIE na Loja FDAIE: verificar actualizações das apps FDAIE e das apps livres instaladas, e procurar apps.
 // Só leitura: instalar ou actualizar continua a ser feito pela pessoa na Store.
 import { PontoStore } from '@nothing/native';
-import { getJson } from '@nothing/core/http';
 import { getModule } from '@nothing/core/registry';
 import { registerTool, type ToolResult } from '@nothing/services/agente/tools';
 import { catalogNow, loadCatalog, refreshInstalled } from './data';
 import { updatesFor } from './logic';
-import { RELEASES_URL, latestNothingApps, nothingStatus, type NothingRelease } from './nothingApps';
+import { loadNothingApps, nothingStatus, type NothingRelease } from './nothingApps';
 
 const APP = 'store';
 const ok = (text: string, data?: unknown): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}) });
@@ -30,7 +29,7 @@ registerTool({
     const nothing: { app: string; nome: string; de: string; para: string }[] = [];
     let nothingError = false;
     try {
-      const rels: NothingRelease[] = latestNothingApps(await getJson<any[]>(RELEASES_URL, { ttlMs: 10 * 60 * 1000, retries: 1 }));
+      const rels: NothingRelease[] = await loadNothingApps();
       const pkgs = rels.map((r) => r.pkg);
       const inst = (pkgs.length ? ((await PontoStore?.storeInstalled?.(pkgs)) as Record<string, { vc: number; v: string }> | undefined) : undefined) ?? {};
       for (const r of rels) {

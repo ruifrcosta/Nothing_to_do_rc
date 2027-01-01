@@ -9,20 +9,46 @@
 | Lojas alternativas | APKPure, Uptodown, Huawei AppGallery, Samsung Galaxy Store | Pela loja |
 | Play Store | Compilação `NOTHING_CANAL=play` (AAB) | Pela Play Store; o NOTHING não se actualiza sozinho |
 
-Antes de entregar um APK ao instalador, o launcher e a Store calculam o SHA-256 durante a descarga e comparam com o resumo que o GitHub publica com cada ficheiro. Um ficheiro alterado ou incompleto não é instalado. Quando o Android não abre o ecrã de confirmação por si, aparece o botão Confirmar instalação.
+Antes de entregar um APK ao instalador, o launcher e a Store calculam o SHA-256 durante a descarga e comparam com o resumo publicado. O resumo vem do GitHub (campo `digest` de cada ficheiro) ou, quando falta, do ficheiro `SHA256SUMS` que cada compilação junta ao lançamento (`build.yml`, `apps-nothing.yml`, `watch.yml`). Se os dois existirem e discordarem, ou se nenhum existir, a versão não é instalada e a app diz porquê. Um ficheiro alterado ou incompleto também não é instalado. Quando o Android não abre o ecrã de confirmação por si, aparece o botão Confirmar instalação.
+
+A Store lê todas as páginas de lançamentos do GitHub (100 por página, até 20 páginas), não só as 100 versões mais recentes.
+
+O dono e o nome do repositório estão num só sítio, `packages/core/repos.ts` (lista `RELEASE_SOURCES`), repetidos em `Updater.kt` (`SOURCES`) para a verificação nativa; um teste confirma que são iguais. Para mudar o repositório, por exemplo para uma organização FDAIE:
+
+1. publicar uma versão que junta a origem nova às duas listas, mantendo a antiga;
+2. esperar que as cópias instaladas recebam essa versão;
+3. só depois transferir o repositório. O GitHub redirecciona os endereços antigos para os novos, e as cópias que já conhecem a origem nova aceitam os ficheiros que vêm de lá.
+
+Nunca juntar às listas uma conta ou organização que ainda não é do projecto.
 
 ## Assinatura própria (passo do responsável)
 
 Hoje as versões são assinadas com a chave de depuração do Expo, que é pública. Isso tem três consequências: qualquer pessoa pode assinar um APK que o Android aceita como actualização do NOTHING; a Play Store e as lojas recusam APKs de depuração; e a verificação de programadores do Android exige a impressão digital SHA-256 de uma chave própria.
 
+Enquanto faltarem os segredos, a compilação continua (não falha), mas fica marcada: o resumo de cada trabalho no GitHub Actions mostra o aviso "compilação de teste, assinada com a chave de depuração" e as notas de cada lançamento começam por "Compilação de teste, assinada com a chave de depuração." (launcher, apps autónomas e relógio).
+
+Passos, por ordem:
+
 1. No computador, criar a chave (guardar o ficheiro e as palavras-passe num cofre, com cópia de segurança; sem a chave não há actualizações):
    ```
    keytool -genkeypair -v -keystore nothing-release.jks -alias nothing -keyalg RSA -keysize 4096 -validity 10000
    ```
-2. Em GitHub, Settings, Secrets and variables, Actions, criar quatro segredos:
-   - `NOTHING_KEYSTORE_BASE64`: o resultado de `base64 -w0 nothing-release.jks`
-   - `NOTHING_KEYSTORE_PASSWORD`, `NOTHING_KEY_ALIAS` (nothing), `NOTHING_KEY_PASSWORD`
-3. A compilação seguinte já sai assinada (plugins/withReleaseSigning.js) e gera também o `nothing.aab` para a Play Store.
+2. Ver a impressão digital SHA-256, que serve para a verificação de programadores do Android:
+   ```
+   keytool -list -v -keystore nothing-release.jks -alias nothing
+   ```
+3. Em GitHub, no repositório, Settings, Secrets and variables, Actions, New repository secret, criar exactamente estes quatro segredos:
+
+   | Segredo | Valor |
+   |---|---|
+   | `NOTHING_KEYSTORE_BASE64` | o resultado de `base64 -w0 nothing-release.jks` (Linux) ou `base64 -i nothing-release.jks` (macOS), numa só linha |
+   | `NOTHING_KEYSTORE_PASSWORD` | a palavra-passe do ficheiro da chave |
+   | `NOTHING_KEY_ALIAS` | `nothing` (o `-alias` do passo 1) |
+   | `NOTHING_KEY_PASSWORD` | a palavra-passe da chave (a mesma do ficheiro, se o keytool não pediu outra) |
+
+   Os quatro são lidos por `build.yml` (launcher), `apps-nothing.yml` (apps autónomas) e `watch.yml` (relógio), e nunca em pull requests.
+4. A compilação seguinte já sai assinada (`plugins/withReleaseSigning.js`), sem o aviso, e gera também o `nothing.aab` para a Play Store.
+5. Confirmar num lançamento novo: `apksigner verify --print-certs nothing.apk` deve mostrar a impressão digital do passo 2, e não `CN=Android Debug`.
 
 A mudança de chave obriga a uma reinstalação única: o Android não aceita uma actualização assinada com outra chave. Antes, convém ligar a sincronização com o Neon (Definições, Conta) para não perder dados.
 

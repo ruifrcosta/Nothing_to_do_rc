@@ -100,6 +100,22 @@ export function Arrow({ color }: { color: string }) {
   );
 }
 
+/** Aviso calmo e fixo enquanto a cifra ponta a ponta não está no servidor (texto de e2e.ts, avisoSemCifra). */
+export function CifraNote({ texto, detalhe, onPress }: { texto: string | null; detalhe?: string; onPress?: () => void }) {
+  const { theme } = useTheme();
+  if (!texto) return null;
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : 'text'} accessibilityLabel={detalhe ? `${texto}. ${detalhe}` : texto}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.muted }} />
+      <View style={{ flex: 1 }}>
+        <T size={13} weight="700">{texto}</T>
+        {!!detalhe && <T size={12} muted style={{ marginTop: 2 }}>{detalhe}</T>}
+      </View>
+    </Pressable>
+  );
+}
+
 export function OfflineNote({ show }: { show: boolean }) {
   const { theme } = useTheme();
   if (!show) return null;

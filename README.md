@@ -147,7 +147,7 @@ Cada app vive em `apps/<pasta>`, com o pacote `@nothing/app-<pasta>`, e compila 
 | Bíblia | `biblia`, `bible` | 1.1.0 | Leitura, versículo do dia, planos de leitura | bible-api.com, Almeida 1911 (domínio público) |
 | Carteira | `carteira`, `wallet` | 1.1.0 | Cartões, recibos, despesas e receitas no telefone | Câmbio: open.er-api.com e Frankfurter |
 | APIs | `catalogo`, `catalog` | 1.1.0 | Catálogo das APIs públicas; fora da gaveta, usado pelo gerador de widgets | public-apis (MIT), instantâneo diário |
-| Conversas | `chat`, `chat` | 1.3.0 | Mensagens cifradas ponta a ponta com sigilo futuro, anexos, estados, autocolantes, Cofre, Perto de mim | Neon Auth, Data API, Realtime; TweetNaCl (Unlicense) |
+| Conversas | `chat`, `chat` | 1.3.0 | Mensagens entre pessoas, grupos, Cofre, Perto de mim; cifra ponta a ponta com sigilo futuro pronta na app, inactiva até o servidor ter a migração 006 (a app avisa na lista e em cada conversa) | Neon Auth, Data API, Realtime; TweetNaCl (Unlicense) |
 | Correio | `correio`, `mail` | 1.1.0 | Contas IMAP e SMTP reais | Servidores da pessoa; JavaMail para Android |
 | Estudo | `estudo`, `study` | 1.1.0 | Artigos científicos abertos, cartões de repetição espaçada, modelo FDAIE | OpenAlex, arXiv, Europe PMC, Wikipedia (CC BY-SA) |
 | Família | `familia`, `family` | 1.1.0 | Localização, lugares, tempo de ecrã e limites para crianças, tudo aceite por cada membro | Neon com cifra ponta a ponta (migração 012 por aplicar) |

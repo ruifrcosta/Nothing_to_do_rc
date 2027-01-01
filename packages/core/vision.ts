@@ -5,6 +5,8 @@ import { load, save } from './storage';
 import { THERMAL_SEVERE, formatBytes, memoryNow, readDeviceSpecs, thermalNow, type DeviceSpecs } from './device';
 import { onMemoryNeeded, releaseLlm, stopGenerating, threadsFor } from './llm';
 import { SOLO } from './solo';
+import { getJson } from './http';
+import { confirmarFicheiro, prepararDescarga } from './modelosIntegridade';
 
 /*
  * Modelo de visão no próprio telefone (llama.cpp com projector multimodal, através do llama.rn).
@@ -189,11 +191,29 @@ function isDownloading(id: VisionId): boolean { const d = mgr.download as Vision
 
 export function clearVisionError() { if (mgr.error) patch({ error: null }); }
 
-/** Descarrega um ficheiro para .part e confirma o tamanho. offset e total servem para o progresso conjunto dos dois ficheiros. */
-async function fetchFile(id: VisionId, url: string, dest: string, bytes: number, offset: number, total: number) {
-  if ((await sizeOf(dest)) >= bytes * 0.99) return; // já estava completo (descarga anterior interrompida a meio do segundo)
+/** SHA-256 confirmado de cada ficheiro de visão, guardado depois da confirmação (modelosIntegridade.ts). */
+const shaKey = (repo: string, file: string) => `fdaie:visao-sha:${repo}/${file}`;
+const getJsonHf = (url: string) => getJson<any>(url, { ttlMs: 0, retries: 1 });
+
+/** O ficheiro foi confirmado por SHA-256? Ficheiros de versões anteriores confirmam-se uma vez, com a internet. */
+async function fileVerified(repo: string, file: string, path: string): Promise<boolean> {
+  if (await load<string | null>(shaKey(repo, file), null)) return true;
+  const plano = await prepararDescarga(repo, file, getJsonHf).catch(() => null);
+  if (!plano?.ok || !(await confirmarFicheiro(path, plano.sha256))) return false;
+  await save(shaKey(repo, file), plano.sha256);
+  return true;
+}
+
+/**
+ * Descarrega um ficheiro para .part, confirma o tamanho e o SHA-256 (revisão fixa do catálogo ou do Hugging Face).
+ * offset e total servem para o progresso conjunto dos dois ficheiros.
+ */
+async function fetchFile(id: VisionId, repo: string, file: string, dest: string, bytes: number, offset: number, total: number) {
+  if ((await sizeOf(dest)) >= bytes * 0.99 && (await fileVerified(repo, file, dest))) return; // já estava completo e confirmado
   const part = dest + '.part';
-  task = FS.createDownloadResumable(url, part, {}, (p) => {
+  const plano = await prepararDescarga(repo, file, getJsonHf);
+  if (!plano.ok) throw new Error('sem-resumo');
+  task = FS.createDownloadResumable(plano.url, part, {}, (p) => {
     if (!isDownloading(id)) return;
     const written = offset + p.totalBytesWritten;
     patch({ download: { id, progress: Math.min(1, written / total), written } });
@@ -204,8 +224,11 @@ async function fetchFile(id: VisionId, url: string, dest: string, bytes: number,
   if (r && (r.status === 401 || r.status === 403)) throw new Error('terms');
   if (!r || r.status >= 400) throw new Error(`HTTP ${r?.status ?? '?'}`);
   if ((await sizeOf(part)) < bytes * 0.99) throw new Error('ficheiro incompleto');
+  if (plano.size && (await sizeOf(part)) !== plano.size) throw new Error('ficheiro incompleto');
+  if (!(await confirmarFicheiro(part, plano.sha256))) throw new Error('verificacao');
   await FS.deleteAsync(dest, { idempotent: true }).catch(() => {});
   await FS.moveAsync({ from: part, to: dest });
+  await save(shaKey(repo, file), plano.sha256);
 }
 
 /** Descarrega o modelo de visão escolhido (modelo e projector), com progresso. Recusa modelos que o telefone não aguenta. */
@@ -222,8 +245,8 @@ export async function downloadVision(id: VisionId) {
     if (free != null && free < needVisionStorage(m)) return patch({ error: `Faltam ${formatBytes(needVisionStorage(m) - free)} de espaço livre para o modelo ${m.label}.` });
     await FS.makeDirectoryAsync(DIR, { intermediates: true }).catch(() => {});
     patch({ download: { id, progress: 0, written: 0 }, error: null });
-    await fetchFile(id, m.url, modelPath(id), m.bytes, 0, total);
-    await fetchFile(id, m.mmprojUrl, projPath(id), m.mmprojBytes, m.bytes, total);
+    await fetchFile(id, m.repo, m.file, modelPath(id), m.bytes, 0, total);
+    await fetchFile(id, m.repo, m.mmproj, projPath(id), m.mmprojBytes, m.bytes, total);
     patch({ download: null, installed: Array.from(new Set([...mgr.installed, id])) });
     await selectVision(id);
   } catch (e: any) {
@@ -233,7 +256,11 @@ export async function downloadVision(id: VisionId) {
     await FS.deleteAsync(projPath(id) + '.part', { idempotent: true }).catch(() => {});
     const msg = e?.message === 'terms'
       ? `O Hugging Face pediu sessão iniciada para descarregar ${m.label}. Escolha o outro modelo.`
-      : `Não consegui descarregar ${m.label} (${e?.message ?? 'erro'}). Verifique a internet e tente de novo.`;
+      : e?.message === 'verificacao'
+        ? `Um ficheiro de ${m.label} não corresponde ao publicado (SHA-256). Por segurança foi apagado; tente de novo.`
+        : e?.message === 'sem-resumo'
+          ? `Não consegui confirmar os ficheiros de ${m.label} no Hugging Face antes de descarregar. Verifique a internet e tente de novo.`
+          : `Não consegui descarregar ${m.label} (${e?.message ?? 'erro'}). Verifique a internet e tente de novo.`;
     patch({ download: null, error: msg });
   }
 }
@@ -253,6 +280,9 @@ export async function removeVision(id: VisionId) {
   if (ctxId === id) await releaseVision();
   await FS.deleteAsync(modelPath(id), { idempotent: true }).catch(() => {});
   await FS.deleteAsync(projPath(id), { idempotent: true }).catch(() => {});
+  const vm = visionOf(id);
+  await save(shaKey(vm.repo, vm.file), null);
+  await save(shaKey(vm.repo, vm.mmproj), null);
   if (mgr.active === id) await save('vision:model', null);
   patch({ installed: mgr.installed.filter((x) => x !== id), active: mgr.active === id ? null : mgr.active });
   await refreshVision();
@@ -327,6 +357,9 @@ async function context() {
   loading = (async () => {
     if (ctx) await releaseVisionNow();
     if (!(await filesOk(id))) { await refreshVision(); throw new Error('no_model'); }
+    // O llama.cpp só lê ficheiros com SHA-256 confirmado.
+    const vm = visionOf(id);
+    if (!(await fileVerified(vm.repo, vm.file, modelPath(id))) || !(await fileVerified(vm.repo, vm.mmproj, projPath(id)))) throw new Error('unverified');
     const d = await preflight(id);
     let initLlama: any;
     try { ({ initLlama } = await import('llama.rn')); } catch { throw new Error('no_engine'); }
@@ -367,6 +400,7 @@ export function visionErrorText(e: unknown): string {
   if (m === 'too_hot') return 'O telefone está muito quente. Deixe-o arrefecer uns minutos e tente de novo.';
   if (m === 'too_heavy') return 'Este modelo pede mais memória do que o telefone tem.' + lighter;
   if (m === 'low_memory') return 'Há pouca memória livre agora. Feche outras apps e tente de novo.' + lighter;
+  if (m === 'unverified') return 'Ainda não consegui confirmar os ficheiros do modelo de visão (SHA-256). Ligue-se à internet uma vez e tente de novo.';
   if (m === 'load_failed') return 'Não consegui carregar o modelo de visão: o telefone pode ter pouca memória livre. Feche outras apps e tente de novo.' + lighter;
   if (m === 'no_image') return 'Não consegui ler a fotografia. Tire outra e tente de novo.';
   return 'Não consegui analisar a fotografia. Tente de novo ou registe os alimentos à mão.';

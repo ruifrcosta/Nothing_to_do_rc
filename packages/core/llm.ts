@@ -3,6 +3,8 @@ import { AppState, Platform } from 'react-native';
 import * as FS from 'expo-file-system/legacy';
 import { load, save } from './storage';
 import { THERMAL_SEVERE, formatBytes, memoryNow, readDeviceSpecs, thermalNow, type DeviceSpecs } from './device';
+import { getJson } from './http';
+import { confirmarFicheiro, prepararDescarga } from './modelosIntegridade';
 
 /*
  * Modelo de linguagem do FDAIE, a correr no próprio telefone (llama.cpp através do llama.rn).
@@ -11,6 +13,8 @@ import { THERMAL_SEVERE, formatBytes, memoryNow, readDeviceSpecs, thermalNow, ty
  * descarregar e usar os modelos que a memória, o processador e o espaço do telefone aguentam.
  * Um só modelo carregado de cada vez; mudar de modelo liberta o anterior.
  * Ficheiros GGUF Q4_K_M do Hugging Face, com o tamanho exacto confirmado em 26/12/2026 (Qwen3.5 a 31/12/2026).
+ * Integridade: cada ficheiro só fica no telefone com o SHA-256 confirmado (modelosIntegridade.ts). O endereço url
+ * abaixo é só a referência; a descarga usa a revisão fixa (commit) do catálogo ou a que o Hugging Face indicar.
  */
 
 export type ModelId =
@@ -250,6 +254,26 @@ let ctxId: ModelId | null = null;
 let task: FS.DownloadResumable | null = null;
 let refreshing: Promise<LlmState> | null = null;
 
+/** SHA-256 confirmado de um modelo instalado (guardado depois de o confirmar). */
+const shaKey = (id: ModelId) => `fdaie:modelo-sha:${id}`;
+const getJsonHf = (url: string) => getJson<any>(url, { ttlMs: 0, retries: 1 });
+
+/**
+ * O ficheiro instalado foi confirmado por SHA-256? Ficheiros de versões anteriores (sem confirmação) são confirmados
+ * uma vez, com a internet; sem ela, o modelo não carrega até ser possível confirmar.
+ */
+async function verificado(id: ModelId): Promise<boolean> {
+  const m = modelOf(id);
+  // Confirmado na descarga (ou numa confirmação anterior): o ficheiro está na pasta privada da app.
+  if (await load<string | null>(shaKey(id), null)) return true;
+  const plano = await prepararDescarga(m.repo, m.file, getJsonHf).catch(() => null);
+  if (!plano?.ok) return false;
+  const esperado = plano.sha256;
+  const ok = await confirmarFicheiro(pathOf(id), esperado);
+  if (ok) await save(shaKey(id), esperado);
+  return ok;
+}
+
 async function fileOk(id: ModelId): Promise<boolean> {
   try {
     const info = await FS.getInfoAsync(pathOf(id));
@@ -312,7 +336,10 @@ export async function downloadModel(id: ModelId) {
     await FS.makeDirectoryAsync(DIR, { intermediates: true }).catch(() => {});
     const part = pathOf(id) + '.part';
     patch({ download: { id, progress: 0, written: 0 }, error: null });
-    task = FS.createDownloadResumable(m.url, part, {}, (p) => {
+    // Antes de descarregar: revisão fixa e SHA-256 esperado (catálogo ou Hugging Face). Sem eles, não descarrega.
+    const plano = await prepararDescarga(m.repo, m.file, getJsonHf);
+    if (!plano.ok) throw new Error(`sem-resumo: ${plano.motivo}`);
+    task = FS.createDownloadResumable(plano.url, part, {}, (p) => {
       if (!isDownloading(id)) return;
       const total = p.totalBytesExpectedToWrite > 0 ? p.totalBytesExpectedToWrite : m.bytes;
       patch({ download: { id, progress: Math.min(1, p.totalBytesWritten / total), written: p.totalBytesWritten } });
@@ -324,8 +351,12 @@ export async function downloadModel(id: ModelId) {
     if (!r || r.status >= 400) throw new Error(`HTTP ${r?.status ?? '?'}`);
     const info = await FS.getInfoAsync(part);
     if (!info.exists || ((info as any).size ?? 0) < m.bytes * 0.99) throw new Error('ficheiro incompleto');
+    if (plano.size && ((info as any).size ?? 0) !== plano.size) throw new Error('ficheiro incompleto');
+    patch({ download: { id, progress: 1, written: (info as any).size ?? m.bytes } });
+    if (!(await confirmarFicheiro(part, plano.sha256))) throw new Error('verificacao');
     await FS.deleteAsync(pathOf(id), { idempotent: true }).catch(() => {});
     await FS.moveAsync({ from: part, to: pathOf(id) });
+    await save(shaKey(id), plano.sha256);
     patch({ download: null, installed: Array.from(new Set([...mgr.installed, id])) });
     // O modelo acabado de descarregar passa a ser o usado; o anterior sai da memória.
     await selectModel(id);
@@ -335,7 +366,11 @@ export async function downloadModel(id: ModelId) {
     await FS.deleteAsync(pathOf(id) + '.part', { idempotent: true }).catch(() => {});
     const msg = e?.message === 'terms'
       ? `O Hugging Face pediu sessão iniciada para descarregar ${m.label}. Escolha outro modelo.`
-      : `Não consegui descarregar ${m.label} (${e?.message ?? 'erro'}). Verifique a internet e tente de novo.`;
+      : e?.message === 'verificacao'
+        ? `O ficheiro de ${m.label} não corresponde ao publicado (SHA-256). Por segurança foi apagado; tente de novo.`
+        : String(e?.message ?? '').startsWith('sem-resumo')
+          ? `Não consegui confirmar o ficheiro de ${m.label} no Hugging Face antes de descarregar. Verifique a internet e tente de novo.`
+          : `Não consegui descarregar ${m.label} (${e?.message ?? 'erro'}). Verifique a internet e tente de novo.`;
     patch({ download: null, error: msg });
   }
 }
@@ -351,6 +386,7 @@ export async function cancelDownload() {
 export async function removeModel(id: ModelId) {
   if (ctxId === id) await releaseLlm();
   await FS.deleteAsync(pathOf(id), { idempotent: true }).catch(() => {});
+  await save(shaKey(id), null);
   if (mgr.active === id) await save('fdaie:model', null);
   patch({ installed: mgr.installed.filter((x) => x !== id), active: mgr.active === id ? null : mgr.active });
   await refreshLlm();
@@ -442,6 +478,8 @@ async function context() {
     if (ctx) await releaseNow();
     const info = await FS.getInfoAsync(pathOf(id)).catch(() => ({ exists: false } as const));
     if (!info.exists) { await refreshLlm(); throw new Error('no_model'); }
+    // O llama.cpp só lê ficheiros com SHA-256 confirmado.
+    if (!(await verificado(id))) throw new Error('unverified');
     const d = await preflight(id);
     let initLlama: any;
     try { ({ initLlama } = await import('llama.rn')); } catch { throw new Error('no_engine'); }
@@ -509,6 +547,7 @@ export function llmErrorText(e: unknown): string {
   if (m === 'too_hot') return 'O telefone está muito quente. Deixe-o arrefecer uns minutos, longe do carregador, e tente de novo.' + tip;
   if (m === 'too_heavy') return 'Este modelo pede mais memória do que o telefone tem.' + (tip || ' Escolha outro em Modelos.');
   if (m === 'low_memory') return 'Há pouca memória livre agora. Feche outras apps e tente de novo.' + tip;
+  if (m === 'unverified') return 'Ainda não consegui confirmar o ficheiro do modelo (SHA-256). Ligue-se à internet uma vez e tente de novo, ou descarregue o modelo outra vez em Modelos.';
   if (m === 'load_failed') return 'Não consegui carregar o modelo: o telefone pode ter pouca memória livre. Feche outras apps e tente de novo.' + tip;
   return 'Não consegui responder com o modelo do telefone. Feche outras apps e tente de novo.';
 }
