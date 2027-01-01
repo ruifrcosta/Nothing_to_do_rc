@@ -563,7 +563,7 @@ export function AppsScreen() {
   const { back } = useNav();
   const { theme } = useTheme();
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+    <View style={{ flex: 1, backgroundColor: theme.solid }}>
       <DrawerPanel standalone active onClose={back} />
     </View>
   );

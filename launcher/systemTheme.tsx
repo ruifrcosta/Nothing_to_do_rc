@@ -65,8 +65,8 @@ function WallPreview({ theme, seed, width = 96 }: { theme: Theme; seed: string; 
   const w = width, h = width * 2;
   const disc = w * 0.96, ring = w * 1.24;
   return (
-    <View accessibilityLabel="Pré-visualização do fundo do telefone" style={{ width: w, height: h, borderRadius: 16, overflow: 'hidden', backgroundColor: theme.bg, borderWidth: 1, borderColor: theme.line }}>
-      <View style={{ position: 'absolute', left: w * 0.8 - ring / 2, top: h * 0.8 - ring / 2, width: ring, height: ring, borderRadius: ring / 2, borderWidth: w * 0.05, borderColor: mixHex(seed, theme.bg, 0.45) }} />
+    <View accessibilityLabel="Pré-visualização do fundo do telefone" style={{ width: w, height: h, borderRadius: 16, overflow: 'hidden', backgroundColor: theme.solid, borderWidth: 1, borderColor: theme.line }}>
+      <View style={{ position: 'absolute', left: w * 0.8 - ring / 2, top: h * 0.8 - ring / 2, width: ring, height: ring, borderRadius: ring / 2, borderWidth: w * 0.05, borderColor: mixHex(seed, theme.solid, 0.45) }} />
       <View style={{ position: 'absolute', left: w * 0.8 - disc / 2, top: h * 0.8 - disc / 2, width: disc, height: disc, borderRadius: disc / 2, backgroundColor: seed }} />
       <View style={{ position: 'absolute', left: w * 0.16 - w * 0.035, top: h * 0.22 - w * 0.035, width: w * 0.07, height: w * 0.07, borderRadius: w * 0.035, backgroundColor: seed }} />
     </View>
@@ -100,7 +100,7 @@ export function SystemThemeSettings() {
     try {
       const live = safe(() => !!Ponto?.isLiveWallpaperActive?.(), false);
       if (live && typeof sys?.setLiveWallpaperColors === 'function') {
-        const ok = sys.setLiveWallpaperColors(theme.bg, wallSeed);
+        const ok = sys.setLiveWallpaperColors(theme.solid, wallSeed);
         setMsg(ok ? 'O fundo animado do NOTHING passou a dar a cor de destaque ao telefone. O painel e as definições mudam de cor em poucos segundos.' : 'O Android não aceitou as cores do fundo animado.');
         return;
       }
@@ -110,7 +110,7 @@ export function SystemThemeSettings() {
         // A cópia do fundo anterior só existe no caminho antigo: corre-o uma vez antes, se ainda não houver cópia.
         const info = safe(() => sys?.wallpaperBackupInfo?.() ?? null, null);
         if (backup && info?.readable && !info.hasBackup && typeof sys?.applyThemeWallpaper === 'function') {
-          await sys.applyThemeWallpaper(theme.bg, wallSeed, theme.ink, target, true).catch(() => null);
+          await sys.applyThemeWallpaper(theme.solid, wallSeed, theme.ink, target, true).catch(() => null);
         }
         const pal = { ...paletaDe(tema, theme.mode), accent: wallSeed };
         const res = await aplicarReceita(receitaDoTema(pal, theme.mode, 'disco'), target);
@@ -118,7 +118,7 @@ export function SystemThemeSettings() {
         setMsg(res.ok ? `${res.texto}${sdk >= 31 ? ' O painel, as definições e o teclado mudam de cor em poucos segundos.' : ''}${samsung?.samsung ? ' Na Samsung, confirme em Definições, Fundo e estilo, Paleta de cores, a primeira paleta.' : ''}` : res.texto);
         return;
       }
-      const r = await sys!.applyThemeWallpaper!(theme.bg, wallSeed, theme.ink, target, backup);
+      const r = await sys!.applyThemeWallpaper!(theme.solid, wallSeed, theme.ink, target, backup);
       if (!r?.ok) {
         setMsg(r?.reason === 'memoria' ? 'Faltou memória para gerar o fundo. Feche outras apps e tente de novo.' : 'O Android não deixou mudar o fundo.');
         return;

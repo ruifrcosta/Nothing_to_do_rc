@@ -195,7 +195,7 @@ export const DrawerOverlay = memo(function DrawerOverlay({ motion }: { motion: D
   return (
     <Animated.View pointerEvents={motion.isOpen ? 'auto' : 'none'} importantForAccessibility={motion.isOpen ? 'auto' : 'no-hide-descendants'}
       style={[StyleSheet.absoluteFill, { opacity, transform: [{ translateY }] }]}>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, opacity: 0.97 }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.solid, opacity: 0.97 }]} />
       <DrawerPanel active={motion.isOpen} motion={motion} onClose={motion.close} />
     </Animated.View>
   );

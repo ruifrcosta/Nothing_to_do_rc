@@ -29,7 +29,7 @@ export function LinhaPersonalizar() {
   return (
     <Pressable onPress={() => { tap('light'); go('ponto'); }} accessibilityRole="button" accessibilityLabel="Personalizar" accessibilityHint="Estilo, cores, letra, fundo, ícones, widgets e disposição"
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16, borderRadius: theme.rad(22), backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-      <View style={{ width: 44, height: 72, borderRadius: 10, backgroundColor: theme.bg, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, padding: 8, gap: 4 }}>
+      <View style={{ width: 44, height: 72, borderRadius: 10, backgroundColor: theme.solid, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, padding: 8, gap: 4 }}>
         <Marca size={8} />
         <View style={{ height: 8, width: 24, borderRadius: 2, backgroundColor: theme.ink }} />
         <View style={{ flex: 1, borderRadius: 4, backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }} />

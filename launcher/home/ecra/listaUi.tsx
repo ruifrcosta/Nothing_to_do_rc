@@ -251,7 +251,7 @@ export function ListaPreview({ items, width }: { items: { key: string; label: st
   const k = width / 360;
   const nomes = items.slice(0, 6);
   return (
-    <View style={{ width, padding: 20 * k, borderRadius: 26, backgroundColor: theme.bg === 'transparent' ? theme.card : theme.bg, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, gap: 8 * k }}>
+    <View style={{ width, padding: 20 * k, borderRadius: 26, backgroundColor: theme.solid === 'transparent' ? theme.card : theme.solid, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, gap: 8 * k }}>
       <Numeral hh={hh(now)} mm={mm(now)} size={44 * k} />
       <Etiqueta size={11} upper={false} style={{ marginBottom: 12 * k }}>{capitalise(now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))}</Etiqueta>
       <View style={{ flexDirection: 'row' }}>

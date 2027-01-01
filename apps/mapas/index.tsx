@@ -3,152 +3,74 @@ import { Animated, Keyboard, Linking, PanResponder, Platform, Pressable, ScrollV
 import * as Location from 'expo-location';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { registerModule, type ScreenProps } from '@nothing/core/registry';
-import { getJson, qs } from '@nothing/core/http';
 import { useResource } from '@nothing/core/useResource';
 import { runBackInterceptors, useBackIntercept, useNav, useRouteState } from '@nothing/core/nav';
 import { load, save } from '@nothing/core/storage';
 import { useTheme } from '@nothing/core/theme';
-import { Button, Card, Dot, EmptyState, ErrorState, ESPACO, Glass, IconButton, Loading, Row, SectionTitle, Segmented, T, tap, usePlayerInset, SoloSettingsButton, useSoloHome, alerta, aviso, BackGlyph } from '@nothing/ui/componentes';
+import { BackGlyph, Button, Card, Chip, Chips, Dot, EmptyState, ErrorState, ESPACO, Glass, IconButton, Loading, Row, SectionTitle, Segmented, SoloSettingsButton, T, alerta, aviso, tap, usePlayerInset, useSoloHome } from '@nothing/ui/componentes';
 import { SPRING, isReduced, rubberband } from '@nothing/ui/motion';
 import { useAskApp, useOpenInside } from '@nothing/services/ExternalAppSheet';
 import { getPlace, LUANDA, resetPlace, type Place } from '@nothing/services/geo/location';
 import { describe, getWeather } from '@nothing/services/geo/weather';
-import { MapView, type LatLon, type MapHandle } from './MapView';
-import { MODOS, MODO_FRASE, alternarGuardado, detalhesDeTags, estaGuardado, fmtMin, geoUri, limparGuardados, routeUrl, type Guardado, type Modo } from './logica';
+import { fmtDistancia, haversineM, type Caixa } from '@nothing/services/mapas/geo';
+import { detalhe, FONTES_SATELITE, SATELITE_EOX, SATELITE_GIBS, ZOOM_MAX } from '@nothing/services/mapas/fontes';
+import { activo, type Relato } from '@nothing/services/mapas/multidao';
+import { procurarLocal, pertoLocal, type Achado, type Indice } from '@nothing/services/mapas/pesquisaLocal';
+import { cobre } from '@nothing/services/mapas/offline';
+import type { Modo, Rota } from '@nothing/services/mapas/rotas';
+import { Mapa } from './MapaNativo';
+import type { Camadas, LatLon, MapHandle, Vista } from './MapView';
+import { MODOS, MODO_FRASE, alternarGuardado, detalhesDeTags, estaGuardado, fmtMin, geoUri, type Guardado } from './logica';
+import { inverso, overpass, procurar, type Hit } from './rede';
+import { guardados, LISTAS, prefs, relatos as relatosLocais, type GuardadoComLista } from './estado';
+import { lerIndice, lerMosaico, pacotes } from './offlineStore';
+import { relatosDaZona } from './multidaoRede';
+import { Alvo, BotaoMapa, CamadasGlyph, Cruz, Etiqueta, Lupa, MapChip } from './ecras/comum';
+import { PlaneadorRotas, type PontoRota } from './ecras/Rotas';
+import { Navegacao } from './ecras/Navegacao';
+import { OfflineScreen } from './ecras/Offline';
+import { FolhaCamadas, FolhaRelatar, FolhaRelato } from './ecras/Folhas';
 import './tools';
 
 /*
- * Nominatim (OpenStreetMap): sem chave; no servidor público, no máximo 1 pedido por segundo,
- * sem pesquisa a cada letra, identificação da app e atribuição. Os pedidos passam por uma fila
- * para nunca saírem dois no mesmo segundo, mesmo com a pesquisa global a correr ao mesmo tempo.
+ * Mapas 2.0 do FDAIE (docs/MAPAS.md). Um só ecrã de mapa com a barra de pesquisa, as categorias e a folha que se
+ * arrasta; a folha mostra o início (tempo, guardados, recentes), os resultados, o lugar, o planeador de rotas. A
+ * navegação tapa o ecrã com as instruções. Pesquisa e rotas pela rede (rede.ts) com recurso aos pacotes sem rede.
+ * Ideias de funcionalidades do Organic Maps (Apache-2.0) e dos mapas comerciais; nenhum código copiado.
  */
-export type Hit = { place_id: number; display_name: string; lat: string; lon: string; type: string; name?: string; tags?: Record<string, string>; extratags?: Record<string, string> | null };
-const AGENT = { 'User-Agent': 'NOTHING-launcher/1.0 (Android)' };
-let nomChain: Promise<unknown> = Promise.resolve();
-let lastCall = 0;
-export function nominatim(q: string, near?: LatLon, bounded = false): Promise<Hit[]> {
-  const run = nomChain.then(async () => {
-    const wait = 1100 - (Date.now() - lastCall);
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-    lastCall = Date.now();
-    const box = near ? { viewbox: `${near.lon - 0.08},${near.lat + 0.08},${near.lon + 0.08},${near.lat - 0.08}`, bounded: bounded ? 1 : 0 } : {};
-    return getJson<Hit[]>(`https://nominatim.openstreetmap.org/search?${qs({ q, format: 'jsonv2', limit: 15, extratags: 1, 'accept-language': 'pt', ...box })}`,
-      { ttlMs: 60 * 60000, retries: 0, headers: { ...AGENT, 'Accept-Language': 'pt' } });
-  });
-  nomChain = run.catch(() => {});
-  return run.then((r) => (Array.isArray(r) ? r : []));
-}
+export type { Hit } from './rede';
+export { nominatim, osrm } from './compat';
 
+const MODE_KEY = 'maps:mode';
+const RECENT_KEY = 'maps:recent';
 const NEARBY = [
-  { label: 'Farmácias', q: 'pharmacy', tag: '"amenity"="pharmacy"' }, { label: 'Hospitais', q: 'hospital', tag: '"amenity"~"hospital|clinic"' },
-  { label: 'Restaurantes', q: 'restaurant', tag: '"amenity"~"restaurant|cafe|fast_food"' }, { label: 'Multicaixa', q: 'atm', tag: '"amenity"~"atm|bank"' },
-  { label: 'Combustível', q: 'fuel', tag: '"amenity"="fuel"' }, { label: 'Supermercados', q: 'supermarket', tag: '"shop"~"supermarket|convenience"' },
+  { label: 'Farmácias', q: 'pharmacy', tag: '"amenity"="pharmacy"', cat: 'farmácia' }, { label: 'Hospitais', q: 'hospital', tag: '"amenity"~"hospital|clinic"', cat: 'hospital' },
+  { label: 'Restaurantes', q: 'restaurant', tag: '"amenity"~"restaurant|cafe|fast_food"', cat: 'restaurante' }, { label: 'Multicaixa', q: 'atm', tag: '"amenity"~"atm|bank"', cat: 'multicaixa' },
+  { label: 'Combustível', q: 'fuel', tag: '"amenity"="fuel"', cat: 'combustível' }, { label: 'Supermercados', q: 'supermarket', tag: '"shop"~"supermarket|convenience"', cat: 'supermercado' },
+  { label: 'Paragens', q: 'bus_stop', tag: '"highway"="bus_stop"', cat: 'paragem' },
 ];
 
-/** Lugares perto, pela API Overpass (OpenStreetMap): mais fiável do que a pesquisa por texto para categorias. */
-async function overpass(tag: string, near: LatLon, radius = 3000): Promise<Hit[]> {
-  const query = `[out:json][timeout:20];(node[${tag}](around:${radius},${near.lat},${near.lon});way[${tag}](around:${radius},${near.lat},${near.lon}););out center 40;`;
-  const r = await getJson<{ elements?: { id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> }[] }>(
-    `https://overpass-api.de/api/interpreter?${qs({ data: query })}`, { ttlMs: 30 * 60000, timeoutMs: 25000, headers: AGENT });
-  return (r.elements ?? [])
-    .map((e) => {
-      const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon;
-      if (lat === undefined || lon === undefined) return null;
-      const t = e.tags ?? {};
-      const addr = [t['addr:street'], t['addr:housenumber'], t['addr:city'] ?? t['addr:suburb']].filter(Boolean).join(' ');
-      const name = t.name || t.brand || t.operator || 'Sem nome';
-      return { place_id: e.id, lat: String(lat), lon: String(lon), type: t.amenity || t.shop || '', name, tags: t, display_name: [name, addr || 'Morada não indicada'].join(', ') } as Hit;
-    })
-    .filter(Boolean) as Hit[];
-}
-
-/** Rota pelo OSRM: carro no servidor de demonstração, a pé e de bicicleta nos servidores da FOSSGIS (logica.ts). */
-export async function osrm(from: LatLon, to: LatLon, modo: Modo = 'carro') {
-  const r = await getJson<{ routes?: { distance: number; duration: number; geometry: { coordinates: [number, number][] } }[] }>(
-    routeUrl(modo, from, to), { ttlMs: 10 * 60000, timeoutMs: 15000, headers: AGENT });
-  const best = r.routes?.[0];
-  return best ? { km: best.distance / 1000, min: best.duration / 60, line: best.geometry.coordinates.map(([lon, lat]) => [lat, lon] as [number, number]) } : null;
-}
-
-function distanceKm(a: LatLon, lat: number, lon: number) {
-  const R = 6371, dLat = ((lat - a.lat) * Math.PI) / 180, dLon = ((lon - a.lon) * Math.PI) / 180;
-  const x = Math.sin(dLat / 2) ** 2 + Math.cos((a.lat * Math.PI) / 180) * Math.cos((lat * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(x));
-}
-const km = (d: number) => (d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1).replace('.', ',')} km`);
 const nameOf = (h: Hit) => h.name || h.display_name.split(',')[0];
 const addrOf = (h: Hit) => h.display_name.split(',').slice(1, 4).join(',').trim();
 const valid = (h: Hit | undefined | null): h is Hit => !!h && Number.isFinite(+h.lat) && Number.isFinite(+h.lon);
+const distM = (a: LatLon, h: { lat: string | number; lon: string | number }) => haversineM(a, { lat: +h.lat, lon: +h.lon });
+const deAchado = (a: Achado, i: number): Hit => ({ place_id: -(i + 1), name: a.n, lat: String(a.lat), lon: String(a.lon), type: a.c, display_name: [a.n, a.a || a.c].filter(Boolean).join(', '), tags: { ...(a.tel ? { phone: a.tel } : {}), ...(a.h ? { opening_hours: a.h } : {}), ...(a.w ? { website: a.w } : {}) } });
 
-const RECENT_KEY = 'maps:recent';
-const SAVED_KEY = 'maps:saved';
-const MODE_KEY = 'maps:mode';
+/** Lugares guardados: para as ferramentas do FDAIE (tools.ts). */
+export const getSaved = (): Promise<Guardado[]> => guardados.ler();
+export const setSaved = (g: Guardado[]) => guardados.escrever(g as GuardadoComLista[]);
 
-/* Lugares guardados: estado partilhado pelo ecrã e pela ficha do lugar, gravado no telefone. */
-let savedState: Guardado[] = [];
-let savedLoaded = false;
-const savedSubs = new Set<(g: Guardado[]) => void>();
-export async function getSaved(): Promise<Guardado[]> {
-  if (!savedLoaded) { savedState = limparGuardados(await load<unknown>(SAVED_KEY, [])); savedLoaded = true; }
-  return savedState;
-}
-export function setSaved(next: Guardado[]) { savedState = next; savedLoaded = true; save(SAVED_KEY, next); savedSubs.forEach((f) => f(next)); }
-function useSaved(): Guardado[] {
-  const [g, setG] = useState(savedState);
-  useEffect(() => { savedSubs.add(setG); getSaved().then(setG).catch(() => {}); return () => { savedSubs.delete(setG); }; }, []);
-  return g;
-}
-
-/** Ícone de lupa em traço fino. */
-function Lupa({ color }: { color: string }) {
-  return (
-    <View style={{ width: 18, height: 18 }}>
-      <View style={{ position: 'absolute', left: 1, top: 1, width: 12, height: 12, borderRadius: 6, borderWidth: 1.5, borderColor: color }} />
-      <View style={{ position: 'absolute', left: 11.5, top: 13, width: 6, height: 1.5, borderRadius: 1, backgroundColor: color, transform: [{ rotate: '45deg' }] }} />
-    </View>
-  );
-}
-
-/** Ícone de alvo para a posição actual. */
-function Alvo({ color }: { color: string }) {
-  return (
-    <View style={{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ width: 14, height: 14, borderRadius: 7, borderWidth: 1.5, borderColor: color }} />
-      <View style={{ position: 'absolute', width: 4, height: 4, borderRadius: 2, backgroundColor: color }} />
-      <View style={{ position: 'absolute', top: 0, width: 1.5, height: 3, backgroundColor: color }} />
-      <View style={{ position: 'absolute', bottom: 0, width: 1.5, height: 3, backgroundColor: color }} />
-      <View style={{ position: 'absolute', left: 0, width: 3, height: 1.5, backgroundColor: color }} />
-      <View style={{ position: 'absolute', right: 0, width: 3, height: 1.5, backgroundColor: color }} />
-    </View>
-  );
-}
-
-function Cruz({ color }: { color: string }) {
-  return (
-    <View style={{ width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ position: 'absolute', width: 14, height: 1.5, borderRadius: 1, backgroundColor: color, transform: [{ rotate: '45deg' }] }} />
-      <View style={{ position: 'absolute', width: 14, height: 1.5, borderRadius: 1, backgroundColor: color, transform: [{ rotate: '-45deg' }] }} />
-    </View>
-  );
-}
-
-/** Pastilha de categoria sobre o mapa: vidro, ou invertida quando activa. */
-function MapChip({ label, active, onPress }: { label: string; active?: boolean; onPress: () => void }) {
-  const { theme } = useTheme();
-  return (
-    <Pressable onPress={() => { tap('select'); onPress(); }} accessibilityRole="button" accessibilityState={{ selected: !!active }} hitSlop={4}
-      style={({ pressed }) => ({ borderRadius: 999, overflow: 'hidden', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-      {active ? (
-        <View style={{ minHeight: 36, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: theme.invert, borderRadius: 999 }}>
-          <T size={14} style={{ color: theme.onInvert }}>{label}</T>
-        </View>
-      ) : (
-        <Glass style={{ minHeight: 36, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
-          <T size={14}>{label}</T>
-        </Glass>
-      )}
-    </Pressable>
-  );
+/** Índices de pesquisa dos pacotes sem rede (lidos uma vez). */
+const indices = new Map<string, Promise<Indice | null>>();
+async function pesquisaSemRede(q: string, perto: LatLon, cat?: string): Promise<Hit[]> {
+  const out: Achado[] = [];
+  for (const p of pacotes.agora()) {
+    if (!p.comPesquisa) continue;
+    if (!indices.has(p.id)) indices.set(p.id, lerIndice(p.id));
+    const ind = await indices.get(p.id)!;
+    if (ind) out.push(...(cat ? pertoLocal(ind, cat, perto, 5000) : procurarLocal(ind, q, perto)));
+  }
+  return out.slice(0, 40).map(deAchado);
 }
 
 /**
@@ -217,65 +139,46 @@ function MapSheet({ snaps, index, onIndex, header, children, floating }: {
   );
 }
 
-/** Detalhe de um lugar, dentro da folha: tempo por modo, guardar, ligar, site, horário, partilhar e abrir noutra app. */
-function PlaceDetails({ hit, me, onRoute, onUseMine }: { hit: Hit; me: Place | null; onRoute: (line: [number, number][] | null) => void; onUseMine: () => void }) {
+/** Detalhe de um lugar: tempo de viagem, rotas, guardar numa lista, ligar, site, horário, partilhar, abrir noutra app. */
+function PlaceDetails({ hit, me, onRotas, onUseMine }: { hit: Hit; me: Place | null; onRotas: () => void; onUseMine: () => void }) {
   const askApp = useAskApp();
   const openInside = useOpenInside();
-  const saved = useSaved();
-  const [modo, setModo] = useState<Modo>('carro');
-  useEffect(() => { load<Modo>(MODE_KEY, 'carro').then((m) => { if (m === 'carro' || m === 'pe' || m === 'bicicleta') setModo(m); }).catch(() => {}); }, []);
-  const precise = me && !me.approximate ? me : null;
-  const route = useResource({
-    load: () => osrm(precise!, { lat: +hit.lat, lon: +hit.lon }, modo),
-    enabled: !!precise, deps: [precise?.lat, precise?.lon, hit.lat, hit.lon, modo],
-  });
-  const routeRef = useRef(onRoute);
-  routeRef.current = onRoute;
-  useEffect(() => { routeRef.current(route.data?.line ?? null); }, [route.data]);
-  useEffect(() => () => routeRef.current(null), []);
+  const saved = guardados.usar();
   const name = nameOf(hit);
   const lat = +hit.lat, lon = +hit.lon;
   const osm = `https://www.openstreetmap.org/?mlat=${hit.lat}&mlon=${hit.lon}#map=17/${hit.lat}/${hit.lon}`;
   const info = detalhesDeTags(hit.tags ?? hit.extratags ?? null);
-  const isSaved = estaGuardado(saved, lat, lon);
+  const jaGuardado = saved.find((g) => estaGuardado([g], lat, lon));
+  const precise = me && !me.approximate ? me : null;
   const partilhar = () => { Share.share({ message: `${name}\n${hit.display_name}\n${osm}` }).catch(() => {}); };
-  const toggleSave = () => {
-    const next = alternarGuardado(saved, { name, addr: addrOf(hit), lat, lon });
-    setSaved(next);
-    tap(isSaved ? 'select' : 'success');
-    if (isSaved) aviso('Retirado dos guardados', { label: 'Desfazer', run: () => setSaved(alternarGuardado(next, { name, addr: addrOf(hit), lat, lon })) });
+  const guardar = (lista: string) => {
+    const sem = jaGuardado ? alternarGuardado(saved, { name, addr: addrOf(hit), lat, lon }) : saved;
+    if (jaGuardado && jaGuardado.lista === lista) {
+      setSaved(sem);
+      tap('select');
+      aviso('Retirado dos guardados', { label: 'Desfazer', run: () => setSaved(saved) });
+      return;
+    }
+    const novo = alternarGuardado(sem, { name, addr: addrOf(hit), lat, lon }) as GuardadoComLista[];
+    novo[0] = { ...novo[0], lista };
+    setSaved(novo);
+    tap('success');
   };
-  const changeModo = (m: Modo) => { setModo(m); save(MODE_KEY, m); };
   return (
     <View style={{ gap: ESPACO.l }}>
       <T muted size="apoio" selectable>{hit.display_name}</T>
-      <View style={{ flexDirection: 'row', gap: ESPACO.s }}>
-        <Button kind={isSaved ? 'solid' : 'ghost'} size="s" label={isSaved ? 'Guardado' : 'Guardar'} onPress={toggleSave} accessibilityHint={isSaved ? 'Retira dos lugares guardados' : 'Junta aos lugares guardados'} />
+      <View style={{ flexDirection: 'row', gap: ESPACO.s, flexWrap: 'wrap' }}>
+        <Button label="Rotas" onPress={onRotas} accessibilityHint="Calcula as rotas até este lugar" />
         <Button kind="ghost" size="s" label="Partilhar" onPress={partilhar} />
         {Platform.OS === 'android' && <Button kind="ghost" size="s" label="Abrir noutra app" onPress={() => askApp(geoUri(lat, lon, name), { fallback: osm })} />}
       </View>
+      {precise ? <T size="apoio" muted>{`${fmtDistancia(distM(precise, hit))} em linha recta daqui`}</T>
+        : <T size="apoio" muted>Sem a sua localização, as rotas partem do centro do mapa. Para partir daqui, autorize a localização.</T>}
       <View style={{ gap: ESPACO.s }}>
-        <Segmented label="Modo da rota" options={MODOS} value={modo} onChange={(m) => changeModo(m as Modo)} />
-        {precise ? (
-          route.status === 'loading' ? <T size="apoio" muted>{`A calcular a rota ${MODO_FRASE[modo]}`}</T>
-            : route.data ? (
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: ESPACO.m }}>
-                <Dot size={28}>{fmtMin(route.data.min)}</Dot>
-                <T muted>{`${MODO_FRASE[modo]}, ${km(route.data.km)}`}</T>
-              </View>
-            ) : (
-              <View style={{ gap: ESPACO.s }}>
-                <T size="apoio">{`${km(distanceKm(precise, lat, lon))} em linha recta`}</T>
-                <T size="nota" muted>{`Não consegui calcular a rota ${MODO_FRASE[modo]} agora. Verifique a ligação e tente de novo.`}</T>
-                <View style={{ flexDirection: 'row' }}><Button kind="ghost" label="Tentar de novo" onPress={route.reload} /></View>
-              </View>
-            )
-        ) : (
-          <View style={{ gap: ESPACO.s }}>
-            <T size="apoio" muted>Para ver a distância e o tempo de viagem, autorize a localização.</T>
-            <View style={{ flexDirection: 'row' }}><Button kind="ghost" label="Usar a minha localização" onPress={onUseMine} /></View>
-          </View>
-        )}
+        <T size="nota" muted>{jaGuardado ? `Guardado em ${jaGuardado.lista ?? 'Favoritos'}` : 'Guardar em'}</T>
+        <Chips>
+          {LISTAS.map((l) => <Chip key={l} label={l} active={!!jaGuardado && (jaGuardado.lista ?? 'Favoritos') === l} onPress={() => guardar(l)} />)}
+        </Chips>
       </View>
       {(info.telefone || info.site || info.horario) && (
         <Card>
@@ -289,15 +192,20 @@ function PlaceDetails({ hit, me, onRoute, onUseMine }: { hit: Hit; me: Place | n
   );
 }
 
+type Modo2 = 'inicio' | 'lugar' | 'rotas';
+
 function MapsHome({ params }: { params?: Record<string, unknown> }) {
   const { theme } = useTheme();
-  const { depth, back } = useNav();
+  const { depth, back, go } = useNav();
   const soloHome = useSoloHome();
   const insets = useSafeAreaInsets();
   const { height: H } = useWindowDimensions();
   const playerInset = usePlayerInset();
   const map = useRef<MapHandle>(null);
   const initialHit = valid(params?.hit as Hit | undefined) ? (params!.hit as Hit) : null;
+  const p = prefs.usar();
+  const listaPacotes = pacotes.usar();
+  const locais = relatosLocais.usar();
 
   const [place, setPlace] = useState<Place | null>(null);
   const [query, setQuery] = useRouteState<{ q: string; bounded: boolean } | null>('query', null);
@@ -305,23 +213,43 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
   const [recent, setRecent] = useState<string[]>([]);
   const [sel, setSel] = useState<number | null>(initialHit ? 0 : null);
   const [pinned, setPinned] = useState<Hit | null>(null);
-  const saved = useSaved();
-  const [line, setLine] = useState<[number, number][] | null>(null);
+  const saved = guardados.usar();
+  const [vista, setVista] = useState<Vista | null>(null);
+  const [rotas, setRotas] = useState<{ lista: Rota[]; sel: number }>({ lista: [], sel: 0 });
+  const [paragens, setParagens] = useState<LatLon[]>([]);
+  const [planear, setPlanear] = useState(false);
+  /** Partida fixada ao abrir o planeador (o mapa mexe-se ao mostrar as rotas e não pode mudar a partida). */
+  const [origemFixa, setOrigemFixa] = useState<PontoRota | null>(null);
+  const [nav, setNav] = useState<{ rota: Rota; destino: PontoRota; modo: Modo } | null>(null);
+  const [posNav, setPosNav] = useState<(LatLon & { rumo: number | null }) | null>(null);
+  const [camadasAbertas, setCamadasAbertas] = useState(false);
+  const [relatar, setRelatar] = useState<LatLon | null>(null);
+  const [relatoAberto, setRelatoAberto] = useState<Relato | null>(null);
+  const [remotos, setRemotos] = useState<Relato[]>([]);
+  const [semRede, setSemRede] = useState(false);
   const [snap, setSnap] = useState(initialHit ? 1 : 0);
   const center = useRef<LatLon | null>(null);
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
 
   useEffect(() => {
-    getPlace().then((p) => { if (!alive.current) return; setPlace(p); if (!initialHit && !p.approximate) map.current?.flyTo(p, 14); }).catch(() => { if (alive.current) setPlace(LUANDA); });
+    getPlace().then((pl) => { if (!alive.current) return; setPlace(pl); if (!initialHit && !pl.approximate) map.current?.flyTo(pl, 15); }).catch(() => { if (alive.current) setPlace(LUANDA); });
     load<string[]>(RECENT_KEY, []).then((r) => { if (alive.current) setRecent(Array.isArray(r) ? r : []); });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const r = useResource({
-    load: () => {
+    load: async () => {
       const near = center.current ?? place ?? LUANDA;
       const cat = query?.bounded ? NEARBY.find((n) => n.q === query.q) : undefined;
-      return cat ? overpass(cat.tag, near) : nominatim(query?.q ?? '', near, !!query?.bounded);
+      try {
+        const res = cat ? await overpass(cat.tag, near) : await procurar(query?.q ?? '', near, !!query?.bounded);
+        setSemRede(false);
+        return res;
+      } catch (e) {
+        const local = await pesquisaSemRede(query?.q ?? '', near, cat?.cat);
+        if (local.length) { setSemRede(true); return local; }
+        throw e;
+      }
     },
     enabled: !!query && !!place, deps: [query?.q, query?.bounded, !!place],
   });
@@ -330,13 +258,31 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
     if (pinned && !query) return [pinned];
     if (initialHit && !query) return [initialHit];
     const list = (r.data ?? []).filter(valid);
-    return [...list].sort((a, b) => distanceKm(origin, +a.lat, +a.lon) - distanceKm(origin, +b.lat, +b.lon)).slice(0, 40);
+    return [...list].sort((a, b) => distM(origin, a) - distM(origin, b)).slice(0, 40);
   }, [r.data, origin, initialHit, query, pinned]);
   const markers = useMemo(() => hits.map((h) => ({ lat: +h.lat, lon: +h.lon, label: nameOf(h) })), [hits]);
   const selected = sel != null && sel < hits.length ? hits[sel] : null;
-  const me = useMemo(() => (place && !place.approximate ? { lat: place.lat, lon: place.lon } : null), [place]);
+  const me = useMemo(() => (posNav ?? (place && !place.approximate ? { lat: place.lat, lon: place.lon } : null)), [place, posNav]);
+  const modo: Modo2 = planear && selected ? 'rotas' : selected ? 'lugar' : 'inicio';
 
-  // Resultados novos: enquadra no mapa. Lugar vindo da pesquisa global: voa até lá.
+  // Relatos: os do telefone e, com servidor, os da zona visível (no máximo um pedido por minuto e zona).
+  const caixaVista = useMemo<Caixa | null>(() => {
+    if (!vista) return null;
+    const d = Math.min(0.5, 360 / 2 ** vista.zoom * 1.5);
+    return [vista.lon - d, vista.lat - d / 2, vista.lon + d, vista.lat + d / 2];
+  }, [vista]);
+  const chaveZona = caixaVista ? caixaVista.map((x) => x.toFixed(2)).join(',') : '';
+  useEffect(() => {
+    if (!caixaVista || !p.relatosNoMapa) return;
+    let vivo = true;
+    relatosDaZona(caixaVista).then((rs) => { if (vivo) setRemotos(rs); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [chaveZona, p.relatosNoMapa]); // eslint-disable-line react-hooks/exhaustive-deps
+  const todosRelatos = useMemo(() => {
+    const vistos = new Set<string>();
+    return [...locais, ...remotos].filter((x) => activo(x) && !vistos.has(x.id) && (vistos.add(x.id), true));
+  }, [locais, remotos]);
+
   useEffect(() => {
     if (initialHit && !query) { map.current?.flyTo({ lat: +initialHit.lat, lon: +initialHit.lon }, 16); return; }
     if (!hits.length) return;
@@ -344,25 +290,26 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
     map.current?.fit(hits.slice(0, 30).map((h) => ({ lat: +h.lat, lon: +h.lon })), 15);
   }, [r.data, initialHit, query]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Rota desenhada: enquadra a rota toda.
+  const rotaSel = rotas.lista[rotas.sel];
   useEffect(() => {
-    if (line && line.length > 1) map.current?.fit(line.filter((_, i) => i % 4 === 0 || i === line.length - 1).map(([lat, lon]) => ({ lat, lon })), 16);
-  }, [line]);
+    const l = rotaSel?.linha;
+    if (l && l.length > 1 && !nav) map.current?.fit(l.filter((_, i) => i % 4 === 0 || i === l.length - 1).map(([lat, lon]) => ({ lat, lon })), 16);
+  }, [rotaSel, nav]);
+  useEffect(() => { if (posNav && nav) map.current?.seguir(posNav, posNav.rumo, 17); }, [posNav, nav]);
 
   const pick = (i: number) => {
     const h = hits[i];
     if (!h) return;
     tap('select');
     Keyboard.dismiss();
-    setSel(i);
+    setSel(i); setPlanear(false);
     setSnap(1);
     map.current?.flyTo({ lat: +h.lat, lon: +h.lon }, 16);
   };
-
   const search = (v: string) => {
     const t = v.trim();
     Keyboard.dismiss();
-    setSel(null); setPinned(null);
+    setSel(null); setPinned(null); setPlanear(false);
     if (!t) { setQuery(null); return; }
     setQ(t);
     setQuery({ q: t, bounded: false });
@@ -373,28 +320,36 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
   };
   const category = (cq: string) => {
     Keyboard.dismiss();
-    setSel(null); setPinned(null);
+    setSel(null); setPinned(null); setPlanear(false);
     if (query?.q === cq && query.bounded) { setQuery(null); setSnap(0); return; }
     setQuery({ q: cq, bounded: true });
     setSnap(1);
   };
   const clearRecent = () => { setRecent([]); save(RECENT_KEY, []); };
-  const openSaved = (g: Guardado) => {
+  const abrirPonto = (h: Hit, zoom = 16) => {
     tap('select');
     Keyboard.dismiss();
-    setQuery(null);
-    setPinned({ place_id: -Math.round(g.at || 1), display_name: [g.name, g.addr].filter(Boolean).join(', '), lat: String(g.lat), lon: String(g.lon), type: '', name: g.name });
+    setQuery(null); setPlanear(false);
+    setPinned(h);
     setSel(0);
     setSnap(1);
-    map.current?.flyTo({ lat: g.lat, lon: g.lon }, 16);
+    map.current?.flyTo({ lat: +h.lat, lon: +h.lon }, zoom);
+  };
+  const openSaved = (g: Guardado) => abrirPonto({ place_id: -Math.round(g.at || 1), display_name: [g.name, g.addr].filter(Boolean).join(', '), lat: String(g.lat), lon: String(g.lon), type: '', name: g.name });
+  const longo = async (pt: LatLon) => {
+    tap('warn');
+    const base: Hit = { place_id: -Date.now(), name: 'Ponto no mapa', display_name: `Ponto no mapa, ${pt.lat.toFixed(5)}, ${pt.lon.toFixed(5)}`, lat: String(pt.lat), lon: String(pt.lon), type: '' };
+    abrirPonto(base, Math.max(16, vista?.zoom ?? 16));
+    const h = await inverso(pt).catch(() => null);
+    if (h && alive.current) setPinned({ ...h, lat: String(pt.lat), lon: String(pt.lon), name: h.name || nameOf(h) });
   };
 
   const useMine = async () => {
     resetPlace();
-    const p = await getPlace().catch(() => LUANDA);
+    const pl = await getPlace().catch(() => LUANDA);
     if (!alive.current) return;
-    setPlace(p);
-    if (!p.approximate) { center.current = null; map.current?.flyTo(p, 15); return; }
+    setPlace(pl);
+    if (!pl.approximate) { center.current = null; map.current?.flyTo(pl, 16); return; }
     const perm = await Location.getForegroundPermissionsAsync().catch(() => null);
     if (perm && perm.status !== 'granted' && perm.canAskAgain === false) {
       alerta('Localização recusada', 'Para usar a sua posição, abra as definições da app e autorize a Localização.', [
@@ -406,8 +361,10 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
     }
   };
 
-  // Voltar do Android: primeiro fecha o lugar, depois a pesquisa.
+  // Voltar do Android: primeiro a navegação, depois o planeador, o lugar e a pesquisa.
   useBackIntercept(() => {
+    if (nav) { alerta('Terminar a navegação?', undefined, [{ text: 'Continuar', style: 'cancel' }, { text: 'Terminar', style: 'destructive', onPress: () => { setNav(null); setPosNav(null); } }]); return true; }
+    if (planear) { setPlanear(false); setRotas({ lista: [], sel: 0 }); return true; }
     if (selected) { setSel(null); setPinned(null); return true; }
     if (query) { setQuery(null); setQ(''); setSnap(0); return true; }
     return false;
@@ -415,26 +372,46 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
 
   const weather = useResource({ load: () => getWeather(origin.lat, origin.lon), enabled: !!place, deps: [origin.lat, origin.lon] });
 
-  const snaps = useMemo(() => [128 + insets.bottom + playerInset, Math.round(H * 0.46), Math.round(H * 0.86)], [H, insets.bottom, playerInset]);
-  const topSpace = insets.top + 8 + 50 + 10 + 36 + 12;
-  const padding = useMemo(() => ({ top: topSpace, bottom: Math.min(snaps[snap], snaps[1]) }), [topSpace, snaps, snap]);
+  const snaps = useMemo(() => [128 + insets.bottom + playerInset, Math.round(H * 0.5), Math.round(H * 0.88)], [H, insets.bottom, playerInset]);
+  const topSpace = insets.top + 8 + 50 + 12 + 36 + 12;
+  const padding = useMemo(() => (nav ? { top: insets.top + 180, bottom: 220 } : { top: topSpace, bottom: Math.min(snaps[snap], snaps[1]) }), [topSpace, snaps, snap, nav, insets.top]);
 
-  const title = selected ? nameOf(selected) : query ? (query.bounded ? NEARBY.find((n) => n.q === query.q)?.label ?? 'Resultados' : query.q) : 'Perto de si';
-  const sub = selected
-    ? (me ? `${km(distanceKm(me, +selected.lat, +selected.lon))} daqui` : addrOf(selected))
-    : query
-      ? (r.status === 'loading' ? 'A procurar' : r.status === 'error' ? 'A pesquisa falhou' : `${hits.length} ${hits.length === 1 ? 'lugar' : 'lugares'}`)
-      : weather.data ? `${Math.round(weather.data.temp)}°, ${describe(weather.data.code).toLowerCase()}` : place?.approximate ? 'Posição aproximada' : 'Pesquise ou escolha uma categoria';
+  const sat = p.satelite === 'gibs' ? SATELITE_GIBS : p.satelite === 'eox' ? SATELITE_EOX : null;
+  const camadas = useMemo<Camadas>(() => ({ satelite: sat ? { url: sat.url, nivelMax: sat.nivelMax, atribuicao: sat.atribuicao } : null, relevo: p.relevo }), [sat, p.relevo]);
+  const det = vista ? detalhe(vista.zoom, vista.lat, sat ?? undefined) : null;
+  const offline = listaPacotes.some((x) => x.partesFeitas > 0);
+  const zonaGuardada = !!vista && listaPacotes.some((x) => cobre(x, vista, 0));
 
+  const destino: PontoRota | null = selected ? { nome: nameOf(selected), lat: +selected.lat, lon: +selected.lon } : null;
+  // Sem posição exacta, a partida é o centro do mapa (a pessoa arrasta o mapa até ao ponto de partida).
+  const origemRota: PontoRota | null = place && !place.approximate ? { nome: 'A sua localização', lat: place.lat, lon: place.lon }
+    : vista ? { nome: 'Centro do mapa (sem a sua localização)', lat: vista.lat, lon: vista.lon } : null;
+  const rotasDesenho = useMemo(() => {
+    if (nav) return [{ linha: nav.rota.linha, principal: true, id: 0 }];
+    if (!planear) return [];
+    return rotas.lista.map((x, i) => ({ linha: x.linha, principal: i === rotas.sel, id: i })).sort((a, b) => Number(a.principal) - Number(b.principal));
+  }, [rotas, planear, nav]);
+
+  const title = modo === 'rotas' && destino ? `Até ${destino.nome}` : selected ? nameOf(selected) : query ? (query.bounded ? NEARBY.find((n) => n.q === query.q)?.label ?? 'Resultados' : query.q) : 'Perto de si';
+  const sub = modo === 'rotas' ? (rotaSel ? `${rotas.lista.length} ${rotas.lista.length === 1 ? 'rota' : 'rotas'}, a escolhida com ${fmtDistancia(rotaSel.metros)}` : 'A preparar as rotas')
+    : selected ? (me ? `${fmtDistancia(distM(me, selected))} daqui` : addrOf(selected))
+      : query
+        ? (r.status === 'loading' ? 'A procurar' : r.status === 'error' ? 'A pesquisa falhou' : `${hits.length} ${hits.length === 1 ? 'lugar' : 'lugares'}${semRede ? ', sem rede' : ''}`)
+        : weather.data ? `${Math.round(weather.data.temp)}°, ${describe(weather.data.code).toLowerCase()}` : place?.approximate ? 'Posição aproximada' : 'Pesquise ou escolha uma categoria';
+
+  const fecharTopo = () => {
+    if (planear) { setPlanear(false); setRotas({ lista: [], sel: 0 }); return; }
+    if (selected) { setSel(null); setPinned(null); return; }
+    setQuery(null); setQ(''); setSnap(0);
+  };
   const header = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: 12 }}>
-      <View style={{ flex: 1, gap: 2 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.m, paddingHorizontal: 20, paddingBottom: ESPACO.m }}>
+      <View style={{ flex: 1, gap: ESPACO.xxs }}>
         <Dot size={22} numberOfLines={1} accessibilityRole="header">{title}</Dot>
-        <T size={13} muted numberOfLines={1}>{sub}</T>
+        <T size="nota" muted numberOfLines={1}>{sub}</T>
       </View>
       {(selected || query) && (
-        <IconButton label={selected ? 'Voltar aos resultados' : 'Fechar a pesquisa'} size={40}
-          onPress={() => { if (selected) { setSel(null); setPinned(null); } else { setQuery(null); setQ(''); setSnap(0); } }}>
+        <IconButton label={planear ? 'Fechar as rotas' : selected ? 'Voltar aos resultados' : 'Fechar a pesquisa'} size={40} onPress={fecharTopo}>
           <Cruz color={theme.ink} />
         </IconButton>
       )}
@@ -442,111 +419,137 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
   );
 
   const floating = (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: -60, height: 56, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingHorizontal: 16, opacity: snap === 2 ? 0 : 1 }}>
-      <View pointerEvents="none" style={{ borderRadius: 8, overflow: 'hidden', marginBottom: 2 }}>
-        <Glass style={{ paddingHorizontal: 8, paddingVertical: 2 }}>
-          <T size={10} muted>© OpenStreetMap, OpenMapTiles, OpenFreeMap</T>
-        </Glass>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: -112, height: 108, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingHorizontal: ESPACO.l, opacity: snap === 2 ? 0 : 1 }}>
+      <View pointerEvents="none" style={{ flex: 1, marginEnd: ESPACO.m, marginBottom: ESPACO.xxs }}>
+        <Etiqueta texto={`© OpenStreetMap, OpenMapTiles, OpenFreeMap${sat ? `, ${sat.id === 'gibs' ? 'NASA GIBS' : 'EOX'}` : ''}`} />
       </View>
-      <Pressable onPress={() => { tap('select'); useMine(); }} accessibilityRole="button" accessibilityLabel="Ir para a minha localização" hitSlop={6}
-        style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, overflow: 'hidden', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-        <Glass strong style={{ flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
-          <Alvo color={me ? theme.accent : theme.ink} />
-        </Glass>
-      </Pressable>
+      <View style={{ gap: ESPACO.s }}>
+        <BotaoMapa label="Relatar um problema na estrada" onPress={() => setRelatar(me ?? vista ?? origin)}><T weight="800">!</T></BotaoMapa>
+        <BotaoMapa label="Ir para a minha localização" onPress={useMine} active={!!me}><Alvo color={me ? theme.accent : theme.ink} /></BotaoMapa>
+      </View>
     </View>
   );
 
   let content: React.ReactNode;
-  if (selected) {
-    content = <PlaceDetails key={selected.place_id} hit={selected} me={place} onRoute={setLine} onUseMine={useMine} />;
+  if (modo === 'rotas' && destino) {
+    content = (
+      <PlaneadorRotas origem={origemFixa ?? origemRota} destino={destino} onRotas={(lista, s) => setRotas({ lista, sel: s })} onParagens={setParagens}
+        onIniciar={(rota, d, _p, m) => { setNav({ rota, destino: d, modo: m }); setSnap(0); Keyboard.dismiss(); }} />
+    );
+  } else if (selected) {
+    content = <PlaceDetails key={selected.place_id} hit={selected} me={place} onUseMine={useMine} onRotas={() => { setOrigemFixa(origemRota); setPlanear(true); setSnap(1); }} />;
   } else if (query) {
     if (r.status === 'loading' && !initialHit) content = <Loading label="A procurar" />;
     else if (r.status === 'error') content = <ErrorState message={r.error ?? 'A pesquisa falhou. Verifique a ligação e tente de novo.'} onRetry={r.reload} />;
     else if (hits.length === 0) content = <EmptyState title="Sem resultados nesta zona" hint="Mova o mapa para outra zona, experimente outro nome ou uma morada mais completa." />;
-    else content = hits.map((h, i) => (
-      <Row key={`${h.place_id}-${i}`} title={nameOf(h)} subtitle={`${km(distanceKm(origin, +h.lat, +h.lon))}${addrOf(h) ? `, ${addrOf(h)}` : ''}`} onPress={() => pick(i)} />
-    ));
+    else content = (
+      <>
+        {semRede && <T size="nota" muted>Sem rede: resultados do mapa guardado no telefone.</T>}
+        {hits.map((h, i) => (
+          <Row key={`${h.place_id}-${i}`} title={nameOf(h)} subtitle={`${fmtDistancia(distM(origin, h))}${addrOf(h) ? `, ${addrOf(h)}` : ''}`} onPress={() => pick(i)} />
+        ))}
+      </>
+    );
   } else {
+    const porLista = LISTAS.map((l) => ({ l, itens: saved.filter((g) => ((g as GuardadoComLista).lista ?? 'Favoritos') === l) })).filter((x) => x.itens.length);
     content = (
-      <View style={{ gap: 16 }}>
+      <View style={{ gap: ESPACO.l }}>
         {place?.approximate && (
           <Card>
-            <T size={14} muted>{place === LUANDA ? 'Sem acesso à sua posição: o mapa e as pesquisas ficam à volta de Luanda.' : 'Posição aproximada.'}</T>
-            <View style={{ flexDirection: 'row', marginTop: 12 }}><Button kind="ghost" label="Usar a minha localização" onPress={useMine} /></View>
+            <T size="apoio" muted>{place === LUANDA ? 'Sem acesso à sua posição: o mapa e as pesquisas ficam à volta de Luanda.' : 'Posição aproximada.'}</T>
+            <View style={{ flexDirection: 'row', marginTop: ESPACO.m }}><Button kind="ghost" label="Usar a minha localização" onPress={useMine} /></View>
           </Card>
         )}
         {weather.data && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.l, paddingVertical: ESPACO.xs }}>
             <Dot size={40}>{`${Math.round(weather.data.temp)}°`}</Dot>
             <View style={{ flex: 1 }}>
               <T weight="600">{describe(weather.data.code)}</T>
-              <T size={13} muted>{`Máxima ${Math.round(weather.data.max)}°, mínima ${Math.round(weather.data.min)}°, vento ${Math.round(weather.data.wind)} km/h`}</T>
+              <T size="nota" muted>{`Máxima ${Math.round(weather.data.max)}°, mínima ${Math.round(weather.data.min)}°, vento ${Math.round(weather.data.wind)} km/h`}</T>
             </View>
           </View>
         )}
-        {saved.length > 0 && (
-          <View>
-            <SectionTitle>{`Guardados (${saved.length})`}</SectionTitle>
-            {saved.slice(0, 12).map((g) => (
-              <Row key={g.id} title={g.name} subtitle={`${km(distanceKm(origin, g.lat, g.lon))}${g.addr ? `, ${g.addr}` : ''}`} onPress={() => openSaved(g)} />
+        {porLista.map(({ l, itens }) => (
+          <View key={l}>
+            <SectionTitle>{`${l} (${itens.length})`}</SectionTitle>
+            {itens.slice(0, 12).map((g) => (
+              <Row key={g.id} title={g.name} subtitle={`${fmtDistancia(distM(origin, g))}${g.addr ? `, ${g.addr}` : ''}`} onPress={() => openSaved(g)} />
             ))}
           </View>
-        )}
+        ))}
         {recent.length > 0 ? (
           <View>
-            <SectionTitle action={<Pressable onPress={() => { tap('select'); clearRecent(); }} accessibilityRole="button" hitSlop={12} style={{ minHeight: 44, justifyContent: 'center' }}><T size={13} weight="600">Limpar</T></Pressable>}>Pesquisas recentes</SectionTitle>
+            <SectionTitle action={<Pressable onPress={() => { tap('select'); clearRecent(); }} accessibilityRole="button" hitSlop={12} style={{ minHeight: 44, justifyContent: 'center' }}><T size="nota" weight="600">Limpar</T></Pressable>}>Pesquisas recentes</SectionTitle>
             {recent.map((t) => <Row key={t} title={t} onPress={() => search(t)} />)}
           </View>
         ) : (
-          saved.length === 0 && <EmptyState title="Procure um lugar ou uma morada" hint="Ou toque numa categoria no topo. Os lugares que guardar ficam aqui." />
+          saved.length === 0 && <EmptyState title="Procure um lugar ou uma morada" hint="Ou toque numa categoria no topo. Toque longo no mapa abre esse ponto. Os lugares que guardar ficam aqui." />
         )}
-        <T size={11} muted>Mapa por OpenFreeMap com dados OpenMapTiles e © colaboradores do OpenStreetMap (ODbL). Pesquisa por Nominatim e Overpass, rotas por OSRM (carro) e FOSSGIS (a pé e de bicicleta), tempo por Open-Meteo (CC BY 4.0).</T>
+        <Card>
+          <Row title="Mapas sem rede" subtitle={listaPacotes.length ? `${listaPacotes.length} ${listaPacotes.length === 1 ? 'zona guardada' : 'zonas guardadas'}${zonaGuardada ? ', esta zona incluída' : ''}` : 'Descarregue Luanda ou a zona visível'} onPress={() => go('maps', 'offline', caixaVista ? { caixa: caixaVista } : undefined)} />
+          <Row title="Camadas" subtitle={sat ? sat.nome : p.relevo ? 'Mapa com relevo' : 'Mapa'} onPress={() => setCamadasAbertas(true)} />
+        </Card>
+        <T size="legenda" muted>Mapa por OpenFreeMap com dados OpenMapTiles e © colaboradores do OpenStreetMap (ODbL). Pesquisa por Nominatim, Photon e Overpass, rotas pelo OSRM da FOSSGIS, tempo por Open-Meteo (CC BY 4.0). O trânsito vem só de quem partilha a velocidade, sem identidade; ainda não é comparável ao de serviços com milhões de telefones.</T>
       </View>
     );
   }
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <MapView ref={map} center={initialHit ? { lat: +initialHit.lat, lon: +initialHit.lon } : origin} zoom={initialHit ? 16 : 13}
-        me={me} markers={markers} selected={sel} route={selected ? line : null} padding={padding}
-        onSelect={(i) => pick(i)} onMove={(c) => { center.current = c; }} onTapMap={() => { Keyboard.dismiss(); if (snap > 0 && !selected) setSnap(0); }} />
+      <Mapa ref={map} center={initialHit ? { lat: +initialHit.lat, lon: +initialHit.lon } : origin} zoom={initialHit ? 16 : 13}
+        me={posNav ?? me} markers={nav ? [] : markers} selected={sel} rotas={rotasDesenho} paragens={planear ? paragens : []}
+        relatos={p.relatosNoMapa ? todosRelatos : []} camadas={camadas} offline={offline} lerMosaico={lerMosaico} padding={padding}
+        onSelect={(i) => pick(i)} onSelectRota={(id) => setRotas((x) => ({ ...x, sel: id }))} onSelectRelato={(id) => setRelatoAberto(todosRelatos.find((x) => x.id === id) ?? null)}
+        onVista={setVista} onMove={(c) => { center.current = c; }} onLongPress={nav ? undefined : longo}
+        onTapMap={() => { Keyboard.dismiss(); if (snap > 0 && !selected) setSnap(0); }} />
 
-      <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 8, gap: 12 }}>
-        <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, width: '100%', maxWidth: 680, alignSelf: 'center' }}>
-          <SoloSettingsButton />
-          {depth > 1 && !soloHome && (
-            <Pressable onPress={() => { tap('select'); if (!runBackInterceptors()) back(); }} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={6}
-              style={({ pressed }) => ({ width: 50, height: 50, borderRadius: 25, overflow: 'hidden', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-              <Glass strong style={{ flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 25, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
-                <BackGlyph color={theme.ink} />
+      {nav ? (
+        <Navegacao rotaInicial={nav.rota} destino={nav.destino} modo={nav.modo} relatos={todosRelatos}
+          onPosicao={setPosNav} onRota={(rt) => setNav((x) => (x ? { ...x, rota: rt } : x))} onFim={() => { setNav(null); setPosNav(null); map.current?.norte(); }} onRelatar={(pt) => setRelatar(pt)} />
+      ) : (
+        <>
+          <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 8, gap: ESPACO.m }}>
+            <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.s, paddingHorizontal: ESPACO.m, width: '100%', maxWidth: 680, alignSelf: 'center' }}>
+              <SoloSettingsButton />
+              {depth > 1 && !soloHome && (
+                <BotaoMapa label="Voltar" onPress={() => { if (!runBackInterceptors()) back(); }}><BackGlyph color={theme.ink} /></BotaoMapa>
+              )}
+              <Glass strong style={{ flex: 1, height: 50, borderRadius: 25, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, flexDirection: 'row', alignItems: 'center', paddingLeft: ESPACO.l, paddingRight: ESPACO.s, gap: ESPACO.m }}>
+                <Lupa color={theme.muted} />
+                <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => search(q)} placeholder="Procurar lugar ou morada" placeholderTextColor={theme.muted}
+                  returnKeyType="search" accessibilityLabel="Procurar lugar ou morada" autoCorrect={false}
+                  style={{ flex: 1, fontSize: 16, color: theme.ink, paddingVertical: 0, height: 50 }} />
+                {!!q && (
+                  <Pressable onPress={() => { tap('select'); setQ(''); if (query && !query.bounded) { setQuery(null); setSnap(0); } }} accessibilityRole="button" accessibilityLabel="Limpar pesquisa" hitSlop={8}
+                    style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }}>
+                    <Cruz color={theme.muted} />
+                  </Pressable>
+                )}
               </Glass>
-            </Pressable>
-          )}
-          <Glass strong style={{ flex: 1, height: 50, borderRadius: 25, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 8, gap: 12 }}>
-            <Lupa color={theme.muted} />
-            <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => search(q)} placeholder="Procurar lugar ou morada" placeholderTextColor={theme.muted}
-              returnKeyType="search" accessibilityLabel="Procurar lugar ou morada" autoCorrect={false}
-              style={{ flex: 1, fontSize: 16, color: theme.ink, paddingVertical: 0, height: 50 }} />
-            {!!q && (
-              <Pressable onPress={() => { tap('select'); setQ(''); if (query && !query.bounded) { setQuery(null); setSnap(0); } }} accessibilityRole="button" accessibilityLabel="Limpar pesquisa" hitSlop={8}
-                style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' }}>
-                <Cruz color={theme.muted} />
-              </Pressable>
+              <BotaoMapa label="Camadas do mapa" onPress={() => setCamadasAbertas(true)} active={!!sat || p.relevo}><CamadasGlyph color={theme.ink} /></BotaoMapa>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: ESPACO.s, paddingHorizontal: ESPACO.m }} style={{ flexGrow: 0 }}>
+              {NEARBY.map((n) => <MapChip key={n.q} label={n.label} active={query?.q === n.q && query.bounded} onPress={() => category(n.q)} />)}
+            </ScrollView>
+            {det && vista!.zoom >= 17 && (
+              <View pointerEvents="none" style={{ paddingHorizontal: ESPACO.m }} accessibilityLiveRegion="polite">
+                <Etiqueta forte={det.ampliado} texto={`Nível ${Math.round(vista!.zoom)} de ${ZOOM_MAX}, ${det.texto}`} />
+              </View>
             )}
-          </Glass>
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingHorizontal: 12 }} style={{ flexGrow: 0 }}>
-          {NEARBY.map((n) => <MapChip key={n.q} label={n.label} active={query?.q === n.q && query.bounded} onPress={() => category(n.q)} />)}
-        </ScrollView>
-      </View>
+          </View>
 
-      <MapSheet snaps={snaps} index={snap} onIndex={setSnap} header={header} floating={floating}>
-        <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: snaps[snaps.length - 1] - snaps[snap] + insets.bottom + playerInset + 24, gap: 4 }}>
-          {content}
-        </ScrollView>
-      </MapSheet>
+          <MapSheet snaps={snaps} index={snap} onIndex={setSnap} header={header} floating={floating}>
+            <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }}
+              contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: snaps[snaps.length - 1] - snaps[snap] + insets.bottom + playerInset + 24, gap: ESPACO.xs }}>
+              {content}
+            </ScrollView>
+          </MapSheet>
+        </>
+      )}
+
+      <FolhaCamadas visible={camadasAbertas} onClose={() => setCamadasAbertas(false)} onOffline={() => go('maps', 'offline', caixaVista ? { caixa: caixaVista } : undefined)} />
+      <FolhaRelatar ponto={relatar} onClose={() => setRelatar(null)} />
+      <FolhaRelato relato={relatoAberto} onClose={() => setRelatoAberto(null)} />
     </View>
   );
 }
@@ -554,6 +557,10 @@ function MapsHome({ params }: { params?: Record<string, unknown> }) {
 /** Lugar aberto pela pesquisa global: abre o mapa de ecrã inteiro já nesse lugar. */
 function PlaceScreen({ params }: ScreenProps) {
   return <MapsHome params={params} />;
+}
+
+function OfflinePage({ params }: ScreenProps) {
+  return <OfflineScreen params={params} />;
 }
 
 function WeatherCard() {
@@ -583,21 +590,25 @@ registerModule({
   id: 'maps',
   title: 'Mapas',
   glyph: 'P',
-  tagline: 'Lugares perto de si e navegação',
+  tagline: 'Lugares, rotas inteligentes e mapas sem rede',
   order: 6,
-  screens: { index: MapsHome, place: PlaceScreen },
+  screens: { index: MapsHome, place: PlaceScreen, offline: OfflinePage },
   HomeCard: WeatherCard,
   search: async (q) => {
     const place = await getPlace();
-    return (await nominatim(q, place)).filter(valid).slice(0, 4).map((h) => ({ id: `p-${h.place_id}`, moduleId: 'maps', title: nameOf(h), subtitle: addrOf(h), screen: 'place', params: { hit: h } }));
+    return (await procurar(q, place)).filter(valid).slice(0, 4).map((h) => ({ id: `p-${h.place_id}`, moduleId: 'maps', title: nameOf(h), subtitle: addrOf(h), screen: 'place', params: { hit: h } }));
   },
   sources: [
-    { name: 'OpenFreeMap', url: 'https://openfreemap.org/', licence: 'Mosaicos vectoriais sem chave nem registo; atribuição OpenMapTiles e OpenStreetMap' },
+    { name: 'OpenFreeMap', url: 'https://openfreemap.org/', licence: 'Mosaicos vectoriais sem chave; descargas sem rede até 3000 mosaicos e 50 MB por parte; atribuição OpenMapTiles e OpenStreetMap' },
     { name: 'OpenLayers', url: 'https://openlayers.org/', licence: 'BSD-2-Clause' },
     { name: 'ol-mapbox-style', url: 'https://github.com/openlayers/ol-mapbox-style', licence: 'BSD-2-Clause' },
     { name: 'Nominatim (OpenStreetMap)', url: 'https://nominatim.org/', licence: 'Sem chave; 1 pedido/s no servidor público; ODbL' },
+    { name: 'Photon (Komoot)', url: 'https://photon.komoot.io/', licence: 'Recurso ocasional quando o Nominatim falha; ODbL' },
     { name: 'Overpass API', url: 'https://overpass-api.de/', licence: 'Sem chave; uso moderado; ODbL' },
-    { name: 'OSRM', url: 'https://project-osrm.org/', licence: 'Servidor de demonstração, uso leve; BSD-2-Clause' },
+    { name: 'OSRM da FOSSGIS', url: 'https://routing.openstreetmap.de/', licence: 'Um pedido por segundo, sem uso intensivo; BSD-2-Clause no motor, ODbL nos dados' },
+    { name: 'NASA GIBS (Blue Marble)', url: 'https://www.earthdata.nasa.gov/gibs', licence: 'Dados abertos da NASA, com menção' },
+    { name: 'EOX Sentinel-2 cloudless', url: 'https://cloudless.eox.at/', licence: 'CC BY-NC-SA 4.0, só uso não comercial' },
+    { name: 'Mapzen Terrain Tiles (AWS)', url: 'https://registry.opendata.aws/terrain-tiles/', licence: 'Dados abertos com atribuição das fontes' },
     { name: 'Open-Meteo', url: 'https://open-meteo.com/', licence: 'Sem chave; não comercial até 10 000/dia; CC BY 4.0' },
   ],
 });

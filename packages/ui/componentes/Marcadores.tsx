@@ -87,7 +87,7 @@ export function Avatar({ name, initials, size = 44, tone, strong, group }: Avata
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={[StyleSheet.absoluteFill, { backgroundColor: bg, opacity: op }]} />
       {!!txt && <T size={Math.round(size * 0.36)} weight="700" style={{ color: fg, letterSpacing: 0.5 }}>{txt}</T>}
-      {group && <View style={{ position: 'absolute', right: 2, bottom: 2, width: size * 0.22, height: size * 0.22, borderRadius: size, backgroundColor: theme.bg, borderWidth: 2, borderColor: theme.ink }} />}
+      {group && <View style={{ position: 'absolute', right: 2, bottom: 2, width: size * 0.22, height: size * 0.22, borderRadius: size, backgroundColor: theme.solid, borderWidth: 2, borderColor: theme.ink }} />}
     </View>
   );
 }

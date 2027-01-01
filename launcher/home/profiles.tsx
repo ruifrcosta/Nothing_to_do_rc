@@ -177,7 +177,7 @@ export function ProfileVeil() {
   if (name === null) return null;
   return (
     <Animated.View pointerEvents="auto" accessibilityLiveRegion="polite" accessibilityLabel={`A mudar para o ambiente ${name}`}
-      style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, opacity: v, alignItems: 'center', justifyContent: 'center', gap: 16 }]}>
+      style={[StyleSheet.absoluteFill, { backgroundColor: theme.solid, opacity: v, alignItems: 'center', justifyContent: 'center', gap: 16 }]}>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {[0, 1, 2].map((i) => <View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === 2 ? theme.accent : theme.ink }} />)}
       </View>

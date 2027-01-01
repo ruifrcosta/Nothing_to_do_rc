@@ -34,7 +34,7 @@ export function Switch({ value, onValueChange, disabled, label }: InterruptorPro
       style={{ opacity: disabled ? DESLIGADO : 1 }}>
       <View style={{ width: W, height: H, borderRadius: H / 2, backgroundColor: value ? theme.accent : theme.line, justifyContent: 'center' }}>
         <Animated.View style={{
-          width: K, height: K, borderRadius: K / 2, backgroundColor: value ? theme.accentInk : theme.bg,
+          width: K, height: K, borderRadius: K / 2, backgroundColor: value ? theme.accentInk : theme.solid,
           transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [pad, W - K - pad] }) }],
         }} />
       </View>

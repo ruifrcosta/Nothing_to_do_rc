@@ -31,6 +31,11 @@ export const palettes: { light: PaletaCompat; dark: PaletaCompat } = {
 };
 
 export type Theme = Paleta & Tokens & {
+  /**
+   * Fundo sempre opaco para folhas, diálogos, menus e painéis. Sobre a imagem de fundo do início, bg fica
+   * transparente para a imagem se ver; tudo o que se abre por cima tem de usar solid para ser legível.
+   */
+  solid: string;
   mode: Modo;
   /** Raio de origem dos cartões grandes (compatibilidade). */
   radius: number;
@@ -74,7 +79,7 @@ export const themeControl: {
 export function buildTheme(t: Tema, mode: Modo, letra: Letra = LETRA_BASE): Theme {
   const tk = tokensDe(t, StyleSheet.hairlineWidth, letra);
   return {
-    ...paletaDe(t, mode), ...tk, mode, radius: tk.rad(22), styleId: t.id, family: t.familia,
+    ...paletaDe(t, mode), solid: paletaDe(t, mode).bg, ...tk, mode, radius: tk.rad(22), styleId: t.id, family: t.familia,
     icons: t.icones, surface: t.superficie, motion: t.movimento, seed: t.fundo.semente,
   };
 }

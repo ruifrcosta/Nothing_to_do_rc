@@ -74,7 +74,7 @@ export function Sheet({ visible, onClose, children, style, maxWidth = 560, title
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar" />
       </Animated.View>
       <Animated.View accessibilityViewIsModal style={{ position: 'absolute', left: 0, right: 0, bottom: 0, alignSelf: 'center', width: '100%', maxWidth, maxHeight: '88%', transform: [{ translateY: y }] }}>
-        <View style={[{ backgroundColor: theme.bg, borderTopLeftRadius: theme.r.xl, borderTopRightRadius: theme.r.xl, paddingHorizontal: MARGEM.folha, paddingBottom: MARGEM.folha + insets.bottom, gap: 12, borderTopWidth: linha(theme), borderColor: theme.line }, style]}>
+        <View style={[{ backgroundColor: theme.solid, borderTopLeftRadius: theme.r.xl, borderTopRightRadius: theme.r.xl, paddingHorizontal: MARGEM.folha, paddingBottom: MARGEM.folha + insets.bottom, gap: 12, borderTopWidth: linha(theme), borderColor: theme.line }, style]}>
           <View {...pan.panHandlers} style={{ alignItems: 'center', paddingTop: 12, paddingBottom: 8, marginHorizontal: -MARGEM.folha }} accessibilityLabel="Arrastar para fechar">
             <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line }} />
           </View>

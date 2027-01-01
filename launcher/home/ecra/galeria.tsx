@@ -38,7 +38,7 @@ export function Schematic({ style, width, pages }: { style: HomeStyle; width: nu
     default: body = page.length ? grid() : <>{box(8, 10, 84, 40)}{box(8, 54, 40, 40)}{box(52, 54, 40, 40)}</>;
   }
   return (
-    <View style={{ width, height: H, borderRadius: 14 * k, backgroundColor: theme.bg === 'transparent' ? theme.card : theme.bg, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
+    <View style={{ width, height: H, borderRadius: 14 * k, backgroundColor: theme.solid === 'transparent' ? theme.card : theme.solid, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: theme.line }}>
       {body}
       <View style={{ position: 'absolute', left: 30 * k, right: 30 * k, bottom: 6 * k, height: 3 * k, borderRadius: 2 * k, backgroundColor: theme.line }} />
     </View>

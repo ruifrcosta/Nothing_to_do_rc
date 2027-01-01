@@ -329,6 +329,8 @@ export function wallTheme(base: Theme, p: WallPrefs): Partial<Theme> | null {
     invert: lightInk ? INK_DARK : INK_LIGHT,
     onInvert: lightInk ? INK_LIGHT : INK_DARK,
     bg: 'transparent',
+    // Folhas, diálogos e pastas abertas por cima da imagem: cor opaca com a tinta certa para o texto.
+    solid: lightInk ? mix('#FFFFFF', tint, 0.06) : mix('#141414', tint, 0.16),
     accent,
     mode: lightInk ? 'light' : 'dark',
   };

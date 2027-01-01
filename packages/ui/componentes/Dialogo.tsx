@@ -73,7 +73,7 @@ function Caixa({ p }: { p: Pedido }) {
       </Animated.View>
       <View pointerEvents="box-none" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         <Animated.View accessibilityViewIsModal accessibilityLiveRegion="assertive"
-          style={[{ width: '100%', maxWidth: 400, maxHeight: '80%', borderRadius: theme.r.xl, backgroundColor: theme.bg, borderWidth: linha(theme), borderColor: theme.line, padding: 24, gap: 16, opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }, elevacao(theme, 3)]}>
+          style={[{ width: '100%', maxWidth: 400, maxHeight: '80%', borderRadius: theme.r.xl, backgroundColor: theme.solid, borderWidth: linha(theme), borderColor: theme.line, padding: 24, gap: 16, opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }, elevacao(theme, 3)]}>
           <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
             <T size="destaque" weight="700" accessibilityRole="header">{p.title}</T>
             {!!p.message && <T size="apoio" muted selectable>{p.message}</T>}

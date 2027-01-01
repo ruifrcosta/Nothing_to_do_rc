@@ -248,7 +248,7 @@ export function ContrastSection() {
   const wall = useWall();
   const ink: InkPref = prefs.widgetInk ?? 'auto';
   const patch = wall.enabled ? wallTheme(theme, wall) : null;
-  const under = wall.enabled ? underColor(wall, '#333333') : theme.bg;
+  const under = wall.enabled ? underColor(wall, '#333333') : theme.solid;
   const card = patch?.card ?? theme.card;
   const [r, g, bl, al] = parseColor(card);
   const hex = '#' + [r, g, bl].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');

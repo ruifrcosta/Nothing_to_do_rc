@@ -178,7 +178,7 @@ export function PersonalizarScreen({ params }: { params?: Record<string, unknown
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+    <View style={{ flex: 1, backgroundColor: theme.solid }}>
       {/* Barra de cima: fechar, título com o que muda, desfazer, refazer, mais e aplicar. */}
       <View style={{ paddingTop: insets.top, height: topo, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, gap: 2 }}>
         {botao('fechar', 'Fechar', fechar)}

@@ -75,7 +75,7 @@ export function Slider({ value, onChange, onCommit, min = 0, max = 1, step = 0, 
       <View pointerEvents="none" style={{ height: 4, borderRadius: 2, backgroundColor: theme.line }}>
         <View style={{ position: 'absolute', left: `${Math.min(frac, o) * 100}%`, width: `${Math.abs(frac - o) * 100}%`, height: 4, borderRadius: 2, backgroundColor: theme.accent }} />
       </View>
-      <View pointerEvents="none" style={{ position: 'absolute', left: Math.max(0, Math.min(w - 24, frac * w - 12)), width: 24, height: 24, borderRadius: 12, backgroundColor: theme.bg, borderWidth: 2, borderColor: theme.accent }} />
+      <View pointerEvents="none" style={{ position: 'absolute', left: Math.max(0, Math.min(w - 24, frac * w - 12)), width: 24, height: 24, borderRadius: 12, backgroundColor: theme.solid, borderWidth: 2, borderColor: theme.accent }} />
     </View>
   );
   if (!heading) return pista;

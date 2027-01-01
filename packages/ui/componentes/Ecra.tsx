@@ -170,7 +170,7 @@ export function Screen({ title, children, right, scroll = true, padded = true, s
   );
   const body = <Gutter.Provider value={pad}><View style={{ paddingHorizontal: pad, paddingBottom: 48 + insets.bottom + inset, gap: theme.sp(16) }}>{children}</View></Gutter.Provider>;
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg, paddingTop: insets.top }}>
+    <View style={{ flex: 1, backgroundColor: theme.solid, paddingTop: insets.top }}>
       {bar}
       {scroll ? (
         <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 4 }}

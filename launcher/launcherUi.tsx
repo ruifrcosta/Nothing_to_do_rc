@@ -132,7 +132,7 @@ export const IconFace = memo(function IconFace({ size, image, glyph, label, acce
         )}
       </View>
       {badge && (
-        <View style={{ position: 'absolute', right: -1, bottom: -1, width: Math.max(14, size * 0.28), height: Math.max(14, size * 0.28), borderRadius: size, backgroundColor: theme.invert, borderWidth: 2, borderColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ position: 'absolute', right: -1, bottom: -1, width: Math.max(14, size * 0.28), height: Math.max(14, size * 0.28), borderRadius: size, backgroundColor: theme.invert, borderWidth: 2, borderColor: theme.solid, alignItems: 'center', justifyContent: 'center' }}>
           <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: theme.accent }} />
         </View>
       )}
@@ -145,7 +145,7 @@ function SelectMark({ on, size }: { on: boolean; size: number }) {
   const { theme } = useTheme();
   const d = Math.max(18, size * 0.32);
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', top: 2, right: 2, width: d, height: d, borderRadius: d / 2, borderWidth: 2, borderColor: on ? theme.accent : theme.line, backgroundColor: on ? theme.accent : theme.bg, alignItems: 'center', justifyContent: 'center' }}>
+    <View pointerEvents="none" style={{ position: 'absolute', top: 2, right: 2, width: d, height: d, borderRadius: d / 2, borderWidth: 2, borderColor: on ? theme.accent : theme.line, backgroundColor: on ? theme.accent : theme.solid, alignItems: 'center', justifyContent: 'center' }}>
       {on && <View style={{ width: d * 0.32, height: d * 0.32, borderRadius: d, backgroundColor: theme.accentInk }} />}
     </View>
   );
@@ -219,7 +219,7 @@ export const FolderFace = memo(function FolderFace({ size, color, items }: { siz
     <View style={{ width: size, height: size, borderRadius: plate.radius, backgroundColor: tint.bg, borderWidth: tint.border ? StyleSheet.hairlineWidth : 0, borderColor: theme.line, alignItems: 'center', justifyContent: 'center' }}>
       <View style={{ width: mini * 2 + 4, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
         {items.slice(0, 4).map((it) => (
-          <View key={it.key} style={{ width: mini, height: mini, borderRadius: miniPlate.radius, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+          <View key={it.key} style={{ width: mini, height: mini, borderRadius: miniPlate.radius, backgroundColor: theme.solid, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
             <MiniGlyph it={it} mini={mini} />
           </View>
         ))}
@@ -431,7 +431,7 @@ export function Dock({ onOpenDrawer }: { onOpenDrawer?: () => void }) {
     <View {...pan.panHandlers} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: insets.bottom + 10, alignItems: 'center' }}>
       {scrim && (
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { top: -28 }]}>
-          {SCRIM_STEPS.map((a, i) => <View key={i} style={{ flex: i === SCRIM_STEPS.length - 1 ? 6 : 1, backgroundColor: withAlpha(theme.bg, a) }} />)}
+          {SCRIM_STEPS.map((a, i) => <View key={i} style={{ flex: i === SCRIM_STEPS.length - 1 ? 6 : 1, backgroundColor: withAlpha(theme.solid, a) }} />)}
         </View>
       )}
       <Pressable onPress={() => { tap('light'); openDrawer(); }} accessibilityRole="button" accessibilityLabel="Abrir a gaveta de apps" hitSlop={{ top: 14, bottom: 6, left: 48, right: 48 }} style={{ paddingVertical: 4, marginBottom: 4 }}>

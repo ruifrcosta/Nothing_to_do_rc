@@ -1,1 +1,1 @@
-Mapas abertos, pesquisa de lugares e tempo.
+Mapas abertos, rotas inteligentes, voz e mapas sem rede.

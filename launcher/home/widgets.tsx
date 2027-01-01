@@ -220,7 +220,7 @@ export function useWidgetSurface(type: string, opts: WidgetOpts) {
     return surfaceFor(toHexColor(theme.card), alpha, look.under, inkPref, tr === null);
   }, [bg, inkPref, tr, look.under, look.wall, theme.card]);
   const patch = useMemo<Partial<Theme> | null>(() => {
-    if (bg === 'invertido') return { ink: theme.onInvert, muted: theme.onInvert, card: theme.invert, invert: theme.ink, onInvert: theme.bg, line: theme.muted };
+    if (bg === 'invertido') return { ink: theme.onInvert, muted: theme.onInvert, card: theme.invert, invert: theme.ink, onInvert: theme.solid, line: theme.muted };
     if (!surf) return null;
     const lightText = surf.ink === INK_LIGHT;
     return { card: surf.card, ink: surf.ink, muted: surf.muted, soft: surf.soft, line: surf.line, invert: surf.ink, onInvert: lightText ? INK_DARK : INK_LIGHT };
@@ -349,12 +349,12 @@ export function WidgetGrid({ page = 0, editing = false, scale = 1, clearSignal =
   const stepX = cell + gap;
   const stepY = cellH + gap;
   const look = useMemo<Look>(() => ({
-    under: wall.enabled && Platform.OS === 'android' ? underColor(wall, '#333333') : toHexColor(theme.bg === 'transparent' ? (theme.mode === 'dark' ? '#0A0A0A' : '#EEEEEB') : theme.bg),
+    under: wall.enabled && Platform.OS === 'android' ? underColor(wall, '#333333') : toHexColor(theme.solid === 'transparent' ? (theme.mode === 'dark' ? '#0A0A0A' : '#EEEEEB') : theme.solid),
     wall: wall.enabled && Platform.OS === 'android',
     transparency: prefs.widgetTransparency ?? null,
     ink: prefs.widgetInk ?? 'auto',
     blur: !!prefs.widgetBlur,
-  }), [wall, theme.bg, theme.mode, prefs.widgetTransparency, prefs.widgetInk, prefs.widgetBlur]);
+  }), [wall, theme.solid, theme.mode, prefs.widgetTransparency, prefs.widgetInk, prefs.widgetBlur]);
   const boxes = useMemo(() => resolve(layout, cols), [layout, cols]);
   const shown = preview ?? boxes;
   const rowsUsed = shown.reduce((m, b) => Math.max(m, b.y + b.h), 0);

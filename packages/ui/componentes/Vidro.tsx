@@ -16,7 +16,7 @@ export function Glass({ children, style, strong = false, invert = false, outside
   const { theme } = useTheme();
   const dark = invert ? theme.mode === 'light' : theme.mode === 'dark';
   // Sobre a imagem de fundo o tema do início tem fundo transparente: o vidro usa então a cor base do modo.
-  const raw = invert ? theme.invert : theme.bg;
+  const raw = invert ? theme.invert : theme.solid;
   const base = raw.startsWith('#') ? raw : dark ? '#111111' : '#FFFFFF';
   const outsideCtx = React.useContext(BlurOutside);
   const use = blurLigado() && !isReduced() && Platform.OS !== 'web' && (Platform.OS !== 'android' || outside || outsideCtx);

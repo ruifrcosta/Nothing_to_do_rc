@@ -51,7 +51,7 @@ export function Intro() {
     </View>
   );
   return (
-    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', opacity: fade }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.solid, alignItems: 'center', justifyContent: 'center', opacity: fade }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {marca && <Mira tamanho={16} style={{ position: 'absolute', top: 72, left: 32 }} />}
       {marca && <Mira tamanho={16} style={{ position: 'absolute', bottom: 72, right: 32 }} />}
       <Enquadrar tamanho={18} folga={24} style={{ alignItems: 'center' }}>

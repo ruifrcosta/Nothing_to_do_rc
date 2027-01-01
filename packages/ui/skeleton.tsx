@@ -26,7 +26,7 @@ export function AppSkeleton({ moduleId }: { moduleId: string | null }) {
   }, [pulse]);
   const bar = (w: number | `${number}%`, h = 12) => <View style={{ width: w, height: h, borderRadius: h / 2, backgroundColor: theme.line }} />;
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg, paddingTop: insets.top }} accessibilityLabel={m ? `A abrir ${m.title}` : 'A abrir'} accessible>
+    <View style={{ flex: 1, backgroundColor: theme.solid, paddingTop: insets.top }} accessibilityLabel={m ? `A abrir ${m.title}` : 'A abrir'} accessible>
       <View style={{ height: 60, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 }}>
         <View style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: theme.line }} />
       </View>

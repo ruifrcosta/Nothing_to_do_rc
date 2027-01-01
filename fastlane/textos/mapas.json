@@ -3,13 +3,13 @@
     "Navigation"
   ],
   "pt-PT": {
-    "curta": "Mapas abertos, pesquisa de lugares e tempo.",
-    "completa": "Mapas do OpenStreetMap, pesquisa de lugares e moradas, pontos de interesse perto de si e previsão do tempo.\n\nGuarde lugares favoritos e abra o percurso na app de navegação que preferir.\n\nA localização só é usada com a sua autorização, para o tempo e para os lugares perto de si."
+    "curta": "Mapas abertos, rotas inteligentes, voz e mapas sem rede.",
+    "completa": "Mapas do OpenStreetMap com o estilo FDAIE, nomes em português e ampliação até ao último pormenor disponível.\n\nRotas de carro, a pé e de bicicleta com até três alternativas, várias paragens com a ordem optimizada, evitar portagens, auto-estradas e ferries, e hora de chegada pela hora de partida.\n\nNavegação curva a curva com voz em português, faixas, limite de velocidade do OpenStreetMap e novo cálculo quando sai da rota. Partilhe a hora de chegada.\n\nMapas sem rede: descarregue Luanda, outras cidades ou a zona visível, com pesquisa e rotas no telefone.\n\nRelatos na estrada (acidente, obra, buraco, controlo de trânsito, inundação) e, se quiser, partilha da velocidade sem identidade para o trânsito de todos. Desligado por omissão.\n\nParagens de autocarro e de candongueiro do OpenStreetMap, satélite da NASA, relevo e lugares guardados em listas.\n\nA localização só é usada com a sua autorização."
   },
   "en-US": {
     "titulo": "NOTHING Maps",
-    "curta": "Open maps, place search and weather.",
-    "completa": "OpenStreetMap maps, search for places and addresses, points of interest near you and the weather forecast.\n\nSave favourite places and open directions in the navigation app you prefer.\n\nYour location is only used with your permission, for the weather and nearby places."
+    "curta": "Open maps, smart routes, voice guidance and offline maps.",
+    "completa": "OpenStreetMap maps in the FDAIE style, with Portuguese names and zoom down to the finest detail available.\n\nDriving, walking and cycling routes with up to three alternatives, multi-stop trips with optimised order, avoid tolls, motorways and ferries, and arrival time by departure time.\n\nTurn-by-turn navigation with Portuguese voice, lanes, OpenStreetMap speed limits and rerouting when you leave the route. Share your arrival time.\n\nOffline maps: download Luanda, other cities or the visible area, with on-device search and routing.\n\nRoad reports (crash, roadworks, pothole, traffic check, flooding) and optional anonymous speed sharing for everyone's traffic. Off by default.\n\nBus and shared taxi stops from OpenStreetMap, NASA satellite imagery, terrain and saved places in lists.\n\nYour location is only used with your permission."
   },
   "novidades": {
     "1.0.4": {
@@ -23,6 +23,10 @@
     "1.1.0": {
       "pt-PT": "Rotas a pé e de bicicleta, lugares guardados, e na ficha do lugar horário, telefone, site e abrir noutra app de mapas.",
       "en-US": "Walking and cycling routes, saved places, and opening hours, phone, website and open in another maps app on each place."
+    },
+    "2.0.0": {
+      "pt-PT": "Mapas 2.0: estilo FDAIE com nomes em português e ampliação até ao nível 24, rotas com alternativas e várias paragens, navegação por voz, mapas sem rede, relatos na estrada, partilha anónima da velocidade (desligada por omissão), satélite e relevo.",
+      "en-US": "Maps 2.0: FDAIE style with Portuguese names and zoom to level 24, routes with alternatives and multiple stops, voice navigation, offline maps, road reports, anonymous speed sharing (off by default), satellite and terrain."
     }
   }
 }

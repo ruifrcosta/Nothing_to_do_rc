@@ -1,7 +1,15 @@
-Mapas do OpenStreetMap, pesquisa de lugares e moradas, pontos de interesse perto de si e previsão do tempo.
+Mapas do OpenStreetMap com o estilo FDAIE, nomes em português e ampliação até ao último pormenor disponível.
 
-Guarde lugares favoritos e abra o percurso na app de navegação que preferir.
+Rotas de carro, a pé e de bicicleta com até três alternativas, várias paragens com a ordem optimizada, evitar portagens, auto-estradas e ferries, e hora de chegada pela hora de partida.
 
-A localização só é usada com a sua autorização, para o tempo e para os lugares perto de si.
+Navegação curva a curva com voz em português, faixas, limite de velocidade do OpenStreetMap e novo cálculo quando sai da rota. Partilhe a hora de chegada.
+
+Mapas sem rede: descarregue Luanda, outras cidades ou a zona visível, com pesquisa e rotas no telefone.
+
+Relatos na estrada (acidente, obra, buraco, controlo de trânsito, inundação) e, se quiser, partilha da velocidade sem identidade para o trânsito de todos. Desligado por omissão.
+
+Paragens de autocarro e de candongueiro do OpenStreetMap, satélite da NASA, relevo e lugares guardados em listas.
+
+A localização só é usada com a sua autorização.
 
 Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

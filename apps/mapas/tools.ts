@@ -1,9 +1,19 @@
-// Ferramentas do FDAIE nos Mapas: procurar um local, calcular a rota (carro, a pé ou bicicleta) e os lugares guardados.
-// Usam o OpenStreetMap (Nominatim, com a fila de um pedido por segundo da app) e o OSRM; os locais abrem dentro dos Mapas.
+// Ferramentas do FDAIE nos Mapas: procurar um local, rotas (simples e com opções), lugares guardados, mapas sem
+// rede e relatos na estrada. Usam o OpenStreetMap (Nominatim na fila de um pedido por segundo, Overpass), o OSRM da
+// FOSSGIS e os dados do telefone; os locais abrem dentro dos Mapas. Ids antigos mantidos.
 import { getPlace } from '@nothing/services/geo/location';
 import { registerTool, type ToolResult } from '@nothing/services/agente/tools';
-import { getSaved, nominatim, osrm, setSaved, type Hit } from './index';
-import { MODO_FRASE, alternarGuardado, estaGuardado, type Modo } from './logica';
+import { fmtDistancia, haversineM } from '@nothing/services/mapas/geo';
+import { etaDeDuracao, fmtHora, perfilPorOmissao } from '@nothing/services/mapas/eta';
+import { estimar, fmtBytes, niveisPorOmissao, planear, ZONAS } from '@nothing/services/mapas/offline';
+import { etiquetar, type Evitar } from '@nothing/services/mapas/rotas';
+import { activo, novoRelato, TIPOS_RELATO, type TipoRelato } from '@nothing/services/mapas/multidao';
+import { fold } from '@nothing/core/texto';
+import { guardados, relatos } from './estado';
+import { pacotes } from './offlineStore';
+import { calcularRotas, procurar, type Hit } from './rede';
+import { osrm } from './compat';
+import { MODO_FRASE, alternarGuardado, estaGuardado, fmtMin, type Modo } from './logica';
 
 const APP = 'maps';
 const ok = (text: string, data?: unknown): ToolResult => ({ ok: true, text, ...(data !== undefined ? { data } : {}) });
@@ -12,15 +22,9 @@ const fail = (text: string): ToolResult => ({ ok: false, text });
 const valid = (h: Hit | undefined | null): h is Hit => !!h && Number.isFinite(+h.lat) && Number.isFinite(+h.lon);
 const nameOf = (h: Hit) => h.name || h.display_name.split(',')[0];
 const addrOf = (h: Hit) => h.display_name.split(',').slice(1, 4).join(',').trim();
-const km = (d: number) => (d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1).replace('.', ',')} km`);
-const mins = (m: number) => (m < 60 ? `${Math.max(1, Math.round(m))} min` : `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`);
-function distanceKm(a: { lat: number; lon: number }, lat: number, lon: number) {
-  const R = 6371, dLat = ((lat - a.lat) * Math.PI) / 180, dLon = ((lon - a.lon) * Math.PI) / 180;
-  const x = Math.sin(dLat / 2) ** 2 + Math.cos((a.lat * Math.PI) / 180) * Math.cos((lat * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(x));
-}
 const modoDe = (v: unknown): Modo => { const t = String(v ?? '').toLowerCase(); return /p[eé]|andar|caminh/.test(t) ? 'pe' : /bici/.test(t) ? 'bicicleta' : 'carro'; };
 const openOf = (h: Hit) => ({ module: APP, screen: 'place', params: { hit: h } });
+const SEM_REDE = 'O OpenStreetMap não respondeu. Verifique a ligação à Internet.';
 
 registerTool({
   name: 'mapas.local.procurar',
@@ -35,11 +39,11 @@ registerTool({
     if (!q) return fail('Indique o lugar.');
     const me = await getPlace().catch(() => null);
     let hits: Hit[];
-    try { hits = (await nominatim(q, me ?? undefined)).filter(valid).slice(0, 6); } catch { return fail('O OpenStreetMap não respondeu. Verifique a ligação à Internet.'); }
+    try { hits = (await procurar(q, me ?? undefined)).filter(valid).slice(0, 6); } catch { return fail(SEM_REDE); }
     if (!hits.length) return ok(`Não encontrei "${q}" no mapa.`, { locais: [] });
     const list = hits.map((h) => ({
       nome: nameOf(h), morada: addrOf(h), lat: +h.lat, lon: +h.lon,
-      distancia: me && !me.approximate ? km(distanceKm(me, +h.lat, +h.lon)) : null, open: openOf(h),
+      distancia: me && !me.approximate ? fmtDistancia(haversineM(me, { lat: +h.lat, lon: +h.lon })) : null, open: openOf(h),
     }));
     return ok(`${list.length} locais: ${list.map((l) => `${l.nome}${l.distancia ? ` (${l.distancia})` : ''}`).join('; ')}.`, { locais: list });
   },
@@ -60,13 +64,51 @@ registerTool({
     const me = await getPlace().catch(() => null);
     if (!me || me.approximate) return fail('Sem a localização exacta do telefone não consigo calcular a rota. Abra os Mapas e autorize a localização.');
     let hit: Hit | undefined;
-    try { hit = (await nominatim(q, me)).find(valid); } catch { return fail('O OpenStreetMap não respondeu. Verifique a ligação à Internet.'); }
+    try { hit = (await procurar(q, me)).find(valid); } catch { return fail(SEM_REDE); }
     if (!hit) return fail(`Não encontrei "${q}" no mapa.`);
     let r: Awaited<ReturnType<typeof osrm>>;
     const modo = modoDe(a.modo);
     try { r = await osrm(me, { lat: +hit.lat, lon: +hit.lon }, modo); } catch { return fail('O serviço de rotas não respondeu. Tente de novo.'); }
     if (!r) return fail(`Não há rota ${MODO_FRASE[modo]} até ${nameOf(hit)}.`);
-    return ok(`Até ${nameOf(hit)}: ${km(r.km)}, cerca de ${mins(r.min)} ${MODO_FRASE[modo]}.`, { destino: nameOf(hit), morada: addrOf(hit), modo, km: Math.round(r.km * 10) / 10, minutos: Math.round(r.min), open: openOf(hit) });
+    return ok(`Até ${nameOf(hit)}: ${fmtDistancia(r.km * 1000)}, cerca de ${fmtMin(r.min)} ${MODO_FRASE[modo]}.`, { destino: nameOf(hit), morada: addrOf(hit), modo, km: Math.round(r.km * 10) / 10, minutos: Math.round(r.min), open: openOf(hit) });
+  },
+});
+
+registerTool({
+  name: 'mapas.rota.planear',
+  app: APP,
+  description: 'Até três rotas para um lugar, com tempo pela hora de partida e hora de chegada; evita portagens, auto-estradas ou ferries.',
+  params: {
+    destino: { type: 'string', description: 'Lugar ou morada de destino.', required: true },
+    modo: { type: 'string', description: 'carro (por omissão), a pé ou bicicleta.' },
+    evitarPortagens: { type: 'boolean', description: 'Evitar portagens (carro).' },
+    evitarAutoestradas: { type: 'boolean', description: 'Evitar auto-estradas (carro).' },
+    evitarFerries: { type: 'boolean', description: 'Evitar ferries.' },
+    partidaMinutos: { type: 'number', description: 'Partida daqui a quantos minutos (0 é agora).' },
+  },
+  risk: 'read',
+  run: async (a) => {
+    const q = String(a.destino ?? '').trim();
+    if (!q) return fail('Indique o destino.');
+    const me = await getPlace().catch(() => null);
+    if (!me || me.approximate) return fail('Sem a localização exacta do telefone não consigo calcular a rota. Abra os Mapas e autorize a localização.');
+    let hit: Hit | undefined;
+    try { hit = (await procurar(q, me)).find(valid); } catch { return fail(SEM_REDE); }
+    if (!hit) return fail(`Não encontrei "${q}" no mapa.`);
+    const modo = modoDe(a.modo);
+    const evitar: Evitar = { portagens: a.evitarPortagens === true, autoestradas: a.evitarAutoestradas === true, ferries: a.evitarFerries === true };
+    let res: Awaited<ReturnType<typeof calcularRotas>>;
+    try { res = await calcularRotas(modo, [me, { lat: +hit.lat, lon: +hit.lon }], evitar); } catch { return fail('O serviço de rotas não respondeu. Tente de novo.'); }
+    if (!res.rotas.length) return fail(`Não há rota ${MODO_FRASE[modo]} até ${nameOf(hit)}.`);
+    const partida = Date.now() + Math.max(0, Number(a.partidaMinutos) || 0) * 60_000;
+    const perfil = perfilPorOmissao();
+    const nomes = etiquetar(res.rotas);
+    const alt = res.rotas.map((r, i) => {
+      const s = modo === 'carro' ? etaDeDuracao(r.segundos, partida, perfil) : r.segundos;
+      return { nome: nomes[i], minutos: Math.round(s / 60), distancia: fmtDistancia(r.metros), chegada: fmtHora(partida + s * 1000), por: r.resumo };
+    });
+    const nota = res.evitarNaoAplicado ? ' O servidor não aplicou todos os evitamentos pedidos.' : '';
+    return ok(`Até ${nameOf(hit)} ${MODO_FRASE[modo]}: ${alt.map((x) => `${x.nome}, ${fmtMin(x.minutos)}, ${x.distancia}, chegada às ${x.chegada}`).join('; ')}.${nota}`, { destino: nameOf(hit), modo, alternativas: alt, open: openOf(hit) });
   },
 });
 
@@ -77,9 +119,9 @@ registerTool({
   params: {},
   risk: 'read',
   run: async () => {
-    const list = await getSaved();
+    const list = await guardados.ler();
     if (!list.length) return ok('Ainda não há lugares guardados nos Mapas.', { lugares: [] });
-    const top = list.slice(0, 20).map((g) => ({ nome: g.name, morada: g.addr, lat: g.lat, lon: g.lon }));
+    const top = list.slice(0, 20).map((g) => ({ nome: g.name, morada: g.addr, lista: g.lista ?? 'Favoritos', lat: g.lat, lon: g.lon }));
     return ok(`${list.length} lugares guardados: ${top.map((g) => g.nome).join('; ')}.`, { lugares: top });
   },
 });
@@ -97,11 +139,70 @@ registerTool({
     if (!q) return fail('Indique o lugar.');
     const me = await getPlace().catch(() => null);
     let hit: Hit | undefined;
-    try { hit = (await nominatim(q, me ?? undefined)).find(valid); } catch { return fail('O OpenStreetMap não respondeu. Verifique a ligação à Internet.'); }
+    try { hit = (await procurar(q, me ?? undefined)).find(valid); } catch { return fail(SEM_REDE); }
     if (!hit) return fail(`Não encontrei "${q}" no mapa.`);
-    const before = await getSaved();
+    const before = await guardados.ler();
     if (estaGuardado(before, +hit.lat, +hit.lon)) return ok(`${nameOf(hit)} já está nos guardados.`, { lugar: nameOf(hit), open: openOf(hit) });
-    setSaved(alternarGuardado(before, { name: nameOf(hit), addr: addrOf(hit), lat: +hit.lat, lon: +hit.lon }));
-    return { ok: true, text: `${nameOf(hit)} guardado nos Mapas.`, data: { lugar: nameOf(hit), morada: addrOf(hit), open: openOf(hit) }, undo: async () => { setSaved(before); } };
+    guardados.escrever(alternarGuardado(before, { name: nameOf(hit), addr: addrOf(hit), lat: +hit.lat, lon: +hit.lon }));
+    return { ok: true, text: `${nameOf(hit)} guardado nos Mapas.`, data: { lugar: nameOf(hit), morada: addrOf(hit), open: openOf(hit) }, undo: async () => { guardados.escrever(before); } };
+  },
+});
+
+registerTool({
+  name: 'mapas.offline.pacotes',
+  app: APP,
+  description: 'Mapas sem rede: zonas guardadas e tamanho estimado de uma zona, como Luanda. A descarga começa na app, com um toque da pessoa.',
+  params: {
+    zona: { type: 'string', description: 'Zona a estimar, por exemplo "Luanda", "Kilamba", "Benguela".' },
+  },
+  risk: 'read',
+  run: async (a) => {
+    const lista = await pacotes.ler();
+    const guardadas = lista.map((p) => ({ nome: p.nome, pronto: p.partesFeitas >= p.partesTotal, tamanho: fmtBytes(p.bytes), comRotas: p.comRotas }));
+    const z = String(a.zona ?? '').trim();
+    const zona = z ? ZONAS.find((x) => fold(x.nome).includes(fold(z)) || fold(x.id).includes(fold(z))) : undefined;
+    const open = { module: APP, screen: 'offline', params: zona ? { caixa: zona.caixa } : {} };
+    if (zona) {
+      const [z0, z1] = niveisPorOmissao(zona.caixa);
+      const e = estimar(zona.caixa, z0, z1);
+      const partes = planear(zona.caixa, z0, z1).length;
+      return ok(`${zona.nome}: cerca de ${fmtBytes(e.bytes)} em ${partes} ${partes === 1 ? 'parte' : 'partes'}, até ao nível ${z1}. Abra os Mapas sem rede para descarregar.`, { zona: zona.nome, bytes: e.bytes, partes, guardadas, open });
+    }
+    if (!guardadas.length) return ok('Ainda não há mapas sem rede. Posso estimar uma zona, por exemplo Luanda.', { guardadas, zonas: ZONAS.map((x) => x.nome), open });
+    return ok(`Mapas sem rede: ${guardadas.map((g) => `${g.nome} (${g.pronto ? g.tamanho : 'a meio'})`).join('; ')}.`, { guardadas, open });
+  },
+});
+
+const tipoDe = (v: unknown): TipoRelato | null => {
+  const t = fold(String(v ?? ''));
+  if (/acident|choque|colis/.test(t)) return 'acidente';
+  if (/obra/.test(t)) return 'obra';
+  if (/buraco|cratera/.test(t)) return 'buraco';
+  if (/controlo|operacao|fiscaliza/.test(t)) return 'controlo';
+  if (/inunda|alag|agua/.test(t)) return 'inundacao';
+  if (/parad|engarraf|transito/.test(t)) return 'parado';
+  if (/perigo|objecto|animal/.test(t)) return 'perigo';
+  return null;
+};
+
+registerTool({
+  name: 'mapas.relato.criar',
+  app: APP,
+  description: 'Relata um problema na estrada onde a pessoa está: acidente, obra, buraco, controlo de trânsito, inundação, trânsito parado ou perigo.',
+  params: {
+    tipo: { type: 'string', description: 'acidente, obra, buraco, controlo de trânsito, inundação, trânsito parado ou perigo.', required: true },
+  },
+  risk: 'write',
+  run: async (a) => {
+    const tipo = tipoDe(a.tipo);
+    if (!tipo) return fail(`Tipos possíveis: ${TIPOS_RELATO.map((t) => t.nome.toLowerCase()).join(', ')}.`);
+    const me = await getPlace().catch(() => null);
+    if (!me || me.approximate) return fail('Preciso da localização exacta do telefone para marcar o sítio. Abra os Mapas e autorize a localização.');
+    const antes = await relatos.ler();
+    const r = novoRelato(tipo, me);
+    relatos.escrever([r, ...antes].filter((x) => activo(x)).slice(0, 300));
+    const nome = TIPOS_RELATO.find((t) => t.id === tipo)!.nome;
+    const horas = Math.max(1, Math.round((r.expira - r.criado) / 3600_000));
+    return { ok: true, text: `${nome} relatado aqui. Fica no mapa durante ${horas} h ou até deixar de estar.`, data: { tipo, lat: r.lat, lon: r.lon }, undo: async () => { relatos.escrever(antes); } };
   },
 });

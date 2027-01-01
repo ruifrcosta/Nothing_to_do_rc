@@ -12,6 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from marca_svg import (TH, W, barras, cantos, cartao, etiqueta, grelha, matriz, mira, quebrar, svg, texto,  # noqa: E402
                        titulo, tw)
+from diagramas import agente, arquitectura, camadas, roteiro  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parents[2]
 
@@ -38,6 +39,8 @@ GRUPOS = [
 ]
 N_TEMAS = 46
 N_FUNDOS = 10
+# Testes automáticos (npm test -- --ci): 2067 a 01/01/2027. A imagem mostra o patamar, para não envelhecer a cada teste.
+N_TESTES = '2000+'
 
 
 def hero(t, k):
@@ -79,8 +82,8 @@ def botao(t, k):
 
 
 def numeros(t, k):
-    itens = [(str(len(APPS)), 'apps, cada uma com versão própria'), (str(N_TEMAS), 'temas completos'),
-             (str(N_FUNDOS), 'fundos gerados no telefone'), ('MIT', 'licença do código')]
+    itens = [(str(len(APPS)), 'apps, cada uma com versão própria'), (N_TESTES, 'testes automáticos'),
+             (str(N_TEMAS), 'temas completos'), ('MIT', 'licença do código')]
     gap = 16
     cw = (W - 3 * gap) / 4
     h = 176
@@ -93,7 +96,7 @@ def numeros(t, k):
             b.append(etiqueta(x + 28, 134 + j * 20, ln, t, tamanho=13))
         if i == 0:
             b.append(cantos(x + 10, 10, cw - 20, h - 20, 14, t['red'], 2))
-    return svg(W, h, ''.join(b), 'dm', f'{len(APPS)} apps, {N_TEMAS} temas, {N_FUNDOS} fundos gerados, licença MIT')
+    return svg(W, h, ''.join(b), 'dm', f'{len(APPS)} apps, mais de 2000 testes automáticos, {N_TEMAS} temas, licença MIT')
 
 
 PASSOS = [('Descarregar', 'No telefone, toque em Descarregar APK ou use o Obtainium.'),
@@ -220,8 +223,23 @@ def logo(t, k):
     return svg(s, s, ''.join(b), 'd', 'Logótipo do FDAIE OS: a palavra FDAIE e as três barras vermelhas')
 
 
-SECCOES = [('instalar', 'Instalar'), ('apps', 'Apps'), ('destaques', 'Destaques'), ('principios', 'Princípios'),
-           ('aparelhos', 'Aparelhos'), ('documentacao', 'Documentação')]
+SECCOES = [('conceito', 'Conceito'), ('distingue', 'O que o distingue'), ('estado', 'Estado actual'), ('apps', 'Apps'),
+           ('arquitectura', 'Arquitectura'), ('dependencias', 'Dependências'), ('backend', 'Backend'),
+           ('distribuicao', 'Distribuição'), ('problemas', 'Problemas conhecidos'), ('roteiro', 'Roteiro'),
+           ('desenvolvimento', 'Desenvolvimento')]
+
+# Roteiro por horizonte (docs/ROTEIRO.md tem o detalhe de cada linha).
+HORIZONTES = [
+    ('Próximas semanas', ['Chave de assinatura própria e APK de lançamento', 'Aplicar as migrações 006 a 013 e publicar '
+                          'as funções em falta', 'Correr os planos de teste no Samsung e no Huawei',
+                          'Decidir o nome público: FDAIE ou NOTHING', 'Registo na verificação de programadores Android']),
+    ('Próximos meses', ['Primeiras lojas: APKPure, Uptodown, AppGallery, F-Droid próprio', 'Play Store com '
+                        'NOTHING_CANAL=play e teste fechado', 'Sincronização cifrada ponta a ponta',
+                        'Letra FDAIE no teclado nativo', 'Apps no iPhone: fase 1 com EAS Build']),
+    ('Longo prazo', ['FDAIE OS: ROM LineageOS no Pixel 8a', 'IA do FDAIE como serviço do sistema',
+                     'Tablet com ecrã inicial em dois painéis', 'Computador: FDAIE Estação',
+                     'Hardware próprio com fabricante contratado']),
+]
 
 
 def main(out):
@@ -234,8 +252,16 @@ def main(out):
         for nome, fn in [('hero', hero), ('botao', botao), ('numeros', numeros), ('passos', passos), ('apps', apps),
                          ('destaques', destaques), ('principios', principios), ('logo', logo)]:
             (out / f'{nome}-{k}.svg').write_text(fn(t, k), encoding='utf-8')
+        for nome, fn in [('arquitectura', lambda tt: arquitectura(tt, APPS)), ('camadas', camadas), ('agente', agente),
+                         ('roteiro', lambda tt: roteiro(tt, HORIZONTES))]:
+            (out / f'{nome}-{k}.svg').write_text(fn(t), encoding='utf-8')
         for i, (slug, s) in enumerate(SECCOES, 1):
             (out / f'titulo-{slug}-{k}.svg').write_text(titulo(t, i, s), encoding='utf-8')
+    # Títulos de secções que já não existem saem, para a pasta ter só o que o README usa.
+    validos = {f'titulo-{slug}-{k}.svg' for slug, _ in SECCOES for k in TH}
+    for velho in out.glob('titulo-*.svg'):
+        if velho.name not in validos:
+            velho.unlink()
     print(f'{len(list(out.glob("*.svg")))} imagens em {out}')
 
 

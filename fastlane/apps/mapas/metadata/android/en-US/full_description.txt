@@ -1,7 +1,15 @@
-OpenStreetMap maps, search for places and addresses, points of interest near you and the weather forecast.
+OpenStreetMap maps in the FDAIE style, with Portuguese names and zoom down to the finest detail available.
 
-Save favourite places and open directions in the navigation app you prefer.
+Driving, walking and cycling routes with up to three alternatives, multi-stop trips with optimised order, avoid tolls, motorways and ferries, and arrival time by departure time.
 
-Your location is only used with your permission, for the weather and nearby places.
+Turn-by-turn navigation with Portuguese voice, lanes, OpenStreetMap speed limits and rerouting when you leave the route. Share your arrival time.
+
+Offline maps: download Luanda, other cities or the visible area, with on-device search and routing.
+
+Road reports (crash, roadworks, pothole, traffic check, flooding) and optional anonymous speed sharing for everyone's traffic. Off by default.
+
+Bus and shared taxi stops from OpenStreetMap, NASA satellite imagery, terrain and saved places in lists.
+
+Your location is only used with your permission.
 
 Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

@@ -257,7 +257,7 @@ export function VoiceMode({ ask, stop, bind, onClose, onKeyboard, onSettings, fi
   const orb = Math.min(width * 0.68, height * 0.36, 300);
   return (
     <Modal visible animationType="fade" onRequestClose={close} statusBarTranslucent>
-      <View style={{ flex: 1, backgroundColor: theme.bg, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }}>
+      <View style={{ flex: 1, backgroundColor: theme.solid, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 }}>
           <IconButton label="Fechar o modo de voz" onPress={close}>
             <View style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>

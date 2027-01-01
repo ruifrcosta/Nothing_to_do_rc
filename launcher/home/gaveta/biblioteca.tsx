@@ -259,7 +259,7 @@ export function CategoriaAberta({ m, onFechar, accoes, podeGerir }: { m: Mosaico
     </View>
   ), [rowH, pad, icon, cell, labels, labelSize]);
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }]}
+    <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.solid, opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }]}
       accessibilityViewIsModal>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 8 }}>
         <IconButton label="Voltar às categorias" haptic="select" onPress={onFechar}><BackGlyph color={theme.ink} /></IconButton>
