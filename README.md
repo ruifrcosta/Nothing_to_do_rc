@@ -1,24 +1,24 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/logo-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/logo-claro.svg">
-  <img src=".github/readme/logo-escuro.svg" alt="FDAIE OS: a palavra FDAIE e as três barras vermelhas" width="96">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/logo-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/logo-claro.png">
+  <img src=".github/readme/logo-escuro.png" alt="FDAIE OS: a palavra FDAIE e as três barras vermelhas" width="96">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/hero-pt-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/hero-pt-claro.svg">
-  <img src=".github/readme/hero-pt-escuro.svg" alt="FDAIE OS. Ecrã inicial para Android, 27 apps e o agente FDAIE, tudo no telefone. Sem publicidade, com os dados no aparelho." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/hero-pt-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/hero-pt-claro.png">
+  <img src=".github/readme/hero-pt-escuro.png" alt="FDAIE OS. Ecrã inicial para Android, 27 apps e o agente FDAIE, tudo no telefone. Sem publicidade, com os dados no aparelho." width="100%">
 </picture>
 
 <br>
 
 <a href="https://github.com/ruifrcosta/FDEAI-Distribuition/releases/latest">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/botao-pt-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/botao-pt-claro.svg">
-  <img src=".github/readme/botao-pt-escuro.svg" alt="Descarregar o FDAIE OS, versão mais recente" width="420">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/botao-pt-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/botao-pt-claro.png">
+  <img src=".github/readme/botao-pt-escuro.png" alt="Descarregar o FDAIE OS, versão mais recente" width="420">
 </picture>
 </a>
 
@@ -27,9 +27,9 @@
 </div>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/numeros-pt-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/numeros-pt-claro.svg">
-  <img src=".github/readme/numeros-pt-escuro.svg" alt="27 apps, também como APK próprio. 46 temas completos. Português e inglês. Android 8.0 ou superior." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/numeros-pt-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/numeros-pt-claro.png">
+  <img src=".github/readme/numeros-pt-escuro.png" alt="27 apps, também como APK próprio. 46 temas completos. Português e inglês. Android 8.0 ou superior." width="100%">
 </picture>
 
 **O seu Android, organizado e privado.** O FDAIE OS dá ao telefone um ecrã inicial novo, 27 apps para o dia a dia e o FDAIE, um agente que percebe o que pede e trata do assunto dentro das apps, sem enviar a conversa para a nuvem. Sem publicidade, sem conta obrigatória e com os seus dados no aparelho.
@@ -37,9 +37,9 @@
 <a name="recebe"></a>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-pt-recebe-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-pt-recebe-claro.svg">
-  <img src=".github/readme/titulo-pt-recebe-escuro.svg" alt="01 O que recebe" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-pt-recebe-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-pt-recebe-claro.png">
+  <img src=".github/readme/titulo-pt-recebe-escuro.png" alt="01 O que recebe" width="100%">
 </picture>
 
 - **Um ecrã inicial completo.** Relógio, agenda, música, tarefas e o agente num só ecrã, com as suas apps de sempre ao lado das apps FDAIE.
@@ -50,9 +50,9 @@
 <a name="ecras"></a>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-pt-ecras-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-pt-ecras-claro.svg">
-  <img src=".github/readme/titulo-pt-ecras-escuro.svg" alt="02 Ecrãs" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-pt-ecras-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-pt-ecras-claro.png">
+  <img src=".github/readme/titulo-pt-ecras-escuro.png" alt="02 Ecrãs" width="100%">
 </picture>
 
 <table>
@@ -89,15 +89,15 @@
 <a name="apps"></a>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-pt-apps-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-pt-apps-claro.svg">
-  <img src=".github/readme/titulo-pt-apps-escuro.svg" alt="03 Apps" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-pt-apps-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-pt-apps-claro.png">
+  <img src=".github/readme/titulo-pt-apps-escuro.png" alt="03 Apps" width="100%">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/apps-pt-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/apps-pt-claro.svg">
-  <img src=".github/readme/apps-pt-escuro.svg" alt="As 27 apps do FDAIE OS, em seis grupos" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/apps-pt-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/apps-pt-claro.png">
+  <img src=".github/readme/apps-pt-escuro.png" alt="As 27 apps do FDAIE OS, em seis grupos" width="100%">
 </picture>
 
 <details>
@@ -142,15 +142,15 @@ As Conversas ainda não têm cifra ponta a ponta activa; a app avisa em cada con
 <a name="porque"></a>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-pt-porque-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-pt-porque-claro.svg">
-  <img src=".github/readme/titulo-pt-porque-escuro.svg" alt="04 Porquê FDAIE" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-pt-porque-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-pt-porque-claro.png">
+  <img src=".github/readme/titulo-pt-porque-escuro.png" alt="04 Porquê FDAIE" width="100%">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/destaques-pt-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/destaques-pt-claro.svg">
-  <img src=".github/readme/destaques-pt-escuro.svg" alt="Agente no telefone, pede antes de agir, privado por omissão, funciona sem rede, uma só identidade, Personalizar, apps que vivem sozinhas, actualizações na app." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/destaques-pt-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/destaques-pt-claro.png">
+  <img src=".github/readme/destaques-pt-escuro.png" alt="Agente no telefone, pede antes de agir, privado por omissão, funciona sem rede, uma só identidade, Personalizar, apps que vivem sozinhas, actualizações na app." width="100%">
 </picture>
 
 - **Privado por omissão.** A opção Manter tudo neste aparelho vem ligada. Não há publicidade nem rastreadores de terceiros, e os relatórios de erros só seguem com a sua autorização.
@@ -162,15 +162,15 @@ As Conversas ainda não têm cifra ponta a ponta activa; a app avisa em cada con
 <a name="instalar"></a>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-pt-instalar-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-pt-instalar-claro.svg">
-  <img src=".github/readme/titulo-pt-instalar-escuro.svg" alt="05 Instalar e actualizar" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-pt-instalar-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-pt-instalar-claro.png">
+  <img src=".github/readme/titulo-pt-instalar-escuro.png" alt="05 Instalar e actualizar" width="100%">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/passos-pt-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/passos-pt-claro.svg">
-  <img src=".github/readme/passos-pt-escuro.svg" alt="Instalar em quatro passos: descarregar, permitir, instalar, escolher como ecrã inicial." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/passos-pt-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/passos-pt-claro.png">
+  <img src=".github/readme/passos-pt-escuro.png" alt="Instalar em quatro passos: descarregar, permitir, instalar, escolher como ecrã inicial." width="100%">
 </picture>
 
 1. No telefone, abra a [versão mais recente](https://github.com/ruifrcosta/FDEAI-Distribuition/releases/latest) e descarregue o APK do launcher, `fdaie-launcher.apk`. As versões anteriores usam outro nome, indicado em [Verificar os ficheiros](VERIFY.md#nomes).
@@ -185,9 +185,9 @@ Instale só ficheiros descarregados desta página. Não instale APKs do FDAIE re
 <a name="suporte"></a>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-pt-suporte-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-pt-suporte-claro.svg">
-  <img src=".github/readme/titulo-pt-suporte-escuro.svg" alt="06 Suporte" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-pt-suporte-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-pt-suporte-claro.png">
+  <img src=".github/readme/titulo-pt-suporte-escuro.png" alt="06 Suporte" width="100%">
 </picture>
 
 - **Compatibilidade:** Android 8.0 ou superior. Marcas, modelos e relógios em [COMPATIBILITY.md](COMPATIBILITY.md).
@@ -205,18 +205,18 @@ Para técnicos: [verificar os ficheiros](VERIFY.md).
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/hero-en-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/hero-en-claro.svg">
-  <img src=".github/readme/hero-en-escuro.svg" alt="FDAIE OS. An Android home screen, 27 apps and the FDAIE agent, all on the phone. No ads, with your data on the device." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/hero-en-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/hero-en-claro.png">
+  <img src=".github/readme/hero-en-escuro.png" alt="FDAIE OS. An Android home screen, 27 apps and the FDAIE agent, all on the phone. No ads, with your data on the device." width="100%">
 </picture>
 
 <br>
 
 <a href="https://github.com/ruifrcosta/FDEAI-Distribuition/releases/latest">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/botao-en-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/botao-en-claro.svg">
-  <img src=".github/readme/botao-en-escuro.svg" alt="Download FDAIE OS, latest version" width="420">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/botao-en-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/botao-en-claro.png">
+  <img src=".github/readme/botao-en-escuro.png" alt="Download FDAIE OS, latest version" width="420">
 </picture>
 </a>
 
@@ -225,9 +225,9 @@ Para técnicos: [verificar os ficheiros](VERIFY.md).
 </div>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/numeros-en-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/numeros-en-claro.svg">
-  <img src=".github/readme/numeros-en-escuro.svg" alt="27 apps, also as their own APK. 46 complete themes. Portuguese and English. Android 8.0 or later." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/numeros-en-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/numeros-en-claro.png">
+  <img src=".github/readme/numeros-en-escuro.png" alt="27 apps, also as their own APK. 46 complete themes. Portuguese and English. Android 8.0 or later." width="100%">
 </picture>
 
 **Your Android, organised and private.** FDAIE OS gives your phone a new home screen, 27 everyday apps and FDAIE, an agent that understands what you ask and handles it inside the apps, without sending the conversation to the cloud. No ads, no required account, and your data stays on the device.
@@ -235,9 +235,9 @@ Para técnicos: [verificar os ficheiros](VERIFY.md).
 <a name="en-get"></a>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-en-recebe-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-en-recebe-claro.svg">
-  <img src=".github/readme/titulo-en-recebe-escuro.svg" alt="01 What you get" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-en-recebe-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-en-recebe-claro.png">
+  <img src=".github/readme/titulo-en-recebe-escuro.png" alt="01 What you get" width="100%">
 </picture>
 
 - **A complete home screen.** Clock, calendar, music, tasks and the agent on one screen, with your usual apps next to the FDAIE apps.
@@ -248,9 +248,9 @@ Para técnicos: [verificar os ficheiros](VERIFY.md).
 <a name="en-screens"></a>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-en-ecras-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-en-ecras-claro.svg">
-  <img src=".github/readme/titulo-en-ecras-escuro.svg" alt="02 Screens" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-en-ecras-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-en-ecras-claro.png">
+  <img src=".github/readme/titulo-en-ecras-escuro.png" alt="02 Screens" width="100%">
 </picture>
 
 <table>
@@ -287,15 +287,15 @@ Para técnicos: [verificar os ficheiros](VERIFY.md).
 <a name="en-apps"></a>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-en-apps-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-en-apps-claro.svg">
-  <img src=".github/readme/titulo-en-apps-escuro.svg" alt="03 Apps" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-en-apps-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-en-apps-claro.png">
+  <img src=".github/readme/titulo-en-apps-escuro.png" alt="03 Apps" width="100%">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/apps-en-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/apps-en-claro.svg">
-  <img src=".github/readme/apps-en-escuro.svg" alt="The 27 FDAIE OS apps, in six groups" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/apps-en-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/apps-en-claro.png">
+  <img src=".github/readme/apps-en-escuro.png" alt="The 27 FDAIE OS apps, in six groups" width="100%">
 </picture>
 
 <details>
@@ -342,15 +342,15 @@ End-to-end encryption in Conversas is not active yet; the app says so in every c
 <a name="en-why"></a>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-en-porque-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-en-porque-claro.svg">
-  <img src=".github/readme/titulo-en-porque-escuro.svg" alt="04 Why FDAIE" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-en-porque-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-en-porque-claro.png">
+  <img src=".github/readme/titulo-en-porque-escuro.png" alt="04 Why FDAIE" width="100%">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/destaques-en-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/destaques-en-claro.svg">
-  <img src=".github/readme/destaques-en-escuro.svg" alt="On-device agent, asks before acting, private by default, works offline, one identity, Customise, apps that stand alone, updates in the app." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/destaques-en-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/destaques-en-claro.png">
+  <img src=".github/readme/destaques-en-escuro.png" alt="On-device agent, asks before acting, private by default, works offline, one identity, Customise, apps that stand alone, updates in the app." width="100%">
 </picture>
 
 - **Private by default.** Keep everything on this device is on by default. There are no ads and no third-party trackers, and error reports are only sent with your consent.
@@ -362,15 +362,15 @@ End-to-end encryption in Conversas is not active yet; the app says so in every c
 <a name="en-install"></a>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-en-instalar-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-en-instalar-claro.svg">
-  <img src=".github/readme/titulo-en-instalar-escuro.svg" alt="05 Install and update" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-en-instalar-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-en-instalar-claro.png">
+  <img src=".github/readme/titulo-en-instalar-escuro.png" alt="05 Install and update" width="100%">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/passos-en-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/passos-en-claro.svg">
-  <img src=".github/readme/passos-en-escuro.svg" alt="Install in four steps: download, allow, install, choose as home screen." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/passos-en-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/passos-en-claro.png">
+  <img src=".github/readme/passos-en-escuro.png" alt="Install in four steps: download, allow, install, choose as home screen." width="100%">
 </picture>
 
 1. On the phone, open the [latest release](https://github.com/ruifrcosta/FDEAI-Distribuition/releases/latest) and download the launcher APK, `fdaie-launcher.apk`. Earlier versions use another name, listed in [Verify the files](VERIFY.md#en-names).
@@ -385,9 +385,9 @@ Only install files downloaded from this page. Do not install FDAIE APKs received
 <a name="en-support"></a>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-en-suporte-escuro.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-en-suporte-claro.svg">
-  <img src=".github/readme/titulo-en-suporte-escuro.svg" alt="06 Support" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/titulo-en-suporte-escuro.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/titulo-en-suporte-claro.png">
+  <img src=".github/readme/titulo-en-suporte-escuro.png" alt="06 Support" width="100%">
 </picture>
 
 - **Compatibility:** Android 8.0 or later. Brands, models and watches in [COMPATIBILITY.md](COMPATIBILITY.md).
