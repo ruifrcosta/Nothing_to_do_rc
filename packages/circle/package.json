@@ -1,0 +1,6 @@
+{
+  "name": "@nothing/circle",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FDAIE Circle: device identity, Noise pairing and sessions, signed circle log, epoch keys and recovery. Pure TypeScript over audited primitives (docs/ecosystem/CRYPTOGRAPHIC-PROTOCOL.md)."
+}

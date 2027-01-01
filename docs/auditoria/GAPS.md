@@ -102,6 +102,8 @@ Two defects undermine every phase and should be fixed first:
 
 Each row is a recommendation with reasons. None is implemented.
 
+Update 2027-01-01: D1 and D2 are implemented in `packages/circle` and recorded in [docs/ecosystem/ARCHITECTURE-DECISIONS.md](../ecosystem/ARCHITECTURE-DECISIONS.md) (ADR-C1, ADR-C3). D1 was corrected there: the 6 digits are derived with a commitment, because digits taken directly from the XX handshake hash can be ground by a man in the middle.
+
 | ID | Decision | Options | Recommendation | Reasons |
 |---|---|---|---|---|
 | D1 | Device pairing handshake | Current TOFU key in `device_keys` plus safety number; the ad hoc QR scheme in `ECOSSISTEMA.md` 4.3; Noise XX; Noise IK; Noise XXpsk3 with the QR secret as PSK | **Noise XXpsk3** for first pairing (QR carries a one-time 32-byte PSK and the responder's static key fingerprint), then **Noise KK** between already paired devices | XX needs no prior knowledge of the peer's static key, hides the initiator's identity and gives mutual authentication; the PSK binds the session to whoever saw the QR, which replaces the 6-digit comparison as the primary check (keep the digits as a second check). IK gives 0-RTT but requires the initiator to know the responder's static key in advance and its first message is replayable, so it adds little over KK once devices are paired. Use a reviewed implementation: `@noble/curves`, `@noble/ciphers`, `@noble/hashes` in TypeScript (MIT, with published third-party audits; confirm current audit status before adopting) and `snow` in Rust for the desktop. |

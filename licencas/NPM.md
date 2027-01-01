@@ -2,7 +2,7 @@
 
 Gerado por `node scripts/avisos-npm.mjs`. Não editar à mão.
 
-550 pacotes de produção do package-lock.json, em 70 grupos com o mesmo texto de licença.
+555 pacotes de produção do package-lock.json, em 71 grupos com o mesmo texto de licença.
 
 ## 1. MIT
 
@@ -691,13 +691,43 @@ This product includes software developed at
 The Apache Software Foundation (http://www.apache.org/).
 ```
 
-## 9. BSD-3-Clause
+## 9. MIT
+
+- @noble/ciphers 2.5.0: Copyright (c) 2022 Paul Miller (https://paulmillr.com) Copyright (c) 2016 Thomas Pornin <pornin@bolet.org>
+- @noble/curves 2.5.2: Copyright (c) 2022 Paul Miller (https://paulmillr.com)
+- @noble/hashes 2.5.0: Copyright (c) 2022 Paul Miller (https://paulmillr.com)
+- @noble/hashes 2.5.1: Copyright (c) 2022 Paul Miller (https://paulmillr.com)
+- @scure/bip39 2.5.0: Copyright (c) 2022 Patricio Palladino, Paul Miller (paulmillr.com)
+
+```
+The MIT License (MIT)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the “Software”), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
+## 10. BSD-3-Clause
 
 - @react-native/debugger-frontend 0.88.2
 
 O pacote não traz ficheiro de licença; vale a licença declarada no seu package.json.
 
-## 10. MIT
+## 11. MIT
 
 - @sinclair/typebox 0.27.12: Copyright (c) 2017-2023 Haydn Paterson (sinclair) <haydn.developer@gmail.com>
 
@@ -725,7 +755,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## 11. MIT
+## 12. MIT
 
 - @supabase/phoenix 0.4.5: Copyright (c) 2014 Chris McCord
 
@@ -752,7 +782,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## 12. MIT
+## 13. MIT
 
 - @types/babel__core 7.20.5: Copyright (c) Microsoft Corporation.
 - @types/babel__generator 7.27.1: Copyright (c) Microsoft Corporation.
@@ -790,7 +820,7 @@ MIT License
     SOFTWARE
 ```
 
-## 13. ISC
+## 14. ISC
 
 - @ungap/structured-clone 1.4.1: Copyright (c) 2021, Andrea Giammarchi, @WebReflection copyright notice and this permission notice appear in all copies.
 
@@ -809,7 +839,7 @@ OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 ```
 
-## 14. MIT
+## 15. MIT
 
 - @xmldom/xmldom 0.8.15: Copyright 2019 - present Christopher J. Brody and other contributors, as listed in: https://github.com/xmldom/xmldom/graphs/contributors Copyright 2012 - 2017 @jindw <jindw@xidea.org> and other contributors, as listed in: https://github.com/jindw/xmldom/graphs/contributors
 - @xmldom/xmldom 0.9.12: Copyright 2019 - present Christopher J. Brody and other contributors, as listed in: https://github.com/xmldom/xmldom/graphs/contributors Copyright 2012 - 2017 @jindw <jindw@xidea.org> and other contributors, as listed in: https://github.com/jindw/xmldom/graphs/contributors
@@ -825,7 +855,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## 15. MIT
+## 16. MIT
 
 - accepts 1.3.9: Copyright (c) 2014 Jonathan Ong <me@jongleberry.com> Copyright (c) 2015 Douglas Christopher Wilson <doug@somethingdoug.com>
 - accepts 2.0.0: Copyright (c) 2014 Jonathan Ong <me@jongleberry.com> Copyright (c) 2015 Douglas Christopher Wilson <doug@somethingdoug.com>
@@ -888,7 +918,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## 16. MIT
+## 17. MIT
 
 - acorn 8.19.2: Copyright (C) 2012-2022 by various contributors (see AUTHORS)
 - yargs 17.7.3: Copyright 2010 James Halliday (mail@substack.net); Modified work Copyright 2014 Contributors (ben@npmjs.com)
@@ -915,7 +945,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## 17. MIT
+## 18. MIT
 
 - ansi-escapes 4.3.2: Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)
 - ansi-regex 4.1.1: Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (sindresorhus.com)
@@ -970,7 +1000,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## 18. Python-2.0
+## 19. Python-2.0
 
 - argparse 2.0.1: Copyright (c) 1991 - 1995, Stichting Mathematisch Centrum Amsterdam,
 
@@ -1226,7 +1256,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
 OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-## 19. MIT
+## 20. MIT
 
 - asap 2.0.6: Copyright 2009–2014 Contributors. All rights reserved.
 - xml2js 0.6.0: Copyright 2010, 2011, 2012, 2013. All rights reserved.
@@ -1251,7 +1281,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
 IN THE SOFTWARE.
 ```
 
-## 20. MIT
+## 21. MIT
 
 - balanced-match 4.0.4
 
@@ -1281,7 +1311,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## 21. MIT
+## 22. MIT
 
 - base64-js 1.5.1: Copyright (c) 2014 Jameson Little
 - cli-cursor 2.1.0: Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (sindresorhus.com)
@@ -1334,7 +1364,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## 22. Unlicense
+## 23. Unlicense
 
 - big-integer 1.6.52
 - tweetnacl 1.0.3
@@ -1366,7 +1396,7 @@ OTHER DEALINGS IN THE SOFTWARE.
 For more information, please refer to <http://unlicense.org>
 ```
 
-## 23. MIT
+## 24. MIT
 
 - bplist-creator 0.1.0: Copyright (c) 2012 Near Infinity Corporation
 
@@ -1389,7 +1419,7 @@ WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN 
 OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## 24. MIT
+## 25. MIT
 
 - brace-expansion 5.1.6: Copyright Julian Gruber <julian@juliangruber.com>
 
@@ -1417,7 +1447,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## 25. MIT
+## 26. MIT
 
 - browserslist 4.30.0: Copyright 2014 Andrey Sitnik <andrey@sitnik.es> and other contributors COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 - is-core-module 2.19.0: Copyright (c) 2014 Dave Justice COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
@@ -1447,7 +1477,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## 26. CC-BY-4.0
+## 27. CC-BY-4.0
 
 - caniuse-lite 1.0.30001835: copyright and certain other rights. Our licenses are copyright--then that use is not regulated by the license. Our
 
@@ -1838,7 +1868,7 @@ public licenses.
 Creative Commons may be contacted at creativecommons.org.
 ```
 
-## 27. ISC
+## 28. ISC
 
 - cliui 8.0.1: Copyright (c) 2015, Contributors
 - yargs-parser 21.1.1: Copyright (c) 2016, Contributors
@@ -1858,7 +1888,7 @@ WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
 ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-## 28. MIT
+## 29. MIT
 
 - clone 1.0.4: Copyright © 2011-2015 Paul Vorbach <paul@vorba.ch> COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 
@@ -1880,7 +1910,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## 29. MIT
+## 30. MIT
 
 - color-convert 1.9.3: Copyright (c) 2011-2016 Heather Arthur <fayearthur@gmail.com>
 - color-convert 1.9.3: Copyright (c) 2011-2016 Heather Arthur <fayearthur@gmail.com>
@@ -1909,7 +1939,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## 30. MIT
+## 31. MIT
 
 - color-name 1.1.3: Copyright (c) 2015 Dmitry Ivanov
 - color-name 1.1.3: Copyright (c) 2015 Dmitry Ivanov
@@ -1926,7 +1956,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## 31. MIT
+## 32. MIT
 
 - convert-source-map 2.0.0: Copyright 2013 Thorsten Lorenz.
 
@@ -1955,7 +1985,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## 32. MIT
+## 33. MIT
 
 - debug 2.6.9: Copyright (c) 2014 TJ Holowaychuk <tj@vision-media.ca>
 - debug 2.6.9: Copyright (c) 2014 TJ Holowaychuk <tj@vision-media.ca>
@@ -1982,7 +2012,7 @@ WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN 
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## 33. MIT
+## 34. MIT
 
 - debug 4.4.3: Copyright (c) 2014-2017 TJ Holowaychuk <tj@vision-media.ca> Copyright (c) 2018-2021 Josh Junon
 
@@ -2005,7 +2035,7 @@ WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN 
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## 34. Apache-2.0
+## 35. Apache-2.0
 
 - detect-libc 2.1.2: copyright notice that is included in or attached to the work copyright license to reproduce, prepare Derivative Works of, (c) You must retain, in the Source form of any Derivative Works Copyright {yyyy} {name of copyright owner}
 
@@ -2208,7 +2238,7 @@ Apache License
    limitations under the License.
 ```
 
-## 35. ISC
+## 36. ISC
 
 - electron-to-chromium 1.5.515: Copyright 2018 Kilian Valkhof
 - validate-npm-package-name 5.0.1: Copyright (c) 2015, npm, Inc
@@ -2219,7 +2249,7 @@ Permission to use, copy, modify, and/or distribute this software for any purpose
 THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-## 36. MIT
+## 37. MIT
 
 - error-stack-parser 2.1.4: Copyright (c) 2017 Eric Wendelin and other contributors
 - stackframe 1.3.4: Copyright (c) 2017 Eric Wendelin and other contributors
@@ -2244,13 +2274,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## 37. (MIT OR Apache-2.0)
+## 38. (MIT OR Apache-2.0)
 
 - fb-dotslash 0.5.8
 
 O pacote não traz ficheiro de licença; vale a licença declarada no seu package.json.
 
-## 38. ISC
+## 39. ISC
 
 - get-caller-file 2.0.5: Copyright 2018 Stefan Penner
 
@@ -2262,7 +2292,7 @@ Permission to use, copy, modify, and/or distribute this software for any purpose
 THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-## 39. BlueOak-1.0.0
+## 40. BlueOak-1.0.0
 
 - graceful-fs 4.2.12: copyright in it.
 - sax 2.0.0: copyright in it.
@@ -2324,7 +2354,7 @@ will be liable to anyone for any damages related to this
 software or this license, under any kind of legal claim.***
 ```
 
-## 40. ISC
+## 41. ISC
 
 - hosted-git-info 7.0.2: Copyright (c) 2015, Rebecca Turner copyright notice and this permission notice appear in all copies.
 
@@ -2341,7 +2371,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 ```
 
-## 41. BSD-3-Clause
+## 42. BSD-3-Clause
 
 - hyphenate-style-name 1.1.0: Copyright (c) 2015, Espen Hovlandsdal
 
@@ -2376,7 +2406,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## 42. ISC
+## 43. ISC
 
 - inherits 2.0.4: Copyright (c) Isaac Z. Schlueter copyright notice and this permission notice appear in all copies.
 
@@ -2395,7 +2425,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 ```
 
-## 43. MIT
+## 44. MIT
 
 - js-yaml 4.3.3: Copyright (C) 2011-2015 by Vitaly Puzrin
 
@@ -2421,7 +2451,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## 44. 0BSD
+## 45. 0BSD
 
 - jsc-safe-url 0.2.4
 
@@ -2441,7 +2471,7 @@ AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
 OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-## 45. MIT
+## 46. MIT
 
 - json5 2.2.3: Copyright (c) 2012-2018 Aseem Kishore, and [others].
 
@@ -2469,7 +2499,7 @@ SOFTWARE.
 [others]: https://github.com/json5/json5/contributors
 ```
 
-## 46. MPL-2.0
+## 47. MPL-2.0
 
 - lightningcss-android-arm64 1.33.0
 - lightningcss-darwin-arm64 1.33.0
@@ -2483,7 +2513,7 @@ SOFTWARE.
 
 O pacote não traz ficheiro de licença; vale a licença declarada no seu package.json.
 
-## 47. MPL-2.0
+## 48. MPL-2.0
 
 - lightningcss-linux-x64-gnu 1.33.0: (c) under Patent Claims infringed by Covered Software in the absence of
 - lightningcss-linux-x64-musl 1.33.0: (c) under Patent Claims infringed by Covered Software in the absence of
@@ -2864,7 +2894,7 @@ This Source Code Form is "Incompatible With Secondary Licenses", as
 defined by the Mozilla Public License, v. 2.0.
 ```
 
-## 48. MIT
+## 49. MIT
 
 - lodash.debounce 4.0.8: Copyright jQuery Foundation and other contributors <https://jquery.org/> Copyright and related rights for sample code are waived via CC0. Sample
 - lodash.throttle 4.1.1: Copyright jQuery Foundation and other contributors <https://jquery.org/> Copyright and related rights for sample code are waived via CC0. Sample
@@ -2916,7 +2946,7 @@ licenses; we recommend you read them, as their terms may differ from the
 terms above.
 ```
 
-## 49. BlueOak-1.0.0
+## 50. BlueOak-1.0.0
 
 - minimatch 10.2.6: copyright in it.
 
@@ -2977,7 +3007,7 @@ will be liable to anyone for any damages related to this
 software or this license, under any kind of legal claim._**
 ```
 
-## 50. (BSD-3-Clause OR GPL-2.0)
+## 51. (BSD-3-Clause OR GPL-2.0)
 
 - node-forge 1.4.5: Copyright (c) 2010, Digital Bazaar, Inc. Copyright (C) 1989, 1991 Free Software Foundation, Inc. copyright notice and disclaimer of warranty; keep intact all the
 
@@ -3311,7 +3341,7 @@ PROGRAMS), EVEN IF SUCH HOLDER OR OTHER PARTY HAS BEEN ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGES.
 ```
 
-## 51. MIT
+## 52. MIT
 
 - node-releases 2.0.71: Copyright (c) 2017 Sergey Rubanov (https://github.com/chicoxyzzy)
 
@@ -3337,7 +3367,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## 52. ISC
+## 53. ISC
 
 - picocolors 1.1.1: Copyright (c) 2021-2024 Oleksii Raspopov, Kostiantyn Denysov, Anton Verinov copyright notice and this permission notice appear in all copies.
 
@@ -3356,7 +3386,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-## 53. MIT
+## 54. MIT
 
 - plist 3.1.1: Copyright (c) 2010-2017 Nathan Rajlich <nathan@tootallnate.net>
 
@@ -3385,7 +3415,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## 54. MIT
+## 55. MIT
 
 - pngjs 3.4.0
 
@@ -3412,7 +3442,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## 55. MIT
+## 56. MIT
 
 - postcss-value-parser 4.2.0: Copyright (c) Bogdan Chadkin <trysound@yandex.ru>
 
@@ -3439,13 +3469,13 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## 56. BSD-2-Clause
+## 57. BSD-2-Clause
 
 - regjsparser 1.0.2
 
 O pacote não traz ficheiro de licença; vale a licença declarada no seu package.json.
 
-## 57. MIT
+## 58. MIT
 
 - require-directory 2.1.1: Copyright (c) 2011 Troy Goode <troygoode@gmail.com>
 
@@ -3472,7 +3502,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## 58. MIT
+## 59. MIT
 
 - resolve-workspace-root 2.0.1: Copyright (c) 2024-present Cedric van Putten <me@cedric.dev>
 
@@ -3498,7 +3528,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 > THE SOFTWARE.
 ```
 
-## 59. ISC
+## 60. ISC
 
 - setprototypeof 1.2.0: Copyright (c) 2015, Wes Todd copyright notice and this permission notice appear in all copies.
 
@@ -3515,7 +3545,7 @@ OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-## 60. MIT
+## 61. MIT
 
 - shell-quote 1.12.0: Copyright (c) 2013 James Halliday (mail@substack.net)
 
@@ -3544,7 +3574,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## 61. ISC
+## 62. ISC
 
 - signal-exit 3.0.7: Copyright (c) 2015, Contributors
 
@@ -3565,7 +3595,7 @@ WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
 ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-## 62. BSD-3-Clause
+## 63. BSD-3-Clause
 
 - source-map-js 1.3.0: Copyright (c) 2009-2011, Mozilla Foundation and contributors
 - source-map 0.5.7: Copyright (c) 2009-2011, Mozilla Foundation and contributors
@@ -3600,13 +3630,13 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## 63. Unlicense
+## 64. Unlicense
 
 - stream-buffers 2.2.0
 
 O pacote não traz ficheiro de licença; vale a licença declarada no seu package.json.
 
-## 64. BSD-2-Clause
+## 65. BSD-2-Clause
 
 - terser 5.51.4: Copyright 2012-2018 (c) Mihai Bazon <mihai.bazon@gmail.com> copyright notice, this list of conditions and the following copyright notice, this list of conditions and the following
 
@@ -3636,7 +3666,7 @@ THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 SUCH DAMAGE.
 ```
 
-## 65. 0BSD
+## 66. 0BSD
 
 - tslib 2.8.1: Copyright (c) Microsoft Corporation.
 
@@ -3653,7 +3683,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 ```
 
-## 66. (MIT OR CC0-1.0)
+## 67. (MIT OR CC0-1.0)
 
 - type-fest 0.21.3: Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https:/sindresorhus.com)
 - type-fest 0.7.1: Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (sindresorhus.com)
@@ -3668,7 +3698,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## 67. MIT
+## 68. MIT
 
 - wcwidth 1.0.1: Copyright (C) 2012 by Jun Woong.
 
@@ -3701,7 +3731,7 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## 68. BSD-2-Clause
+## 69. BSD-2-Clause
 
 - webidl-conversions 3.0.1: Copyright (c) 2014, Domenic Denicola
 
@@ -3719,7 +3749,7 @@ Redistribution and use in source and binary forms, with or without modification,
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## 69. MIT
+## 70. MIT
 
 - ws 8.23.4: Copyright (c) 2011 Einar Otto Stangvik <einaros@gmail.com> Copyright (c) 2013 Arnout Kazemier and contributors Copyright (c) 2016 Luigi Pinca and contributors COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 
@@ -3741,7 +3771,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## 70. ISC
+## 71. ISC
 
 - y18n 5.0.8: Copyright (c) 2015, Contributors
 

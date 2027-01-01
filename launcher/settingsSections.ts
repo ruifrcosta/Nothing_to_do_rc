@@ -1,4 +1,5 @@
 import type { SettingsSection } from './agentico/organizar';
+import { circleEnabled } from '@nothing/circle/flag';
 
 /*
  * Secções das Definições do NOTHING, por grupos, com palavras-chave para a pesquisa nas Definições e para a
@@ -21,6 +22,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: 'desempenho', group: 'Sistema', title: 'Desempenho', desc: 'Qualidade das animações, segundo plano, armazenamento', keywords: 'animacoes movimento vibracao desfocagem cache bateria memoria lento' },
   { id: 'copia', group: 'Sistema', title: 'Cópia de segurança', desc: 'Exportar e importar a configuração num ficheiro', keywords: 'copia exportar importar ficheiro sincronizar' },
   { id: 'privacidade', group: 'Privacidade e segurança', title: 'Privacidade', desc: 'Bloqueio das apps com PIN ou impressão digital, dados e permissões', keywords: 'pin impressao digital bloqueio apps dados' },
+  // Círculo FDAIE (fase 1, sem transporte): só com EXPO_PUBLIC_FDAIE_CIRCLE=1.
+  ...(circleEnabled() ? [{ id: 'dispositivos', group: 'Privacidade e segurança', title: 'Os meus dispositivos', desc: 'Este aparelho no círculo FDAIE, código de segurança e convite por código QR', keywords: 'dispositivos aparelhos circulo emparelhar qr chaves codigo seguranca relogio tablet computador' }] : []),
   { id: 'anuncios', group: 'Privacidade e segurança', title: 'Bloqueio de anúncios', desc: 'Anúncios e rastreadores, listas de bloqueio e permitidos', keywords: 'anuncios publicidade rastreadores dns vpn' },
   { id: 'sobre', group: 'Sobre', title: 'Sobre', desc: 'Versão, actualizações e avisos legais', keywords: 'versao actualizacao licencas fontes' },
 ];

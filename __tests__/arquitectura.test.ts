@@ -6,6 +6,7 @@
  *   core     só de native
  *   ui       de core e native
  *   services de core, ui e native
+ *   circle   (círculo FDAIE, criptografia pura) só de native
  *   apps/*   de services, ui, core e native; nunca de outra app nem do launcher
  *   launcher (raiz, launcher/) pode usar tudo
  */
@@ -18,6 +19,7 @@ const ALLOWED: Record<string, string[]> = {
   core: ['native'],
   ui: ['core', 'native'],
   services: ['core', 'ui', 'native'],
+  circle: ['native'],
 };
 
 function walk(dir: string, out: string[] = []): string[] {

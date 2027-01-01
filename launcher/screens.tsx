@@ -23,6 +23,7 @@ import { clearErrorLog, getErrorLog, type ErrorEntry } from '@nothing/core/error
 import { DiagSettings } from './diagUi';
 import { ConfigSection, MotionSection } from './home/personalise';
 import { DataSyncSettings } from './syncSettings';
+import { MeusDispositivos } from './circle/dispositivos';
 import { AdBlockPanel } from './adblock';
 import { limitations, useCapabilities } from '@nothing/core/capabilities';
 import { WidgetGrid, WidgetPicker, addPage, redoPages, removePage, undoPages, useHistoryState, useTick, usePages } from './home/widgets';
@@ -1078,6 +1079,7 @@ export function SettingsScreen({ params }: { params?: { section?: string } }) {
       {section.id === 'privacidade' && <PrivacySettings />}
       {section.id === 'teclado' && <KeyboardSettings />}
       {section.id === 'anuncios' && <AdBlockPanel />}
+      {section.id === 'dispositivos' && <MeusDispositivos />}
       {section.id === 'copia' && <BackupSettings />}
       {section.id === 'assistente' && <AssistantSettings />}
       {section.id === 'sobre' && <AboutSettings />}

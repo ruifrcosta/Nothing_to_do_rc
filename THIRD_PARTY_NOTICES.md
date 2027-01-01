@@ -13,6 +13,7 @@ Resumo:
 | pdf.js (pdfjs-dist) 3.11.174 | PDF (lido do jsDelivr, confirmado por SHA-384) | Apache-2.0; mapas de caracteres da Adobe BSD-3-Clause; letras Foxit e Liberation | abaixo; `licencas/pdfjs/` |
 | AndroidX, CameraX, Health Connect, Wear Compose e Tiles | módulo nativo, relógio | Apache-2.0 | abaixo |
 | Google Play services (Nearby, Wearable, Base) | módulo nativo, relógio | licença do Android SDK (proprietária) | abaixo |
+| Vectores de teste do Noise (cacophony, snow) | só testes (`packages/circle/vectors/`), não entram nas apps | Unlicense; MIT (snow, licença dupla Apache-2.0 ou MIT) | `packages/circle/vectors/README.md` e as duas licenças na mesma pasta |
 | Modelos de linguagem e de visão (GGUF) | descarregados pela pessoa, nunca no APK | a de cada modelo, mostrada antes da descarga | `packages/core/llm.ts`, `vision.ts` |
 
 ## Jakarta Mail (JavaMail para Android) 1.6.7
