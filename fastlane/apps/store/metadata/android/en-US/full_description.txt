@@ -1,5 +1,0 @@
-Discover and install open source apps and the FDAIE apps.
-
-Before installing, the FDAIE Store checks the SHA-256 of every file. It also shows available updates for installed apps.
-
-Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

@@ -1,1 +1,0 @@
-Sem ligação, um só aviso no topo; cada fila mostra o erro numa linha curta com Tentar de novo. O assistente FDAIE conhece o que está a ver e a sua lista.

@@ -1,5 +1,0 @@
-Thousands of radio stations from around the world, from the open Radio Browser directory.
-
-Search by country, language or genre, save favourites and listen in the background.
-
-Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

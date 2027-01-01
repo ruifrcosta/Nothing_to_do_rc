@@ -1,5 +1,0 @@
-Filmes de domínio público e com licenças abertas, filmes da Blender Studio, o arquivo de imagens da NASA e canais de televisão com emissão oficial gratuita.
-
-Fichas de séries com temporadas e episódios. Para conteúdos pagos, a app abre o serviço oficial.
-
-Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

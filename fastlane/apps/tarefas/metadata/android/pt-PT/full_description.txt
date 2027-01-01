@@ -1,5 +1,0 @@
-Organize tarefas em listas, com prazos, prioridades, repetição e lembretes. Veja o que é para hoje e o que está atrasado.
-
-As tarefas ficam guardadas no telefone.
-
-Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

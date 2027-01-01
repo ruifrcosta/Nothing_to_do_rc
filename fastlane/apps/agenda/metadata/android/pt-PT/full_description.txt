@@ -1,7 +1,0 @@
-A Agenda mostra os calendários do telefone e os eventos guardados só no aparelho, por dia, semana ou mês.
-
-Crie, altere e apague eventos com lembretes. Os calendários das contas que já tem no Android aparecem sem configuração adicional.
-
-Os eventos não saem do telefone.
-
-Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

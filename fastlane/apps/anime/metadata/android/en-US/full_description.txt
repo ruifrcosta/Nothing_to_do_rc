@@ -1,5 +1,0 @@
-Search anime and manga, browse details, seasons and chapters, and keep track of what you are watching or reading.
-
-Details come from public databases. To watch or read, the app opens the official, licensed services. The app does not host or distribute episodes or chapters.
-
-Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

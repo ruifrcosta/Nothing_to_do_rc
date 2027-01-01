@@ -1,9 +1,0 @@
-{
-  "id": "com.osam.nothing.familia",
-  "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
-  "author": "ruifrcosta",
-  "name": "NOTHING Família",
-  "preferredApkIndex": 0,
-  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Família \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-familia\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Família\"}",
-  "overrideSource": "GitHub"
-}

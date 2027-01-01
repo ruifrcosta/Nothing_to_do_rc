@@ -1,1 +1,0 @@
-Sintonizar uma estação ao acaso do país escolhido, cartão com o estado quando a emissão falha, e favoritas e estação ao acaso pelo assistente FDAIE.

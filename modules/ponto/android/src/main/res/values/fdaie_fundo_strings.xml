@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="fdaie_animado_label">FDAIE, fundo que reage ao toque</string>
-    <string name="fdaie_animado_desc">Pontos que ondulam, partículas que seguem o dedo, o Cursor a respirar ou luz com grão, nas cores do tema do NOTHING. Pára quando não está visível.</string>
-</resources>

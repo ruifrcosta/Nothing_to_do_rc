@@ -1,7 +1,0 @@
-As Conversas trocam mensagens de texto entre pessoas, em conversas a dois e em grupos, com o Cofre para o que é privado.
-
-Estado da cifra: a app tem a cifra ponta a ponta com sigilo futuro (as chaves mudam a cada mensagem), mas o servidor das Conversas ainda não foi actualizado para a usar. Até lá, o texto das mensagens segue sem cifra ponta a ponta e a app mostra esse aviso na lista e em cada conversa. Fotografias, vídeos, documentos, notas de voz e estados de 24 horas ficam disponíveis com essa actualização.
-
-Perto de mim: troque mensagens cifradas com telefones próximos, sem internet e sem conta.
-
-Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

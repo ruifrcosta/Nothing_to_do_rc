@@ -1,1 +1,0 @@
-Cartões de cliente com código QR, EAN-13 ou código de barras para mostrar na caixa, os mais usados primeiro, e Nova receita com menos peso ao lado de Nova despesa.

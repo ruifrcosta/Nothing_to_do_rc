@@ -1,1 +1,0 @@
-Aviso claro em cada conversa enquanto as mensagens ainda não estão cifradas no servidor, e apenas as permissões que a app usa.

@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="familia_guarda_label">Família: limites de tempo</string>
-    <string name="familia_guarda_summary">Fecha as apps sem tempo, com as regras que aceitou na app Família.</string>
-    <string name="familia_guarda_desc">Aplica os limites de tempo e a hora de deitar que aceitou na app Família. Só sabe que app está à frente; não lê o que escreve, as mensagens nem o ecrã, e não faz nada por si. Quando o tempo acaba, mostra um ecrã com o motivo e um botão para pedir mais tempo. Pode desligar aqui a qualquer momento.</string>
-    <string name="familia_servico_label">Partilha com a família</string>
-</resources>

@@ -1,1 +1,0 @@
-Corrige três falhas: o leitor ao abrir sem faixa, a capa sem título e a pesquisa com dados antigos guardados no telefone.

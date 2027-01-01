@@ -1,5 +1,0 @@
-Public domain books from open libraries such as Project Gutenberg, Standard Ebooks, Wikisource and the Internet Archive, plus LibriVox audiobooks.
-
-Reader with font size, theme and bookmarks. Your progress is saved on the phone.
-
-Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

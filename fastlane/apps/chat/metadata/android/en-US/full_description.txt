@@ -1,7 +1,0 @@
-Chats sends text messages between people, one to one and in groups, with the Vault for private items.
-
-Encryption status: the app has end-to-end encryption with forward secrecy (keys change with every message), but the Chats server has not yet been updated to use it. Until then, message text is sent without end-to-end encryption and the app shows this notice in the list and in every conversation. Photos, videos, documents, voice notes and 24-hour status updates become available with that update.
-
-Nearby: exchange encrypted messages with phones close to you, without internet and without an account.
-
-Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

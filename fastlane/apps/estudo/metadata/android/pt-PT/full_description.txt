@@ -1,7 +1,0 @@
-Pesquise artigos científicos de acesso aberto em fontes como arXiv, Europe PMC e OpenAlex, e guarde as leituras.
-
-Crie baralhos de cartões e estude com repetição espaçada.
-
-Com o modelo FDAIE do NOTHING instalado, peça explicações e perguntas de revisão sem enviar os textos para a internet.
-
-Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

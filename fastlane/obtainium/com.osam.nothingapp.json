@@ -1,9 +1,0 @@
-{
-  "id": "com.osam.nothingapp",
-  "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
-  "author": "ruifrcosta",
-  "name": "NOTHING",
-  "preferredApkIndex": 0,
-  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING\"}",
-  "overrideSource": "GitHub"
-}

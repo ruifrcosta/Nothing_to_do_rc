@@ -1,5 +1,0 @@
-# Algoritmos dos Mapas do FDAIE: só a biblioteca padrão do Python 3.11 ou mais recente.
-# Opcional, para testes com o pytest (os testes também correm com python3 -m unittest):
-pytest==8.3.4
-# Opcional, para ler extractos PBF do OpenStreetMap em vez de JSON do Overpass (mapas/osm.py usa-o se existir):
-osmium==4.0.2

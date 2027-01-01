@@ -1,6 +1,0 @@
-{
-  "name": "@nothing/services",
-  "version": "1.0.0",
-  "private": true,
-  "description": "Serviços partilhados pelas apps: contas e sincronização, media, rede, PDF, central de notificações."
-}

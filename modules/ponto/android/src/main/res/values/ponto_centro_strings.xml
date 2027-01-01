@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Centro próprio do NOTHING (centro/CentroService.kt). -->
-<resources>
-    <string name="ponto_centro_label">NOTHING, centro de notificações e controlo</string>
-    <string name="ponto_centro_summary">Puxar do topo do ecrã abre o centro do NOTHING, com as cores do seu tema, em qualquer app.</string>
-    <string name="ponto_centro_desc">Com este serviço ligado, o NOTHING desenha uma faixa transparente na barra de estado e, quando puxa para baixo nela, abre o centro de notificações e controlo do NOTHING por cima da app que está a usar. O serviço não lê o ecrã, não toca em nada e não guarda nem envia o que está nas apps. As notificações vêm do acesso às notificações, que dá à parte. No ecrã de bloqueio, o conteúdo das notificações privadas fica escondido. Em vídeo ou jogos em ecrã completo, a faixa deixa passar o toque para o Android. O painel do Android continua disponível no botão Android, dentro do centro. Para desligar, volte a Definições, Acessibilidade, NOTHING, centro de notificações e controlo, e desligue o interruptor.</string>
-</resources>

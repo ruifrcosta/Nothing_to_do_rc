@@ -1,18 +1,17 @@
-# Segurança
+# Segurança / Security
 
-## Relatar uma falha
+## Relatar uma falha / Reporting a vulnerability
 
-Não abra um aviso público. Use o relato privado do GitHub: separador **Security**, **Report a vulnerability**, ou directamente em <https://github.com/ruifrcosta/Nothing_to_do_rc/security/advisories/new>.
+Não abra um aviso público. Use o relato privado do GitHub: separador **Security**, **Report a vulnerability**, ou <https://github.com/ruifrcosta/FDEAI-Distribuition/security/advisories/new>. Indique a versão, o aparelho, os passos para reproduzir e o impacto. A resposta inicial é dada em até 7 dias.
 
-Indique a versão do NOTHING, o aparelho, os passos para reproduzir e o impacto. A resposta inicial é dada em até 7 dias.
+Do not open a public issue. Use GitHub private reporting: **Security** tab, **Report a vulnerability**, or the address above. Include the version, the device, steps to reproduce and the impact. First answer within 7 days.
 
-## O que está protegido
+## O que as apps verificam / What the apps check
 
-- Nenhuma chave de serviço fica no código nem no APK. O FDAIE não usa chaves: o modelo corre no telefone.
-- A compilação e a publicação de versões correm só a partir de `main`, com permissões mínimas. Os pedidos de alteração (pull requests) são verificados sem acesso a segredos e sem permissão de escrita.
-- O actualizador da app só descarrega versões publicadas neste repositório e o Android pede sempre confirmação antes de instalar.
-- Todas as alterações passam pela revisão do responsável (ver `.github/CODEOWNERS`).
+- Só descarregam actualizações dos lançamentos deste repositório (e, durante a transição, do repositório público anterior do projecto). / Updates are only downloaded from this repository's releases (and, during the transition, from the project's previous public repository).
+- Cada ficheiro só é instalado depois de o SHA-256 dos bytes descarregados coincidir com o publicado (`digest` do GitHub ou `SHA256SUMS`). / Each file is installed only after the SHA-256 of the downloaded bytes matches the published one.
+- O Android pede sempre a confirmação da pessoa e recusa uma actualização assinada com outro certificado. / Android always asks for confirmation and refuses an update signed with a different certificate.
 
-## Versões suportadas
+## Versões suportadas / Supported versions
 
-Só a versão mais recente publicada em Releases recebe correcções.
+Só a versão mais recente de cada produto recebe correcções. / Only the latest version of each product receives fixes.

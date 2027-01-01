@@ -1,9 +1,0 @@
-{
-  "id": "com.osam.nothing.pdf",
-  "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
-  "author": "ruifrcosta",
-  "name": "NOTHING PDF",
-  "preferredApkIndex": 0,
-  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING PDF \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-pdf\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING PDF\"}",
-  "overrideSource": "GitHub"
-}

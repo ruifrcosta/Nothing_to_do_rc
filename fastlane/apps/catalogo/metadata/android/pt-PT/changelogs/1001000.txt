@@ -1,1 +1,0 @@
-Pesquisa com os melhores resultados primeiro e sem acentos, APIs guardadas no topo e botão Guardar em cada API.

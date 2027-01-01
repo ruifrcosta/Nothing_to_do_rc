@@ -1,7 +1,0 @@
-Browse your phone storage by type or by folder: photos, videos, audio, documents and downloads.
-
-The Gallery groups photos and videos by date and album, with a viewer and a video player.
-
-Copy, move, share, rename and delete files.
-
-Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

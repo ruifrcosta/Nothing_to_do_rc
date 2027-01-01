@@ -1,1 +1,0 @@
-Sigilo futuro preparado nas mensagens (activo quando o servidor tiver a cifra), estados de 24 horas e estúdio de autocolantes.

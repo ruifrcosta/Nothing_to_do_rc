@@ -1,5 +1,0 @@
-Write notes and organise them in folders and tags. Add attachments, create checklists, pin important notes and search across all of them.
-
-Notes are stored on the phone.
-
-Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

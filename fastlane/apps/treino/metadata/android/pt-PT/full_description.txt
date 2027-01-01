@@ -1,7 +1,0 @@
-Escolha um objectivo (força, hipertrofia, resistência, perda de peso, mobilidade, artes marciais ou corrida) e receba um plano.
-
-Sessão guiada com tempos de descanso, registo de séries e cargas, recordes pessoais e gráficos de progressão.
-
-O treinador corre no telefone e sugere ajustes sem enviar os seus dados para a internet.
-
-Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

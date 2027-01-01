@@ -1,9 +1,0 @@
-{
-  "id": "com.osam.nothing.agenda",
-  "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
-  "author": "ruifrcosta",
-  "name": "NOTHING Agenda",
-  "preferredApkIndex": 0,
-  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Agenda \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-agenda\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Agenda\"}",
-  "overrideSource": "GitHub"
-}

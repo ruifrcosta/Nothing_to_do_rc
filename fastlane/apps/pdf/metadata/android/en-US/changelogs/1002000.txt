@@ -1,1 +1,0 @@
-Without the phone's PDF module, the New PDF button is hidden and the explanation stays. The FDAIE assistant opens a PDF by name.

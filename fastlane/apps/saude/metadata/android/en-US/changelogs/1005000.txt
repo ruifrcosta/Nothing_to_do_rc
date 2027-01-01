@@ -1,1 +1,0 @@
-Fasting opens faster: the ring and button first, the rest right after, and the screen no longer redraws every second. Clearer habit choices and two new assistant actions: view and check habits.

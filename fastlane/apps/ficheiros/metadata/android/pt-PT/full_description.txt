@@ -1,7 +1,0 @@
-Explore o armazenamento do telefone por tipo ou por pasta: fotografias, vídeos, áudio, documentos e transferências.
-
-A Galeria agrupa fotografias e vídeos por data e álbum, com visualizador e leitor de vídeo.
-
-Copie, mova, partilhe, mude o nome e apague ficheiros.
-
-Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

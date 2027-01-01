@@ -1,1 +1,0 @@
-Correcções e melhorias. A lista completa de alterações está nos lançamentos do GitHub.

@@ -1,1 +1,0 @@
-First release: consent-based family sharing, location, places, SOS, screen time and limits for kids, all encrypted.

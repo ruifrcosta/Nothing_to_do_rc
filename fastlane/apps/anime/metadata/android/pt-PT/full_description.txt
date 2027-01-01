@@ -1,5 +1,0 @@
-Pesquise anime e manga, veja fichas, temporadas e capítulos, e acompanhe o que está a ver ou a ler.
-
-As fichas vêm de bases de dados públicas. Para ver ou ler, a app abre os serviços oficiais e licenciados. A app não aloja nem distribui episódios ou capítulos.
-
-Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

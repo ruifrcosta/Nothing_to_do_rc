@@ -1,9 +1,0 @@
-{
-  "id": "com.osam.nothing.navegador",
-  "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
-  "author": "ruifrcosta",
-  "name": "NOTHING Navegador",
-  "preferredApkIndex": 0,
-  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Navegador \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-navegador\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"NOTHING Navegador\"}",
-  "overrideSource": "GitHub"
-}

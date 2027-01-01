@@ -1,5 +1,0 @@
-Ajuste os volumes de multimédia, chamadas, toque e alarmes num só ecrã e mude de modo: som, vibração ou silêncio.
-
-Equalizador com predefinições, reforço de graves, virtualizador e realce de volume.
-
-Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

@@ -1,7 +1,0 @@
-Lightweight browser with bookmarks and history.
-
-Its own video player, with a floating window.
-
-Optional ad and tracker blocking through a local VPN: requests are filtered on the phone itself and never pass through an external server.
-
-Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

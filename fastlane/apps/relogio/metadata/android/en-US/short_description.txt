@@ -1,1 +1,0 @@
-Alarms, timer, stopwatch and world clock.

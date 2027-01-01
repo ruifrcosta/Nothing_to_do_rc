@@ -1,1 +1,0 @@
-Maps 2.0: FDAIE style with Portuguese names and zoom to level 24, routes with alternatives and multiple stops, voice navigation, offline maps, road reports, anonymous speed sharing (off by default), satellite and terrain.

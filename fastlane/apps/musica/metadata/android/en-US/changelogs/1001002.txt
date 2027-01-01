@@ -1,1 +1,0 @@
-Fixes three crashes: the player opening with no track, covers without a title and search with old data saved on the phone.

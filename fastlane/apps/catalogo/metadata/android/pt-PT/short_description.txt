@@ -1,1 +1,0 @@
-Catálogo das APIs públicas usadas pelo NOTHING.

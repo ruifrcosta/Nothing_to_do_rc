@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!--
-  Forma dos ícones adaptáveis em todo o sistema: quadrado de cantos contínuos
-  (aproximação de superelipse), no espaço 100 x 100 que o framework usa.
--->
-<resources>
-    <string name="config_icon_mask" translatable="false">"M50,0 C10,0 0,10 0,50 0,90 10,100 50,100 90,100 100,90 100,50 100,10 90,0 50,0 Z"</string>
-    <bool name="config_useRoundIcon">false</bool>
-</resources>

@@ -1,5 +1,0 @@
-Read the Bible by book and chapter, search verses and save bookmarks.
-
-It uses public domain translations from open services. Bookmarks stay on the phone.
-
-Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

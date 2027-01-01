@@ -1,5 +1,0 @@
-Ouça a música guardada no telefone e descubra música com licenças livres em fontes como Internet Archive e ccMixter.
-
-Leitor com fila, reprodução em segundo plano e controlos no ecrã de bloqueio.
-
-Faz parte do NOTHING, um conjunto de apps para Android. Funciona sozinha, sem o ecrã inicial NOTHING. Código aberto, licença MIT.

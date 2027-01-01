@@ -1,1 +1,0 @@
-First release: eight games, spaced repetition, per-game ratings, FDAIE Coach and nickname leaderboards.

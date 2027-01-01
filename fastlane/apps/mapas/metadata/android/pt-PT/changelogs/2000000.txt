@@ -1,1 +1,0 @@
-Mapas 2.0: estilo FDAIE com nomes em português e ampliação até ao nível 24, rotas com alternativas e várias paragens, navegação por voz, mapas sem rede, relatos na estrada, partilha anónima da velocidade (desligada por omissão), satélite e relevo.

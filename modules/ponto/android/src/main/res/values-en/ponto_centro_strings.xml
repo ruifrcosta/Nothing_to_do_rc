@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- English of values/ponto_centro_strings.xml. docs/I18N.md -->
-<resources>
-    <string name="ponto_centro_label">NOTHING, notification and control centre</string>
-    <string name="ponto_centro_summary">Pulling down from the top of the screen opens the NOTHING centre, in your theme colours, in any app.</string>
-    <string name="ponto_centro_desc">With this service on, NOTHING draws a transparent strip over the status bar and, when you pull down on it, opens the NOTHING notification and control centre over the app you are using. The service does not read the screen, does not tap anything and does not keep or send what is in your apps. Notifications come from notification access, which you grant separately. On the lock screen, the content of private notifications stays hidden. In full screen video or games, the strip passes the touch to Android. The Android panel is still available from the Android button inside the centre. To turn it off, go back to Settings, Accessibility, NOTHING, notification and control centre, and turn off the switch.</string>
-</resources>

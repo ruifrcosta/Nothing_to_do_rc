@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- English of values/ponto_control_strings.xml. docs/I18N.md -->
-<resources>
-    <string name="ponto_control_label">NOTHING, phone control by FDAIE</string>
-    <string name="ponto_control_summary">Lets FDAIE open apps, tap buttons, swipe and type when you ask it to.</string>
-    <string name="ponto_control_desc">With this service on, the NOTHING assistant FDAIE can read the text visible on the screen, tap buttons, swipe, type in the field with the cursor and use the back, home and recents buttons. It only acts when you ask for something in the FDAIE chat and shows each step, with a Stop button. It never reads password fields and does not act in banking, wallet or password manager apps, or in the apps you add to the block list. Before sending messages, deleting, calling or paying, it asks you to confirm. Nothing leaves the phone. To turn it off, go back to Settings, Accessibility, NOTHING, and turn off the switch.</string>
-</resources>
