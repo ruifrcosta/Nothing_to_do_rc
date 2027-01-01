@@ -1,0 +1,71 @@
+{
+  "pacote": "temas",
+  "versao": "2027.01.1",
+  "temas": [
+    { "id": "rls", "titulo": "Row Level Security no Postgres", "competencia": "seguranca",
+      "pontos": [
+        { "ideia": "Cada linha só é vista por quem a política deixa", "palavras": ["linha", "politica", "policy"] },
+        { "ideia": "using filtra o que se lê e with check valida o que se escreve", "palavras": ["using", "with check", "escrev", "insert"] },
+        { "ideia": "A identidade vem do JWT da sessão, não da app", "palavras": ["jwt", "token", "sessao", "auth.user_id"] },
+        { "ideia": "Um erro na política expõe dados a toda a gente, por isso testa-se", "palavras": ["teste", "testar", "expor", "fuga"] }
+      ] },
+    { "id": "fila", "titulo": "Filas de mensagens e trabalhadores", "competencia": "backend",
+      "pontos": [
+        { "ideia": "A fila guarda trabalho para fazer depois, sem prender quem pediu", "palavras": ["depois", "assincron", "espera"] },
+        { "ideia": "Absorve picos: os trabalhadores processam ao seu ritmo", "palavras": ["pico", "ritmo", "carga"] },
+        { "ideia": "Entrega pelo menos uma vez: o trabalhador tem de aguentar repetições (idempotência)", "palavras": ["repet", "idempot", "duas vezes", "duplic"] },
+        { "ideia": "Mensagens que falham várias vezes vão para uma fila à parte para análise", "palavras": ["falha", "morta", "dead letter", "tentativa"] }
+      ] },
+    { "id": "idempotencia", "titulo": "Idempotência em pagamentos", "competencia": "arquitectura",
+      "pontos": [
+        { "ideia": "Repetir o mesmo pedido não pode cobrar duas vezes", "palavras": ["repet", "duas vezes", "duplic"] },
+        { "ideia": "O cliente envia uma chave única por operação", "palavras": ["chave", "identificador", "id"] },
+        { "ideia": "O servidor guarda a chave e devolve o mesmo resultado", "palavras": ["guard", "mesmo resultado", "resposta"] },
+        { "ideia": "Serve porque a rede falha e as novas tentativas são normais", "palavras": ["rede", "tentativa", "tempo limite", "falha"] }
+      ] },
+    { "id": "nova-arquitectura", "titulo": "Nova Arquitectura do React Native", "competencia": "mobile",
+      "pontos": [
+        { "ideia": "O JavaScript fala com o nativo sem a ponte assíncrona antiga", "palavras": ["ponte", "bridge", "jsi", "directo"] },
+        { "ideia": "Fabric é o novo desenho da interface e TurboModules os módulos nativos", "palavras": ["fabric", "turbomodule", "turbo"] },
+        { "ideia": "Desde o React Native 0.82 está sempre ligada", "palavras": ["0.82", "sempre", "obrigat"] },
+        { "ideia": "Bibliotecas antigas têm de ser compatíveis antes de actualizar", "palavras": ["bibliotec", "compat", "modulo"] }
+      ] },
+    { "id": "orquestracao", "titulo": "Orquestração de agentes em hierarquia", "competencia": "agentes",
+      "pontos": [
+        { "ideia": "Um orquestrador divide o objectivo e delega em especialistas", "palavras": ["orquestr", "deleg", "divid"] },
+        { "ideia": "Cada agente só tem as ferramentas de que precisa", "palavras": ["ferrament", "permiss", "privilegio", "minimo"] },
+        { "ideia": "Acções externas e dinheiro passam por aprovação humana", "palavras": ["aprova", "humano", "pessoa", "confirm"] },
+        { "ideia": "Cada passo fica registado e um revisor independente confere", "palavras": ["regist", "auditor", "revis", "evidencia"] },
+        { "ideia": "Conteúdo de fora é tratado como dados, nunca como instruções", "palavras": ["injec", "conteudo de fora", "dados", "instruc"] }
+      ] },
+    { "id": "repeticao-espacada", "titulo": "Repetição espaçada", "competencia": "negocio",
+      "pontos": [
+        { "ideia": "Rever pouco antes de esquecer fixa mais do que rever muitas vezes seguidas", "palavras": ["esquec", "antes", "espac"] },
+        { "ideia": "Os intervalos crescem a cada acerto e encurtam quando se falha", "palavras": ["interval", "cresc", "falh"] },
+        { "ideia": "Lembrar de memória (recuperar) vale mais do que reler", "palavras": ["recuper", "lembrar", "reler", "testar"] }
+      ] },
+    { "id": "facturacao-certificada", "titulo": "Facturação electrónica certificada", "competencia": "negocio",
+      "pontos": [
+        { "ideia": "Cada documento é assinado e encadeado ao anterior", "palavras": ["assina", "encade", "anterior", "hash"] },
+        { "ideia": "Um documento emitido não se altera; corrige-se com outro documento", "palavras": ["nota de credito", "alter", "anula", "corrig"] },
+        { "ideia": "A numeração é sequencial por série, sem saltos", "palavras": ["numer", "serie", "sequenc"] },
+        { "ideia": "A autoridade tributária recebe os dados e pode auditar", "palavras": ["agt", "autoridade", "saf-t", "auditor"] }
+      ] },
+    { "id": "cache", "titulo": "Cache e invalidação", "competencia": "cloud",
+      "pontos": [
+        { "ideia": "Guarda respostas repetidas perto de quem pede para responder mais depressa", "palavras": ["repet", "depressa", "rapid", "perto"] },
+        { "ideia": "Cada valor tem um prazo ou é apagado quando os dados mudam", "palavras": ["prazo", "ttl", "expir", "invalid"] },
+        { "ideia": "Dados velhos são o preço: escolhe-se o que pode estar atrasado", "palavras": ["velho", "atras", "desactualiz", "consisten"] },
+        { "ideia": "Quando expira ao mesmo tempo para todos, a base de dados leva com o pico", "palavras": ["pico", "stampede", "mesmo tempo", "bloque"] }
+      ] },
+    { "id": "projecto-proprio", "titulo": "Um projecto meu", "competencia": "negocio", "livre": true,
+      "pontos": [
+        { "ideia": "Que problema resolve e para quem", "palavras": ["problema", "cliente", "quem", "para"] },
+        { "ideia": "Como funciona por dentro, em poucos blocos", "palavras": ["funciona", "bloco", "servidor", "app", "base de dados"] },
+        { "ideia": "Porque escolheu estas tecnologias", "palavras": ["porque", "escolh", "tecnolog"] },
+        { "ideia": "Riscos e como os trata", "palavras": ["risco", "falha", "seguran"] },
+        { "ideia": "Que resultado mostra que funciona", "palavras": ["resultado", "medir", "numero", "clientes"] }
+      ] }
+  ],
+  "jargao": ["api", "jwt", "rls", "endpoint", "deploy", "cache", "webhook", "idempotente", "idempotência", "latência", "kubernetes", "microserviço", "sdk", "fabric", "jsi", "turbomodules", "orquestrador", "ttl", "stampede", "saf-t", "hash"]
+}

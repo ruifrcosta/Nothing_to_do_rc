@@ -34,6 +34,7 @@ import { GRIDS, gridOf } from '../home/ecra/grelha';
 import { FAMILIES, defaultSpan, getWidgetDef, presetsFor, searchWidgets, type Family } from '../home/widgetRegistry';
 import { useProfiles, type Profile } from '../home/profiles';
 import { IconePrevia } from './previa';
+import { OrganizarGaveta } from '../home/gaveta/definicoes';
 
 /*
  * Separadores da folha do Personalizar. Cada um só muda o rascunho (pela função `mudar`, que guarda o histórico);
@@ -445,6 +446,7 @@ export function SepDisposicao({ r, mudar, lado }: PropsSep) {
       <Escolhas rotulo="Cantos dos widgets" valor={ini.widgetRadius} opcoes={[[0, 'Do tema'], [8, 'Rectos'], [20, 'Suaves'], [32, 'Redondos']]} onMudar={(v) => p({ widgetRadius: v })} />
       <Escolhas rotulo="Transparência dos widgets" valor={ini.widgetTransparency} opcoes={[[null, 'Automática'], [0, 'Opacos'], [30, '30%'], [60, '60%']]} onMudar={(v) => p({ widgetTransparency: v })} />
       <Interruptor titulo="Desfocar atrás dos widgets" nota="A partir do Android 12." valor={ini.widgetBlur} onMudar={(v) => p({ widgetBlur: v })} />
+      <OrganizarGaveta />
     </>
   );
 }

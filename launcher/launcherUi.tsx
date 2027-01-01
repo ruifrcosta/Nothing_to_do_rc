@@ -274,12 +274,13 @@ export const hiddenKey = (t: MenuTarget) => (t.dup ? dupKey(t.dup.id) : t.kind =
  * Menu de toque sem largar: abrir, barra inferior, pastas, duplicar, esconder, informações e desinstalar.
  * onSelectForFolder (só na gaveta) passa ao modo de selecção para escolher as outras apps da pasta nova.
  */
-export function AppMenu({ target, onClose, onSelectForFolder }: { target: MenuTarget | null; onClose: () => void; onSelectForFolder?: (key: string) => void }) {
+export function AppMenu({ target, onClose, onSelectForFolder, extra }: { target: MenuTarget | null; onClose: () => void; onSelectForFolder?: (key: string) => void; extra?: React.ReactNode }) {
   if (!target) return null;
-  return <AppMenuInner key={targetKey(target)} target={target} onClose={onClose} onSelectForFolder={onSelectForFolder} />;
+  return <AppMenuInner key={targetKey(target)} target={target} onClose={onClose} onSelectForFolder={onSelectForFolder} extra={extra} />;
 }
 
-function AppMenuInner({ target, onClose, onSelectForFolder }: { target: MenuTarget; onClose: () => void; onSelectForFolder?: (key: string) => void }) {
+/** extra: linhas próprias de quem abre o menu (a gaveta por categorias junta Mover para categoria), depois de Abrir. */
+function AppMenuInner({ target, onClose, onSelectForFolder, extra }: { target: MenuTarget; onClose: () => void; onSelectForFolder?: (key: string) => void; extra?: React.ReactNode }) {
   const { go } = useNav();
   const { theme } = useTheme();
   const dock = useDock();
@@ -316,6 +317,7 @@ function AppMenuInner({ target, onClose, onSelectForFolder }: { target: MenuTarg
       {view === 'main' && (
         <View>
           <Row title="Abrir" onPress={act(open)} />
+          {extra}
           <Row title={pinned ? 'Retirar da barra inferior' : 'Fixar na barra inferior'} onPress={act(() => toggleDock(item))} />
           <Row title="Juntar numa pasta" subtitle={others.length ? `${others.length} pastas na gaveta, ou uma nova` : 'Escolha as apps da pasta nova'} onPress={() => show('pasta')} />
           {inFolder && <Row title="Retirar da pasta" destructive subtitle={`Volta para a gaveta, fora de ${inFolder.name}`} onPress={act(() => removeFromFolder(inFolder.id, key))} />}

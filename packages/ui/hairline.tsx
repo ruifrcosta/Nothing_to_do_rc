@@ -118,6 +118,8 @@ Object.assign(HAIRLINE, {
 Object.assign(HAIRLINE, {
   health: { s: [A(8.5, 9, 4, 270, 2), A(15.5, 9, 4, 270, 2), L(4.5, 9, 12, 19), L(19.5, 9, 12, 19)], m: [...P(7.5, 11.5, 10, 11.5, 11.2, 9.5, 12.8, 13.5, 14, 11.5, 16.5, 11.5)], anim: 'draw', pivot: [12, 11.5] },
   fasting: { s: [C(12, 13.5, 7.5), L(10, 3.5, 14, 3.5), L(12, 3.5, 12, 6), L(18, 7, 19.3, 5.7)], m: [L(12, 13.5, 12, 9), D(12, 13.5, 1.2)], anim: 'rotate', pivot: [12, 13.5], amt: 60 },
+  // Academia FDAIE: a mira da marca (registo) com o ponto no centro.
+  academy: { s: [C(12, 12, 8), L(12, 2, 12, 6.5), L(12, 17.5, 12, 22), L(2, 12, 6.5, 12), L(17.5, 12, 22, 12)], m: [C(12, 12, 3), D(12, 12, 1.2)], anim: 'pulse', pivot: [12, 12] },
   family: { s: [C(6, 7, 2.4), A(6, 15.5, 3.8, 270, 2), C(18, 7, 2.4), A(18, 15.5, 3.8, 270, 2)], m: [C(12, 13, 2), A(12, 20.5, 3.2, 270, 2), D(12, 5, 1.1)], anim: 'drop', pivot: [12, 14], amt: 2 },
 } as Record<string, HairDef>);
 
@@ -181,7 +183,7 @@ const ALIAS: Record<string, string> = {
   audiocenter: 'sound', equalizer: 'sound', definicoes: 'settings', pdfme: 'pdf', teclado: 'keyboard',
   wellbeing: 'heart', bemestar: 'heart', anime: 'film', manga: 'film',
   relogio: 'clock', files: 'folder', ficheiros: 'folder', galeria: 'gallery',
-  saude: 'health', jejum: 'fasting', familia: 'family', parental: 'family',
+  saude: 'health', jejum: 'fasting', familia: 'family', parental: 'family', academia: 'academy',
 };
 
 export const hairlineFor = (id?: string | null): HairDef | undefined => (id ? HAIRLINE[id] ?? HAIRLINE[ALIAS[id] ?? ''] : undefined);

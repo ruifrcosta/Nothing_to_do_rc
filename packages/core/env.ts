@@ -12,6 +12,8 @@ export const env = {
   jamendoClientId: process.env.EXPO_PUBLIC_JAMENDO_CLIENT_ID ?? '',
   // Catálogo de música aberta servido pela função catalogo da Neon (db/neon/functions/catalogo). Vazio: a app chama as fontes directamente.
   neonCatalogoUrl: process.env.EXPO_PUBLIC_NEON_CATALOGO_URL ?? '',
+  // Rankings da Academia FDAIE: função academia da Neon (db/neon/functions/academia). Vazio: a Academia joga sem ranking.
+  neonAcademiaUrl: process.env.EXPO_PUBLIC_NEON_ACADEMIA_URL ?? '',
   gnewsKey: process.env.EXPO_PUBLIC_GNEWS_KEY ?? '',
   contactUrl: process.env.EXPO_PUBLIC_CONTACT_URL || 'https://github.com/ruifrcosta/Nothing_to_do_rc',
 };

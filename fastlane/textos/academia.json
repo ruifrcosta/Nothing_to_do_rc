@@ -1,0 +1,20 @@
+{
+  "categorias": [
+    "Science & Education"
+  ],
+  "pt-PT": {
+    "curta": "Jogos curtos para dominar tecnologias, compatibilidades e arquitectura.",
+    "completa": "A Academia FDAIE treina o que um arquitecto de software precisa de saber e de explicar, em rondas de 2 a 5 minutos, com uma mão.\n\nCompatibilidades: que versões do Expo, React Native, React, Next.js, Node.js, Django e Android trabalham juntas, e como actualizar sem partir nada. Cada facto diz a fonte oficial e a data em que foi verificado.\n\nArquitectura: monte um sistema com blocos para um caso real, como entregas no Kilamba ou facturação certificada, e veja a nota por requisitos, pontos únicos de falha, custo e latência.\n\nAgentes empresariais: desenhe uma organização de agentes com papéis, ferramentas, aprovação humana, memória, auditoria e limites, e descubra onde é insegura.\n\nExplica como FDAIE: explique um tema ou um projecto seu a um cliente, engenheiro ou investidor, por escrito ou a ditar, e veja o que ficou de fora.\n\nDiagnóstico, Raciocínio e Memória dupla: erros em código e registos, sequências, matrizes, grelhas lógicas e dual n-back, que se adaptam ao seu nível.\n\nO que falha volta na Revisão, com repetição espaçada (FSRS). Cada jogo tem classificação Glicko-2, a dificuldade fica perto dos 70% de acerto e a série de dias não castiga um dia de descanso.\n\nCom o modelo do telefone, o Treinador FDAIE explica respostas, faz o plano do dia e avalia explicações, sempre a partir do conteúdo verificado.\n\nCom conta, as rondas contam para rankings da semana, de sempre, por jogo, por área e entre amigos, com alcunha e validadas no servidor. Sem conta, tudo funciona no telefone.\n\nTreinar melhora as tarefas treinadas; a investigação não mostra que jogos de treino cerebral subam o QI em geral."
+  },
+  "en-US": {
+    "titulo": "NOTHING FDAIE Academy",
+    "curta": "Short games to master technologies, compatibility and architecture.",
+    "completa": "FDAIE Academy trains what a software architect needs to know and explain, in 2 to 5 minute rounds, one-handed.\n\nCompatibility: which versions of Expo, React Native, React, Next.js, Node.js, Django and Android work together, and how to upgrade without breaking anything. Every fact shows its official source and the date it was checked.\n\nArchitecture: build a system from blocks for a real case and get scored on requirements, single points of failure, cost and latency.\n\nEnterprise agents: design an agent organisation with roles, tools, human approval, memory, audit and limits, and find where it is unsafe.\n\nExplain like FDAIE: explain a topic or one of your projects to a client, engineer or investor, typed or dictated, and see what was missing.\n\nDiagnosis, Reasoning and Dual memory: bugs in code and logs, number sequences, matrices, logic grids and dual n-back, adapting to your level.\n\nWhat you miss comes back in Review, with spaced repetition (FSRS). Each game has a Glicko-2 rating, difficulty stays near 70% correct, and the streak forgives a rest day.\n\nWith the on-device model, the FDAIE Coach explains answers, plans your day and grades explanations, always from verified content.\n\nWith an account, rounds count towards weekly, all-time, per game, per area and friends leaderboards, under a nickname and validated on the server. Without an account, everything works on the phone.\n\nTraining improves the trained tasks; research does not show that brain-training games raise general IQ."
+  },
+  "novidades": {
+    "1.0.0": {
+      "pt-PT": "Primeira versão: oito jogos, revisão espaçada, classificação por jogo, Treinador FDAIE e rankings com alcunha.",
+      "en-US": "First release: eight games, spaced repetition, per-game ratings, FDAIE Coach and nickname leaderboards."
+    }
+  }
+}

@@ -19,7 +19,8 @@
       "expo.modules.ponto.centro.CentroModule",
       "expo.modules.ponto.PontoFundosModule",
       "expo.modules.ponto.AppTasksModule",
-      "expo.modules.ponto.familia.FamiliaModule"
+      "expo.modules.ponto.familia.FamiliaModule",
+      "expo.modules.ponto.GavetaModule"
     ]
   }
 }

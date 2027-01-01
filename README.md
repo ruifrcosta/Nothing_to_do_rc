@@ -9,7 +9,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/hero-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/hero-claro.svg">
-  <img src=".github/readme/hero-escuro.svg" alt="FDAIE OS. Ecrã inicial para Android e 26 apps, com o agente FDAIE no telefone. Think. Engineer. Execute." width="100%">
+  <img src=".github/readme/hero-escuro.svg" alt="FDAIE OS. Ecrã inicial para Android e 27 apps, com o agente FDAIE no telefone. Think. Engineer. Execute." width="100%">
 </picture>
 
 <br>
@@ -29,12 +29,12 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/numeros-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/numeros-claro.svg">
-  <img src=".github/readme/numeros-escuro.svg" alt="26 apps, 46 temas, 10 fundos gerados, licença MIT" width="100%">
+  <img src=".github/readme/numeros-escuro.svg" alt="27 apps, 46 temas, 10 fundos gerados, licença MIT" width="100%">
 </picture>
 
 ## O que é o FDAIE OS
 
-O FDAIE OS é um ecrã inicial para Android com 26 apps próprias, o agente FDAIE a correr no telefone e uma identidade visual única: a da marca FDE/AI (Forward Deployed AI Engineering), em preto, osso e um vermelho, com letra própria. É um projecto de código aberto de Rui Costa, publicado com a licença MIT.
+O FDAIE OS é um ecrã inicial para Android com 27 apps próprias, o agente FDAIE a correr no telefone e uma identidade visual única: a da marca FDE/AI (Forward Deployed AI Engineering), em preto, osso e um vermelho, com letra própria. É um projecto de código aberto de Rui Costa, publicado com a licença MIT.
 
 O launcher substitui o ecrã inicial do Android e junta as apps instaladas às do FDAIE OS. Cada app do FDAIE OS é também uma app Android verdadeira, com tarefa própria nos Recentes, e pode ser instalada sozinha. O plano para passar a sistema operativo próprio está em [docs/os/FDAIE-OS.md](docs/os/FDAIE-OS.md).
 
@@ -72,7 +72,7 @@ Para actualizar, instale o APK mais recente por cima. Os dados guardados mantêm
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/apps-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/apps-claro.svg">
-  <img src=".github/readme/apps-escuro.svg" alt="As 26 apps do FDAIE OS, em seis grupos" width="100%">
+  <img src=".github/readme/apps-escuro.svg" alt="As 27 apps do FDAIE OS, em seis grupos" width="100%">
 </picture>
 
 <details>
@@ -95,6 +95,7 @@ Para actualizar, instale o APK mais recente por cima. Os dados guardados mantêm
 | Ler e aprender | Leitura | Livros e textos de domínio público |
 | | Bíblia | Traduções de domínio público, versículo do dia e planos de leitura |
 | | Estudo | Artigos científicos abertos, cartões de repetição espaçada e o modelo FDAIE do telefone |
+| | Academia FDAIE | Jogos curtos de compatibilidades, arquitectura, agentes, diagnóstico e raciocínio, com revisão espaçada, rankings e Treinador |
 | | Notícias | Notícias de fontes abertas, por tema |
 | | PDF | Leitor e ferramentas de PDF |
 | | Motivação | Frases e objectivos do dia |
@@ -183,6 +184,7 @@ O Android não deixa um launcher substituir a barra de estado, a cortina do sist
 | Fontes de dados e licenças | [docs/APIS.md](docs/APIS.md), [docs/MATRIZ-APIS.md](docs/MATRIZ-APIS.md) |
 | Música | [docs/MUSICA.md](docs/MUSICA.md) |
 | Família | [docs/FAMILIA.md](docs/FAMILIA.md) |
+| Academia FDAIE | [docs/ACADEMIA.md](docs/ACADEMIA.md) |
 | Conversas | [docs/CONVERSAS.md](docs/CONVERSAS.md) |
 | Teclado | [docs/TECLADO.md](docs/TECLADO.md) |
 | Apps como apps reais | [docs/APPS-REAIS.md](docs/APPS-REAIS.md) |
@@ -207,7 +209,7 @@ Cada app compila também sozinha: `NOTHING_APP=<nome>` (ver [docs/ARQUITECTURA.m
 ```
 App.tsx, app.config.js   launcher e apps autónomas (NOTHING_APP=<nome>)
 launcher/                ecrã inicial, gaveta, Personalizar, centro, FDAIE
-apps/<nome>/             as 26 apps, cada uma com package.json e versão própria
+apps/<nome>/             as 27 apps, cada uma com package.json e versão própria
 packages/core            navegação, dados locais, temas, letra, fundos, rede
 packages/ui              sistema de desenho, motivos da marca, ícones, movimento
 packages/services        contas, sincronização, media, agente, família, centro

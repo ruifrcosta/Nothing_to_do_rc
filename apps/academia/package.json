@@ -1,0 +1,16 @@
+{
+  "name": "@nothing/app-academia",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Academia FDAIE: jogos curtos para dominar tecnologias, compatibilidades, arquitectura de sistemas e de agentes, com revisão espaçada, rankings e o Treinador FDAIE.",
+  "main": "index.tsx",
+  "nothing": {
+    "nome": "Academia FDAIE",
+    "modulos": [
+      "academy"
+    ],
+    "android": "com.osam.nothing.academia",
+    "autonoma": true,
+    "publicar": true
+  }
+}

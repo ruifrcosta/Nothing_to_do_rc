@@ -10,6 +10,15 @@
       "overrideSource": "GitHub"
     },
     {
+      "id": "com.osam.nothing.academia",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
+      "author": "ruifrcosta",
+      "name": "Academia FDAIE",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^NOTHING Academia FDAIE \\\\d\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"apkFilterRegEx\":\"^nothing-academia\\\\.apk$\",\"versionExtractionRegEx\":\"\\\\d+\\\\.\\\\d+\\\\.\\\\d+\",\"matchGroupToUse\":\"\",\"trackOnly\":false,\"appName\":\"Academia FDAIE\"}",
+      "overrideSource": "GitHub"
+    },
+    {
       "id": "com.osam.nothing.agenda",
       "url": "https://github.com/ruifrcosta/Nothing_to_do_rc",
       "author": "ruifrcosta",

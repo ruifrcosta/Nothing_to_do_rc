@@ -6,7 +6,7 @@ import { useTheme } from '@nothing/core/theme';
 import { useBackIntercept, useNav } from '@nothing/core/nav';
 import { getModules, type ModuleDefinition } from '@nothing/core/registry';
 import { getUsage } from '@nothing/core/usage';
-import { noteQuery, searchBoost } from '@nothing/core/learn';
+import { nextApps, noteQuery, searchBoost } from '@nothing/core/learn';
 import { NextApps } from '../learnUi';
 import { searchActions } from '@nothing/core/search';
 import { CATEGORY_LABEL, categoriesIn, categoryOf, type Category } from '../agentico/organizar';
@@ -18,10 +18,17 @@ import { Button, Chip, Chips, Dot, EmptyState, Field, IconButton, Loading, Row, 
 import { AppIcon, AppMenu, FOLDER_COLORS, FolderIcon, IconFace, folderTint, useGridColumns, type FolderPreviewItem, type MenuTarget } from '../launcherUi';
 import { SPRING, animateValue, isReduced, rubberband } from '@nothing/ui/motion';
 import { IconPlayContext } from '@nothing/ui/themedIcons';
+import { ESPECIAIS, nomeDa, type CatId } from './gaveta/categorias';
+import { demo, setArrumacao, useArrumacao, useMetaApps } from './gaveta/estado';
+import { Biblioteca, CategoriaAberta, categoriaItem, itensDaGaveta, useMosaicos, type AccoesBiblioteca, type MosaicoGaveta } from './gaveta/biblioteca';
+import { ListaAZ } from './gaveta/listaAZ';
+import { GerirCategoria, GerirCategorias, MoverFolha } from './gaveta/gerir';
+import { OrganizarGaveta } from './gaveta/definicoes';
 
 /**
- * Gaveta de apps do NOTHING: grelha virtualizada, pastas, apps escondidas, atalhos duplicados,
- * três ordens, separadores, barra de letras e pesquisa instantânea.
+ * Gaveta de apps do FDAIE: três arrumações (docs/GAVETA.md). Categorias, por omissão, como a Biblioteca de apps
+ * do iPhone (launcher/home/gaveta); Lista de A a Z com índice de letras; Grelha virtualizada com pastas, apps
+ * escondidas, atalhos duplicados, três ordens, separadores, barra de letras e pesquisa instantânea.
  * Ideias de organização inspiradas no Lawnchair (Apache-2.0) e no One UI; código escrito de raiz.
  */
 
@@ -59,7 +66,11 @@ export function toMenuTarget(e: Entry, folderId?: string): MenuTarget | null {
 
 /** Todas as entradas da gaveta, já com pastas, duplicados e apps escondidas resolvidos. */
 export function useDrawerEntries() {
-  const { apps, loading } = useInstalledApps();
+  const instaladas = useInstalledApps();
+  // Na exportação web, uma página de revisão pode fingir apps instaladas (gaveta/estado.ts, demo).
+  const d = demo();
+  const apps = d ? d.apps : instaladas.apps;
+  const loading = d ? false : instaladas.loading;
   const prefs = usePrefs();
   const data = useDrawer();
   const base = useMemo(() => {
@@ -98,8 +109,8 @@ export function useDrawerEntries() {
     }).filter((f) => f.children!.length > 0);
     const inFolder = new Set(folders.flatMap((f) => f.children!.map((c) => c.key)));
     const top = [...visible.filter((e) => !inFolder.has(e.key)), ...folders];
-    return { base, visible, hiddenList, folders, top, loading };
-  }, [base, data.folders, prefs.hidden, loading]);
+    return { base, visible, hiddenList, folders, top, loading, apps };
+  }, [base, data.folders, prefs.hidden, loading, apps]);
 }
 
 // ---- movimento da gaveta
@@ -222,7 +233,7 @@ const Cell = memo(function Cell({ entry, width, size, labels, labelSize, hover, 
 });
 
 type Tab = 'todas' | 'telefone' | 'nothing' | 'pastas';
-const TABS: { id: Tab; label: string }[] = [{ id: 'todas', label: 'Todas' }, { id: 'telefone', label: 'Telefone' }, { id: 'nothing', label: 'NOTHING' }, { id: 'pastas', label: 'Pastas' }];
+const TABS: { id: Tab; label: string }[] = [{ id: 'todas', label: 'Todas' }, { id: 'telefone', label: 'Telefone' }, { id: 'nothing', label: 'FDAIE' }, { id: 'pastas', label: 'Pastas' }];
 const SORTS: { id: SortMode; label: string; desc: string }[] = [
   { id: 'az', label: 'A a Z', desc: 'Por ordem alfabética, com a barra de letras' },
   { id: 'uso', label: 'Mais usadas', desc: 'As que abre mais vezes primeiro' },
@@ -244,7 +255,20 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
   const insets = useSafeAreaInsets();
   const prefs = usePrefs();
   const { cols, cell, icon, labels, labelSize } = useGridColumns();
-  const { visible, folders, top, loading } = useDrawerEntries();
+  const { visible, folders, top, loading, apps } = useDrawerEntries();
+  // Arrumação da gaveta (docs/GAVETA.md): Categorias, Lista A a Z ou Grelha.
+  const arr = useArrumacao();
+  const meta = useMetaApps(apps);
+  const modo = arr.modo;
+  /** Lista de A a Z por cima dos mosaicos: aberta por um toque na pesquisa (com teclado) ou a puxar para baixo. */
+  const [az, setAz] = useState<null | 'toque' | 'puxar'>(null);
+  const [aberta, setAberta] = useState<MosaicoGaveta['id'] | null>(null);
+  const [gerirCat, setGerirCat] = useState<CatId | null>(null);
+  const [gerirTodas, setGerirTodas] = useState(false);
+  const [mover, setMover] = useState<Entry | null>(null);
+  const [menuEntry, setMenuEntry] = useState<Entry | null>(null);
+  const [previstas, setPrevistas] = useState<string[]>([]);
+
   const seen = useSeen();
   const [usage, setUsage] = useState<Record<string, number>>({});
   const [q, setQ] = useState('');
@@ -263,6 +287,8 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
   const railRef = useRef<ViewRef>(null);
   const scrollY = useRef(0);
   const geo = useRef({ rootX: 0, rootY: 0, listX: 0, listY: 0, listH: 0, railY: 0, railH: 1 });
+  /** O toque começou no corpo (mosaicos, lista) e não no cabeçalho: os toques sobem do filho para o pai. */
+  const toqueNoCorpo = useRef(false);
   const ghost = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const mode = useRef<'idle' | 'pending' | 'drag' | 'close'>('idle');
   const pendingEntry = useRef<Entry | null>(null);
@@ -274,7 +300,14 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
   // Altura da linha: ícone, margens e a linha inteira do nome (1,45 da letra), para os descendentes (g, p) não ficarem cortados.
   const rowH = icon + 20 + (labels ? Math.round(labelSize * 1.45) + 12 : 0);
 
-  useEffect(() => { if (active) getUsage().then((u) => setUsage({ ...u })).catch(() => {}); }, [active]);
+  useEffect(() => {
+    if (!active) return;
+    const dm = demo();
+    if (dm) { setUsage({ ...(dm.usage ?? {}) }); setPrevistas(dm.previstas ?? []); return; }
+    getUsage().then((u) => setUsage({ ...u })).catch(() => {});
+    // Sugestões: as apps previstas para esta hora (packages/core/learn.ts), lidas uma vez por abertura.
+    nextApps(12).then((p) => setPrevistas(p.map((x) => x.id))).catch(() => {});
+  }, [active]);
   // Ícones: ao abrir a gaveta, os desenhos de traço fino visíveis repetem a animação curta, depois da mola assentar.
   const [playKey, setPlayKey] = useState(0);
   useEffect(() => {
@@ -295,12 +328,29 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
   useEffect(() => {
     if (active) return;
     setQ(''); setSelect(null); setMenu(null); setFolderOpen(null); setOptions(false); setCat(null);
+    setAz(null); setAberta(null); setGerirCat(null); setGerirTodas(false); setMover(null);
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, [active]);
 
   const f = fold(q.trim());
   useEffect(() => { if (f) noteQuery(f, 'gaveta'); }, [f]);
-  const showTabs = prefs.drawerTabs && launcherAvailable() && !f;
+  const showTabs = modo === 'grelha' && prefs.drawerTabs && launcherAvailable() && !f;
+  /** Que vista mostra o corpo da gaveta. A selecção para pastas usa sempre a grelha. */
+  const vista: 'biblioteca' | 'lista' | 'grelha' = select || modo === 'grelha' ? 'grelha' : modo === 'lista' || az || f ? 'lista' : 'biblioteca';
+  const itensG = useMemo(() => (modo === 'grelha' ? [] : itensDaGaveta(visible, meta)), [modo, visible, meta]);
+  const mosaicos = useMosaicos({ itens: itensG, arrumacao: arr, uso: usage, previstas, meta, seen });
+  const nomeCat = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const it of itensG) m.set(it.key, nomeDa(categoriaItem(it, arr.mover), arr));
+    return m;
+  }, [itensG, arr]);
+  const contagem = useMemo(() => {
+    const c: Partial<Record<CatId, number>> = {};
+    for (const m of mosaicos) if (!m.especial) c[m.id as CatId] = m.itens.length;
+    return c;
+  }, [mosaicos]);
+  const mosaicoAberto = aberta ? mosaicos.find((m) => m.id === aberta) ?? null : null;
+  useEffect(() => { scrollY.current = 0; }, [vista]);
   const effTab: Tab = showTabs ? (tab === 'pastas' && !folders.length ? 'todas' : tab) : 'todas';
 
   const list = useMemo(() => {
@@ -330,7 +380,7 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
     return out;
   }, [list, cols]);
 
-  const showRail = !f && prefs.sort === 'az' && effTab !== 'pastas' && rows.length > 3;
+  const showRail = vista === 'grelha' && !f && prefs.sort === 'az' && effTab !== 'pastas' && rows.length > 3;
   const letters = useMemo(() => {
     const at: Record<string, number> = {};
     rows.forEach((r, i) => r.forEach((e) => { if (at[e.letter] === undefined) at[e.letter] = i; }));
@@ -401,13 +451,17 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
   };
   const handlers = useMemo<Handlers>(() => ({ press: (e) => hRef.current.press(e), longPress: (e) => hRef.current.longPress(e), pressOut: (e) => hRef.current.pressOut(e) }), []);
 
-  const live = useRef({ entryAt, drop, standalone, motion, select, dragEntry, rowH });
-  live.current = { entryAt, drop, standalone, motion, select, dragEntry, rowH };
+  // Nos mosaicos (e numa categoria aberta) o puxar para baixo do corpo abre a lista de A a Z: fechar a gaveta
+  // fica para o gesto que começa no cabeçalho.
+  const soCabecalho = vista === 'biblioteca' || !!mosaicoAberto;
+  const live = useRef({ entryAt, drop, standalone, motion, select, dragEntry, rowH, soCabecalho });
+  live.current = { entryAt, drop, standalone, motion, select, dragEntry, rowH, soCabecalho };
 
   const pan = useRef(PanResponder.create({
     onMoveShouldSetPanResponderCapture: (_, g) => {
       if (mode.current === 'pending' && Math.hypot(g.dx, g.dy) > 10) { mode.current = 'drag'; return true; }
       if (mode.current === 'idle' && !railActive.current && !live.current.standalone && !live.current.select && scrollY.current <= 0
+        && !(live.current.soCabecalho && toqueNoCorpo.current)
         && g.dy > 10 && Math.abs(g.dy) > Math.abs(g.dx) * 1.4) { mode.current = 'close'; return true; }
       return false;
     },
@@ -505,16 +559,34 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
   };
 
   const openFolder = folderOpen ? folders.find((x) => x.folder!.id === folderOpen) ?? null : null;
+
+  // ---- gaveta por categorias e lista de A a Z
+  const abrirMenu = (e: Entry) => { setMenuEntry(e); setMenu(toMenuTarget(e)); };
+  const accoes: AccoesBiblioteca = {
+    abrir: openEntry,
+    menu: abrirMenu,
+    categoria: (m) => setAberta(m.id),
+    gerir: (m) => { if (!m.especial) setGerirCat(m.id as CatId); },
+  };
+  const listaPesquisa = useMemo(() => (f ? list.filter((e) => e.kind !== 'folder') : []), [f, list]);
+  const rodape = !launcherAvailable() && !demo() ? <T size="apoio" muted style={{ paddingHorizontal: PAD, marginTop: 8 }}>As apps instaladas aparecem aqui na app Android.</T> : undefined;
+  const semResultados = (
+    <EmptyState title="Nenhuma app com esse nome" hint="Procure também em música, livros, lugares e conteúdos."
+      action={{ label: 'Procurar em tudo', onPress: () => { const term = q; if (standalone) onClose(); else motion?.close(true); go(null, 'search', { q: term }); } }} />
+  );
+  const itemMover = mover ? itensG.find((it) => it.key === mover.key) ?? null : null;
+  const podeMover = modo === 'categorias' && !!menuEntry && menuEntry.kind !== 'dup' && itensG.some((it) => it.key === menuEntry.key);
   const canConfirm = select ? (select.folderId ? select.keys.length >= 1 : select.keys.length >= 2) : false;
 
   return (
-    <View ref={rootRef} onLayout={measure} style={{ flex: 1, paddingTop: insets.top + (standalone ? 8 : 4) }} {...pan.panHandlers}>
+    <View ref={rootRef} onLayout={measure} onTouchEnd={() => { toqueNoCorpo.current = false; }} onTouchCancel={() => { toqueNoCorpo.current = false; }}
+      style={{ flex: 1, paddingTop: insets.top + (standalone ? 8 : 4) }} {...pan.panHandlers}>
       {!standalone && (
         <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar a gaveta" hitSlop={10} style={{ alignItems: 'center', paddingBottom: 8 }}>
           <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line }} />
         </Pressable>
       )}
-      <View style={{ paddingHorizontal: PAD, gap: 12 }}>
+      <View onTouchStart={() => { toqueNoCorpo.current = false; }} style={{ paddingHorizontal: PAD, gap: 12 }}>
         {select ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 50, gap: 12 }}>
             <View style={{ flex: 1 }}>
@@ -526,24 +598,36 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ flex: 1 }}>
-              <SearchField value={q} onChangeText={setQ} placeholder="Procurar apps" onSubmit={() => { if (list[0] && list[0].kind !== 'folder') openEntry(list[0]); }} />
+              {vista === 'biblioteca' ? (
+                // Nos mosaicos, tocar na pesquisa abre a lista de A a Z com o teclado, como no iPhone.
+                <Pressable onPress={() => { tap('light'); setAz('toque'); }} accessibilityRole="button" accessibilityLabel="Procurar apps" accessibilityHint="Abre todas as apps de A a Z">
+                  <View pointerEvents="none" importantForAccessibility="no-hide-descendants"><SearchField value="" onChangeText={() => {}} placeholder="Procurar apps" /></View>
+                </Pressable>
+              ) : (
+                <SearchField key={az ?? 'pesquisa'} value={q} onChangeText={setQ} placeholder="Procurar apps" autoFocus={az === 'toque'}
+                  onSubmit={() => { if (list[0] && list[0].kind !== 'folder') openEntry(list[0]); }} />
+              )}
             </View>
-            <IconButton label="Apps recentes do NOTHING" onPress={() => { tap('select'); showRecents(); }}>
-              <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1].map((i) => <View key={i} style={{ width: 7, height: 12, borderRadius: 2.5, borderWidth: 1.5, borderColor: i ? theme.accent : theme.ink }} />)}</View>
-            </IconButton>
+            {az ? (
+              <Button kind="text" label="Categorias" accessibilityHint="Volta aos mosaicos das categorias" onPress={() => { setQ(''); setAz(null); Keyboard.dismiss(); }} />
+            ) : (
+              <IconButton label="Apps recentes do FDAIE" onPress={() => { tap('select'); showRecents(); }}>
+                <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1].map((i) => <View key={i} style={{ width: 7, height: 12, borderRadius: 2.5, borderWidth: 1.5, borderColor: i ? theme.accent : theme.ink }} />)}</View>
+              </IconButton>
+            )}
             <IconButton label="Opções da gaveta" onPress={() => setOptions(true)}>
               <View style={{ gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: i === 1 ? theme.accent : theme.ink }} />)}</View>
             </IconButton>
           </View>
         )}
         {!!f && !select && <DrawerActions q={q} onRun={() => { if (standalone) onClose(); else motion?.close(true); }} />}
-        {!f && !select && <NextApps entries={visible} onOpen={(e) => openEntry(e as Entry)} refreshKey={active} />}
+        {!f && !select && vista === 'grelha' && <NextApps entries={visible} onOpen={(e) => openEntry(e as Entry)} refreshKey={active} />}
         {showTabs && !select && (
           <Chips>
             {TABS.filter((t) => t.id !== 'pastas' || folders.length).map((t) => <Chip key={t.id} label={t.label} active={effTab === t.id} onPress={() => { setTab(t.id); setCat(null); listRef.current?.scrollToOffset({ offset: 0, animated: false }); }} />)}
           </Chips>
         )}
-        {!f && !select && (effTab === 'nothing' || !showTabs) && (
+        {!f && !select && vista === 'grelha' && (effTab === 'nothing' || !showTabs) && (
           <Chips>
             <Chip label="Todas as categorias" active={!cat} onPress={() => setCat(null)} />
             {categoriesIn(visible.filter((e) => !!e.module).map((e) => e.module!.id)).map((c) => <Chip key={c} label={CATEGORY_LABEL[c]} active={cat === c} onPress={() => { setCat(c); listRef.current?.scrollToOffset({ offset: 0, animated: false }); }} />)}
@@ -551,8 +635,22 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
         )}
       </View>
 
-      <View ref={listBox} onLayout={measure} style={{ flex: 1, marginTop: 8 }}>
-        {loading && !list.length ? <Loading label="A ler as apps instaladas" /> : !list.length ? (
+      <View ref={listBox} onLayout={measure} onTouchStart={() => { toqueNoCorpo.current = true; }} style={{ flex: 1, marginTop: 8 }}>
+        {vista === 'biblioteca' ? (
+          loading && !mosaicos.length ? <Loading label="A ler as apps instaladas" /> : (
+            <Animated.View style={[{ flex: 1 }, gridIn]}>
+              <IconPlayContext.Provider value={playKey}>
+                <Biblioteca mosaicos={mosaicos} margem={PAD} accoes={accoes} onScrollY={(y) => { scrollY.current = y; }} onPuxar={() => setAz('puxar')} rodape={rodape} />
+              </IconPlayContext.Provider>
+            </Animated.View>
+          )
+        ) : vista === 'lista' ? (
+          loading && !visible.length ? <Loading label="A ler as apps instaladas" /> : f && !listaPesquisa.length ? semResultados : (
+            <ListaAZ entradas={f ? listaPesquisa : visible} pesquisa={!!f} margem={PAD} onAbrir={openEntry} onMenu={abrirMenu}
+              onVoltar={az ? () => { setQ(''); setAz(null); Keyboard.dismiss(); } : undefined}
+              onScrollY={(y) => { scrollY.current = y; }} categoriaDe={modo === 'categorias' ? (e) => nomeCat.get(e.key) : undefined} rodape={rodape} />
+          )
+        ) : loading && !list.length ? <Loading label="A ler as apps instaladas" /> : !list.length ? (
           <EmptyState
             title={f ? 'Nenhuma app com esse nome' : effTab === 'pastas' ? 'Ainda não há pastas' : 'Sem apps para mostrar'}
             hint={f ? 'Procure também em música, livros, lugares e conteúdos.' : effTab === 'pastas' ? 'Arraste uma app para cima de outra para criar uma pasta.' : undefined}
@@ -587,7 +685,7 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
             scrollEventThrottle={32}
             onScrollToIndexFailed={() => {}}
             contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + (select ? 96 : 32) }}
-            ListFooterComponent={!launcherAvailable() ? <T size={14} muted style={{ paddingHorizontal: PAD, marginTop: 8 }}>As apps instaladas aparecem aqui na app Android.</T> : undefined}
+            ListFooterComponent={rodape}
           />
           </IconPlayContext.Provider>
           </Animated.View>
@@ -602,6 +700,9 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
           <View pointerEvents="none" style={{ position: 'absolute', right: 40, top: '40%', width: 64, height: 64, borderRadius: 32, backgroundColor: theme.invert, alignItems: 'center', justifyContent: 'center' }}>
             <Dot size={30} color={theme.onInvert}>{railLetter}</Dot>
           </View>
+        )}
+        {vista === 'biblioteca' && mosaicoAberto && (
+          <CategoriaAberta key={mosaicoAberto.id} m={mosaicoAberto} onFechar={() => setAberta(null)} accoes={accoes} podeGerir={!mosaicoAberto.especial} />
         )}
       </View>
 
@@ -619,11 +720,17 @@ export function DrawerPanel({ active, onClose, motion, standalone }: { active: b
         </Animated.View>
       )}
 
-      <AppMenu target={menu} onClose={() => setMenu(null)} onSelectForFolder={(key) => { setFolderOpen(null); setQ(''); setSelect({ keys: [key] }); }} />
+      <AppMenu target={menu} onClose={() => { setMenu(null); setMenuEntry(null); }} onSelectForFolder={(key) => { setFolderOpen(null); setQ(''); setSelect({ keys: [key] }); }}
+        extra={podeMover ? (
+          <Row title="Mover para categoria" subtitle={nomeCat.get(menuEntry!.key)} onPress={() => { const e = menuEntry; setMenu(null); setMenuEntry(null); setMover(e); }} />
+        ) : undefined} />
+      <MoverFolha app={itemMover} actual={itemMover ? categoriaItem(itemMover, arr.mover) : null} onFechar={() => setMover(null)} />
+      <GerirCategoria id={gerirCat} onFechar={() => setGerirCat(null)} onTodas={() => setGerirTodas(true)} />
+      <GerirCategorias aberta={gerirTodas} onFechar={() => setGerirTodas(false)} contagem={contagem} />
       <FolderSheet entry={openFolder} onClose={() => setFolderOpen(null)} onOpen={(e) => { setFolderOpen(null); openEntry(e); }}
         onMenu={(e) => setMenu(toMenuTarget(e, openFolder?.folder?.id))}
         onAddApps={() => { const id = openFolder?.folder?.id; setFolderOpen(null); if (id) { setQ(''); setSelect({ keys: [], folderId: id }); } }} />
-      <OptionsSheet open={options} onClose={() => setOptions(false)}
+      <OptionsSheet open={options} onClose={() => setOptions(false)} modo={modo} onGerir={() => { setOptions(false); setGerirTodas(true); }}
         onSelect={() => { setOptions(false); setQ(''); setSelect({ keys: [] }); }}
         onHidden={() => { setOptions(false); if (!standalone) motion?.close(true); go(null, 'settings', { section: 'inicio' }); }} />
     </View>
@@ -689,16 +796,16 @@ function FolderSheet({ entry, onClose, onOpen, onMenu, onAddApps }: { entry: Ent
 }
 
 /** Opções da gaveta: ordem, separadores, selecção e apps escondidas. */
-function OptionsSheet({ open, onClose, onSelect, onHidden }: { open: boolean; onClose: () => void; onSelect: () => void; onHidden: () => void }) {
+function OptionsSheet({ open, onClose, onSelect, onHidden, modo, onGerir }: { open: boolean; onClose: () => void; onSelect: () => void; onHidden: () => void; modo: 'categorias' | 'lista' | 'grelha'; onGerir: () => void }) {
   const { theme } = useTheme();
   const prefs = usePrefs();
   if (!open) return null;
   const dot = <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: theme.accent }} />;
   return (
-    <Sheet visible onClose={onClose} style={{ paddingHorizontal: 24, gap: 4 }}>
-      <Dot size={22}>Gaveta</Dot>
-      {SORTS.map((s) => <Row key={s.id} title={s.label} subtitle={s.desc} right={prefs.sort === s.id ? dot : <View style={{ width: 10 }} />} onPress={() => setPrefs({ sort: s.id })} />)}
-      {launcherAvailable() && <Row title={prefs.drawerTabs ? 'Esconder os separadores' : 'Mostrar os separadores'} subtitle="Todas, Telefone, NOTHING e Pastas" onPress={() => setPrefs({ drawerTabs: !prefs.drawerTabs })} />}
+    <Sheet visible onClose={onClose} title="Gaveta" style={{ paddingHorizontal: 24, gap: 4 }}>
+      <OrganizarGaveta titulo={false} onGerir={onGerir} />
+      {modo === 'grelha' && SORTS.map((s) => <Row key={s.id} title={s.label} subtitle={s.desc} right={prefs.sort === s.id ? dot : <View style={{ width: 10 }} />} onPress={() => setPrefs({ sort: s.id })} />)}
+      {modo === 'grelha' && launcherAvailable() && <Row title={prefs.drawerTabs ? 'Esconder os separadores' : 'Mostrar os separadores'} subtitle="Todas, Telefone, FDAIE e Pastas" onPress={() => setPrefs({ drawerTabs: !prefs.drawerTabs })} />}
       <Row title="Seleccionar" subtitle="Escolher várias apps para uma pasta nova" onPress={onSelect} />
       <Row title="Apps escondidas" subtitle={prefs.hidden.length ? `${prefs.hidden.length} escondidas. Mostrar de novo nas definições` : 'Nenhuma app escondida'} onPress={onHidden} />
     </Sheet>

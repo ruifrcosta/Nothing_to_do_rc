@@ -75,6 +75,27 @@ export function askAbout(context: string, question: string, onText?: (s: string)
   ], 360, onText);
 }
 
+/**
+ * Resposta com esquema JSON fixo (gramática do llama.rn) a partir de instruções e de um texto (null sem modelo).
+ * Quem chama valida o resultado: o modelo pode devolver valores fora do esperado.
+ */
+export async function askStructured<T>(instructions: string, text: string, schema: object, maxTokens = 400): Promise<T | null> {
+  try {
+    return await structured<T>([
+      { role: 'system', content: `${PT} ${instructions}` },
+      { role: 'user', content: text.slice(0, 5000) },
+    ], schema, maxTokens);
+  } catch { return null; }
+}
+
+/** Reescreve um texto curto segundo as instruções, sem acrescentar factos (null sem modelo). */
+export function rewrite(instructions: string, text: string, maxTokens = 120): Promise<string | null> {
+  return ask([
+    { role: 'system', content: `${PT} ${instructions} Não acrescentes factos, números nem nomes que o texto não tenha. Responde só com o texto reescrito.` },
+    { role: 'user', content: text.slice(0, 1500) },
+  ], maxTokens);
+}
+
 export type QuizItem = { pergunta: string; opcoes: string[]; certa: number; porque: string };
 /** Perguntas de escolha múltipla sobre um texto (lista vazia sem modelo). */
 export async function quiz(text: string, n = 4): Promise<QuizItem[]> {

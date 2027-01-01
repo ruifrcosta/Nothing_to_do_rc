@@ -34,6 +34,7 @@ import { Enquadrar, TresBarras, usaMarca } from '@nothing/ui/marca';
 import { AbrirPersonalizar, AmbientesSettings, IrPersonalizar, LinhaPersonalizar } from './personalizar/definicoes';
 import { WidgetFeeders } from './home/ecra/dados';
 import { DrawerOverlay, DrawerPanel, homeStyleFor, useDrawerEntries, useDrawerMotion } from './home/drawer';
+import { OrganizarGaveta } from './home/gaveta/definicoes';
 import { deleteFolder, moduleKey, removeDuplicate, useDrawer, type SortMode } from '@nothing/core/launcher';
 import { useBackIntercept } from '@nothing/core/nav';
 import { SPRING as homeSpring, isReduced as homeReduced } from '@nothing/ui/motion';
@@ -725,7 +726,8 @@ function HomeSettings() {
       <Chips>{([0, 4, 5, 6] as const).map((v) => <Chip key={v} label={v ? String(v) : 'Automático'} active={prefs.columns === v} onPress={() => setPrefs({ columns: v })} />)}</Chips>
 
       <SectionTitle>Gaveta de apps</SectionTitle>
-      <T size={14} muted>Ordem</T>
+      <OrganizarGaveta titulo={false} />
+      <T size={14} muted>Ordem na grelha</T>
       <Chips>{DRAWER_SORTS.map((s) => <Chip key={s.id} label={s.label} active={prefs.sort === s.id} onPress={() => setPrefs({ sort: s.id })} />)}</Chips>
       {prefs.sort === 'recentes' && <T size={13} muted>O Android não dá a data de instalação a esta lista: conta a partir do momento em que o NOTHING viu a app pela primeira vez.</T>}
       {launcherAvailable() && (

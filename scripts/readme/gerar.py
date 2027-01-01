@@ -31,7 +31,7 @@ APPS = ler_apps()
 GRUPOS = [
     ('Dia a dia', ['agenda', 'tarefas', 'notas', 'relogio', 'correio', 'carteira']),
     ('Ouvir e ver', ['musica', 'radio', 'streaming', 'anime', 'som']),
-    ('Ler e aprender', ['leitura', 'biblia', 'estudo', 'noticias', 'pdf', 'motivacao']),
+    ('Ler e aprender', ['leitura', 'biblia', 'estudo', 'academia', 'noticias', 'pdf', 'motivacao']),
     ('Saúde e família', ['saude', 'treino', 'familia']),
     ('Ligar e explorar', ['chat', 'navegador', 'mapas', 'ficheiros']),
     ('Loja e dados', ['store', 'catalogo']),
@@ -56,13 +56,13 @@ def hero(t, k):
     b.append(texto(68, 226, 'FDAIE OS', 112, t['ink'], 'd', espaco=-2, cls='in'))
     bb, _ = barras(72 + tw('FDAIE OS', 112, 'd', -2) + 22, 226, 58, t['red'], 'pisca')
     b.append(bb)
-    for i, ln in enumerate(quebrar('Ecrã inicial para Android e 26 apps, com o agente FDAIE a correr no telefone. '
+    for i, ln in enumerate(quebrar(f'Ecrã inicial para Android e {len(APPS)} apps, com o agente FDAIE a correr no telefone. '
                                    'Sem contas obrigatórias, sem publicidade, código aberto.', 26, 660)):
         b.append(texto(72, 300 + i * 38, ln, 26, t['muted']))
     bb, lw = barras(72, 444, 14, t['red'])
     b.append(bb)
     b.append(etiqueta(72 + lw + 14, 443, 'Think. Engineer. Execute.', t, cor=t['ink']))
-    return svg(W, h, ''.join(b), 'dtm', 'FDAIE OS. Ecrã inicial para Android e 26 apps, com o agente FDAIE no telefone. '
+    return svg(W, h, ''.join(b), 'dtm', f'FDAIE OS. Ecrã inicial para Android e {len(APPS)} apps, com o agente FDAIE no telefone. '
                'Think. Engineer. Execute.')
 
 

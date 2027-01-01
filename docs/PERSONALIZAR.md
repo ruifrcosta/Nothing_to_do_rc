@@ -59,7 +59,7 @@ Capturas da exportação web (412 x 915, densidade 2,625) em `/tmp/perso-shots`,
 | Fundo | Cor do tema, gerado (dez desenhos, os quatro primeiros da marca FDE/AI, densidade, grão, outra variação), animado (quatro cenas, densidade, velocidade, fotogramas, toque), fotografia (galeria ou imagens dos temas, escurecer, desfocar), do Android; onde (início, bloqueio, os dois), ligação entre tema e fundo, só no FDAIE |
 | Ícones | Forma, tamanho, nomes e tamanho dos nomes, estilo das apps instaladas, pacote de ícones, gerar de novo |
 | Widgets | Páginas (nova, apagar), widget escolhido (tamanho, tirar), juntar widgets por família ou pesquisa |
-| Disposição | No Início: disposições por grupo, grelha, densidade, posições do relógio, da barra FDAIE e da barra de apps, apps e fundo da barra, margem, cantos, transparência, desfocagem. No Bloqueio: os oito estilos do bloqueio |
+| Disposição | No Início: disposições por grupo, grelha, densidade, posições do relógio, da barra FDAIE e da barra de apps, apps e fundo da barra, margem, cantos, transparência, desfocagem, e Organizar a gaveta (Categorias, Lista A a Z ou Grelha, Sugestões, Adicionadas recentemente, Gerir categorias; muda logo, sem Aplicar; docs/GAVETA.md). No Bloqueio: os oito estilos do bloqueio |
 | Teclado | Pré-visualização do teclado com as cores que vai ter; seguem o FDAIE, do Android ou um tema do teclado; ligação às definições do teclado |
 | Centro | Pré-visualização do centro com o tema do rascunho; ligação às definições do centro |
 

@@ -1,0 +1,661 @@
+{
+  "pacote": "arquitectura",
+  "versao": "2027.01.1",
+  "blocos": [
+    {
+      "id": "cdn",
+      "nome": "CDN",
+      "resumo": "Serve imagens e páginas a partir de um ponto perto de quem pede.",
+      "camada": "entrada",
+      "custo": 1,
+      "da": [
+        "estatico",
+        "borda"
+      ],
+      "gerido": true
+    },
+    {
+      "id": "gateway",
+      "nome": "Gateway e WAF",
+      "resumo": "Filtra ataques e limita pedidos por cliente.",
+      "camada": "entrada",
+      "custo": 1,
+      "da": [
+        "proteger",
+        "limite"
+      ],
+      "gerido": true
+    },
+    {
+      "id": "balanceador",
+      "nome": "Balanceador de carga",
+      "resumo": "Distribui os pedidos por várias instâncias.",
+      "camada": "entrada",
+      "custo": 1,
+      "da": [
+        "distribuir"
+      ],
+      "gerido": true
+    },
+    {
+      "id": "api",
+      "nome": "Servidor de API",
+      "resumo": "Lógica de negócio sempre ligada.",
+      "camada": "aplicacao",
+      "custo": 2,
+      "da": [
+        "api"
+      ],
+      "critico": true
+    },
+    {
+      "id": "funcoes",
+      "nome": "Funções sem servidor",
+      "resumo": "Código que escala sozinho, bom para picos e tarefas curtas.",
+      "camada": "aplicacao",
+      "custo": 1,
+      "da": [
+        "api",
+        "curtas"
+      ],
+      "gerido": true
+    },
+    {
+      "id": "auth",
+      "nome": "Autenticação gerida",
+      "resumo": "Contas, sessões e códigos por email.",
+      "camada": "aplicacao",
+      "custo": 1,
+      "da": [
+        "identidade"
+      ],
+      "gerido": true
+    },
+    {
+      "id": "realtime",
+      "nome": "Tempo real",
+      "resumo": "Envia alterações ao telefone assim que acontecem.",
+      "camada": "aplicacao",
+      "custo": 1,
+      "da": [
+        "tempo-real"
+      ],
+      "gerido": true
+    },
+    {
+      "id": "fila",
+      "nome": "Fila de mensagens",
+      "resumo": "Guarda trabalho para fazer depois e absorve picos.",
+      "camada": "assincrono",
+      "custo": 1,
+      "da": [
+        "assincrono",
+        "picos"
+      ],
+      "gerido": true
+    },
+    {
+      "id": "worker",
+      "nome": "Trabalhador",
+      "resumo": "Processa o que está na fila.",
+      "camada": "assincrono",
+      "custo": 1,
+      "da": [
+        "processar"
+      ],
+      "critico": true
+    },
+    {
+      "id": "cache",
+      "nome": "Cache em memória",
+      "resumo": "Respostas repetidas em milissegundos.",
+      "camada": "dados",
+      "custo": 1,
+      "da": [
+        "leitura-rapida",
+        "sessoes"
+      ]
+    },
+    {
+      "id": "postgres",
+      "nome": "Postgres",
+      "resumo": "Dados relacionais com transacções.",
+      "camada": "dados",
+      "custo": 2,
+      "da": [
+        "relacional",
+        "transaccoes"
+      ],
+      "critico": true
+    },
+    {
+      "id": "replica",
+      "nome": "Réplica de leitura",
+      "resumo": "Cópia do Postgres para leituras e para a falha do principal.",
+      "camada": "dados",
+      "custo": 2,
+      "da": [
+        "leitura-escala",
+        "dados-redundantes"
+      ],
+      "precisa": "postgres"
+    },
+    {
+      "id": "objectos",
+      "nome": "Armazenamento de objectos",
+      "resumo": "Ficheiros, fotografias e PDF.",
+      "camada": "dados",
+      "custo": 1,
+      "da": [
+        "ficheiros"
+      ],
+      "gerido": true
+    },
+    {
+      "id": "pesquisa",
+      "nome": "Motor de pesquisa",
+      "resumo": "Pesquisa por texto com erros e filtros.",
+      "camada": "dados",
+      "custo": 2,
+      "da": [
+        "pesquisa"
+      ]
+    },
+    {
+      "id": "copias",
+      "nome": "Cópias de segurança",
+      "resumo": "Cópias diárias e recuperação até um ponto no tempo.",
+      "camada": "plataforma",
+      "custo": 1,
+      "da": [
+        "recuperar"
+      ],
+      "gerido": true
+    },
+    {
+      "id": "observabilidade",
+      "nome": "Registos e métricas",
+      "resumo": "Saber o que falhou e porquê.",
+      "camada": "plataforma",
+      "custo": 1,
+      "da": [
+        "observar"
+      ],
+      "gerido": true
+    },
+    {
+      "id": "auditoria",
+      "nome": "Registo de auditoria",
+      "resumo": "Quem fez o quê e quando, sem se poder apagar.",
+      "camada": "plataforma",
+      "custo": 1,
+      "da": [
+        "auditar"
+      ],
+      "gerido": true
+    },
+    {
+      "id": "push",
+      "nome": "Notificações push",
+      "resumo": "Avisa o telefone mesmo com a app fechada.",
+      "camada": "aplicacao",
+      "custo": 1,
+      "da": [
+        "notificar"
+      ],
+      "gerido": true
+    },
+    {
+      "id": "pagamentos",
+      "nome": "Fornecedor de pagamentos",
+      "resumo": "Cobranças por um serviço certificado.",
+      "camada": "aplicacao",
+      "custo": 1,
+      "da": [
+        "pagar"
+      ],
+      "gerido": true
+    }
+  ],
+  "cenarios": [
+    {
+      "id": "kilamba-entregas",
+      "nivel": 3,
+      "competencia": "arquitectura",
+      "titulo": "Entregas no Kilamba",
+      "descricao": "Comércio local com 10 mil encomendas por dia, estafetas a mostrar a posição ao vivo, pagamento na app e picos à hora de almoço.",
+      "disponibilidade": "alta",
+      "leituras": "muitas",
+      "orcamento": 20,
+      "requisitos": [
+        {
+          "da": "identidade",
+          "peso": 2,
+          "porque": "clientes, lojas e estafetas entram com conta"
+        },
+        {
+          "da": "api",
+          "peso": 3,
+          "porque": "encomendas, lojas e estados"
+        },
+        {
+          "da": "relacional",
+          "peso": 3,
+          "porque": "encomendas e pagamentos precisam de transacções"
+        },
+        {
+          "da": "tempo-real",
+          "peso": 2,
+          "porque": "posição do estafeta ao vivo"
+        },
+        {
+          "da": "picos",
+          "peso": 2,
+          "porque": "a hora de almoço multiplica os pedidos"
+        },
+        {
+          "da": "pagar",
+          "peso": 2,
+          "porque": "pagamento na app"
+        },
+        {
+          "da": "notificar",
+          "peso": 1,
+          "porque": "avisar quando a encomenda sai"
+        },
+        {
+          "da": "observar",
+          "peso": 1,
+          "porque": "saber o que falha em produção"
+        }
+      ],
+      "referencia": [
+        "cdn",
+        "balanceador",
+        "api:2",
+        "auth",
+        "realtime",
+        "fila",
+        "worker:2",
+        "cache",
+        "postgres",
+        "replica",
+        "pagamentos",
+        "push",
+        "observabilidade"
+      ]
+    },
+    {
+      "id": "gateway-whatsapp",
+      "nivel": 3,
+      "competencia": "backend",
+      "titulo": "Gateway de WhatsApp para clientes",
+      "descricao": "Liga contas de WhatsApp a sites de clientes por código QR e entrega mensagens recebidas por webhook. Nenhuma mensagem se pode perder.",
+      "disponibilidade": "alta",
+      "leituras": "poucas",
+      "orcamento": 16,
+      "requisitos": [
+        {
+          "da": "identidade",
+          "peso": 2,
+          "porque": "cada cliente gere as suas ligações"
+        },
+        {
+          "da": "api",
+          "peso": 2,
+          "porque": "webhooks e painel"
+        },
+        {
+          "da": "assincrono",
+          "peso": 3,
+          "porque": "entregar webhooks com novas tentativas sem perder mensagens"
+        },
+        {
+          "da": "processar",
+          "peso": 3,
+          "porque": "as sessões ficam ligadas num trabalhador"
+        },
+        {
+          "da": "relacional",
+          "peso": 2,
+          "porque": "contas, sessões e entregas"
+        },
+        {
+          "da": "limite",
+          "peso": 1,
+          "porque": "proteger o serviço de abusos"
+        },
+        {
+          "da": "observar",
+          "peso": 2,
+          "porque": "ver entregas falhadas"
+        }
+      ],
+      "referencia": [
+        "gateway",
+        "balanceador",
+        "api:2",
+        "auth",
+        "fila",
+        "worker:2",
+        "postgres",
+        "replica",
+        "observabilidade"
+      ]
+    },
+    {
+      "id": "facturacao-agt",
+      "nivel": 4,
+      "competencia": "negocio",
+      "titulo": "Facturação multiempresa certificada",
+      "descricao": "Várias empresas emitem facturas com assinatura, guardam o PDF, exportam o SAF-T e respondem a uma auditoria fiscal anos depois.",
+      "disponibilidade": "alta",
+      "leituras": "medias",
+      "orcamento": 18,
+      "sensivel": true,
+      "requisitos": [
+        {
+          "da": "identidade",
+          "peso": 2,
+          "porque": "utilizadores de cada empresa"
+        },
+        {
+          "da": "api",
+          "peso": 2,
+          "porque": "emissão e consulta"
+        },
+        {
+          "da": "transaccoes",
+          "peso": 3,
+          "porque": "numeração sem falhas e cadeia de assinaturas"
+        },
+        {
+          "da": "ficheiros",
+          "peso": 2,
+          "porque": "PDF e exportações"
+        },
+        {
+          "da": "auditar",
+          "peso": 3,
+          "porque": "prova de quem emitiu e anulou o quê"
+        },
+        {
+          "da": "recuperar",
+          "peso": 3,
+          "porque": "os documentos guardam-se durante anos"
+        },
+        {
+          "da": "assincrono",
+          "peso": 1,
+          "porque": "gerar o SAF-T sem bloquear o balcão"
+        }
+      ],
+      "referencia": [
+        "balanceador",
+        "api:2",
+        "auth",
+        "postgres",
+        "replica",
+        "objectos",
+        "auditoria",
+        "copias",
+        "fila",
+        "worker:2",
+        "observabilidade"
+      ]
+    },
+    {
+      "id": "noticias",
+      "nivel": 2,
+      "competencia": "frontend",
+      "titulo": "Site de notícias com picos",
+      "descricao": "Um portal lido por 200 mil pessoas no dia de um jogo importante. Quase tudo é leitura e as fotografias pesam.",
+      "disponibilidade": "media",
+      "leituras": "muitas",
+      "orcamento": 8,
+      "requisitos": [
+        {
+          "da": "estatico",
+          "peso": 3,
+          "porque": "páginas e fotografias servidas perto do leitor"
+        },
+        {
+          "da": "leitura-rapida",
+          "peso": 3,
+          "porque": "a mesma capa é pedida milhares de vezes"
+        },
+        {
+          "da": "api",
+          "peso": 2,
+          "porque": "publicar e listar artigos"
+        },
+        {
+          "da": "relacional",
+          "peso": 2,
+          "porque": "artigos e autores"
+        },
+        {
+          "da": "ficheiros",
+          "peso": 2,
+          "porque": "fotografias e vídeos"
+        }
+      ],
+      "referencia": [
+        "cdn",
+        "funcoes",
+        "cache",
+        "postgres",
+        "objectos",
+        "observabilidade"
+      ]
+    },
+    {
+      "id": "academia-site",
+      "nivel": 1,
+      "competencia": "negocio",
+      "titulo": "Site de uma academia de judo",
+      "descricao": "Horários, inscrições e pagamentos das mensalidades para 150 alunos. O orçamento é curto.",
+      "disponibilidade": "baixa",
+      "leituras": "poucas",
+      "orcamento": 6,
+      "requisitos": [
+        {
+          "da": "estatico",
+          "peso": 2,
+          "porque": "páginas de horários e fotografias"
+        },
+        {
+          "da": "api",
+          "peso": 2,
+          "porque": "inscrições"
+        },
+        {
+          "da": "relacional",
+          "peso": 2,
+          "porque": "alunos e mensalidades"
+        },
+        {
+          "da": "pagar",
+          "peso": 2,
+          "porque": "cobrança das mensalidades"
+        }
+      ],
+      "referencia": [
+        "cdn",
+        "funcoes",
+        "postgres",
+        "pagamentos"
+      ]
+    },
+    {
+      "id": "saude-registos",
+      "nivel": 5,
+      "competencia": "seguranca",
+      "titulo": "Processo clínico de várias clínicas",
+      "descricao": "Médicos de várias clínicas consultam e escrevem no processo do doente. Os dados são sensíveis, nada se pode perder e cada acesso tem de ficar registado.",
+      "disponibilidade": "alta",
+      "leituras": "medias",
+      "orcamento": 16,
+      "sensivel": true,
+      "requisitos": [
+        {
+          "da": "identidade",
+          "peso": 3,
+          "porque": "cada profissional com conta própria"
+        },
+        {
+          "da": "api",
+          "peso": 2,
+          "porque": "consultas e escrita no processo"
+        },
+        {
+          "da": "transaccoes",
+          "peso": 3,
+          "porque": "prescrições e registos coerentes"
+        },
+        {
+          "da": "auditar",
+          "peso": 3,
+          "porque": "cada acesso a dados de saúde fica registado"
+        },
+        {
+          "da": "recuperar",
+          "peso": 3,
+          "porque": "perder um processo não é aceitável"
+        },
+        {
+          "da": "dados-redundantes",
+          "peso": 2,
+          "porque": "a base de dados não pode ser um ponto único de falha"
+        },
+        {
+          "da": "ficheiros",
+          "peso": 1,
+          "porque": "exames e imagens"
+        },
+        {
+          "da": "proteger",
+          "peso": 2,
+          "porque": "ataques a dados de saúde são frequentes"
+        }
+      ],
+      "referencia": [
+        "gateway",
+        "balanceador",
+        "api:2",
+        "auth",
+        "postgres",
+        "replica",
+        "objectos",
+        "auditoria",
+        "copias",
+        "observabilidade"
+      ]
+    },
+    {
+      "id": "catalogo-loja",
+      "nivel": 2,
+      "competencia": "dados",
+      "titulo": "Catálogo de uma loja com 80 mil produtos",
+      "descricao": "As pessoas procuram produtos com erros de escrita e filtram por preço e marca. A loja quer resultados em menos de 200 ms.",
+      "disponibilidade": "media",
+      "leituras": "muitas",
+      "orcamento": 13,
+      "requisitos": [
+        {
+          "da": "pesquisa",
+          "peso": 3,
+          "porque": "pesquisa tolerante a erros e filtros"
+        },
+        {
+          "da": "api",
+          "peso": 2,
+          "porque": "catálogo e carrinho"
+        },
+        {
+          "da": "relacional",
+          "peso": 2,
+          "porque": "produtos, preços e stock"
+        },
+        {
+          "da": "estatico",
+          "peso": 2,
+          "porque": "fotografias dos produtos"
+        },
+        {
+          "da": "leitura-rapida",
+          "peso": 1,
+          "porque": "páginas de produto muito vistas"
+        }
+      ],
+      "referencia": [
+        "cdn",
+        "api:2",
+        "balanceador",
+        "pesquisa",
+        "cache",
+        "postgres",
+        "objectos"
+      ]
+    },
+    {
+      "id": "conversas",
+      "nivel": 4,
+      "competencia": "mobile",
+      "titulo": "App de conversas com fotografias",
+      "descricao": "Mensagens em tempo real entre telefones, fotografias, aviso quando a app está fechada e 50 mil pessoas activas.",
+      "disponibilidade": "alta",
+      "leituras": "medias",
+      "orcamento": 16,
+      "requisitos": [
+        {
+          "da": "identidade",
+          "peso": 2,
+          "porque": "conta por pessoa"
+        },
+        {
+          "da": "tempo-real",
+          "peso": 3,
+          "porque": "mensagens chegam logo"
+        },
+        {
+          "da": "notificar",
+          "peso": 3,
+          "porque": "avisar com a app fechada"
+        },
+        {
+          "da": "ficheiros",
+          "peso": 2,
+          "porque": "fotografias e notas de voz"
+        },
+        {
+          "da": "relacional",
+          "peso": 2,
+          "porque": "conversas e membros"
+        },
+        {
+          "da": "api",
+          "peso": 2,
+          "porque": "enviar e listar"
+        },
+        {
+          "da": "limite",
+          "peso": 1,
+          "porque": "travar envios em massa"
+        }
+      ],
+      "referencia": [
+        "gateway",
+        "balanceador",
+        "api:2",
+        "auth",
+        "realtime",
+        "push",
+        "objectos",
+        "postgres",
+        "replica",
+        "observabilidade"
+      ]
+    }
+  ]
+}

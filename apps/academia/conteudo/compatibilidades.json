@@ -1,0 +1,263 @@
+{
+  "pacote": "compatibilidades",
+  "versao": "2027.01.1",
+  "verificado": "2027-01-01",
+  "nota": "Factos verificados nas fontes oficiais (Context7 e os package.json instalados no repositório). Actualizar com node scripts/academia/actualizar-compatibilidades.mjs.",
+  "fontes": {
+    "expo-compat": {
+      "nome": "Expo, sdk-compatibility.json",
+      "url": "https://github.com/expo/expo/blob/main/packages/%40expo/sdk-compatibility/src/sdk-compatibility.json"
+    },
+    "expo-changelog-58": {
+      "nome": "Expo, CHANGELOG do pacote expo (58.0.0)",
+      "url": "https://github.com/expo/expo/blob/main/packages/expo/CHANGELOG.md"
+    },
+    "expo-template-57-58": {
+      "nome": "Expo, diferenças do modelo bare entre o SDK 57 e o 58",
+      "url": "https://github.com/expo/expo/blob/main/docs/public/static/diffs/template-bare-minimum/raw/57..58.diff"
+    },
+    "expo-nova-arq": {
+      "nome": "Expo, guia da Nova Arquitectura",
+      "url": "https://docs.expo.dev/guides/new-architecture/"
+    },
+    "expo-sdk-54": {
+      "nome": "Expo, notas do SDK 54",
+      "url": "https://expo.dev/changelog/sdk-54"
+    },
+    "expo-sdk-53": {
+      "nome": "Expo, notas do SDK 53",
+      "url": "https://expo.dev/changelog/2025-04-30-sdk-53"
+    },
+    "expo-sdk-52": {
+      "nome": "Expo, notas do SDK 52",
+      "url": "https://expo.dev/changelog/2024-11-12-sdk-52"
+    },
+    "rn-082": {
+      "nome": "React Native 0.82, blogue oficial",
+      "url": "https://reactnative.dev/blog/2025/10/08/react-native-0.82"
+    },
+    "next-16": {
+      "nome": "Next.js, guia de actualização para a versão 16",
+      "url": "https://nextjs.org/docs/app/guides/upgrading/version-16"
+    },
+    "next-15": {
+      "nome": "Next.js, guia de actualização para a versão 15",
+      "url": "https://nextjs.org/docs/app/guides/upgrading/version-15"
+    },
+    "next-14": {
+      "nome": "Next.js, guia de actualização para a versão 14",
+      "url": "https://nextjs.org/docs/app/guides/upgrading/version-14"
+    },
+    "node-calendario": {
+      "nome": "Node.js, calendário de versões",
+      "url": "https://nodejs.org/en/about/previous-releases"
+    },
+    "node-evolucao": {
+      "nome": "Node.js, evolução do calendário de versões",
+      "url": "https://nodejs.org/en/blog/announcements/evolving-the-nodejs-release-schedule"
+    },
+    "django-faq": {
+      "nome": "Django, FAQ de instalação (versões do Python)",
+      "url": "https://docs.djangoproject.com/en/dev/faq/install/"
+    },
+    "android-13": {
+      "nome": "Android Developers, notificações (Android 13)",
+      "url": "https://developer.android.com/develop/ui/views/notifications/notification-permission"
+    },
+    "android-14": {
+      "nome": "Android Developers, tipos de serviço em primeiro plano (Android 14)",
+      "url": "https://developer.android.com/about/versions/14/changes/fgs-types-required"
+    },
+    "android-15": {
+      "nome": "Android Developers, alterações do Android 15",
+      "url": "https://developer.android.com/about/versions/15/behavior-changes-15"
+    },
+    "repo-instalado": {
+      "nome": "package.json instalados neste repositório (node_modules)",
+      "url": "https://github.com/ruifrcosta/Nothing_to_do_rc/blob/main/package.json"
+    }
+  },
+  "expo": [
+    {
+      "sdk": 58,
+      "rn": "0.88",
+      "react": "19.3.0",
+      "node": "22.13.0",
+      "androidMin": 7,
+      "compileSdk": 37,
+      "targetSdk": 36,
+      "fonte": "expo-compat",
+      "data": "2026-09-10"
+    },
+    {
+      "sdk": 57,
+      "rn": "0.86",
+      "react": "19.2.3",
+      "fonte": "expo-template-57-58"
+    },
+    {
+      "sdk": 55,
+      "rn": "0.83",
+      "fonte": "expo-nova-arq"
+    },
+    {
+      "sdk": 54,
+      "rn": "0.81",
+      "react": "19.1.0",
+      "node": "20.19.0",
+      "fonte": "expo-sdk-54",
+      "data": "2025-09-10"
+    },
+    {
+      "sdk": 53,
+      "rn": "0.79",
+      "react": "19.0.0",
+      "fonte": "expo-sdk-53",
+      "data": "2025-04-30"
+    },
+    {
+      "sdk": 52,
+      "rn": "0.76",
+      "react": "18.3.1",
+      "fonte": "expo-sdk-52",
+      "data": "2024-11-12"
+    }
+  ],
+  "novaArquitectura": {
+    "rnSempreLigada": "0.82",
+    "expoSemDesligar": 55,
+    "fonte": "rn-082",
+    "data": "2025-10-08"
+  },
+  "next": [
+    {
+      "versao": 16,
+      "node": "20.9.0",
+      "typescript": "5.1.0",
+      "react": "19.2",
+      "fonte": "next-16",
+      "data": "2025-10-21"
+    },
+    {
+      "versao": 15,
+      "node": "18.18.0",
+      "react": "19",
+      "fonte": "next-15",
+      "data": "2024-10-21"
+    },
+    {
+      "versao": 14,
+      "node": "18.17.0",
+      "react": "18",
+      "fonte": "next-14",
+      "data": "2023-10-26"
+    }
+  ],
+  "node": [
+    {
+      "versao": 18,
+      "fim": "2025-04",
+      "fonte": "node-calendario"
+    },
+    {
+      "versao": 20,
+      "fim": "2026-04",
+      "fonte": "node-calendario"
+    },
+    {
+      "versao": 22,
+      "fim": "2027-04",
+      "fonte": "node-calendario"
+    },
+    {
+      "versao": 24,
+      "lts": "2025-10",
+      "fim": "2028-04",
+      "fonte": "node-calendario"
+    },
+    {
+      "versao": 26,
+      "lts": "2026-10",
+      "fim": "2029-04",
+      "fonte": "node-evolucao"
+    }
+  ],
+  "django": [
+    {
+      "versao": "6.0",
+      "python": [
+        "3.12",
+        "3.13",
+        "3.14"
+      ],
+      "fonte": "django-faq"
+    },
+    {
+      "versao": "5.2",
+      "python": [
+        "3.10",
+        "3.11",
+        "3.12",
+        "3.13",
+        "3.14"
+      ],
+      "fonte": "django-faq"
+    }
+  ],
+  "android": [
+    {
+      "api": 36,
+      "versao": "16",
+      "facto": "É o targetSdk do Expo SDK 58.",
+      "fonte": "expo-compat"
+    },
+    {
+      "api": 35,
+      "versao": "15",
+      "facto": "Apps com targetSdk 35 passam a desenhar de margem a margem (edge-to-edge) por omissão.",
+      "fonte": "android-15"
+    },
+    {
+      "api": 34,
+      "versao": "14",
+      "facto": "Cada serviço em primeiro plano tem de declarar o seu tipo (foregroundServiceType).",
+      "fonte": "android-14"
+    },
+    {
+      "api": 33,
+      "versao": "13",
+      "facto": "As notificações precisam da autorização POST_NOTIFICATIONS, pedida em tempo de execução.",
+      "fonte": "android-13"
+    }
+  ],
+  "engines": [
+    {
+      "pacote": "expo",
+      "versao": "58.1.5",
+      "node": "^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0",
+      "nodeMin": "22.13.0",
+      "fonte": "repo-instalado"
+    },
+    {
+      "pacote": "react-native",
+      "versao": "0.88.2",
+      "node": "^22.13.0 || ^24.3.0 || >= 26.0.0",
+      "nodeMin": "22.13.0",
+      "fonte": "repo-instalado"
+    },
+    {
+      "pacote": "@supabase/supabase-js",
+      "versao": "2.121.0",
+      "node": ">=22.0.0",
+      "nodeMin": "22.0.0",
+      "fonte": "repo-instalado"
+    },
+    {
+      "pacote": "next",
+      "versao": "16",
+      "node": ">=20.9.0",
+      "nodeMin": "20.9.0",
+      "fonte": "next-16"
+    }
+  ]
+}

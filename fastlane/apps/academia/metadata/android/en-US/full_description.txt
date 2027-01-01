@@ -1,0 +1,21 @@
+FDAIE Academy trains what a software architect needs to know and explain, in 2 to 5 minute rounds, one-handed.
+
+Compatibility: which versions of Expo, React Native, React, Next.js, Node.js, Django and Android work together, and how to upgrade without breaking anything. Every fact shows its official source and the date it was checked.
+
+Architecture: build a system from blocks for a real case and get scored on requirements, single points of failure, cost and latency.
+
+Enterprise agents: design an agent organisation with roles, tools, human approval, memory, audit and limits, and find where it is unsafe.
+
+Explain like FDAIE: explain a topic or one of your projects to a client, engineer or investor, typed or dictated, and see what was missing.
+
+Diagnosis, Reasoning and Dual memory: bugs in code and logs, number sequences, matrices, logic grids and dual n-back, adapting to your level.
+
+What you miss comes back in Review, with spaced repetition (FSRS). Each game has a Glicko-2 rating, difficulty stays near 70% correct, and the streak forgives a rest day.
+
+With the on-device model, the FDAIE Coach explains answers, plans your day and grades explanations, always from verified content.
+
+With an account, rounds count towards weekly, all-time, per game, per area and friends leaderboards, under a nickname and validated on the server. Without an account, everything works on the phone.
+
+Training improves the trained tasks; research does not show that brain-training games raise general IQ.
+
+Part of NOTHING, a family of Android apps. Works on its own, without the NOTHING home screen. Open source, MIT licence.

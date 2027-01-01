@@ -1,5 +1,9 @@
 [
   {
+    "id": "academy",
+    "label": "Academia FDAIE"
+  },
+  {
     "id": "calendar",
     "label": "Calendário"
   },
@@ -117,6 +121,6 @@
   },
   {
     "id": "ponto",
-    "label": "Temas"
+    "label": "Personalizar"
   }
 ]
