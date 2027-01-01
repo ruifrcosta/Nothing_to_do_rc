@@ -19,8 +19,8 @@ The minimum Android of each version is also in the release's `manifest.json` (`m
 |---|---|
 | Wear OS 3 ou superior / or later (Samsung Galaxy Watch 4 e seguintes, Google Pixel Watch, outros) | Suportado / Supported |
 
-O relógio só se liga ao NOTHING do telefone quando os dois estão assinados com o mesmo certificado.
-The watch only connects to NOTHING on the phone when both are signed with the same certificate.
+O relógio só se liga ao launcher FDAIE OS do telefone quando os dois estão assinados com o mesmo certificado.
+The watch only connects to the FDAIE OS launcher on the phone when both are signed with the same certificate.
 
 ## Instalar por cima / Installing over an existing version
 
@@ -31,7 +31,5 @@ Android only accepts a new version over the installed one, keeping the data, whe
 2. o certificado de assinatura é o mesmo / the signing certificate is the same (`signerSha256`);
 3. o versionCode é maior / the versionCode is higher.
 
-| Produto / Product | applicationId |
-|---|---|
-| Launcher e relógio / and watch | `com.osam.nothingapp` |
-| App autónoma / Standalone app | `com.osam.nothing.<app>` |
+Os identificadores Android de cada produto e os nomes dos ficheiros das versões anteriores a 2027 estão em [VERIFY.md](VERIFY.md#nomes). Os identificadores não mudam: um identificador novo obrigaria a desinstalar e apagaria os dados.
+The Android application ids of each product and the file names of versions published before 2027 are listed in [VERIFY.md](VERIFY.md#en-names). The ids do not change: a new id would require uninstalling and would delete the data.
